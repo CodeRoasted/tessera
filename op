@@ -1,0 +1,89 @@
+adopt 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82
+bind 1 Acceptance criteria
+bind 2 Architecture decision records
+bind 3 User cases
+bind 4 Command examples
+bind 5 Rulings
+bind 6 User guide
+bind 7 User guide in depth
+bind 8 RAG
+bind 8 Retrieval-Augmented Generation
+bind 9 Address
+bind 10 Anchor
+bind 11 Bound
+bind 12 Check arm
+bind 13 Citation
+bind 14 Citation scope
+bind 15 Cite-from policy
+bind 15 Outside policy
+bind 16 Citer
+bind 17 Coordinate
+bind 18 Coordinate stamp
+bind 18 Stamp
+bind 19 Coverage
+bind 20 Debt
+bind 21 Declaring file
+bind 22 Default branch
+bind 23 Default form
+bind 24 Derived index
+bind 25 Desired state
+bind 26 Digest
+bind 27 Document form
+bind 28 Draft
+bind 29 Drafting
+bind 30 Durable registry
+bind 30 Durable
+bind 31 Entry
+bind 32 Entry shape
+bind 33 File registry
+bind 34 Folder outcome
+bind 35 Followed
+bind 36 Former prefix
+bind 37 Global entry
+bind 38 Global registry
+bind 39 Grandfathered
+bind 40 High-water mark
+bind 41 Horizon
+bind 42 Judged tree
+bind 43 Knowledge base
+bind 44 Knowledge graph
+bind 45 Label
+bind 46 Land
+bind 47 Ledger
+bind 48 Ledger head
+bind 49 Ledger view
+bind 50 Lexicon
+bind 51 Local mode
+bind 52 Locator
+bind 53 MCP
+bind 54 MCP door
+bind 55 Moves file
+bind 56 Pending
+bind 57 Prompt hint
+bind 58 Provisional id
+bind 59 Registry
+bind 60 Registry epoch
+bind 61 Registry form
+bind 62 Released number
+bind 63 Relinked
+bind 64 Remote mode
+bind 65 Removed
+bind 66 Reset floor
+bind 67 Reset witness
+bind 68 Retired
+bind 68 Withdrawn
+bind 69 Rooted
+bind 70 Row form
+bind 71 Row key
+bind 72 Scope
+bind 73 Supersession
+bind 74 Temporary registry
+bind 75 Tessera
+bind 76 Tessera clone
+bind 77 Tessera engine
+bind 78 Tombstone
+bind 79 Truncation record
+bind 80 Unbound
+bind 81 Unfinished
+bind 82 Unregistered file
+bind 82 Unregistered
