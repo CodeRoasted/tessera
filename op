@@ -1,1 +1,2 @@
-mint 549 The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+mint 550 The Prompt hint's name class matches a declared name written in its plural
+mint 551 The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
