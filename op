@@ -1,4 +1,1 @@
-mint 529 A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
-mint 530 A Document form with a single heading rule marked required reads and refuses its documents as before
-mint 531 A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
-mint 532 A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
+mint 533 A directive on a line that holds a foreign name takes out that one name, and the count counts it once
