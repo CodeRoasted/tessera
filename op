@@ -1,1 +1,2 @@
-retire 532 Withdrawn: before the first release, schema 14 absorbs the new meaning of required, so no build reads schema 15
+mint 537 The fetch during a schema bump in flight
+mint 538 A foreign Citation reads the endings its Scope's tip drafts
