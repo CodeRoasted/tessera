@@ -1,9 +1,1 @@
-mint 485 The review packet is a read: two clones at one coordinate print the same bytes, and it writes nothing, fetches nothing and reads no source file
-mint 486 A passage of the review packet is changed when its text, whitespace collapsed, is absent from the base tree's passages of its Entry
-mint 487 The review packet's tiers hold what their rules name, in their order and within their caps, and every cut is a Truncation record
-mint 488 A proposal is reviewed as a change is: the review packet reads the entries an act would write, alone or with a range
-mint 489 On planted pairs, the review packet holds every pair a Citation or a declared name links, and counts the pairs nothing links as its known miss
-mint 490 The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
-mint 491 The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
-mint 492 The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
-mint 493 On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence
+mint 494 A write of a Ledger that landed is won when another clone's write stands on it at the read-back
