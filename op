@@ -1,3 +1,1 @@
-mint 544 A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
-mint 545 A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
-mint 546 The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
+mint 547 The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
