@@ -1,8 +1,1 @@
-mint 670 A document bears the number that its Registry's declaration reads in its name
-mint 671 No grant gives a number that a document of the folder bears or holds in its name
-mint 672 A numbered file is adopted where it is, at its number, and a number not read is never taken away in silence
-mint 673 A declaration asks once for a folder whether its names give the numbers, and shows what it read
-mint 674 Before the first numbers are started, a number that only the history bears is named
-mint 675 A removed number belongs to the document that bore it, for ever
-mint 676 What was removed stays known, whatever the Horizon and the depth of the clone
-mint 677 One function gives every number, and each small case of it is checked
+retire 213 An adoption renames no file any more, so detection prints no rename line
