@@ -1,1 +1,1 @@
-mint 214 Under schema 15, enforce = "new" keeps its spelling and gains the ratchet: the one value whose meaning changes under the same spelling
+mint 215 section_max_bytes counts each heading's own text, and an old text over it passes only while it is unchanged
