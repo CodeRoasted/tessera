@@ -1,2 +1,3 @@
-mint 638 A git object that a clone lacks is fetched or refused, never read as absent
-mint 639 No setting and no replace ref changes what tessr remembers of a git object
+mint 640 A commit that a rebase, an amend or a squash rewrote is judged as the merge git did not write down
+mint 641 The post-rewrite hook says once what a rebase or an amend moved, and nothing otherwise
+mint 642 A squash that moves a citation is refused, and its author has one line for each of the two meanings
