@@ -1,1 +1,1 @@
-mint 589 The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
+mint 590 A read in a clone that holds no ref of the default branch is served from the checked-out tree, judged by its own configuration and stamped so, while check and every side effect still refuse
