@@ -1,11 +1,13 @@
-mint 610 A ref's name stops no command, whatever bytes it holds
-mint 611 While a schema bump waits to land, no line of a finding or a notice offers a route the bump has closed
-mint 612 Under enforce new, a text its Registry held at the baseline is never refused, and an Entry is old when the baseline held its number, or a text or a place recorded for it
-mint 613 An Entry whose file states no number is found at the baseline by the texts and places recorded for it, the oldest first, and no record takes room away
-mint 614 A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
-mint 615 A build older than the configuration's schema names its own upgrade, and never asks for nor accepts a lower number
-mint 616 A newer build judges a foreign tip of a released schema as the release does, and the notice of a tip it cannot read names what brings it
-mint 617 No git setting or pathspec mode of the user changes what check answers
-mint 618 A conflict is text only where one code block holds it whole
-mint 619 A path belongs to the innermost Registry whose storage holds it, whatever the order of the keys
-mint 620 A clear or a purge is refused once the Default branch has moved past its plan, in Local mode up to the deletion itself, and a Ledger deleted under a declaration comes back
+mint 621 No number is given below one that landed above the Ledger's counter
+mint 622 A purge, a clear and a reset change nothing while the remote's default branch is another than the one the clone records
+mint 623 A key whose Ledger holds a number is never given to the other kind of Registry
+mint 624 A reset never starts below counter_start, and its plan never lists as released a number that an earlier reset released
+mint 625 Two documents under one Provisional id are given two numbers, and a draft validated twice is given one
+mint 626 A place holds one Entry: no number is given for a path or a row key that the Ledger already holds
+mint 627 No Ledger starts without a person's word, the first or a later one, and no message gives that word for them
+mint 628 While this clone's view of a Ledger is neither at nor after the newest head this clone saw, no answer rests on it, and a fetch that brings one ends the refusal
+mint 629 A file Tessera writes holds its old bytes or all of its new ones, whatever step of the write fails
+mint 630 A sync stopped after a grant, at any step, loses no document, and the next sync finishes what it began
+mint 631 A mint whose Entry cannot be written says which number was granted and what to write
+mint 632 A full disk is refused E-ENGINE-EXHAUSTED naming the file, never as a defect
+mint 633 A High-water mark that cannot be written after a grant is said with the number, and moves before the next fetch
