@@ -1,1 +1,1 @@
-mint 211 Every field of an API body is declared with its JSON type in the endpoint table, and a field of another type, or one the endpoint does not declare, is refused at the field before anything runs
+mint 212 The engine serves an imported Knowledge base through the code that serves a clone, read-only, imported from a folder at start; export and merge are tessr commands, and no separate reader is built
