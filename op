@@ -1,1 +1,1 @@
-mint 202 An inline directive takes one line out of the Citation scope and states its reason, an unused one being refused; a scope declared without a source is never judged, and an undeclared one stays refused
+mint 203 A Registry may write its ids without a separator, read at exactly the digits Tessera writes; either separator is read only where declared, and no rewriter changes one
