@@ -1,2 +1,3 @@
-mint 521 The editor's diagnostics follow a fetch made outside it, and the editor never fetches
-mint 522 An engine whose package changed on disk after it started serves no request and stops
+mint 523 An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
+mint 524 A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
+mint 525 A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
