@@ -1,6 +1,2 @@
-mint 591 An Entry is capped in bytes and in sections, a byte counted as UTF-8 with one for each line break
-mint 592 Under enforce new, a cap judges an old Entry against the larger of the cap and its size at the baseline
-mint 593 Schema 15 is schema 14 with the ratchet, and a repository at schema 14 bumps once no old Entry exceeds both bounds
-mint 594 A draft is held to its Registry's caps as a new Entry, never to a size at the baseline
-mint 595 A configuration that declares no cap is judged as the build before the byte caps judged it, with the same git processes
-mint 596 With no cap declared, each timed row of the build with the byte caps stays within 3 % of the build before them
+mint 597 section_max_bytes caps each heading's own text, up to the next heading of any level
+mint 598 Under enforce new, an old text over section_max_bytes passes only while it is unchanged
