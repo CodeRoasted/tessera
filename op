@@ -1,1 +1,1 @@
-mint 559 A Prompt hint that is not the whole answer says so, and why
+mint 560 The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
