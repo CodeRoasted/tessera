@@ -1,16 +1,5 @@
-mint 496 tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
-mint 497 Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
-mint 498 find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
-mint 499 Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
-mint 500 A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
-mint 501 Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
-mint 502 The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
-mint 503 A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
-mint 504 find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
-mint 505 The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
-mint 506 Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
-mint 507 The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
-mint 508 A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
-mint 509 The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
-mint 510 A decision part marked decided whose every citing criterion is built fails the suite of Tessera
-mint 511 The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
+mint 512 A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
+mint 513 A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
+mint 514 setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
+mint 515 A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
+mint 516 A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
