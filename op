@@ -1,18 +1,2 @@
-mint 567 An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
-mint 568 A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
-mint 569 What a view withholds changes no byte of its file, and a residue of it refuses the export
-mint 570 An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
-mint 571 A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
-mint 572 A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
-mint 573 A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
-mint 574 Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
-mint 575 An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
-mint 576 Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
-mint 577 The public repository's file holds no byte of the private repository that the public tree does not hold itself
-mint 578 Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
-mint 579 A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
-mint 580 An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
-mint 581 Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
-mint 582 Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
-mint 583 A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
-mint 584 The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
+retire 324 the exporter folded into tessr (ADR-30 as amended): no separate package, so no package guard
+retire 325 the exporter folded into tessr (ADR-30 as amended): no separate package, so no suite half of its own
