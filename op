@@ -1,5 +1,3 @@
-retire 133 No command deletes a Ledger (RUL-103, ADR-13.2)
-retire 353 No command deletes a Ledger (RUL-103, ADR-13.2)
-retire 461 No command deletes a Ledger (RUL-103, ADR-13.2)
-retire 462 No command deletes a Ledger (RUL-103, ADR-13.2)
-retire 620 No command deletes a Ledger (RUL-103, ADR-13.2)
+mint 688 A title is counted over every heading of its page, one with no Address included
+mint 689 The Horizon does not move past a refused citation of a section
+mint 690 A citation whose section is gone or whose recorded move names another section is asked about
