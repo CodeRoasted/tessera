@@ -1,2 +1,5 @@
-mint 686 A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
-mint 687 One answer serves one question
+retire 133 No command deletes a Ledger (RUL-103, ADR-13.2)
+retire 353 No command deletes a Ledger (RUL-103, ADR-13.2)
+retire 461 No command deletes a Ledger (RUL-103, ADR-13.2)
+retire 462 No command deletes a Ledger (RUL-103, ADR-13.2)
+retire 620 No command deletes a Ledger (RUL-103, ADR-13.2)
