@@ -1,3 +1,3 @@
-mint 523 An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
-mint 524 A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
-mint 525 A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
+mint 526 A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
+mint 527 A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
+mint 528 A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
