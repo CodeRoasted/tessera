@@ -1,3 +1,4 @@
-mint 526 A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
-mint 527 A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
-mint 528 A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
+mint 529 A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
+mint 530 A Document form with a single heading rule marked required reads and refuses its documents as before
+mint 531 A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
+mint 532 A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
