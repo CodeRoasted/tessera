@@ -1,1 +1,1 @@
-mint 588 A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
+mint 589 The MCP door's first answer in a fresh clone of a repository of Tessera's size arrives within 4 s on 8 CPUs, and the same answer warm within 1 s, byte for byte whatever the parallelism
