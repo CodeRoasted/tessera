@@ -46,3 +46,5 @@
 46	active	EX-046-tessr-kb-verify.md	67da366bbbf61163e140efb4e4fd61b6478cb196
 47	active	EX-047-tessr-kb-import.md	553059281a609630a2bdf18e7d81fb36555fb4ec
 48	active	EX-048-tessr-kb-merge.md	86a16aa7e046c45e7798b4e74f7a6a20eacbd223
+49	active	EX-049-tessr-system-pre-merge-commit.md	84655e5e61e3aaaa8dde3621b012cc8bf3abd1f8
+50	active	EX-050-tessr-system-post-merge.md	a32ae9bfe5ccea2df163b3fc681cf755b618d582
