@@ -1,3 +1,1 @@
-mint 534 A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
-mint 535 A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
-mint 536 A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
+retire 532 Withdrawn: before the first release, schema 14 absorbs the new meaning of required, so no build reads schema 15
