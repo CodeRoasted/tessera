@@ -1,1 +1,2 @@
-mint 560 The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
+mint 561 A configured remote name reaches git only once checked, and each remote command marks the end of its options
+mint 562 A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
