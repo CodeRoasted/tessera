@@ -1,1 +1,1 @@
-mint 587 A judgement that derives records tells its client, and one that derives none is lost at the bound
+mint 588 A release publishes the version its tagged commit states, every other commit states a local version, and the cloud plugin pins the last release
