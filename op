@@ -1,1 +1,1 @@
-mint 39 No file that Tessera names itself is read or written through a link out of the clone
+mint 40 A file that a stranger writes is read in bounded time, leads no write out of the clone, and hides nothing
