@@ -1,1 +1,1 @@
-retire 213 An adoption renames no file any more, so detection prints no rename line
+mint 678 A blank gives nothing: an operand left as a printed line wrote it is refused before anything is read
