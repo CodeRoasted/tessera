@@ -1,12 +1,3 @@
-mint 651 A markdown file nested past 32 levels is refused at its line, and stops no other answer
-mint 652 Every reader's time is linear in the file it reads
-mint 653 A number of more than 4300 digits names no Entry, and fails no command
-mint 654 A failure to read one file is said at that file, and other answers go on
-mint 655 No command writes a file outside the clone through a link
-mint 656 A Registry whose storage is reached through a link is refused before a number, its next line naming the folder to declare
-mint 657 tessr find fetches the ledgers a query lacks, and is refused where it still lacks one
-mint 658 A markdown file that holds a NUL byte is a finding, not a file left unread
-mint 659 A knowledge folder in a git working tree is read through no link
-mint 660 A name's number is read from the Ledger, fetched first; where there is none, the read says that it counts rows
-mint 661 A knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
-mint 662 On Windows, a knowledge folder that Tessera finds by itself is read only where it belongs to the account or to root
+mint 663 A command's answer is that of its own environment, whichever command started the engine
+mint 664 A kept state serves the commands of its own environment alone
+mint 665 The native command sends the environment that Python sends, and refuses sudo as Python does
