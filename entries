@@ -28,3 +28,4 @@
 32	active	ADR-032-the-command-line-explains-itself-help-with-examples-the-words-it-prints-and-pages-pinned-to-the-build.md	1305f2f1707d2b9c8435d67600a7d6e525e20a04
 33	active	ADR-033-scopes-one-knowledge-base-across-repositories-each-repository-judging-its-own-citations.md	6d0f0fd0e92fe5196330a279faf1c9ade2ffcc64
 34	active	ADR-034-recovery-every-way-a-ledger-goes-wrong-has-one-previewed-command-back.md	53d2fa77b8d747af5cc55ba65b55424fb06b6e33
+35	active	ADR-035-the-consistency-review-a-model-reads-a-knowledge-change-against-a-packet-the-engine-computes-and-its-findings-are-advice-outside-the-gate.md	0e71098a205997b2e43f18c9b4eb891448e8cdba
