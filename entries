@@ -34,3 +34,4 @@
 38	active	ADR-038-a-merged-knowledge-base-keeps-each-part-whole-tells-parts.md	7227af738b53a20315351c71055e90953a90a8fc
 39	active	ADR-039-no-file-that-tessera-names-itself-is-read-or-written-through.md	e558821e226445ee24091f46f0abf46053f01afb
 40	active	ADR-040-a-file-that-a-stranger-writes-is-read-in-bounded-time-leads.md	867413deffe7cd89891b331dbb3dc8ae03f8b926
+41	active	ADR-041-contracts-in-the-code-a-type-or-one-door-first-then-a-pure.md	dbcad4c7505d71afee8cfe8d620c4bdbc6fd76cc
