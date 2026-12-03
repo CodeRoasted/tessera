@@ -1,6 +1,6 @@
 """AC-300: on a terminal, `check`'s verdict, the `next:` lines, `status` and the help are coloured, and stripping the
-colour gives the plain bytes (ADR-26.2.15, UG-19.4, "Text output and colour"). AC-300 succeeds a retired criterion: the
-labels and the typed-key line keep the colours that criterion gave them.
+colour gives the plain bytes (ADR-26.2.15, UG-5.4). AC-300 succeeds a retired criterion: the labels and the typed-key
+line keep the colours that criterion gave them.
 
 Colour is decided in the CLI process, per stream, from its flags, its environment and whether the stream is a
 terminal: the property lives in `cli.py` and its doors, so it is proved here, through real processes whose standard
@@ -557,7 +557,7 @@ def test_ac300_json_is_never_coloured(world, flags):
                                  pytest.param({"TERM": "dumb"}, id="files-TERM-dumb")])
 def test_ac300_color_always_colours_files_as_a_terminal(world, env):
     """`--color=always` with both streams redirected to files prints the bytes of the pseudo-terminal run, over
-    `NO_COLOR` and over `TERM=dumb`, which come after it in UG-19.4's order."""
+    `NO_COLOR` and over `TERM=dumb`, which come after it in ADR-26.2.15's order."""
     repo = colour_fixture(world)
     for argv in (("status",), ("check",), ("resolve", UNKNOWN)):
         on_terminal = run(world, repo, *argv)
@@ -629,7 +629,7 @@ DOOR_SETTINGS = [
     pytest.param({"NO_COLOR": "1"}, id="NO_COLOR"),
     pytest.param({"TERM": "dumb"}, id="TERM-dumb"),
 ]
-"""The environments a served door runs in; it takes no `--color`, which the command line refuses (UG-19.4)."""
+"""The environments a served door runs in; it takes no `--color`, which the command line refuses (UGD-5.1, UGD-6.1)."""
 
 
 @POSIX_ONLY
@@ -766,7 +766,7 @@ def test_ac300_the_commit_hooks_refusal_is_coloured_on_a_terminal_and_plain_in_a
 @POSIX_ONLY
 def test_mcp_status_colours_its_refusal_outside_every_git_working_tree(world):
     """`tessr system mcp status` is a command of the door, not the door: refused `E-GIT` outside every git working
-    tree, it colours its refusal under `--color=always` and not under `--color=never` (UG-19.4)."""
+    tree, it colours its refusal under `--color=always` and not under `--color=never` (UGD-6.1, UG-5.4)."""
     nowhere = world.root / "nowhere"
     nowhere.mkdir()
     plain = run(world, nowhere, "system", "mcp", "status", "--color=never")

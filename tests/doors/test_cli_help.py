@@ -55,7 +55,7 @@ SERVED = {"lsp": ("Language Server Protocol", "editor", "lsp.log", ("Tessera ext
                                                                      "Claude Code plugin")),
           "mcp": ("Model Context Protocol", "agent", "mcp.log", ("Claude Code plugin",))}
 """Each command that serves a protocol: the protocol its help names, the client, its log and the setups that launch
-it (UG-19.4)."""
+it (UGD-5.1, UGD-6.1)."""
 NOT_COMMANDS = ("frob", "start", "stat", "st", "Status", "engine-status", "STATUS", "e", "sys", "validate", "lsp")
 """Words in the command's place that name no command: an unknown word, prefixes of a command (argparse abbreviates
 options, and some versions sub-commands), a command in another case, and a subcommand written without its word."""
@@ -399,9 +399,9 @@ def test_system_lsp_h_names_no_option(world, repo):
 
 @pytest.mark.parametrize("name", sorted(SERVED))
 def test_the_help_of_a_door_says_what_it_speaks_to_whom_how_to_stop_it_and_where_it_logs(world, repo, name):
-    """What the help of a command that serves a protocol says (UG-19.4), each read in its text, its lines joined: the
-    protocol on standard input and output to the client that launched it, the terminal held until that client
-    disconnects, not run by hand, Ctrl-C, the log beside `engine.log`, and the setups that launch it."""
+    """What the help of a command that serves a protocol says (UGD-5.1, UGD-6.1), each read in its text, its lines
+    joined: the protocol on standard input and output to the client that launched it, the terminal held until that
+    client disconnects, not run by hand, Ctrl-C, the log beside `engine.log`, and the setups that launch it."""
     protocol, client, log, setups = SERVED[name]
     code, out, err = piped(world, repo, "system", name, "-h")
     assert (code, err) == (0, b""), (code, err)
