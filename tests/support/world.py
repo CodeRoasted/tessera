@@ -107,6 +107,33 @@ def within(read: Callable[[], T], what: str, seconds: float = WAIT_SECONDS) -> T
     return returned[0]
 
 
+class Drained:
+    """A child's output pipe read on a daemon thread as the child writes it, its bytes kept: a child writing a pipe no
+    one reads blocks once the pipe's buffer is full, 4 KiB on Windows and 64 KiB on Linux. A door writes every engine
+    failure to its standard error (UGD-5), about 860 bytes each, so a session that read that stream only once the door
+    had exited stopped the door at its sixth failing read on Windows (2026-12-03, the AC-192 machine)."""
+
+    def __init__(self, stream: Any, what: str):
+        self.what = what
+        self._stream = stream
+        self._read: list[bytes] = []
+        self._thread = threading.Thread(target=self._drain, name=f"draining {what}", daemon=True)
+        self._thread.start()
+
+    def _drain(self) -> None:
+        while chunk := self._stream.read1(65536):
+            self._read.append(chunk)
+
+    def so_far(self) -> bytes:
+        """What the child has written so far, as far as the thread has read it."""
+        return b"".join(list(self._read))
+
+    def whole(self, seconds: float = WAIT_SECONDS) -> bytes:
+        """Everything the child wrote, once the pipe has ended: the child has exited, or closed it."""
+        joined(self._thread, f"the end of {self.what}", seconds)
+        return b"".join(self._read)
+
+
 def foreign_tessr() -> list[str]:
     """Where this process, and a process it starts with its environment, import `tessr` from when that is not
     `TREE_UNDER_TEST`: empty when both import this tree's. The child runs from the repository's root, as a CLI or an

@@ -27,7 +27,7 @@ from support.builds import build_of, engine_left_serving, engine_serving, engine
 from support.lsp import TIMEOUT, Session, citations_of
 from support.mcp import MODERN, Mcp, declare_mcp
 from support.scripted import GO_AHEAD, KEY, close_listener, proved
-from support.world import clone_of, package_copy, shortened_client_waits, within, write_endpoint
+from support.world import clone_of, package_copy, shortened_client_waits, write_endpoint
 from tessr.foundation.lock import open_lock, try_lock, unlock
 
 HEADERS = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 254\r\n\r\n"
@@ -169,7 +169,7 @@ def test_the_lsp_door_keeps_serving_after_an_engine_failure(world, fault):
         session = Session(world, repo, env=shortened_client_waits(world.root / "deadline", SHORT_WAIT))
         failed, shown = hover(session, repo)
         assert session.proc.poll() is None, (
-            f"tessr system lsp exited on {fault}: {within(session.proc.stderr.read, 'error stream of tessr system lsp').decode()}")
+            f"tessr system lsp exited on {fault}: {session.errors.whole().decode()}")
         assert failed.get("result", "absent") is None and "error" not in failed, \
             f"a failed read answers nothing (UG-5.1): {failed}"
         assert len(shown) == 1 and code in shown[0], \
@@ -219,7 +219,7 @@ def assert_stale_exit(session: Session, repo: Path, copy: Copy) -> None:
     code = session.proc.wait(timeout=TIMEOUT)
     while session.incoming.get(timeout=TIMEOUT) is not None:
         pass
-    stderr = within(session.proc.stderr.read, "error stream of tessr system lsp").decode()
+    stderr = session.errors.whole().decode()
     for stream in (session.proc.stdin, session.proc.stdout, session.proc.stderr):
         stream.close()
     shown = [json.loads(body)["params"]["message"] for body in session.transcript
