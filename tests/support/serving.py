@@ -20,7 +20,9 @@ from typing import Any, Callable
 
 from support.world import EXAMPLE_REGISTRIES
 from tessr.doors.client import Client
+from tessr.engine import connections
 from tessr.engine import engine as engine_module
+from tessr.engine.connections import Connection
 from tessr.foundation.settings import IDLE_ENV
 from tessr.foundation.wire import (GIT_DIR_HEADER, NONCE_BYTES, NONCE_HEADER, PROOF_SCHEME, build_digest, client_proof,
                                    engine_proof, git_dir_header)
@@ -180,3 +182,19 @@ def stop_engine(engine: Any, serving: threading.Thread) -> None:
     engine.server.server_close()
     engine.end()
     engine.server.let_go()
+
+
+class SelfShutdownUnreported(connections.WATCHING):
+    """The engine's selector as Windows' `select` behaves: a socket its own side shut down is never reported ready,
+    where Linux's `poll` reports it readable at once (measured 2026-12-03 on the AC-192 machine, Windows 11 build
+    26300, CPython 3.12.10: a `select` over a socket another thread shut down returned at its 3 s timeout with nothing
+    ready; on Linux, 0.30 s after the shutdown, the socket ready). So the engine learns of a connection it closed only
+    by telling the selector watching it. A wait that finds only such sockets ready pauses 10 ms instead of spinning."""
+
+    def select(self, timeout=None):
+        ready = super().select(timeout)
+        reported = [(key, events) for key, events in ready
+                    if not (isinstance(key.data, Connection) and key.data.closed is not None)]
+        if ready and not reported:
+            time.sleep(0.01)
+        return reported
