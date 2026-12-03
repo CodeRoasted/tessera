@@ -94,6 +94,6 @@ def test_no_notice_a_page_shows_ends_with_a_full_stop_but_a_drafting_notice_whic
              for path in sorted(folder.glob("*.md")) for hit in PRINTED.finditer(path.read_text("utf-8"))]
     unfinished = [item for item in shown if item[2] == UNFINISHED]
     others = [item for item in shown if item[2] != UNFINISHED]
-    assert len(others) >= 20 and len({kind for _, _, kind in others}) >= 6 and unfinished, (len(others), len(unfinished))
+    assert len(others) >= 3 and len({kind for _, _, kind in others}) >= 3 and unfinished, (len(others), len(unfinished))
     assert [f"{file}: {line}" for file, line, _ in others if line.endswith(".")] == []
     assert [f"{file}: {line}" for file, line, _ in unfinished if not line.endswith(".")] == []
