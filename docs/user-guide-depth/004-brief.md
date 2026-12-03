@@ -7,6 +7,35 @@ of each block, the exact form of every text line, and the `--json` object.
 
 `brief` takes one argument: an Address, or a name your project declares. Here you brief the name `Cache`:
 
+<!-- replay
+cat > build-acme.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+mkdir "$1" && cd "$1" && git init -q -b main
+mkdir -p .tessera docs
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
+SCRIPT
+cat > write-acme.sh <<'SCRIPT'
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n| Cache |  | The read cache that DEC-2 decides. |\n' > docs/glossary.md
+printf '# DEC-1 — Use Postgres\n\n## Decision\n\nStore jobs in Postgres.\n' > docs/decisions/DEC-1-use-postgres.md
+printf '# DEC-2 — Cache reads\n\n## Decision\n\nReads go through a Cache in front of the database DEC-1.decision chose.\n' > docs/decisions/DEC-2-cache-reads.md
+mkdir -p src && printf '# The read cache of DEC-2.\n# Cache entries expire after 30 seconds.\nCACHE_SECONDS = 30\n' > src/cache.py
+git add docs src && git commit -q -m "Cache reads" && git push -q origin main
+SCRIPT
+sh -e build-acme.sh acme
+cd acme
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+tessr mint lexicon "Cache" > /dev/null
+sh -e ../write-acme.sh
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr brief Cache
 stamp: worktree 782b927a36e8 · default branch 782b927a36e8 · ledgers c65b6f1e9f59
@@ -259,6 +288,13 @@ When the Ledger names a successor, the node line is followed by the chain, one `
 `next: tessr brief <last>` (UG-9.3). Here `DEC-1`'s file was removed with `git rm`, so its last text is the one `HEAD`
 holds:
 
+<!-- replay
+tessr mint decisions "Use SQLite" > /dev/null
+printf '# DEC-3 — Use SQLite\n\n## Decision\n\nStore jobs in SQLite.\n' > docs/decisions/DEC-3-use-sqlite.md
+git add docs && git commit -q -m "Use SQLite" && git push -q origin main
+git rm -q docs/decisions/DEC-1-use-postgres.md
+-->
+
 ```
 $ tessr retire DEC-1 --by DEC-3 --reason "SQLite replaces Postgres" --now
 DEC-1	retired	SQLite replaces Postgres	(superseded by DEC-3)
@@ -321,6 +357,8 @@ is UTF-8, with LF line endings between lines.
 
 `--json` prints the Tessera engine's response unchanged. The MCP door's `brief` tool answers the same JSON, with no
 bound on a table row's `node.text` and `node.table_header` (UGD-6).
+
+<!-- replay: not run: the shape of the answer, its fields written without their values -->
 
 ```
 {"coordinate", "configuration", "ledger_digest", "fetched", "engine_version",
@@ -389,7 +427,7 @@ A refusal's JSON adds `suggestions` to its error, one `{"argument", "address", "
 
 ```
 $ tessr brief Cahce --json  # exits 1
-{"coordinate":"474ce90318948b78d38016c4a14c07699e347989","engine_version":"<version>","error":{"code":"E-BRIEF-TERM","expected":"a name of the global registry lexicon, or an address","found":"\"Cahce\"","location":"Cahce","message":"no name of the global registry lexicon (docs/glossary.md, 1 name bound) is the argument or has its slug \"cahce\", and the argument is not an address of a declared prefix","next":"tessr brief Cache","suggestions":[{"address":"TERM-1","argument":"Cahce","name":"Cache","title":"Cache","why":"distance 1"}]},"exit":1}
+{"coordinate":"f134e37e408a2d60425664946afb5f379674a1b9","engine_version":"<version>","error":{"code":"E-BRIEF-TERM","expected":"a name of the global registry lexicon, or an address","found":"\"Cahce\"","location":"Cahce","message":"no name of the global registry lexicon (docs/glossary.md, 1 name bound) is the argument or has its slug \"cahce\", and the argument is not an address of a declared prefix","next":"tessr brief Cache","suggestions":[{"address":"TERM-1","argument":"Cahce","name":"Cache","title":"Cache","why":"distance 1"}]},"exit":1}
 ```
 
 - `coordinate` is a refusal's (UGD-21): the Default branch's commit the Desired state was read from, as text, and not
