@@ -22,8 +22,7 @@ from concurrent.futures import Future
 import pytest
 
 from support.serving import run_engine, stop_engine
-from support.stacks import BOUND_SECONDS
-from support.world import WAIT_SECONDS, clone_of, joined
+from support.world import COMMAND_SECONDS, WAIT_SECONDS, clone_of
 from tessr.doors.client import Client
 from tessr.engine.engine import Engine, Progress
 from tessr.engine.service import MintRequest, Service
@@ -53,6 +52,25 @@ def mint_many(clone, label, numbers, latencies, errors, count=None, seconds=None
             return
         numbers.append(payload["number"])
         index += 1
+
+
+def joined_while_minting(threads, what, answered):
+    """Every thread of `threads` joined while its mints go on: the test fails, naming `what`, once no mint has been
+    answered for `COMMAND_SECONDS`, above the longest one call's own waits can take (UG-21.1). `answered()` counts the
+    calls answered so far. A bound on a hang, never on the machine's speed: the length of a series is the machine's. A
+    bound on the whole series, 600 s, held AC-8's 1 000 mints on Linux (322 s under load, 2026-11-04) and not on
+    Windows, where a mint starts about 63 git processes at about 40 ms each against 1 ms or 2 ms on Linux: 2 395 ms a
+    mint against 171 ms, two clones minting 50 each (2026-12-03, the AC-192 machine, Windows 11 build 26300)."""
+    seen, since = answered(), time.monotonic()
+    for thread in threads:
+        while True:
+            thread.join(timeout=1.0)
+            if not thread.is_alive():
+                break
+            if (count := answered()) != seen:
+                seen, since = count, time.monotonic()
+            assert time.monotonic() - since < COMMAND_SECONDS, (
+                f"{what}: no mint answered for {COMMAND_SECONDS} s, {seen} answered before")
 
 
 def distribution(latencies):
@@ -191,8 +209,7 @@ def test_ac9_one_engine_many_clients(world):
                for i in range(AC9_CLIENTS)]
     for thread in threads:
         thread.start()
-    for thread in threads:
-        joined(thread, "an AC-9 client's mints", BOUND_SECONDS)
+    joined_while_minting(threads, "AC-9's clients", lambda: len(latencies))
     total = AC9_CLIENTS * AC9_PER_CLIENT
     report("AC-9", latencies, time.perf_counter() - started)
     print(f"AC-9: {total} mints in {ledger_commits(world, remote)} ledger commits (one push each)")
@@ -224,8 +241,7 @@ def two_clones_minting(world, remote, branches, held: bool = False, **limit):
     threads = [threading.Thread(target=run, args=(clone,)) for clone in clones]
     for thread in threads:
         thread.start()
-    for thread in threads:
-        joined(thread, "a clone's mints", BOUND_SECONDS)
+    joined_while_minting(threads, "the two clones", lambda: sum(len(latencies) for _, latencies, _ in results.values()))
     elapsed = time.perf_counter() - started
     for clone in clones:
         numbers, latencies, _ = results[clone]
