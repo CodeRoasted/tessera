@@ -1,0 +1,696 @@
+"""`tessr system mcp`: the Model Context Protocol over stdio, a thin client of the clone's engine (UG-6.4). It reads and
+writes newline-delimited JSON-RPC 2.0 messages and serves two protocol eras (UGD-6): the current revision,
+whose every request carries its version and capabilities in `_meta`, and the handshake revisions, opened by
+`initialize`; the first request fixes the era of the process. It maps each tool call to one engine request carrying
+the door's headers and the bounds the admission returned. It holds no
+resolution, parsing, citation, bounding or policy logic: the allowlist, the kill switch, the read-only rule and the
+bounds are the engine's. Like the CLI and the LSP door, it imports only the client's modules (`tests/test_mcp.py`
+checks it).
+
+Every message is written as canonical JSON, so a session replayed against the same tree writes the same bytes.
+
+The call log (`TESSR_MCP_CALL_LOG`, off by default) appends one canonical JSON line per `tools/list`
+and `tools/call` served: the monotonic time the serving loop took the request, the process's session id, the era,
+the tool, the outcome code and the reply's size in bytes; never an argument or an answer. It writes nothing on the
+door's output, so a transcript is the same with the log on or off.
+
+The rate limit (UGD-6 S2) is the door's: each process counts the tool calls it serves on its monotonic clock and
+refuses `E-MCP-RATE`, before the tool's endpoint, a call that would put more than the admission's
+`max_calls_per_minute` in a 60 s window. No other method is counted, and no other door is limited.
+
+The door's log (`doorlog`, UGD-6) is another thing: for a person, always on, quiet while all is well. It records
+the start, the client admitted, each error (also on standard error), each request refused, failed or slower than
+1 s, and the exit. An interrupt stops the door with status 130 and no traceback."""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import re
+import sys
+import threading
+import time
+import traceback
+import uuid
+from collections import deque
+from pathlib import Path
+from typing import Any, BinaryIO, Callable, Iterator, NamedTuple
+
+from .. import product_version
+from ..foundation.errors import TesseraError, fail, rendered, sent
+from ..foundation.lock import exclusive
+from ..foundation.runtime import BINARY, is_terminal
+from ..foundation.wire import BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, MCP_DOOR, build_digest, canonical_json
+from .client import Client, find_worktree
+from . import doorlog
+from .doorlog import DoorLog, bare, quoted
+
+CURRENT_REVISION = "2026-07-28"
+HANDSHAKE_REVISIONS = ("2025-11-25", "2025-06-18")
+SUPPORTED_VERSIONS = (CURRENT_REVISION, *HANDSHAKE_REVISIONS)
+HANDSHAKE_DEFAULT = "2025-11-25"
+MODERN, LEGACY = "modern", "legacy"
+VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
+CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities"
+SERVER_KEY = "io.modelcontextprotocol/serverInfo"
+PARSE_ERROR = -32700
+INVALID_REQUEST = -32600
+METHOD_NOT_FOUND = -32601
+INVALID_PARAMS = -32602
+REFUSED = -32000
+UNSUPPORTED_VERSION = -32022
+TESSERA_REFUSAL = -31000
+ENDING = ("E-MCP-CLOSED", "E-MCP-CLIENT")
+EXIT_SERVED = 0
+EXIT_REFUSED = 1
+CLIENT_NAME = re.compile(r"[A-Za-z0-9._-]{1,64}")
+CHUNK_BYTES = 65536
+PLUGIN_MANIFEST = ".claude/plugins/tessera/.claude-plugin/plugin.json"
+CALL_LOG_ENV = "TESSR_MCP_CALL_LOG"
+LOGGED_KINDS = {"tools/list": "list", "tools/call": "call"}
+OUTCOME_OK = "ok"
+SECOND_NS = 1_000_000_000
+WINDOW_NS = 60 * SECOND_NS
+TOOLS_TTL_MS = 3_600_000
+TOOLS_CACHE_SCOPE = "private"
+CLIENT_INFO_KEY = "io.modelcontextprotocol/clientInfo"
+NOTICE = ("tessr system mcp: the MCP door an agent starts. It is waiting for an agent's MCP",
+          "messages on standard input: there is nothing to type. Ctrl-C stops it.")
+"""The first two of the three lines the door writes on standard error when its standard input is a terminal
+(UGD-6); the third names its log."""
+
+INSTRUCTIONS = (
+    "Tessera answers questions about this repository's registries of numbered documents. "
+    "resolve: the file, byte range and line range of one address. "
+    "cites: the addresses a node cites. citers: the citations of an address. "
+    "brief: everything the repository declares about an address or a declared name, one hop each way; ask for the "
+    "short brief first (short true), then only what it does not answer. "
+    "check: the verdict on a tree, every refused citation and entry. "
+    "list: every allocated number of one registry with its title, state, path and line. "
+    "kinds: every declared registry and the address forms it serves. "
+    "A refusal's did you mean line names addresses to ask for, by address and title: a suggestion is never an "
+    "answer; call the tool again with the address you chose. "
+    "Every answer is the engine's JSON, stamped with the coordinate it describes (the tree or commit it read). "
+    "Every answer is bounded: a non-empty bounds.truncated means the answer is incomplete; call cites, citers, "
+    "check or list again with next_offset to read the rest of a list, or brief with list set to the record's field "
+    "and offset to its next_offset, at the same coordinate. "
+    "The door is read-only: it never writes and never fetches. "
+    "If you also run tessr in a shell here, draft first, unless the human told you not to: run tessr status, and if "
+    "it prints drafting: off, run tessr draft start and do what its next: line says. While you draft, never edit "
+    ".tessera/moves by hand, never switch branch to get a final number and never add --now. When your work is done, "
+    "push the branch and report tessr draft stop --plan to the human, who alone validates.")
+
+_TREE = {"type": "string", "minLength": 1,
+         "description": 'the tree judged: "default", "worktree", "staged", or a revision; default "worktree"'}
+_ADDRESS = {"type": "string", "minLength": 1, "description": "a registry address, <PREFIX>-<n> or <PREFIX>-<n>.<section>"}
+_OFFSET = {"type": "integer", "minimum": 0,
+           "description": "the position of the first list item to return; a truncation record's next_offset"}
+_ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
+
+
+def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"name": name, "description": description, "annotations": _ANNOTATIONS,
+            "inputSchema": {"type": "object", "properties": properties, "required": required,
+                            "additionalProperties": False}}
+
+
+TOOLS: list[dict[str, Any]] = [
+    _tool("resolve", "Resolve one address: its file, byte range, line range and state.",
+          {"address": _ADDRESS, "tree": _TREE}, ["address"]),
+    _tool("cites", "The addresses the node at an address cites, in first-occurrence order, in the working tree.",
+          {"address": _ADDRESS, "offset": _OFFSET}, ["address"]),
+    _tool("citers", "The citations of an address and of every address under it, by path then line, in the working "
+                    "tree; columns in Unicode code points.",
+          {"address": _ADDRESS, "offset": _OFFSET}, ["address"]),
+    _tool("brief", "Everything the repository declares about an address or a declared name: the node's text, its "
+                   "cites and citers, and what one hop does not cover. Ask for the short brief first (short true), then "
+                   "only the list or the section you need: the long brief, the default, can be many times the node's "
+                   "text.",
+          {"address": {**_ADDRESS, "description": f"{_ADDRESS['description']}, or a declared name"},
+           "tree": _TREE,
+           "short": {"type": "boolean", "description": "the short brief: the node's text as its outline (each "
+                                                       "addressed heading with its lines and bytes), the coverage and "
+                                                       "the neighbours (cites, cited_by, outside_policy) as counts per "
+                                                       "registry, with the commands that list them; default false"},
+           "list": {"type": "string", "enum": list(BRIEF_LISTS),
+                    "description": "one list of the long brief, read alone from offset: a coverage list, or cites, "
+                                   "cited_by or outside_policy, each citer carrying the address it cites (cited); a "
+                                   "truncation record's field"},
+           "offset": {**_OFFSET, "description": "with list only: the position of its first item to return; a "
+                                                "truncation record's next_offset"}}, ["address"]),
+    _tool("check", "Judge a tree: the configuration, the entries, the unregistered files and every citation; reads "
+                   "the ledgers as last fetched.",
+          {"tree": _TREE, "changed": {"type": "boolean",
+                                      "description": "judge only what a change relative to HEAD can affect"},
+           "offset": _OFFSET}, []),
+    _tool("list", "Every allocated number of one registry, ascending, with its title, its state in the tree, its path "
+                  "and the line of its root.",
+          {"registry": {"type": "string", "minLength": 1, "description": "a declared registry key, as kinds lists it"},
+           "tree": _TREE, "offset": _OFFSET}, ["registry"]),
+    _tool("kinds", "Every declared registry: its prefix, title, lifetime, storage, counter, row counts by state and "
+                   "the address forms it serves.", {}, []),
+]
+_BY_NAME = {tool["name"]: tool for tool in TOOLS}
+_TYPES = {"string": lambda value: isinstance(value, str),
+          "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
+          "boolean": lambda value: isinstance(value, bool)}
+
+
+class ProtocolError(Exception):
+    """A JSON-RPC error answer; `ending` closes the session after it is written (UGD-6: a refused gated
+    `tools/list` at a closed door or for a withdrawn client)."""
+
+    def __init__(self, code: int, message: str, data: Any = None, ending: bool = False):
+        super().__init__(message)
+        self.code, self.message, self.data, self.ending = code, message, data, ending
+
+
+class Refused(Exception):
+    """The engine's refusal of a gated request: its error object, and whether it ends the session. `failed`: no
+    refusal by Tessera's rules but a failure of the engine, or of the client reaching it (UGD-6, an error)."""
+
+    def __init__(self, error: Any, failed: bool = False):
+        super().__init__(rendered(error))
+        self.error, self.ending, self.failed = error, bool(_codes(error) & set(ENDING)), failed
+
+
+def _expected(rule: dict[str, Any]) -> str:
+    if "enum" in rule:
+        return f"one of {', '.join(rule['enum'])}"
+    if rule["type"] == "string":
+        return "a non-empty string"
+    if rule["type"] == "integer":
+        return f"an integer >= {rule['minimum']}"
+    return "a boolean"
+
+
+def _schema_failure(name: str, arguments: Any) -> TesseraError | None:
+    """Why `arguments` fail the tool's input schema, as the `E-CLI-USAGE` naming the property, or `brief`'s rule
+    across its arguments (`_brief_failure`); None when they pass (the schemas use only these keywords)."""
+    schema = _BY_NAME[name]["inputSchema"]
+    properties = schema["properties"]
+
+    def usage(prop: str, expected: str, found: str) -> TesseraError:
+        return fail("E-CLI-USAGE", f"{name}.{prop}", "the tool input fails its schema", expected, found,
+                    f"call {name} with {prop}, {properties[prop]['description']}")
+
+    if not isinstance(arguments, dict):
+        return fail("E-CLI-USAGE", name, "the tool input fails its schema", "an object of arguments",
+                    canonical_json(arguments).decode("utf-8"), f"call {name} with an object of its declared arguments")
+    unknown = sorted(set(arguments) - set(properties))
+    if unknown:
+        return fail("E-CLI-USAGE", f"{name}.{unknown[0]}", "the tool input fails its schema",
+                    f"one of {', '.join(sorted(properties))}", "an unknown argument",
+                    f"call {name} with its declared arguments only")
+    missing = [prop for prop in schema["required"] if prop not in arguments]
+    if missing:
+        return usage(missing[0], f"{_expected(properties[missing[0]])} (required)", "nothing")
+    for prop, value in sorted(arguments.items()):
+        rule = properties[prop]
+        if not _TYPES[rule["type"]](value) or (rule["type"] == "string" and len(value) < rule.get("minLength", 0)) \
+                or (rule["type"] == "integer" and value < rule["minimum"]) \
+                or ("enum" in rule and value not in rule["enum"]):
+            return usage(prop, _expected(rule), canonical_json(value).decode("utf-8"))
+    return _brief_failure(arguments) if name == "brief" else None
+
+
+def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
+    """`brief`'s rule across its arguments (UG-6.4): `offset` reads the one list `list` names, and `list` reads it
+    from the long brief, so `offset` without `list` and `list` with `short` are refused."""
+    if "offset" in arguments and "list" not in arguments:
+        return fail("E-CLI-USAGE", "brief.offset", "offset reads the one list that list names",
+                    "offset together with list", "offset without list",
+                    f"call brief with list, one of {', '.join(BRIEF_LISTS)}, or without offset")
+    if "list" in arguments and arguments.get("short"):
+        return fail("E-CLI-USAGE", "brief.list", "list reads one list of the long brief",
+                    "list without short", "list with short", "call brief with list and without short")
+    return None
+
+
+def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tuple[str, str, dict[str, Any]]:
+    """The one engine request a tool call maps to (UG-6.4's table): its method, path and body, with the
+    admission's bounds."""
+    tree = arguments.get("tree", "worktree")
+    if name == "kinds":
+        return "GET", "/v1/kinds", {"bounds": bounds}
+    if name == "resolve":
+        return "POST", "/v1/resolve", {"address": arguments["address"], "tree": tree, "bounds": bounds}
+    if name == "brief":
+        short = {"short": True} if arguments.get("short") else {}
+        listed = {"list": arguments["list"], "offset": arguments.get("offset", 0)} if "list" in arguments else {}
+        return "POST", "/v1/brief", {"term": arguments["address"], "tree": tree, "bounds": bounds, **short, **listed}
+    offset = arguments.get("offset", 0)
+    if name == "cites":
+        return "POST", "/v1/cites", {"address": arguments["address"], "bounds": bounds, "offset": offset}
+    if name == "citers":
+        return "POST", "/v1/citers", {"address": arguments["address"], "units": "utf-32", "bounds": bounds,
+                                      "offset": offset}
+    if name == "list":
+        return "POST", "/v1/list", {"registry": arguments["registry"], "tree": tree, "bounds": bounds,
+                                    "offset": offset}
+    return "POST", "/v1/check", {"tree": tree, "changed": arguments.get("changed", False), "bounds": bounds,
+                                 "offset": offset}
+
+
+def _codes(error: Any) -> set[str]:
+    return {item["code"] for item in (error if isinstance(error, list) else [error])}
+
+
+def launch_name(client: str | None) -> str:
+    """The client name the door admits on: its launch argument, the rule of `mcp.clients` (UGD-6 S1), checked
+    before the door reads its input."""
+    if client is None or CLIENT_NAME.fullmatch(client) is None:
+        raise fail("E-MCP-LAUNCH", "tessr system mcp --client", "the door was launched without a valid client name",
+                   "1 to 64 characters of [A-Za-z0-9._-]", "no --client" if client is None else sent(client),
+                   f"to launch it as {PLUGIN_MANIFEST} declares, a file this writes: tessr setup agents; to launch it by "
+                   "hand: tessr system mcp --client <name>")
+    return client
+
+
+def server_info() -> dict[str, str]:
+    """The MCP `serverInfo` (UG-6.4): the server's name and the product's version (AC-269)."""
+    return {"name": "tessera", "version": product_version()}
+
+_EOF = object()
+
+
+class Admission(NamedTuple):
+    """What one `POST /v1/door/admit` returned: the client carrying the door's headers, the bounds of every answer,
+    and the rate limit (UGD-6 S2)."""
+
+    client: Client
+    bounds: dict[str, int]
+    max_calls_per_minute: int
+
+
+class CallWindow:
+    """The monotonic times of the tool calls one door process served in the last 60 s (UGD-6 S2).
+    invariant: a time is kept only while it is less than 60 s old, so the window holds at most the largest limit
+    admitted (6 000 times)."""
+
+    def __init__(self) -> None:
+        self.served: deque[int] = deque()
+
+    def take(self, now_ns: int, limit: int) -> int | None:
+        """Count a call at `now_ns` when fewer than `limit` served calls are less than 60 s old, and return None;
+        else count nothing and return the whole seconds until enough of them leave the window to serve it."""
+        while self.served and self.served[0] <= now_ns - WINDOW_NS:
+            self.served.popleft()
+        if len(self.served) < limit:
+            self.served.append(now_ns)
+            return None
+        leaving = self.served[len(self.served) - limit]
+        return -(-(leaving + WINDOW_NS - now_ns) // SECOND_NS)
+
+
+def _rate_refusal(limit: int, counted: int, wait_s: int) -> TesseraError:
+    return fail("E-MCP-RATE", "mcp.max_calls_per_minute", "the door has served its limit of tool calls",
+                f"at most {limit} tool calls in any 60 s", f"{counted} tool calls in the last 60 s",
+                f"retry after {wait_s} s, or raise mcp.max_calls_per_minute on the default branch")
+
+
+class Server:
+    def __init__(self, stdin: BinaryIO, stdout: BinaryIO, cwd: Path, name: str, call_log: int | None = None,
+                 clock: Callable[[], int] = time.monotonic_ns, log: DoorLog | None = None):
+        """`name` is the launch name (`launch_name`); `clientInfo` is never read for admission, in either era: it is
+        only written to the door's log. `call_log` is the open descriptor of the call log (`open_call_log`), None
+        when it is off. `clock` is the monotonic clock, in nanoseconds, that the call log and the rate limit read.
+        `log` is the door's log (`DoorLog`); without one, the door writes no log file and its errors still go to
+        standard error."""
+        self.stdin, self.stdout, self.cwd, self.name, self.call_log = stdin, stdout, cwd, name, call_log
+        self.clock = clock
+        self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
+        self.session = uuid.uuid4().hex if call_log is not None else None
+        self.outcome = OUTCOME_OK
+        # Whether the request being answered failed rather than being refused (UGD-6, an error), and the cause of
+        # the session's end, which the log's `exit` line names; the client line is written once (`_introduce`).
+        self.failed = False
+        self.cause = "the input ended"
+        self.introduced = False
+        self.taken = 0
+        self.window = CallWindow()
+        self.era: str | None = None
+        self.admission: Admission | None = None
+        self.lock = threading.Lock()
+        self.pending: set[Any] = set()
+        self.cancelled: set[Any] = set()
+
+    def send(self, message: dict[str, Any]) -> int:
+        """Write one message; returns the bytes written, its newline included."""
+        line = canonical_json({"jsonrpc": "2.0", **message}) + b"\n"
+        self.stdout.write(line)
+        self.stdout.flush()
+        return len(line)
+
+    def _log(self, taken: int, method: Any, params: Any, size: int | None) -> None:
+        """One call-log line for a served `tools/list` or `tools/call`; `size` is None when the host cancelled the
+        request and no reply was written. The tool is named only when it is one of `TOOLS`."""
+        if self.call_log is None or method not in LOGGED_KINDS:
+            return
+        name = params.get("name") if isinstance(params, dict) else None
+        record = {"t_ns": taken, "session": self.session, "era": self.era, "kind": LOGGED_KINDS[method],
+                  "tool": name if method == "tools/call" and name in _BY_NAME else None,
+                  "outcome": self.outcome, "bytes": size}
+        with exclusive(self.call_log):
+            os.write(self.call_log, canonical_json(record) + b"\n")
+
+    def _read(self, inbox: queue.Queue) -> None:
+        """The input, line by line, onto `inbox`; a cancellation is taken here, so that it reaches a request the
+        serving loop is still answering."""
+        for line in _lines(self.stdin):
+            if not line.strip():
+                continue
+            try:
+                message: Any = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                inbox.put(ValueError(f"not a JSON message: {exc}"))
+                continue
+            if isinstance(message, dict) and message.get("method") == "notifications/cancelled" and "id" not in message:
+                params = message.get("params")
+                ident = params.get("requestId") if isinstance(params, dict) else None
+                with self.lock:
+                    if _hashable(ident) and ident in self.pending:
+                        self.cancelled.add(ident)
+                continue
+            if isinstance(message, dict) and "method" in message and "id" in message and \
+                    message["method"] != "initialize" and _hashable(message["id"]):
+                with self.lock:
+                    self.pending.add(message["id"])
+            inbox.put(message)
+        inbox.put(_EOF)
+
+    def _answered(self, ident: Any) -> bool:
+        """Whether the reply to `ident` is still owed: false once the host cancelled it (UGD-6)."""
+        with self.lock:
+            if not _hashable(ident):
+                return True
+            owed = ident not in self.cancelled
+            self.pending.discard(ident)
+            self.cancelled.discard(ident)
+            return owed
+
+    def run(self) -> int:
+        """Serve until the host closes the input (exit 0), a handshake admission is refused (exit 1), or the engine
+        closes the door on this session (exit 0, after answering the request); `cause` then names why, for the log's
+        `exit` line. A message the door cannot read is answered and logged as an error (UGD-6)."""
+        inbox: queue.Queue = queue.Queue()
+        threading.Thread(target=self._read, args=(inbox,), daemon=True).start()
+        while True:
+            message = inbox.get()
+            if message is _EOF:
+                self.cause = "the input ended"
+                return EXIT_SERVED
+            if isinstance(message, Exception):
+                self.send({"id": None, "error": {"code": PARSE_ERROR, "message": str(message)}})
+                self.log.event(f"error a message the door cannot read: {message}", error=True)
+                continue
+            if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+                self.send({"id": None, "error": {"code": INVALID_REQUEST, "message": "not a JSON-RPC 2.0 message"}})
+                self.log.event("error a message the door cannot read: not a JSON-RPC 2.0 message", error=True)
+                continue
+            if "method" not in message or "id" not in message:
+                continue
+            ident, method, params = message["id"], message["method"], message.get("params") or {}
+            taken = self.taken = self.clock()
+            began = time.monotonic()
+            self.outcome = OUTCOME_OK
+            self.failed = False
+            refused = False
+            try:
+                result, ending = self._answer(method, params)
+                reply: dict[str, Any] = {"id": ident, "result": result}
+            except ProtocolError as exc:
+                error = {"code": exc.code, "message": exc.message}
+                if exc.data is not None:
+                    error["data"] = exc.data
+                reply, ending = {"id": ident, "error": error}, exc.ending
+                self.outcome = _protocol_outcome(exc)
+                refused = method == "initialize" and exc.code == REFUSED
+            size = self.send(reply) if self._answered(ident) else None
+            self._log(taken, method, params, size)
+            self._logged(method, params, size, time.monotonic() - began)
+            if refused:
+                self.cause = "the admission refused"
+                return EXIT_REFUSED
+            if ending:
+                self.cause = "the door closed" if "E-MCP-CLOSED" in self.outcome.split(",") else "the client removed"
+                return EXIT_SERVED
+
+    def _logged(self, method: Any, params: Any, size: int | None, seconds: float) -> None:
+        """The request in the door's log (UGD-6): counted by outcome, and a `request` line, naming the method and a
+        `tools/call`'s tool, when it was refused or failed or took 1 000 ms or more; never an argument or an
+        answer."""
+        if size is None:
+            kind = doorlog.CANCELLED
+        elif self.outcome == OUTCOME_OK:
+            kind = doorlog.ANSWERED
+        else:
+            kind = doorlog.FAILED if self.failed else doorlog.REFUSED
+        name = params.get("name") if isinstance(params, dict) else None
+        named = bare(method) if isinstance(method, str) else quoted(method)
+        subject = f"{named} {name}" if method == "tools/call" and name in _BY_NAME else named
+        codes = self.outcome if kind in (doorlog.REFUSED, doorlog.FAILED) else None
+        self.log.request(lambda: subject, kind, codes, seconds)
+
+    def _error(self, error: Any) -> None:
+        """A failure of the engine, or of the client reaching it: an `error` event, in the log and on standard
+        error."""
+        self.log.event(f"error {rendered(error)}", error=True)
+
+    def _introduce(self, verdict: str, era: str, info: Any) -> None:
+        """The log's `client` line, once a session's first admission is decided: the launch name, `verdict`, the
+        era's protocol version, and the name and version the client reports (`clientInfo`), as JSON strings."""
+        if self.introduced:
+            return
+        self.introduced = True
+        reports = ""
+        if isinstance(info, dict) and "name" in info:
+            reports = f", reports {quoted(info['name'])}" + (f" {quoted(info['version'])}" if "version" in info else "")
+        self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
+
+    def _admit(self, era: str, info: Any) -> Admission:
+        """The admission (UG-6.4) on the launch name: one `POST /v1/door/admit`, the session's first one introduced
+        in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
+        reached."""
+        try:
+            client = Client(find_worktree(self.cwd), {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name})
+            status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
+        except TesseraError as exc:
+            status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
+        if "error" in payload:
+            failed = _failure(status)
+            if failed:
+                self._error(payload["error"])
+            codes = ",".join(sorted(_codes(payload["error"])))
+            self._introduce(f"{doorlog.FAILED if failed else doorlog.REFUSED} {codes}", era, info)
+            raise Refused(payload["error"], failed)
+        self._introduce("admitted", era, info)
+        return Admission(client, {"max_results": payload["max_results"], "max_bytes": payload["max_bytes"]},
+                         payload["max_calls_per_minute"])
+
+    def _answer(self, method: Any, params: Any) -> tuple[dict[str, Any], bool]:
+        """The era rules of UGD-6: a request carrying a per-request version is modern, `initialize` is legacy,
+        and the first request served fixes the era of the process; an unversioned `ping` is answered before and
+        after `initialize` and fixes nothing (reading 2)."""
+        meta = params.get("_meta") if isinstance(params, dict) else None
+        if isinstance(meta, dict) and VERSION_KEY in meta:
+            if self.era == LEGACY:
+                raise ProtocolError(INVALID_REQUEST, "this process serves a handshake session: a request carrying "
+                                                     "a per-request protocol version is refused")
+            requested = meta[VERSION_KEY]
+            if requested != CURRENT_REVISION:
+                raise ProtocolError(UNSUPPORTED_VERSION, f"unsupported protocol version {requested}",
+                                    {"supported": list(SUPPORTED_VERSIONS), "requested": requested})
+            if not isinstance(meta.get(CAPABILITIES_KEY), dict):
+                raise ProtocolError(INVALID_PARAMS, f"the request's _meta carries no {CAPABILITIES_KEY}")
+            self.era = MODERN
+            return self._modern(method, params)
+        if method == "ping" and self.era != MODERN:
+            return {}, False
+        if self.era == MODERN:
+            raise ProtocolError(INVALID_REQUEST, "this process serves the current revision: every request carries "
+                                                 f"_meta {VERSION_KEY}")
+        if method == "initialize":
+            if self.era == LEGACY:
+                raise ProtocolError(INVALID_REQUEST, "the server is already initialized")
+            return self._initialize(params), False
+        if self.era is None:
+            raise ProtocolError(INVALID_REQUEST, "the server is not initialized and the request carries no _meta "
+                                                 f"{VERSION_KEY}")
+        if method == "tools/list":
+            return {"tools": TOOLS}, False
+        if method == "tools/call":
+            return self._call(params)
+        raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {method}")
+
+    def _modern(self, method: Any, params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        """A current-revision request: `server/discover` is never gated; `tools/list` and `tools/call` are gated by
+        the engine, each by its own admission (reading 3), every result marked complete and stamped with the
+        server's identity; `tools/list` also carries its cache fields, constant for a build (reading 6)."""
+        stamp = {"resultType": "complete", "_meta": {SERVER_KEY: server_info()}}
+        if method == "server/discover":
+            return {**stamp, "supportedVersions": list(SUPPORTED_VERSIONS), "capabilities": {"tools": {}},
+                    "instructions": INSTRUCTIONS}, False
+        if method == "tools/list":
+            try:
+                self._admit(CURRENT_REVISION, meta_of(params).get(CLIENT_INFO_KEY))
+            except Refused as exc:
+                self.failed = exc.failed
+                raise ProtocolError(TESSERA_REFUSAL, str(exc), {"error": exc.error}, exc.ending) from None
+            return {**stamp, "tools": TOOLS, "ttlMs": TOOLS_TTL_MS, "cacheScope": TOOLS_CACHE_SCOPE}, False
+        if method == "tools/call":
+            result, ending = self._call(params)
+            return {**stamp, **result}, ending
+        raise ProtocolError(METHOD_NOT_FOUND, f"tessr system mcp does not serve {method}")
+
+    def _initialize(self, params: Any) -> dict[str, Any]:
+        """The handshake: the admission, then the client's requested revision when the door speaks it, else
+        `HANDSHAKE_DEFAULT`; a refused admission is this request's error."""
+        requested = params.get("protocolVersion") if isinstance(params, dict) else None
+        version = requested if requested in HANDSHAKE_REVISIONS else HANDSHAKE_DEFAULT
+        try:
+            self.admission = self._admit(version, params.get("clientInfo") if isinstance(params, dict) else None)
+        except Refused as exc:
+            self.failed = exc.failed
+            raise ProtocolError(REFUSED, str(exc), {"error": exc.error}) from None
+        self.era = LEGACY
+        return {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": server_info(), "instructions": INSTRUCTIONS}
+
+    def _call(self, params: Any) -> tuple[dict[str, Any], bool]:
+        """One tool call, one engine request: the engine's response as the one text item, or its refusal, or the
+        input's schema failure, as an error result; a closed door or a withdrawn client ends the session after the
+        answer. A modern call is admitted first and uses that admission's bounds and rate limit; a handshake call
+        uses the one admission of `initialize`. A call over the rate limit is refused before the tool's endpoint
+        (UGD-6 S2)."""
+        name = params.get("name") if isinstance(params, dict) else None
+        if name not in _BY_NAME:
+            raise ProtocolError(INVALID_PARAMS, f"unknown tool {name}")
+        arguments = params.get("arguments", {})
+        failure = _schema_failure(name, arguments)
+        if failure is not None:
+            self.outcome = failure.diagnostics[0].code
+            return _error_result(failure.to_json()), False
+        try:
+            admission = self.admission if self.admission is not None else \
+                self._admit(CURRENT_REVISION, meta_of(params).get(CLIENT_INFO_KEY))
+            limit = admission.max_calls_per_minute
+            wait_s = self.window.take(self.taken, limit)
+            if wait_s is not None:
+                refusal = _rate_refusal(limit, len(self.window.served), wait_s)
+                self.outcome = refusal.diagnostics[0].code
+                return _error_result(refusal.to_json()), False
+            method, path, body = _request(name, arguments, admission.bounds)
+            try:
+                status, payload = admission.client.request(method, path, body)
+            except TesseraError as exc:
+                status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
+            if "error" in payload:
+                if _failure(status):
+                    self._error(payload["error"])
+                raise Refused(payload["error"], _failure(status))
+        except Refused as exc:
+            self.outcome = ",".join(sorted(_codes(exc.error)))
+            self.failed = exc.failed
+            return _error_result(exc.error, name), exc.ending
+        return {"content": [{"type": "text", "text": canonical_json(payload).decode("utf-8")}]}, False
+
+
+def _failure(status: int) -> bool:
+    """Whether an engine request's error is a failure (UGD-6, an error) rather than a refusal by Tessera's rules:
+    no answer (status 0, the client's own failure to reach the engine) or the engine's own failure (status 500 and
+    above)."""
+    return status == 0 or status >= 500
+
+
+def meta_of(params: Any) -> dict[str, Any]:
+    """A request's `_meta`, empty when it carries none."""
+    meta = params.get("_meta") if isinstance(params, dict) else None
+    return meta if isinstance(meta, dict) else {}
+
+
+def _protocol_outcome(exc: ProtocolError) -> str:
+    """The call-log outcome of a JSON-RPC error answer: the engine's codes when it carries a refusal, else the
+    JSON-RPC code."""
+    if isinstance(exc.data, dict) and "error" in exc.data:
+        return ",".join(sorted(_codes(exc.data["error"])))
+    return f"jsonrpc:{exc.code}"
+
+
+def open_call_log(environ: dict[str, str]) -> int | None:
+    """The call log's descriptor, opened for appending, when `TESSR_MCP_CALL_LOG` names a path; None when it is unset
+    or empty. Every line is one `os.write` on an `O_APPEND` descriptor under the file's lock (`foundation.lock.exclusive`),
+    so doors sharing one log never interleave a line, on Windows too, where O_APPEND is not atomic across processes.
+    A path that cannot be opened refuses the launch."""
+    path = environ.get(CALL_LOG_ENV, "")
+    if not path:
+        return None
+    try:
+        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY, 0o600)
+    except OSError as exc:
+        raise fail("E-MCP-LAUNCH", CALL_LOG_ENV, "the door's call log cannot be opened", "a writable file path",
+                   f'"{path}" ({exc.strerror})', f"set {CALL_LOG_ENV} to a writable path, or unset it") from None
+
+
+def _error_result(error: Any, tool: str | None = None) -> dict[str, Any]:
+    """A refusal as a tool's error result; a suggestion is rendered as the call to make, `<tool> <address>`."""
+    return {"content": [{"type": "text", "text": rendered(error, tool)}], "isError": True}
+
+
+def _lines(stream: BinaryIO) -> Iterator[bytes]:
+    """The stream's lines, read in chunks from an unbuffered stream, which holds no lock while it blocks: a reader
+    thread still blocked in it when the door exits does not abort the interpreter's shutdown, as a blocked read of
+    the buffered `sys.stdin.buffer` does (the interpreter cannot take its lock to finalize it)."""
+    pending = b""
+    while True:
+        chunk = stream.read(CHUNK_BYTES)
+        if not chunk:
+            if pending:
+                yield pending
+            return
+        pending += chunk
+        *complete, pending = pending.split(b"\n")
+        for line in complete:
+            yield line + b"\n"
+
+
+def _hashable(value: Any) -> bool:
+    return isinstance(value, (str, int)) and not isinstance(value, bool)
+
+
+def main(client: str | None) -> int:
+    """Serve the door (UGD-6): its log opened first, so that a refused launch is logged too; on a terminal, its three
+    lines on standard error before it reads anything. An interrupt ends it with status 130 and no traceback; an
+    exception it did not expect is logged with its traceback, also on standard error, and ends it with status 1."""
+    interrupt = doorlog.Interrupt()
+    log: DoorLog | None = None
+    try:
+        terminal = is_terminal(sys.stdin)
+        log, clone = DoorLog.opened(MCP_DOOR, Path.cwd(), terminal)
+        if clone is not None:
+            log.start(f"clone {clone.as_posix()}")
+        try:
+            name = launch_name(client)
+            call_log = open_call_log(dict(os.environ))
+        except TesseraError as exc:
+            log.event(f"error {exc}", error=True)
+            log.exited(exc.exit_code, "the launch refused")
+            return exc.exit_code
+        if terminal:
+            log.notice(NOTICE)
+        build_digest()  # the door's build, taken before its first message (UG-21.1, a stale client)
+        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log)
+        try:
+            status = interrupt.serve(log, server.run)
+        finally:
+            sys.stdout.buffer.close()
+            if call_log is not None:
+                os.close(call_log)
+        log.exited(status, server.cause)
+        return status
+    except Exception:
+        failed = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
+        failed.event(f"error {traceback.format_exc()}", error=True)
+        failed.exited(EXIT_REFUSED, "an exception the door did not expect")
+        return EXIT_REFUSED

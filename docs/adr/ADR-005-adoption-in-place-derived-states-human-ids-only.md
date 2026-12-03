@@ -1,0 +1,715 @@
+# ADR-5 — Adoption in place, derived states, human ids only
+
+## 1. Context
+
+Most teams that could use Tessera already have documentation: folders of decision records,
+specifications, plans, each named by its own convention. A tool that demands renaming every file,
+or writing ids into every document, is a migration project nobody starts. And documents move,
+split and disappear in ordinary work: Tessera must keep every id honest through that without
+guessing which file a vanished one became.
+
+## 2. Decision
+
+- **Adoption in place, zero changes to the documents** (RUL-12). Adoption is a mint that records a
+  path and a blob hash in the Ledger; the working tree never changes. A numbered file takes its
+  number from the Registry's file-name template; unnumbered files receive ids in a deterministic
+  first-adoption order (sorted path), recorded and never recomputed. Minted entries are named by
+  the template; adopted files keep their names. Symlinks and front-matter ids are rejected as
+  mapping mechanisms. `tessr adopt <path>… [--plan]`; convergence also adopts numbered files when
+  it creates a Ledger.
+- **Four names are never a candidate.** Decided and built on 2026-11-26. A file named `README.md`, `index.md`,
+  `template.md` or `_template.md`, at any depth of a directory Registry's storage, that the Registry's template does
+  not number, is no candidate: C3 raises no `E-ENTRY-UNREGISTERED` for it, the commit hook's adoption and the
+  adoption of its folder pass over it, and `tessr adopt <that file>` refuses it `E-ADOPT-OUTSIDE`, its message `the
+  path is not a candidate document (README.md, index.md, template.md and _template.md are never entries)` and its
+  `next:` `rename it, then adopt it there: git mv <path> <new path> && tessr adopt <new path>`. A file the template
+  numbers, `{PREFIX}-{n:03}-{title}/README.md` among them, is a candidate as before, and a file a Ledger row
+  already resolves to is that row's Entry, whatever its name. The citations and the links of such a file are
+  judged as before.
+  - **It is the drafts' rule, applied at every judgement.** `init`, `setup declare` and `setup detect` exclude
+    these four names when they draft, by writing each file they find into `exclude`. A `README.md` written the
+    day after was a candidate, and its `next:` named its adoption. Under the rule a file is left out by its name,
+    never by the day it was written. The drafts write each such file they find into `exclude` as before: the
+    pattern says nothing the rule does not, and it is written where a reader of the configuration looks.
+  - **For one of the four, the rule answers, a pattern or not.** `tessr adopt` of one of the four names that its
+    template does not number gives the message that names the four and the rename, whether or not an `exclude`
+    pattern covers the file too. A file outside the four that a pattern covers keeps the message `the path is
+    not a candidate document (excluded by registries.<key>.storage.exclude)` and its `next:`, which removes the
+    pattern. **What breaks if this is wrong:** told to remove its pattern and land that change to adopt it, the
+    owner of a `README.md` does so, and the adoption is refused again, by the rule: a `next:` that leads to a
+    second refusal is no action that fixes the finding.
+  - **Why a candidate rule, and no `next:` that excludes the file.** `exclude` is part of the storage, which
+    takes effect once it lands: a commit that adds the pattern and the file together is refused, the file still
+    a candidate of the storage the Default branch declares, so one `README.md` would take two landings; and a
+    pattern the drafts wrote would reach only the registries drafted after it. The rule reaches every Registry,
+    changes no configuration, and leaves no `next:` to follow.
+  - **Why these four.** They are the names the drafts already leave out. No name is added without a case.
+  - **What breaks if this is wrong.** A record written as `index.md` in a Registry's folder gets no number and no
+    finding; its adoption by name says why, and how. The rule only removes a refusal, so a clone on an older
+    build still refuses such a file: the hooks and the CI of a repository move to the build together.
+  - **The User guide, once built.** UG-14.1's paragraph on the `exclude` list says that the four names are left
+    out with or without a pattern, UG-2.1 names the four among the files `adopt` passes over, and UG-2.1 keeps its
+    `excluded` line.
+- **A Registry may share its folder, the root included** (RUL-182.1, from the second quickstart
+  run, where 17 decision records, `adr-001-use-adrs.md` to `adr-017-…`, stood at the repository root beside its
+  `README.md` and were adopted only by a move). A directory storage declares `candidates`, `"all"` by default, or
+  `"named"`:
+  - **`"all"`** is today's rule (UG-15.3): every `.md` file under the path, at any depth, is a candidate, the four
+    names above aside, and an unnumbered one is adopted under the counter's next number.
+  - **`"named"`**: a candidate is exactly a file whose Locator the file-name template matches (UGD-16.1, step 2), less a
+    match whose number field reads a date lead, which states no number. No other file under the path is a candidate:
+    it is no Unregistered file, C3 raises nothing for it, the commit hook and the adoption of the folder pass over it,
+    and its citations and links are judged as any file's. A match whose digits the template does not write that way
+    stays a candidate, refused `E-FORM-NAME` (`adr-18-cache.md` under `adr-{n:03}-{title}.md`), so a record numbered
+    by hand off its width is never silently left out. `exclude` still removes a file. The four names need no rule: a
+    template that names none of them makes none a candidate.
+  - **The root.** `storage.path = "."` is accepted with `candidates = "named"` alone, and refused `E-CONFIG-SEMANTIC`
+    with `"all"`, written or by default, which would make every markdown file of the repository a candidate. It is
+    accepted wherever a storage path is written: by hand, by `tessr setup declare .` (ADR-26.2.19), and by `tessr
+    registry move <key> --path .`, which writes `candidates = "named"` beside the path. A path under `.git` or
+    `.tessera` is never a candidate.
+  - **Overlap, rule S3, is read by candidates for a named storage** (UGD-15). A storage at P with `candidates =
+    "named"` contains another storage under P only when the first path component of its template, matched as UGD-16.1's
+    step 2 matches a name and under full case folding, matches that storage's first path component below P. So `adr`
+    at `.` with `adr-{n:03}-{title}.md` and `rulings` at `docs/rulings` both validate, `{title}/{PREFIX}-{n}.md` at
+    `.` beside `docs/rulings` is refused, and two storages at one path stay refused, as today. S8 already reads a
+    candidate; S14 reads one too: a Declaring file lies inside a named storage only when its template names it.
+  - **A bound Entry keeps its file.** A file a Ledger row resolves to is that row's Entry, whatever its name, as for
+    the four names. A `git mv` of it under the path to a name the template does not name is followed as UG-9.2 follows
+    a move, never read as the Entry's removal, and is refused `E-ENTRY-NAME`, its `next:` the move back to the
+    template's rendering: under `"named"` a record holds a name the template names, else a reader of the folder cannot
+    tell a record from the files beside it.
+  - **`tessr adopt` of a file the template does not name** is refused `E-ADOPT-OUTSIDE`, `the path is not a candidate
+    document (registry <key> holds only the files its template, <template>, names)`, its `next:` the rename to the
+    template's rendering when the name states the prefix and a number as ADR-26.2.21 reads a name, or starts with a
+    number as the name notice below reads one (amended on 2026-11-30), `git mv <file> <rendering> && tessr adopt
+    <rendering>` (`mv` for a file the index does not hold), else `rename it as <template> names a record, then adopt
+    it there: git mv <path> <new path> && tessr adopt <new path>`.
+  - **A file that states the prefix off the template is a finding** (RUL-183.2). Under `"named"`,
+    a markdown file where the template names files (directly at the path, for a template with no `/`) whose name
+    states the Registry's prefix, or a Former prefix, with a number, and which the template does not name, is refused
+    `E-FORM-NAME` by C3, at the file: `<path>: the name states <PREFIX> and the number <n>, and the template of
+    registry <key>, <template>, does not name it, so the file is no record; expected a name the template names, found
+    <name>`. A name states the prefix as ADR-26.2.21 reads one: it begins with the prefix, in its case or in
+    lowercase, then `-`, `_` or a space, then digits, so `ADR-018-cache.md` and `adr_018.md` state `ADR` and 18, and
+    `adr-template.md` states nothing and raises nothing. The file is no candidate and is never adopted on its own: the
+    commit hook's adoption, under `policy.adopt_on_commit` too, and the adoption of the folder pass over it, and
+    `tessr adopt` refuses it as the bullet above says. Its `next:` renames it, as `E-ADOPT-NAME-NUMBER`'s does: `to
+    adopt it as <id>, the number its name states: git mv <path> <rendering> && tessr adopt <rendering>`, the rendering
+    being the template's for the stated number with the title the old name held, while no Ledger row and no other
+    candidate holds that number and the target is free and portable (`mv` for a file the index does not hold); else
+    `rename it to a name <template> names, or to one that states no <PREFIX>`; then, for a file that is no record, `;
+    or exclude it (registries.<key>.storage.exclude)`. Under `"all"` such a file is a candidate already, and its
+    adoption is refused as *A name never contradicts its id* says. **What breaks if this is wrong:** without the
+    finding, `ADR-018-cache.md` is silently left out, and the next mint gives `ADR-18` to another document, which its
+    citations then cite; adopted on its own, it would take the counter's next number, an id its name denies.
+  - *Amended* (built on 2026-11-30): **a file whose name starts with a number off the template is noticed, never
+    refused**, beside RUL-183.2's finding. Under `"named"`, a markdown file where the template names files, which no
+    Registry's template names, which states no prefix, and whose name is digits reading a number of 1 or more, then
+    `-`, `_` or a space, then a title, then `.md` (`0019-use-redis.md`, as adr-tools numbers a record), gets one notice
+    when the rename to the template's rendering of that number with that title may take it, as the finding's rename
+    may: `notice[name]: <path> starts with a number but <template> does not name it; if it is a record`, then `next:
+    git mv <path> <rendering> && tessr adopt <rendering> --plan` (`mv` for a file the index does not hold), the plan
+    first since the file may be no record. Four digits reading 1900 to 2099 are a year (ADR-4.2) and get none, nor
+    does a name with no title. `check` prints it on standard output on every tree, `--changed` for the files it judges,
+    the commit hook on a pass, and `tessr status` for the default branch's commit; `--json` carries `check`'s as
+    `"name_notices"`, `{"path", "registry", "template", "target", "next"}` each, and `status`'s among its `notices`,
+    kind `"name"`. It changes no exit code. **What breaks if this is wrong:** refused, a root's `2024-notes.md` or
+    `01-intro.md` blocks a commit for a name the owner never meant as a record; silent, `0019-use-redis.md` is
+    committed as no record, and the next mint gives `ADR-19` to another document.
+  - *Amended* (decided and built on 2026-12-01): **the notice also fires when the number the name states
+    is held, and names its holder.** Before, a file such as `0019-use-redis.md` whose number a Ledger row or another
+    candidate held got no notice, since the rename cannot take that number: it committed at `✓ 0 findings` with no
+    word, and a second record numbered 19 went unseen. Every file the bullet above describes whose number is held, or
+    that the rename may take, gets the notice, the year and the name with no title still aside. Where the number is
+    free, the lines stay as above. Where it is
+    held, the words name the holder and say that adopting the file takes another number, and the `next:` is words, then
+    the rename to a path the owner chooses and the adoption's plan there:
+
+    ```
+    tessr: notice[name]: 0019-use-redis.md starts with a number but adr-{n:03}-{title}.md does not name it, and ADR-19 is adr-019-use-redis-cache.md, so adopting it takes another number; if it is a record
+      next: rename it as adr-{n:03}-{title}.md names a record, then adopt it: git mv 0019-use-redis.md <new path> && tessr adopt <new path> --plan
+    ```
+
+    The holder reads `<id> is <path>`, the file the judged tree holds for that number, an Entry's or another
+    candidate's; an Entry or a Ledger row whose file the tree does not hold reads `<id> is <state>`, the state the judge
+    gives it in that tree (`ADR-19 is retired`, `removed`, `pending` or `unbound` alike). `<new path>` is the line's one placeholder: the number it states, and whether the file is a
+    record of its own or a duplicate to merge into the holder, are the owner's knowledge; the plan then names the
+    number it takes, and the skip line below any number it passes over. `mv` for a file the index does not hold, as
+    above. `--json`'s item holds `"holder"`, `{"id", "path"}` for a file, `{"id", "path": null, "state"}` for a state,
+    which the line prints, null when the number is free; its `"target"` is null when the number is held. **What breaks if this is wrong:** silent, a duplicate
+    `ADR-19` lives beside the record its Citations resolve to, and nothing ever names it; with the rendering in place
+    of `<new path>`, the line would rename onto the holder's number, which the adoption refuses
+    `E-ADOPT-NUMBER-TAKEN`. **What it costs:** a root page whose name starts with a held number, `01-intro.md` beside
+    `ADR-1`, gets the notice on every check until `storage.exclude` names it.
+  - **What `init` and `setup detect` propose.** `"named"` for the root, always (ADR-26.2.21, ADR-26.2.19). For another
+    folder, nothing: an unnumbered file there may be a record, as `loose.md` beside `0001-one.md` is adopted under the
+    counter's next number. `setup detect` prints one hint instead, and changes nothing, when a folder `init` does not
+    recognise by name (ADR-26.2.21's list), under `"all"`, holds markdown files whose names state no number, by its
+    template, a candidate template or a date lead, the four names aside, beside two or more records that all match
+    its template: `hint: <n> files of <folder> are not numbered; if they are not records, declare candidates =
+    "named"`. A Registry declared `"named"` has the files its template does not name printed on one line, `not
+    candidates: <n> files the template does not name (<first> …)`. A folder recognised by name gets no hint: an
+    unnumbered file in `docs/adr` is a record. **What breaks if this is wrong:** proposed `"named"` on its own, every
+    unnumbered record of such a folder would stop being a candidate, silently; with no hint, a shared folder adopts its
+    guides as records until someone declares `"named"` by hand.
+  - **Why a declared key**, and neither the rule for every Registry nor a rule read from the files: under `"all"`, an
+    unnumbered file of `docs/decisions` is a record and is adopted (UG-18's `api-versioning.md`); a rule read from
+    which files exist would change a file's status when another file is added, the inference ADR-1.4 excludes.
+  - **What breaks if this is wrong.** A record whose name neither the template matches nor states the prefix,
+    `0018-cache.md` or `cache-decision.md` beside `adr-{n:03}-{title}.md`, is no candidate and no finding (a name that
+    states the prefix is one, above): it gets no number. A Citation of `ADR-18` is refused `E-CITE-UNKNOWN` until the
+    next mint grants `ADR-18` to another document, which that Citation then cites, silently. Its witnesses are that
+    refusal, while it lasts, and `setup detect`'s `not candidates:` line. With `"all"` at the root instead, the
+    `README.md`, the licence notes and the changelog would each be adopted as a record, for good; with S3 read by
+    folders, a Registry at the root would refuse every other Registry of the repository.
+  - **Schema 14 absorbs the key** (ADR-1.2). **The User guide, once built:** UG-15.3's paragraph and table on
+    candidates name the key and the root, UGD-15's S3 and S14 read candidates, UGD-16.1's step 3 says that a file the
+    template does not number is a candidate under `"all"` alone, UG-2.1 names the refusal, and UGD-2 the proposal.
+    AC-465 holds the test.
+- **A name never contradicts its id.** An unnumbered file whose name a
+  template `setup detect` would propose numbers (`ADR-5-retry-budget.md` under the default `{PREFIX}-{n}.md`)
+  is refused by `adopt`, `E-ADOPT-NAME-NUMBER`, naming the number the name states, before any write; the
+  remedy is to declare that template, rename the file or exclude it, and `setup detect` labels such a file in its
+  coverage. Adopting it under the counter's next number would record, for good, an id its own name
+  denies: the rot `E-ENTRY-NAME` refuses for a bound file, created at adoption.
+  - **A dated name states no number** (ADR-4.2; built on 2026-11-17): it is adopted under the counter's next number,
+    and its plan line reads `would adopt <id> <path> (not numbered: a date)`.
+  - **The `next:` offers a template only where declaring it grants what the name means** (built on 2026-11-17). It
+    names `declare <template> as registries.<key>.storage.file_name` only when that template, declared, numbers no
+    two candidates of the storage with one number, refuses none, and does not read the refused file's number as a
+    year, four digits from 1900 to 2099, the year rule of ADR-4.2 that withholds a rename line; it may leave other
+    candidates unnumbered. Otherwise it reads `rename the file, or exclude it (registries.<key>.storage.exclude)`. So
+    `ADR-5-retry-budget.md` beside `notes.md` is offered `{PREFIX}-{n}-{title}.md`, and `2024-roadmap.md` is offered
+    no template, whatever stands beside it. A `next:` that runs as printed never leads to `E-CONVERGE-DUPLICATE` and
+    never grants a year as an id.
+  - **The `next:` names first a rename that leads to an adoption** (decided and built on 2026-11-29, from the second
+    quickstart run, where `check`'s `next: tessr adopt` and this refusal's `rename the file` sent an adr-tools name,
+    `docs/adr/0003-use-kafka.md`, round in a loop, and only trial found a name that adopts). Its first choice runs as
+    printed: `to adopt it as <id>, the number its name states: git mv <file> <the declared template's rendering of
+    it> && tessr adopt <that path>`, while no Ledger row and no other candidate holds that number, it is no year, the
+    template's `{title}` has the title the old name held, and the target is free and portable; else `to adopt it under
+    the counter's next number, its name stating none: git mv <file> <its title>.md && tessr adopt <its title>.md`,
+    when that name is free and states no number; else `rename it to a name stating no number, then adopt it there:
+    git mv <file> <new path> && tessr adopt <new path>`. `mv` stands for `git mv` for a working-tree file the index does
+    not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
+    once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
+    when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
+- **`setup detect` proposes the renames as commands that run, or withholds them** (2026-10-30). Each line is
+  the command the file needs: `git mv` for a file the git index holds, `mv` for an untracked one (which
+  `git mv` refuses, and which is the commonest file in a folder not yet committed), `mkdir -p` first when the
+  target's directory is missing. A line is withheld, with its reason, when it could be false: every line of a
+  Registry one of whose rows the clone cannot judge without history it lacks (`shallow`), since that row may
+  follow a move to any file read as unregistered; and a name whose number reads as a year (`date`).
+  Renaming a registered Entry is `registry move`'s, which refuses the whole move, `E-MOVE-TITLE`, when an Entry needs a
+  title it does not have, rather than move the others and leave it under the old convention.
+- **The first adoption reads the default branch** (RUL-109). The adoption that
+  initialises a Ledger reads the Registry's storage in the default branch's commit, the one the Desired
+  state is read from (ADR-1), never a working tree: its rows carry that commit's paths and blobs, and
+  untracked, modified or deleted files in the converging clone change nothing. The first Ledger of a
+  Registry is therefore a function of the Desired state alone, byte-identical whichever clone converges
+  first, and equal to the projection `check` computes for that commit (ADR-8). A numbered file that
+  exists only in a working tree is an unregistered candidate once the Ledger exists, adopted by
+  `tessr adopt` like any other. Explicit `tessr adopt` still records the files it is given.
+- **The first adoption also records the numbers the folder's history removed** (RUL-156; built on 2026-11-16). A team that deletes a document once it is drained, a design note
+  folded into a decision record, leaves its number cited in audits, hooks and other documents. Declared later, such a
+  Registry could not land: its declaring commit was refused `E-CHECK-LEDGER` for every Citation of a deleted number,
+  and no `counter_start` could say that a lower number was granted once.
+  - **The rule.** For a directory Registry, the adoption that initialises its Ledger reads the first-parent history of
+    the default branch from its root to B, the commit it adopts from. A number N is **removed at initialisation** when
+    a commit of that history holds, under the Registry's storage path, a file the declaring configuration's
+    file-name template numbers N, its `exclude` patterns applied, and B's tree holds none. Each such N gets the row
+    `<n>\tremoved\t<locator>\t<blob>` in the initial Ledger commit: the last path that stated N, relative to the
+    storage path, and its blob in the first parent of the removing commit, the newest first-parent commit whose diff
+    against its first parent deletes the last path stating N (two such paths deleted by one commit: the first in
+    byte order). The initial commit's `op` holds `adopt <n>…`, then one line `remove <n> <commit>` per removed number,
+    ascending, so the removing commit is read, never walked again. Where the judgement of its sections' identity
+    starts is not recorded: it is derived from the configuration's history (ADR-6.2, RUL-162.2), so the initial commit
+    stays a function of the declaration and the numbers. The history read itself still reads every number, since only
+    numbers, never section identity, are read before the adoption (RUL-162.1). Its grant day is the adopted rows' day, B's
+    committer day. The counter is the greatest of `counter_start − 1`, the prefix's floor, the highest adopted number
+    and the highest removed number, so a removed number is never granted again, by `mint`, numbered adoption or a
+    reset.
+  - **A Reset floor is read first** (from the build of this section; built on 2026-11-16). A number at or below the
+    prefix's floor (ADR-13), as the horizon reads it, is never recorded removed: the floor already refuses
+    it, `E-ADOPT-FLOOR` for an adoption and above-the-floor for a mint, and the purge that wrote the floor forgot its
+    rows on purpose, so a removed row would only replace that refusal with `E-ADOPT-NUMBER-TAKEN`. A number above the
+    floor is read as this section says.
+  - **The read starts at the horizon** (built on 2026-11-18; RUL-158, ADR-6.2). It walks from B down to
+    `[horizon] start`, else the root, never behind it. History wins by default: a deleted file's number stays taken. A
+    Registry restarts its numbers from 1 only by the purge of its Ledger and a move of the start past it (ADR-6.2,
+    restarting), never by a flag.
+  - **One number, one document, in the history read** (built on 2026-11-18; RUL-159.4). Within the history the read
+    covers, from S to B, a number N has a **gap** where a first-parent commit's tree holds no file stating N between
+    two commits whose trees hold one. Across a gap, the document after it is **the same document** when the blob of
+    the first path stating N after the gap equals the blob of the last path stating N before it, under the forms
+    the exact move compares (the canonical form, then the masked form, as the chain rule above reads them); a rename
+    or a move without a gap is the chain rule's, as for any Entry. A document after a gap that is not the same one
+    is **another identity** for N, and the read refuses **`E-HISTORY-NUMBER`** (exit 1; exit 2 `E-CHECK-LEDGER` in a
+    projection, carrying its `next:`), whatever B's tree holds, and writes no Ledger:
+    `<PREFIX>-<n>: <path X> stated <n> until commit <del sha12> deleted it, and <path Y>, another document, states it
+    from commit <add sha12>; expected one document per number in the history from <S sha12>, found two.`, its `next:`
+    `move the horizon past the deletion: tessr setup horizon <del sha40>`.
+    - The same document restored after a gap, a revert of its deletion for instance, is one identity: adopted when B
+      holds it, recorded removed when B does not.
+    - Two documents with no gap between them, one path's content replaced by another's in one commit, are read as one
+      identity, as an adoption reads a file whatever its past: a stated limit.
+    - **Provisional strictness.** A document restored with an edit is another identity under this comparison, until
+      a replay on a real documentation repository counts those cases; the comparison is then decided again
+      (RUL-159.4).
+    - What changes in the first adoption: it adopted every number B's tree states; it now adopts such a number only
+      when the read finds no other identity for it, refuses the whole initialisation otherwise, and records a removed
+      number only when its documents across every gap are one.
+  - **The removing commit is printed at 12 characters, in every message** (built on 2026-11-16). `E-CITE-REMOVED`,
+    `E-RESOLVE-REMOVED`, `E-ENTRY-UNREGISTERED` and `brief`'s `(removed by <sha12>)` print the first 12 hexadecimal
+    digits, a durable or a Temporary registry alike, as the Coordinate stamp and `E-CITE-HISTORY` print a commit; a
+    `next:` that runs `git show` names the same 12. The full commit stays in the Ledger's `op` line and in every
+    `--json` field that names it. A Temporary registry's `E-CITE-REMOVED`, which printed the full commit, changes
+    with this build, and UG-13.1 with it.
+  - **The plan lists what the creation records** (built on 2026-11-18; RUL-167.3). `adopt --plan` and `setup converge
+    --plan` on a Registry with no Ledger print, after the `would adopt` lines, one line per number the creation
+    records removed, ascending, its path the last one that stated it: `would record DN-1	docs/dn/DN-001.md	(removed
+    by b0e0ed8d6882, at ledger creation)`. `--json` lists them under `removed`, each `{"id", "commit", "path"}`. A
+    plan that prints the adoptions and not the removals hides the rows that decide which Citations the first check
+    refuses `E-CITE-REMOVED`.
+  - **The plan names the numbers an adoption skips** (decided and built on 2026-12-01). An adoption that
+    moves a Registry's counter past numbers no Ledger row holds, the creation's included, makes `tessr mint` never
+    grant them: adopting `0019-use-redis.md` at counter 11 passes over 12 to 18 for good. `adopt --plan` and `setup
+    converge --plan` print, after the `would adopt` and `would record` lines and before the Registry's `computed
+    against ledger` line, one line per run of consecutive numbers the adoption skips, ascending. For one number, then
+    for several:
+
+    ```
+    would skip ADR-12: tessr mint never grants it; a file that states it is still adopted at it
+    would skip ADR-12 to ADR-18: tessr mint never grants them; a file that states one is still adopted at it
+    ```
+
+    The apply prints the same lines, `skipped` in place of `would skip`, as it prints `adopted` for `would adopt`.
+    `--json` lists them under `skipped`, each `{"from", "to"}`, two ids, equal for one number: in each Registry's
+    report for `adopt`, in each `init-ledger` and `adopt-ledger` action for `setup converge`. A number the plan
+    records removed is no skip: its row holds it. **What breaks if this is wrong:** the counter's jump is the one
+    effect of an adoption that no line shows, and it cannot be undone; an owner who meant `0019-…` as the next record
+    learns of the seven lost numbers from a later mint's id, after the Ledger commit.
+  - **What a removed number then means.** It is the state ADR-16 gives a Temporary registry's removed Entry, with
+    one difference for a durable Registry: absent a declared Cite-from policy, no place admits it. A Citation of it
+    resolves from a place the Registry's declared `shape.cited_from` admits, is listed in history (ADR-7.2), and is
+    refused `E-CITE-REMOVED` everywhere else, naming the removing commit; `resolve` refuses `E-RESOLVE-REMOVED`;
+    `brief` prints its last text. Removal by deletion stays a Temporary registry's alone: in a durable Registry, a
+    file deleted after its Ledger exists is unbound, as before, until a person retires it.
+  - **The projection decides it.** `check` judges a declaring commit's absent Ledger by the same function (ADR-8.2),
+    with B the newest commit of the default branch's first-parent chain that the Judged tree contains (the Judged
+    tree's own commit when it is on that chain) and the Judged tree's files in place of B's. A Citation of a removed
+    number is then decided, its verdict `E-CITE-REMOVED` or a listing in history, and only a Citation of a number no
+    commit of that history ever stated stays `E-CHECK-LEDGER`. A number a branch added and deleted before landing is
+    in neither history: it was never on the default branch, so no Ledger can have granted it.
+  - **Deterministic.** The rows are a function of B, of the Judged tree and of the declaring configuration, which the
+    Coordinate stamp names; every past commit is read under that configuration, so no commit of the history is one
+    whose configuration this build must read (ADR-6.2), and two clones write the same initial commit byte for byte.
+  - **Gated.** History a clone lacks is never read as absent: in a shallow clone, or one whose first-parent chain from
+    B is cut by `info/grafts` or a replace ref, the read refuses `E-RESOLVE-SHALLOW` (exit 2), with its usual `next:`,
+    and `check` refuses `E-CHECK-SHALLOW` before judging, as it does today. The identity baseline does not bound this
+    read: it bounds where a Citation's meaning is read, and says nothing of a prefix it did not declare, so a read that
+    stopped at it would drop every number removed before it and leave that number free to be granted again.
+  - **Bounded, and its cost.** The read is one path-limited `git log --first-parent --no-renames --diff-filter=AD
+    --name-status B -- <storage path>`, then one batch read of the blob ids of the removed numbers' last paths.
+    - Git walks every first-parent commit C of the chain, and compares trees under the storage path only for a commit
+      whose changed-path filter, when the repository's commit graph has one, does not rule the path out.
+    - The work is O(C) commit reads plus O(T) tree comparisons, T being the commits that touch the storage path.
+    - The output is O(E) lines, E being the additions and deletions under that path; the memory is O(N), one record
+      per number ever stated.
+    - The read starts two git processes, whatever the history's length, and runs once per Registry: once its Ledger
+      exists, the rows answer. A projection's result is kept in the Derived index under B and the storage table's
+      key, so a later `check` at the same B reads it with no walk.
+  - **The ground for graduation, built none of it** (RUL-147, floor 4: what an agent drafts in a Temporary registry
+    graduates, by the user's decision, into a durable one). A removed row is a row: it keeps its number, its last
+    locator, its last blob and its removing commit. The Ledger's `superseded` record is keyed by number, `<n>\t<address>`,
+    whatever the row's state, and an Address it names may be of any declared Registry, as `tessr retire --by` writes
+    it today. So the record can carry, later, `DN-13 graduated into ADR-7` with no change of the Ledger's format. What
+    retire's successor field does not give: `tessr retire` refuses a removed row (`E-RETIRE-STATE`), and every read
+    ends a chain at a removed hop. Floor 4 decides:
+    - the act that records a graduation: a verb, or a line in the tree's moves file landed with the decision record that
+      graduates it, for `sync` to record;
+    - whether a Citation of a graduated Entry resolves through its successor, as a retired one's does, or stays refused
+      and names it;
+    - whether graduation is a removal or a retirement, and whether it crosses lifetimes alone, temporary to durable;
+    - how a graduation made before the declaration is recorded: history states none in a form this tool reads, and a
+      commit message is never parsed for one.
+  - **Limits.** Only a directory Registry's history is read: a File registry's deleted rows would need every past
+    version of its file parsed. A number stated only under another storage path, or only under a naming convention the
+    declaring template does not read, is not found, and its Citation stays `E-CHECK-LEDGER`. A history that renumbered
+    its documents under one prefix records the old numbers as removed; a Citation written against that old numbering
+    still resolves to whatever holds the number today, which only `citations.exclude` prevents (UG-8.1).
+  - **What breaks if this is wrong.** Without the read, a team whose drained documents are cited cannot declare that
+    Registry at all, and the `next:` it meets asks it to rewrite its history. A read bounded short, or one that took a
+    missing history as empty, would leave a cited number free, and the next `tessr adopt` of a file stating it would
+    grant, for good, a number that already meant another document.
+- **`tessr init` writes files only** (RUL-111). It
+  drafts the configuration file and validates it, and creates no directory, initialises no Ledger,
+  writes and pushes no ref and makes no commit. The draft declares a Registry for every folder it
+  recognises (a fixed list shipped with the tool, each folder with the key, prefix and title of the
+  presets' Registry of its kind), moving a preset Registry whose default folder holds nothing to the
+  folder that holds the documents, and reporting, never declaring, a recognised folder whose Registry is
+  already declared at a folder holding files: a prefix is never invented. A Registry drafted over a
+  folder that already holds markdown files is declared with `check_links = false`, so its old links do not
+  red the declaring commit, and `tessr status` names it until the judging is turned on (ADR-8.2). The first convergence, the one `tessr setup converge` or any
+  side effect runs once the declaring commit is on the default branch, creates the storage directories
+  and the ledgers, adopting from that commit. The first adoption therefore has one rule and no
+  exception: there is never a convergence whose Desired state is not a commit. It prints one line per
+  recognised folder, saying what it decided there, so the review of the drafted file before it is
+  committed starts from what `init` decided.
+- **States are derived per Judged tree** (a commit, the staged content, the working tree); the
+  Ledger stores only active, retired or released (RUL-13):
+  - **bound**: the recorded locator exists in the tree, whatever its content;
+  - **bound, followed**: the locator is absent and git proves an exact move (the same Entry at
+    exactly one new path, step by step along first-parent history; bytes compared with every line
+    terminator written as LF, the body hash's canonical form, ADR-6.2, and, only when no new path is
+    equal under that form, with every markdown link destination also replaced by one fixed byte, the
+    masked form);
+  - **pending** (RUL-28): minted or adopted, not yet landed on this branch; not red;
+  - **unbound**: gone, or moved and edited outside its link destinations in one step; red until a human
+    decides;
+  - **retired**: a tombstone; citations resolve as retired, with the Entry's successor when the Ledger records
+    one. A retired Entry does not follow a move: its file at another path is an unregistered candidate, which `check`
+    names as that Entry's file, moved, when git proves the move by the rule above;
+  - **unregistered**: a candidate file no row resolves to; allowed while drafting, refused at
+    commit.
+- **The only transitions are explicit**: `adopt`; `relink <id> <path>` ("this file is that id",
+  which keeps every Citation through a refactor); `retire <id>` (the number is never given to
+  another, the file is not touched, and only `tessr ledger restore` returns the Entry, to the same number: RUL-180,
+  ADR-34.2.3); and the exact move, which git proves. Nothing else is
+  inferred: no similarity matching, no automatic retire. Proven moves on the default branch are
+  recorded by `sync` (RUL-29); a feature branch's moves stay derived.
+- **A relink travels with its branch** (decided on 2026-11-11, from the review of UG-2.1). `relink <id> <path>` writes the
+  line `relink\t<id>\t<path>` in the tree's moves file, the Address map of ADR-6.2, and no Ledger.
+  - In a tree that holds the line, the Entry is **bound, relinked** at that path while its recorded locator is
+    absent: the line is read after the recorded locator and before the moves git proves, since it is a person's
+    statement about that tree.
+  - `sync` records it, `op` `relink <n>`, once the line is on the default branch's commit, as it records the moves
+    proven there: the Ledger's locators describe the default branch, and only what landed reaches them. A recorded
+    line is inert, and `sync` deletes it from the working tree when it records it, or meets it already recorded:
+    the moves file keeps no line the Ledger holds (ADR-6.2).
+  - `sync` run on a branch also writes a `relink` line for each Entry the branch binds by a proven move to a file
+    that is not the same Entry as its file at the recorded locator on the default branch: a squash merge folds the
+    branch into one step, which the move rule cannot follow, and the line lands with it.
+  - Two lines that relink one Entry to two paths, as a union merge of two branches can leave them, are
+    `E-MOVES-CONFLICT` and neither is followed; while they stand, every finding of that Entry or of a file a line
+    names gives the conflict's `next:`, keep one line, never `relink`, which would add a third; a line whose Entry
+    is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert.
+    `retire` refuses an Entry its working tree's moves file relinks.
+  - A pending Entry may be relinked: since `relink` writes only a line, it can bind again an Entry an earlier
+    build relinked straight into the Ledger from a branch that never landed, and `sync` records it once the line
+    lands. `E-CITE-PENDING` names both causes of a pending Entry, an unlanded mint and such a relink.
+  - On a branch, `check --tree staged` and the hook print the move notice for each Entry a merge commit or a
+    squash would leave unbound, and CI, which checks the pull request's merge commit, refuses it until the line is
+    written.
+  - **What breaks if this is wrong.** A relink written to the Ledger at once moves the locator for every clone
+    before its branch lands: every default branch reads the Entry pending, `E-CITE-PENDING` turns its citations
+    red, and an abandoned branch leaves it pending for good.
+- **A link destination is not part of an Entry's identity** (RUL-125). Two blobs whose
+  canonical forms are equal once every markdown link destination is replaced by one NUL byte (each inline link's,
+  image's and reference definition's, outside code, as the reader with the table extension reads the file, the
+  whole written range, angle brackets included) are the same Entry. The masked form is read only when the
+  canonical form finds no copy among the step's added paths, only for a `.md` Entry, and only for a blob that is
+  valid UTF-8 and holds no NUL; a step with one canonical copy follows it whatever the masked form finds, and two
+  masked copies with no canonical one end the chain. `tessr registry move` therefore rewrites the links inside the entries
+  it moves as it rewrites every other link, and before writing proves that each rewritten Entry is the same Entry
+  under the masked form (`E-MOVE-IDENTITY` otherwise); a cited node's title is compared under the same mask
+  (ADR-6.2). Citation identity's backward reading of a move uses the same two forms.
+- **Supersession is an edge the Ledger records**. `tessr retire <id> --by <address>
+  [--reason <text>]` retires an Entry and names its successor in one Ledger commit. On an Entry already retired,
+  the same command records its successor, the first or a correction, the one change a retired Entry admits
+  (decided on 2026-11-11, from the review of UG-2.1): the Ledger's `superseded` file holds the last one, every read follows
+  it, and the commits before it keep each earlier one. A correction carries no reason of its own, since the reason
+  is the tombstone's; naming the recorded successor writes nothing. `retire --plan` prints what the retire would
+  record, the successor it would replace included, and writes nothing. A successor the Ledger recorded in a
+  prefix since changed is read with that former prefix as the declared one (ADR-1.2), so a prefix change orphans
+  no chain, while an address a person types after it, `--by`'s or `relink`'s id, is refused in a former prefix
+  with its rewrite, as `resolve`'s argument is. The successor must
+  be bound in the default branch's tree, of any declared Registry, and neither the Entry nor an Address inside
+  it (`E-RETIRE-BY`); since a successor is bound when it is named and a retired Entry is never bound, no chain
+  can close on itself. Every read that meets a retired Entry follows the chain to its first Entry that is not
+  retired with a successor, listing each hop: `resolve` and `brief` (whose retired node carries the chain and
+  `next: tessr brief <last>`), "did you mean" (a retired suggestion labelled with its successor, ADR-10.2) and
+  the Prompt hint (ADR-22). A hop that is released, removed or unbound ends the chain with its state. A stale
+  document is then never served without its successor.
+- **Human ids only** (RUL-33): citations bind to the human id; there is no second machine identity.
+- **Watch, never auto-mint** (RUL-14): a local, derived, rebuildable index lives under
+  `$GIT_DIR/tessera/`; only explicit commands write the Ledger. An opt-in policy,
+  `adopt_on_commit`, lets the commit hook adopt new Registry files: the project's committed consent.
+  The consent is read only from a Desired state this tool validates: while a schema bump is in flight
+  the hook adopts nothing, and the bump commit refuses an unregistered file as without the policy.
+- **The hook adopts no file an existing Entry may own.** It withholds every candidate of a Registry that holds an
+  unbound Entry in the staged tree, since only a person can say which unbound Entry a file moved and edited in one
+  step is, every candidate at a path the Ledger once recorded for an Entry now pending in the staged tree, which is
+  that Entry's earlier file (a relink `sync` recorded in the Ledger before the default branch was rewound past it,
+  or one an earlier build wrote there from a branch that never landed), and
+  every candidate git proves to be an exact move of a retired Entry's file, which is no new document. It
+  prints each withheld file with its reason, writes no row for it, and the check that follows refuses the commit,
+  its `next:` naming `relink` or the move back: for the pending Entry's earlier file, `tessr relink <id> <path>`,
+  never `tessr adopt`, which would give the document a second number. `tessr adopt` run by hand on such a file
+  still adopts it. A pending Entry minted on another branch withholds nothing: its recorded file is one no tree of
+  this branch has held.
+- **An argument refused in a former prefix keeps the rest of its command.** The `next:` of a verb whose id or
+  address is typed in a former prefix (ADR-1.2) gives the whole command, the rewrite in place of that argument
+  and every other argument as typed, after the lead every former-prefix refusal gives: `MEMO is a former prefix of
+  registry memos: tessr relink NOTE-3 docs/memos/q3.md`.
+- **A plan annotates what only a fetch can decide** (AC-219). `adopt --plan` reads the ledgers as last fetched and
+  never fetches; a candidate stating a number above its Ledger view's counter is planned `may adopt`, exit 0, with the
+  fetch that refreshes the view, and the apply, which fetches first, decides.
+- **Validators never write the user's files** (amended on 2026-11-14): `setup validate`, `check`, `status`, `resolve`, `brief`, every
+  `--plan` and the Derived index write no file of the working tree, no git index, no Ledger and no branch. A fetch one
+  of them makes moves only the clone's view of the remote: its fetched refs, the default branch's remote-tracking ref
+  and the high-water marks. `check`, `brief` and `resolve` fetch the ledgers once for a number above that view
+  (ADR-26.2.8), and a plan that needs the remote, such as `sync --plan` or `setup converge --plan`, fetches as its act
+  does (ADR-26.2.9).
+- **A live Entry is withdrawn only with `--force`; a Supersession needs none** (decided on
+  2026-11-14). `tessr retire <id>` first fetches the default branch with the ledgers, as `tessr
+  sync` does (nothing in Local mode), then judges the Entry in the default branch's commit just fetched. When that
+  commit binds it, bound or followed to its file, a bare retirement, one with no `--by`, is refused
+  **`E-RETIRE-BOUND`**, exit 1, writing nothing, unless the command carries `--force`:
+
+  ```
+  $ tessr retire ADR-3
+  tessr: error[E-RETIRE-BOUND]: ADR-3: origin/main binds ADR-3 at docs/adr/ADR-3.md, and a retirement ends it for every reader; expected a successor named with --by, or --force to withdraw it, found neither.
+    next: if ADR-3 is superseded: tessr retire ADR-3 --by <its successor>; if it is withdrawn for good: tessr retire ADR-3 --force
+  ```
+
+  - **A supersession is guarded already.** `tessr retire <id> --by <successor>` of an Entry the default branch binds
+    needs no `--force`: its successor must be bound on the default branch's tree, or the retirement is refused
+    `E-RETIRE-BY` (above), so the record it ends stays reachable through the successor every read follows. `--force`
+    beside `--by` is accepted and changes nothing.
+  - **The `next:`** offers the Supersession first, then the withdrawal: each is the command as given, with `--by
+    <its successor>` or with `--force` added, its options in the order `--by`, `--reason`, `--release`, `--force`,
+    `--now`, `--plan`, each operand written as a suggested command writes it (UG-20.1). In Local mode the message names
+    `main`, not `origin/main`; a File registry's row reads `at docs/tasks.md#JOB-4`. `--plan` is refused the same
+    way, since a plan previews the act as typed.
+  - An Entry the default branch's commit holds retired, pending or unbound is retired as today, and `--force` beside
+    it changes nothing. `tessr retire --name` is outside the rule: a name's retirement is a rename's act, never the end
+    of a record, and `--force` beside `--name` is `E-CLI-USAGE`.
+  - **The `next:` lines that offered `tessr retire`, for a clone whose view is stale.** `E-ENTRY-UNBOUND` of a
+    directory Registry's Entry, and of a Global entry, names no `tessr retire` when the default branch, as last
+    fetched, binds the Entry: the first reads `<ref> binds <id> at <path>: git checkout <ref> -- <path>, or tessr
+    relink <id> <its file>`, `<ref>` `origin/main` or, in Local mode, `main`; the second, the restore of its
+    declaration alone. A File registry's row already names none. `E-MIGRATE-STATE`'s retire alternative is the
+    conversion's, and leaves with it (ADR-1.2, item 8). `E-CONVERGE-REMOVED` keeps `tessr retire <id>`: removing a
+    Registry is the choice, and following that `next:` meets this refusal, whose own `next:` names `--by` or
+    `--force`.
+    `E-MINT-EXISTS` names the retirement of a number just granted, which no default branch binds.
+  - **Why.** A retirement ends a record every clone relies on, and only `tessr ledger restore` returns it, to the
+    same holder (ADR-34.2.3). From a clone behind the default
+    branch, a teammate's landed Entry reads as pending, and a `next:` led an agent to retire one; the
+    fetch first closes the stale view, and `--force` makes a withdrawal, the one retirement no successor answers
+    for, a word its caller typed. **The cost:** withdrawing a live Entry takes `--force`; superseding one takes
+    nothing new. **What breaks if this is wrong:** without the fetch, a clone that never fetched the commit binding
+    the Entry withdraws it with no `--force`; without the refusal, one pasted `next:` ends a live record for every
+    clone; with `--force` required on `--by` too, every supersession would type it, and the word would stop meaning
+    a choice.
+- **Adoption across registries is all-or-none per Registry** (RUL-67): one invocation is checked
+  whole, then lands one Ledger commit per Registry in key order.
+- **Getting started** (RUL-11, RUL-17, RUL-111, ADR-26.2.14): `tessr init` drafts the configuration file from the
+  recognised folders, `adr` alone when it recognises none (built, ADR-26.2.21: a folder is recognised by its
+  last component, a numbered folder is reported, `adr` is drafted only in a repository holding no folder of
+  documents, and with folders of documents and none recognised the draft refuses `E-INIT-EMPTY`), and a preset's registries when one is named, and prints
+  the commit, and the `tessr init` run again after it, that make them the Desired state, converge it and install the
+  commit hook;
+  `tessr setup agents` writes the instructions that make agents mint and adopt
+  through Tessera; a mapping skill drafts the declarations of an existing documentation set that a detector cannot
+  invent, takes every form from `tessr setup detect` and never writes one by hand, and previews its adoption, the human
+  accepting the proposal and committing it. When a Global registry is declared, the files
+  `setup agents` writes name it and how a name is declared: an agent that reads only those files would
+  otherwise meet addresses and declared names that no listed Registry owns, and never learn how a name
+  is declared.
+- **What `tessr setup agents` writes is under MIT-0**, so an adopter's copy carries no condition of the engine's
+  licence (AC-239). The instruction block it writes into a file the adopter owns carries no licence identifier,
+  since one there would claim the whole file.
+
+## 3. Why
+
+- Zero changes to the documents is what makes adoption reversible and cheap: uninstalling Tessera
+  leaves plain markdown files, so there is no lock-in.
+- Deriving states per tree, instead of storing them, is what lets one shared Ledger serve every
+  branch: a file lives on branches, the Ledger does not.
+- `pending` is required by the shared Ledger: a number minted on a feature branch is in the Ledger
+  at once, and without `pending` the default branch would go red whenever anyone minted elsewhere.
+- Following only what git proves keeps every id honest: a deletion can be an accident or a
+  half-done refactor, and only a human or an agent can say "same document". Auto-retiring would
+  break citations of a document that merely moved and was edited.
+- In Tessera the human id is already stable: allocated atomically, never reused, never written into
+  the document by adoption, and mapped to its file by the Ledger. Everything a machine identity
+  gives (renaming, retitling, moving, refactoring through `relink`) is already free; what it would
+  add is freedom to renumber, which Tessera forbids.
+- A first Ledger read from a working tree depends on which clone converged first and on what that
+  clone held untracked: a scratch file named like an Entry would take a number for good. The files a
+  first convergence adopts must be the files every clone sees.
+- `init` converging is the one place where that rule had no commit to read: its Desired state is the
+  files it has just written, before anything is committed. Measured on 2026-10-28: an `init`
+  whose preset the user then discarded had created two empty directories and pushed two Ledger refs,
+  one initialised empty against an empty folder (so its existing documents were never adopted at
+  creation), the other listed as undeclared by every `tessr status` after it. Deferring convergence to
+  after the commit removes both side effects and the exception together.
+- **A link destination names a path, and a move changes paths.** RUL-125 ruled that `move` rewrites exact
+  links, and RUL-104 asked that a Registry support what `std::move` does for a value. With identical bytes
+  as the only proof, a link inside a moving Entry could not be rewritten without unbinding it, so it was listed
+  instead; a move that changed its depth (a relative link out of the storage) or its template (a sibling Entry's
+  old file name) then left a dead link in the one commit that could keep the move exact, and the links arm C5
+  refused that commit (ADR-8.2): no commit could both keep the ids and pass `check`. Masking the destinations
+  removes exactly the bytes a move must change and no other: what stays compared is every byte of the text,
+  every link's text and title, the headings, the declarations and the positions of the links. The rule stays a
+  proof, not a guess: equality of a declared form, computed from one parse that `registry move`, C5 and the masked form
+  share, never a measure of similarity.
+- **What the mask lets through is a document whose links alone point elsewhere**, and that is the same Entry.
+  Every Citation of it names an Address its text still defines; its declared id is in its unmasked heading; a
+  reader who opens it reads the same words. A step that deletes an Entry and adds, in the same commit, a file
+  identical to it but for its link targets, which a person may mean as a new document, is followed rather than
+  read unbound plus unregistered; the person who meant it as a new document mints it, which a copy needs anyway
+  to stop declaring the old id. Never following it would leave uncommittable every move that must change a link inside a moving
+  Entry, a worse failure on the path every user takes.
+- **Supersession lives in the Ledger**, never in the document: a retired Entry's file may be gone, so the
+  Ledger is the one place left that can name its successor, and the successor is recorded by the same act that
+  retires. A bound document carrying a "superseded" field would be a second, editable notion of retired that
+  could disagree with the Ledger; a set adopted with its superseded documents in place, as decision records are
+  often kept, has each one retired with `--by`, its file untouched. Supersession was
+  prompted by the list of limits of Glitch Cat Club, graph-memory-starter
+  (https://github.com/Glitch-Cat-Club/graph-memory-starter, MIT).
+- A watcher that mints would fill the permanent Ledger with ids for scratch drafts, editor temp
+  files and branches that never merge.
+- **The hook's consent is to number new documents.** A file moved and edited in one step is an existing Entry at a
+  new path. Adopted, it takes a number for good, its new id holds the file, and `relink` refuses a target another
+  Entry holds, so the document keeps two ids, joined at best by `retire --by`. The check refuses that commit anyway
+  while the old Entry is unbound, so withholding costs nothing the commit could have kept. A retired Entry's file
+  moved byte for byte is a superseded document, and a new active number would serve it as current.
+- **`may adopt` is not a refusal**: a refusal would never lift for a number written by hand, which stays above the
+  counter after any fetch, and would end every plan of a numbered adoption in a view that is already current.
+
+## 4. Consequences
+
+- **Squash merges** turn a move-then-edit branch into unbound plus unregistered; the remedy is one
+  `relink`.
+- **History cost**: following moves walks first-parent history per absent locator; cached, and
+  shortened by `sync`'s recorded moves.
+- **Shallow clones** cannot judge a state that needs history: "cannot judge" (exit 2), never a
+  guessed state; `setup detect` proposes no rename in a Registry holding such a row, each file withheld `shallow`.
+- **The hook is bypassable** (`--no-verify`); `check` in CI is the gate that cannot be skipped.
+- **Network in the hook**: with `adopt_on_commit` in remote mode, an unreachable remote blocks
+  commits that add Registry files.
+- **A move and an edit under `adopt_on_commit`**: the commit adopts nothing in that Registry, a new file beside the
+  move included, until `relink` (or `retire`, or the file restored) leaves no Entry unbound. A retired Entry's file
+  moved and edited in one step is no proven move, and the hook adopts it as a new document.
+- **A bump lands without new entries** under `adopt_on_commit`: the files it would have adopted are
+  adopted by the next commit, once the bump is the Desired state.
+- **A line-ending flip is not an edit for a move**: a file moved and flipped from LF to CR LF (or bare
+  CR) in one step is followed, as the identity of its cited sections already is (ADR-6.2); two new
+  copies equal under that form end the chain, as two exact copies do.
+- **A move rewrites links inside its own entries** and its commit passes C5 (RUL-125). The links a move
+  leaves listed and unrewritten are in history and in excluded files, neither of which C5 judges.
+- **The masked form costs a parse, never a read**: only on a step where a `.md` Entry's blob is deleted and no
+  added candidate is its canonical copy, over bytes that step's one batched read already holds, and none for a
+  blob with no `](` or `]:`. The walk's version moves to 4, so tracks stored by an older walk are recomputed.
+- **The tier is visible in one case**: a step adding a byte-identical copy and a link-rewritten copy follows
+  the first, where two masked copies alone end the chain; the canonical copy is the stronger proof, since it
+  is equal under both forms.
+- **The Claude Code plugin follows Claude Code's plugin format**, which may change between Claude Code
+  releases. `tessr setup agents` generates its files, so a format change is a change in one place, and
+  an adopter takes it by running the command again.
+- **A wrongly retired document** is adopted again under a new id.
+- **Should renumbering ever be required** (merging two registries), every Citation needs a scoped
+  rewrite, by the same exact-token rewriter migrations use.
+
+## 5. Alternatives rejected
+
+- **Renaming files to carry their ids.** Friction on every existing set, and a dirty working tree.
+- **Withholding untracked files from the rename proposal.** It would hide the commonest case, a folder
+  nobody has committed yet, to keep one command form; `mv` is the command such a file needs.
+- **Withholding one Entry from `move --template`.** The move's commit would leave the Registry under two
+  conventions, its `file_name` describing only some files, with nothing on the plan saying which.
+- **Stating the contradicted number on the plan line only.** A fact on a plan line is read by the careful
+  user alone, and the number it warns about is granted for good once applied.
+- **Symlinks or front-matter ids as the mapping.** Git tracks a symlink as a link, Windows handles
+  them poorly, a symlink gives one document two paths; front matter edits every file.
+- **Tombstoning a vanished file automatically.** Breaks the citations of a document that moved.
+- **Similarity matching** to follow a moved and edited file. A guess presented as a fact.
+- **The hook relinking the one candidate beside the one unbound Entry.** A guess written to the Ledger, where
+  `check`'s `next:` only proposes it to the person who knows.
+- **The hook adopting, and the two ids joined by `retire --by`.** Every Citation of the old id then reads retired,
+  and the document's first number is gone for good.
+- **Reading a consent from a configuration of another schema** during a bump. A file this tool does not
+  validate grants nothing, and the staged configuration, the one it can read, is the branch's own.
+- **Byte-exact moves only.** A move and a line-ending flip in one step (an editor's save, a contributor
+  without autocrlf) read unbound plus unregistered, a difference no reader of the text can see, which
+  the identity of cited sections already stopped counting (ADR-6.2).
+- **Listing the links of a moving Entry, never rewriting them** (the first build of RUL-125). It keeps
+  identical bytes as the only proof and makes every move that changes a moving Entry's link uncommittable: the
+  move's own commit is refused by C5, and a second commit that fixes the link cannot precede it.
+- **Moving in one commit and rewriting in the next.** The first commit holds the dead links and is refused by
+  C5; a C5 exemption for a relocation would let a commit ship dead links the tool itself made.
+- **Recording the move in the Ledger when the move writes.** A working tree's change would write the shared Ledger
+  before it is reviewed or merged, against moves staying derived on a feature branch.
+- **The masked form as the only form, line-ending equality its special case.** It would end the chain on a
+  step adding a byte-identical copy and a link-rewritten one, and it would parse every candidate of every step
+  that reads blobs, where the tier parses only when the canonical form found nothing.
+- **Masking more than destinations** (link text, titles, autolinks, raw HTML attributes). `registry move` rewrites none
+  of them, so the mask would admit edits no move makes: similarity by another name.
+- **A separate machine identity** (as some tools keep beside a presented id). A second namespace
+  that citations either carry or translate on every read.
+- **The first adoption from the converging clone's working tree** (the behaviour before RUL-109). Two
+  clones could write different first ledgers, and the projection of a declaration could disagree with
+  the Ledger written after it.
+- **Adopting from the working tree only when the Desired state came from it** (`init`'s convergence),
+  the default branch's commit otherwise. Two rules for one act, and the working-tree one keeps every
+  hazard RUL-109 removed for the clone that runs `init`: untracked scratch files numbered for good, and
+  ledgers pushed for a configuration nobody has reviewed.
+- **`init` initialising every Ledger empty** (adopting nothing). The Ledger would exist before the
+  declaration lands, so a folder's existing numbered files would never be adopted at creation, the
+  defect measured on 2026-10-28 exactly, and the side effects on the remote would remain.
+- **`init` adopting from `HEAD`.** `HEAD` holds no `.tessera/` at `init`, so the Ledger would be
+  initialised under a configuration no commit states, and in remote mode `HEAD` need not be the default
+  branch's commit at all.
+- **`init` reporting the folders its preset does not declare** (the behaviour before RUL-111). A
+  folder `init` recognised but left out of the draft was declared by nobody: measured on 2026-10-28,
+  `docs/decisions` reported and never declared, so its documents stayed outside every Registry until
+  the user noticed the report.
+- **Drafting a second Registry of one kind under a derived prefix** (`ADR2` for a second `adr`
+  folder). The prefix is the part of every Citation a team writes by hand; choosing it is the
+  declaration's one decision `init` must not make for them.
+- **A "superseded by" field declared in the document.** A bound Entry would be both current and superseded,
+  and a field is text that can disagree with the Ledger's state.
+- **A successor that never changes.** A wrong successor could then be fixed only by retiring the live document it
+  named, `--by` the right one, which retires a document nobody meant to retire. A reader who followed the chain once
+  meets the correction at the next read, and the Ledger's history says what it was before.
+- **A relink written to the Ledger at once.** See the relink bullet of section 2: it reddens every clone's default
+  branch while its branch is open, and keeps an abandoned branch's locator for good.
+- **An `unretire` verb that gives an ended number to another holder.** A retired id would stop meaning one
+  document. `tessr ledger restore` returns an ending to its same holder only (RUL-180, ADR-34.2.3), so a restored id
+  cites what it always cited.
+
+## 6. Acceptance criteria
+
+- AC-20 — Init
+- AC-21 — Agents
+- AC-22 — Adoption in place
+- AC-23 — Zero-change adoption
+- AC-24 — Recorded, never recomputed
+- AC-25 — Adoption refusals
+- AC-26 — State matrix
+- AC-27 — No inference
+- AC-28 — Relink
+- AC-29 — Retire
+- AC-210 — Supersession recorded on retire, and corrected by a later retire --by
+- AC-211 — Supersession followed by every read
+- AC-30 — Commit gate
+- AC-37 — Validators never write
+- AC-38 — Mapping skill
+- AC-45 — Detect
+- AC-46 — Detect proposes both forms
+- AC-140 — The first Ledger is read from the default branch
+- AC-172 — Discovered registries are drafted with links unjudged
+- AC-174 — Adopting under a number the name contradicts is refused
+- AC-200 — A move with a line-ending flip is followed
+- AC-212 — A move that rewrites its entries' links keeps every id
+- AC-213 — Detect's rename lines run as printed and withhold what could be false
+- AC-305 — tessr retire fetches the default branch first and refuses a bare retire of an entry it binds unless given --force, and no next line offers a bare retire of an entry the default branch binds
+- AC-338 — A first adoption records each number its folder's history removed, and a Citation of one outside history is refused as removed
+- AC-351 — On a repository shaped as a real documentation repository, the next lines from tessr init adopt its decision records and design notes in place, with no document modified
+- AC-355 — A history read never gives one number two documents: a number held again after a gap by another document is refused, and the same document restored is adopted
+- AC-386 — adopt --plan and setup converge --plan on a registry with no ledger list each removed number its creation records
+- AC-465 — A Registry shares its folder, the root included: its candidates are exactly the files its file-name template names, and init adopts the records at the root where they stand

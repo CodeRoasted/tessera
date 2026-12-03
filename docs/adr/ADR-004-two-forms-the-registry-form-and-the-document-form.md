@@ -1,0 +1,234 @@
+# ADR-4 — Two forms: the Registry form and the Document form
+
+## 1. Context
+
+A Registry must say two different things: how its documents are **named** (where an Entry's number
+is read from, and how a minted file is named), and how a document's **inside** is addressed (which
+sections and items have addresses such as `ADR-1.2`). Teams already have conventions for both, and
+Tessera must work on their documents as they are, without guessing.
+
+## 2. Decision
+
+- **Two forms per Registry, both declared** (RUL-23).
+  - The **Registry form** names documents: the Address prefix, `registries.<key>.prefix`, and a
+    reversible file-name template, `registries.<key>.storage.file_name` (default `{PREFIX}-{n}.md`), which
+    both numbers existing files and renders minted ones. A template has exactly one number field
+    (`{n}` or zero-padded `{n:0W}`), at most one `{title}` and one `{PREFIX}`, separators that
+    make every name parse back to its number, and ends in `.md`; a name that states a number the
+    template cannot own (`ADR-012.md` under `{PREFIX}-{n}.md`) is refused `E-FORM-NAME`, since a reader
+    would take it for that number. The title part is never compared, so retitling never moves a file.
+  - The **Document form** addresses the inside. Undeclared, it is the **default form**: plain
+    markdown read best effort (heading slugs, list positions, opt-in `{#id}` anchors), fixed by a
+    golden fixture (RUL-15). Declared, it is a list of **label rules** (`on`, `shape`, `syntax`,
+    `at`, `scope`, `required`): the team's own labels, with native nesting, are the Entry's only
+    addresses, and they replace slug and position detection.
+- **What an Entry must hold is a third declaration**, its Entry shape (ADR-21, RUL-115): it reads the Entry through these two forms and changes no Address.
+- **Markdown only for now** (RUL-15); RST is a named later form, reached by a form migration.
+- **A name tessr admits is portable** (2026-10-28), the same rule on every OS. Every storage path,
+  every template, every locator tessr mints, adopts or judges as an Entry is a name Linux, macOS and
+  Windows can all create: no component holds `< > : " | ? *`, a backslash or a control character
+  (U+0000 to U+001F), ends with `.` or a space, or has a stem (its text before the first `.`, trailing
+  spaces removed) equal, ASCII case ignored, to a Windows device name: `CON`, `PRN`, `AUX`, `NUL`,
+  `COM0` to `COM9`, `LPT0` to `LPT9`, `COM¹`, `COM²`, `COM³`, `LPT¹`, `LPT²`, `LPT³`, `CONIN$`,
+  `CONOUT$`. And no two paths tessr compares are equal under full case folding and NFC (Unicode
+  15.0.0, as adoption already compares candidates): two storage paths, or a minted locator and a
+  tracked path. A storage path breaking it is refused as its other path rules are; a template, by T5,
+  when its rendering for each number 1 to 9 with the title `x` is not portable; a mint whose rendered
+  locator is not portable, `E-MINT-TITLE` before any number is allocated (a title "Con" under
+  `{n}/{title}.md`), or equal under folding to a tracked path, `E-MINT-EXISTS`; a candidate or a bound
+  Entry whose locator is not portable, `E-FORM-PORTABLE`, refused by convergence, adoption and `check`
+  as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
+- **The id never carries padding.** An Address is `<PREFIX>-<n>`, the number without leading
+  zeros; zero padding exists only in file names (`ADR-001-<title>.md` is the file of `ADR-1`).
+- **Slugs are one project-wide policy** (RUL-21, RUL-22): `project.slugs`, `"ascii"` when absent,
+  `"unicode"` for a project written without Latin letters, with Unicode 15.0.0 tables fixed by
+  Tessera and carried by it, never taken from the runtime.
+- **No shared forms** (RUL-25): each Registry declares its own Document form.
+- **Forms are detected only at `init`'s draft and on demand** (RUL-24), by `tessr setup detect`,
+  which writes a declaration diff, or prints it under `--plan`; at runtime only the declared form or the default applies, so
+  no document's content changes how another maps. Detection never drops a declared template unless
+  a candidate numbers more files with no refusal. Every unpadded candidate template has its padded twin
+  (`{PREFIX}-{n}.md` and `{PREFIX}-{n:0W}.md`), so a name one candidate refuses for its padding is read by
+  another, and a name states its number to `setup detect` and `adopt` alike (2026-10-30).
+- **A proposed file name may read what a project wrote; a read never does** (2026-10-30). The title a
+  rename or a `registry move --template` renders is the root heading less its **id lead**: the id (prefix, `-`,
+  digits reading the Entry's number, or the digits alone) and one separator among `—`, `–`, `-`, `:`, `.`
+  or, after a prefixed id, spaces alone, a match fixed by the User guide; an empty remainder is no title.
+  A name proposal is shown on a plan before anything moves; `brief`'s title, which is served as the
+  document's own, strips only the lead `tessr mint` writes. A four-digit number reading 1900 to 2099 is a
+  year to the rename proposal, never proposed as an id.
+- **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a
+  template's number field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01
+  to 12, optionally `-` and two digits from 01 to 31, as in `2026-08-18-v1.md` or `2026-01-standup.md`, that template
+  does not number the name: the name states no number. One reader decides it for every template, declared or a
+  candidate, so `setup detect`, `adopt`, convergence and `check` read a dated name alike: not numbered, adopted under
+  the counter's next number like any unnumbered file, and never `E-ADOPT-NAME-NUMBER`. Each surface says it in its
+  own column's grammar (RUL-167.2; built so): `setup detect`'s outcome column, whose labels stand bare
+  (`excluded`, `refused (E-FORM-NAME)`), reads `not numbered (a date)`, and `adopt`'s note column, whose notes are
+  parenthesised whole (`(at ledger creation)`), reads `(not numbered: a date)`, as the build prints them. A bare year,
+  `2024-roadmap.md`, is no date lead and keeps the year rule above. An Entry already bound at a dated name stays bound
+  by its recorded locator; its name states no number, so nothing contradicts it. **What breaks if this is wrong:**
+  read as numbers, five dated audits are five files stating 2026, and every route that numbers them, a proposal or a
+  `next:`, ends in `E-CONVERGE-DUPLICATE` or grants a date as an id for good.
+- **Label shapes**: `number` (`4`, `4.1`), `section` (`7a`, `14a.1`, RUL-49), `code` (`D4`), and
+  `token` (for delimited syntaxes such as `{#d4}`). An anchored or labelled node has exactly one
+  Address; its slug path stops resolving (RUL-30). Anchors may stand on list items (RUL-31).
+- **The Document form covers anything a user can declare** (RUL-156). A team writes its labels in its own convention, and a convention whose label
+  text is made of fixed literals, one label and the Entry's own identity is declarable.
+  - **Literals alone hold one Entry.** Literals around exactly one `{label}`, `{{` and `}}` being literal braces: a
+    heading `## ADR-6.D1 — Keep the index` is declarable by literals for one Entry only, `syntax = "ADR-6.{label} — "`
+    addressing `ADR-6.D1` and leaving `## ADR-5.D1 — …` unlabelled in `ADR-5`; the identity fields below declare it
+    for every Entry.
+  - **Identity fields.** A syntax may also hold `{id}`, `{PREFIX}`, `{n}` and `{n:0W}`, which read the Entry's own
+    identity: `{PREFIX}` its declared prefix, or a former one read as the declared one (ADR-1.2); `{n}` its number,
+    `[1-9][0-9]*`; `{n:0W}` its number rendered with at least W digits, as the file-name template renders it
+    (`{n:03}` reads `006`, `119` and `1234`); `{id}` is `{PREFIX}-{n}`. A syntax holds exactly one `{label}`, at most
+    one number field and at most one prefix field, `{id}` counting as one of each, and a literal between every two
+    fields, and no `{label}` between two identity fields; any other syntax is refused `E-CONFIG-SCHEMA`, format
+    `tessera-label-syntax`. The identity fields add no segment: under `"{id}.{label} — "`, `## ADR-6.D1 — Keep the
+    index` is `ADR-6.D1`. The **identity lead** of a syntax is its span from its first identity field to its last,
+    the literals between them included: `{id}`, `{PREFIX}-{n:03}`, or `{n}` alone.
+  - **A draft's label holds its Provisional id, and `sync` renders it** (decided, not built; from the build of this
+    section). A Provisional id has no number, so `{n}` and `{n:0W}` have no rendering until `sync` grants one. In a
+    draft, an Entry whose id is a Provisional id (ADR-2.2), the identity lead is written and read as the Provisional
+    id whole, whatever fields it holds: under `"{PREFIX}-{n:03}.{label} — "` or `"{id}.{label} — "`, `mint
+    --provisional` writes the skeleton's heading `## ADR-draft-3f9a2c-1.D1 — `, and the draft's form reads it as the
+    label `D1` of that draft. `sync`, granting the draft its number n, rewrites in the draft's own file each label's
+    identity lead to the lead rendered with n and the declared prefix, `## ADR-007.D1 — ` or `## ADR-7.D1 — `, in the
+    same rewrite as the draft's first line; a Citation of `ADR-draft-3f9a2c-1.D1` elsewhere becomes `ADR-7.D1` by
+    ADR-2.2's rewrite. A mint with a number renders the lead with it at once. **What breaks if this is wrong:** a
+    skeleton rendered with a guessed number would carry a false id into the tree, and a draft under a required rule
+    could never pass its own form until synced.
+  - **A label never contradicts its Entry.** A node whose text matches the syntax with another Entry's number or
+    prefix is refused `E-FORM-LABEL`, never left unlabelled: `## ADR-7.D1` inside `ADR-6` would otherwise read as
+    `ADR-7`'s to every reader. This is the rule for a file name (ADR-5.2), applied to a label.
+  - **A node's own label is a declaration** (ADR-7.2): the text a declared rule reads as a node's label, its identity
+    fields included, is no Citation of that node.
+  - **Unlabelled nodes, declared.** `registries.<key>.document.unlabelled` is `"none"`, the default and the closed form
+    above, or `"default"`: a node no rule labels keeps the Address the default form gives it (UG-8.2), computed as
+    with no declared form, so a team that labels its decisions and leaves its other headings plain keeps every
+    Address. A labelled node has its label's Address alone (RUL-30), and a label Address equal to a default Address,
+    compared as A11 compares anchors, is refused `E-FORM-LABEL`.
+  - **Detected.** `tessr setup detect` adds, after its six fixed candidates (UG-14.1), the identity-qualified heading
+    rules, in this order: the leads `{id}` then `{PREFIX}-{n:0W}`, the latter only when the Registry's file-name
+    template pads to W; the shapes `code`, `number`, `section`; the separators ` — `, ` – `, ` - `, `: `, `. ` and
+    one space; each rule `"<lead>.{label}<separator>"`, `on = "heading"`, `scope = "entry"`. The first that matches the
+    most headings is proposed when it matches at least one, every node it matches states its own Entry's id, no node
+    is matched by it and by the proposed plain heading rule, and the form yields no `E-FORM-LABEL`. It carries
+    `required = true` when it matches every heading below the title; otherwise the form carries `unlabelled =
+    "default"` unless the proposed plain heading rule labels every other heading. So a proposal that adds identity
+    labels drops no Address.
+  - **`kinds` lists the forms a Registry serves, unlabelled nodes included** (decided, not built; RUL-167.2). Under
+    `unlabelled = "default"`, `GET /v1/kinds` and the MCP door's `kinds` list, after the label rules, `{"form":
+    "default", "nodes": "unlabelled"}`, and `tessr status`'s forms line ends `, default (unlabelled nodes)`: an agent
+    that reads `kinds` to learn which Addresses exist meets every Address the form serves. With no declared form the
+    item stays `{"form": "default"}`, every node's.
+  - **One schema bump.** The identity fields and `unlabelled` are values and a key an earlier build refuses, so they
+    arrive together with the next schema, whose bump lands alone (ADR-1.2).
+  - **What breaks if this is wrong.** A convention that holds the Entry's id, the commonest way to make a decision
+    citable across files, cannot be declared, and every Citation written to it is refused with a `next:` that asks
+    the team to rewrite a true Citation. Read loosely, a label that names another Entry's id would give a node two
+    readings, one by its file and one by its text.
+- **Form migrations** (RUL-16): `tessr registry migrate <registry> [--plan]` moves a Registry from
+  one Document form to another and rewrites every Citation whose Address changes; `--plan` writes
+  nothing; both are idempotent.
+
+## 3. Why
+
+- Naming and addressing change for different reasons and in different tables (a Registry's `storage` and its
+  `document` form), so one setting for both would couple a file rename to every inner Address.
+- A reversible template, unlike a regular expression, also renders names, so one rule numbers an
+  adopted file and names a minted one; its rules T1–T7 make `parse(render(n, t)) = n` hold for
+  every number and title, proven, and a random test of 122 331 templates found no counterexample.
+  The proof. Bind `{PREFIX}`; what is left is literals, the digit string D (the rendering of n, which reads back as
+  n), and at most one slug S, never empty and never holding `/`. *No title:* the fixed text pins the
+  digits to D's position. *Number before title* (`A D B S C`): B is not empty (T3) and does not begin
+  with a digit (T4), so the digit field is exactly D. *Title before number* (`A S B D C`): the parse
+  takes the longest title, and a longer one than S exists exactly when B occurs in `B + D` at an offset
+  k with `0 < k < |D|`; in both cases (`k ≥ |B|`, or B of period k) B is then digits only, which T3
+  refuses (a prefix always begins with a letter). The clause is also necessary: for a digits-only B,
+  the number whose decimal is `1 B 1` renders `… S B 1 B 1 C`, which reads back as title `S B 1` and
+  number 1.
+- Declared labels let an author's own numbering (`4.1`) resolve as written, with nesting
+  (`ADR-1.4.1`), instead of a slug that changes when a heading is reworded.
+- One slug policy per project avoids the footgun of one heading with two addresses in two
+  registries; ASCII slugs type on any keyboard and pass any shell or URL unencoded.
+- Detection at runtime would make an oddly shaped document change how others map; on demand, a
+  human reviews what it proposes.
+- **Why a proposal may read a lead and a read may not**: an id left in a proposed name (`ADR-18-adr-18-...`)
+  is visible on the plan and costs a rename, while a title served by `brief` with a guessed lead removed is
+  a fact about the document nobody reviews. A heading naming another number than the file's keeps its
+  text, so the contradiction stays visible in the proposed name.
+- **Why a year is never proposed**: a rename line run as printed grants the number its new name states, for
+  good, at the adoption after it; `notes/2026-01-standup.md -> notes/NOTE-2026.md` would make a standup
+  `NOTE-2026`. A withheld line costs one hand rename; a false one costs an id.
+- **Why only a candidate template states a number**: `adr_02.md`, `spec-2-wire-format.md` and `Spec 03.md` may mean
+  2 and 3, but reading a number from a lower-cased prefix, an underscore or a space is a guess no template declares,
+  and a rename line run as printed grants that number for good. Such a file stays not numbered, and is renamed or
+  excluded by hand.
+
+- **Portable names**: a Registry valid on Linux must not break a Windows checkout or collide on a
+  case-insensitive filesystem (NTFS, and APFS by default), and validity must be a function of the
+  configuration and the paths, never of the machine that checks it, or a check would pass on one
+  contributor's machine and the checkout fail on another's. Adoption already refused candidates equal
+  under case folding; the rule extends that to every name tessr admits.
+
+## 4. Consequences
+
+- **A declared form is closed**: every unlabelled node is unaddressable. `setup detect` reports how many
+  addresses a proposal drops and `registry migrate` refuses orphaned citations, but a hand edit of the form
+  that skips `registry migrate` is caught only by `check`.
+- **A heading no rule reads** has no Address and nothing says so until someone cites it, since
+  `required` binds one rule; a Registry mixing two heading conventions cannot require either. Open.
+- **Slug fragility in the default form**: a renamed heading changes its Address, and an inserted
+  heading or item shifts positions and duplicate suffixes; anchors or a declared form are the
+  remedy, and `check` refuses a Citation of an Address that moved.
+- **Anchor display**: some renderers, GitHub among them, show `{#d4}` literally.
+- **Loose number shapes**: a rule `number` `"{label} "` reads `## 2026 plans` as label `2026`;
+  declared behaviour, visible in `setup detect`'s coverage.
+- **Parser drift**: a parser change that moves one Address is a new build, whose records the code
+  before it never wrote (ADR-6.2); the golden fixtures are the tripwire.
+- **Portable names cost a few titles and paths**: a title whose slug is a device name cannot be
+  minted under a template where `{title}` is a whole component, and a repository already holding
+  such an Entry reds with `E-FORM-PORTABLE` until it is renamed (an exact move, followed). Path
+  length is not ruled: it depends on where a clone lives, not on the repository.
+- **Repetition**: a team with five registries in one convention writes the label rules five times.
+- **The year rule withholds real ids**: entries numbered 1900 to 2099 named under another template get no
+  rename line, each withheld `date`, and are renamed by hand.
+- **The id lead is a fixed set**: a project writing `ADR-18 |` or `[ADR-18] ` before its titles keeps the id
+  in proposed names, visible on the plan.
+
+## 5. Alternatives rejected
+
+- **A regular expression for file names.** It numbers files but cannot render one, so minting and
+  adoption would need two rules; replaced by the template.
+- **Slug autodetection per document.** Runtime inference; replaced by declaration.
+- **A slug policy per Registry.** Two addresses for one heading.
+- **Named forms shared across registries.** One more indirection to read before knowing a
+  Registry's addresses, for verbosity only.
+- **Renumbering documents to fit the tool** (for `7a`-style numbering). Real specifications use it;
+  a `section` shape was added instead.
+
+## 6. Acceptance criteria
+
+- AC-32 — Slug golden
+- AC-33 — Rename moves the Address
+- AC-34 — Anchor stability
+- AC-36 — Migration
+- AC-42 — Template grammar
+- AC-43 — Reversible template
+- AC-43.a — Strict T3, NFC slugs
+- AC-44 — Default naming, no runtime inference
+- AC-47 — Native numbering
+- AC-48 — Label conventions
+- AC-49 — Label refusals
+- AC-50 — Runtime never infers a Document form
+- AC-51 — Renumbering is visible
+- AC-61 — No shared forms
+- AC-187 — Names tessr admits are portable
+- AC-214 — A proposed name drops the heading's id lead, and a move with no title is refused
+- AC-215 — A name padded where its candidate is not states its number
+- AC-339 — A label syntax may hold the Entry's own id, prefix and padded number, unlabelled nodes may keep their default Address, and a label never contradicts its Entry
+- AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
+- AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
+- AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse

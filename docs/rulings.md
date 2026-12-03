@@ -1,0 +1,1818 @@
+# Rulings
+
+One row per ruling of the Founder: its date (UTC); the decision as it stands; and the subject it informs. In the
+private half of this repository a row also holds his words, quoted exactly as he wrote them, typing slips kept (an
+ellipsis marks an omitted passage, and a word in brackets replaces the one he wrote); the public half carries none
+of them (RUL-190), and a number missing from it is a ruling the private half keeps or a retired one. A ruling he
+changes is rewritten in place, with no marker. A ruling no longer true is retired with its successor, which holds
+whatever part of it stays true, and its row leaves this file (RUL-139).
+
+## RUL-2 — The configuration is TOML
+
+**Date:** 2026-10-24.
+
+**Decision:** Both configuration files are TOML.
+
+**Informs:** ADR-1 (declared Desired state, read from the default branch).
+
+## RUL-3 — Allocation on git refs, outside every branch
+
+**Date:** 2026-10-24.
+
+**Decision:** A number is allocated by pushing a ref on the team's own git remote, outside every branch, so two branches, clones or agents can never receive the same number; offline, an id is provisional and resolved against the remote later.
+
+**Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
+
+## RUL-4 — One execution engine handles concurrency and side effects
+
+**Date:** 2026-10-24.
+
+**Decision:** One engine instance serves every client of a clone and owns concurrency, stable ids and every side effect; clients are thin.
+
+**Informs:** ADR-3 (one engine per clone, thin doors).
+
+## RUL-5 — An editor language server is part of the product
+
+**Date:** 2026-10-24.
+
+**Decision:** Tessera ships a language server, so addresses resolve inside editors.
+
+**Informs:** ADR-3 (one engine per clone, thin doors).
+
+## RUL-7 — The engine's transport is localhost HTTP with a token and a Host check
+
+**Date:** 2026-10-25.
+
+**Decision:** The engine listens on localhost HTTP; a client authenticates with a token file and the engine checks the `Host` header.
+
+**Informs:** ADR-3 (one engine per clone, thin doors).
+
+## RUL-9 — Rows in one file are a storage kind of their own
+
+**Date:** 2026-10-25.
+
+**Decision:** Registries whose entries are short and read together (a roadmap, work in progress) get a second storage kind, rows in one file (a row is a form).
+
+**Informs:** ADR-9 (file registries).
+
+## RUL-10 — Offline, a mint refuses unless a Provisional id is asked for
+
+**Date:** 2026-10-25.
+
+**Decision:** When a declared remote is unreachable, `mint` refuses, unless `--provisional` is passed.
+
+**Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
+
+## RUL-11 — Local mode, init and agent instructions remove the first-use friction
+
+**Date:** 2026-10-25.
+
+**Decision:** All three are built: Local mode (a repository with no remote works from the first command, its counter history published unchanged when a remote appears); `tessr init` (both configuration files drafted from a preset, a Registry declared for every folder it recognises, the next command printed, nothing converged and nothing committed: narrowed by RUL-111, so the first convergence after the declaring commit creates the ledgers from that commit); and `tessr init --agents` (instructions for agent hosts, so agents mint through Tessera from their first session).
+
+**Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
+
+## RUL-12 — Existing documentation is adopted in place, never renamed
+
+**Date:** 2026-10-25.
+
+**Decision:** Adoption records a path and a blob hash in the Ledger and never changes the working tree. A numbered file takes its number from the Registry's file-name template; unnumbered files receive ids in a deterministic first-adoption order (sorted path), recorded and never recomputed. Minted entries are named by the template (by default by id); adopted files keep their names. Symlinks and front-matter ids are rejected as mapping mechanisms.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-13 — Entry states and explicit transitions; nothing is inferred
+
+**Date:** 2026-10-25.
+
+**Decision:** An Entry is bound, unbound, retired or unregistered (pending was added the same day). The transitions are `adopt`, `relink` and `retire`; an exact move is followed because git proves it; nothing else is inferred and no similarity matching is ever used; retiring is never automatic; an opt-in setting lets the commit hook adopt new Registry files. A file added without an id may exist while drafting and is refused at commit.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-14 — Watch, never auto-mint
+
+**Date:** 2026-10-25.
+
+**Decision:** A local, derived, rebuildable index lives under `$GIT_DIR/tessera/`; only explicit commands write the Ledger.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-15 — Markdown first; addresses inside documents
+
+**Date:** 2026-10-25.
+
+**Decision:** Markdown is the first and, for now, the only document kind: headings and list items are addressable inside an Entry, and explicit anchors are the opt-in stable upgrade. RST is a later form.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-16 — Form migrations, with a preview
+
+**Date:** 2026-10-25.
+
+**Decision:** Tessera migrates a Registry from one Document form to another: `--plan` writes nothing and prints a diff, `--apply` writes, and both are idempotent. Validators never write.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-17 — A mapping skill drafts the configuration for existing documentation
+
+**Date:** 2026-10-25.
+
+**Decision:** An agent skill, an extension of `tessr init --agents`, drafts the two configuration files for an existing documentation set and previews its adoption; the human reviews and commits.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-18 — Acceptance criteria are a Registry
+
+**Date:** 2026-10-25.
+
+**Decision:** Tessera's acceptance criteria are entries of its own Registry, prefix `AC`.
+
+**Informs:** ADR-17 (the acceptance registry as single source of truth).
+
+## RUL-19 — Contention between clones: group commit and a time budget
+
+**Date:** 2026-10-25.
+
+**Decision:** A mint cycle allocates every request waiting in the engine's queue in one Ledger commit, so a burst costs one push; a lost race is retried within a time budget (30 s by default) instead of a fixed count of attempts.
+
+**Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
+
+## RUL-20 — Three allocator choices made while building, confirmed
+
+**Date:** 2026-10-25.
+
+**Decision:** The configuration is committed between `init` and the first mint (the Desired state is the default branch); publishing a local counter history fast-forwards a remote holding an earlier version of the same history; a Ledger's starting counter is the larger of `counter_start − 1` and the highest adopted number.
+
+**Informs:** ADR-2 (one Ledger per Registry; never twice; Local mode; group commit).
+
+## RUL-21 — Slug behaviour belongs to the declared form
+
+**Date:** 2026-10-25.
+
+**Decision:** Anchors and slugs are declared properties of a Registry's form, not behaviour Tessera guesses.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-22 — The slug policy is one project-wide key, absent means ascii
+
+**Date:** 2026-10-25.
+
+**Decision:** `slugs` is one project-wide key, never per Registry; absent means `"ascii"`; a project written without Latin letters declares `slugs = "unicode"` once.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-23 — Two forms per Registry: the Registry form and the Document form
+
+**Date:** 2026-10-25.
+
+**Decision:** A Registry has a Registry form, which names its documents (a reversible file-name template, the Address prefix declared apart), and a Document form, which addresses their inside: undeclared, plain markdown read best effort; declared, the team's own labels with native nesting, which replace slug detection.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-24 — Autodetection only at init and on demand
+
+**Date:** 2026-10-25.
+
+**Decision:** Forms are detected only by `tessr init` and `tessr detect`, never at runtime; detection proposes a declaration diff the user reviews and commits.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-25 — No shared forms
+
+**Date:** 2026-10-25.
+
+**Decision:** Each Registry declares its own Document form; the repetition is accepted.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-26 — The identity of a cited section is judged, never guessed
+
+**Date:** 2026-10-25.
+
+**Decision:** Only cited sections are judged. A Citation means the title its Address held at the commit that introduced the citing line (plain blame); exact proofs (renamed in place, moved) are followed; any other change of a cited section is refused with a named choice between `tessr renumber` and `tessr confirm`, whose record lives in the Registry's Ledger; messages speak at commit time to the commit's author.
+
+**Informs:** ADR-6 (identity of cited sections; the git floor).
+
+## RUL-27 — Rewriting a citing line re-affirms the Citation
+
+**Date:** 2026-10-25.
+
+**Decision:** Accepted as a stated limit: plain blame credits the commit that rewrote the citing line, so the Citation then means what its Address holds at that commit.
+
+**Informs:** ADR-6 (identity of cited sections; the git floor).
+
+## RUL-28 — A pending state for entries not yet landed
+
+**Date:** 2026-10-25.
+
+**Decision:** An Entry minted or adopted whose file has not landed in the Judged tree is pending, a fifth state that is not red, so minting on a feature branch never reds the default branch.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-29 — Proven moves are recorded from the default branch only
+
+**Date:** 2026-10-25.
+
+**Decision:** `sync` records the moves proven on the default branch; moves on feature branches stay derived.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-30 — An anchored node has one Address
+
+**Date:** 2026-10-25.
+
+**Decision:** Once a heading is anchored, its slug path stops resolving, and the migration rewrites citations of the changed addresses.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-31 — List items may carry anchors
+
+**Date:** 2026-10-25.
+
+**Decision:** An anchor is accepted as a list item's first token, so decision slots can be list items.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-32 — Unnumbered rows are keyed by their heading slug
+
+**Date:** 2026-10-25.
+
+**Decision:** A row without a number is keyed by its heading slug, and duplicate keys are refused at adoption.
+
+**Informs:** ADR-9 (file registries).
+
+## RUL-33 — Human ids only, no second machine identity
+
+**Date:** 2026-10-25.
+
+**Decision:** Citations bind to the human id; Tessera keeps no separate machine identity.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-36 — The minimum git version is 2.34.1
+
+**Date:** 2026-10-25.
+
+**Decision:** Git 2.34.1 (Ubuntu 22.04's) was measured before any version was excluded; it matched, so it is the floor, refused below with `E-GIT-VERSION`.
+
+**Informs:** ADR-6 (identity of cited sections; the git floor).
+
+## RUL-37 — File registries: a Registry contained in one file
+
+**Date:** 2026-10-25.
+
+**Decision:** A Registry may be one file; its Row form is declared (mandatory, since a file has no names to number); rows are headings or markdown table rows keyed by a declared column; a real glossary works by declaring its form, with no edit to the file.
+
+**Informs:** ADR-9 (file registries).
+
+## RUL-38 — check is the gate
+
+**Date:** 2026-10-25.
+
+**Decision:** `tessr check` judges a tree: every Address resolves or is refused, the identity of cited sections is judged, an unregistered file is refused at commit, the configuration is valid; a pre-commit hook runs it on the staged tree, and editors receive the same verdicts.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-39 — brief, long first, deterministic
+
+**Date:** 2026-10-25.
+
+**Decision:** `tessr brief <term>` is built first, long, deterministic and stamped with its commit, with no markers in the documents; `--short` is designed with it and built after it.
+
+**Informs:** ADR-10 (the long brief).
+
+## RUL-40 — The language server resolves every Address
+
+**Date:** 2026-10-25.
+
+**Decision:** Hover gives an Address's card, go-to-definition reaches it, references are its citers, rename is `tessr renumber`, completion works on prefixes and diagnostics are `check`; the same server serves a Claude Code plugin.
+
+**Informs:** ADR-3 (one engine per clone, thin doors).
+
+## RUL-41 — Tessera's own documentation moves into its registries, last
+
+**Date:** 2026-10-25.
+
+**Decision:** Tessera's own documentation is migrated into Tessera's registries, with slightly looser rules, once the registries are mature; it is the integration test of the registries.
+
+**Informs:** ADR-17 (the acceptance registry as single source of truth).
+
+## RUL-42 — Going public once the registries work perfectly
+
+**Date:** 2026-10-25.
+
+**Decision:** The repository goes public only once the registries work perfectly on real repositories.
+
+**Informs:** no ADR: it orders the work, which the Tasks registry carries.
+
+## RUL-43 — validate is configuration-only; check judges every tree
+
+**Date:** 2026-10-25.
+
+**Decision:** `validate` judges configuration only, and every tree judgement is `check`'s: one gate, which the hook and CI both run.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-44 — Markdown code is not a Citation
+
+**Date:** 2026-10-25.
+
+**Decision:** Tokens inside markdown code spans and code blocks are examples, not citations, for `check`, the rewriter and `brief` alike.
+
+**Informs:** ADR-7 (one Citation definition).
+
+## RUL-46 — Pending citations are refused
+
+**Date:** 2026-10-25.
+
+**Decision:** A Citation of a pending Entry is refused, so the default branch never holds a reference nobody can follow.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-47 — List-item rows and row-form detection wait for public corpora
+
+**Date:** 2026-10-25.
+
+**Decision:** Rows on list items and the detection of row forms are deferred until public repositories show whether they are needed. The deferral does not cover `detect` proposing an Entry shape for a File registry from the rows its declared Row form gives, which is allowed (RUL-118).
+
+**Informs:** ADR-9 (file registries).
+
+## RUL-48 — A minimal VS Code extension
+
+**Date:** 2026-10-25.
+
+**Decision:** A minimal VS Code extension is built with the language server and published only with distribution.
+
+**Informs:** ADR-3 (one engine per clone, thin doors).
+
+## RUL-49 — Section numbers with a letter get their own label shape
+
+**Date:** 2026-10-25.
+
+**Decision:** Numbering such as `7a`, `7a.1` or `14a` is read by a new label shape, `section`, beside `number`; documents are not renumbered to fit the tool.
+
+**Informs:** ADR-4 (two forms; the slug policy; no shared forms).
+
+## RUL-51 — A file name written as an Address is refused
+
+**Date:** 2026-10-25.
+
+**Decision:** An Address whose segment is a file extension, such as `ADR-12.md` in prose, is refused `E-CITE-SECTION`, with the code-span fix in `next:`.
+
+**Informs:** ADR-7 (one Citation definition).
+
+## RUL-52 — The CI entry point is built beside the MCP door
+
+**Date:** 2026-10-25.
+
+**Decision:** A GitHub Action running `tessr check` is built with the MCP door, as the third door over the engine.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-53 — What a reset releases
+
+**Date:** 2026-10-26.
+
+**Decision:** A reset releases exactly the active rows whose number the document does not state (unnumbered files, rows keyed by slug) and the rows two histories granted differently; numbered and retired rows are kept.
+
+**Informs:** ADR-13 (red buttons and reset).
+
+## RUL-54 — A reset also reconciles lost or divergent histories
+
+**Date:** 2026-10-26.
+
+**Decision:** A reset makes every known history of the Ledger a parent of the reset commit, so a deleted Ledger on which a fresh clone has minted is recovered without editing refs by hand.
+
+**Informs:** ADR-13 (red buttons and reset).
+
+## RUL-55 — A Citation of a released id is refused
+
+**Date:** 2026-10-26.
+
+**Decision:** A Citation of a released id is refused, `E-CITE-RELEASED`, naming the former document, rather than resolved as a tombstone.
+
+**Informs:** ADR-13 (red buttons and reset).
+
+## RUL-56 — Non-interactive confirmation of a red button
+
+**Date:** 2026-10-26.
+
+**Decision:** Beside the interactive prompt, `--confirm <registry>` with the plan's `--digest` confirms a red button, the digest checked by the engine.
+
+**Informs:** ADR-13 (red buttons and reset).
+
+## RUL-57 — Clients are allowed by exact name
+
+**Date:** 2026-10-26.
+
+**Decision:** The MCP door admits clients by exact name from the Desired state, re-checked on every request; no per-client tokens on stdio.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-58 — The MCP door denies by default
+
+**Date:** 2026-10-26.
+
+**Decision:** With no `[mcp]` table, no client is admitted.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-59 — Bound defaults and fill order
+
+**Date:** 2026-10-26.
+
+**Decision:** Responses default to 100 items per list and 65 536 bytes per response, neighbours filled before the node's text.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-60 — The kill switch is per clone and ends sessions
+
+**Date:** 2026-10-26.
+
+**Decision:** The kill switch is per clone, persisted in the runtime state; open sessions end at their next call.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-61 — The MCP door is stdio only
+
+**Date:** 2026-10-26.
+
+**Decision:** The door uses stdio only; the HTTP transport, its authentication and the public door's limits are designed with the public door.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-62 — check refuses any shallow repository
+
+**Date:** 2026-10-26.
+
+**Decision:** In a shallow repository `check` exits 2, `E-CHECK-SHALLOW`, before judging, for every tree, so its verdict never depends on which citations need history.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-63 — CI judges the merge commit
+
+**Date:** 2026-10-26.
+
+**Decision:** On a pull request, CI judges the merge commit the checkout produces, the tree the default branch would hold.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-66 — The watching clause moves to the first surface needing a warm index
+
+**Date:** 2026-10-26.
+
+**Decision:** AC-31's watching clause (no Ledger ref moves while the engine watches) moves to the surface that could first need a warm index; the criterion tests the index writer that exists, a query after each edit.
+
+**Informs:** AC-31; ADR-15 (the watcher, withdrawn by RUL-119, so no surface needs a warm index today).
+
+## RUL-67 — adopt across registries is all-or-none per Registry
+
+**Date:** 2026-10-26.
+
+**Decision:** One `adopt` naming files of several registries is checked whole before any write, then lands one Ledger commit per Registry in registry-key order; a refusal after an earlier Registry landed names what landed.
+
+**Informs:** ADR-5 (adoption in place; derived states; retire; human ids only).
+
+## RUL-68 — An engine of another build is restarted, not refused
+
+**Date:** 2026-10-26.
+
+**Decision:** A client meeting an engine of another build stops it and starts its own, instead of refusing; `shutdown` is accepted from a client of any build.
+
+**Informs:** ADR-3 (one engine per clone, thin doors).
+
+## RUL-69 — A retired Entry declares its own id
+
+**Date:** 2026-10-26.
+
+**Decision:** A retired Entry whose recorded file or row the Judged tree still holds declares its own id there, as a bound one does, so its heading is never counted among its citers.
+
+**Informs:** ADR-7 (one Citation definition).
+
+## RUL-70 — Go-to-definition on a retired id reaches its tombstone
+
+**Date:** 2026-10-26.
+
+**Decision:** On a Citation of a retired id, definition returns the retired Entry's declaration site when the Judged tree still holds its recorded file or row, otherwise no location.
+
+**Informs:** the User guide's chapter on the LSP door.
+
+## RUL-71 — This repository's Citation scope and Registry set
+
+**Date:** 2026-10-26.
+
+**Decision:** The Citation scope excludes the fixtures (`tests/fixtures/**`) and keeps the rest of `tests/**` and `src/**`; the empty registries whose prefixes were the fixtures' vocabulary are withdrawn, and a prefix is checked against `tests/`, its fixtures included, before it is declared.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-74 — The MCP door serves the current protocol revision
+
+**Date:** 2026-10-26.
+
+**Decision:** The door serves the current MCP revision, `2026-07-28`, beside the older handshake revisions that clients still use; stdio only, the network transport and its authentication still deferred.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-75 — A client is admitted by its launch argument
+
+**Date:** 2026-10-26.
+
+**Decision:** The name checked against `mcp.clients` is the `tessr mcp --client <name>` argument the project's plugin file sets, in both protocol eras, never the self-reported `clientInfo`; this is not authentication.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-76 — The stdio door has a configurable rate limit
+
+**Date:** 2026-10-26.
+
+**Decision:** Rate limiting is not deferred: one `tessr mcp` process serves at most `mcp.max_calls_per_minute` tool calls in any 60 s window, the default fixed from recorded real sessions.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-77 — The schema-bump commit is judged by its own configuration
+
+**Date:** 2026-10-26.
+
+**Decision:** `check` judges with the Desired state when the tool can read it, otherwise with the Judged tree's own configuration, and the stamp says which; only a schema change triggers it, and a commit that bumps the schema and also changes the Registry set, `citations.exclude` or a Document form is refused `E-CHECK-BUMP`.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-78 — A row-form change during a bump is not refused
+
+**Date:** 2026-10-26.
+
+**Decision:** Only a Document form counts as a form for the bump rule; a change to a Row form is judged by its own configuration and is loud, not silent.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-79 — The rate limit's default comes from the agents' own sessions
+
+**Date:** 2026-10-26.
+
+**Decision:** The sessions that fix the rate limit's default are recorded from agents doing their ordinary work over this repository through the door, never from scripted bursts.
+
+**Informs:** ADR-12 (the MCP door).
+
+## RUL-80 — The documentation review follows the MCP door, red buttons and CI
+
+**Date:** 2026-10-26.
+
+**Decision:** The review and rework of Tessera's documentation as a whole comes once the MCP door, red buttons and CI are built, before the public repositories.
+
+**Informs:** no ADR: it orders the work, which the Tasks registry carries.
+
+## RUL-81 — Branch protection makes the check required, with no exemption
+
+**Date:** 2026-10-27.
+
+**Decision:** This repository's default branch requires the `tessera` check for everyone, administrators included; getting past it is a visible act: the protection is turned off, the change lands, and the protection is turned back on.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-82 — CI fails on findings by default, configurably
+
+**Date:** 2026-10-27.
+
+**Decision:** The CI gate runs on the branches its workflow triggers it for; findings fail the job by default, and a project may choose to report them without failing; a run that cannot judge always fails.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-83 — False positives go to an ignore list
+
+**Date:** 2026-10-27.
+
+**Decision:** A finding the project judges a false positive is ignored by name in a declared, reviewed list read from the default branch; each entry names one finding by code, path and Address with a count, never a whole code, path or pattern; an entry that no longer matches is itself a finding; nothing else silences `check`.
+
+**Informs:** ADR-11 (an ignore list, not a bypass).
+
+## RUL-85 — The ignore list is .tessera/ignore.toml
+
+**Date:** 2026-10-27.
+
+**Decision:** The list is its own file, `.tessera/ignore.toml`, with its own schema; "accepted" was rejected as ambiguous.
+
+**Informs:** ADR-11 (an ignore list, not a bypass).
+
+## RUL-86 — CI severity is an Action input
+
+**Date:** 2026-10-27.
+
+**Decision:** The severity is the Action input `on-findings`, `fail` by default or `report`, set in the workflow file, so the commit hook and a local `check` keep failing on findings.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-88 — This repository's CI keeps its triggers and runs again
+
+**Date:** 2026-10-27.
+
+**Decision:** The `tessera` workflow runs again, on pull requests and on pushes to the default branch only, with no trigger on every branch.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-89 — Branch protection is enabled after the documentation refactor
+
+**Date:** 2026-10-27.
+
+**Decision:** The required check is switched on once the documentation refactor is done, not when CI resumed.
+
+**Informs:** ADR-14 (the CI gate).
+
+## RUL-90 — All documentation lives under docs/
+
+**Date:** 2026-10-27.
+
+**Decision:** Every document of the repository's registries lives under `docs/`.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-91 — The acceptance criteria are one file of rows
+
+**Date:** 2026-10-27.
+
+**Decision:** The acceptance registry becomes one file of heading rows, `docs/acceptance-criteria.md`, and Tessera itself must handle the conversion.
+
+**Informs:** ADR-17 (the acceptance registry as single source of truth).
+
+## RUL-92 — Relocation and a change of storage kind keep every id
+
+**Date:** 2026-10-27.
+
+**Decision:** A storage relocation or kind change is judged by its own configuration when nothing else changes with it; `tessr relocate` performs the exact moves and rewrites; a locator of the other storage kind binds by the number it states; one migration pair, directory to heading-row file.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-93 — The plugin test validates what is installed
+
+**Date:** 2026-10-27.
+
+**Decision:** The plugin criterion's test runs the full validation at whatever Claude Code version is installed and fails only when validation fails; a version differing from the recorded one passes and prints a line asking to record it.
+
+**Informs:** the User guide's chapter on convergence, init, agents and the plugin.
+
+## RUL-94 — The acceptance registry is the single source of truth
+
+**Date:** 2026-10-27.
+
+**Decision:** Each criterion's text stands alone in the acceptance registry and cites no document; the documents cite the criteria, each criterion from exactly one place.
+
+**Informs:** ADR-17 (the acceptance registry as single source of truth).
+
+## RUL-95 — Temporary registries
+
+**Date:** 2026-10-27.
+
+**Decision:** A Registry may be temporary (`lifetime`, a schema 6 bump landed alone): an Entry is removed by deleting it, with no verb; a durable file citing a temporary Entry is refused at commit; a temporary Entry is cited without rooting only from other temporary entries.
+
+**Informs:** ADR-16 (temporary registries and rooting).
+
+## RUL-96 — The documentation is drained into four registries
+
+**Date:** 2026-10-27.
+
+**Decision:** The specifications, the design note and the architecture document are drained into a user guide, ADRs, rulings and one tasks file, following the approved map; what fits none waits in `docs/leftover.md`.
+
+**Informs:** no ADR: it orders the work, which the Tasks registry carries.
+
+## RUL-97 — Only the Tasks registry orders the plan
+
+**Date:** 2026-10-27.
+
+**Decision:** No document but the Tasks registry carries the plan; references to numbered steps and phases leave every other document.
+
+**Informs:** no ADR: it orders the work, which the Tasks registry carries.
+
+## RUL-98 — Each criterion's one citing home is an ADR
+
+**Date:** 2026-10-27.
+
+**Decision:** Each acceptance criterion is cited by exactly one list item, in the ADR whose decision it proves, as the approved map assigns them.
+
+**Informs:** ADR-17 (the acceptance registry as single source of truth).
+
+## RUL-99 — An absent Ledger with nothing to judge reads as empty
+
+**Date:** 2026-10-27.
+
+**Decision:** A declared Registry whose Ledger ref is absent is judged against the empty Ledger when the clone shows the ledgers were fetched (or runs in Local mode) and the Judged tree holds nothing that Ledger would decide (no Entry candidate or row in its storage, no Citation of its prefix); the stamp line states it; every other absent Ledger stays `E-CHECK-LEDGER`, exit 2. Widened on 2026-10-28 by RUL-109: the empty Ledger is the case with nothing adopted of the projection, the initial Ledger commit convergence would write, against which an absent Ledger is judged whenever that projection decides everything the Judged tree gives it.
+
+**Informs:** ADR-8 (check, the only tree gate).
+
+## RUL-100 — Quoted words stay verbatim; the no-step rule binds prose
+
+**Date:** 2026-10-27.
+
+**Decision:** A ruling quotes the Founder as he wrote, including mentions of numbered steps or phases; the rule that only the Tasks registry names the plan binds the documents' own prose, not quoted words.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-101 — check flags a zero-padded lookalike of an Address
+
+**Date:** 2026-10-27.
+
+**Decision:** `check` reports a token that reads as a declared prefix, a dash and a zero-padded number (for example `ADR-001.2`), naming the real Address (`ADR-1.2`), instead of leaving it silently inert.
+
+**Informs:** ADR-7 (one Citation definition).
+
+## RUL-102 — The inferred attributions stand as recorded
+
+**Date:** 2026-10-27.
+
+**Decision:** The attributions recorded in RUL-36 and RUL-43 to RUL-52, where a bare acceptance was matched to the questions it answered by the order in which they had been put, stand.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-103 — A fully retired Registry may be withdrawn, and a red button purges a Registry's history
+
+**Date:** 2026-10-27.
+
+**Decision:** A Registry whose Ledger holds no active row may be withdrawn from the declaration, and convergence accepts it while its Ledger ref keeps every number it ever granted; a second red button, `tessr purge`, deletes an undeclared Registry's Ledger history explicitly, leaving a floor per prefix so no number is granted twice.
+
+**Informs:** ADR-1 (convergence and withdrawal) and ADR-13 (red buttons).
+
+## RUL-104 — One move verb changes a Registry's storage path and file names
+
+**Date:** 2026-10-27.
+
+**Decision:** One verb, `tessr move`, changes a Registry's storage path, its file-name template, or both, moving every file so every id is kept, and replaces `tessr relocate`; its first use moves the User guide to `docs/user-guide/registries/` under the template `{n:03}-{title}.md`.
+
+**Informs:** ADR-8 (the relocation rule).
+
+## RUL-106 — The documentation refactor's leftovers are dropped
+
+**Date:** 2026-10-28.
+
+**Decision:** Every passage of `docs/leftover.md` is dropped as history git keeps, and the file is deleted.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-107 — The code is laid out in domain packages that the tests mirror
+
+**Date:** 2026-10-28.
+
+**Decision:** The package is nine domain packages (`foundation`, `documents`, `config`, `registries`, `citations`, `migrations`, `recovery`, `engine`, `doors`) in one import order; `tests/` mirrors them per folder, every test file named after a module of its domain; the configuration schema is kept once, inside the package; the build digest covers the whole package; `service.py` and `markdown.py` move whole, not split.
+
+**Informs:** ADR-19 (domain packages, and tests that mirror them).
+
+## RUL-108 — Audits in their own Registry, one audit at a time; the private predecessor is not named in the public half
+
+**Date:** 2026-10-28.
+
+**Decision:** A durable Registry `audit` (prefix `AUD`, directory `docs/audit`, file names `{PREFIX}-{n:03}-{title}.md`, numbered section headings) holds the audits; the audit comparing Tessera with the private tool states only what it does that Tessera does not and what Tessera does that it does not, and says nothing more about it (the other audits carry no such comparison); one audit runs at a time, each on the Founder's approval; the private tool, Tessera's predecessor, is not named in the public half, and its name left the Lexicon (RUL-171.6). The audit entries' storage form and heading labels were changed by RUL-110.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-109 — Absent ledgers judged as their initialisation, declarations judged on their own configuration, first adoption from the default branch
+
+**Date:** 2026-10-28.
+
+**Decision:** An absent Ledger, in a clone that shows the ledgers were fetched, is judged against its projection, the initial Ledger commit convergence would write, when that projection decides everything the Judged tree gives the Ledger, and `E-CHECK-LEDGER` (exit 2) otherwise; a tree whose configuration only adds registries is judged by its own configuration, and refused `E-CHECK-DECLARE` when its configuration changes anything else; the adoption that initialises a Ledger reads the Registry's storage in the default branch's commit, never a working tree, so the first Ledger is a function of the Desired state and equals the projection of that commit.
+
+**Informs:** ADR-8 (check, the only tree gate), ADR-1 and ADR-5 (convergence and adoption).
+
+## RUL-110 — Audits are folder entries, and their sections may be dotted
+
+**Date:** 2026-10-28.
+
+**Decision:** The `audit` registry's entries are folders, `docs/audit/{PREFIX}-{n:03}-{title}/README.md`, the baseline's form: an audit's attached files live in its folder beside `README.md`, and the sibling-folder convention (a folder named as the Entry file without `.md`) is removed with its Citation exclude and its dogfood exception; the Citation exclude names the attached files' kinds inside an audit folder, as the baseline's does. The audit Document form takes the Measurements registry's labels, a heading's `section` label (`1.`, `4.1`) with no label required, so the usage-fatigue audit's subsections 4.1 to 4.3 are headings again.
+
+**Informs:** no ADR: it governs this repository's own documentation.
+
+## RUL-111 — init writes the configuration files only, with a Registry drafted for every folder it recognises
+
+**Date:** 2026-10-28.
+
+**Decision:** `tessr init` writes `.tessera/registries.toml` and `.tessera/storage.toml` and nothing else: no
+storage directory, no Ledger, no ref, no push, no commit; the first convergence after the declaring commit lands
+on the default branch creates the directories and the ledgers, adopting the numbered files of that commit. The
+configuration it drafts declares a Registry for every folder it recognises that holds markdown files, the
+preset's own registries included, each with its detected file-name template, excludes and Document form; a
+recognised folder whose Registry the draft already declares at another folder holding files is reported, never
+declared under an invented prefix. The user reviews the drafted files before committing them.
+
+**Informs:** ADR-5 (adoption in place; getting started), ADR-1 (every convergence reads a committed Desired
+state).
+
+## RUL-113 — Five Registry capabilities from the private tool's audit are adopted; an Entry's age only warns, in tessr status
+
+**Date:** 2026-10-28.
+
+**Decision:** The five capabilities are specified, in their owning records: citations in files declared as
+**history** (once called records) are resolved and listed, never a finding and never rewritten (ADR-7); a Registry may declare **from
+where it may be cited**, which generalises rooting (ADR-16); a Temporary registry of heading rows may declare
+**required row fields, an open-row cap and a per-row line cap**, all `check` findings (ADR-16); relative markdown
+**links and their anchors** must land (ADR-8); **`list` and `kinds`** read every Registry from the CLI and the MCP
+door (ADR-12). The **age limit** is opt-in per Registry (`max_age`, in days) and is never a finding: it is a
+notice of `tessr status` only, which already exists and is extended, and `check` stays binary (ADR-1). A notice
+fires for an Entry present in the default branch's commit that `status` reads when the Entry's grant date, as
+its Ledger records it, is more than `max_age` days before that commit's committer date (both as UTC calendar
+days), never against the wall clock, so it is a function of the commit and the Ledger heads. Every Ledger
+records each row's grant date, a Ledger written before that record is stamped once by convergence, and the
+notice names the id, its age, the limit and its `next:` (close it, or move it to a durable Registry).
+
+**Informs:** ADR-1 (no warnings in any verdict), ADR-2 (the Ledger's grant dates), ADR-7, ADR-8, ADR-12, ADR-16.
+
+## RUL-115 — A Registry declares the shape of its entries, and an agent's write meets the same rules before it lands
+
+**Date:** 2026-10-28.
+
+**Decision:** A Registry may declare an **Entry shape**, the written contract of its entries, beside its
+naming form and its document or Row form (ADR-21): required sections matched by label or title, in their
+order, with closed or open headings; required fields written as labelled lines, each with a value kind
+(text, date, the Ledger's grant day, an enumeration, a list of addresses) and an Address type naming the
+registries its citations must belong to; line caps per Entry and per section; a count cap for a Temporary
+registry; and where the Registry may be cited from, which absorbs the Cite-from policy, rooting being its
+temporary default. The row fields and caps specified for temporary heading rows (RUL-113) become this one
+model; there is no second mechanism. `check` judges a shape as its own arm, refused at commit and allowed
+while drafting; `mint` writes the skeleton; `detect` proposes a shape from the entries already there; and
+`enforce = "new"` rolls a shape out to the entries written after it, with a `tessr status` notice counting
+the older entries it would refuse. The seam the write-time gate needs is core and cheap: `tessr check
+--propose <path>`, which judges a proposed file's bytes as the commit would before they are written. The gate
+itself, an agent plugin's hook that refuses an edit the commit would refuse, is named and left to the agentic
+layer.
+
+**Informs:** ADR-21 (the Entry shape), ADR-4 (a third declaration), ADR-8 (arm C6, `--propose`), ADR-16
+(rooting as the default of cite-from), ADR-1 (the shape notice).
+
+## RUL-116 — Windows is its own track, sooner than the signed binary
+
+**Date:** 2026-10-28.
+
+**Decision:** Windows support leaves the signed-binary work and becomes its own track, ahead of it: first a
+survey of what blocks the Python package on Windows, then the package itself running there (installed as on
+Linux and macOS, passing the same acceptance suite, the Action no longer refusing a Windows runner), then a
+Windows leg in continuous integration. That leg is scheduled for when the repository is public, because a
+hosted Windows runner's minutes cost twice a Linux runner's while it is private; until then the port is
+proven by runs on a Windows machine, published with their coordinates. The signed binaries keep only signing
+and distribution, Windows among their platforms.
+
+**Informs:** no ADR: it orders the work, which the Tasks registry carries.
+
+## RUL-118 — The Entry shape on tessr's own Tasks registry, and detect over declared rows
+
+**Date:** 2026-10-28.
+
+**Decision:**
+
+1. The Tasks registry declares no `max_entries` cap.
+2. The Tasks registry's shape gains `Size`, an `enum` field of `S`, `M` and `L`, under `enforce = "new"`:
+   every task written after the shape lands carries it, the rows written before are grandfathered and
+   counted by the shape notice.
+3. RUL-47 defers row lists on list items and the detection of row forms only. `detect` proposing an Entry
+   shape for a File registry, read through the rows its declared Row form already gives, is allowed: the
+   ADR-21 decision that shape detection reads declared rows and never proposes a Row form stands.
+
+**Informs:** ADR-21 (shape detection over a File registry's declared rows); the Tasks registry's shape,
+declared when this repository declares its entry shapes; RUL-47's scope.
+
+## RUL-119 — The watcher is withdrawn, Python stays the language, and the performance fixes come next
+
+**Date:** 2026-10-28.
+
+**Decision:**
+
+1. **The watcher is withdrawn.** Its trigger was the cold rebuild (`check --tree worktree --changed` with the
+   Derived index deleted, 2 237 ms at the 95th percentile against 2 s), and the performance audit attributes that cost
+   to the `fsync` of every index record, not to the work a watcher would move earlier. Nothing of it is built, and
+   its criterion is retired. It comes back only as a new decision, on a row re-measured after the fixes
+   that still needs a warm index (the audit's evidence thresholds).
+2. **Python stays the language**: no Rust port and no native extension. The measured gaps are counts (git
+   processes per Entry, history logs per Entry, `fsync`s per record), which no language changes. The
+   question reopens only on the performance audit's evidence thresholds, recorded in ADR-3.
+3. **The four fixes come next**: index records written without `fsync`, Entry reads in one batch, one history
+   pass for every timeline, and a record cache in the engine. They are the next work after the two
+   correctness defects the Windows survey found on Linux (the start deadline, AC-183, and the bytes git would
+   commit, AC-184), ahead of every feature. Each is done when the performance audit's rows are re-measured with the
+   published generator and the result is published.
+4. **Fewer, bigger pushes.** A contributor commits locally as often as needed and pushes once, at the end of the
+   work, because every push to the remote runs this repository's workflows and bills their minutes.
+
+**Informs:** ADR-15 (withdrawn); ADR-3 (the language).
+
+## RUL-125 — tessr move rewrites exact markdown links to the files it moves; prose mentions stay listed
+
+**Date:** 2026-10-29.
+
+**Decision:** `tessr move --apply` rewrites every markdown link destination (inline links, images and reference
+definitions, outside code) of a tracked markdown file whose resolved target the move relocates, to the target's new
+path, keeping the link's form (relative to the linking file's directory, or root-relative when written with `/`)
+and its `?query` and `#fragment` as written; `--plan` lists each rewrite, its file, line and column and its old and
+new destination. A record (`citations.record`) and a file outside the Citation scope are listed, never rewritten,
+and so is the file of an Entry that moves, whose move stays exact so that it keeps its id. A prose mention of a path
+is listed, never rewritten. A file whose git conversion changes more than its line endings is refused
+`E-REWRITE-FILTER`, as `renumber` refuses it. The move's commit then passes C5 as it passes C2 to C4.
+
+**Informs:** ADR-8 (the move's commit and C5); AC-131 (the README link rewritten).
+
+## RUL-128 — tessr status compares its Ledger view with the default branch, with no clock and no network
+
+**Date:** 2026-11-01.
+
+**Decision:** `tessr status` reads no wall clock and makes no network call to say how far its Ledger view can be
+trusted. It compares the two coordinates a clone already holds: when the default branch's commit it reads states a
+number above the counter of a Registry's Ledger as last fetched, it gives one advisory view notice for that
+Registry, saying the number may have been granted and naming the fetch that refreshes the view. A number minted on
+the remote and not yet on the default branch stays unseen until the next refresh: that limit is accepted, because
+closing it would take the network, and an age of the view would take the clock and break the byte-identical
+`status --json` of two clones.
+
+**Informs:** ADR-1 (a fourth kind in the notices of `tessr status`, a function of that commit and the Ledger heads);
+AC-2 (the advisory notices named); AC-7 (byte-identical `status --json`); AC-216 (the view notice).
+
+## RUL-130 — Hover answers only on a Citation that reads as a link, never on a definition
+
+**Date:** 2026-11-02.
+
+**Decision:** Hover and definition answer only on a Citation that opens (UG-5.1), the one an editor shows as a link,
+blue and underlined in VS Code's default themes (UG-5.2). Anywhere else both answer nothing: on a node's own line, its
+definition span (purple) included, the reader is already at the node; on a Citation with no location, which is not
+coloured either, the refusal of a Citation that does not resolve stays `check`'s, published as a diagnostic. References
+keep answering on a node's own line, with the node first under `includeDeclaration`. A branch that adds Tessera before
+it lands, whose default branch holds no configuration, gets reads that answer nothing and the configuration error as a
+diagnostic, never an error response. Every Address in an Entry's front matter is a Citation, the Entry's own id
+included, since an Entry declares its id only on its title heading line. A failure of the engine answers the reads
+with nothing and is shown once, again only after a read has been answered or the failure has changed.
+
+**Informs:** AC-83 (hover and definition on a node's own line and on a Citation with no location answer nothing;
+references keep a node's own line); AC-217 (hover on a Citation with no token answers nothing); AC-221 (front matter);
+AC-222 (an editor outside a Tessera clone, the engine's failure, a branch adopting Tessera).
+
+## RUL-131 — Broken citations read red and retired ones grey, without hovering
+
+**Date:** 2026-11-02.
+
+**Decision:** A Citation that opens nothing reads, without hovering, red when `check` refuses it where it stands, and
+a muted grey when it cites a retired Entry whose file or row the Judged tree no longer holds. Neither shows a hover
+card or opens a definition (RUL-130); a red Citation's refusal stays `check`'s, published as a diagnostic. The server
+marks the two with token modifiers, LSP's standard `deprecated` for the retired case and one of Tessera's own for the
+refused case, and the colours are defaults of the VS Code extension's manifest, which a user setting changes. Which
+citations fall in each set, the modifiers' names and the colours are the design's (UG-5.1, UG-5.2), not part of this
+ruling.
+
+**Informs:** AC-223 (the two tokens, their defaults and the user settings); AC-217 (a Citation with no location has a
+token when it cites a retired Entry or `check` refuses it, and the legend gains two modifiers); AC-220 (the legend).
+
+## RUL-132 — Citations in Claude Code: the mod draws the Address itself as a link, on a branch, one piece of work at a time
+
+**Date:** 2026-11-03.
+
+**Decision:** In Claude Code, a registry Address an agent writes is drawn as a link by a mod that rewrites the reply's
+drawing, the Address itself being the link, never a path appended after it; the display hook that appends paths is
+dropped. The links appear while the reply is written, not only when it ends. A plain click and a ctrl-click both open
+the cited file at its line. Pointing at a link shows the card the LSP door's hover shows, where Claude Code allows it.
+A difference between WSL, Windows and Linux is settled by a setting the user chooses, not by the mod guessing. The
+work happens on a branch of this repository, starting from the prototype an unattended run made, one piece of work
+at a time.
+
+**Informs:** AC-217 (the hover card and the Citation that opens, as the editor shows them).
+
+## RUL-133 — In VS Code the extension links registry addresses in every terminal, ctrl-click over plain click
+
+**Date:** 2026-11-03.
+
+**Decision:** In VS Code, Tessera's extension provides the links of registry addresses in every terminal, found and
+placed by the engine, the extension parsing nothing; a ctrl-click opens the cited file at its line in a normal tab of
+the workspace's side. The extension's declaration, an environment variable in its terminals, makes the Claude Code mod
+draw no link there: it colours each Address that opens, as text, so the pointing and the ctrl-click stay the
+extension's; this refines RUL-132's "a setting the user chooses": a fact the editor declares is not the mod
+guessing. Inside VS Code the plain click gives way to the ctrl-click; outside VS Code the mod keeps both its drawing
+and its plain click. The tooltip is one line of text: the card's first two lines joined, the Address, its title, its Registry, its path and line, and its state. The drive-letter link target is dropped.
+
+**Informs:** AC-217 (a Citation that opens, as the editor shows it); AC-225 (the hover budget a terminal sweep must keep).
+
+## RUL-134 — In a Claude Code reply a retired Address reads in italics and a refused one plain; the italics are an option
+
+**Date:** 2026-11-03.
+
+**Decision:** In a Claude Code reply, an Address that opens is drawn as a link (RUL-132, RUL-133); an Address of a
+retired Entry whose file or row is gone is drawn in italics by default, and a user option turns it back to plain text;
+an Address `check` refuses is drawn as plain text, whatever the option. The strikethrough first chosen for it is not
+drawn: Claude Code shows Markdown's as written, and the only strike it draws stays in a copy of the text. Which
+addresses are retired or refused is the editor's classification (UG-5.1), answered by the engine for a reply's text;
+the option's name and the marks' syntax are the design's (UG-5.2), not part of this ruling.
+
+**Informs:** AC-227 (each Address of a text answered with its kind, as the editor's tokens classify it); AC-229 (a
+reply's link, italics and plain text, and the option).
+
+## RUL-135 — The Markdown preview shows the editor's colours and links, built once a speed gate passed; VS Code's link default kept
+
+**Date:** 2026-11-03.
+
+**Decision:** VS Code's own Markdown preview shows the editor's colours: a Citation that opens, a definition, a
+Citation `check` refuses and one of a retired Entry whose file is gone read as in the editor, and a Citation that opens
+is a link to its definition; no viewer of Tessera's own is built. The extension contributes a markdown-it plugin and a
+preview stylesheet; the plugin places the spans the server answers and parses no Address, so the preview cannot
+classify an Address apart from the editor. The server's side was built and gated first, on the condition that preview
+work never delays a gesture; the extension was built once that gate passed. A link to another document follows VS
+Code's own setting, whose default is kept: the extension's manifest declares no default of its own for it, and the guide
+documents the value that opens the target in the editor at the definition's line.
+
+**Informs:** AC-230 (preview work never delays a gesture, the gate); AC-231 (the preview's spans and the editor's
+tokens, one classification); AC-232 (the preview's colours and links, VS Code's own HTML).
+
+## RUL-139 — Rewrite everywhere, never amend: a document states what holds now, and what is no longer true is retired with its successor
+
+**Date:** 2026-11-06.
+
+**Decision:**
+
+1. **A document states what holds now.** A change overwrites the text in place, with no marker, no date and no
+   account of what it said before. A reason that is still true is part of the text, in the present tense.
+2. **What is no longer true is retired with its successor.** A ruling or an Entry that a later decision makes false
+   is retired (`tessr retire --by`), its reason in the Ledger. When part of it stays true, a successor holds that
+   part, in the Founder's original words. A retired row leaves its file; its tombstone answers for it.
+3. **History lives in git and in the Ledger**, never in the documents.
+4. **Audits and measurements keep their dates**: there a date is the coordinate the Entry describes, not a change
+   log.
+
+**Informs:** RUL-140 and RUL-142 (what stays true of the rulings retired).
+
+## RUL-140 — Did you mean answers term misses and Address misses by Address and title; a short brief's coverage collapses to counts
+
+**Date:** 2026-11-06.
+
+**Decision:** "Did you mean" answers term misses as well as Address misses: a resolution refusal names the nearest
+addresses to ask for, by Address and title only, never their content, and never resolving one. A short brief's
+coverage collapses to counts. This is what stays true of `RUL-112`, retired with this ruling as its successor
+(RUL-139); the knowledge cache that ruling gated is retired.
+
+**Informs:** ADR-10 (resolution and "did you mean").
+
+## RUL-142 — No catalogue of everything in the agent's context; a prompt hook points at declared addresses
+
+**Date:** 2026-11-06.
+
+**Decision:**
+
+1. **No catalogue of everything.** A listing of every Entry in the agent's context is not built: its size grows with
+   the repository.
+2. **The prompt hook is built, ungated**: a deterministic, best-effort match of the user's prompt against declared
+   addresses, names and Entry titles, injecting a short note of pointers, never an answer, silent on no match and on
+   any failure (ADR-22).
+
+This is what stays true of `RUL-123`, retired with this ruling as its successor (RUL-139); the agent's own catalogue
+was retired with the knowledge cache.
+
+**Informs:** ADR-22 (the Prompt hint).
+
+
+## RUL-146 — The declaring commit signs the Registry bindings of the global ledger's creation; no name matches ignoring case
+
+**Date:** 2026-11-07.
+
+**Decision:**
+
+1. **The declaring commit signs the Registry bindings of the global ledger's creation.** The creation is a function
+   of the default branch's commit, authored by Tessera's fixed identity, and binds exactly the registries that
+   commit declares; the person who signs them is that commit's author, since committing the declaration is the act
+   that declaring requires. A creation signed by the first clone to converge is rejected: two clones would
+   build different objects, and the signer would be whoever converged first. A creation that binds no Registry,
+   followed by a signed `adopt`, is rejected: the default branch would be red from the merge until the act.
+2. **No name matches ignoring case.** A declaration lists each spelling it signs for, and an alias is the way to
+   add one ("ubCode" with the alias "ubcode"). A per-name case flag would declare forms no one wrote and that the
+   preview cannot list. The question reopens only on evidence from the evaluation of declared names on a private dogfood
+   repository.
+
+**Informs:** ADR-23 (the creation's signer, and the per-name case flag among the rejected alternatives); AC-259 (every Registry is an Entry of the Global registry).
+
+## RUL-147 — Tessera is two towers of five floors: the policies of the Knowledge base, and beside them what agents can do
+
+**Date:** 2026-11-07.
+
+**Decision:**
+
+1. **Positioning: determinism, not RAG.** Every byte Tessera serves is a document's own text, or derived from it
+   deterministically. One mechanism works on every floor: an Address, a declared policy, a gate that
+   refuses.
+2. **Two towers of five floors, joined on every floor by a bridge** (MCP, plugins, the harness). The left tower is
+   Tessera, the policies of the Knowledge base; the right tower is the agentic layer, what agents can do, beside
+   Tessera and never on top of it.
+   1. **Registries**, numbered and addressable knowledge, beside **the brief** (`brief`, `hint`, the MCP door).
+      Built.
+   2. **Snapshot and view policies**: deploy a controlled snapshot of the Knowledge base, each view showing what its
+      owner chooses, from one source; beside it, the same Address everywhere. Planned.
+   3. **Writing policies**: what agents write stays in a form the user can understand and validate at every step;
+      beside it, each write checked as it happens, so nothing malformed or unresolved lands. Planned; its first
+      stone is temporary and durable registries (ADR-16).
+   4. **Graduation policies**: agents write fast in temporary registries, and the user decides what graduates;
+      beside it, nothing durable until it graduates. Planned.
+   5. **Execution policies**: a human-readable runbook, a Registry, and an executor skill pointing at it produce a
+      runlog, every step certified by scripts, gates and hashes and recorded; beside it, a harnessed agent in a
+      controlled environment exposing only the tools chosen. Planned.
+3. **Floors 1 to 4 are one repository, not one engine.** Floor 5 is the most decoupled, and rests on the Knowledge base.
+4. **The words every public surface keeps:**
+   - "policies", never "rules", which also keeps the floors apart from the Rulings registry;
+   - "references can't rot", never "facts can't rot": Tessera checks citations, not truth;
+   - "nothing malformed or unresolved", never "nothing wrong";
+   - floor 5 promises traceability and a controlled environment, never rollback: the world cannot be rolled back;
+   - never "No Bash".
+5. **Out of the vision**: storage abstraction (the former second floor, which put git, SQL or a cloud store behind
+   semantic actions) is dropped, since a section's identity rests on `git blame` and another backend would
+   reinvent history, and no user needs it; the second floor is the controlled snapshot instead. A private tool is the
+   predecessor and prototype, not named in the public half, and no component. A private product is a special case,
+   outside the vision.
+
+**Informs:** the README's section "Two towers" and `docs/images/tessera-two-towers.png`; ADR-16 (temporary and
+durable registries, the third floor's first stone); RUL-148 (storage's configuration
+merged into `registries.toml`, and git the only storage).
+
+## RUL-148 — One configuration file: storage is declared in registries.toml, and git is the only storage
+
+**Date:** 2026-11-07.
+
+**Decision:**
+
+1. **The declaration is the Desired state.** Tessera validates its configuration strictly and refuses to run on an
+   invalid one; otherwise it converges to the declaration (it creates the storage, initialises each Registry's
+   counter).
+2. **One configuration file.** `.tessera/registries.toml` declares the project, its registries, where each lives
+   (its `storage` table: kind, path, file-name template, exclusions), the remote that holds the ledgers and the
+   Global registry with its declaring files. `.tessera/storage.toml` is removed.
+3. **Git is the only storage.** No other backend is supported or planned: a section's identity rests on
+   `git blame`, and another backend would reinvent history.
+4. **`RUL-1` is retired with this ruling as its successor**, which holds the part of it that stays true.
+
+**Informs:** ADR-1 (one configuration file, its schema and the migration); ADR-4, ADR-5, ADR-8, ADR-9 and ADR-23
+(the configuration they name); RUL-147 (storage abstraction out of the vision); AC-3 and `AC-264` (the configuration
+and the bump that merges it).
+
+## RUL-150 — Text output is coloured only on a terminal: yellow for a notice, red for an error or a destructive confirmation, green and blue unused until a line earns them
+
+**Date:** 2026-11-09.
+
+**Decision:**
+
+1. **Colour marks only what asks for attention, and only its label.** Yellow marks a warning: the
+   `notice[<kind>]` label of each notice `tessr status` prints. Red marks danger: the `error[<CODE>]` label of every
+   refusal, and the confirmation line `tessr reset` and `tessr purge` ask you to answer by typing, the last moment
+   before an apply that cannot be undone. The sentence after a label stays plain, since yellow text reads poorly
+   on a light terminal theme and the label alone draws the eye. No data row, header, stamp label or `next:` line is
+   coloured.
+2. **Green and blue stay unused until a line earns them.** No command prints a line that states a clean verdict
+   (a clean `check` prints its stamp alone), and a colour no line uses is not defined. A line that later states a
+   verdict worth marking is ruled when it comes.
+3. **Colour only on a terminal.** It is decided for each stream on its own, in the CLI process, by the first rule
+   that applies: `--color=never` gives none and `--color=always` gives colour, `--color=auto` being the default;
+   `NO_COLOR` set to a non-empty value gives none (no-color.org); `TERM=dumb` gives none; then a stream that is a
+   terminal gets colour, and a pipe, a file or a CI log gets none. A Windows console whose virtual terminal
+   processing cannot be turned on gets none. `FORCE_COLOR` is not read: its values mean different things in
+   different ecosystems, and `--color=always` forces colour with one meaning.
+4. **Never on `--json` or the doors.** `--json` carries no colour whatever `--color` says, and neither do the MCP
+   door, the LSP door and the Prompt hint. The engine never colours: it answers JSON, and the CLI process that
+   renders the text applies the colour, so colour depends on the reader's terminal and environment, never on those
+   of the process that started the engine.
+5. **A pure overlay over the plain bytes.** A span is preceded by `ESC[33m` (yellow) or `ESC[31m` (red) and
+   followed by `ESC[0m`, and it ends on the line it starts on. Removing those sequences from a coloured output gives,
+   byte for byte, the output of the same command under `--color=never`; widths are counted on the plain text, so
+   colour moves no column. Every byte-identity promise is a property of the plain output.
+6. **Colour moves nothing between streams.** A refusal goes to standard error, and every other line, each notice
+   included, to standard output, as before.
+7. **Where the rule is stated.** UG-19.4 states it, written from this ruling; UG-13.4 gives the notice its label,
+   UG-18.1 the confirmation `reset` and `purge` ask for, and UG-7.1 states the byte identity of `check`'s output
+   as a property of the plain output.
+
+**Informs:** `AC-266` (the criterion that proves every decision above); AC-265 (the `tessr status` whose notice
+label is the first yellow span).
+
+## RUL-151 — Writing rules: the User guide holds reference and no history, a decision record keeps history to the bare minimum, measurements and rulings are history by nature
+
+**Date:** 2026-11-10.
+
+**Decision:**
+
+1. **The writing rules are stated once, in ADR-24.2**, one section for each kind of Registry, with how a writer
+   tells reference from history; a skill points every writing agent to it, as the house wording skill points to
+   ADR-23.2.5.1.
+2. **The User guide holds reference and no history, as a hard rule**: for the user, tight, task-first, with short
+   examples; it cites the criterion or the decision behind a behaviour where relevant; no date, commit id,
+   measurement or account of how a behaviour came to be.
+3. **The exact reference material stays in the guide**: help texts, error tables, output formats, option lists.
+4. **Nothing is lost**: a fact leaves the guide only once it lives in a MEAS, ADR or RUL Entry, and the guide
+   cites it there; provenance alone is the exception (decision 8 of this ruling).
+5. **UG-5.1 is the trial chapter**, reviewed by the Founder in full; the other chapters follow in batches reviewed from
+   a sample.
+6. **A decision record keeps prose and history to the bare minimum, as a soft rule**: it states the decision
+   as state and is not purged, until design notes, the Temporary registry of decisions, and their graduation exist.
+7. **A measurement and a ruling are history by nature**: prose is expected there, kept short as hygiene.
+8. **Provenance alone goes to git**: the commit that built or changed a behaviour, or the day it landed, leaves
+   the guide with no new home and no Citation, since git's history keeps it.
+9. **An audit and a baseline are history by nature**, as a measurement and a ruling are.
+10. **A criterion, a task and a Lexicon row's Meaning hold no history**: a criterion states a property a test
+    proves, a task states work, and a Meaning states what the name means.
+11. **Each User guide chapter opens with what the user gets, then a walkthrough, then the reference**: a short,
+    concrete example such as a before and after, then a short numbered walkthrough of the task; the reference
+    follows, holding what decision 12 of this ruling says.
+12. **The User guide holds only the user's and the integrator's side**: how to use the tool and how it behaves
+    from where they stand, what an editor-plugin author needs included, such as the token legend. Mechanism prose
+    does not belong there: a sentence that states a guarantee becomes a tested criterion, one that states a reason
+    goes to the ADR, and the rest is dropped, the code being the authority on how it works. Mechanism prose needs no
+    home.
+13. **No technical specification Registry beside the User guide**: it would be a second description of each
+    behaviour, kept in step by hand, with nothing testing it. Knowledge that fits nowhere else and is not plain from
+    the code goes in the code, as a comment at the site where it is needed, as close to it as possible. A
+    doctrine for code comments and for linking code to the documents is not designed for Tessera yet, a closed
+    set of comment forms whose citations are checked being its end direction; until it is, such a comment is
+    plain and short, at its site.
+14. **A User guide chapter's prose cites no ADR, AC, MEAS or RUL**. Its closing sections list them: its acceptance
+    criteria, then a last section, "Decisions and measurements", one row per section. A reference to another chapter
+    of the guide stays inline where the reader needs it.
+15. **A User guide chapter is written in plain sentences**: one idea per sentence, and a list or a table rather
+    than a chain of colons, semicolons and appositions.
+16. **A User guide chapter holds no glossary**: hovering a declared name, or `tessr brief`, defines it.
+17. **A User guide section's title says what the reader finds there, and a section is retitled, never renumbered by
+    hand**. A retitle lands in a commit of its own, apart from any change to the section's text. Renumbering,
+    emptying or splitting a section goes through `tessr renumber`, which records where each cited section went
+    (RUL-153).
+
+**Informs:** ADR-24 (section 2, the writing rules, written from this ruling).
+
+## RUL-152 — The Prompt hint's line labels each item, its name class takes the longest name and skips paths, and a per-name case setting waits for a second sample
+
+**Date:** 2026-11-10.
+
+**Decision:**
+
+1. **The line labels each item it shows.** An item of the name class shows the words of the prompt that matched
+   it. An item of the address or title class shows the Entry's title. Every label is cut at 32 bytes of UTF-8, at
+   a code-point boundary, and ends with `…`. The rule counts bytes, not characters, as the note's
+   own cut does, and the two are the same for an ASCII title.
+2. **Items fit a 96-byte line, by need, each with its label or not at all.** Items are tried by class, the name
+   class first, then the title class, then the address class, each class in the note's order. An item is shown
+   only when the line, counted whole with its closing `(+k more)`, stays within 96 bytes of UTF-8 with it.
+   Otherwise it leaves the line, and the next one is tried. An item with no label to give, the Address of a
+   retired global entry, is never shown. `<N> relevant` counts every match of the note, shown or not, and
+   `(+k more)` counts those the line leaves out. A line that shows no match reads `tessr: <N> relevant`. The
+   near-miss groups keep their form, each span quoted: they are never cut or left out, and the matches fit in the
+   room they leave.
+
+   On the prompt this rule was first applied to, the line shows `TERM-68`, `TERM-17` and `TERM-1`, each with its
+   label, in 92 bytes, and counts
+   `TERM-47` and `UG-12.5` as `(+2 more)`. Once the bare addresses take no room, the label of `TERM-1`, the 8 bytes of
+   the word that matched it, is tried before the label of `TERM-47` and fits.
+3. **The name class takes the longest-name rule and the path rule.** The prompt is read from the left, and at
+   each position the longest declared name that matches there is taken. No name matches next to `/` or `\`, or
+   when it is followed by `.` and a word character. Case-folding stays.
+4. **No per-name case setting for now.** The question is reopened when a sample from a repository where Tessera
+   is not the subject, labelled the same way, shows that common words are a material share of the false
+   pointers.
+
+**Informs:** ADR-22 (section 2, the name class and the line); ADR-23.2.1 (the Prompt hint's row); AC-201; AC-202.
+
+## RUL-153 — Refactoring has two ways, sync and replace; a grant is recorded on the Ledger and every move in the tree; a mint never finalises a draft
+
+**Date:** 2026-11-10.
+
+**Decision:**
+
+1. **Refactoring has two ways.** A user works ahead of the Ledger, in a draft: a branch that holds provisional
+   ids, moved sections and, with the second step, structural changes. The draft comes back by `tessr sync`, a
+   merge, or by `tessr replace`, a force. No draft stays outside both, and a draft may come back by `replace`: its
+   provisional ids are then numbered in the new history.
+2. **When a user drafts.** A mint against an unreachable remote refuses unless `--provisional` is passed. With a
+   reachable remote, `--provisional` is the explicit choice to refactor, and it grants a Provisional id. Local mode
+   never needs a draft, since the clone's Ledger is the authority and publishing it later keeps every number;
+   `--provisional` works the same there.
+3. **A mint never finalises a draft.** Only `tessr sync` does, and it may write the working tree for the user.
+4. **Every refactor produces an Address map**, old Address to new Address. Tessera computes it, shows every
+   Citation it moves, and applies it in one command. A pair that grants a number, a Provisional id to its final
+   id, is recorded in the Ledger of its Registry, since grants are the Ledger's job. Every other pair is recorded
+   in the tree, in a moves file that is reviewed, reverted and abandoned with the change that makes it, as
+   Terraform's `moved` blocks and Antora's page aliases are.
+5. **`tessr sync` is the merge.** It grants each Provisional id the working tree states the next number, renames
+   its file, rewrites every Citation of it, and records the pair. A pair already recorded keeps its number, so a
+   draft is granted once whichever clone syncs it. Sync also rewrites every Citation that a move of the tree's
+   moves file covers. It never changes what a granted id means. This replaces `RUL-35`.
+6. **`tessr renumber <from>=<to>` records a section move in the moves file.** A User guide section may be
+   renumbered, emptied or split, provided the restructure lands with its `tessr renumber`. This replaces decision
+   17 of RUL-151 for renumbering; its retitle rule stands.
+7. **A draft may be committed on a branch other than the default.** On such a branch the commit hook warns instead
+   of refusing. The default branch, and a check of a commit such as a pull request's, keep refusing the draft
+   until `tessr sync` has granted its number.
+8. **`tessr replace` is the force, and a red button.** Its first version is a quiet start-over. It makes a
+   branch's numbering of one Registry its history from `counter_start`, written as a Ledger epoch, so that no clone
+   reads it as a Ledger moving backwards. Its plan scans the open branches, and `--abort` undoes it until the
+   branch lands. Its apply needs the Registry name, the plan's digest and the highest old id it grants again, each
+   typed. Never twice is given up, on purpose, across a replace. There are no generations yet: `check` does not
+   judge a Citation by the history it was written against, so a Citation an open branch wrote against the replaced
+   history, and that the scan did not list, is a stated limit.
+9. **Any major change is part of drafting.** A tree is read in the Document form it declares, and a form change
+   is a refactor: `migrate` records its Address map in the moves file and writes no Ledger. With the second step a
+   draft also carries a Registry's declaration, its relocation and its prefix, each judged from the tree that
+   declares it.
+10. **`reset` and `purge` become plumbing**, `tessr ledger reset` and `tessr ledger purge`. `--forget-numbers`
+    leaves the refactor path.
+11. **`--provisional` becomes `--draft`, and Provisional id becomes Draft id**, in one renaming batch.
+12. **Two steps.** The first ships decisions 1 to 7 and the moves file. The second ships decisions 8 to 10.
+    Generations, and the measurement of blame against the 2 s edit-time budget that would gate them, wait for a
+    case a quiet start-over does not serve.
+
+**Informs:** ADR-2 (section 2, drafts and sync); ADR-6 (section 2, the moves file); ADR-1 (section 2, a draft
+carries structure, second step); ADR-13 (section 2, `tessr replace`, second step); ADR-24.2 (a section is
+renumbered with its `tessr renumber`); AC-12; AC-58; AC-170; AC-274; AC-275; AC-276; AC-277; AC-278.
+
+
+## RUL-155 — Floors 1 to 4 are one repository, not one engine; the second floor is a sidecar exporter of a Knowledge base, read like the MCP door
+
+**Date:** 2026-11-14.
+
+**Decision:**
+
+1. **Floors 1 to 4 are one repository, not one engine,** as RUL-147.3 states.
+2. **The second floor is a sidecar,** in the manner of a metrics exporter beside the service it reads: it runs next to
+   Tessera and depends on it through the engine's protocol only, never by importing Tessera's code. A change to the
+   sidecar reruns the sidecar's tests; a change to Tessera reruns its own tests and the sidecar's contract with it.
+3. **What the sidecar makes:** a compressed Knowledge base in a format still to be defined, deployable anywhere and
+   read as the MCP door reads Tessera today.
+4. **Where view policies live:** in the sidecar, as a declarative file saying what each view shows (public,
+   private). Deploying that file by GitOps, per the policies it states, is the direction, not a decision.
+5. **Not now:** nothing of the second floor is designed or built until the Founder opens it.
+6. **A Citation that crosses a view's boundary**, a public Entry citing a private one, is decided by a policy the
+   user chooses per view: block, remove, allow or redact. The writing policies of the third floor make it rarer,
+   since they can state which registry may cite which, but they are not a prerequisite of the second floor.
+
+**Informs:** RUL-147; ADR-3 (one engine per clone, thin doors), whose protocol is the sidecar's boundary; the README's
+section "Two towers".
+
+## RUL-156 — The first adoption of a private dogfood repository: deleted entries removed and ready to graduate, the Document form covers any declared convention, history excluded, a title cites nothing
+
+**Date:** 2026-11-16.
+
+**Decision:**
+
+1. **Entries a folder once held and no longer holds.** Declaring a Registry over an existing folder reads the
+   folder's history: every number a file of the Registry's form once held, and no longer holds, is recorded as granted
+   and removed, so a citation of it is judged against that state instead of refusing the declaration. Graduation, an
+   entry of one Registry carried into another, is the tower's fourth floor (RUL-147) and is not built; the record of a
+   removed entry is shaped so that it can later name the entry it graduated into.
+2. **The Document form covers anything a user can declare.** A heading convention a user writes, including one that
+   repeats the entry's own id before its label, is declarable, and an Address resolves through it.
+3. **A history renumbered under the same prefix is excluded** from judgement (`citations.exclude`), the mechanism the
+   adopting repository already uses; the limit is stated where the User guide discusses history.
+4. **An entry's own title is not a citation of itself**, padded or not; a padded citation elsewhere stays a finding.
+
+**Informs:** RUL-147.
+
+## RUL-157 — The second floor's design: a hint and a title lookup instead of search, pointers first on every surface, Claude's plugin first, MCP for the rest
+
+**Date:** 2026-11-16.
+
+**Decision:**
+
+1. **No full-text search over a Knowledge base.** An agent finds its way in through pointers: a `hint` tool that answers the declared addresses and names a text mentions, and a lookup of titles and names that answers addresses and titles, never a node's text. Reading stays the brief of an Address.
+2. **Pointers first, on every surface that can carry it**: the tools' own descriptions, which every MCP client shows its agent; a skill, which Claude's surfaces load where a plugin's hook does not run; and the server's instructions, where a client reads them. Tessera's own MCP door gains the same `hint` tool and the same habit.
+3. **The second floor's other choices are those recommended with its design and by a market audit of it**: the reader also serves stateless MCP over HTTP; a Knowledge base fetched by URL is pinned by its expected identity; the policy digest stays out of the published file; `export --plan` is the first step; the four cuts that audit proposed; the name `tessr-kb`; `block` by default; `history = false`; a permissive reader and plugin, the exporter under the product's licence, with a permissive copy of the slug function in the reader.
+4. **The consumer plugin targets Claude first**; other agents read a Knowledge base through MCP.
+
+**Informs:** RUL-155; RUL-147.
+
+## RUL-158 — One horizon for the repository: Tessera reads nothing behind it, it only moves forward, and moving it is how a registry's numbers restart
+
+**Date:** 2026-11-16.
+
+**Decision:**
+
+1. **History wins.** A number a registry's folder once held stays taken: a purge does not free it.
+2. **One horizon for the repository**, declared in the configuration. No history read of Tessera looks behind it. It is not the identity baseline, which only makes `check` faster and never changes a verdict. There is no per-registry start: the registries cite each other, so they share one past.
+3. **The start only moves forward.** A move to a commit that does not descend from the current start is refused.
+4. **Restarting a registry's numbers** is done by purging its ledger and moving the start past the purge. The move names every number it frees, in every registry, and every numbered folder not yet declared. A reviewed commit is the confirmation: no number is typed.
+5. **`--forget-numbers` goes** with it: moving the horizon replaces it.
+6. **Built as its own step**, before the repository goes public.
+
+**Informs:** RUL-156.
+
+## RUL-159 — Clearing Tessera is one verb, never an uninstall and reinstall, and a reinstall starts from the newest horizon ever declared
+
+**Date:** 2026-11-16.
+
+**Decision:**
+
+1. **Two acts are destructive**: moving the horizon forward (RUL-158), and clearing Tessera. **One act frees numbers**: moving the horizon. Clearing removes Tessera's state and frees none: a reinstall rebuilds the same numbers from history, and the clear's plan names the move that would free them. Retiring an entry, withdrawing a registry, purging a withdrawn registry's ledger and resetting a registry's bindings stay, and none of them frees a number.
+2. **Clearing Tessera is one verb**, `tessr setup clear`, run by a human, its plan shown first. It removes what Tessera installed in the repository and on the remote, and leaves one witness ref recording the clear and the horizon in force. Nobody has to uninstall and reinstall Tessera to reset its state. The horizon moves with `tessr setup horizon`.
+3. **A reinstall starts from the newest horizon ever declared** on the default branch, read from git history, never from the first commit. Only a rewrite of git history can take it further back.
+4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is to declare the horizon past the deletion. A document restored with an edit counts as another document until a replay on a private dogfood repository counts such cases; the comparison is then decided again.
+
+5. **Built with RUL-158's horizon.** A purge's `--forget-numbers` left with it: moving the horizon is the only act that frees numbers.
+
+**Informs:** RUL-158.
+
+## RUL-160 — Shell completion: everything tessr takes completes, from the first letter of a verb to the ids and titles of the documents
+
+**Date:** 2026-11-17.
+
+**Decision:**
+
+1. **`tessr` completes in the shell.** It prints its own completion script, which a user loads once, and the script asks `tessr` itself what completes at each Tab.
+2. **Everything completes**: every group and verb from its first letters (`tessr sys` proposes `system`), every flag, every registry key, and every allocated id with its title.
+3. **Built before the repository goes public.**
+
+**Informs:** RUL-158.
+
+## RUL-161 — Many Knowledge bases for one agent across a company; no generated or disposable Knowledge base; a code map skill proposes and the user acknowledges
+
+**Date:** 2026-11-17.
+
+**Decision:**
+
+1. **One agent may read many Knowledge bases**, each published by the team that owns it, so an agent working across a company answers from the right team's knowledge. A Knowledge base is read where the code is, wherever the documents live.
+2. **No Knowledge base is generated and thrown away.** Teams write their registries and export them themselves; what an agent did not see decided is never published as knowledge.
+3. **A "code map" skill helps a user map a codebase**: it proposes, and the user acknowledges before anything is written.
+4. **Built after the second floor ships a single Knowledge base**, as its next step.
+
+**Informs:** RUL-155; RUL-157.
+
+## RUL-162 — At adoption, numbers are read from history but section identity is judged from the adoption commit on; padding of another width is never rewritten
+
+**Date:** 2026-11-17.
+
+**Decision:**
+
+1. **A first adoption still reads its folder's history for the numbers it removed**, so no number is granted twice and a removed note's last text stays readable.
+2. **Section identity is judged from the adoption commit on.** A Citation that resolves at adoption is taken as resolving there; every rename after adoption is judged as before. Tessera promises references cannot rot from the moment it is adopted, not before.
+3. **A padded id whose padding differs from its registry's own width is never rewritten by `tessr fix`**, and no `next:` offers to: it may be another numbering of the same prefix. `tessr init` recognises a history titled in another numbering of a drafted prefix, `ADR 0001:` included, and names its exclusion.
+
+**Informs:** RUL-156; RUL-158.
+
+## RUL-163 — A padded id in an unpadded registry is never rewritten, and a short brief counts its citers instead of listing them
+
+**Date:** 2026-11-17.
+
+**Decision:**
+
+1. **A padded id in a registry whose template pads no number is never rewritten**: it may cite another numbering, and Tessera has no width to read it against. The message says what to write.
+2. **`tessr brief --short` counts a node's citers and cited nodes per registry**, with a line that names how to list them, instead of printing every one.
+
+**Informs:** RUL-162.
+
+## RUL-164 — tessr init asks on a terminal: each drafted line is a default the user confirms or changes, and an unknown folder is declared, excluded or judged as it stands, as the user decides; an adoption ends safe and true, not green
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **An adoption ends safe and true, not green.** It modifies no document, no `next:` on its route damages anything, and every finding left is real and says what to do. `tessr check` need not exit 0.
+2. **`tessr init` asks.** Each line the draft would hold is a default the user confirms or changes: a Registry's key and prefix, whether a recognised folder is declared at all, and whether a default Registry is created where no folder of documents exists.
+3. **A folder Tessera does not recognise is the user's to decide**: declared by him, excluded, or judged as it stands (RUL-165.2). Tessera does not guess a folder's intent from its name.
+4. **Every answer has a written form**, so a user who is not at a terminal, an agent among them, reaches the same configuration without being asked.
+
+**Informs:** RUL-156; RUL-162.
+
+## RUL-165 — init refuses to decide without a terminal, an unknown folder may be judged as it stands, and a short brief outlines its text
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **With no terminal and no draft, `tessr init` decides nothing**: it refuses, and names how to answer, at a terminal or by writing the answers into the draft. `tessr init --defaults` accepts every default, for a script that chose to.
+2. **A numbered folder Tessera does not recognise has a third answer, "judge it as it stands"**: neither declared nor excluded, its citations judged as any file's. It is the default where nothing shows the folder is another numbering.
+3. **`tessr brief --short` outlines a node's text** (its sections, their Addresses and sizes) instead of printing it; the long brief prints the text.
+
+**Informs:** RUL-164; RUL-163.
+
+## RUL-166 — The adoption route tested on a private dogfood repository is accepted once two refusals name the exclusion; the rulings and the Lexicon are aligned to what was decided since
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **The adoption route, tested on read-only clones of a private dogfood repository, is accepted**; that repository itself is not adopted or changed. It is accepted once `E-CITE-PADDED` and `E-CITE-UNKNOWN` name the exclusion beside the rewrite or the correction, as `E-CITE-WIDTH` does, so that no `next:` silently damages a deliberate fixture; `init` stops advising an exclusion its draft already holds; a dead link whose target exists but git ignores says so; and the replay shaped like that repository holds a script of such fixtures. No fifth dry run on it is required.
+2. **A ruling is amended in place**, never by a later one (RUL-139): RUL-147.3, RUL-155.1 and RUL-164.3 are rewritten to what was decided, and RUL-159 states when it is built.
+3. **The Lexicon is a Registry of declared names**, of which this repository's file `docs/lexicon.md` is one.
+4. **`AC-142` is retired**: it records a measurement, not a requirement.
+5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
+
+**Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
+
+## RUL-167 — What a newcomer learning tessr from its own output met: no next line may create an error, setup agents asks before editing a file the project owns, and the help explains itself
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **No `next:` creates an error or damages a file.** A rewrite `tessr fix` would plan onto a removed or retired Entry is a choice, never applied by itself, and its finding says the target is removed.
+2. **Every `next:` does what it says**, run as printed, from the state the finding describes.
+3. **No finding is hidden behind another**, and a read such as `tessr system hint` names what it cannot resolve rather than dropping it.
+4. **A `--plan` changes nothing and refuses nothing it would not refuse for real.**
+5. **`tessr setup agents` asks before it edits a file the project already holds**, as `tessr init` asks (RUL-164), and every answer has a written form.
+6. **The command line explains itself**: each command's help says what it does, with an example, and a link to fuller examples held in a registry of Tessera's own repository, at the version of the build. Every word the output uses is defined where a newcomer can find it.
+7. **Whether findings older than an adoption stop a commit is decided apart**, in a later ruling.
+8. **A plan reads, it never moves the clone's view**: `tessr sync --plan` fetches nothing, and a `next:` that only refreshes the view names `tessr system fetch`. `tessr sync` itself still fetches before it numbers drafts.
+9. **The prompt hint names the ids it cannot resolve**, an undeclared prefix included.
+10. **A commit whose own configuration is valid is judged by it** while the default branch's configuration is broken, so that the repair can land; what loosens judging comes from the newest configuration that was valid.
+
+**Informs:** RUL-164; RUL-166.
+
+## RUL-168 — Debt: at adoption the user decides, per folder, exclude, history, debt or normal; debt is judged, measured and never blocks, and its growth is never silent
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **Every folder of a repository is one of four outcomes**, decided by the user:
+
+   | Outcome | In the graph | Judged | Blocks a commit | Counted as debt |
+   |---|---|---|---|---|
+   | exclude | no | no | no | no |
+   | history | yes | no | no | no |
+   | debt | yes | yes | no | yes |
+   | normal | yes | yes | yes | no |
+
+   History is today's record, now read and never judged: it produces no finding.
+2. **Debt is held per file or folder.** A finding in a debt file never blocks; a finding in a file that holds no debt blocks as before. Adding a file to debt is an explicit configuration change.
+3. **Debt is never silent.** A commit that adds findings to a debt file says so in a notice; `tessr status` shows the debt and how it moved since the adoption; `tessr check` lists debt apart from errors.
+4. **The debt is computed each time a Registry is declared**, at `tessr init` and `tessr setup declare`, and the user decides there: accept it as debt, record the folder as history, exclude it, or refuse it and fix it.
+5. **The four outcomes, as the table above, are stated in the User guide** where a user meets them.
+
+**Informs:** RUL-164; RUL-167.
+
+## RUL-169 — Debt is held per file and counted from when each file became debt; the history start is named the horizon; the help prints lowercase examples from the installed manual
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **Debt is held per file.** The owner answers per folder; the answer lists the folder's files as they stand. A file created later is not debt until a configuration change says so.
+2. **The commit Tessera never reads behind is the horizon** (`[horizon] start`, `tessr setup horizon`); "history" names only a folder kept in the graph and never judged. RUL-158 and RUL-159 say so in place.
+3. **A file's debt is counted from the commit that first made it debt**; nothing resets that count.
+4. **The examples the help prints are read from the installed package**, from a registry held in Tessera's repository, so the help and the examples a link names are one source.
+5. **The help writes `examples:` and `see:` in lowercase**, as it writes `options:` and `next:`.
+6. **The glossary is declared with `tessr setup declare <file> --global`.**
+7. **What RUL-113 called records is history** (RUL-168.1); RUL-113 says so in place.
+
+**Informs:** RUL-113; RUL-158; RUL-159; RUL-167; RUL-168.
+
+## RUL-170 — Going public: a fresh public repository from a snapshot of this one, CodeRoast's material kept private, and a licence made appropriate without counsel
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **Tessera is published as a fresh public repository**, made from a curated snapshot of this one, never by making this repository's history public. It starts with fresh Ledgers after the 0.1 tag: its documents are adopted in place under the numbers their names state, and a number granted only here, a retired one included, is not carried across. This repository is then removed, at the Founder's order given when that step comes; a local backup is kept until he says otherwise.
+2. **CodeRoast is the company that makes Tessera, and its product material is private**: the public repository holds no name, prompt, path or audit of CodeRoast's products or tools. A neutral fixture shaped like a real documentation repository stays.
+3. **The licence is made appropriate without counsel**: the Business Source License's own text, Notice included, kept verbatim; an Additional Use Grant that only adds to the base grant; a Change Date stated for each release.
+4. **No comparison with another tool is published**: comparison records stay private.
+5. **The publication itself, the removal of this repository and any tag are each the Founder's order**, given when that step comes.
+
+**Informs:** RUL-158; RUL-160.
+
+## RUL-171 — Scopes: one knowledge base across repositories, each repository judging its own citations, the public half never citing the private one
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **A Knowledge base is not bounded by one repository.** Every address belongs to a scope. A scope not declared is the repository's own name; the configuration may declare it, so a repository's rename changes no address.
+2. **A foreign address** names another scope (`<scope>::<address>`). An address written without a scope is this repository's own.
+3. **Each Ledger allocates only for its own repository.** Each Registry has one home repository; no Ledger belongs to an entity above repositories.
+4. **My citations, my checks.** A repository judges its own citations of foreign addresses: verified when the foreign scope answers, at the coordinate it was read; refused when the foreign scope holds no such address; unverified, the default, when the foreign scope cannot be read. It never judges the foreign repository's own documents and never proposes a fix to them.
+5. **A foreign scope is reached through the configuration**, shared by the whole team; a local setting, never committed, may say where a clone of it already is, so that editors, the language server and plugins open its files.
+6. **Public Tessera holds no Measurements, Audits or Baselines registry**: they are the private half of Tessera's Knowledge base, which cites the public half and is never cited by it. The Lexicon's name of the private predecessor tool leaves it.
+7. Exporting a Knowledge base (the second floor, RUL-155) chooses which scopes it exports, in the configuration; merging the knowledge of n repositories at once follows the two-repository case.
+
+**Informs:** RUL-170.
+
+## RUL-172 — A declared name is its own identity: it is cited by its name, never by a number
+
+**Date:** 2026-11-18.
+
+**Decision:**
+
+1. **A declared name is its own identity.** A document cites a name by writing the name or one of its aliases, never by a number. How a rename treats the old name is unchanged by this ruling.
+2. **A name's number is never written in a document**: writing one is a finding whose `next:` names the name.
+3. **Whether a name has a number at all** is designed next: the design proposes keeping it only as an internal handle, or removing it, with what each costs, and the Founder rules.
+4. **No column, key or schema change makes a name's number survive a new Ledger.**
+5. RUL-159's promise that a reinstall rebuilds the same numbers holds for documents, whose numbers their files state; a name keeps its identity by its name.
+
+**Informs:** RUL-159.
+
+## RUL-173 — A declared name is scoped: another repository's names are cited with their scope, never imported, and a foreign name that holds spaces resolves
+
+**Date:** 2026-11-19.
+
+**Decision:**
+
+1. **A declared name belongs to its scope.** Declaring a foreign scope imports none of its names: in a citing repository, a name another repository declares is cited with that repository's scope, `<scope>::<name>`.
+2. **A repository that wants the bare name declares it in its own Global registry**, an ordinary row whose meaning may cite the foreign name (`Ledger`, meaning: see `tessera::Ledger`). Nothing in Tessera treats such a row apart. The User guide documents the pattern.
+3. **A foreign name resolves however it is written**, a name holding spaces or differing in case included (`tessera::Desired State`): the design states where such a token ends, and it is judged as every foreign Citation is (RUL-171.4).
+
+**Informs:** RUL-171; RUL-172.
+
+## RUL-174 — The licence grant stands as rewritten, a name's number is an internal handle, a broken configuration is repaired through the hook, and three smaller confirmations
+
+**Date:** 2026-11-19.
+
+**Decision:**
+
+1. **The licence's Additional Use Grant stands as rewritten**: it only adds to the base grant, evaluation is non-production use with no time limit, and production use by an organisation at or above the US$1,000,000 threshold needs a commercial licence.
+2. **A declared name's number is an internal handle** (RUL-172.3): the Ledger keeps it and JSON carries it; no text a person reads shows it.
+3. **A configuration on the default branch that is not valid TOML is repaired through the hook** as one that parses and fails validation is, so that no repair needs a push that skips it.
+4. **`mint --provisional --plan` stays refused**, as `adopt --provisional --plan` is.
+5. **The licence's Unicode Data clause names the tables' new path** in the commit that moves them; its terms are unchanged.
+6. **`status --json` names a no longer declared Ledger `undeclared`**; "withdrawn" keeps one meaning.
+
+**Informs:** RUL-167; RUL-170; RUL-172.
+
+## RUL-175 — A Registry being declared has no Ledger anywhere, so a Citation of a number it never granted is unknown, not undecided
+
+**Date:** 2026-11-19.
+
+**Decision:**
+
+1. **A Registry the Judged tree declares and the Desired state does not has no Ledger anywhere**: a Citation of its prefix naming a number its projected Ledger does not hold is refused as unknown (exit 1), not left undecided, and the outcome lists classify it as any other finding.
+2. **RUL-99 stands for every Registry the Desired state declares**: there an absent or stale Ledger still gives no negative verdict.
+
+**Informs:** RUL-99; RUL-168.
+
+## RUL-176 — A command example's output is the execution's: an entry's examples run in the order its page shows, on one state, and match byte for byte
+
+**Date:** 2026-11-20.
+
+**Decision:**
+
+1. **An entry's examples run in the order its page shows them, on one state**, from the entry's Setup, as a person typing the page from the top would; no example runs alone. The help's first examples are the start of that sequence.
+2. **Every output in an entry is the execution's, never written by hand**: the replay writes each block from the run, and the check fails on any byte that differs.
+3. **The manual stays under `src/tessr/manual/`**, since it ships with the package; the User guide's overview and the README carry a line leading to it.
+
+**Informs:** RUL-167.
+
+## RUL-177 — This repository is the private half; the public half is a fresh repository cut from it, so no Ledger act moves the other tools or the comparisons out
+
+**Date:** 2026-11-21.
+
+**Decision:**
+
+1. **This repository is the private half of Tessera's Knowledge base.** The public half is the fresh repository cut from it (RUL-170.1), with Ledgers of its own.
+2. **No Ledger act serves the split.** The names of other tools, the comparison records and the comparison tasks stay declared and bound here; the cut leaves them out, and the public repository never declares them.
+3. **The split is made properly with foreign addresses** (RUL-171): once the public repository exists, this repository cites the public half through its scope, and the public half cites nothing here.
+4. Comparisons with other tools (their decision record, its baseline criteria, and the published-baselines condition of the task that closes the going-public work) stay in the private half; the measurement of the brief against a baseline remains the gate for any communication, its results published as a report, not as a public record; neutral mentions of other tools stay in public prose; figures measured on the private corpus leave the public decision records.
+
+**Informs:** RUL-170; RUL-171.
+
+## RUL-178 — An adoption binds the names its declaring files hold and sets what is old; the security policy's two lines stand
+
+**Date:** 2026-11-22.
+
+**Decision:**
+
+1. **RUL-146 extends to declaring rows:** the Global registry's first Ledger binds every row its declaring files hold at the declaring commit, after its registries, in file and row order; a row the tree refuses keeps its own finding; a row added once the Ledger exists still needs `mint` or `adopt`. The plan of `init` and `converge` lists every name it binds before anything is written.
+2. **An adoption sets what is old:** under `enforce = "new"`, the entries a Registry's first adoption adopts count as existing.
+3. **The security policy's two lines stand**: a fix lands on the default branch and in the next release, and no earlier version receives one; a report that needs write access to the reporter's own repository, remote or machine account is out of scope.
+
+**Informs:** RUL-146; RUL-174.
+
+## RUL-179 — The MCP door exposes entries and names as resources for the @ picker, attaching the short brief; the prompt hint marks an attached address
+
+**Date:** 2026-11-26.
+
+**Decision:**
+
+1. **The MCP door exposes resources**, lifting ADR-12's non-goal: every bound Entry and every declared name is a resource the host's `@` picker lists; a section is not listed.
+2. **A resource read attaches the short brief**, the pointer-first answer; the long brief stays a tool call.
+3. **The listing stays cheap**: an address and a title per row, paged, no content.
+4. **The prompt hint reads a Tessera resource link as one token** (its scheme word matches no name) **and marks the address it carries as attached**, with no invitation to brief it.
+5. **Built after going public**; the contract is the design's.
+
+**Informs:** RUL-142; RUL-157.
+
+## RUL-180 — Every Ledger act has a previewed way back; an act that changes what a citation means is drafted by default, a fresh number is granted at once
+
+**Date:** 2026-11-27.
+
+**Decision:**
+
+1. **Every way a Ledger goes wrong has one previewed command back**, for a numbered Registry and for the Global registry alike; no gap is left to a hand-made push or an internal error.
+2. **A retired Entry or a retired or released name can be restored** to its same holder, never to another, by a red-button act (plan, digest, typed key); this relaxes the finality a retirement and a release had.
+3. **A draft is a fork of the Ledger's acts held in the tree** (the Moves file), applied by `tessr sync` once it lands; the drafter resolves its conflicts; an abandoned draft leaves no trace. A name may be drafted.
+4. **An act that ends or rebinds what a citation means** (retire, release, relink, restore, a name's retirement) **is drafted by default**; `--now` applies it at once. **A grant of a fresh number** (mint, adopt) **is immediate**; `--provisional` drafts it, and a policy may draft every act. Red buttons keep their own confirmation.
+5. **A name bound to the wrong Entry stays a stated limit**: it is released, and the right Entry takes another spelling.
+6. **Built before going public.**
+
+**Informs:** ADR-34.
+
+## RUL-181 — The User cases registry answers each case a user or an agent meets, ships in the package, and is read through tessr explain
+
+**Date:** 2026-11-27.
+
+**Decision:**
+
+1. **A User cases Registry, prefix `UC`, answers each case a user or an agent meets**: one Entry per theme, one numbered section per question in the reader's words, a short answer that names what Tessera offers and points to the guide and the manual, no mechanism, nothing unbuilt.
+2. **It ships inside the package**, beside the manual, and points by relative links.
+3. **`tessr explain` is its door**: `tessr explain cases` lists every question, and `tessr explain` of a case's address prints that theme or that answer with its links.
+4. **A question with no good answer is a gap**, recorded as a task.
+
+**Informs:** none.
+
+## RUL-182 — A Registry may share a folder, the root included, with files its template does not name; a citation reads an id whatever its padding unless the Registry's cite policy is strict
+
+**Date:** 2026-11-29.
+
+**Decision:**
+
+1. **A Registry may live in a folder it shares with other files, the root included**: its candidates are the files its file-name template names, and no other file of that folder is one. Existing records are adopted where they stand.
+2. **A Registry's cite policy is `relaxed` by default**: a Citation reads the number after the prefix whatever its leading zeros, so `ADR-5`, `ADR-05` and `ADR-005` cite the same Entry. **`strict`** keeps today's refusal of a padded id (`E-CITE-PADDED`, `E-CITE-WIDTH`).
+
+**Informs:** none.
+
+## RUL-183 — init drafts a strict cite policy where the tree shows a second numbering, and a file that states the prefix outside its Registry's template is flagged with a rename
+
+**Date:** 2026-11-29.
+
+**Decision:**
+
+1. **Where the tree shows a second numbering of a prefix, `init` drafts `cite_policy = "strict"` for its Registry**; the default stays `relaxed`, and the line can be changed.
+2. **A file of a Registry's folder that states its prefix but does not match its template is a finding whose `next:` renames it**; it is never adopted on its own.
+
+**Informs:** RUL-182.
+
+## RUL-184 — tessr fix leaves the files the owner keeps as debt unless a path names them
+
+**Date:** 2026-11-29.
+
+**Decision:**
+
+1. **`tessr fix` with no path leaves the files `citations.debt` lists**; `tessr fix <path>…` rewrites inside the named paths only, debt files included.
+2. **Its `fixed:` line counts what it left in debt**, and a debt finding's `next:` is `tessr fix <its path>`.
+3. **`tessr sync`, `tessr fix renumber`, `tessr registry move` and `migrate` keep rewriting inside debt files**, since a stale draft id or a moved Registry would otherwise break.
+
+**Informs:** RUL-168; RUL-169.
+
+## RUL-185 — Each version's Change Date is four years from its first public distribution, with no fixed date, and a licence FAQ explains production use
+
+**Date:** 2026-11-30.
+
+**Decision:**
+
+1. **The licence FAQ ships beside the licence**, explaining production use without narrowing anything; the licence prevails.
+2. **The Change Date is four years from the date each version is first publicly distributed**, with no fixed date in the licence and nothing for a release to write in it.
+3. **Each release keeps the date of its first public distribution verifiable** (its tag and its package upload).
+
+**Informs:** RUL-170; RUL-174.
+
+## RUL-186 — While a tree drafts, nothing it does reaches the shared Ledger until its owner validates the draft
+
+**Date:** 2026-12-01.
+
+**Decision:**
+
+1. **While a tree drafts, nothing it does reaches the shared Ledger**: no act, no `--now`, no sync, no red button writes a Ledger or a ref others read, whoever runs it, a person or an agent.
+2. **The owner's validation is the one door out**: `tessr draft stop`, after review, ends the draft, and only from then does what the draft holds reach the Ledger, for everyone.
+3. **A User case answers a newcomer who fears breaking things**: start drafting, work freely, review, validate.
+
+**Informs:** RUL-180; RUL-184.
+
+## RUL-187 — A commit about to be refused for a number above the clone's view fetches the ledgers once before it is refused
+
+**Date:** 2026-12-02.
+
+**Decision:**
+
+1. **A commit about to be refused only for numbers above the clone's view fetches the ledgers once**, within a bound, then gives its final verdict; offline it fails soft, at most once a minute.
+2. **A commit that passes never reaches the network.**
+3. **The proposal written in ADR-26.2.8 is decided.**
+
+**Informs:** RUL-186.
+
+## RUL-188 — A daily mint against a hosted remote has a 2.5 s median budget, and pushing on the last read-back's view is built before going public
+
+**Date:** 2026-12-02.
+
+**Decision:**
+
+1. **A daily mint against a hosted remote has a budget of a 2.5 s median**, measured as the hosted-mint measurement of 2026-12-02 measured it.
+2. **Before going public, a mint pushes on the view its clone's last read-back left**, with no fetch first; the push stays a compare-and-swap and the read-back stays, so no number is granted twice.
+3. **The throwaway repository of that measurement is deleted**, by the Founder.
+
+**Informs:** RUL-187.
+
+## RUL-189 — Drafting holds against an agent: its exits close, policy.draft all is the opt-in repository-wide guarantee, and every reader learns to draft when an agent handles Tessera
+
+**Date:** 2026-12-02.
+
+**Decision:**
+
+1. **Every finding of the audit of drafting from an agent's side is fixed before going public**: a validation never leaves a refused commit behind a written Ledger, drafting has no exit by editing the Moves file, the rule reaches every agent, and no refusal points an agent to the validation.
+2. **`policy.draft = "all"` is the opt-in, repository-wide form of the drafting guarantee**: on every branch, nothing writes what others share until a validation.
+3. **Whatever an agent reads about Tessera, and the User guide, the command examples and the User cases, say plainly: if you let an agent handle Tessera, you should probably draft.**
+
+**Informs:** RUL-186.
+
+## RUL-190 — The public repository keeps the decision records, criteria and rulings, and carries none of the Founder's own words
+
+**Date:** 2026-12-03.
+
+**Decision:**
+
+1. **The public repository keeps the decision records, the acceptance criteria and the rulings.** Tasks, measurements, audits, baselines and design notes stay private.
+2. **No public file carries the Founder's own words**: the field of each ruling that quotes him, and any quotation of him elsewhere, is left out of the cut; a ruling keeps its date, its decision and what it informs.
+
+**Informs:** RUL-174; RUL-185.
+
+## RUL-191 — The publication pass's calls: what the cut drops and rewords, the reading gate's boundary, and the Founder's words kept nowhere but history
+
+**Date:** 2026-12-03.
+
+**Decision:**
+
+1. **The public cut leaves out the benchmark and competitor rulings**, whose numbers stay gaps; CodeRoast's products are named as a private dogfood repository; a commit id in a public record becomes a date, and a machine where it matters.
+2. **A ruling keeps the command names of its day** as dated history, and a decision record keeps its dated amendment notes.
+3. **The ruling that gates reading on an agent's behalf stands with its boundary stated**: a reading tool hands a reader what the repository declares on the reader's own request; what reads on an agent's behalf unasked stays gated. RUL-179 fits inside it.
+4. **`RUL-105` is retired by RUL-158.**
+5. **The Founder's words on a published ruling are kept nowhere but this repository's history**: no file and no second registry holds them.
+
+**Informs:** RUL-190; RUL-179.

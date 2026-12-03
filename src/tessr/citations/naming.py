@@ -1,0 +1,650 @@
+"""Name citations (ADR-23.2.1, ADR-23.2.3, ADR-23.2.8, UG-12.1): where a declared name, written in markdown prose,
+cites its entry, by rules N1 to N8; the names record that keeps one blob's name citations; and the preview a
+declaration prints before it binds.
+
+- **The name scope** of a markdown file is its scope record (`citations.scope_key`), written by the address scan's
+  one parse of the blob: its lines out of scope (the front matter, code blocks, HTML blocks and block quotes), per
+  line the excluded character ranges (code spans and link destinations), and the lines whose ending a multi-word
+  name may cross (N6). A name scan that finds no scope record parses the blob once and writes it. A file read whole
+  (any other file) holds no name citation.
+- **The claimed spans** (N1) are read from the address scan's record of the same blob and prefixes: its citations,
+  its reported zero-padded lookalikes and its exempt ones. The name scan never runs the address lexer.
+- **The matcher** (`Matcher`): every name compiled into one pattern, a prefix tree whose node tries its longer
+  continuation first, each space of a name standing for one or more spaces or tabs, or one line ending with the
+  spaces and tabs around it (N6); the code points before and after a match are read for N2 (no word character), N3
+  (no `-` and an ASCII digit after) and N4 (no `/` or `\\` either side, no `.` and a word character after). A match
+  that overlaps a claimed span or an excluded range is refused as N2 to N4 refuse one, and the next shorter name at
+  its position is tried (N7). Code points are compared exactly (N5).
+- **The names record** (`names`) holds one markdown blob's name citations, keyed by the blob, the prefixes and the
+  name set's digest, under the build's directory (ADR-6.2): a declaration change misses the names records alone.
+- **The table's name rows** (`with_names`): each markdown file's names record, less the matches inside a declaring
+  row's name and aliases cells, which declare and cite nothing, each resolved to the address its name is bound to
+  by one lookup.
+- **A foreign name** (`foreign_scan`, ADR-33.2.11): at the head after a declared scope's `::` in prose, the longest
+  name of that scope's fetched names matching there, code points compared after case folding (RUL-173.3) and an
+  exact-case match winning, N2 to N4 and N6 read as for a local name; one span from the scope to the name's end,
+  which the local scan claims whole. Before a fetch, the head alone.
+- **The preview** (`preview`): for each name a declaration would bind, every citation it would make, read from the
+  same table rows, matched with the tree's names beside it, so that a longer declared name keeps its matches: its
+  count, its files, and its lines, those touching a hyphen compound, at a sentence start or in a heading first."""
+
+from __future__ import annotations
+
+import bisect
+import hashlib
+import re
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from typing import Any, Iterable
+
+from .. import quantity
+from ..config.config import DesiredState
+from ..documents.markdown import line_texts
+from ..foundation.gitio import Git
+from ..foundation.slug import casefold
+from ..foundation.spelling import distance
+from ..foundation.slug import word_character, word_class
+from ..registries import ledger
+from ..registries.granted import committer_day, next_commit_day
+from ..registries.ledger import RELEASED, RETIRED
+from ..registries.names import (Creation, NamesJudgement, creation_bindings, creation_rows, judge_names,
+                                shape_refusal)
+from .citations import (BINARY_PROBE, HEAD_ONLY, MATCHED, UNMATCHED, CitationTable, ForeignName, NameCitation,
+                        citation_table, markdown_scope, scope_key)
+
+GAP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
+JOINED = "\n"
+SEPARATED = "\n\0"
+SENTENCE_ENDS = frozenset(".!?")
+PREVIEW_LINES = 50
+MATCHERS = 8
+_GAPS = re.compile(r"[ \t]*\n[ \t]*|[ \t]+")
+PATH_CHARACTERS = "/\\"
+"""The code points that refuse a name next to them on either side (N4): a match there is a path's part."""
+PATH_DOT = "."
+"""The code point that refuses a name it follows when a word character follows it (N4): a file's extension."""
+
+
+def _name_pattern(name: str) -> str:
+    return "".join(GAP if char == " " else re.escape(char) for char in name)
+
+
+def _after() -> str:
+    word, path = word_class(), re.escape(PATH_CHARACTERS)
+    return rf"(?![{word}{path}]|-[0-9]|{re.escape(PATH_DOT)}[{word}])"
+
+
+def _before() -> re.Pattern[str]:
+    """The code point that refuses a match it precedes (N2, N4): a word character, `/` or `\\`. It is read apart from
+    the pattern, once per match found: a lookbehind in the pattern is tried at every position of the text."""
+    return re.compile(rf"[{word_class()}{re.escape(PATH_CHARACTERS)}]")
+
+
+def in_path(text: str, start: int, end: int) -> bool:
+    """Whether N4 alone refuses the span `text[start:end]`: `/` or `\\` just before or just after it, or `.` and a
+    word character (`slug.word_character`) just after it. The prompt hint reads it on a prompt's words (ADR-22)."""
+    if start > 0 and text[start - 1] in PATH_CHARACTERS:
+        return True
+    if end < len(text) and text[end] in PATH_CHARACTERS:
+        return True
+    return end + 1 < len(text) and text[end] == PATH_DOT and word_character(text[end + 1])
+
+
+def _trie(names: Iterable[str]) -> str:
+    root: dict = {}
+    for name in names:
+        node = root
+        for atom in (GAP if char == " " else re.escape(char) for char in name):
+            node = node.setdefault(atom, {})
+        node[""] = {}
+
+    def emit(node: dict) -> str:
+        alternatives = [atom + emit(child) for atom, child in sorted(node.items()) if atom != ""]
+        if "" in node:
+            alternatives.append("")
+        return alternatives[0] if len(alternatives) == 1 else "(?:" + "|".join(alternatives) + ")"
+
+    return emit(root)
+
+
+class Matcher:
+    """Every name of a name set compiled once: the prefix tree with N2 to N4 read after the match, the code point
+    before it read apart (`before`), and each name's own pattern, longest first by first code point, for the fallback
+    after a refused overlap (N7)."""
+
+    def __init__(self, names: Iterable[str]):
+        self.names = sorted(set(names))
+        self.pattern = re.compile("(?:" + _trie(self.names) + ")" + _after()) if self.names else None
+        self.before = _before()
+        self.single: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
+        for name in sorted(self.names, key=lambda name: (-len(name), name)):
+            self.single.setdefault(name[0], []).append((name, re.compile(_name_pattern(name) + _after())))
+
+
+@dataclass(frozen=True)
+class NameScope:
+    """A markdown file's name scope, read from its scope record: its lines out of scope (the front matter's
+    included), per line the excluded character ranges, the lines whose ending N6 crosses, and the lines of
+    headings."""
+
+    out: frozenset[int]
+    body: int
+    excluded: dict[int, list[tuple[int, int]]]
+    joined: frozenset[int]
+    headings: frozenset[int]
+
+    @classmethod
+    def of(cls, record: dict[str, Any]) -> "NameScope":
+        def lines(runs) -> frozenset[int]:
+            return frozenset(number for first, last in runs for number in range(first, last + 1))
+
+        excluded: dict[int, list[tuple[int, int]]] = {}
+        for line, start, end in record["excluded"]:
+            excluded.setdefault(line, []).append((start, end))
+        return cls(lines(record["out"]), record["body"], excluded, lines(record["joined"]), lines(record["headings"]))
+
+    def outside(self, number: int) -> bool:
+        return number < self.body or number in self.out
+
+
+@dataclass
+class _Lines:
+    """A file's in-scope text joined, each line's offset in it, and the excluded and claimed ranges by line."""
+
+    text: str
+    starts: list[int]
+    numbers: list[int]
+    lines: list[str]
+    blocked: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+
+    def at(self, offset: int) -> int:
+        return bisect.bisect_right(self.starts, offset) - 1
+
+    def blocked_span(self, start: int, end: int) -> bool:
+        """Whether the joined text's `[start, end)` overlaps an excluded or claimed range of any line it covers."""
+        index = self.at(start)
+        while index < len(self.starts) and self.starts[index] < end:
+            low = max(start, self.starts[index]) - self.starts[index]
+            high = min(end, self.starts[index] + len(self.lines[index])) - self.starts[index]
+            if any(first < high and low < last for first, last in self.blocked.get(self.numbers[index], ())):
+                return True
+            index += 1
+        return False
+
+
+def _joined(data: bytes, scope: NameScope, claimed: dict[int, list[tuple[int, int]]]) -> _Lines:
+    lines = ["" if scope.outside(number) else text for number, text in enumerate(line_texts(data), start=1)]
+    joined = _Lines("", [], list(range(1, len(lines) + 1)), lines)
+    parts: list[str] = []
+    offset = 0
+    for number, text in enumerate(lines, start=1):
+        if text:
+            blocked = scope.excluded.get(number, []) + claimed.get(number, [])
+            if blocked:
+                joined.blocked[number] = blocked
+        separator = JOINED if number in scope.joined else SEPARATED
+        joined.starts.append(offset)
+        parts.append(text)
+        parts.append(separator)
+        offset += len(text) + len(separator)
+    joined.text = "".join(parts)
+    return joined
+
+
+def claimed_spans(record: dict[str, Any], scopes: tuple[str, ...] = (),
+                  foreign: Iterable[ForeignName] = ()) -> dict[int, list[tuple[int, int]]]:
+    """The spans N1 claims in one file, by line, from its address record: its citations, its reported zero-padded
+    lookalikes and its exempt ones (a provisional id is a citation token), and its foreign tokens, the scope word
+    included (ADR-33.2.2); the foreign head after each scope of `scopes`, the declared ones, so `pub::Ledger` never
+    cites a local `Ledger` (RUL-173); and each piece of the file's foreign names (`foreign`), so `State` inside
+    `pub::Desired State` cites nothing once the scope's names say where it ends (ADR-33.2.11)."""
+    out: dict[int, list[tuple[int, int]]] = {}
+    for name in ("citations", "padded", "exempt", "foreign"):
+        for line, _, start, end, *_ in record[name]:
+            out.setdefault(line, []).append((start, end))
+    for line, start, end, scope in record["heads"]:
+        if scope in scopes:
+            out.setdefault(line, []).append((start, end))
+    for named in foreign:
+        for line, start, end in named.pieces:
+            out.setdefault(line, []).append((start, end))
+    return out
+
+
+@dataclass(frozen=True)
+class ForeignNames:
+    """The names of one fetched foreign scope a foreign name may end at (ADR-33.2.11): the names and aliases its
+    declaring files declare at its fetched tip and the retired and released names its Global registry's Ledger
+    records, each compiled once, folded."""
+
+    names: tuple[str, ...]
+
+    @property
+    def compiled(self) -> list[tuple[str, re.Pattern[str], re.Pattern[str]]]:
+        return _foreign_patterns(self.names)
+
+
+@lru_cache(maxsize=MATCHERS)
+def _foreign_patterns(names: tuple[str, ...]) -> list[tuple[str, re.Pattern[str], re.Pattern[str]]]:
+    """Each name's pattern under full case folding (`foundation`'s `casefold`), matched against a folded text
+    (`Folded`), with N2 to N4 after it, and without them; longest first."""
+    out = []
+    for name in sorted(names, key=lambda name: (-len(name), name)):
+        bare = _name_pattern(casefold(name))
+        out.append((name, re.compile(bare + _after()), re.compile(bare)))
+    return out
+
+
+class Folded:
+    """A text under Unicode's full case folding (`foundation`'s `casefold`, ADR-33.2.11), one-to-many mappings
+    included, so `Straße` and `STRASSE` both fold to `strasse`; with the offset of each of the text's code points in the
+    folded text and the way back, so a match in the folded text is a span of the text's whole code points."""
+
+    def __init__(self, text: str) -> None:
+        self._at: list[int] | None = None
+        self._back: dict[int, int] | None = None
+        if text.isascii():
+            self.text = text.lower()
+            return
+        parts: list[str] = []
+        at, back, offset = [], {}, 0
+        for index, char in enumerate(text):
+            at.append(offset)
+            back[offset] = index
+            parts.append(casefold(char))
+            offset += len(parts[-1])
+        at.append(offset)
+        back[offset] = len(text)
+        self.text, self._at, self._back = "".join(parts), at, back
+
+    def folded(self, offset: int) -> int:
+        """The folded text's offset of the text's `offset`."""
+        return offset if self._at is None else self._at[offset]
+
+    def original(self, offset: int) -> int | None:
+        """The text's offset of the folded text's `offset`; None inside the folding of one code point."""
+        return offset if self._back is None else self._back.get(offset)
+
+    def matches(self, offset: int, patterns: list[tuple[str, re.Pattern[str], re.Pattern[str]]]
+                ) -> tuple[list[tuple[str, int]], bool]:
+        """Each name of `patterns` matching at the text's `offset`, with the text's offset its match ends at, and
+        whether a name's folded code points stand there whose N2 to N4 refuse every such match. A match ending inside
+        one code point's folding is none."""
+        at = self.folded(offset)
+        found, refused = [], False
+        for name, pattern, bare in patterns:
+            matched = pattern.match(self.text, at)
+            end = self.original(matched.end()) if matched is not None else None
+            if end is None:
+                refused = refused or bare.match(self.text, at) is not None
+                continue
+            found.append((name, end))
+        return found, refused
+
+
+def foreign_scan(path: str, data: bytes, scope: NameScope, heads: list[list], addresses: set[tuple[int, int]],
+                 tables: dict[str, ForeignNames | None]) -> list[ForeignName]:
+    """The foreign names of one markdown file (ADR-33.2.11), in text order: at each head `(line, start, end, scope)`
+    of a scope `tables` holds, none starting where a foreign Address does (`addresses`, N1 puts an Address first). A
+    scope never fetched (None) gives its head alone; a fetched one the longest of its names matching after `::`, case
+    folded, an exact-case match winning, the match ending where N2 to N4 admit it and touching no excluded range. A
+    head where no name matches is `unknown`, located there; where only N2 to N4 refuse every name that matches the
+    text (`pub::Ledger-2`), nothing is cited. Two names matching only after folding tie: `unknown`, naming both."""
+    if not heads or b"\0" in data[:BINARY_PROBE]:
+        return []
+    lines = _joined(data, scope, {})
+    text = lines.text
+    folded = Folded(text)
+    out: list[ForeignName] = []
+    for line, start, end, name_scope in heads:
+        if name_scope not in tables or (line, start) in addresses:
+            continue
+        head = lines.lines[line - 1][start:end]
+        table = tables[name_scope]
+        if table is None:
+            out.append(ForeignName(path, line, start, head, name_scope, None, HEAD_ONLY))
+            continue
+        offset = lines.starts[line - 1] + start + len(name_scope) + 2
+        found: list[tuple[int, str, bool]] = []
+        matched, refused = folded.matches(offset, table.compiled)
+        for name, end_at in matched:
+            written = _written_name(text[offset:end_at])
+            if casefold(written) != casefold(name) or lines.blocked_span(offset, end_at):
+                continue
+            found.append((end_at, name, written == name))
+        if not found:
+            if not refused:
+                out.append(ForeignName(path, line, start, head, name_scope, None, UNMATCHED))
+            continue
+        longest = max(end_at for end_at, _, _ in found)
+        at = [(name, exact) for end_at, name, exact in found if end_at == longest]
+        exact = [name for name, same in at if same]
+        span = text[lines.starts[line - 1] + start:longest]
+        if exact or len(at) == 1:
+            out.append(ForeignName(path, line, start, span, name_scope, (exact or [at[0][0]])[0], MATCHED))
+        else:
+            out.append(ForeignName(path, line, start, head, name_scope, None, UNMATCHED,
+                                   tuple(sorted(name for name, _ in at))))
+    return out
+
+
+def own_scope_names(path: str, data: bytes, scope: NameScope, heads: list[list], own: str, names: tuple[str, ...],
+                    found: list[NameCitation]) -> list[NameCitation]:
+    """The local name Citations written after this repository's own scope that the exact scan (`found`) did not match
+    (AC-434): `priv::state` cites `priv`'s `State`, its code points compared after case folding as a foreign name's are
+    (RUL-173.3), an exact-case match winning, the longest name matching after `::`."""
+    starts = {(item.line, item.start) for item in found}
+    lines = _joined(data, scope, {})
+    text = lines.text
+    folded = Folded(text)
+    out = []
+    for line, start, _, head_scope in heads:
+        at = start + len(own) + 2
+        if head_scope != own or (line, at) in starts:
+            continue
+        offset = lines.starts[line - 1] + at
+        matches = []
+        for name, end_at in folded.matches(offset, _foreign_patterns(names))[0]:
+            if lines.blocked_span(offset, end_at):
+                continue
+            span = text[offset:end_at]
+            if casefold(_written_name(span)) == casefold(name):
+                matches.append((end_at, _written_name(span) == name, name, span))
+        if matches:
+            _, _, name, span = max(matches, key=lambda item: (item[0], item[1]))
+            out.append(NameCitation(path, line, at, name, span, False))
+    return out
+
+
+def near_names(head: str, names: Iterable[str]) -> list[str]:
+    """The names of a scope within an edit distance of 2 of what an unmatched head writes after its `::`, both folded
+    (ADR-33.2.11): its `did you mean:`."""
+    word = casefold(head.split("::", 1)[1])
+    return sorted(name for name in names if distance(word, casefold(name)) <= 2)
+
+
+def scan_names(path: str, data: bytes, matcher: Matcher, scope: NameScope,
+               claimed: dict[int, list[tuple[int, int]]]) -> list[NameCitation]:
+    """The name citations of one markdown file, in text order, none resolved to an address yet: `scope` is its name
+    scope, `claimed` the spans its address record claims (N1)."""
+    if matcher.pattern is None or b"\0" in data[:BINARY_PROBE]:
+        return []
+    lines = _joined(data, scope, claimed)
+    text = lines.text
+    out: list[NameCitation] = []
+    position = 0
+    while True:
+        found = matcher.pattern.search(text, position)
+        if found is None:
+            return out
+        start, end, name = found.start(), found.end(), None
+        if start > 0 and matcher.before.match(text, start - 1):
+            position = start + 1
+            continue
+        if not lines.blocked_span(start, end):
+            name = _written_name(text[start:end])
+        else:
+            for candidate, single in matcher.single.get(text[start], ()):
+                shorter = single.match(text, start)
+                if shorter is not None and not lines.blocked_span(start, shorter.end()):
+                    end, name = shorter.end(), candidate
+                    break
+        if name is None:
+            position = start + 1
+            continue
+        index = lines.at(start)
+        column = start - lines.starts[index]
+        number = lines.numbers[index]
+        out.append(NameCitation(path, number, column, name, text[start:end],
+                                _first(text, start, end, number, column, lines, scope)))
+        position = end
+
+
+def _written_name(span: str) -> str:
+    """The declared name a matched span writes: its gaps read as one space each."""
+    return _GAPS.sub(" ", span) if " " in span or "\t" in span or "\n" in span else span
+
+
+def _first(text: str, start: int, end: int, number: int, column: int, lines: _Lines, scope: NameScope) -> bool:
+    """Whether a citation is listed first in a preview: it touches `-` (a hyphen compound), stands in a heading, or
+    opens a sentence: before it in its paragraph or heading, nothing but spaces, tabs and a list item's marker, or a
+    `.`, `!` or `?` after them."""
+    if (start > 0 and text[start - 1] == "-") or (end < len(text) and text[end] == "-"):
+        return True
+    if number in scope.headings:
+        return True
+    index = lines.at(start)
+    before = lines.lines[index][:column].rstrip(" \t")
+    while before == "" and index > 0 and lines.numbers[index - 1] in scope.joined:
+        index -= 1
+        before = lines.lines[index].rstrip(" \t")
+    stripped = before.lstrip(" \t")
+    return stripped == "" or stripped[-1] in SENTENCE_ENDS or _list_marker(stripped)
+
+
+def _list_marker(text: str) -> bool:
+    """Whether a line's text before a name is only a list item's marker (`-`, `*`, `+`, or digits then `.` or `)`)."""
+    return text in ("-", "*", "+") or (len(text) > 1 and text[:-1].isdigit() and text[-1] in ".)")
+
+
+# -- the name set and the table's name rows -------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class NameSet:
+    """The names the matcher holds for a judged tree (ADR-23.2.4): the names its declaring rows declare in a form the
+    grammar admits and the ledger has not released, and the ledger's retired names it no longer declares that a
+    version of a declaring file in its history declared, every commit it reaches (a tree whose history never held one
+    writes those words as plain words); the address each name the ledger binds resolves to; and the character ranges
+    of every declaring row's name and aliases cells, by file and line, which declare and cite nothing."""
+
+    names: tuple[str, ...]
+    addresses: dict[str, str]
+    cells: dict[str, dict[int, tuple[tuple[int, int], ...]]]
+
+    @property
+    def digest(self) -> str:
+        return hashlib.sha256("\n".join(self.names).encode("utf-8")).hexdigest()
+
+    def adding(self, wanted: Iterable[str]) -> "NameSet":
+        """The set with names a declaration would bind added, bound to no address yet."""
+        return replace(self, names=tuple(sorted({*self.names, *wanted})))
+
+    def without(self, *names: str) -> "NameSet":
+        """The set with `names` left out, as a release leaves them (ADR-23.2.4)."""
+        return replace(self, names=tuple(other for other in self.names if other not in names))
+
+    def declares(self, citation: NameCitation) -> bool:
+        """Whether a match lies inside a declaring row's name or aliases cell."""
+        ranges = self.cells.get(citation.path, {}).get(citation.line, ())
+        end = citation.start + len(citation.span)
+        return any(low <= citation.start and end <= high for low, high in ranges)
+
+
+def name_set(state: DesiredState, judgement: NamesJudgement) -> NameSet:
+    """The name set of the tree `judgement` judged (`NameSet`)."""
+    prefixes = state.prefixes()
+    bindings = judgement.bindings()
+    declared = {name for name in judgement.declared() if shape_refusal(name, prefixes) is None
+                and (name not in bindings or bindings[name].state != RELEASED)}
+    retired = {bound.name for bound in bindings.values() if bound.state == RETIRED and bound.name in judgement.seen}
+    names = declared | retired
+    cells: dict[str, dict[int, list[tuple[int, int]]]] = {}
+    for row in judgement.rows:
+        cells.setdefault(row.path, {}).setdefault(row.line, []).extend(row.cells)
+    return NameSet(tuple(sorted(names)),
+                   {name: judgement.registry.entry_id(bindings[name].number) for name in names if name in bindings},
+                   {path: {line: tuple(ranges) for line, ranges in lines.items()} for path, lines in cells.items()})
+
+
+@lru_cache(maxsize=MATCHERS)
+def matcher(names: tuple[str, ...]) -> Matcher:
+    """The matcher of a name set, compiled once per name set (ADR-23.2.8)."""
+    return Matcher(names)
+
+
+def names_key(oid: str, prefixes: list[str], digest: str, scopes: tuple[str, ...] = (),
+              coordinates: tuple[str, ...] = (), own: str | None = None) -> dict[str, Any]:
+    """A names record's key: the blob, the prefixes and the name set's digest; the declared scopes, whose heads it
+    claims; each fetched scope's coordinate, which says where its foreign names end (ADR-33.2.11); and the repository's
+    own scope, after which a name is matched case folded."""
+    key = {"prefixes": sorted(prefixes), "digest": digest, "object": oid}
+    if scopes:
+        key["scopes"] = list(scopes)
+    if coordinates:
+        key["fetched"] = list(coordinates)
+    if own is not None:
+        key["own"] = own
+    return key
+
+
+def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names: NameSet,
+               only: set[str] | None = None) -> CitationTable:
+    """`table` with its name rows (ADR-23.2.8): every markdown file of its scope, or of it those `only` names (`check
+    --changed`, whose judgement keeps a name citation only in a changed file, since the address it cites is the
+    global registry's, never a changed node of a registry), answered by its names record, keyed by its object
+    (`names_key`); a miss scans the file with the scope record its address scan wrote and the spans its address
+    record claims, reading the bytes the table's scan did not, every blob in one batch, and parsing only a blob whose
+    scope is recorded nowhere. `prefixes` are the table's own."""
+    sources = table.sources
+    paths = sorted((path for path in table.blobs if path.endswith(".md") and (only is None or path in only)),
+                   key=lambda path: path.encode("utf-8", "surrogateescape"))
+    if not names.names or not paths:
+        return replace(table, names=[])
+    digest = names.digest
+    compiled = matcher(names.names)
+    rows: dict[str, Any] = {}
+    missing = []
+    for path in paths:
+        cached = index.get("names", names_key(table.blobs[path], prefixes, digest, table.scopes, table.scope_keys,
+                                              table.own))
+        if cached is None:
+            missing.append(path)
+        else:
+            rows[path] = cached
+    foreign: dict[str, list[ForeignName]] = {}
+    for named in table.foreign_names:
+        foreign.setdefault(named.path, []).append(named)
+    unread = sorted({table.blobs[path] for path in missing if path not in sources.data})
+    found = git.read_objects(unread) if unread else {}
+    for path in missing:
+        oid = table.blobs[path]
+        data = sources.data.get(path)
+        if data is None and found.get(oid):
+            data = found[oid][1]
+        value: list[list] = []
+        if data is not None and b"\0" not in data[:BINARY_PROBE]:
+            record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
+            if record is None:
+                record = markdown_scope(data)
+                index.put("scope", scope_key(oid), record)
+            scope = NameScope.of(record)
+            matched = scan_names(path, data, compiled, scope, claimed_spans(sources.records[path], table.scopes,
+                                                                             foreign.get(path, ())))
+            if table.own is not None:
+                matched = sorted([*matched, *own_scope_names(path, data, scope, sources.records[path]["heads"],
+                                                             table.own, names.names, matched)],
+                                 key=lambda item: (item.line, item.start))
+            value = [[item.line, item.start, item.name, item.span, item.first] for item in matched]
+        index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
+        rows[path] = value
+    out = []
+    for path in paths:
+        for line, start, name, span, first in rows[path]:
+            citation = NameCitation(path, line, start, name, span, first, names.addresses.get(name))
+            if not names.declares(citation):
+                out.append(citation)
+    return replace(table, names=out)
+
+
+@dataclass(frozen=True)
+class Preview:
+    """What binding one name would cite (ADR-23.2.2): its citations, the first-listed before the others, each group
+    in path, line and column order, each with its line's text."""
+
+    name: str
+    citations: tuple[tuple[NameCitation, str], ...]
+
+    @property
+    def files(self) -> int:
+        return len({citation.path for citation, _ in self.citations})
+
+    def counts(self) -> str:
+        return f"{quantity(len(self.citations), 'citation', 'citations')} in {quantity(self.files, 'file', 'files')}"
+
+    def to_json(self) -> dict:
+        return {"name": self.name, "citations": len(self.citations), "files": self.files,
+                "lines": [{"path": item.path, "line": item.line, "column": item.column, "text": text,
+                           "first": item.first} for item, text in self.citations]}
+
+
+def preview(git: Git, table: CitationTable, wanted: list[str]) -> list[Preview]:
+    """The preview of binding `wanted`, read from the name rows of the working tree's citation table matched with
+    the tree's name set and `wanted` added (`NameSet.adding`), records included; each citing file's lines read as
+    git would commit them."""
+    found: dict[str, list[NameCitation]] = {name: [] for name in wanted}
+    for citation in table.names:
+        if citation.name in found:
+            found[citation.name].append(citation)
+    paths = sorted({citation.path for listed in found.values() for citation in listed})
+    data = {path: table.sources.data[path] for path in paths if path in table.sources.data}
+    unread = sorted({table.blobs[path] for path in paths if path not in data})
+    read = git.read_objects(unread) if unread else {}
+    texts = {path: line_texts(data[path] if path in data else read[table.blobs[path]][1])
+             for path in paths}
+    return [Preview(name, tuple((item, texts[item.path][item.line - 1])
+                                for item in sorted(found[name], key=lambda item: (
+                                    not item.first, item.path.encode("utf-8", "surrogateescape"), item.line,
+                                    item.start))))
+            for name in wanted]
+
+
+def granted_head(registry, counter: int, rows: tuple, bound: tuple) -> ledger.LedgerHead:
+    """The ledger head a creation's bindings make, read before its commit is built: what the creation judges the
+    declaring rows and scans the names against."""
+    return ledger.LedgerHead("", counter, registry.key, rows, None, prefixes=(registry.prefix,), projected=True,
+                             names=ledger.with_names((), list(bound)))
+
+
+def creation(git: Git, index, state: DesiredState, tree, floor: int | None, coordinate: str | None) -> Creation:
+    """The global ledger's creation on `tree` (ADR-23.2.6), for convergence (on the default branch's commit) and for
+    the projection of the absent ledger (UG-7.1): the bindings `creation_bindings` grants, refused as it refuses, then
+    the declaring rows of `tree` the tree accepts (`creation_rows`, judged against those bindings), and a commit authored by Tessera's fixed identity whose message records, for each name it binds, the citations the
+    name scan finds in `tree` (`preview`, the scan `check` runs), `at <coordinate>`, the default-branch commit the
+    creation is a function of. Each granted row's grant day is that commit's committer day, or, while the default
+    branch has no commit, the day of the commit being made (`next_commit_day`), as a registry's initialisation reads
+    it."""
+    registry = state.names
+    counter, rows, bound = creation_bindings(git, state, floor)
+    judgement = judge_names(git, state, granted_head(registry, counter, rows, bound), tree, index)
+    counter, declared, named = creation_rows(git, state, judgement, tree, counter)
+    rows, bound = rows + declared, bound + named
+    day = None if not rows else committer_day(git, coordinate) if coordinate is not None else next_commit_day(git)
+    names = name_set(state, judge_names(git, state, granted_head(registry, counter, rows, bound), tree, index))
+    table = citation_table(git, tree, state, index, {})
+    previews = preview(git, with_names(git, index, table, state.prefixes(), names), [item.name for item in bound])
+    record = "".join(f'bind "{item.name}" to {registry.entry_id(binding.number)}: {item.counts()} at {coordinate}\n'
+                     for item, binding in zip(previews, bound))
+    built = ledger.build_initial(git, registry.key, registry.prefix, counter, list(rows), day, bound, record,
+                                 start=state.horizon)
+    return Creation(registry, counter, rows, bound, day, built, tuple(previews))
+
+
+def fallbacks(released: str, held: list[NameCitation], left: list[NameCitation]
+              ) -> list[tuple[NameCitation, list[NameCitation]]]:
+    """What each citation of `released` becomes once the name leaves the name set (ADR-23.2.4): the difference of two
+    name scans of one tree, `held` with the name and `left` without it. Each citation of the name in `held`, in path,
+    line and column order, with the citations of `left` that overlap its span and that `held` does not hold: the
+    shorter names rule N7 then takes at its position, none when it becomes plain words."""
+    kept = set(held)
+    by_path: dict[str, list[NameCitation]] = {}
+    for citation in left:
+        if citation not in kept:
+            by_path.setdefault(citation.path, []).append(citation)
+
+    def overlaps(one: NameCitation, other: NameCitation) -> bool:
+        return (one.line, one.start) < other.last and (other.line, other.start) < one.last
+
+    return [(citation, [other for other in by_path.get(citation.path, ()) if overlaps(citation, other)])
+            for citation in sorted((item for item in held if item.name == released),
+                                   key=lambda item: (item.path.encode("utf-8", "surrogateescape"), item.line,
+                                                     item.start))]

@@ -1,0 +1,173 @@
+"""A proxy in front of the clone's real engine, named by `engine.json` in the engine's place (UG-21.1), that relays every
+connection to the engine byte for byte, its `Host` header naming the engine's port as the engine requires, and, with `interjected`, writes before each status line the engine sends
+interim answers it never sent: `102 Processing`, each carrying the engine's proof for the request's nonce, as the engine
+writes its own (ADR-3.4, ADR-33.2.3). It proves that a door takes an interim answer it did not ask for, wherever it comes,
+as the engine may send one. Without `interjected` it relays alone, and records when each interim answer the engine sent
+came through (`interims`) and when each final status line did (`finals`).
+
+`close` restores `engine.json` as the engine wrote it and ends every connection; an error the proxy met fails the test
+there, with its traceback."""
+
+from __future__ import annotations
+
+import json
+import socket
+import threading
+import time
+import traceback
+from pathlib import Path
+
+from support.world import clone_of, write_endpoint
+from tessr.foundation.wire import GIT_DIR_HEADER, NONCE_HEADER, PROOF_HEADER, engine_proof
+
+PROCESSING = b"HTTP/1.1 102 Processing\r\n"
+SECONDS = 600.0
+"""How long the proxy waits on one read of a connection before it ends it: past any wait of the slow criteria."""
+
+
+def _head(sock: socket.socket, held: bytearray) -> bytes | None:
+    """The next head from `sock`, a status or request line and its headers to the blank line, `held` keeping what was
+    read past it; None at the connection's end before one is whole."""
+    while b"\r\n\r\n" not in held:
+        chunk = sock.recv(65536)
+        if not chunk:
+            return None
+        held += chunk
+    end = held.index(b"\r\n\r\n") + 4
+    head = bytes(held[:end])
+    del held[:end]
+    return head
+
+
+def _header(head: bytes, name: str) -> str | None:
+    for line in head.split(b"\r\n")[1:]:
+        key, _, value = line.decode("latin-1").partition(":")
+        if key.strip().lower() == name.lower():
+            return value.strip()
+    return None
+
+
+class Interjecting:
+    """The proxy for the engine serving `repo`: `interjected`, the interim answers it writes before each status line the
+    engine sends, the go-ahead included; `requests`, each request line relayed; `interims` and `finals`, the
+    `time.monotonic()` instants an interim answer of the engine's and a final status line came through, by request."""
+
+    def __init__(self, repo: Path, interjected: int = 0):
+        self.endpoint_path = repo / ".git/tessera/engine.json"
+        self.original = self.endpoint_path.read_bytes()
+        endpoint = json.loads(self.original)
+        self.key, self.upstream = endpoint["key"], endpoint["port"]
+        self.clone_id = clone_of(repo)[0]
+        self.interjected = interjected
+        self.requests: list[bytes] = []
+        self.interims: list[list[float]] = []
+        self.finals: list[float] = []
+        self.written = 0
+        self.errors: list[BaseException] = []
+        self.stopped = False
+        self.sockets: list[socket.socket] = []
+        self.threads: list[threading.Thread] = []
+        self.listener = socket.socket()
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.listen(16)
+        self.port = self.listener.getsockname()[1]
+        self._start(self._accept)
+        write_endpoint(self.endpoint_path, json.dumps({**endpoint, "port": self.port}))
+
+    def _start(self, target, *args) -> None:
+        thread = threading.Thread(target=target, args=args, daemon=True)
+        self.threads.append(thread)
+        thread.start()
+
+    def _accept(self) -> None:
+        while True:
+            try:
+                client, _ = self.listener.accept()
+            except OSError as error:
+                if not self.stopped:
+                    self.errors.append(error)
+                return
+            self.sockets.append(client)
+            self._start(self._relay, client)
+
+    def _relay(self, client: socket.socket) -> None:
+        try:
+            client.settimeout(SECONDS)
+            held = bytearray()
+            request = _head(client, held)
+            if request is None:
+                return
+            self.requests.append(request.split(b"\r\n", 1)[0])
+            index = len(self.requests) - 1
+            self.interims.append([])
+            nonce, git_dir = _header(request, NONCE_HEADER), _header(request, GIT_DIR_HEADER)
+            proof = engine_proof(self.key, nonce, self.clone_id, git_dir) if nonce and git_dir else None
+            engine = socket.create_connection(("127.0.0.1", self.upstream), timeout=SECONDS)
+            self.sockets.append(engine)
+            engine.sendall(request.replace(f"Host: 127.0.0.1:{self.port}\r\n".encode("ascii"),
+                                           f"Host: 127.0.0.1:{self.upstream}\r\n".encode("ascii")) + bytes(held))
+            self._start(self._up, client, engine)
+            self._down(engine, client, proof, index)
+        except Exception as error:
+            if not self.stopped:
+                self.errors.append(error)
+
+    def _up(self, client: socket.socket, engine: socket.socket) -> None:
+        """The client's bytes relayed; at its end, the engine's connection ended for writing, so it closes its own."""
+        try:
+            while data := client.recv(65536):
+                engine.sendall(data)
+            engine.shutdown(socket.SHUT_WR)
+        except OSError:
+            return
+
+    def _down(self, engine: socket.socket, client: socket.socket, proof: str | None, index: int) -> None:
+        """The engine's heads relayed one by one, interim answers written before each; the final answer's body, and
+        anything after it, relayed as it comes."""
+        held = bytearray()
+        try:
+            while (head := _head(engine, held)) is not None:
+                for _ in range(self.interjected):
+                    client.sendall(PROCESSING + (f"{PROOF_HEADER}: {proof}\r\n".encode("ascii") if proof else b"")
+                                   + b"\r\n")
+                    self.written += 1
+                code = head.split(b" ", 2)[1]
+                if code == b"102":
+                    self.interims[index].append(time.monotonic())
+                elif code != b"100":
+                    self.finals.append(time.monotonic())
+                client.sendall(head)
+                if code[:1] != b"1":
+                    client.sendall(bytes(held))
+                    while data := engine.recv(65536):
+                        client.sendall(data)
+                    break
+        except OSError:
+            pass
+        finally:
+            for sock in (client, engine):
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def close(self) -> None:
+        """`engine.json` as the engine wrote it, every connection ended; an error the proxy met fails the test."""
+        self.stopped = True
+        write_endpoint(self.endpoint_path, self.original.decode("utf-8"))
+        try:
+            self.listener.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self.listener.close()
+        for sock in self.sockets:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            sock.close()
+        for thread in self.threads:
+            thread.join(30)
+        assert not any(thread.is_alive() for thread in self.threads), "a thread of the proxy still runs"
+        assert not self.errors, "the proxy met errors of its own:\n" + "".join(
+            "".join(traceback.format_exception(error)) for error in self.errors)

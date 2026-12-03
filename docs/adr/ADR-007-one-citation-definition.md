@@ -1,0 +1,272 @@
+# ADR-7 — One Citation definition
+
+## 1. Context
+
+Every verb that reads citations (the gate, the rewriters, the identity judge, the brief, the
+editor's references and diagnostics) must agree on what a Citation is. If two of them disagreed, a
+Citation `check` refuses could be one `fix` cannot rewrite, and a Citer the editor lists could
+be missing from the brief.
+
+## 2. Decision
+
+- **One token.** A Citation is a maximal match of a declared prefix (case-sensitive), a dash, a
+  number without leading zero (under the cite policy `strict`, below), then dot-separated segments,
+  not preceded by a letter, digit, `_` or
+  `-`, and not followed by a letter, digit or `_`; a final `.` followed by whitespace, a closing
+  bracket or the end of the line is punctuation. A segment that does not resolve is still part of
+  the token: a file name such as `ADR-12.md` written in prose cites section `md` of `ADR-12` and is
+  refused `E-CITE-SECTION`, with the code-span fix in `next:` (RUL-51).
+- **A Registry's cite policy decides what leading zeros mean** (RUL-182.2). A Registry declares
+  `cite_policy`, `"relaxed"` by default, or `"strict"`. The Global registry takes the key too, in `[global]`, for its
+  own prefix: a name holds no number, so the names it declares are read as before, and only a `TERM-<n>` token reads
+  under it.
+  - **`relaxed`**: the token's number is a run of ASCII digits holding a digit other than `0`, leading zeros allowed,
+    and the Citation's Address is the Entry of that number read as an integer. `ADR-5`, `ADR-05` and `ADR-005` cite
+    `ADR-5`; `ADR-005.2` and `ADR-005.decision`, Document-form addresses, cite `ADR-5.2` and `ADR-5.decision`. The
+    policy reads the Entry's number alone: a segment is read as written, so `ADR-5.02` is `E-CITE-SECTION`, as today.
+    A padded token is a Citation wherever an unpadded one is, with the same boundaries: `E-CITE-PADDED` and
+    `E-CITE-WIDTH` are never raised for the prefix, and the two structural exemptions of a lookalike (after `/`, and
+    before `-` and a slug) go with the finding, so `ADR-001-use-adrs.md` in prose cites `ADR-1` as `ADR-1-use-adrs.md`
+    does, and `ADR-012.md` is `E-CITE-SECTION` as `ADR-12.md` is. A token whose digits are all `0` cites nothing, as
+    `ADR-0` does today.
+  - **`strict`**: today's rules, unchanged. The token's number has no leading zero, and every bullet of this section
+    on padded tokens, lookalikes and their exemptions applies under `strict` alone.
+  - **The policy is the prefix's Registry's.** A token in a Former prefix reads under its Registry's policy, so under
+    `relaxed` `DEC-005`, after `DEC` became `DR`, is `E-CITE-STALE`, its one rewrite `DR-005`. A foreign token reads
+    under the foreign Registry's policy, from that scope's configuration, as ADR-33.2.4 judges every foreign token. A
+    finding on a padded Citation names the token as written and the Address it reads, as `E-CITE-UNKNOWN` of `ADR-099`
+    names `ADR-99`.
+  - **Every reader reads the one table.** The Citation table holds each Citation's Address, unpadded, and its token as
+    written. `check`, `brief`, `citers`, `cites`, the language server, the MCP door and the Knowledge base read it,
+    and the Prompt hint reads a prompt by the same token rule, so a padded token is linked, hovered and listed as its
+    Address is, and `brief ADR-5` lists the Citer of `ADR-005`. An address given as an argument, `tessr brief
+    ADR-005`, `tessr resolve ADR-005.2`, the MCP door's `brief` and `resolve`, is read under the same policy, and its
+    answer names the unpadded Address; under `strict` it stays `E-RESOLVE-ADDRESS`, as built.
+  - **The rewriters keep the digits as written.** `tessr fix` plans no rewrite of a padded token under `relaxed`,
+    since none is a finding. A rewriter that changes a padded Citation's prefix or segments (`sync`, `fix`, `fix
+    renumber`, `registry migrate`, `registry move`) keeps its digits: `DEC-005`, `DEC` now a Former prefix of `DR`,
+    becomes `DR-005`, and `ADR-005.2` renumbered becomes `ADR-005.3`.
+  - **An ignore entry or a Debt finding** that names `E-CITE-PADDED` or `E-CITE-WIDTH` of a `relaxed` Registry matches
+    no finding, and an ignore entry is then stale, `E-IGNORE-STALE`, as ADR-11.2 judges any: a Registry moved to
+    `relaxed` loses its padding entries with its padding findings.
+  - **A declaration** is unchanged: an Entry's own id in its title declares, padded or not, under either policy.
+  - **The numbering evidence** of a first grant (ADR-2.2) counts no padded token of a `relaxed` Registry: it cites
+    that Registry.
+  - **Why per Registry, with no repository default.** RUL-182 names a Registry's policy. A repository default is a
+    second place to read and a precedence between the two, and a repository that wants every Registry `strict` writes
+    one line per Registry. A default added later is a key added, which ADR-1.2 absorbs or bumps.
+  - **`init` drafts `strict` where the tree shows a second numbering of the prefix** (RUL-183.1).
+    The default stays `relaxed`; `init` writes `cite_policy = "strict"` for a Registry its draft declares when the
+    tree holds another numbering of its prefix in documents, as ADR-26.2.21 states it, and the line can be changed
+    like any of the draft. Citations alone show no second numbering: under `relaxed` a padded id reads as this
+    numbering, and is no evidence (ADR-2.2). **What breaks if this is wrong:** without it, a repository that keeps a
+    v1 history beside its records, as the private documentation repository of AC-351 does, has every `ADR-00<nn>` its
+    other files wrote for a v1 record read as today's Entry of that number, silently; drafted from citations alone, a
+    repository that pads its ids unevenly is made `strict` for nothing.
+  - **What breaks if this is wrong.** Under `relaxed`, a padded id written for another numbering of the prefix,
+    `ADR-0015` for a v1 record that today's `ADR-15` is not, is a Citation of the wrong document, linked by every
+    reader, with no finding: the failure `E-CITE-WIDTH` exists for, which RUL-182 accepts as the price of the default.
+    Its remedies are `citations.history` or `citations.exclude` for the files that hold it, or `strict`. A rule
+    accepting some widths and not others would refuse `ADR-05` where `ADR-005` passes, which no writer can predict.
+  - **Schema 14 absorbs the key** (ADR-1.2). The criteria that state `E-CITE-PADDED`, `E-CITE-WIDTH`
+    or a padded `E-RESOLVE-ADDRESS` under no `cite_policy` (AC-78, AC-122, AC-175, AC-177, AC-223, AC-224, AC-235,
+    AC-253, AC-258, AC-282, AC-288, AC-289, AC-315, AC-369, AC-371, AC-375) declare `cite_policy = "strict"` in their
+    fixtures, AC-351's draft holds `cite_policy = "strict"` for `adr` and its counts stand (above), and AC-464's
+    padded-id bullets name `strict`. The
+    User guide's UG-8.1 states the policy, and its padded-token errors (UGD-20) name `strict`. AC-466 holds the
+    test.
+- **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
+  test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
+  Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
+  **code**: code spans, fenced and indented code blocks and raw HTML blocks (RUL-44). Other text
+  files are read whole: a test that names a criterion cites it.
+- **A link destination is a path, never a Citation.** Inside a markdown file, the destination of
+  an inline link or image and of a reference definition is out of the scope, as code is: no token in it is a
+  Citation or a zero-padded lookalike, and the link is judged by C5 alone (ADR-8.2), which says whether it
+  lands. The link's text stays in the scope, so `[NOTE-11](notes/NOTE-11.md)` cites `NOTE-11` once, by its
+  text. It landed with C5, so the scope never had a part that nothing judges.
+- **One table.** The Derived index computes one Citation table with this definition, and every
+  consumer reads it: `check`, the exact-token rewriter (`registry migrate`, `fix`, `fix renumber`, `sync`), the identity
+  judge, `brief`, the language server and the MCP door.
+- **A declaration is not a Citation.** An Entry's own id where its Registry writes it (the first
+  token of its root title line, a heading row's id, an id-keyed table row's key cell) declares what
+  the Entry is and is absent from the table. A retired Entry whose file or row the tree still holds
+  declares too (RUL-69), and so does an unregistered candidate whose own id position holds an id of
+  its Registry, so a never-allocated row is one defect (`E-ENTRY-UNREGISTERED`), never also a
+  dangling Citation. Exactly that one token is removed; the own id with segments, or anywhere else
+  in the Entry, stays a Citation.
+  - **Padded or not** (RUL-156). That token
+    declares when it reads the Entry's own number in the declared prefix, with or without leading zeros:
+    `# ADR-029 — …` is `ADR-29`'s title, never an `E-CITE-PADDED` of itself, and `tessr fix` leaves it. A padded token
+    anywhere else stays `E-CITE-PADDED`, fixed by `tessr fix`, when its digits are as many as its Registry's own
+    template pads to; a padded token in a title that names another number stays a Citation's finding; and a Provisional id or a former prefix in that position is judged as ADR-2.2 and
+    the bullet below say. **What breaks if this is wrong:** a team whose titles pad as its file names do is told to
+    rewrite every title, and `tessr fix` would do it.
+  - **Padding of another width is never rewritten** (built on 2026-11-17; RUL-162.3, RUL-163.1). A token padded with
+    leading zeros to a count of digits other than the width W its Registry's file-name template pads to (`{n:03}` pads
+    to 3; an unpadded template pads to none, so every padded token of its prefix is of another width: decided, RUL-163.1,
+    since Tessera has no width to read it against) may cite another numbering of the same prefix: a private repository's history wrote
+    `ADR-0015` for a record that today's `ADR-15` is not. It is **`E-CITE-WIDTH`**, exit 1, never `E-CITE-PADDED`:
+    `<token> reads as <id> but for a padding of <d> digits, where registry <key> pads the numbers of its file names to
+    <W> digits, never those of its ids (`pads no number`, for none), so it may cite another numbering of <PREFIX>;
+    expected an address without leading zeros, found <token>.`, its `next:`
+    `if it means <id>, write <id>; if it cites another numbering, list its file in citations.exclude, or write it in a
+    code span` in markdown, and, in a text read whole (YAML, front matter, source, plain text), where no markup exempts a
+    token, `if it means <id>, write <id>; if it cites another numbering, list its file in citations.exclude: the text
+    is read whole, so no markup exempts a token`, as `E-CITE-PADDED` says it. `tessr fix` never rewrites it, and no `next:` offers to. In history it is no finding, as
+    `E-CITE-PADDED` is not; an ignore entry accepts it by name. The Entry's own title declares whatever its padding.
+    **What breaks if this is wrong:** `tessr fix` would rewrite a v1 record's `ADR-0015` into today's `ADR-15`, a
+    true reference to another document turned into a false one, at scale and silently.
+  - **In text read whole, a lookalike may be a fixture** (built on 2026-11-18; RUL-166.1). A script, a YAML file or a
+    markdown file's front matter holds no markup that exempts a token, so a deliberate fixture there, a padded id or a
+    fake one, is a finding like any other, and a `next:` that names only the rewrite or the correction damages it.
+    There, every `E-CITE-PADDED` and `E-CITE-UNKNOWN` names the exclusion beside it, as `E-CITE-WIDTH` does:
+    - `E-CITE-PADDED` with one rewrite: `if it means ADR-15, write ADR-15; if it is a fixture, list its file in
+      citations.exclude`. Its rewrite is then one of a choice, so `tessr fix` plans none in that text, and `fix_plan.rewrites`
+      still lists it. Its other forms end `; if it is a fixture, list its file in citations.exclude`.
+    - `E-CITE-UNKNOWN`: its `next:` gains `; if it is a fixture, list its file in citations.exclude` after the
+      correction, before any fetch: `correct the id, or mint the entry with tessr mint adr "<title>"; if it is a
+      fixture, list its file in citations.exclude`, and `if ADR-40 is a typo, correct it; if it is a fixture, list its
+      file in citations.exclude; else …`.
+
+    In a markdown file's body, `E-CITE-PADDED` keeps `next: tessr fix`, an example there being written in a code
+    span, and `E-CITE-UNKNOWN` gains `; if it is an example, write it in a code span, or list its file in
+    citations.exclude`. Every such `next:` still ends each command's clause (AC-39). **What breaks if this is
+    wrong:** on a script of deliberate fixtures in a private documentation repository, `tessr fix` rewrote 7 fixture lines, two into a tautology, and 8 fake
+    ids were told to be corrected.
+  - **A declared label is a declaration.** The text a declared label rule reads as a node's
+    own label, its identity fields included (ADR-4.2), is no Citation: under `"{id}.{label} — "`, the heading
+    `## ADR-6.D1 — …` of `ADR-6` declares `ADR-6.D1` and cites nothing.
+- **A token in a former prefix is refused with its rewrite** (ADR-1.2). A token that would be a Citation were
+  a Registry's former prefix declared, an Entry's own id included, is a Citation of that Registry refused
+  `E-CITE-STALE`, its one rewrite the token with the declared prefix in place of the former one, its number and
+  segments kept, which `tessr fix` applies. Its scope is the Citation scope: code and link
+  destinations stay out, and in history it is listed, never a finding. A zero-padded lookalike in a former prefix is
+  not read: under that prefix it was already a finding.
+- **History is read, never judged** (RUL-113, RUL-169.7). `citations.history` lists git
+  wildmatch patterns of files that are history (a changelog, a done log, a journal): their citations are
+  in the one table, resolved and listed (`check` prints their count and how many do not resolve,
+  `--json` lists each with the verdict it would have had, `brief` marks a history Citer), and they are
+  never a finding, never subject to a Cite-from policy (ADR-21), and never rewritten by `sync`,
+  `fix`, `fix renumber`, `registry migrate` or `registry move`. A path both excluded and history is excluded.
+- **Four outcomes per path: exclude, history, debt, normal** (RUL-168, RUL-169). Every tracked text file
+  of a repository has exactly one outcome, decided by its owner, which says whether its citations are in the graph,
+  whether they are judged, whether a finding in it blocks a commit, and whether it counts as debt:
+
+  | Outcome | In the graph | Judged | Blocks a commit | Counted as debt |
+  |---|---|---|---|---|
+  | exclude | no | no | no | no |
+  | history | yes | no | no | no |
+  | debt | yes | yes | no | yes |
+  | normal | yes | yes | yes | no |
+
+  - **The keys** are three lists under `[citations]`, schema 14: `exclude`, git wildmatch patterns, unchanged;
+    `history`, git wildmatch patterns, the key `citations.record` of the bullet above under its new name, with every
+    rule of that bullet; and `debt`, repository paths of files, each one file exactly, matched byte for byte, never a
+    pattern and never a folder. `citations.record` leaves with the bump, with no alias (ADR-26.2.25). A file no list names is
+    normal.
+  - **Precedence.** A path `exclude` matches is excluded; else a path `history` matches is history; else a path
+    `debt` lists is debt. A debt entry that `exclude` or `history` also covers holds no debt, and is stale (ADR-8.2).
+  - **History is read, never judged**: it produces no finding, of any arm. Its citations stay in the one table, so
+    `brief`, `citers`, the Prompt hint and the Knowledge base read them as links, and `brief` marks a history Citer.
+  - **Debt is judged and never blocks.** A debt file's citations are judged as a normal file's, every verdict
+    computed, and a finding of C4 or C5 located in it (ADR-8.2), `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` aside, is
+    a debt finding: reported, counted, never an error. Every other finding located in it, an Entry's (C2, C3) or a
+    shape's (C6), is judged as in a normal file: debt holds what old text cites and links to, never what an Entry
+    is. `sync`, `fix`, `fix renumber`, `registry migrate` and `registry move` rewrite a debt file as a normal one,
+    since paying debt down is what `tessr fix` is for. *Amended* (built on 2026-11-30; RUL-184): `tessr fix` rewrites
+    inside a debt file only when a path names it, `tessr fix <path>…`, and a bare `tessr fix` leaves every debt file;
+    `sync`, `fix renumber`, `registry migrate` and `registry move` keep rewriting it (ADR-26.2.25.7).
+  - **Why debt is a list of files, not patterns.** A finding in a file that holds no debt blocks as before, and adding
+    a file to debt is an explicit configuration change (RUL-168.2). A pattern or a folder would make every new file
+    under it debt with no change to the configuration. Debt is held per file, and the owner answers per folder
+    (RUL-169.1, ADR-26.2.25): the answer writes the folder's files as they stand, and a file created later is not
+    debt until a configuration change says so.
+  - **A debt finding's identity** is the ignore list's (ADR-11.2): its code, its path, and its Address or name as
+    written, or, for `E-CITE-PADDED` and `E-CITE-WIDTH`, the token as written, or, for C5, the link's destination as written.
+    Lines are not part of it. The commit notice counts debt with it (ADR-8.2).
+  - **What breaks if this is wrong.** With history judged, a frozen text reds every commit that touches it; with debt
+    unjudged, a debt file's rot is invisible, and paying it down has no measure; with debt as patterns, a new file in
+    a debt folder carries new debt that no configuration change admitted.
+- **A zero-padded lookalike is reported** (RUL-101): a token that would be a
+  Citation but for leading zeros in its number (`ADR-001.2`), outside markdown code, is a finding,
+  `E-CITE-PADDED`, naming the Address it resembles. Two structural exemptions keep a `{n:03}` file name
+  silent, and nothing else does: the token follows `/` (a path
+  component), or its number is followed by `-` and a slug's first character (a rendered title; an
+  Address never continues with `-`). No exemption reads a file extension, since guessing extensions is
+  inference; a bare `ADR-007.md` in prose is reported, its `next:` naming `ADR-7.md` (Entry `ADR-7`,
+  section `md`), the Entry `ADR-7` alone, and the code span.
+- **A code span is offered only for a file's name** (decided, not built; RUL-167.2). A refusal's `next:` offers to
+  write a token in a code span, as a file name is written in prose, only where a code span exempts it (a markdown
+  file's body) and the token's text is the name of a file git tracks: `E-CITE-SECTION` of `SPEC-1.md` offers it when a
+  tracked path ends `/SPEC-1.md`, and `E-CITE-SECTION` of `ADR-1.9` never does, nor `E-CITE-PADDED` of `ADR-001.2`. The
+  build already applies the condition to `E-CITE-SECTION`; `E-CITE-PADDED` with segments takes it too. Offered for
+  any Address, the code span would teach a writer to silence a Citation that is broken, where the repair is the
+  Address. The example clause a lookalike in a markdown body gains (above) is another offer, kept as it is: an example
+  is written in a code span whatever its text.
+
+## 3. Why
+
+- One definition is what makes the verbs consistent by construction instead of by testing each
+  pair.
+- A path is not an Address. Read as a token, `[NOTE-11](notes/NOTE-11.md)` cites section `md` and is
+  refused, with a code-span repair impossible inside a destination: 30 of the 142 first-check findings of
+  a messy corpus had that shape (measured on 2026-10-28).
+- Markdown authors write example addresses as code; a gate that refused examples would push them to
+  delete true explanations. A real Citation is written in prose or a link.
+- Refusing `ADR-12.md` in prose, rather than guessing which dotted suffixes are file extensions,
+  avoids a list someone must keep; the fix (a code span) is one keystroke.
+- Every minted Entry holds its own id in its title; counted as a Citation, every Entry cited itself,
+  `brief` listed it under both cites and citers, and an edge every node has carries no information.
+- An id never carries padding, so a padded token is silently inert today: a reader believes it
+  links, and nothing checks it.
+- Every project keeps frozen text that cites what has since been retired or removed. Before the history outcome,
+  `exclude` made such a file invisible (its citers vanished from every brief) and anything else made it
+  red; history is the third answer: seen, counted, owed nothing. Never rewriting it is what keeps it a
+  record of what was written.
+
+## 4. Consequences
+
+- **False citations**: a declared prefix that is also ordinary text (`RM-1` in a changelog) is a
+  Citation wherever it appears outside markdown code; `citations.exclude` and code spans are the
+  remedies. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
+- **File names in prose** are likely the commonest first-day refusal.
+- **A team that writes real citations in backticks** gets no checking for them.
+- **In a tree, a former-prefix token is read by `check` and its rewriters alone.** The language server shows it
+  through `check`'s diagnostic; its semantic tokens and `brief` do not read it, since no tree `check` passes holds
+  one. The Prompt hint reads a prompt, which is no tree, and names such a token through its one rewrite (ADR-22.2;
+  built on 2026-11-18; RUL-167.9).
+- **Source code, YAML and plain text are read whole**, so a criterion named in a test is traced to it.
+
+## 5. Alternatives rejected
+
+- **Read citations in code too, with an escape for examples.** Every specification would need the
+  escape, and the gate would red on examples until then.
+- **Never read a segment equal to a file extension.** A list someone must keep.
+- **Count a declaration as a Citation.** A self-edge on every Entry.
+- **A link destination equal to an Entry's bound path as a Citation of that Entry.** The Citation table
+  would depend on the Ledger's locators, a second definition beside the token; a team that links instead
+  of citing gets no brief edge from its links, and writes the id as the link's text to get one.
+- **Lifting the destination out of the scope before links are judged.** When it was weighed, C5 was not built,
+  and a dead destination would have been judged by nothing.
+- **History as `exclude`.** Its citers would disappear from `brief`, and a Citation of a removed task
+  in the done log could not be told from no Citation at all.
+- **Rewriting the citations of history with the rest.** A file of history that changes when its subject is
+  renumbered no longer records what was written.
+- **Debt as a pattern or a folder.** Every new file under it would carry debt that no configuration change admitted.
+- **Debt as one table with a reason per entry**, `[[citations.outcome]]`. The outcomes differ in grammar (patterns
+  for two, paths for one) and in judging; a reason is the ignore list's review record for one false positive, while
+  debt is old text accepted whole, at its owner's decision on adoption.
+
+## 6. Acceptance criteria
+
+- AC-68 — The token
+- AC-78.a — A declaration is not a Citation
+- AC-160 — History citations are resolved, listed and never failed
+- AC-175 — A link destination is not a Citation
+- AC-369 — In text read whole, a padded id may be a fixture: E-CITE-PADDED names the exclusion and tessr fix plans no rewrite there, and E-CITE-UNKNOWN's next line is one action that names no exemption
+- AC-221 — Front matter is not markdown
+- AC-235 — A refusal's advice offers a code span only where a code span exempts
+- AC-387 — Every file has one of four outcomes, exclude, history, debt or normal: each is in the graph, judged, blocking and counted exactly as its row of the table says
+- AC-388 — Schema 14 renames citations.record to citations.history with no alias, and citations.debt holds files, each one path exactly, never a pattern or a folder
+- AC-466 — Under the relaxed cite policy, the default, a Citation reads an id whatever the leading zeros of its number, in every reader; strict keeps E-CITE-PADDED and E-CITE-WIDTH

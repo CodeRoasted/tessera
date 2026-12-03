@@ -1,0 +1,1 @@
+{"description":"Tessera's registries for tessera: check diagnostics, lookup and the MCP door","name":"tessera-tessera","owner":{"name":"tessera"},"plugins":[{"name":"tessera","source":"./tessera"}]}

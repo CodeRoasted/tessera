@@ -1,0 +1,14 @@
+errors/e01-duplicate-anchor.md	default	E-FORM-ANCHOR
+errors/e02-anchor-equals-top-slug.md	default	E-FORM-ANCHOR
+errors/e03-item-anchor-equals-heading-anchor.md	default	E-FORM-ANCHOR
+errors/e04-anchored-form-missing-anchor.md	declared-anchored	E-FORM-LABEL
+errors/e05-anchored-title.md	default	E-FORM-ANCHOR
+errors/e06-anchor-case-duplicate.md	default	E-FORM-ANCHOR
+errors/e07-anchor-case-equals-top-slug.md	default	E-FORM-ANCHOR
+errors/e08-anchor-equals-suffixed-slug.md	default	E-FORM-ANCHOR
+errors/e09-anchor-equals-anchored-slug.md	default	E-FORM-ANCHOR
+errors/e10-anchor-malformed-digit.md	default	E-FORM-ANCHOR
+errors/e11-anchor-malformed-underscore.md	default	E-FORM-ANCHOR
+errors/e12-anchor-malformed-too-long.md	default	E-FORM-ANCHOR
+errors/e13-item-anchor-malformed-empty.md	default	E-FORM-ANCHOR
+errors/e14-two-anchors.md	default	E-FORM-ANCHOR

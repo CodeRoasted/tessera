@@ -1,0 +1,218 @@
+# ADR-29 — Reading git objects: one batch reader per request
+
+## 1. Context
+
+Every git invocation goes through one class, `Git` (`src/tessr/foundation/gitio.py`), and every invocation is a
+process. A `git rev-parse` costs about 1.1 ms on AC-225's reference machine; a process start costs more on Windows
+(inferred, not measured).
+
+Each read call starts its own `git cat-file`, for one object as for a thousand. Counted in process on 2026-11-14, the
+engine's `Service` warm, git 2.43.0, on a clone of this repository with its Ledgers fetched:
+
+| Request | git processes | of which `git cat-file` |
+|---|---|---|
+| `check --tree worktree` | 91 | 25 |
+| `check --tree staged --changed`, the edit-time budget's row W edit staged | 105 | 41 |
+| `brief ADR-24.2` | 24 | 7 |
+| `resolve ADR-24.2` | 19 | 5 |
+| `status` | 48 | 12 |
+
+A full `check`'s ancestry questions are asked for the commits after the identity baseline the configuration declares
+(ADR-6.2), so its count grows with the commits made after that baseline. On the test suite's fast half, on
+2026-11-14, engines started 380 611 of its 472 809 git processes, about 147 per engine start.
+
+## 2. Decision
+
+### 2.1. One object reader per request and replace view
+
+- **What reads through it.** Every read of a git object that an engine request makes: an object's bytes, its type,
+  its id, whether it exists, a commit's parent. It is one `git cat-file --batch` process per request and per replace
+  view (with or without `--no-replace-objects`, ADR-6.2), the object reader. It starts at the request's first object
+  read and never before, and it ends with the request. A request that reads no object starts none.
+- **What it is asked: object names alone.** A question is a full object id in the repository's object format,
+  followed by any sequence of `^{<type>}`, `^<n>` and `~<n>` (`<n>` optional, as git reads it), then optionally by
+  `:<path>`: `<id>^^{commit}`, the commit a parent names, is one. It is never a ref name, `HEAD`, an abbreviated id
+  or an index path (`:<path>`, `:0:<path>`). A chain is admitted because each operator is a function of the objects
+  and the replace view alone, so a chain of them is too, and the invariant below holds for any length; `Git.resolve`
+  appends `^{commit}` to a name its caller may already have suffixed (`<id>^`), which a single operator would refuse. `Git` refuses any other question as `E-ENGINE-INTERNAL` before writing
+  it. Its answer depends only on the objects the repository holds and on the replace view, never on when the request
+  asks it.
+  - A ref is resolved by `git rev-parse`, as before, and its object is then asked of the reader.
+  - The staged tree is read by the blob ids of the index listing the Judged tree already reads, so one request reads
+    the index of a tree once.
+- **A question one line cannot carry.** `--batch` reads one question per line and drops a trailing carriage return.
+  A question holding a line feed, or ending with a carriage return, is never written to the reader. It is answered by
+  `git cat-file -t <question>`, then `git cat-file <type> <question>`, its bytes on the command line.
+- **Its flags and environment.** The reader starts as every other invocation of its view does: `git -C <worktree>`,
+  the view's options, and the view's environment (`LC_ALL=C`, `GIT_OPTIONAL_LOCKS=0`, no prompt, the view's object
+  directory). A reader is identified by its view's options and environment, its index file excepted: it reads no
+  index path, so a commit hook's view and the clone's share one reader.
+- **One mode.** `--batch` alone. A question about an object's id, type or existence reads the header and drops the
+  bytes. `--batch-check` is not used.
+- **Shared within the request.** The request's threads share its reader, the attribution pool's workers included
+  (ADR-3.3.8): one exchange at a time, an exchange being a list of questions written while their answers are read, so
+  no exchange blocks on a full pipe, whatever the number of questions or the size of the answers.
+- **Outside a request.** A read made outside an engine request, or on a thread that outlives its request, starts its
+  own reader and ends it before the read returns. The scratch object directory that holds a converted blob (`Git`'s
+  committed bytes) has a reader of its own, ended before the directory is deleted.
+- **Only the object reads change.** Every other git invocation runs as it does without the reader: one process per
+  call, asked each time a caller asks.
+
+### 2.2. A failure is the request's answer
+
+- **A reader that cannot start** is refused as any git start is: `E-GIT` when git cannot be run, and
+  `E-ENGINE-EXHAUSTED` when the OS refuses a descriptor or a process (UG-19.1).
+- **A reader that fails** is ended, with every process it started, and the request answers `E-GIT`, exit 2, located
+  at `git cat-file`, quoting git's standard error. A reader fails when it:
+  - ends before an answer is complete;
+  - answers out of protocol: a header other than `<id> <type> <size>`, `<question> missing` or `<question> ambiguous`,
+    or bytes not followed by a line feed;
+  - exits with a status other than 0 once its input is closed;
+  - has not exited 5 s after its input was closed.
+- **That answer replaces the request's**, whatever the request's code did with the failure. A request during which
+  a reader failed answers that failure, never a verdict, a brief, a status or a partial answer. Every later read of
+  the same request fails the same way, and no reader is started again in that request.
+- **Nothing that outlives the request is written once its reader failed**. From the moment a
+  reader's failure is recorded in its request, no write of that request reaches state that outlives it: a record of
+  the Derived index, on disk or in the record cache; the warm graph and anything a kept graph computes lazily; the
+  hint's token sets; and every memo the `Service` keeps across requests. Each such write goes through one of a few
+  stores, and each store drops a write made while its request's scope holds a failure. A failure is recorded before
+  it is raised, so anything computed from a caught failure is computed after it, and dropped; a write computed from
+  reads that all succeeded before the failure may be dropped too, and costs its recomputation on the next request.
+  The Ledger refs a side effect writes are not such state: they are the side effect, and its phase says whether it
+  happened (below).
+  - **The runtime files are not such state either**, and their writes are not guarded. Each records a side effect
+    or an order, not an answer a request computed:
+    - the high-water marks (`high-water.json`): the Ledger heads a fetch moved, a mint's, a sync's or a read's lazy
+      fetch, or that a reset or a purge wrote. The side effect has happened whatever the request answers, and a mark
+      follows the refs it moved. A mark is set from the counter read at its head, and dropped once the floors and the
+      commits read prove it purged; no call site between those reads and the write catches a failure, and every read
+      after a recorded failure raises, so no mark is computed from a fallback.
+    - the provisional sequence (`provisional.json`): the `k` a provisional mint takes, advanced before the draft is
+      written. Dropping the advance after a failure would give the next mint the `k` a draft left on disk already
+      holds, two drafts under one Provisional id; keeping it costs a gap, which nothing reads.
+    - the door states (`doors.json`): the kill switch's order (UG-6.5), written from no git read, persisted before
+      it applies.
+  - **What breaks if this is wrong.** A runtime file written from a value a call site computed after catching the
+    failure: a mark wrong that way refuses a later fetch `E-ALLOC-REGRESSION`, or misses a Ledger that moved
+    backwards. So a runtime file stays outside the guard only as these three are, a side effect's own record or an
+    order; any other a request writes from what it read goes through a store's guard.
+  - **Why.** The failure replaces the request's answer whatever its call sites do (above), but a write made by a call
+    site that caught the failure and carried on, of which there are 36 outside the doors (`except TesseraError`,
+    counted on 2026-11-15), would outlive the request: a Derived index record survives the engine, and is read as an
+    answer by every later request of the same build. Today that is guarded only by AC-307's last clause, proven
+    request by request on one fixture's exchanges. Guarded at the stores, it holds for every call site, present or
+    future, and its proof is one test per store.
+  - **Cost.** One look at the request's scope per write, and no buffering: a write is made or dropped where it is
+    made, so no record waits in memory and no second request can read a record a failed one wrote. The work is
+    finding every store that outlives a request and routing it through a guard, and a census that refuses a new one
+    that bypasses them. In return AC-307's engine sweep keeps one failure at the first exchange and one at the last
+    per request kind, instead of one at every exchange's start.
+  - **What breaks if this is wrong.** A store left outside the guard keeps a write computed from a fallback, and the
+    next request of any client answers from it, with a stamp that names a coordinate its bytes never came from.
+- **A side effect names its phase.** When the request is a side effect, `E-GIT`'s `found` names the phase, while or
+  after the side effect ran, and its `next:` is to read the state (`tessr status`, `git status`) before sending it
+  again, as `E-ENGINE-INTERNAL` does in those phases (UG-20.1): a mint whose grant landed is never sent again
+  blindly.
+- **No deadline of its own.** A read waits as long as any git invocation of the request does.
+
+### 2.3. Supported git and platforms
+
+- **git 2.34.1 and later** (ADR-6.2). `--batch`, its `missing` and `ambiguous` lines, and the object names of
+  section 2.1 exist at that floor. `--batch-command`, `-z` and the flush of `--buffer` need later gits and are not
+  used.
+- **Objects that arrive during a request.** A reader that answered `missing` finds an object fetched afterwards: git
+  reads its pack directory again when an object is missing (verified on git 2.43.0 with a new pack; not verified on
+  2.34.1).
+- **Windows.** The reader's input and output are binary pipes. It starts in a process group of its own, as every
+  git under a deadline does, and is ended with its tree by `taskkill /T /F`. Its standard error goes to a file the
+  engine does not hold open, read when the reader fails or ends. A reader holds the pack files it opened for its
+  request's duration alone, as a process per read call does.
+
+## 3. Why
+
+- **The processes are the cost.** On the census of section 1, the reader removes 13 to 39 processes from a `check`,
+  6 from a `brief`, 4 from a `resolve` and 10 from a `status` (section 4.1). On Windows each saved process saves more
+  (inferred).
+- **Per request, never per engine.** A reader alive across requests would hold pack files open while the engine
+  idles, and on Windows `git gc` and `git repack` then cannot delete them. It would keep the replace refs it read at
+  its start for as long as the engine lives. Its death would need a restart, so a retry rule, and a failure would
+  reach requests that never caused it. Per request, a reader lives no longer than the request it serves.
+- **Object names alone, so the reader needs no invalidation.** An object id names the same bytes forever, and the
+  replace view is fixed per reader. No write, fetch or concurrent request can make a reader's answer differ from a
+  fresh process's, except an object that arrives after a `missing`, which git finds (section 2.3). A ref or an index
+  path would make the answer depend on the moment the reader is asked, and a long-lived reader could then answer
+  from a moment the request has left behind.
+- **The failure replaces the answer.** The package catches a `TesseraError` in 43 places on 2026-11-14, and some
+  carry on: `Service.coordinate` returns no coordinate, `brief` falls back. A long-lived reader that dies fails every
+  later read of its request; were one of those failures caught and carried on, the request could answer from a
+  partial read. Replacing the answer makes "never a wrong answer" hold whatever the call sites do.
+- **The same answers.** In a repository nothing writes into, every answer is byte-identical to the answer of a
+  process per read call. When something writes during a request, the staged tree's bytes now come from the index
+  listing the request read, so they mix fewer moments than before: this stays within what a Coordinate stamp
+  promises (ADR-26.2.8, *What a stamp promises*).
+- **One mode.** A second mode would double the processes and the protocols per view. Its saving is a large blob's
+  bytes on an id question, and the id questions ask for a Registry's directory or file.
+
+## 4. Consequences
+
+### 4.1. Expected process counts
+
+Inferred from the census of section 1, each `git cat-file` counted as one reader per replace view; to be measured:
+
+| Request, this repository on 2026-11-14 | Today | With the reader |
+|---|---|---|
+| `check --tree worktree` | 91 | 68 |
+| `check --tree worktree --changed` | 50 | 37 |
+| `check --tree staged` | 114 | 76 |
+| `check --tree staged --changed`, row W | 105 | 66 |
+| `brief ADR-24.2` | 24 | 18 |
+| `resolve ADR-24.2` | 19 | 15 |
+| `status` | 48 | 38 |
+
+- **What is left is refs, history work and the working tree.** A full `check` keeps 18 reads of refs and repository
+  facts, 22 `rev-list`, 9 `merge-base`, 8 `diff-tree` and its index and working-tree reads.
+- **A cold first request still blames every file.** The cold full `check` on this repository started 925 processes,
+  369 of them `git blame`; the reader removes its 461 `git cat-file`, not its blames.
+
+### 4.2. Descriptors
+
+- A request holds at most two readers, each holding two descriptors in the engine (its input and its output); its
+  standard error goes to a file the engine does not hold. The budget's arithmetic is unchanged: requests draw on the
+  descriptors left after N connections and the engine's own needs, as their git processes already do (UG-21).
+- Under a flood of concurrent requests, `E-ENGINE-EXHAUSTED` comes at fewer requests than before, since each holds up
+  to four descriptors for its whole duration (inferred).
+
+### 4.3. What changes for a reader of the code
+
+- `Git.resolve` resolves names alone; an object name followed by an operator is asked of the reader.
+- The staged tree reads by blob id.
+
+## 5. Alternatives rejected
+
+- **One reader per engine, with a coordinate per request.** It holds pack files open while idle, which blocks
+  `git gc` on Windows; it keeps its replace refs for the engine's life; and a reader's death needs a restart rule
+  shared by every request.
+- **One reader per judgement.** A lazy fetch between two judgements changes no answer of a reader asked object names
+  alone, so a second reader buys nothing.
+- **`git cat-file --batch-command`.** It needs git 2.36, above the 2.34.1 floor. It would let one process serve both
+  modes; with one mode there is nothing left for it to save.
+- **Reading objects in process**, with a library or by parsing packs in Python. The package stays free of
+  dependencies (ADR-3), and a second reader of packs, deltas, alternates, replace refs, partial clones and the SHA-256
+  format would have to agree with git on every one; the answers must be git's.
+- **Restarting a reader that failed.** It would hide a fault the request would otherwise report, and a restart within
+  one request has no test that can prove it never mixes two readers' views.
+- **Asking each question about refs, configuration and history once per request (deferred).** A cache in `Git`
+  answering a repeated `for-each-ref`, `rev-parse`, `remote`, `rev-list` or `diff-tree` from its first answer, and
+  every pattern under `refs/tessera/` from one listing, guarded by a count of the engine's own writes. On the census
+  of section 1 it would remove 6 to 27 more processes per request, 24 from a full `check` (about 26 ms at 1.1 ms
+  each, inferred). Its risk is a wrong answer: a write the guard does not count, an invocation filed as a read, would
+  leave a stale ref in a request. It is deferred until a measurement shows git processes are the bottleneck again.
+
+## 6. Acceptance criteria
+
+- AC-306 — A request reads git objects through at most one git cat-file --batch per replace view, started at its first read and ended with it
+- AC-307 — A batch read that fails, stops early or answers out of protocol makes the request answer E-GIT, never an answer
+- AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
+- AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
+- AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads

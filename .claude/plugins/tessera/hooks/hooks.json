@@ -1,0 +1,1 @@
+{"hooks":{"SessionStart":[{"hooks":[{"args":["system","hint","--hook","claude-code","--session"],"command":"tessr","timeout":2,"type":"command"}]}],"UserPromptSubmit":[{"hooks":[{"args":["system","hint","--hook","claude-code"],"command":"tessr","timeout":2,"type":"command"}]}]}}

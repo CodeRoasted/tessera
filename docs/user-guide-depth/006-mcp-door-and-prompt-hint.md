@@ -1,0 +1,480 @@
+# UGD-6 — The MCP door and the Prompt hint
+
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its seven tools, how an answer is
+bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
+and which words of a prompt the Prompt hint matches.
+
+## 1. Starting the door by hand
+
+`tessr system mcp` speaks MCP over stdio. The agent host starts it as a subprocess and exchanges newline-delimited
+JSON-RPC 2.0 messages on its standard input and output. It serves the protocol revision `2026-07-28`, and the
+handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
+
+- The door is a thin client of the Tessera engine. It finds or starts the clone's engine, as the language server does
+  (UGD-5), maps each tool call to one engine request, and returns the engine's answer.
+- It serves one clone: the git working tree that holds its working directory at start. It reads no other path, and
+  ignores MCP `roots`.
+- `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
+  `{"name": "tessera", "version": <tessr version>}`.
+- `instructions` is a fixed text for a build. It says what the seven tools answer, that every answer is stamped with
+  a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
+  `did you mean:` suggestion is never an answer (UGD-4).
+
+An agent starts the door:
+
+- Serving, `tessr system mcp --client <name>` with no action, takes no other option. Its standard output belongs to
+  the protocol, so `--json` and `--color` are refused `E-CLI-USAGE`.
+- The actions `close`, `open` and `status` are ordinary commands, and take both options.
+- With no `--client`, it is refused `E-MCP-LAUNCH` before it reads anything, so it holds no terminal.
+- Served, it holds the terminal until its agent disconnects, and its help says so. `tessr help system mcp` prints the
+  text.
+
+It follows the language server's rules for a terminal, for Ctrl-C and for its log (UGD-5), with three differences.
+
+On a terminal, its three lines on standard error are:
+
+```
+tessr system mcp: the MCP door an agent starts. It is waiting for an agent's MCP
+messages on standard input: there is nothing to type. Ctrl-C stops it.
+log: /home/me/src/notes/.git/tessera/mcp.log
+```
+
+Closing its input (Ctrl-D on POSIX) ends the session with exit status 0, as a host closing it does. An interrupt
+exits 130.
+
+The log is `mcp.log` in the `$GIT_DIR/tessera/` of the clone it serves, and each line reads `tessr mcp <pid>: `. It
+is opened before the launch name is checked, so an `E-MCP-LAUNCH` refusal is logged too.
+
+### 1.1. Talking to the door from a script
+
+Any program can speak MCP to the door, one JSON line per message.
+
+1. In the clone, send one modern request on standard input. A modern request carries its protocol version in each
+   request. A legacy one opens a session with `initialize` (section 6).
+
+   ```
+   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"resolve","arguments":{"address":"DEC-4"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' | tessr system mcp --client claude-code
+   ```
+
+2. The door prints one line, the result, and exits 0 when its input ends:
+
+   ```
+   {"id":1,"jsonrpc":"2.0","result":{"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"tessera","version":"<version>"}},"content":[{"text":"{\"address\":\"DEC-4\",\"bounds\":{\"max_bytes\":48000,\"max_results\":100,\"truncated\":[]},\"bytes\":[0,75],\"configuration\":{\"branch\":\"origin/main\",\"commit\":\"de6f7d5e1428f6bb980fb4e36ba589ea523ce673\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"de6f7d5e1428f6bb980fb4e36ba589ea523ce673\",\"engine_version\":\"<version>\",\"fetched\":null,\"id\":\"DEC-4\",\"kind\":\"root\",\"ledger_digest\":\"1056d672dde7\",\"lines\":[1,3],\"path\":\"docs/decisions/DEC-004-storage.md\",\"registry\":\"decisions\",\"state\":\"bound\",\"tree\":\"worktree\"}","type":"text"}],"resultType":"complete"}}
+   ```
+
+3. The door writes nothing, so there is nothing to back out. Its log records the session.
+
+## 2. The door's log
+
+The log, `.git/tessera/mcp.log`, records each session, and stays quiet while all is well. Here a session's `resolve`
+of `DEC-40`, a number never allocated, was refused:
+
+```
+2026-11-18T11:54:53.764Z tessr mcp 2192697: start tessr 0.1.0, build 4a87c0ec6766, stdin a pipe, clone /home/me/src/notes
+2026-11-18T11:54:53.782Z tessr mcp 2192697: client claude-code: admitted, era 2025-11-25, reports "mcp-probe" "1"
+2026-11-18T11:54:53.863Z tessr mcp 2192697: request tools/call resolve: refused E-RESOLVE-UNKNOWN, 29 ms
+2026-11-18T11:54:53.890Z tessr mcp 2192697: exit 0, the input ended; 6 requests: 5 answered, 1 refused
+```
+
+| Event | Written | What it says |
+|---|---|---|
+| `start` | when the process starts | the package's version, the first 12 characters of its build, whether standard input is a terminal or a pipe, and the clone |
+| `client` | once, at the session's first admission: a handshake's `initialize`, or a modern session's first `tools/list` or `tools/call` | the launch name, then admitted or the refusal's code, the protocol era written as its protocol version (`era 2025-11-25`, a legacy session; section 6), and the name and version the client reports, when it reports one, as JSON strings |
+| `request` | for a request refused or failed, or answered in 1,000 ms or more | its method, the tool for a `tools/call`, the outcome and the duration; never an argument or an answer |
+| `error` | for a failure of the door or of its engine | `error tessr: error[<CODE>]: …`, with no clone, since the `start` line names it |
+| `exit` | when the process ends | the exit status, its cause (the input ended, the door closed, the client removed, the admission or the launch refused, an interrupt), and the count of requests served, by outcome |
+
+- The reported client name is logged for a person, and never read for admission.
+- A modern session that only calls `server/discover` or an unversioned `ping` writes no `client` line, since nothing
+  was admitted. Its `exit` line still counts its requests.
+- The outcomes, the rule for writing a method the client sent, and a log that fails in the middle of a session are as
+  in UGD-5.
+- A tool call that Tessera's rules refuse, such as a Citation refused `E-RESOLVE-UNKNOWN`, is a `request` line, and
+  goes to no other stream.
+- A line of input that is no JSON, or no JSON-RPC 2.0 message, is answered `-32700` or `-32600` with `id` null, and
+  logged `error a message the door cannot read: <what>`. The door then reads the next line.
+- Standard output stays the protocol's alone, so a session's transcript is the same bytes with or without the log.
+
+### 2.1. The call log
+
+When the environment variable `TESSR_MCP_CALL_LOG` names a file, the door appends one canonical JSON line to it for
+each `tools/list` and `tools/call` it serves. It is off by default.
+
+| Field | Value |
+|---|---|
+| `t_ns` | the monotonic time the door took the request |
+| `session` | a random id per process |
+| `era` | `legacy`, `modern`, or null when the request fixed none |
+| `kind` | `list` or `call` |
+| `tool` | the tool's name; null for `tools/list` and for an unknown tool |
+| `outcome` | `ok`; the engine's codes, comma-joined, for a refusal or a schema failure; `jsonrpc:<code>` for any other JSON-RPC error |
+| `bytes` | the reply line's size, newline included; null when the host cancelled it |
+
+The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
+open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
+
+## 3. The seven tools
+
+A typical path for an agent:
+
+1. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
+2. With nothing to start from, `kinds` lists the registries, then `list` the entries of one.
+3. `resolve` an Address before citing it: an Address that does not resolve is refused.
+4. `check` with `changed: true` verifies the agent's own edits.
+5. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
+
+The plugin's `tessera-lookup` skill tells the agent to brief or resolve an Address or a name before it cites one, and
+never to invent an id (UG-6.2).
+
+### 3.1. What each tool takes
+
+`tools/list` lists seven tools in the order below. Each has a fixed description and a JSON Schema for its input,
+which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
+`idempotentHint: true` and `openWorldHint: false`.
+
+| Tool | Input | Engine request |
+|---|---|---|
+| `resolve` | `address` (string, required); `tree` (`"default"`, `"worktree"`, `"staged"` or a revision; default `"worktree"`) | `POST /v1/resolve` |
+| `cites` | `address` (required); `offset` (integer ≥ 0) | `POST /v1/cites` |
+| `citers` | `address` (required); `offset` | `POST /v1/citers` with `{"address", "units": "utf-32"}` |
+| `brief` | `address` (required: an Address, or a declared name of the Global registry, UG-12); `tree`; `short` (boolean, default false: the short brief, UG-4.2); `list` (one of `"coverage.case_variants"`, `"coverage.equal_titles"`, `"cites"`, `"cited_by"`, `"outside_policy"`: that one list, read from `offset`); `offset` (with `list` only) | `POST /v1/brief`, `address` as its `term`, with `"short": true` when `short` is true, and `"list"` and `"offset"` when `list` is given |
+| `check` | `tree` (default `"worktree"`); `changed` (boolean, default false); `offset` | `POST /v1/check` |
+| `list` | `registry` (required, a declared key); `tree`; `offset` | `POST /v1/list` |
+| `kinds` | none | `GET /v1/kinds` |
+
+- `cites` and `citers` judge the working tree, as the language server does.
+- `citers` lists the citations by Address and by name (UGD-12), as `brief` lists its citers. Each item carries
+  `kind`, `"address"` or `"name"`, and its `range` is the language server's. A name item carries its `span` as
+  written, and a name split across a line ending carries `end_line`. A name item's `address` is the Entry it cites,
+  which the text at its range does not hold.
+- A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
+- `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
+  `brief` without `short` lists them.
+- Every request carries the bounds the admission returned (UG-6.4).
+
+### 3.2. What a call answers
+
+- A tool call that the engine answers is a `tools/call` result whose `content` is exactly one text item: the engine's
+  bounded response, canonical JSON (UGD-21), byte for byte.
+- A refusal by the engine (any `E-…` code) is a result with `isError: true`, whose one text item is the diagnostic in
+  the one message shape (UG-20.1), its `next:` line included.
+- An input failing its tool's schema is a result with `isError: true` too, `E-CLI-USAGE` located at
+  `<tool>.<property>`, in both eras of MCP the door serves (section 6). The door refuses it before any gate, and it
+  reaches no engine.
+- An unknown tool is JSON-RPC error `-32602`.
+- Messages are written as canonical JSON, so a session replayed against the same tree writes the same bytes.
+
+An agent calls `resolve` with `{"address": "DEC-5.retention"}`. It guessed the heading's slug, where the heading
+declares the Anchor `keep`. The answer is a tool result marked `isError: true`, whose text is the refusal
+`tessr resolve` prints:
+
+```
+$ sh ../door.sh resolve '{"address": "DEC-5.retention"}'
+tessr: error[E-RESOLVE-SECTION]: DEC-5.retention: DEC-5 resolves, its section does not; expected an address of DEC-5 (2 addressable nodes in docs/decisions/DEC-005-cache.md), found DEC-5.retention.
+  did you mean: resolve DEC-5.keep
+                "Retention"
+  next: correct the address, reading the entry first: tessr brief DEC-5
+```
+
+A refusal's `did you mean:` names the tool to call. Its `next:` keeps the command line's words, and an agent calls
+the tool of the same name, here `brief` with `{"address": "DEC-5"}`.
+
+### 3.3. The door reads the ledgers as last fetched
+
+The door never writes and never fetches (UG-6.4). No tool maps to a side-effecting endpoint.
+
+`check`, `brief` and `resolve` read the ledgers as last fetched (UGD-7.2), where the same command would fetch them once
+(UGD-7.1). So the two can answer differently for a number above your clone's Ledger view. The command line fetches,
+then judges. The door judges the view as it stands, and its refusal keeps the `next:` that names the fetch.
+
+The JSON says which answer you hold:
+
+- the door's answer carries `"fetched": null`, and `brief` and `resolve` carry `ledger_digest`, the digest of the
+  ledger heads they read (UGD-4);
+- a command line answer that fetched says `"fetched": "run"`, and its stamp's line ends `(fetched by this run)`.
+
+After `tessr system fetch`, the door answers as the command line does.
+
+## 4. How an answer is bounded
+
+An answer may be cut. A non-empty `bounds.truncated` says what was cut, and `next_offset` says where to read on
+(section 4.4). An agent pages this way and does not run `tessr brief <term>` in a shell, whose output is not bounded.
+
+A request with `"bounds": {"max_results": R, "max_bytes": B}` receives a bounded response. R and B must be within the
+ranges of `mcp.max_results` and `mcp.max_bytes` (UGD-15), else the request is refused `E-CLI-USAGE`. The MCP door
+always sends the bounds the admission returned, which are the Desired state's `mcp.max_results` and `mcp.max_bytes`.
+The command line, the hook and the language server send none.
+
+### 4.1. Which fields are bounded
+
+The bounded fields of each endpoint, in their fill order:
+
+| Endpoint | Bounded fields, in fill order |
+|---|---|
+| `resolve` | none (a fixed-size answer) |
+| `cites` | `cites` |
+| `citers` | `citers` |
+| `check` | `errors` |
+| `list` | `entries` |
+| `kinds` | none (one item per declared Registry) |
+| `brief` | `cites`; the citers of `cited_by`, as one list in the brief's order (group by group); `coverage.equal_titles`; `node.text`, by line, except a table row's; `coverage.case_variants` |
+
+### 4.2. The count
+
+Each bounded list is cut to the items at positions `offset` to `offset + R - 1` of its canonical order, the order the
+unbounded answer has. `offset` is an integer ≥ 0, default 0.
+
+- For `cites`, `citers`, `check` and `list`, it applies to the endpoint's one list.
+- `brief` takes it only with `list`, which names one of its lists:
+  - `coverage.case_variants` or `coverage.equal_titles`, which no other tool returns;
+  - `cites`;
+  - `cited_by`, the citers within the cited Entry's Cite-from policy;
+  - `outside_policy`, the other citers.
+
+  The citers are flat in the brief's order, each carrying `cited`, the Address it cites, and its `registry`.
+- That answer holds the brief's coordinate and node line and that one list, with its own Truncation record (section
+  4.4). For `cites`, `cited_by` and `outside_policy`, it is the page `tessr brief <address> --list` prints, where the
+  block is written `cites`, `cited-by` and `outside-policy` (UG-4.2). The two coverage lists have no page on the
+  command line: `tessr brief --json` prints them whole.
+- `offset` without `list`, or `list` with `short` true, is refused `E-CLI-USAGE` at `brief.offset` or `brief.list`.
+
+With `max_results = 1`, a declared name written in another case in three files answers its first case variant, with
+this record, after the one of its citers:
+
+```json
+$ sh ../door.sh brief '{"address": "Runbook"}' | sed 's/.*\("bounds":{[^]]*\]}\).*/\1/'
+"bounds":{"max_bytes":48000,"max_results":1,"truncated":[{"field":"cited_by","next_offset":1,"offset":0,"returned":1,"total":2},{"field":"coverage.case_variants","next_offset":1,"offset":0,"returned":1,"total":3}]}
+```
+
+`brief` with `"list": "coverage.case_variants", "offset": 1` answers the next one, its record ending
+`"next_offset":2,"offset":1,"returned":1,"total":3}]`. `offset` alone is refused:
+
+```
+$ sh ../door.sh brief '{"address": "Runbook", "offset": 1}'
+tessr: error[E-CLI-USAGE]: brief.offset: offset reads the one list that list names; expected offset together with list, found offset without list.
+  next: call brief with list, one of coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, or without offset
+```
+
+### 4.3. The size
+
+A unit is a list item, or one line of `node.text`, its LF included.
+
+- The units that survived the count cut are added one by one, in fill order, while the canonical JSON encoding,
+  `bounds` object included, stays at most B bytes.
+- The first unit that does not fit stops its field, and every later field holds no unit. Nothing is skipped to fit a
+  later unit.
+- Unbounded fields are always present: addresses, titles, counts, `coordinate`, and every `node` field but the
+  `node.text` of a node that is no table row.
+- If the response with every bounded field emptied exceeds B, the request is refused `E-MCP-BOUND`, which names the
+  size reached.
+
+A table row is not bounded. A table row, a declaring row of the Global registry included, is one line. That line
+(`node.text`), under its table's header and delimiter rows (`node.table_header`, UGD-4), is its definition. A row
+whose unbounded fields exceed B is refused `E-MCP-BOUND`, naming its size. The agent then reads the row from
+`node.path` and `node.lines`.
+
+B measures the Tessera engine's response body, which is the text item's content. The JSON-RPC envelope around it is
+not counted.
+
+### 4.4. The Truncation record
+
+Every bounded response carries one. With `max_results = 1`, `cites` of `DEC-5`, which cites three entries, answers:
+
+```json
+$ sh ../door.sh cites '{"address": "DEC-5"}' | sed 's/.*\("bounds":{[^]]*\]}\).*/\1/'
+"bounds":{"max_bytes":48000,"max_results":1,"truncated":[{"field":"cites","next_offset":1,"offset":0,"returned":1,"total":3}]}
+```
+
+The same call with `"offset": 1` answers the next item, its record ending
+`"next_offset":2,"offset":1,"returned":1,"total":3}]`.
+
+- `truncated` lists, in fill order, every bounded field that does not hold all of its units.
+- A list is recorded with `total` (items in the full list), `offset`, `returned`, and `next_offset` (`offset +
+  returned`, or `null` when no item follows).
+- `node.text` is recorded with `total_bytes` and `returned_bytes` (UTF-8).
+- An empty `truncated` list states that nothing was cut.
+- A field is listed when it was cut by either bound. A list read from an `offset` past its first item but holding
+  every item to its end is not listed.
+
+To read the rest of a list, a client calls again with the record's `next_offset`, at the coordinate the first answer
+stated.
+
+A bounded response is a function of the unbounded response, R, B and `offset`. Two clones at the same coordinate,
+ledger heads and tree answer the same bytes (UGD-7.2).
+
+## 5. The launch name and the rate limit
+
+### 5.1. The launch name
+
+- The door admits on the launch name (UG-6.4): on `initialize` in the legacy era, and on every gated request in the
+  modern one.
+- `--client` takes 1 to 64 characters of `[A-Za-z0-9._-]`, the rule of `mcp.clients`. A door launched without
+  `--client`, or with a value breaking that rule, is refused `E-MCP-LAUNCH` (`tessr explain E-MCP-LAUNCH`), and
+  writes nothing to its output.
+- `tessr setup agents` writes the argument into the plugin's MCP server declaration, which starts
+  `tessr system mcp --client claude-code` (UG-6.2).
+
+### 5.2. The rate limit
+
+An agent exploring a large graph can reach the limit.
+
+- `mcp.max_calls_per_minute` (UGD-15, default 130) bounds the `tools/call` requests one `tessr system mcp` process
+  serves in any 60 s window, counted on a monotonic clock in the door.
+- `server/discover`, `tools/list`, `initialize` and notifications do not count. Neither does a call refused by the
+  limit, by its input schema or by a gate.
+- A call over the limit is refused before it reaches the tool's endpoint, with a tool result, `isError: true`,
+  `E-MCP-RATE`. The refusal names the limit and the whole seconds, rounded up, after which the oldest counted call
+  leaves the window. The process keeps serving.
+- The limit is the door's. The command line, the hook and the language server are never limited.
+- In the legacy era the limit is the `initialize` admission's. In the modern era it is each call's own admission's.
+- The limit is checked after the gates, so a closed door or a withdrawn client gets its own refusal, never a "retry
+  after".
+- The limit reads a clock. A transcript is byte-deterministic for any session that stays under the limit.
+
+With `max_calls_per_minute = 2`, the third call reads as below. `found` counts the calls already served in the
+window, which reached the limit:
+
+```
+tessr: error[E-MCP-RATE]: mcp.max_calls_per_minute: the door has served its limit of tool calls; expected at most 2 tool calls in any 60 s, found 2 tool calls in the last 60 s.
+  next: retry after 60 s, or raise mcp.max_calls_per_minute on the default branch
+```
+
+## 6. The two protocol eras
+
+| Era | Revisions | How a request says so |
+|---|---|---|
+| modern | `2026-07-28` | its `params._meta` holds `io.modelcontextprotocol/protocolVersion`; no handshake, no session |
+| legacy | `2025-11-25`, `2025-06-18`, with one behaviour | an `initialize` handshake, then a session |
+
+### 6.1. Telling the eras apart
+
+The door tells the era per message, and fixes it once per process.
+
+1. A request whose `params._meta` holds `io.modelcontextprotocol/protocolVersion` is modern. Its version must be
+   `2026-07-28`, else `-32022` with `data.supported = ["2026-07-28", "2025-11-25", "2025-06-18"]` and
+   `data.requested`. A modern request missing `…/clientCapabilities` is `-32602`.
+2. An `initialize` request is legacy. The door answers with the client's requested revision if it is `2025-11-25` or
+   `2025-06-18`, else `2025-11-25`, and serves the process as a legacy session from then on.
+3. The first request the door serves fixes the era of the process. A request of the other era afterwards, and a
+   request with no per-request version before any `initialize`, is `-32600` (Invalid Request).
+4. A request refused `-32022` or `-32602` serves nothing, and so fixes no era. A host that probed a version the door
+   does not speak can still fall back to `initialize`.
+5. An unversioned `ping`, in a process whose era is unfixed or legacy, is answered with an empty result and fixes no
+   era. A `ping` carrying the per-request version is a modern request, and gets `-32601`: the modern revision has no
+   `ping`.
+
+A request for an unsupported version, as run:
+
+```
+$ printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"resolve","arguments":{"address":"DEC-4"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2030-01-01","io.modelcontextprotocol/clientCapabilities":{}}}}' | tessr system mcp --client claude-code
+{"error":{"code":-32022,"data":{"requested":"2030-01-01","supported":["2026-07-28","2025-11-25","2025-06-18"]},"message":"unsupported protocol version 2030-01-01"},"id":3,"jsonrpc":"2.0"}
+```
+
+### 6.2. Modern requests
+
+- `server/discover` is always answered, and is never gated. It answers `resultType: "complete"`, `supportedVersions`
+  as above, `capabilities: {"tools": {}}` (no `listChanged`), the fixed `instructions` of section 1, and
+  `_meta["io.modelcontextprotocol/serverInfo"] = {"name": "tessera", "version": <tessr version>}`. It carries no
+  `ttlMs` or `cacheScope`, and no repository data.
+- `tools/list` and `tools/call` are gated per request, by the Tessera engine, in this order: kill switch, read-only,
+  allowlist. Each is admitted on its own, with its own bounds, and nothing rests on an earlier request. Every result
+  carries `resultType: "complete"` and the `serverInfo` `_meta` key, constant for a build.
+- A modern `tools/list` result carries `"ttlMs": 3600000` and `"cacheScope": "private"`, both constant for a build.
+- A gated refusal of `tools/call` is a tool result, `isError: true`, the diagnostic as its one text item. A gated
+  refusal of `tools/list` is JSON-RPC error `-31000`, `message` the rendered diagnostic, `data.error` the engine's
+  error object.
+- After an `E-MCP-CLOSED` or `E-MCP-CLIENT` refusal of a call, the door closes its output and exits 0, in both eras.
+  A refused legacy `initialize` exits 1 (section 6.3). A modern door started at a closed door answers
+  `server/discover`, refuses its first gated request, and exits 0.
+- For a `notifications/cancelled` of a request in flight, the reply is never written. `subscriptions/listen` and
+  every other method are `-32601`.
+
+### 6.3. Legacy requests
+
+`initialize` sends one admission and answers `capabilities` `{"tools": {"listChanged": false}}`, the `serverInfo` and
+the `instructions`. A refused `initialize` is JSON-RPC error `-32000`, `message` the rendered diagnostic, `data.error`
+the engine's error object, and the door exits 1. After an admitted `initialize`, every tool call uses that one
+admission's bounds.
+
+## 7. For the author of an agent host
+
+1. A door started while closed exits 1, after refusing the legacy `initialize` (section 7.1): the host sees a server
+   that failed to start.
+2. A tool call answered `E-MCP-CLIENT`, the name removed from `clients` on the Default branch, ends the session with
+   exit 0, as `E-MCP-CLOSED` does. A host must not retry a door the project closed to it.
+3. A refused `initialize` is JSON-RPC error `-32000` (section 6.3). A host shows its `message`, and a program reads
+   its `data.error`.
+4. `citers` carries the tree's Coordinate stamp when the request carries `X-Tessera-Door: mcp` (UGD-21).
+5. An `X-Tessera-Door` value other than `mcp` or `hint` is refused `E-CLI-USAGE`.
+6. The gate order is the kill switch, then read-only, then the allowlist, and `door/admit` checks the client its body
+   names. No data and no Desired-state read follows a closed door.
+7. `POST /v1/door` runs outside the Tessera engine's serial queue: "at once" (section 7.1) never waits behind a mint
+   or an adoption.
+8. A door meeting an engine of another build replaces it, as every client does (UGD-21). No tool maps to the engine's
+   `shutdown`, so an agent cannot stop the engine through the door, and the kill switch survives the restart
+   (section 7.1).
+9. A stale door stays up. A door whose package changed on disk after it started, by an upgrade, a checkout or an
+   edit, starts no engine, since no engine it can start is of its build. It answers every tool call that needs one
+   with `E-CLIENT-STALE`, a result with `isError: true`, whose `next` is to start the door again, so the agent reads
+   the reason. It answers so until its session restarts. `tessr explain E-CLIENT-STALE` prints the code.
+
+### 7.1. What closing the door does
+
+UG-6.5 gives `tessr system mcp close` and `tessr system mcp open`. A third command, `tessr system mcp status`, reads
+the switch. Each of the three prints the state, `open` or `closed`, and exits 0. `tessr system mcp status --json` prints
+`{"coordinate":"<commit>","engine_version":"0.1.0","mcp":"open"}`.
+
+- The state lives in the clone's runtime state, `$GIT_DIR/tessera/doors.json` (UGD-15). A closed door stays closed
+  across Tessera engine restarts, upgrades and reboots, until `tessr system mcp open`. With no file, the door is open.
+- The door closes at once. From the moment `tessr system mcp close` returns exit 0, the engine refuses every request
+  from the door with `E-MCP-CLOSED`, a request already running included. No MCP response carrying data leaves the
+  engine after the command returns.
+- The session ends. The door answers the call with `isError: true` and that diagnostic, then closes its output and
+  exits 0. A `tessr system mcp` started while the door is closed refuses a legacy `initialize`, then exits 1. Exit 0
+  ends a session that was served, and exit 1 a server that never served. Reopening needs the host to start the server
+  again.
+- The engine keeps serving every other door. The command line, the commit hook and the language server are never
+  refused by the switch, and the engine process does not restart.
+- Closing and opening take no confirmation and no `--plan`.
+- The switch is per working tree, like the engine (UG-19.1): a linked worktree has a switch of its own. Close the
+  door in each worktree an agent uses.
+
+## 8. Which words of a prompt the Prompt hint matches
+
+The hint reads the prompt's first 32,768 bytes. It splits text into tokens as "did you mean" does (UGD-4). The
+tokens are the parts of the text's slug, made as a heading's slug is under the project's `project.slugs` (UGD-16.1), so
+`Engine per clone` and `engine-per-clone` are the same three tokens.
+
+Four classes match, in this order:
+
+| Class | Matches when | Shown as |
+|---|---|---|
+| address | the prompt holds an Address of a declared prefix, the Global registry's included (UG-12), markdown code included | `DEC-3 "One engine per clone, thin doors"`; a retired one with its successor (UG-9.3) |
+| name | a name or an alias of a bound Entry of the Global registry (UG-12), its tokens contiguous and in order in the prompt | `"Ledger" (name "ledger")`: a Global entry is shown by its primary name, with no Address |
+| title | an Entry's title of at least 2 tokens that no other Entry shares, when the prompt holds a run of at least max(2, ⌈n/2⌉) of its n tokens, contiguous in both, that holds the title's least-used tokens (its key tokens: the tokens fewest documents hold, then fewest titles) | `DEC-3 "One engine per clone, thin doors" (title words "one engine per clone, thin doors")` |
+| near | "did you mean" (UGD-4) for an address-shaped span that does not resolve, or for a span between backticks or double quotes of at most 64 bytes that matched nothing above | `DEC-2 "Keep a file per record" (did you mean, for "DEC-22")` |
+
+Section titles never match, since entries repeat them (*Decision*, *Why*): a section is reached by its Address.
+Ordinary words are never matched by distance: `ledge` names nothing.
+
+### 8.1. How a name matches
+
+- Case does not matter. `the ledger` names the Entry of "Ledger".
+- The longest name wins. Reading from the left, the hint takes the longest declared name that matches at each place.
+  `the global registry` names the Entry of "Global registry" alone, never also the Entry of "Registry".
+- A name inside a path never matches. A name with `/` or `\` just before or after it, or followed by a dot and a
+  letter, digit or `_`, is part of a path or a file name. `docs/tasks.md` and `tasks/stuff` name nothing. A sentence
+  ending in `the tasks.` still names the Entry of "Tasks".
+- Every name of a Global entry matches: each name and alias its row declares and its Ledger binds. A spelling variant
+  that is no alias matches only when you quote it or write it as code. The near class then suggests the Entry by its
+  nearest name.
+- A match is a pointer and cites nothing. UGD-12 gives a Citation's own rules.
+
+### 8.2. The order of the items
+
+An Address is one item, of the first class that found it. Within a class, the order is:
+
+- addresses in prompt order;
+- names with more tokens first;
+- titles with the longer run first;
+- then by position in the prompt, and ties by Address in UTF-8 byte order.

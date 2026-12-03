@@ -1,0 +1,125 @@
+# Gate G7: the CI clone, timed on a GitHub-hosted runner. Dispatched by hand only; it
+# never runs on push or pull_request.
+#
+# One job, ten runs per subject, interleaved (this repository, then the public subject, ten times),
+# each checkout into a directory emptied just before it. Timing: tools/measure/ci_clone_measure.sh;
+# scoring: tools/measure/ci_clone_score.py over the run's log.
+name: ci-clone
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PUBLIC_REPOSITORY: tldr-pages/tldr
+      PUBLIC_COMMIT: 9ed6446f213ccf1a777b3b7aa44ec680d74f7a1c
+    steps:
+      - name: instrument checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: instrument
+          persist-credentials: false
+      - name: install tessr
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet ./instrument
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "G7 env image_os=$ImageOS image_version=$ImageVersion git=$(git --version | cut -d' ' -f3) python=$(python3 --version | cut -d' ' -f2) cores=$(nproc)"
+      - &mark-tessr
+        name: mark tessr
+        run: bash instrument/tools/measure/ci_clone_measure.sh mark tessr
+      - &checkout-tessr
+        name: checkout tessr
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: g7/tessr
+          fetch-depth: 0
+          persist-credentials: false
+      # No checkout leaves a credential on disk. The ledger fetch the measure step times reads origin, which a private
+      # repository answers only with the job token: it reaches git through this step's environment, for this
+      # repository's URL alone, and only while the repository is private (GIT_CONFIG_COUNT 0 otherwise).
+      - &measure-tessr
+        name: measure tessr
+        env:
+          GIT_CONFIG_COUNT: ${{ github.event.repository.private && '1' || '0' }}
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/${{ github.repository }}
+        run: bash instrument/tools/measure/ci_clone_measure.sh measure tessr main yes
+      - &mark-public
+        name: mark public
+        run: bash instrument/tools/measure/ci_clone_measure.sh mark public
+      - &checkout-public
+        name: checkout public
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.PUBLIC_REPOSITORY }}
+          ref: ${{ env.PUBLIC_COMMIT }}
+          path: g7/public
+          fetch-depth: 0
+          persist-credentials: false
+      - &measure-public
+        name: measure public
+        run: bash instrument/tools/measure/ci_clone_measure.sh measure public main no
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - *mark-tessr
+      - *checkout-tessr
+      - *measure-tessr
+      - *mark-public
+      - *checkout-public
+      - *measure-public
+      - name: subjects
+        run: |
+          for subject in tessr public; do
+            cd "$GITHUB_WORKSPACE/g7/$subject"
+            echo "G7 size subject=$subject commits=$(git rev-list --count HEAD) refs=$(git for-each-ref | wc -l) files=$(git ls-files | wc -l) pack_kib=$(git count-objects -v | sed -n 's/^size-pack: //p')"
+          done

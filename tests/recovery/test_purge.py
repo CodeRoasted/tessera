@@ -1,0 +1,746 @@
+"""`tessr ledger purge` and the floor it leaves (UG-18.3, ADR-13.2; RUL-103, RUL-158): AC-130.
+
+The invariant under test first: a purge never re-opens a number; only a move of the horizon past it does (ADR-6.2,
+RUL-158), and the landed purge names that route. Every remote is a local bare repository; nothing touches a network
+remote. Every `--plan` runs through `planned`,
+which also proves that the plan wrote nothing (UG-18.1 R2)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from support.mcp import engine_post
+from support.names import GLOBAL_REGISTRIES, names_fixture
+from support.recovery import VERBS, diff_state, git_state
+from support.world import run_bounded, write_lf
+from support.terminal import interrupted_at_prompt
+from tessr.engine.service import Service
+from tessr.foundation.gitio import Completed
+
+ALLOC = "refs/tessera/alloc/plan"
+RESET = "refs/tessera/reset/plan/1"
+FLOOR = "refs/tessera/floor/PLN"
+
+HEAD = """\
+schema = 14
+
+[project]
+name = "purge"
+
+[registries.adr]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+"""
+PLAN = """
+[registries.{key}]
+prefix = "PLN"
+title = "Plans"
+counter_start = 1
+
+[registries.{key}.storage]
+kind = "directory"
+path = "docs/{key}"
+"""
+
+
+# -- helpers ----------------------------------------------------------------------------------------------------
+
+def payload(result):
+    return json.loads(result.out)
+
+
+def codes(result):
+    error = result.error()
+    errors = error if isinstance(error, list) else [error]
+    return [error["code"] for error in errors]
+
+
+def ok(result, what):
+    assert result.code == 0, f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}"
+    return payload(result) if result.out.startswith("{") else result
+
+
+def refused(result, code, what):
+    assert result.code == 1 and codes(result) == [code], \
+        f"{what}: expected exit 1 and [{code}], found exit {result.code}\nstdout: {result.out}\nstderr: {result.err}"
+    return result.error()
+
+
+def declare(world, repo: Path, keys: tuple[str, ...], remote: str, message: str) -> None:
+    """Commit a configuration declaring `adr` and a PLN registry under each key of `keys`, and push it when the
+    repository has a remote."""
+    world.write_config(repo, HEAD + "".join(PLAN.format(key=key) for key in keys), remote)
+    world.git(repo, "add", ".tessera")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", message)
+    if remote:
+        world.git(repo, "push", "-q", "origin", "main")
+
+
+def mint(world, repo: Path, key: str, count: int) -> list[str]:
+    ids = []
+    for index in range(count):
+        ids.append(ok(world.tessr(repo, "mint", key, f"Item {index}", "--json"), f"mint into {key}")["id"])
+    return ids
+
+
+def retire_all(world, repo: Path, ids: list[str]) -> None:
+    for entry in ids:
+        ok(world.tessr(repo, "retire", "--now", entry, "--force", "--reason", "done", "--json"), f"retire {entry}")
+
+
+def withdraw(world, repo: Path, key: str, remote: str, keep: tuple[str, ...] = ()) -> None:
+    """Withdraw `key`: its files removed in the commit that drops its declaration, convergence accepting it."""
+    shutil.rmtree(repo / "docs" / key, ignore_errors=True)
+    world.git(repo, "rm", "-rq", "--cached", "--ignore-unmatch", f"docs/{key}")
+    declare(world, repo, keep, remote, f"withdraw {key}")
+    ok(world.tessr(repo, "setup", "converge", "--json"), f"converge after withdrawing {key}")
+
+
+def plan_text(world, repo: Path, *argv: str) -> str:
+    return ok(world.tessr(repo, "ledger", "purge", *argv, "--plan"), f"purge {' '.join(argv)} --plan (text)").out
+
+
+def planned(world, repo: Path, remote: Path | None, *argv: str) -> dict:
+    """`tessr ledger purge <argv> --plan --json`, asserting that it wrote nothing (UG-18.1 R2)."""
+    ok(world.tessr(repo, "status"), "status before the plan")
+    before = git_state(world, repo, remote)
+    result = world.tessr(repo, "ledger", "purge", *argv, "--plan", "--json")
+    after = git_state(world, repo, remote)
+    assert not diff_state(before, after), f"purge --plan wrote: {diff_state(before, after)}"
+    return ok(result, f"purge {' '.join(argv)} --plan")
+
+
+def applied(world, repo: Path, plan: dict, as_json: bool = True):
+    return world.tessr(repo, "ledger", "purge", plan["registry"], "--confirm", plan["registry"], "--digest",
+                       plan["digest"], *(("--json",) if as_json else ()))
+
+
+def tree_file(world, repo: Path, commit: str, name: str) -> str | None:
+    return world.ledger_file(repo, commit, name)
+
+
+def marks(repo: Path) -> dict:
+    path = repo / ".git/tessera/high-water.json"
+    return json.loads(path.read_text("utf-8")) if path.exists() else {}
+
+
+def withdrawn_remote(world):
+    """AC-130's fixture: a remote whose `plan` (PLN) is withdrawn at counter 7 with one reset ref, clone `a`
+    that did the work and clone `b` that fetched `plan`'s last head."""
+    remote = world.bare()
+    seed = world.repo("seed")
+    world.write_config(seed, HEAD + PLAN.format(key="plan"))
+    world.commit_all(seed, "configuration")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
+    ids = mint(world, a, "plan", 5)
+    reset_plan = ok(world.tessr(a, "ledger", "reset", "plan", "--floor", "7", "--plan", "--json"), "reset plan --plan")
+    ok(world.tessr(a, "ledger", "reset", "plan", "--floor", "7", "--confirm", "plan", "--digest", reset_plan["digest"],
+                   "--json"), "reset plan to counter 7")
+    retire_all(world, a, ids)
+    b = world.clone(remote, "b")
+    ok(world.tessr(b, "setup", "converge", "--json"), "converge in b")
+    withdraw(world, a, "plan", "origin")
+    head = world.git(a, "ls-remote", "origin", ALLOC).split()[0]
+    assert marks(b)["plan"]["ledger"] == head, ("b's mark names plan's last head", marks(b), head)
+    assert tree_file(world, a, head, "counter") == "7\n", tree_file(world, a, head, "counter")
+    return remote, a, b, head
+
+
+# -- AC-130: the plan -------------------------------------------------------------------------------------------
+
+def test_ac130_purge_keeps_a_floor_and_the_floor_binds_the_prefix(world):
+    remote, a, b, head = withdrawn_remote(world)
+    reset_commit = world.remote_refs(remote)[RESET]
+
+    plan = planned(world, a, remote, "plan")
+    read = world.git(a, "rev-parse", "origin/main")
+    assert plan["read"] == read, (plan["read"], read)
+    assert plan["ledger"] == {"ref": ALLOC, "head": head, "counter": 7}, plan["ledger"]
+    assert plan["resets"] == [{"ref": RESET, "commit": reset_commit, "counter": 7}], plan["resets"]
+    assert plan["floors"] == [{"prefix": "PLN", "ref": FLOOR, "counter": 7, "parent": None, "was": None}], plan["floors"]
+    assert [(row["id"], row["state"]) for row in plan["forgotten"]] == [
+        (f"PLN-{number}", "retired") for number in range(1, 6)], plan["forgotten"]
+    from tessr.recovery import purge as purging
+    unstamped = {key: value for key, value in plan.items() if key not in ("coordinate", "engine_version", "configuration")}
+    assert plan["digest"] == purging.digest_of(unstamped), plan
+    text = plan_text(world, a, "plan")
+    for line in (f"reads {read} on the default branch", f"delete {ALLOC} at {head} (counter 7)", f"delete {RESET} at {reset_commit} (counter 7)",
+                 f"floor PLN at 7: {FLOOR}, created", "forgets 5 rows:", f"digest {plan['digest']}"):
+        assert line in text.splitlines(), f"the plan text lacks {line!r}:\n{text}"
+    assert all(f"  PLN-{number}\tretired\t" in text for number in range(1, 6)), text
+
+    declared = world.tessr(a, "ledger", "purge", "adr", "--plan", "--json")
+    before = world.remote_refs(remote)
+    assert refused(declared, "E-PURGE-DECLARED", "purge of a declared registry")["next"] == (
+        "remove [registries.adr] from the configuration on the default branch first, or reset it and keep it "
+        "declared")
+    refused(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"], "--json"),
+            "E-PURGE-DECLARED", "apply of a declared registry")
+    assert world.remote_refs(remote) == before
+
+    for argv in (("plan", "--json"), ("plan", "--confirm", "other", "--digest", plan["digest"], "--json"),
+                 ("plan", "--confirm", "plan", "--json")):
+        error = refused(world.tessr(a, "ledger", "purge", *argv), "E-PURGE-CONFIRM", f"purge {argv}")
+        if "--digest" in argv or "--confirm" not in argv:
+            assert (error["message"], error["expected"], error["found"]) == (
+                "a purge is applied only when the registry's key is typed", '"plan"',
+                '"other"' if "--confirm" in argv else "no key"), error
+        assert world.remote_refs(remote) == before
+    refused(world.tessr(a, "ledger", "purge", "plan", "--confirm", "plan", "--digest", "0" * 16, "--json"), "E-PURGE-MOVED",
+            "a digest other than the plan's")
+    status, data = engine_post(world, a, "POST", "/v1/purge", {"registry": "plan", "plan": False, "confirm": "plan",
+                                                                "digest": plan["digest"]})
+    assert (status, json.loads(data)["error"]["code"]) == (422, "E-MCP-READONLY"), data
+    status, data = engine_post(world, a, "POST", "/v1/purge", {"registry": "plan", "plan": True})
+    assert (status, json.loads(data)["error"]["code"]) == (422, "E-MCP-READONLY"), data
+    assert world.remote_refs(remote) == before
+
+    landed = ok(applied(world, a, plan), "the confirmed purge")
+    after = world.remote_refs(remote)
+    assert ALLOC not in after and RESET not in after, after
+    floor = after[FLOOR]
+    assert landed["floors"] == [{"prefix": "PLN", "ref": FLOOR, "commit": floor, "counter": 7}], landed
+    assert landed["deleted"] == [ALLOC, RESET], landed
+    assert landed["next"] == (
+        "to number PLN from 1 again, move the horizon and land that move before you declare it again: tessr setup "
+        f"horizon {read}; to keep its numbers taken, declare it again: mkdir -p docs/plan && tessr setup "
+        "declare docs/plan --key plan --prefix PLN"), landed["next"]
+    assert {name: oid for name, oid in after.items() if name != FLOOR} == {
+        name: oid for name, oid in before.items() if name not in (ALLOC, RESET)}, (before, after)
+    assert (tree_file(world, a, floor, "prefix"), tree_file(world, a, floor, "counter")) == ("PLN\n", "7\n")
+    assert tree_file(world, a, floor, "purged") == f"plan\t{head}\t7\t{read}\n", tree_file(world, a, floor, "purged")
+    assert world.git(a, "rev-list", "--parents", "-n", "1", floor) == floor, "the first floor commit has no parent"
+    assert "plan" not in marks(a), marks(a)
+    assert world.git(a, "for-each-ref", "--format=%(refname)", "refs/tessera/fetched/origin/plan",
+                     "refs/tessera/fetched-reset/origin/plan/") == ""
+
+    declare(world, a, ("roadmap",), "origin", "PLN under another key")
+    converged = ok(world.tessr(a, "setup", "converge", "--json"), "converge the re-declared prefix")
+    assert [action["counter"] for action in converged["actions"] if action["action"] == "init-ledger"] == [7], converged
+    assert mint(world, a, "roadmap", 1) == ["PLN-8"]
+    write_lf(a / "docs/roadmap/PLN-3.md", "# PLN-3 — Old\n\nBody.\n")
+    error = refused(world.tessr(a, "adopt", "docs/roadmap/PLN-3.md", "--json"), "E-ADOPT-FLOOR",
+                    "adopting a number at or below the floor")
+    assert (error["location"], error["found"]) == ("docs/roadmap/PLN-3.md", "PLN-3") and "PLN-7" in error["expected"], error
+    refused(world.tessr(a, "adopt", "docs/roadmap/PLN-3.md", "--plan", "--json"), "E-ADOPT-FLOOR",
+            "the adoption plan of a number at or below the floor")
+    (a / "docs/roadmap/PLN-3.md").unlink()
+
+    world.git(b, "pull", "-q", "--ff-only")
+    minted = world.tessr(b, "mint", "roadmap", "From b", "--json")
+    assert (minted.code, payload(minted).get("id")) == (0, "PLN-9"), minted.out + minted.err
+    assert "plan" not in marks(b), marks(b)
+
+    ids = ["PLN-8", "PLN-9", *mint(world, a, "roadmap", 3)]
+    assert ids[-1] == "PLN-12", ids
+    retire_all(world, a, ids)
+    withdraw(world, a, "roadmap", "origin")
+    world.git(remote, "config", "receive.denyNonFastForwards", "true")
+    second_head = world.remote_refs(remote)["refs/tessera/alloc/roadmap"]
+    again = planned(world, a, remote, "roadmap")
+    second_read = world.git(a, "rev-parse", "origin/main")
+    assert again["floors"] == [{"prefix": "PLN", "ref": FLOOR, "counter": 12, "parent": floor, "was": 7}], again
+    text = plan_text(world, a, "roadmap")
+    assert f"floor PLN at 12: {FLOOR}, child of {floor} (at 7)" in text.splitlines(), text
+    ok(applied(world, a, again), "the second purge")
+    advanced = world.remote_refs(remote)[FLOOR]
+    assert world.git(a, "rev-parse", f"{advanced}^") == floor, "the second floor commit is a child of the first"
+    assert tree_file(world, a, advanced, "counter") == "12\n"
+    assert tree_file(world, a, advanced, "purged") == (f"plan\t{head}\t7\t{read}\n"
+                                                       f"roadmap\t{second_head}\t12\t{second_read}\n")
+    assert "refs/tessera/alloc/roadmap" not in world.remote_refs(remote)
+
+
+def test_ac130_the_apply_judges_by_read_back_not_report(world):
+    from tessr.recovery import purge as purging
+    remote, a, _, _ = withdrawn_remote(world)
+    ok(world.tessr(a, "system", "engine", "stop"), "stop the engine")
+    before = world.remote_refs(remote)
+
+    class LyingPush(purging.Purge):
+        def push(self, plan, floors):
+            report = f"To origin\n*\t:{ALLOC}\t[deleted]\n!\t:{RESET}\t[remote rejected] (failed)\nDone\n".encode()
+            return Completed(1, report, b"error: failed to push some refs to 'origin'\n")
+
+    service = Service(a)
+    service.purger = lambda state: LyingPush(service.git, service.runtime, state)
+    plan = service.purge({"registry": "plan"}, True)
+    with pytest.raises(Exception) as raised:
+        service.purge({"registry": "plan", "confirm": "plan", "digest": plan["digest"]}, False)
+    error = raised.value.diagnostics[0]
+    rendered = error.render()
+    assert error.code == "E-ALLOC-REMOTE" and "nothing landed" in error.message, rendered
+    assert "[deleted]" not in rendered and f"{FLOOR} at no ref" in rendered, rendered
+    assert world.remote_refs(remote) == before
+
+
+def test_ac130_explicit_no_other_verb_purges(world):
+    remote, a, _, head = withdrawn_remote(world)
+    for argv in VERBS:
+        world.tessr(a, *argv)
+        shown = world.remote_refs(remote)
+        assert (shown.get(ALLOC), FLOOR in shown) == (head, False), (argv, shown)
+        assert world.git(a, "for-each-ref", "--format=%(refname)", "refs/tessera/floor/",
+                         "refs/tessera/fetched-floor/") == "", argv
+
+
+def test_ac130_interactive_prompt(world):
+    pty = pytest.importorskip("pty", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
+    remote, a, _, _ = withdrawn_remote(world)
+    ok(world.tessr(a, "status"), "start the engine")
+    before = world.remote_refs(remote)
+    for argv, typed, code, message in (
+            (("plan",), "PLAN\n", 1, b"E-PURGE-CONFIRM"),
+            (("plan",), "plan\n", 0, None)):
+        master, slave = pty.openpty()
+        proc = subprocess.Popen([sys.executable, "-m", "tessr", "ledger", "purge", *argv], cwd=a, env=world.env,
+                                stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        os.close(slave)
+        os.write(master, typed.encode())
+        out, err = proc.communicate(timeout=120)
+        os.close(master)
+        assert proc.returncode == code, (argv, typed, out, err)
+        if code:
+            assert message in err and world.remote_refs(remote) == before, err
+            assert b"type the registry's key (plan)" in out and b"digest " in out, out
+        else:
+            assert FLOOR in world.remote_refs(remote) and ALLOC not in world.remote_refs(remote), out
+            assert b"next: to number PLN from 1 again, move the horizon and land that move before you declare it " \
+                b"again: tessr setup horizon " in out, out
+
+
+# -- AC-130: an undeclared ledger that still holds active rows, and local mode ---------------------------------
+
+def local_plan(world, name: str, files: dict[str, str]) -> Path:
+    """A Local-mode repository declaring `plan`, then a commit of `files`, numbered by hand, before its first
+    convergence: the first install ADR-2.2 names, whose Ledger `--new-ledger` creates."""
+    repo = world.repo(name)
+    declare(world, repo, ("plan",), "", "configuration")
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(repo / rel, text)
+    world.commit_all(repo, "documents")
+    ok(world.tessr(repo, "setup", "converge", "--new-ledger", "plan", "--json"), "converge")
+    return repo
+
+
+def test_ac130_active_rows_are_forgotten_only_when_confirmed(world):
+    files = {f"docs/plan/PLN-{number}.md": f"# PLN-{number} — Plan {number}\n\nBody.\n" for number in (1, 2, 3)}
+    repo = local_plan(world, "active", files)
+    retire_all(world, repo, ["PLN-1"])
+    shutil.rmtree(repo / "docs/plan")
+    world.git(repo, "rm", "-rq", "--cached", "docs/plan")
+    declare(world, repo, (), "", "withdraw plan, two rows still active")
+    refused(world.tessr(repo, "setup", "converge", "--json"), "E-CONVERGE-REMOVED", "the withdrawal of active rows")
+    head = world.git(repo, "rev-parse", ALLOC)
+    plan = planned(world, repo, None, "plan")
+    assert [(row["id"], row["state"]) for row in plan["forgotten"]] == [
+        ("PLN-1", "retired"), ("PLN-2", "active"), ("PLN-3", "active")], plan["forgotten"]
+    assert plan["mode"] == "local" and plan["floors"][0]["counter"] == 3, plan
+    text = plan_text(world, repo, "plan")
+    assert "  PLN-2\tactive\tPLN-2.md" in text.splitlines(), text
+    refused(world.tessr(repo, "ledger", "purge", "plan", "--json"), "E-PURGE-CONFIRM", "unconfirmed")
+    assert world.git(repo, "rev-parse", ALLOC) == head
+
+    lock = repo / ".git/refs/tessera/floor/PLN.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    write_lf(lock, "")
+    failed = applied(world, repo, plan)
+    lock.unlink()
+    assert failed.code != 0, failed.out
+    assert world.git(repo, "rev-parse", ALLOC) == head, "one transaction: the ledger ref did not move either"
+    assert world.git(repo, "for-each-ref", "refs/tessera/floor/") == ""
+
+    ok(applied(world, repo, plan), "the confirmed purge in local mode")
+    assert world.git(repo, "for-each-ref", "--format=%(refname)", "refs/tessera/alloc/plan") == ""
+    floor = world.git(repo, "rev-parse", FLOOR)
+    read = world.git(repo, "rev-parse", "main")
+    assert tree_file(world, repo, floor, "purged") == f"plan\t{head}\t3\t{read}\n"
+    declare(world, repo, ("plan",), "", "the same key again")
+    ok(world.tessr(repo, "setup", "converge", "--json"), "converge the same key")
+    assert mint(world, repo, "plan", 1) == ["PLN-4"]
+    write_lf(repo / "docs/plan/PLN-2.md", "# PLN-2 — Old\n\nBody.\n")
+    refused(world.tessr(repo, "adopt", "docs/plan/PLN-2.md", "--json"), "E-ADOPT-FLOOR", "a number below the floor")
+
+
+def purged(world, name: str, between=None) -> Path:
+    """A local repository whose Registry `plan` held PLN-1 to PLN-3, deleted from the tree, then purged with its floor
+    at 3; `between`, called once the purge is done, may commit more history before `plan` is declared again."""
+    files = {f"docs/plan/PLN-{number}.md": f"# PLN-{number} — Plan {number}\n\nBody.\n" for number in (1, 2, 3)}
+    repo = local_plan(world, name, files)
+    shutil.rmtree(repo / "docs/plan")
+    world.git(repo, "rm", "-rq", "--cached", "docs/plan")
+    declare(world, repo, (), "", "withdraw plan")
+    ok(applied(world, repo, planned(world, repo, None, "plan")), "the confirmed purge")
+    assert world.git(repo, "show", f"{FLOOR}:counter") == "3"
+    if between is not None:
+        between(repo)
+    declare(world, repo, ("plan",), "", "plan again")
+    return repo
+
+
+def projected_line(world, repo: Path) -> str:
+    """The Ledger line `check --verbose` prints for the absent ledger of `plan`."""
+    judged = world.tessr(repo, "check", "--verbose")
+    return next(line.strip() for line in judged.out.splitlines() if line.strip().startswith("plan "))
+
+
+def test_ac338_a_number_at_or_below_the_floor_is_never_recorded_removed(world):
+    """ADR-5.2, read after the floor (ADR-13): the purged numbers stay refused by the floor, never as removed rows."""
+    repo = purged(world, "floored")
+    assert projected_line(world, repo) == "plan absent, judged as its initialisation: counter 3, adopted none"
+    ok(world.tessr(repo, "setup", "converge", "--json"), "converge plan again")
+    assert world.ledger_file(repo, ALLOC, "entries") is None
+    assert mint(world, repo, "plan", 1) == ["PLN-4"]
+    write_lf(repo / "docs/plan/PLN-2.md", "# PLN-2 — Old\n\nBody.\n")
+    refused(world.tessr(repo, "adopt", "docs/plan/PLN-2.md", "--json"), "E-ADOPT-FLOOR", "a number below the floor")
+
+
+def test_ac338_a_number_above_the_floor_its_history_removed_is_recorded_removed(world):
+    def five(repo: Path) -> None:
+        (repo / "docs/plan").mkdir(parents=True)
+        write_lf(repo / "docs/plan/PLN-5.md", "# PLN-5 — Plan 5\n\nBody.\n")
+        world.commit_all(repo, "PLN-5 after the purge")
+        world.git(repo, "rm", "-q", "docs/plan/PLN-5.md")
+        world.commit_all(repo, "PLN-5 deleted")
+
+    repo = purged(world, "above", five)
+    assert projected_line(world, repo) == (
+        "plan absent, judged as its initialisation: counter 5, adopted none, removed PLN-5")
+    converged = ok(world.tessr(repo, "setup", "converge", "--json"), "converge plan again")
+    assert [action["skipped"] for action in converged["actions"] if action.get("skipped")] == [
+        [{"from": "PLN-4", "to": "PLN-4"}]], f"the creation skips the numbers above the floor alone (ADR-5.2): {converged}"
+    assert [line.split("\t")[:3] for line in world.ledger_file(repo, ALLOC, "entries").splitlines()] == [
+        ["5", "removed", "PLN-5.md"]]
+    assert mint(world, repo, "plan", 1) == ["PLN-6"]
+
+
+def test_ac130_convergence_adopts_no_number_at_or_below_the_floor(world):
+    repo = local_plan(world, "converging", {"docs/plan/PLN-1.md": "# PLN-1 — Plan 1\n\nBody.\n"})
+    retire_all(world, repo, ["PLN-1"])
+    declare(world, repo, (), "", "withdraw plan")
+    ok(world.tessr(repo, "setup", "converge", "--json"), "converge the withdrawal")
+    plan = planned(world, repo, None, "plan")
+    ok(applied(world, repo, plan), "purge plan")
+    declare(world, repo, ("plan",), "", "the same key, its old files still in the tree")
+    error = refused(world.tessr(repo, "setup", "converge", "--json"), "E-ADOPT-FLOOR", "convergence adopting PLN-1")
+    assert error["location"] == "docs/plan/PLN-1.md", error
+    assert world.git(repo, "for-each-ref", "refs/tessera/alloc/plan") == ""
+
+
+# -- AC-130: the purge frees no number, and names the route that does ---------------------------------------------
+
+@pytest.mark.parametrize("argv", [("plan", "--forget-numbers"), ("plan", "--forget", "PLN-7"), ("--floor", "PLN"),
+                                  ("--floor", "PLN", "--forget-numbers")])
+def test_ac130_the_forgetting_options_are_unknown(world, argv):
+    remote, a, _, _ = withdrawn_remote(world)
+    before = world.remote_refs(remote)
+    result = world.tessr(a, "ledger", "purge", *argv, "--plan", "--json")
+    unknown = next(arg for arg in argv if arg.startswith("--"))
+    assert (result.code, codes(result)) == (1, ["E-CLI-USAGE"]), (argv, result.code, result.out, result.err)
+    assert f"{unknown} is no option of tessr ledger purge" in result.error()["message"], (argv, result.err)
+    assert world.remote_refs(remote) == before
+
+
+def test_ac130_the_route_that_keeps_the_numbers_runs_as_printed(world):
+    """The landed purge's `next:` printed as text; its last command, the declaration that keeps the numbers taken, run
+    by a shell as printed, then landed: the new Ledger starts at the floor."""
+    remote, a, _, _ = withdrawn_remote(world)
+    plan = planned(world, a, remote, "plan")
+    landed = applied(world, a, plan, as_json=False)
+    assert landed.code == 0, landed.out + landed.err
+    route = next(line[len("next: "):] for line in landed.out.splitlines() if line.startswith("next: "))
+    keep = route.split("; to keep its numbers taken, declare it again: ", 1)[1]
+    assert keep == "mkdir -p docs/plan && tessr setup declare docs/plan --key plan --prefix PLN", route
+    ran = run_bounded(["sh", "-c", keep.replace("tessr ", f"{shlex.quote(Path(sys.executable).as_posix())} -m tessr ")], cwd=a, env=world.env,
+                      capture_output=True, encoding="utf-8")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    world.git(a, "add", ".tessera")
+    world.git(a, "commit", "-q", "--no-verify", "-m", "plan declared again")
+    world.git(a, "push", "-q", "origin", "main")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge plan again")
+    assert mint(world, a, "plan", 1) == ["PLN-8"]
+
+
+# -- AC-132: a prefix switch never reaches a granted number -----------------------------------------------------
+
+def switch_config(world, repo: Path, prefixes: dict[str, str], message: str) -> None:
+    """Commit and push a configuration declaring each key of `prefixes` under its prefix."""
+    registries = "".join(PLAN.format(key=key).replace('"PLN"', f'"{prefix}"') for key, prefix in prefixes.items())
+    world.write_config(repo, HEAD.split("[registries.adr]")[0] + registries)
+    world.git(repo, "add", ".tessera")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", message)
+    world.git(repo, "push", "-q", "origin", "main")
+
+
+def prefix_refusal(world, repo: Path, remote: Path, argv: tuple[str, ...], *named: str) -> None:
+    before = world.remote_refs(remote)
+    error = refused(world.tessr(repo, *argv, "--json"), "E-CONVERGE-PREFIX", f"{argv}")
+    text = json.dumps(error)
+    assert all(name in text for name in named), f"{argv}: the refusal names {named}: {text}"
+    assert world.remote_refs(remote) == before, f"{argv} wrote a ledger commit"
+
+
+def test_ac132_a_prefix_switch_never_reaches_a_granted_number(world):
+    remote, a, _, _ = withdrawn_remote(world)
+    ok(applied(world, a, planned(world, a, remote, "plan")), "the purge leaving the floor PLN at 7")
+    switch_config(world, a, {"adr": "DEC", "old": "OLD", "empty": "EMP"}, "adr, old and empty")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge adr, old and empty")
+    mint(world, a, "adr", 2)
+    retire_all(world, a, mint(world, a, "old", 1))
+    shutil.rmtree(a / "docs/old")
+    switch_config(world, a, {"adr": "ADR", "empty": "EMP"}, "old withdrawn, adr switched to ADR")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge the withdrawal and the switch to ADR")
+    adr_ref = "refs/tessera/alloc/adr"
+    recorded = (world.ledger_file(remote, adr_ref, "prefixes"), world.ledger_file(remote, adr_ref, "counter"))
+    assert recorded == ("DEC\nADR\n", "2\n"), recorded
+
+    switch_config(world, a, {"adr": "PLN", "empty": "EMP"}, "adr onto the floored PLN")
+    for argv in (("setup", "converge",), ("mint", "adr", "Third")):
+        prefix_refusal(world, a, remote, argv, FLOOR, "7")
+    switch_config(world, a, {"adr": "OLD", "empty": "EMP"}, "adr onto the withdrawn OLD")
+    for argv in (("setup", "converge",), ("mint", "adr", "Third")):
+        prefix_refusal(world, a, remote, argv, "refs/tessera/alloc/old")
+    switch_config(world, a, {"adr": "ADR", "empty": "EMP", "notes": "DEC"}, "notes onto adr's former DEC")
+    for argv in (("setup", "converge",), ("mint", "notes", "First")):
+        prefix_refusal(world, a, remote, argv, adr_ref)
+
+    switch_config(world, a, {"adr": "DEC", "empty": "EMP"}, "adr back to its own DEC")
+    ok(world.tessr(a, "setup", "converge", "--json"), "adr switching back to its former prefix")
+    assert mint(world, a, "adr", 1) == ["DEC-3"]
+
+    empty_ref = "refs/tessera/alloc/empty"
+    old_head = world.remote_refs(remote)[empty_ref]
+    switch_config(world, a, {"adr": "DEC", "empty": "PLN"}, "empty onto the floored PLN")
+    converged = ok(world.tessr(a, "setup", "converge", "--json"), "an ungranted ledger switching onto the floor")
+    assert [action["action"] for action in converged["actions"]] == ["record-prefix"], converged
+    new_head = world.remote_refs(remote)[empty_ref]
+    assert world.git(remote, "rev-parse", f"{new_head}^") == old_head, "exactly one ledger commit"
+    recorded = (world.ledger_file(remote, new_head, "prefixes"), world.ledger_file(remote, new_head, "counter"))
+    assert recorded == ("EMP\nPLN\n", "7\n"), recorded
+    assert mint(world, a, "empty", 1) == ["PLN-8"]
+
+
+# -- AC-133: a ledger that granted no number purges with nothing to keep ----------------------------------------
+
+def raw_commit(world, repo: Path, files: dict[str, str], message: str) -> str:
+    """A root commit of `files`, written with git's plumbing alone: a ledger or floor in any format, older ones
+    included, independent of the code under test."""
+    lines = []
+    for name in sorted(files):
+        blob = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=repo, env=world.env, check=True,
+                           input=files[name].encode("utf-8"), capture_output=True).stdout.decode().strip()
+        lines.append(f"100644 blob {blob}\t{name}\n")
+    tree = run_bounded(["git", "mktree"], cwd=repo, env=world.env, check=True, input="".join(lines).encode(),
+                       capture_output=True).stdout.decode().strip()
+    env = {**world.env, "GIT_AUTHOR_NAME": "Tessera", "GIT_AUTHOR_EMAIL": "tessera@invalid",
+           "GIT_COMMITTER_NAME": "Tessera", "GIT_COMMITTER_EMAIL": "tessera@invalid",
+           "GIT_AUTHOR_DATE": "@0 +0000", "GIT_COMMITTER_DATE": "@0 +0000"}
+    return run_bounded(["git", "commit-tree", tree, "-m", message], cwd=repo, env=env, check=True,
+                       capture_output=True).stdout.decode().strip()
+
+
+def ungranted_remote(world):
+    """AC-133's fixture: a remote declaring `adr` only, whose four undeclared ledgers are `roadmap` (counter 0, no
+    row, no `prefixes`), `idle` (IDL, no row, initialised at the floor IDL at 5), `seen` (SEN, counter 0, no row,
+    while this clone's mark names another commit at counter 4) and `old` (counter 2, two retired rows, no
+    `prefixes`); and the clone `a`."""
+    remote = world.bare()
+    seed = world.repo("seed")
+    world.write_config(seed, HEAD)
+    world.commit_all(seed, "configuration")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
+    blob = world.git(a, "hash-object", "-w", ".tessera/registries.toml")
+    commits = {
+        "refs/tessera/alloc/roadmap": raw_commit(world, a, {"counter": "0\n", "registry": "roadmap\n"},
+                                                 "Initialise ledger roadmap\n"),
+        "refs/tessera/alloc/idle": raw_commit(world, a, {"counter": "5\n", "registry": "idle\n", "prefixes": "IDL\n"},
+                                              "Initialise ledger idle\n"),
+        "refs/tessera/floor/IDL": raw_commit(world, a, {"prefix": "IDL\n", "counter": "5\n",
+                                                        "purged": "former\t" + "1" * 40 + "\t5\t" + "2" * 40 + "\n"}, "Floor IDL at 5\n"),
+        "refs/tessera/alloc/seen": raw_commit(world, a, {"counter": "0\n", "registry": "seen\n", "prefixes": "SEN\n"},
+                                              "Initialise ledger seen\n"),
+        "refs/tessera/alloc/old": raw_commit(world, a, {
+            "counter": "2\n", "registry": "old\n",
+            "entries": f"1\tretired\tOLD-1.md\t{blob}\n2\tretired\tOLD-2.md\t{blob}\n",
+            "granted": "1\t2026-01-01\n2\t2026-01-01\n"}, "Initialise ledger old\n"),
+    }
+    world.git(a, "push", "-q", "origin", *(f"{commit}:{ref}" for ref, commit in commits.items()))
+    ok(world.tessr(a, "status"), "status after the four ledgers landed")
+    seen_before = raw_commit(world, a, {"counter": "4\n", "registry": "seen\n", "prefixes": "SEN\n", "op": "mint 4\n"},
+                             "A history of seen this remote lost\n")
+    path = a / ".git/tessera/high-water.json"
+    recorded = json.loads(path.read_text("utf-8"))
+    recorded["seen"] = {"ledger": seen_before, "counter": 4}
+    write_lf(path, json.dumps(recorded))
+    return remote, a, commits
+
+
+def quiet_plan(world, repo: Path, remote: Path, *argv: str) -> dict:
+    """`tessr ledger purge <argv> --plan --json` with no status before it (a status would judge the `seen` mark a
+    regression), asserting that it wrote nothing."""
+    before = git_state(world, repo, remote)
+    result = world.tessr(repo, "ledger", "purge", *argv, "--plan", "--json")
+    after = git_state(world, repo, remote)
+    assert not diff_state(before, after), f"purge {argv} --plan wrote: {diff_state(before, after)}"
+    return ok(result, f"purge {' '.join(argv)} --plan")
+
+
+def test_ac133_a_ledger_that_granted_no_number_purges_with_nothing_to_keep(world):
+    remote, a, commits = ungranted_remote(world)
+    roadmap, idle_floor = commits["refs/tessera/alloc/roadmap"], commits["refs/tessera/floor/IDL"]
+
+    plan = quiet_plan(world, a, remote, "roadmap")
+    assert plan["ledger"] == {"ref": "refs/tessera/alloc/roadmap", "head": roadmap, "counter": 0}, plan["ledger"]
+    assert (plan["granted"], plan["floors"], plan["forgotten"]) == (False, [], []), plan
+    text = ok(world.tessr(a, "ledger", "purge", "roadmap", "--plan"), "purge roadmap --plan (text)").out
+    lines = text.splitlines()
+    for line in (f"delete refs/tessera/alloc/roadmap at {roadmap} (counter 0)", "no number granted: no floor written",
+                 f"digest {plan['digest']}"):
+        assert line in lines, f"the plan text lacks {line!r}:\n{text}"
+    assert not any(line.startswith(("floor ", "  ")) for line in lines), text
+
+    before = world.remote_refs(remote)
+    landed = ok(applied(world, a, plan), "purge roadmap, no --forget")
+    after = world.remote_refs(remote)
+    assert after == {name: oid for name, oid in before.items() if name != "refs/tessera/alloc/roadmap"}, (before, after)
+    assert (landed["deleted"], landed["floors"], landed["next"]) == (["refs/tessera/alloc/roadmap"], [], None), landed
+
+    idle = quiet_plan(world, a, remote, "idle")
+    assert (idle["granted"], idle["floors"]) == (False, []), idle
+    ok(applied(world, a, idle), "purge idle")
+    shown = world.remote_refs(remote)
+    assert "refs/tessera/alloc/idle" not in shown and shown["refs/tessera/floor/IDL"] == idle_floor, shown
+
+    seen = quiet_plan(world, a, remote, "seen")
+    assert seen["granted"] is True, seen
+    assert seen["floors"] == [{"prefix": "SEN", "ref": "refs/tessera/floor/SEN", "counter": 4, "parent": None,
+                               "was": None}], seen["floors"]
+
+    held = world.remote_refs(remote)
+    for mode in (("--plan",), ("--confirm", "old", "--digest", "0" * 16)):
+        error = refused(world.tessr(a, "ledger", "purge", "old", *mode, "--json"), "E-PURGE-PREFIX", f"purge old {mode}")
+        assert error["location"] == "refs/tessera/alloc/old" and "[registries.old]" in error["next"], error
+    assert world.remote_refs(remote) == held
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
+def test_ac130_an_interrupt_just_before_the_typed_keys_read_exits_130_sending_nothing(world):
+    """The typed key is read through `doorlog.Answers` (`support.terminal.LATE_INTERRUPT`)."""
+    remote, a, _, _ = withdrawn_remote(world)
+    ok(world.tessr(a, "status"), "start the engine")
+    before = world.remote_refs(remote)
+    done = interrupted_at_prompt(world, a, "ledger", "purge", "plan")
+    assert (done.code, done.err) == (130, b""), done.shown()
+    assert b"type the registry's key (plan)" in done.out and world.remote_refs(remote) == before, done.shown()
+
+
+# -- AC-130: a ref under refs/tessera/floor/ whose name is no prefix is no floor -----------------------------------
+
+def stray_commit(world, repo: Path, kind: str, name: str) -> str:
+    """What a stray floor ref holds: a commit that is no floor commit; a floor commit naming its own suffix as its
+    prefix at counter 99; or one whose `purged` line names no commit, which a floor of a prefix is refused
+    `E-ALLOC-REGRESSION` for."""
+    if kind == "no-floor":
+        return raw_commit(world, repo, {"README": "not a floor\n"}, "no floor commit")
+    if kind == "malformed":
+        return raw_commit(world, repo, {"prefix": f"{name}\n", "counter": "99\n", "purged": "plan\t" + "1" * 40 + "\t99\n"},
+                          f"Floor {name} at 99, its purged line naming no commit")
+    return raw_commit(world, repo, {"prefix": f"{name}\n", "counter": "99\n",
+                                    "purged": "plan\t" + "1" * 40 + "\t99\t" + "2" * 40 + "\n"}, f"Floor {name} at 99")
+
+
+STRAYS = [pytest.param("plan", "no-floor", id="plan-no-floor"), pytest.param("plan", "floor", id="plan-floor-99"),
+          pytest.param("ABCDEFGHI", "floor", id="nine-characters-floor-99"),
+          pytest.param("plan", "malformed", id="plan-malformed-floor")]
+
+
+def answers(world, repo: Path, argvs: list[tuple[str, ...]]) -> list[tuple[int, str, str]]:
+    return [(result.code, result.out, result.err) for result in (world.tessr(repo, *argv) for argv in argvs)]
+
+
+@pytest.mark.parametrize("name, kind", STRAYS)
+def test_ac130_a_floor_ref_whose_name_is_no_prefix_changes_no_purge(world, name, kind):
+    """ADR-13.2: with `refs/tessera/floor/<name>` added on the remote, `ledger purge plan --plan` prints the bytes it
+    prints without it, digest included, exit 0, never `E-ALLOC-REGRESSION`; the confirmed purge writes the floor of
+    PLN at 7 and leaves the stray ref as it was; `setup clear --plan` lists it with the floors, since it deletes every
+    ref under that name."""
+    remote, a, _, _ = withdrawn_remote(world)
+    stray = f"refs/tessera/floor/{name}"
+    without = (plan_text(world, a, "plan"), planned(world, a, remote, "plan")["digest"])
+    world.git(a, "push", "-q", "origin", f"{stray_commit(world, a, kind, name)}:{stray}")
+    held = world.remote_refs(remote)[stray]
+    assert (plan_text(world, a, "plan"), planned(world, a, remote, "plan")["digest"]) == without, \
+        f"the plan read {stray}"
+    plan = planned(world, a, remote, "plan")
+    ok(applied(world, a, plan), "the confirmed purge beside the stray ref")
+    refs = world.remote_refs(remote)
+    assert world.git(a, "show", f"{refs[FLOOR]}:counter") == "7" and refs[stray] == held, refs
+    cleared = world.tessr(a, "setup", "clear", "--plan")
+    assert cleared.code == 0 and stray in cleared.out, f"setup clear's plan does not list {stray}:\n{cleared.out}"
+
+
+@pytest.mark.parametrize("name, kind", STRAYS)
+def test_ac130_every_reader_ignores_a_floor_ref_whose_name_is_no_prefix(world, name, kind):
+    """ADR-13.2: in a local repository whose `plan` was purged at 3 and declared again, a stray
+    `refs/tessera/floor/<name>` changes no byte and no exit of convergence's plan, check, status, a mint's plan, an
+    adoption's plan, sync's plan and a horizon's plan; the convergence then creates plan's Ledger at counter 3, never 99, and the first mint is
+    PLN-4."""
+    repo = purged(world, f"readers-{name}-{kind}")
+    (repo / "docs/plan").mkdir(exist_ok=True)
+    write_lf(repo / "docs/plan/PLN-5.md", "# PLN-5 — Plan 5\n\nBody.\n")
+    argvs = [("setup", "converge", "--plan"), ("check", "--verbose"), ("status",), ("mint", "plan", "Next", "--plan"),
+             ("adopt", "docs/plan/PLN-5.md", "--plan"), ("sync", "--plan"), ("setup", "horizon", "HEAD", "--plan")]
+    without = answers(world, repo, argvs)
+    world.git(repo, "update-ref", f"refs/tessera/floor/{name}", stray_commit(world, repo, kind, name))
+    assert answers(world, repo, argvs) == without, f"a reader read refs/tessera/floor/{name}"
+    ok(world.tessr(repo, "setup", "converge", "--json"), "converge plan again")
+    assert world.ledger_file(repo, "refs/tessera/alloc/plan", "counter") == "3\n"
+    assert ok(world.tessr(repo, "mint", "plan", "Next", "--json"), "mint")["id"] == "PLN-4"
+
+
+# -- ADR-13.2: a purge refuses a declared Global registry --------------------------------------------------------------
+
+def test_a_purge_of_a_declared_global_registry_is_refused_and_of_one_no_longer_declared_is_planned(world):
+    """With the Global registry declared on the Default branch, `tessr ledger purge <its key> --plan` and the purge
+    confirmed print `E-PURGE-DECLARED`'s two lines byte for byte, exit 1, as for any declared Registry (a purge with
+    no confirmation is told to read the plan, which refuses), and no ref moves: applied, the purge would delete the
+    record of every name the Ledger retired or released while their rows still stand. With its table removed and
+    landed, the plan is printed as for any Registry no longer declared."""
+    repo = names_fixture(world)
+    refs = world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/")
+    for argv in (("--plan",), ("--confirm", "global", "--digest", "0" * 16)):
+        refused_text = world.tessr(repo, "ledger", "purge", "global", *argv)
+        assert (refused_text.code, refused_text.out, refused_text.err) == (1, "", (
+            "tessr: error[E-PURGE-DECLARED]: global: a purge deletes only an undeclared registry's history; expected "
+            "the global registry global no longer declared on the default branch, found the global registry global "
+            "declared.\n  next: remove [global] from the configuration on the default branch first\n")), \
+            (argv, refused_text.err)
+        assert world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/") == refs, argv
+    config = repo / ".tessera/registries.toml"
+    text = config.read_text("utf-8")
+    assert GLOBAL_REGISTRIES in text, "the premise: the fixture's configuration ends with its [global] tables"
+    write_lf(config, text.replace(GLOBAL_REGISTRIES, "").replace('names = ["Decisions"]\n', ""))
+    world.commit_all(repo, "the Global registry is no longer declared")
+    plan = world.tessr(repo, "ledger", "purge", "global", "--plan", "--json")
+    assert plan.code == 0 and plan.json()["registry"] == "global" and plan.json()["forgotten"], plan.out + plan.err
+    assert world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/") == refs

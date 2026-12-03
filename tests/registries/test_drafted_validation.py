@@ -1,0 +1,369 @@
+"""AC-468 and AC-469 (ADR-34.2.9, RUL-186): the line `drafting` never lands, and nothing a drafting tree runs writes a
+Ledger or a ref of the remote until its owner validates the draft with `tessr draft stop`.
+
+Every clause runs the CLI on AC-455's repository (`support.drafted.drafted_fixture`): clone A, a branch `cache` forked
+from `main`, the Default branch, holding the line `drafting` that `tessr draft start` wrote. What a drafting tree leaves
+untouched is read from every ref of the remote and of the clone, its working tree and its index."""
+
+from __future__ import annotations
+
+import random
+import re
+
+import pytest
+
+from support.drafted import EVERY_COMMAND, LEXICON_REF, cache, drafted_fixture, findings, moves_lines, second, untouched
+from support.restore import land, refs_of
+from support.view import ok
+from support.world import write_lf
+
+SHARED_MESSAGE = ("this tree drafts, and this command writes what others share, which nothing does before the draft "
+                  "is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1.")
+OWNER_NEXT = "once its owner has reviewed the draft: tessr draft stop"
+"""The opening of the validation's plan's last line, the one `next:` that names the validation (AC-481)."""
+REPORT_NEXT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+REVIEW_NEXT = "stop here, and tell the human the draft is ready for review"
+PLAN_LINE = ("drafting: nothing above is written until the draft is validated, which also deletes the line drafting at "
+             ".tessera/moves:1")
+STOPPED = "drafting: stopped; this tree drafts its endings alone from now on"
+NO_LINE = "drafting: .tessera/moves holds no line drafting"
+
+
+# -- AC-468 ------------------------------------------------------------------------------------------------------------
+
+def test_ac468_draft_stop_deletes_the_line_alone_and_a_second_stop_writes_nothing(world):
+    remote, a = cache(world, start=False)
+    write_lf(a / ".tessera/moves", "retire\tDEC-4\t0\n")
+    before = (a / ".tessera/moves").read_bytes()
+    ok(world.tessr(a, "draft", "start"), "draft start")
+    stopped = ok(world.tessr(a, "draft", "stop"), "draft stop")
+    lines = stopped.out.splitlines()
+    assert lines[-4:-1] == [
+        "endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after "
+        "the landing", STOPPED, "wrote .tessera/moves (not committed)"], stopped.out
+    assert lines[-1].startswith("next: git add .tessera/moves") and lines[-1].endswith(
+        '&& git commit -m "Validate the draft"; land that commit on main (merge or pull request), then record its '
+        "drafted act there: tessr sync"), stopped.out
+    assert (a / ".tessera/moves").read_bytes() == before, "every other line stays, byte for byte and in its order"
+    again = ok(world.tessr(a, "draft", "stop"), "draft stop again")
+    assert again.out.splitlines() == [NO_LINE] and (a / ".tessera/moves").read_bytes() == before
+    (a / ".tessera/moves").unlink()
+    ok(world.tessr(a, "draft", "start"), "draft start, the file created")
+    stopped = ok(world.tessr(a, "draft", "stop"), "draft stop")
+    assert "deleted .tessera/moves (not committed)" in stopped.out.splitlines(), stopped.out
+    assert not (a / ".tessera/moves").exists(), "a start then a stop leave no file the start created"
+
+
+def test_ac468_draft_start_is_refused_on_the_default_branch(world):
+    remote, a = drafted_fixture(world)
+    refused = world.tessr(a, "draft", "start")
+    assert refused.code == 1 and refused.err.splitlines() == [
+        "tessr: error[E-MOVES-DRAFTING]: tessr draft start: main is the default branch, whose tree never holds the line "
+        "drafting; expected a branch other than main, found main.",
+        "  next: to draft on a branch of your own: git switch -c <branch> && tessr draft start"], refused.err
+    assert not (a / ".tessera/moves").exists()
+    world.git(a, "checkout", "-q", "--detach")
+    ok(world.tessr(a, "draft", "start"), "draft start with HEAD detached")
+    assert moves_lines(a) == ["drafting"]
+
+
+def test_ac468_the_line_drafting_is_refused_in_every_tree_that_lands(world):
+    remote, a = cache(world)
+    assert findings(world, a) == [] and findings(world, a, "--tree", "staged") == []
+    staged = world.tessr(a, "check", "--tree", "staged")
+    assert [line for line in staged.out.splitlines() if "draft" in line] == ["tessr: notice[draft]: branch cache drafts every act",
+                                            f"  next: {REPORT_NEXT}"], staged.out
+    refused = [("E-MOVES-DRAFTING", ".tessera/moves:1:1")]
+    assert findings(world, a, "--tree", "HEAD") == refused
+    answer = world.tessr(a, "check", "--tree", "HEAD", "--json").json()["errors"][0]
+    assert answer["next"] == REVIEW_NEXT, answer
+    world.git(a, "checkout", "-q", "--detach")
+    assert findings(world, a, "--tree", "staged") == refused, "a detached HEAD lands"
+    world.git(a, "checkout", "-q", "main")
+    world.git(a, "merge", "-q", "--ff-only", "cache")
+    assert findings(world, a, "--tree", "staged") == refused
+    worktree = world.tessr(a, "check", "--json").json()
+    assert (worktree["exit"], [item["code"] for item in worktree.get("unfinished", [])]) == (1, ["E-MOVES-DRAFTING"])
+
+
+def test_ac468_a_fast_forward_that_carries_the_line_drafts_main_until_its_validation_lands(world):
+    remote, a = cache(world)
+    world.git(a, "checkout", "-q", "main")
+    world.git(a, "merge", "-q", "--ff-only", "cache")
+    world.git(a, "push", "-q", "origin", "main")
+    assert world.tessr(a, "check", "--tree", "default").code == 1
+    before = refs_of(world, remote)
+    minted = ok(world.tessr(a, "mint", "decisions", "Six", "--json"), "mint on main").json()
+    assert minted["provisional"] is True, minted
+    ok(world.tessr(a, "retire", "DEC-4", "--force"), "retire on main, drafted")
+    assert world.tessr(a, "retire", "DEC-5", "--force", "--now").code == 1
+    assert refs_of(world, remote) == before, "main drafts and writes nothing shared"
+    (a / minted["path"]).unlink()
+    world.commit_all(a, "Retire DEC-4")
+    world.git(a, "push", "-q", "origin", "main")
+    ok(world.tessr(a, "draft", "stop"), "the validation on main")
+    assert "drafting" not in moves_lines(a)
+    land(world, a, "Validate the draft")
+    ok(world.tessr(a, "sync"), "sync records the retirement main drafts")
+    assert ok(world.tessr(a, "check", "--tree", "default"), "check default").code == 0
+    assert ok(world.tessr(a, "resolve", "DEC-4", "--tree", "default", "--json"), "resolve").json()["state"] == "retired"
+
+
+def test_ac468_fifty_acts_then_the_validation_and_the_merge_leave_main_free_of_the_line(world):
+    remote, a = cache(world)
+    draw = random.Random(468)
+    for n in range(50):
+        act = draw.choice(("mint", "name", "retire", "restore"))
+        if act == "mint":
+            ok(world.tessr(a, "mint", "decisions", f"Draft {n}"), f"mint {n}")
+        elif act == "name":
+            ok(world.tessr(a, "mint", "lexicon", f"Term{n}"), f"name {n}")
+        elif act == "retire":
+            world.tessr(a, "retire", f"DEC-{draw.randint(1, 5)}", "--force")
+        else:
+            world.tessr(a, "ledger", "restore", f"DEC-{draw.randint(1, 5)}")
+    ok(world.tessr(a, "draft", "stop"), "the validation")
+    world.commit_all(a, "Validate the draft")
+    world.git(a, "checkout", "-q", "main")
+    world.git(a, "merge", "-q", "--no-edit", "cache")
+    world.git(a, "push", "-q", "origin", "main")
+    ok(world.tessr(a, "sync"), "sync on main")
+    land(world, a, "Record what tessr sync wrote")
+    assert "drafting" not in world.git(a, "show", "origin/main:.tessera/moves", check=False)
+    assert ok(world.tessr(a, "check", "--tree", "default"), "check default").code == 0
+    world.git(a, "checkout", "-q", "-b", "expiry")
+    assert ok(world.tessr(a, "mint", "decisions", "Expiry", "--json"), "mint on expiry").json()["provisional"] is False
+
+
+# -- AC-469 ------------------------------------------------------------------------------------------------------------
+
+def drafting_cache(world, local: bool = False):
+    """AC-469's tree: `cache` holding the line, a drafted mint, adoption, name, retirement and rename, the rename's
+    successor bound by no Ledger row."""
+    remote, a = cache(world)
+    ok(world.tessr(a, "mint", "decisions", "Six"), "mint, drafted")
+    write_lf(a / "docs/decisions/notes.md", "# Notes\n\nHand written.\n")
+    ok(world.tessr(a, "adopt", "docs/decisions/notes.md"), "adopt, drafted")
+    ok(world.tessr(a, "mint", "lexicon", "Portal"), "mint lexicon, drafted")
+    ok(world.tessr(a, "retire", "DEC-3", "--force"), "retire, drafted")
+    ok(world.tessr(a, "retire", "--name", "Wall", "--by", "Barrier"), "rename, drafted")
+    lexicon = a / "docs/lexicon.md"
+    write_lf(lexicon, lexicon.read_text("utf-8").replace("| Fence | Wall |", "| Fence | Wall, Barrier |"))
+    world.commit_all(a, "Drafts")
+    return remote, a
+
+
+REFUSED = [
+    (("retire", "DEC-4", "--force", "--now"), "--now", "tessr retire DEC-4 --force"),
+    (("retire", "--name", "Gate", "--now"), "--now", 'tessr retire --name "Gate"'),
+    (("relink", "DEC-5", "docs/decisions/later.md", "--now"), "--now", "tessr relink DEC-5 docs/decisions/later.md"),
+    (("sync", "--digest", "0123456789abcdef"), "--digest", REVIEW_NEXT),
+]
+"""Each command a drafting tree refuses, where, and its `next:`: the same act drafted, or the words that stop its
+reader (AC-481)."""
+
+
+def test_ac469_each_command_that_writes_what_others_share_is_refused_and_writes_nothing(world):
+    remote, a = drafting_cache(world)
+    write_lf(a / "docs/decisions/later.md", "# Later\n\nBody.\n")
+    before = untouched(world, remote, a)
+    for argv, at, then in REFUSED:
+        refused = world.tessr(a, *argv)
+        assert refused.code == 1 and refused.err.splitlines()[:2] == [
+            f"tessr: error[E-DRAFT-SHARED]: {at}: {SHARED_MESSAGE}", f"  next: {then}"], (argv, refused.err)
+        assert untouched(world, remote, a) == before, argv
+    for argv in (("ledger", "reset", "decisions"), ("ledger", "purge", "decisions"), ("setup", "clear")):
+        plan = world.tessr(a, *argv, "--plan", "--json").json()
+        refused = world.tessr(a, *argv, "--confirm", "x", "--digest", str(plan.get("digest", "0")))
+        assert refused.code == 1 and f"error[E-DRAFT-SHARED]: tessr {' '.join(argv[:2])}: " in refused.err, \
+            (argv, refused.err)
+        assert untouched(world, remote, a) == before, argv
+
+
+def test_ac469_restore_now_and_a_convergence_that_would_create_a_ledger_are_refused(world):
+    remote, a = drafting_cache(world)
+    plan = ok(world.tessr(a, "ledger", "restore", "DEC-2", "--plan", "--json"), "restore --plan").json()
+    before = untouched(world, remote, a)
+    refused = world.tessr(a, "ledger", "restore", "DEC-2", "--now", "--confirm", "decisions", "--digest", plan["digest"])
+    assert refused.code == 1 and "error[E-DRAFT-SHARED]: --now: " in refused.err, refused.err
+    config = a / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8") + '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\n'
+             'counter_start = 1\n\n[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n')
+    land(world, a, "Declare notes")
+    before = untouched(world, remote, a)
+    planned = world.tessr(a, "setup", "converge", "--plan")
+    assert planned.code == 0 and "would create ledger" in planned.out, planned.out
+    refused = world.tessr(a, "setup", "converge")
+    assert refused.code == 1 and "error[E-DRAFT-SHARED]: tessr setup converge: " in refused.err, refused.err
+    assert untouched(world, remote, a) == before
+
+
+def test_ac469_sync_and_the_plans_print_the_validation_s_plan_and_write_nothing(world):
+    remote, a = drafting_cache(world)
+    before = untouched(world, remote, a)
+    printed = []
+    for argv in (("sync",), ("sync", "--plan"), ("draft", "stop", "--plan")):
+        result = ok(world.tessr(a, *argv), " ".join(argv))
+        lines = result.out.splitlines()
+        digest = next(line for line in lines if line.startswith("digest ")).split()[1]
+        assert lines[-3:] == [PLAN_LINE, f"digest {digest}", f"next: {OWNER_NEXT} --digest {digest}"], result.out
+        assert untouched(world, remote, a) == before, argv
+        printed.append(lines)
+    assert printed[0] == printed[1] == printed[2]
+
+
+def test_ac469_the_drafted_rename_binds_nothing_and_another_clones_binding_is_a_conflict(world):
+    remote, a = drafting_cache(world)
+    assert world.git(a, "show", f"{LEXICON_REF}:names", check=False).find("Barrier") == -1, "the rename bound nothing"
+    assert findings(world, a) == [] and findings(world, a, "--tree", "staged") == [], \
+        "the row declaring Barrier, which no Ledger row binds, reads as its Entry's name where the rename's line stands"
+    b = second(world, remote)
+    ok(world.tessr(b, "mint", "lexicon", "Barrier"), "Barrier bound in B")
+    ok(world.tessr(a, "system", "fetch"), "fetch in A")
+    (line,) = [n for n, text in enumerate(moves_lines(a), 1) if text.startswith("retire-name\tWall")]
+    assert ("E-DRAFT-CONFLICT", f".tessera/moves:{line}:1") in findings(world, a), findings(world, a)
+
+
+def test_ac469_the_hook_with_adopt_on_commit_writes_no_ref_and_names_the_owner(world):
+    remote, a = drafted_fixture(world)
+    config = a / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8") + "\n[policy]\nadopt_on_commit = true\n")
+    land(world, a, "adopt on commit")
+    world.git(a, "checkout", "-q", "-b", "cache")
+    ok(world.tessr(a, "draft", "start"), "draft start")
+    ok(world.tessr(a, "mint", "decisions", "Six"), "mint, drafted")
+    world.git(a, "add", "-A")
+    before = untouched(world, remote, a)[:2]
+    hooked = world.tessr(a, "system", "pre-commit")
+    assert hooked.code == 0 and f"  next: {REPORT_NEXT}" in (hooked.out + hooked.err).splitlines(), \
+        hooked.out + hooked.err
+    assert untouched(world, remote, a)[:2] == before
+
+
+def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):
+    """The backstop: the allocator's push and its write of a Ledger ref, and the remote writes of reset, purge and
+    clear, refuse `E-DRAFT-SHARED` in a drafting tree, whatever calls them, and move no ref."""
+    from tessr.engine.service import Service
+    from tessr.recovery import clear as clearing
+    from tessr.foundation.errors import TesseraError
+
+    remote, a = drafting_cache(world)
+    before = untouched(world, remote, a)[:2]
+    service = Service(a)
+    state = service.desired()
+    allocator = service.allocator(state)
+    head = world.git(a, "rev-parse", "HEAD")
+    writers = [lambda: allocator.push(head, "decisions", None), lambda: allocator._write_ref("decisions", head, None),
+               lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x"),
+               lambda: service.purger(state).push(None, ()),
+               lambda: clearing.Clear(service.git, service.index, service.worktree, service.runtime.dir, state, None,
+                                      service.runtime.high_water())._remote_part(None)]
+    for writer in writers:
+        with pytest.raises(TesseraError) as refused:
+            writer()
+        assert refused.value.diagnostics[0].code == "E-DRAFT-SHARED", refused.value.diagnostics[0]
+    assert untouched(world, remote, a)[:2] == before
+
+
+def test_ac469_the_validation_grants_binds_the_successor_first_then_deletes_the_line(world):
+    remote, a = drafting_cache(world)
+    head = world.git(a, "rev-parse", LEXICON_REF)
+    stopped = ok(world.tessr(a, "draft", "stop", "--json"), "the validation").json()
+    granted = [mapping.get("adopt") for mapping in stopped["sync"]["mappings"]]
+    assert "docs/decisions/notes.md" in granted, stopped["sync"]["mappings"]
+    written = world.git(a, "log", "--reverse", "--format=%s", f"{head}..{LEXICON_REF}").splitlines()
+    assert written and written[0].startswith('Bind "Barrier" to LEX-2'), written
+    assert "drafting" not in moves_lines(a) and stopped["written"] == [".tessera/moves"], stopped
+    assert re.search(r'git commit -m "Validate the draft"', stopped["sync"]["next"]), stopped["sync"]["next"]
+    drafted = ok(world.tessr(a, "mint", "decisions", "Eight", "--json"), "mint before the commit").json()
+    assert drafted["provisional"] is True, "the tree drafts until the validation's commit (AC-478)"
+    (a / drafted["path"]).unlink()
+    world.commit_all(a, "Validate the draft")
+    minted = ok(world.tessr(a, "mint", "decisions", "Nine", "--json"), "mint after the commit").json()
+    assert minted["provisional"] is False
+
+
+def test_ac469_a_validation_refused_on_the_way_keeps_the_line_and_resumes(world):
+    remote, a = drafting_cache(world)
+    gone = remote.rename(remote.with_name("gone.git"))
+    refused = world.tessr(a, "draft", "stop")
+    assert refused.code != 0 and moves_lines(a)[0] == "drafting", refused.err
+    gone.rename(remote)
+    ok(world.tessr(a, "draft", "stop"), "the validation, resumed")
+    assert "drafting" not in moves_lines(a)
+
+
+def test_ac469_a_digest_of_a_plan_that_moved_is_refused_at_draft_stop(world):
+    remote, a = drafting_cache(world)
+    planned = ok(world.tessr(a, "draft", "stop", "--plan", "--json"), "plan").json()["sync"]["digest"]
+    b = second(world, remote)
+    ok(world.tessr(b, "mint", "decisions", "Elsewhere"), "a grant in B moves the Ledger")
+    refused = world.tessr(a, "draft", "stop", "--digest", planned)
+    assert refused.code == 1 and refused.err.splitlines()[0].startswith(
+        "tessr: error[E-SYNC-MOVED]: tessr draft stop: "), refused.err
+    assert refused.err.splitlines()[1] == "  next: read the plan again, then apply it by its digest: tessr draft stop --plan"
+    assert moves_lines(a)[0] == "drafting"
+
+
+def help_pages() -> list[str]:
+    """Every command `tessr help --all` lists, as the parser declares it (tests/doors/test_cli_help_examples.py)."""
+    from tessr.doors.cli import _parser
+
+    found, pending = [], [_parser()]
+    while pending:
+        parser = pending.pop(0)
+        pending[:0] = list(parser.commands.values())
+        declared = parser.declared
+        if declared is not None and not (declared.subcommands and not declared.acts):
+            found.append(parser.location())
+    return found
+
+
+def test_ac469_the_table_holds_every_command_help_lists():
+    assert sorted(help_pages()) == sorted(EVERY_COMMAND), sorted(set(help_pages()) ^ set(EVERY_COMMAND))
+
+
+def test_ac469_no_command_run_on_a_drafting_branch_moves_a_ref_of_the_remote_or_a_ledger_of_the_clone(world):
+    remote, a = drafting_cache(world)
+    write_lf(a / "docs/decisions/later.md", "# Later\n\nBody.\n")
+
+    def shared() -> tuple[str, str]:
+        kept = [line for line in refs_of(world, a).splitlines()
+                if line.split()[0].startswith("refs/tessera/") and not line.split()[0].startswith("refs/tessera/fetched/")]
+        return refs_of(world, remote), "\n".join(kept)
+
+    before = shared()
+    moved = []
+    for command, argv in EVERY_COMMAND.items():
+        world.tessr(a, *argv, stdin=b"" if argv[:2] in (("system", "lsp"), ("system", "mcp")) else None)
+        if shared() != before:
+            moved.append(command)
+            before = shared()
+    assert moved == [], f"commands that moved a shared ref in a drafting tree: {moved}"
+
+
+def test_ac469_in_local_mode_the_same_commands_are_refused_alike_and_move_no_ref(world):
+    from support.restore import NAMES_REGISTRIES
+    from support.world import local_repo_with
+
+    files = {f"docs/decisions/DEC-{n}.md": f"# DEC-{n} — Decision {n}\n\nBody.\n" for n in range(1, 6)}
+    repo = local_repo_with(world, {"docs/lexicon.md": "# Names\n\n| Name | Aliases |\n|---|---|\n", **files},
+                           registries=NAMES_REGISTRIES, name="local", adopt=("docs/decisions",))
+    world.git(repo, "checkout", "-q", "-b", "cache")
+    ok(world.tessr(repo, "draft", "start"), "draft start")
+    write_lf(repo / "docs/decisions/later.md", "# Later\n\nBody.\n")
+    before = refs_of(world, repo)
+    for argv, at, _ in REFUSED:
+        refused = world.tessr(repo, *argv)
+        assert refused.code == 1 and f"error[E-DRAFT-SHARED]: {at}: " in refused.err, (argv, refused.err)
+    for argv in (("ledger", "reset", "decisions"), ("ledger", "purge", "decisions"), ("setup", "clear")):
+        refused = world.tessr(repo, *argv, "--confirm", "x", "--digest", "0123456789abcdef")
+        assert refused.code == 1 and "error[E-DRAFT-SHARED]: " in refused.err, (argv, refused.err)
+    from tessr.engine.service import Service
+    from tessr.foundation.errors import TesseraError
+
+    service = Service(repo)
+    with pytest.raises(TesseraError) as written:
+        service.allocator(service.desired())._write_ref("decisions", world.git(repo, "rev-parse", "HEAD"), None)
+    assert written.value.diagnostics[0].code == "E-DRAFT-SHARED", "Local mode's update-ref of a Ledger refuses too"
+    assert refs_of(world, repo) == before

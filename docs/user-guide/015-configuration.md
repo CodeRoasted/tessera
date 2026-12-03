@@ -1,0 +1,119 @@
+# UG-15 — Configuration
+
+You declare your registries in one file, `.tessera/registries.toml`, written by hand or drafted by `tessr init`, and
+committed in your repository. Tessera reads it from your Default branch and refuses every defect, naming the file,
+the key, what it expected and what it found.
+
+In depth: UGD-15 (every key and rule); detection is UGD-2's.
+
+## 1. Changing it
+
+1. Edit the file on a branch.
+2. Run `tessr setup validate --worktree` until it prints `valid (worktree)`:
+
+   <!-- replay
+   git init -q --bare -b main acme.git
+   mkdir acme && cd acme && git init -q -b main
+   mkdir -p docs/decisions
+   printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
+   git add . && git commit -q -m "Decisions"
+   git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+   tessr init --defaults > /dev/null
+   git add . && git commit -q -m "Declare Tessera registries" && git push -q origin main
+   tessr init > /dev/null
+   printf '\n[registries.rulings]\nprefix = "DEC"\ntitle = "Rulings"\ncounter_start = 1\n\n[registries.rulings.storage]\nkind = "directory"\npath = "docs/rulings"\n' >> .tessera/registries.toml
+   -->
+   <!-- replay: in acme -->
+
+   ```
+   $ tessr setup validate --worktree  # exits 1
+   tessr: error[E-CONFIG-SEMANTIC]: .tessera/registries.toml#registries.rulings.prefix: prefix already used by another registry; expected a prefix unique across registries, found "DEC", also the prefix of registries.decisions.
+     next: choose a different prefix for one of the two registries
+   ```
+
+3. Commit it and land it on your Default branch, through a pull request when the branch is protected. Then run `git
+   fetch`.
+4. Run `tessr setup converge`. It creates what each new Registry needs, its folder and its Ledger, and never deletes
+   anything.
+
+An edit takes effect once it lands. Until then nothing is created from it.
+
+`tessr setup declare <folder> --prefix <PREFIX>` writes a Registry's tables for you, and `tessr setup detect` proposes
+the naming, the exclusions and the shape that fit the files already there. Each takes `--plan`.
+
+## 2. A minimal file
+
+<!-- replay: not run: a file the reader writes -->
+
+```toml
+schema = 14
+
+[project]
+name = "notes"
+
+[allocator]
+remote = "origin"
+
+[registries.decisions]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+file_name = "{PREFIX}-{n:03}-{title}.md"
+```
+
+## 3. The keys you set most
+
+| Key | What it holds |
+|---|---|
+| `schema` | the configuration's schema, `14` |
+| `project.name` | the project's name, lowercase |
+| `project.scope` | the name another repository cites yours under (UG-8) |
+| `project.default_branch` | in Local mode only, the branch whose configuration judges, since no remote names one (UG-17) |
+| `allocator.remote` | the remote that holds the ledgers, or `""` to work with no remote (UG-17) |
+| `registries.<key>` | one table per Registry. The key names its Ledger and is permanent |
+| `registries.<key>.prefix` | the prefix of its ids, uppercase, unique |
+| `registries.<key>.title` | a display title; changing it needs no Ledger act |
+| `registries.<key>.counter_start` | where its numbers start |
+| `registries.<key>.lifetime` | `"durable"`, the default, or `"temporary"` (UG-13) |
+| `registries.<key>.storage.kind` | `"directory"`, one file per document, or `"file"`, one row per Entry (UG-12) |
+| `registries.<key>.storage.path` | the folder or the file; `.` for the repository root |
+| `registries.<key>.storage.file_name` | how files are named, default `"{PREFIX}-{n}.md"` (UG-16) |
+| `registries.<key>.storage.exclude` | files of the folder that are no documents |
+| `registries.<key>.shape` | what each document must hold (UG-14) |
+| `registries.<key>.document` | your own section labels as addresses (UG-16) |
+| `registries.<key>.check_links` | `false` leaves the relative links of this Registry's files unjudged |
+| `citations.exclude`, `citations.history`, `citations.debt` | files not read, files read and never judged, files judged and never blocking (UG-2) |
+| `links.untracked` | patterns of link targets that only your build writes |
+| `global` | the glossary of declared names (UG-12) |
+| `scopes.<scope>.url` | another repository this one may cite (UG-8) |
+| `policy.adopt_on_commit` | `true` makes the commit hook adopt staged files that have no number |
+| `policy.draft` | `"all"` makes every branch draft every act (UG-3) |
+| `mcp` | the agent hosts admitted to the MCP door, and the bounds of its answers (UG-6) |
+| `horizon.start` | the commit behind which Tessera reads nothing (UG-18) |
+
+`policy` and `mcp` are read from your Default branch only: a branch cannot admit an agent host or turn on adoption
+for itself.
+
+An unknown key is refused everywhere. The full rule of each key is the JSON Schema that ships inside the `tessr`
+package, `tessera-config-14.json`, and each refusal names the key, what was expected and what was found.
+
+## 4. Which files a Registry holds
+
+A directory Registry's candidates are the `.md` files under its path, at any depth. A file named `README.md`,
+`index.md`, `template.md` or `_template.md` is never one. A candidate with no number is refused at the commit until
+you adopt it or exclude it.
+
+When the Registry shares its folder with files that are not its own, set `candidates = "named"` in its storage table:
+only the files the template names are then candidates. The repository root takes that setting alone.
+
+## 5. When the schema changes
+
+A new version of `tessr` that reads another schema refuses your configuration `E-CONFIG-SCHEMA` until you move it to
+that schema, in one commit of its own.
+
+More: `tessr help setup validate`, `tessr help setup declare`, `tessr help setup detect`, `tessr help setup
+converge`, `tessr explain UC-3.13`.

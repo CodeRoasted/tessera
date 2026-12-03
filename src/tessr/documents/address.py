@@ -1,0 +1,57 @@
+"""The address grammar (UG-8.2):
+
+    address  := id ( "." segment )*
+    id       := PREFIX "-" n                 n: decimal, no leading zero
+    segment  := anchor | slug | position | label-part
+
+A segment is checked here only for its characters (ASCII letters, digits and `-`, or the letters, marks
+and numbers a `unicode` slug keeps); which segments resolve is the document form's (`forms.py`)."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from ..foundation.slug import category_class
+
+_ID = re.compile(r"([A-Z][A-Z0-9]{0,7})-([1-9][0-9]*)\Z")
+_PROVISIONAL = re.compile(r"([A-Z][A-Z0-9]{0,7})-draft-[0-9a-f]{6}-[1-9][0-9]*\Z")
+_SEGMENT_CLASSES = frozenset("ncedNL")
+
+
+@dataclass(frozen=True)
+class Address:
+    prefix: str
+    number: int
+    segments: tuple[str, ...]
+
+    @property
+    def entry_id(self) -> str:
+        return f"{self.prefix}-{self.number}"
+
+    def __str__(self) -> str:
+        return ".".join((self.entry_id, *self.segments))
+
+
+def _segment_ok(segment: str) -> bool:
+    return segment != "" and all(
+        char == "-" or (char.isascii() and char.isalnum()) or (not char.isascii()
+                                                              and category_class(ord(char)) in _SEGMENT_CLASSES)
+        for char in segment)
+
+
+def parse(text: str) -> Address | None:
+    head, _, rest = text.partition(".")
+    match = _ID.match(head)
+    if match is None:
+        return None
+    segments = tuple(rest.split(".")) if rest else ()
+    if not all(_segment_ok(segment) for segment in segments) or (rest == "" and text.endswith(".")):
+        return None
+    return Address(match.group(1), int(match.group(2)), segments)
+
+
+def provisional_prefix(text: str) -> str | None:
+    """The prefix of a provisional id (UG-3, `<PREFIX>-draft-<clone6>-<k>`), or None."""
+    match = _PROVISIONAL.match(text)
+    return match.group(1) if match else None

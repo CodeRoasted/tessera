@@ -1,0 +1,35 @@
+# EX-35 — tessr system fetch
+
+## 1. Setup
+
+```sh
+git init -q --bare -b main ../remote.git
+git init -q -b main
+mkdir -p docs/decisions
+printf '# DEC-1 — Use git\n' > docs/decisions/DEC-1.md
+git add . && git commit -q -m "First decision"
+git remote add origin ../remote.git
+git push -q -u origin main
+git remote set-head origin --auto > /dev/null
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries"
+git push -q origin main
+tessr init > /dev/null
+```
+
+## 2. Bring the remote's ledgers and Default branch to this clone
+
+```console
+$ tessr system fetch
+fetched from origin: default branch main unchanged
+  decisions  ledger unchanged
+configuration: default branch at 203da6d45812
+```
+
+## 3. Print the git fetch it would run, running nothing
+
+```console
+$ tessr system fetch --plan
+git fetch --prune origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*' '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*' '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
+configuration: default branch at 203da6d45812
+```

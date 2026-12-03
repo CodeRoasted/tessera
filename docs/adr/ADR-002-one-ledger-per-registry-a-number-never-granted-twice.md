@@ -1,0 +1,652 @@
+# ADR-2 — One Ledger per Registry, a number never granted twice
+
+## 1. Context
+
+A number is an Address that must never rot: once `ADR-12` names a document, no other document may
+ever receive it, whatever branch, clone or agent minted it, and with no server beyond the team's
+own git remote. Branches cannot hold counters: two branches would mint the same number and
+discover it at merge.
+
+## 2. Decision
+
+- **One Ledger per Registry, on a git ref outside every branch** (RUL-3):
+  `refs/tessera/alloc/<registry>` on the team's own remote. No branch points at it and no merge
+  touches it. The ref holds a commit chain, the Registry's Ledger; each commit's tree records the
+  counter, the Registry key and what the commit granted (Entry rows, the minted ids and titles,
+  the minter's clone id and a per-mint nonce). The initial commit is byte-deterministic, so two
+  clones initialising one Registry build the same object.
+- **No two refs Tessera writes differ only in case** (decided on 2026-12-02; built on
+  2026-12-02). git keeps a loose ref as a file named after it, so on a disk that folds case, the default on
+  Windows and macOS, two ref names that differ only in case are one file, on a remote kept on such a disk and
+  among a clone's mirrors alike: git refuses to create the second, `reference already exists`, or reads and writes
+  the one file under both names. Every name Tessera writes is distinct under case folding by its grammar, never by
+  a comparison made when it is written:
+
+  | Refs | What varies | Its letters |
+  |---|---|---|
+  | `refs/tessera/alloc/<key>`, `refs/tessera/reset/<key>/<epoch>` | a Registry's key, an epoch | lower-case letters, digits and `-`; digits |
+  | `refs/tessera/floor/<PREFIX>` | a prefix | upper-case letters and digits |
+  | `refs/tessera/cleared` | nothing | |
+  | a clone's mirrors under `refs/tessera/fetched/<R>/`, `fetched-reset/<R>/`, `fetched-floor/<R>/` and `fetched-cleared/<R>` | the remote's name, then the name mirrored | the remote's name is the user's, as under git's own `refs/remotes/<R>/` |
+
+  Every fixed segment is lower-case, and within a family two names differ only by a part written in one case, so two
+  names equal under case folding are equal.
+  - **The rule binds every later grammar.** A Registry's key never admits an upper-case letter and a prefix never
+    a lower-case one; a new family of refs names its variable part in one case, or is not added. A key and a prefix
+    never share a family: a floor is named by its prefix under `floor/`, never beside the keys.
+  - **Existing ledgers keep their names.** Every configuration schema since the first admits a key of lower-case
+    letters, digits and `-` alone, and a prefix of upper-case letters and digits alone, so every Ledger and every
+    floor a build ever wrote follows the rule already. None is renamed, and no build reads a ref under a name
+    folded to another case.
+  - **Not chosen: one case for every name**, a floor at `refs/tessera/floor/pln`. A build that looked for it there
+    would read no floor an earlier build left: every purged number would be granted again, with no refusal.
+    **Nor a comparison under case folding when a Registry is declared**: it would add a refusal to every writer of
+    the configuration for what the two grammars already give.
+  - **A ref another hand wrote is not covered.** A name under `refs/tessera/` that differs only in case from one
+    Tessera writes is that name's own file wherever the disk folds case; ADR-13.2 states it for a floor.
+  - **What breaks if this is wrong.** With two ledgers whose keys differed only in case, a clone on a disk that
+    folds case holds one mirror file for both: its fetch of the ledgers fails, or one Registry's mint is built on
+    the other's head. In Local mode on such a disk the two are one ref, one counter and one set of rows for two
+    registries, and a number granted by one reads as the other's.
+- **A mint wins by compare-and-swap and proves it by identity.** Fetch the Ledger, build the child
+  commit, push it without force, then read the ref back: the mint is won only if the remote ref
+  equals the commit this engine built. The push's exit status never decides. Only after a won
+  mint is the Entry written, so a number is never on disk before it is owned; a won number whose
+  Entry is never committed is a gap, never a reuse.
+- **Contention** (RUL-19): every request waiting in the engine's queue when a cycle starts is
+  granted in one Ledger commit (group commit), so a burst of mints costs one push; a lost race is
+  retried at once within a time budget (30 s by default) before `E-ALLOC-CONTENTION`; the winner,
+  not the loser, takes a random turn-taking wait, so a slower clone is not starved.
+- **A push names the head it was built on, and a mint pushes first where its clone wrote the Ledger's last two
+  commits** (decided on 2026-12-02; AC-471, AC-472, AC-473, AC-474, AC-475). Against a hosted remote a
+  mint is three git operations, each a connection of its own: a fetch, the push and the read-back, 3.3 s at the
+  median against GitHub, of which the fetch before the push is 0.7 s (section 4). The push and the read-back are
+  the guarantee. The fetch is not: it only makes it likely that the push is built on the remote's head.
+  - **The push is an exact compare-and-swap.** Every push of a Ledger commit names the commit its builder read on
+    the remote: `git push --porcelain --force-with-lease=<ref>:<commit> <remote> <child>:<ref>`, the commit empty
+    where the builder read no ref. git refuses it in the clone when the remote advertises another value, or none,
+    and the remote refuses it when the ref moved after the advertisement. A mint, an act, a creation, a publication
+    and a reset's epoch all push this way; a purge and a clear already do, and in Local mode every write already
+    names its old value (`git update-ref <ref> <new> <old>`). The commit pushed descends from the commit named, so
+    every push that lands is a fast-forward: naming the commit only refuses pushes a plain push makes, and `--force`
+    stays written nowhere. The push a person runs from `E-ALLOC-REGRESSION`'s `next:` stays plain: that person has
+    read the refusal.
+    - **What a plain push accepts** (git 2.43.0, a bare repository on local disk, 2026-12-02). It is refused where
+      the remote moved forward or aside. Where the remote's ref was forced back to an ancestor of the commit built
+      on, it lands and moves the ref forward; where the ref was deleted, it lands and creates it. Both put back
+      commits the remote had lost, with no word. A push that names its expected commit lands in one case, the
+      remote holding that commit, and is `[rejected] (stale info)` in every other, the remote unchanged. A refused
+      push reads the remote's advertisement, then sends no command and no pack.
+    - **Why it is needed now.** A clone that fetched a moment ago hardly ever meets a ref forced back or deleted. A
+      clone that pushes on the head it holds meets every change made since its last read, and cannot tell them
+      apart: putting the ref back is right after an accident, and wrong after a purge, a clear, or a `git remote
+      set-url` that points the name at a fork. Only a fetch tells, so the push must not land.
+  - **When a mint pushes first.** `tessr mint` makes its push its first act on the remote, with no fetch before it,
+    when all of these hold, each read in the clone:
+    1. **The repository is in Remote mode**, and the request is neither `--provisional` nor `--plan`.
+    2. **Every Ledger the clone holds stands at its High-water mark**: the head of each, in the Ledger view, is its
+       mark's commit, a view ahead of its mark having moved the mark first (rule 2, below). A view behind its mark,
+       a view of another history, a Ledger with no mark and a mark that does not move send the mint to its fetch,
+       which refuses what it refuses today.
+    3. **This clone wrote the head it builds on, and that head's parent**: both commits record its clone id. The head
+       a clone holds is the remote's only while nobody else has written since its last read. Where *n* clones share a
+       Registry evenly that holds for one mint in *n*, whatever their pace, and every other mint would cost a refused
+       push more than one that fetches first. Two commits running by one clone are the evidence, held in the Ledger
+       itself, that this clone is writing the Registry alone for now.
+    4. **Its engine's last write of that Ledger ended at least as long ago as that write took.** A clone that
+       pushed first in a series with no pause would start each push sooner after its read-back than another clone
+       can fetch and push, and would starve it. So a clone never pushes sooner after its own read-back than the
+       build does: it spends that time idle, or it spends it fetching. An engine that has written nothing since it
+       started has nothing to wait out.
+    5. **The convergence the mint runs would write nothing and refuse nothing**, planned on the Ledger view: every
+       declared Registry has its Ledger there, each recording the declared prefix and the Horizon in force, none
+       awaiting an adoption or a publication, every storage directory present, and no line of the Default branch's
+       Moves file awaiting its record. Whatever convergence writes, it writes after a fetch.
+    6. **Nothing refuses the request on that head.** A refusal that a fetch could lift is never printed by a mint
+       that has not fetched: the mint fetches, and its refusal, if it stands, is computed on what the fetch brought.
+
+    Every other command that writes a Ledger fetches first: an adoption, a retirement, a relink, `tessr sync`,
+    convergence, a reset. Their plans read several ledgers and the Default branch, and their push is exact all the
+    same.
+  - **What the mint then runs.** The push, then the read-back, which is the fetch it always was: it brings the
+    ledgers, the reset witnesses and the floors, checks every High-water mark, and decides the win by identity. The
+    number, the output and the Entry file are those of a mint that fetched first. Where the remote refuses the push,
+    nothing was written; the read-back is then the fetch a mint makes first, and the mint goes on from it as the
+    build does: convergence on what it brought, its refusals, then the push and the read-back. A mint makes one push
+    at most that no fetch of its own precedes. An operation that grants in several registries makes that push for
+    the first; the others are built on what its read-back brought, after convergence on it. A mint that pushes first
+    takes no turn-taking wait: condition 4 made it idle for a cycle, and no wait is longer.
+  - **Never twice.** A number is granted by a Ledger commit `C` whose parent `P` holds the counter it counts from. The
+    push asks the remote to move the ref from exactly `P` to `C`, and the mint is won only if the ref reads back as `C`.
+    So the remote's Ledger moves only from a head to a child computed on that head, and two children of one head cannot
+    both land. What a clone believes about the remote decides which `P` it proposes, never what the remote accepts: a
+    stale head, a head git wrote, another remote's head and a head the remote was forced back from are all refused,
+    unless the remote holds exactly that commit, and then it is the remote's head, and a grant on it is right. The fetch
+    before the push never was part of this: in a mint that fetches first too, the remote may move between the fetch and
+    the push, and the push alone decides. Three sentences of this section are read with this one. "Fetch the Ledger", in
+    the mint's own bullet above, describes the mint that does not push first. "Without force" means that no push lands
+    but a fast-forward from the commit it names. And where the bullet on git's own fetch says that a grant is built on a
+    head its command fetched, a first push is the one exception: it is built on a head the remote must hold.
+  - **The High-water mark's two rules stand, and gain a reader.** A mint is a command that reads the view, so rule 2
+    moves the mark to a head git brought before the push is built on it, and a later rewind of that head is refused.
+    Rule 1 keeps reading a view behind its mark at the mark, and such a view never carries a first push: built on
+    it, a child of a head the remote was forced back to would land, in a clone that saw past it, and grant again
+    the numbers that clone saw granted. The check a fetch makes is unchanged, and so is the place where
+    `E-ALLOC-REGRESSION` fires. A push built on the mark is refused by a remote that holds an ancestor of it, no
+    ref, or another history; the fetch that follows reads the refs as fetched and refuses the regression, with
+    nothing written before it. A remote forced back and then restored, or a Ledger deleted and created again at the
+    same commit, holds the commit named: the push lands on the head the remote holds, which is what every guard
+    reads.
+  - **Contention.**
+    - **The bound.** One push that no fetch precedes, then the retries of a mint that fetches first, at once, each
+      from what the last read-back brought, within the one budget of 30 s counted from that push, then
+      `E-ALLOC-CONTENTION`.
+    - **A clone waits its turn only on evidence that another clone is writing now**: a read of the remote, a fetch or
+      a read-back, brings a head that another clone granted and that the engine's previous read, less than the retry
+      budget before, did not hold. For the budget after it, a mint that fetches and finds its own grant at the head
+      takes the winner's wait. A lost push holds the evidence, since the mint's own fetch came just before it; a first
+      push refused after a long idle does not, since the grant that beat it may be a week old. Taken from any head
+      another clone granted, whatever its age, the evidence made a clone that mints three times in a row after one grant
+      of a colleague's wait, and fetch a third time, on its second and its third mint (2, 3 and 3 fetches against a bare
+      repository on local disk on 2026-12-02), which a model on GitHub's medians puts at 1.9 s each against
+      a hosted remote.
+    - **The wait itself is unchanged**: a random time of at most the last cycle, taken between two fetches. A cap
+      on it is not ruled here. Two clones minting at once took 6.0 to 6.2 s a mint against GitHub
+      (2026-12-02) and each completed its series; the same model makes two clones 21 % faster at a cap of 0.5 s, and
+      refuses 2 % of the mints of three. The rule came from a measurement, and changes by one.
+  - **The edges.**
+    - **Local mode** has no fetch and no push: the write is `git update-ref` with its old value, as before.
+    - **A fork, and several remotes.** A mint pushes to the remote `allocator.remote` names, on the view kept under
+      that name. A fork's remote holds no Ledger, so its view holds none: the mint fetches, and `E-ALLOC-ABSENT`
+      stands. A name with no view, a remote renamed or just added, fetches first. After a `git remote set-url` the
+      view is the old URL's, and the new one refuses the push unless it holds that very commit.
+    - **A remote that cannot be reached** is found by the push, then by the read-back, whose `E-ALLOC-REMOTE` is
+      the refusal a mint that fetches first prints. A remote that does not answer costs two of git's waits, not
+      one.
+    - **Another Ledger's regression is found after the push**, by the read-back, where a mint that fetches first finds
+      it before. The mint is refused as that one is, and its number is granted and never written: a gap, as a mint that
+      fetches first leaves when a Ledger regresses between its fetch and its push. One number at most per clone and per
+      regression: that Ledger then stands off its mark, and condition 2 sends every later mint to its fetch.
+  - **The budget** (AC-475). A mint in daily use against a hosted remote takes at most 2.5 s at the median, in a clone
+    that pushes first. Expected from GitHub's figures (2026-12-02, git 2.43.0 over HTTPS, a round trip of 24
+    ms): 2.56 s, the 3.26 s of 31 traced mints less the 0.70 s of their first fetch; 2.50 s by the sum of the requests
+    left; 2.59 s from the 40 untraced mints. The budget is met at the edge, or missed by up to 0.09 s, at that
+    coordinate, and met by about 0.2 s where git sends no anonymous request (next). A mint whose first push is refused
+    takes the 3.3 s of a mint that fetches first and a refused push more, about 0.5 s by its requests. None of these
+    figures is measured: AC-475's test measures the first, with the setup the User guide recommends (next), the
+    plain-HTTPS figure reported beside it.
+  - **What the user can set** (UG-17.3). Over HTTPS, git first asks without credentials and is refused, once per
+    operation: 0.14 s of each at the same coordinate. A remote reached over SSH, or `http.proactiveAuth` with git
+    2.46 or later, removes that request. Tessera sets neither, each being the user's git configuration, and neither
+    is measured.
+  - **What breaks if this is wrong.**
+    - With a plain push and no fetch before it, a clone restores a Ledger that a purge or a clear deleted, creates
+      one on a fork, and puts a rewound one back unseen: `E-ALLOC-REGRESSION` never fires in the clone best placed
+      to see it.
+    - Built on a view behind its mark, a first push grants again numbers the clone saw granted.
+    - Without condition 3, every clone of a shared Registry loses a push on most of its mints, and a mint costs
+      more than one that fetches first.
+    - Without condition 4, a clone minting in a loop keeps the others losing until they are refused
+      `E-ALLOC-CONTENTION`.
+    - Without the evidence, the daily mint the budget names waits its turn behind nobody.
+  - **The User guide** changes nowhere: no output, no refusal and no step of the user's moves.
+- **A high-water mark per clone.** Each clone keeps the last Ledger head it saw per Registry and
+  refuses (`E-ALLOC-REGRESSION`) a remote head that is not it or a descendant: a deleted ref, a
+  force-push or a counter that went backwards is refused. **Its `next:` never names a push that can drop a grant**:
+  when the remote ref is absent, or holds an ancestor
+  of the last-seen head, it names the plain push, never `--force`, that puts the last-seen head back, a creation or
+  a fast-forward that git itself refuses if the ref moved since; when the remote head carries another history,
+  holding commits the last-seen head lacks, it names `tessr ledger reset <key> --plan`, which joins both histories and
+  shows each number granted twice. A force-push there would delete the other history's grants, and the next mint
+  would grant those numbers again: the one thing this ADR exists to prevent. A
+  regression of any Ledger the clone saw refuses every side effect of that clone, in every Registry,
+  until that Ledger is restored or reset: convergence covers every Registry, and its guards read
+  every Ledger (the prefixes each records, the active rows of each undeclared one), so a Ledger that
+  lost commits leaves no other grant trustworthy. `tessr ledger reset` does not converge, so it stays the
+  way out. A declared Registry's ref holding anything but a Ledger, in a clone that never saw that
+  Registry's Ledger, refuses only that Registry's side effects.
+- **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1
+  and UG-19.2). It runs, in
+  one `git fetch --prune <remote>`, the refspecs `tessr mint` fetches (each Ledger, the reset witnesses, the
+  floors) and the default branch (`+refs/heads/<default branch>:refs/remotes/<remote>/<default branch>`), the remote
+  and the branch being the working tree's `allocator.remote` and `project.default_branch`, as every verb reads them.
+  It then does what a mint does after its fetch and nothing more: each fetched Ledger head is checked against the
+  clone's high-water mark (`E-ALLOC-REGRESSION`, which refuses and moves no mark), and each mark moves to its head.
+  It writes no Ledger, no file of the tree and no branch of the user's; it is a side effect on the engine's queue,
+  so it never races a mint's own fetch. `tessr sync` and `tessr sync --plan` make the same fetch before anything
+  else (ADR-26.2.7). `check`, `brief` and `resolve`, run from the command line, fetch the ledgers alone, at most once,
+  when a judgement meets a number above the view, and never the default branch (ADR-26.2.8). Every `next:` that asks
+  for a refresh names `tessr sync --plan` (ADR-26.2.7).
+  - **Why the default branch too.** One fetch reads the Desired state and the Ledgers at one moment, the property
+    the Action's fetch rests on, and a number lands on the default branch only after its Ledger granted it, so a
+    view fetched with the branch is never behind it: the view notice cannot follow a `tessr system fetch`. Fetching the
+    Ledgers alone leaves the Desired state as last fetched, and the next `git pull` reopens the gap.
+  - **What breaks if this is wrong.** The commonest `next:` a user meets stays three lines of refspecs that a person
+    retypes, a typo in one of which fetches into a namespace no verb reads; and a fetch run by hand never checks the
+    high-water mark, so a rewound Ledger enters the view unrefused, caught only at the next mint.
+- **git's own fetch brings the ledgers, and the High-water mark keeps that safe** (decided on 2026-12-01, built on
+  2026-12-02; AC-320, AC-11, AC-288, AC-354). After an ordinary `git pull`, a teammate's commit was refused for ids that exist: the
+  pull brought the Default branch and left the Ledger view where it was, since the view moved only through a fetch
+  Tessera makes, and the commit hook makes none (ADR-26.2.8). A number lands on the Default branch only after its Ledger
+  granted it, so one fetch that brings both is never behind itself.
+  - **The lines.** `tessr setup hooks`, and so `tessr init`, add four values of `remote.<R>.fetch` to the clone's own
+    git configuration, `<R>` being the remote the working tree's `allocator.remote` names. They are the refspecs every
+    fetch of Tessera's passes, byte for byte, in this order:
+
+    ```
+    +refs/tessera/alloc/*:refs/tessera/fetched/<R>/*
+    +refs/tessera/reset/*:refs/tessera/fetched-reset/<R>/*
+    +refs/tessera/floor/*:refs/tessera/fetched-floor/<R>/*
+    +refs/tessera/cleared*:refs/tessera/fetched-cleared/<R>*
+    ```
+
+    From then on `git fetch`, `git fetch <R>`, `git pull` and `git remote update` bring the ledgers, the reset
+    witnesses, the floors and the clear's witness into the view every command reads. All four are written, never the
+    first alone: a view that holds a Ledger without the floor or the witness that explains it is a state no reader was
+    written for. They are added after the values the remote already holds (`git config --local --add`), and no other
+    value is read or changed.
+  - **When it writes none.** In Local mode; when `<R>` is no remote of the clone; and when `remote.<R>.fetch` holds no
+    value, since a first value would stop `git fetch <R>` from fetching the remote's branches.
+  - **A line of Tessera's, and who keeps the lines right.** A line of Tessera's is a `fetch` value, of any remote, whose
+    destination starts with `refs/tessera/fetched/`, `refs/tessera/fetched-reset/`, `refs/tessera/fetched-floor/` or
+    `refs/tessera/fetched-cleared/`: no other tool reads those names. `tessr setup hooks` leaves the clone holding the
+    four of `<R>` under `<R>`, and no other line of Tessera's. `tessr system fetch` and `tessr sync` do the same before
+    they fetch, in a clone that holds at least one line of Tessera's; a clone that holds none was never given them, or
+    its user removed them, and is left alone. A mint's fetch and the lazy fetch write no configuration. The repair is
+    needed because `git remote rename` carries the lines to the new name unchanged, with a warning of git's: a pruning
+    fetch of the renamed remote, when it holds no Ledger, then deletes the view of the old name (measured, git 2.43.0).
+    The route `E-ALLOC-ABSENT` names (below) renames a remote and ends on `tessr system fetch`, so it ends with the
+    lines right.
+  - **What it prints.** After the hooks' lines, for the remote it writes: `wrote remote.<R>.fetch: 4 lines, so git fetch
+    and git pull bring the ledgers`, the count that of the values added, `1 line` for one; `unchanged remote.<R>.fetch`
+    when the four stand; `kept remote.<R>.fetch: it holds no value, and a first one would stop git fetch from fetching
+    <R>'s branches` when it holds none. For each remote it takes a line of Tessera's from: `removed remote.<name>.fetch:
+    <n> lines that fetched into another remote's ledger view`. `tessr system fetch` and `tessr sync` print the `wrote`
+    and `removed` lines before `fetched from <R>`, and their plans print `would write` and `would remove` and change
+    nothing (ADR-26.2.24.3). `--json` holds `"fetch"`: `{"remote", "wrote", "removed", "kept"}`, the values written and
+    removed in full. When the view then holds no Ledger of a Registry the configuration declares, `tessr setup hooks`
+    ends `next: tessr system fetch`, as `tessr status` does for a counter it prints `unknown`.
+  - **What git does with them** (measured with git 2.43.0, in two clones of a bare remote). A fetch that names no
+    refspec brings them. A fetch that names its own, as `git pull origin main` does, brings none, and the gate then
+    answers as it does today. A fetch into these names overwrites a head with one that does not descend from it, with
+    the `+` or without it; git's manual keeps its refusal of such an update to `refs/heads/` and `refs/tags/`. So the
+    `+` changes nothing; it is written because Tessera's own fetch writes it, and one text stands in both places. git's
+    fetch checks no High-water mark, prunes only where the user's git prunes, and is not atomic over the four.
+  - **The mark keeps the view from going back, and follows it forward.** Tessera's own fetch forces the view too, and
+    always has: what refuses a rewound Ledger is the mark (above), never the refspec. Two rules keep that true once git
+    moves the view:
+    1. **No command reads a Ledger behind its mark.** Where the view's head is an ancestor of the mark, and the clone
+       holds the mark's commit, a command reads the Ledger at the mark, and its stamp names that head. A fetch git
+       started before a mint of this clone and ended after it writes the view one commit back: without this rule, the id
+       the clone was just granted reads as above its own view. A head that is absent, or that carries another history,
+       is read as it stands, as today.
+    2. **A head a command read is a head the clone saw.** A command that reads a view head descending from its mark, or
+       the head of a Ledger with no mark, moves the mark to it, on the engine's queue as every mark moves; a mark never
+       moves to a head that does not descend from it, so a move that arrives after a fetch took the mark further changes
+       nothing. A plan moves none (ADR-26.2.24.3). Nor does a command, while a line of Tessera's stands under another
+       remote or names another remote's view: the view may then hold what that remote served, and a mark set from it
+       would make `E-ALLOC-REGRESSION` name a push of that remote's head.
+
+    The check a fetch of Tessera's makes is unchanged. It reads the refs as fetched, never by rule 1: a remote head
+    behind the mark is `E-ALLOC-REGRESSION`. The commands that repair a Ledger or a mark read the refs as they stand
+    too: `tessr ledger reset`, `tessr ledger restore`, `tessr system fetch --rebuild-marks` and `tessr setup clear`.
+    Rule 2 is a command's: the MCP door and the language server read by rule 1 and move no mark.
+  - **Never twice.** A number is granted only by a command that makes its own fetch, checks the fetched head against
+    the mark, builds on that head, pushes without force and reads the remote back (above), or by a mint that pushes
+    first on the head at its mark, which lands only where the remote holds that very commit (section 2, *When a mint
+    pushes first*). None of them reads a configuration line or trusts a head git wrote. The lines change what a command
+    reads, never what a grant is built on; rule 2 adds heads to those a clone refuses to see rewound, and removes none.
+  - **Offline, forks, CI, a user's own edits, and a clear.**
+    - The commit hook still reads no network (ADR-26.2.8). With the lines it judges, offline, whatever the last pull
+      brought; until now it refused that until a fetch of Tessera's.
+    - In a fork whose remote holds no Ledger the lines match no ref and bring nothing, and the fork's route (below) is
+      unchanged. In a clone of several remotes, `<R>` alone carries lines.
+    - CI clones afresh, holds no line, and keeps `tessr system fetch` then `check --fetched` (ADR-26.2.10). `--fetched`
+      still states a fetch Tessera made, and a `next:` that asks for a refresh still names `tessr system fetch`: it
+      fetches the Default branch too, prunes, moves the view whole and checks every mark.
+    - The lines are Tessera's, as a hook it wrote is: the next `tessr setup hooks` replaces one that was edited and
+      writes one that was removed. A user who wants none removes them and runs no `tessr setup hooks`; nothing else adds
+      them. Every other `fetch` value is the user's, and is never read.
+    - `tessr setup clear` removes every line of Tessera's, in the clone's part, each listed by its plan as `remove
+      remote.<name>.fetch <value>, which tessr setup hooks wrote`, and by its run as `removed remote.<name>.fetch
+      <value>` (ADR-13.2). Left in place, the next `git fetch` would bring the clear's witness back under
+      `refs/tessera/`, into a clone that was cleared.
+  - **Stated limits.** A fetch that names its own refspec brings no Ledger. A Ledger that a purge or a clear deleted
+    stays in the view of a clone whose git does not prune, until a fetch of Tessera's. Between a `git remote rename` and
+    the next `tessr system fetch`, `tessr sync` or `tessr setup hooks`, a fetch of the renamed remote writes or prunes
+    the view of its old name: rule 2 moves no mark there, and a view left with no Ledger is `E-CHECK-LEDGER`, whose
+    `next:` is the fetch.
+  - **What breaks if this is wrong.**
+    - Without the lines, a teammate's first commit after a pull that brought a new id is refused, and the language
+      server and the MCP door, which never fetch, show ids the Default branch holds as unknown.
+    - With lines that name the ledgers alone, a view holds a Ledger its floor or its witness no longer explains.
+    - With lines that fetch into `refs/tessera/alloc/`, git writes what every reader takes for this clone's own Ledger
+      awaiting publication, and `tessr setup converge` tries to publish it.
+    - Without rule 1, a stale fetch hides a number the clone itself was granted.
+    - Without rule 2, a clone whose commits passed on a head git brought never refuses that head's rewind, and its next
+      mint grants again the numbers the lost commits held: more clones would stand in the limit section 4 states than
+      stand in it today.
+  - **The User guide and the names, once built.** UG-1.1's step 3 shows the `wrote remote.origin.fetch` line; its step 8
+    and UG-10.2 say that a pull brings the ledgers where `tessr setup hooks` ran; its step 10 removes the lines with the
+    hooks, by `git config --unset-all remote.origin.fetch '^\+refs/tessera/'`; UG-18.6 lists them among what a clear
+    removes. The row of "Ledger view" ends `git fetch and git pull bring it level in a clone where tessr setup hooks
+    ran`, and the row of "High-water mark" says the newest Ledger head this clone read.
+- **A draft is explicit, and only `sync` makes it final** (RUL-10, RUL-153).
+  - A mint against an unreachable declared remote refuses (`E-ALLOC-REMOTE`) unless `--provisional` is
+    passed. With a reachable remote, or in Local mode, `--provisional` is the explicit choice to refactor.
+    Either way the mint grants a Provisional id (`<PREFIX>-draft-<clone6>-<k>`), which cannot be mistaken
+    for a final one, and grants no number. With the remote reachable it fetches every Ledger first and refuses
+    a regressed one, as every mint does, but it writes no ref of the remote: it creates, publishes and stamps no
+    Ledger. Drafting before a Registry's first grant therefore leaves the shared Ledgers as they were.
+  - A mint never finalises a draft, and a draft never blocks a mint.
+  - `sync`, after its fetch, grants each Provisional id the working tree states the next number of its Registry. It renames the
+    draft's file, rewrites its id line, rewrites every Citation of it with the exact-token rewriter, and
+    rewrites every markdown link that resolves to the file it renames, as `tessr registry move` does (RUL-125). The
+    same Ledger commit records the pair in the Ledger's `map` file, as the line
+    `draft\t<Provisional id>\t<final id>`, which every later commit carries.
+  - **The user chooses the order.** Within a Registry, sync grants first what the tree's moves file lists, in
+    the order of its lines: a `draft` line names a Provisional id, and an `adopt` line names a candidate,
+    file or row, that sync adopts in its turn. It grants the drafts no line lists after them, by clone part,
+    then by `k`. A candidate whose file name states a number keeps it, as `tessr adopt` gives it, and the others
+    take consecutive numbers around it. Each Registry is granted whole or not at all, in one Ledger commit: every refusal sync can
+    find, a final path taken included, is found before that commit is pushed, so a refusal never leaves a
+    later draft numbered ahead of an earlier one. A Registry with no Ledger yet gets it from the sync's convergence, so in a Registry where
+    nothing was adopted the first line takes `counter_start`. Sync deletes each `draft` and `adopt` line it
+    consumes, and no other byte of the moves file.
+  - **`sync --plan` is the review.** It writes nothing, and lists every grant in grant order with the final id
+    it would get at the Ledger heads it read, and every Citation and link it would rewrite. `sync` applies
+    whatever the plan is then, and prints each grant it makes (ADR-26.2.7).
+  - A Provisional id the `map` file already holds keeps its recorded number. A draft is therefore granted
+    once, whichever clone syncs it and on whichever branch.
+  - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree, with the rewrite to
+    its final id.
+  - **A Provisional id is written in its Registry's declared prefix**, the one `mint --provisional` uses. A
+    draft-shaped token in a former prefix of the Registry (ADR-1.2) is a token in a former prefix, as ADR-7.2 reads
+    every one: `E-CITE-STALE`, the draft's own first line included, with one rewrite, the final id in the declared
+    prefix when the `map` file holds the draft, and otherwise the same Provisional id in the declared prefix. The
+    `map` file is read with each former prefix of its Registry as the declared one, on both sides of a line, so a
+    prefix change orphans no recorded draft; a file named after a Provisional id in a former prefix is that draft's
+    file, and a row carrying one is that draft's row, as every name and row id the tool numbers reads a former
+    prefix as the declared one. In a prefix two Ledgers own, the `map` files decide first: a draft one Ledger's
+    `map` records has its one rewrite, the final id; a draft none records offers one rewrite per owner, the draft in
+    each declared prefix, for a person to choose. `resolve` and `brief` refuse a Provisional id typed in a former
+    prefix with that rewrite, as they refuse every address typed in one. `sync` and `tessr fix`
+    make these rewrites as they make every `E-CITE-STALE` rewrite that is the only one offered; a token in a prefix
+    two Ledgers own offers a choice, and neither rewrites it.
+  - The tree and the Ledger's `map` file are a draft's whole state; the clone records only its next `k`. A text-keyed
+    row states no id, so its draft is the `adopt` line `mint --provisional` writes for it, and `tessr adopt
+    --provisional` writes the same line for any candidate. Every clone that holds the line sees the draft.
+  - A draft file, or a row carrying a Provisional id, is a draft in every tree, whichever clone minted it:
+    never a candidate for adoption, never `E-ENTRY-UNREGISTERED`. Its first line is judged as a Citation of
+    its own id; once the `map` file holds that id, it is `E-CITE-STALE` with `next: tessr sync`, since the fix
+    renames the file rather than rewriting one token. A candidate an `adopt` line names stays a candidate,
+    `E-ENTRY-UNREGISTERED` in a staged or committed tree with `next: tessr sync`, until sync adopts it.
+  - **A draft may be committed on a branch** other than the default branch (RUL-153). There, `check --tree
+    staged` reports the drafts it holds as one `notice[draft]`, counted, and judges the rest; the commit hook
+    prints the notice and passes when nothing else is refused. On the default branch, with `HEAD` detached, and
+    in a check of a commit, as CI runs on a pull request, each draft stays refused, so a draft lands only through
+    `tessr sync`.
+- **Local mode** (RUL-11): a repository with no remote keeps its ledgers locally, this clone being
+  the authority, the engine's serial queue making each update atomic. When a remote is declared,
+  `setup converge` publishes each local Ledger unchanged (same commits, same numbers); a remote holding
+  another history of the same Registry is refused (`E-ALLOC-PUBLISH`), never merged.
+- **Every row records its grant date** (RUL-113): a `granted` file in every Ledger
+  commit, one UTC calendar day per row, the input of `tessr status`'s age notice (ADR-1, ADR-16). A mint
+  records the minting clone's day, read once per group commit: the one wall-clock read of a Ledger write,
+  a recorded fact like the nonce, never a computation a read repeats. The rows a Ledger's creation adopts
+  record the committer day of the default-branch commit the adoption reads (ADR-5), so the initial commit
+  stays a function of the Desired state; an explicit `adopt` records the adopting clone's day. A head with
+  rows and no `granted` file is no Ledger head (ADR-1.2, nothing kept for compatibility before the first
+  release). Commit dates stay `0 +0000`.
+  - **A `granted` file that does not date each row once is no Ledger head either.** Decided and built on
+    2026-11-26. A commit whose `granted` file leaves a row out, dates a number twice, or dates a number that is no row of
+    its `entries` is refused where a head with no `granted` file is: by the one reader of a head, `E-ALLOC-REGRESSION`
+    at its ref, naming it no Tessera ledger commit, in every command that reads that Ledger, and no other Registry
+    is refused for it. The order of the lines is not judged: it changes no reading. No reader gives a row a day
+    its Ledger does not record. The day a reset derives from the Default branch's history stays what it was
+    written for, a number the reset itself releases as unknown, which no parent holds; the reset then records it.
+    - **Why not read a missing day as the tip's.** A grant day is a recorded fact (above). Derived at each read,
+      it would move with the Default branch, so two answers stamped with the same Ledger heads would state two
+      days for one row.
+    - **What breaks if this is wrong.** Accepted, such a head is read without a word, and the next mint of its
+      Registry stops on `E-ENGINE-INTERNAL`, exit 2, in place of a refusal, since a Ledger write carries every
+      row's day and finds none. Refused, a head Tessera did not write stops its Registry until its ref is restored, which
+      is what `E-ALLOC-REGRESSION` asks; Tessera writes no such head, and none of the 1,208 commits of this
+      repository's ten ledgers holds a `granted` file that departs from its rows.
+    - **The User guide, once built.** UGD-17's line on `granted` names the three defects beside the missing file.
+- **A Ledger is never created where the history shows that one granted numbers** (built on 2026-11-28; AC-460).
+  `git clone --bare` and a host's fork copy no ref under `refs/tessera/`, so a fork's remote holds no Ledger, and a
+  clone of the fork creates one from the history at its first mint and grants again, with no word, a number its
+  upstream granted and never landed. A Registry with no Ledger is created by convergence alone (UG-15.1); before it
+  creates one, convergence reads the Default branch's first-parent history, from the start in force (ADR-6.2):
+  - **D** is the newest commit whose configuration declares the Registry's key while its first parent's does not;
+    when every commit down to the start declares it, D is the start, or the root with none;
+  - **the evidence** is a number of the Registry that a commit after D adds to the Registry's storage, that D's tree
+    does not state, and that lies above every counter a record keeps for the Registry's prefix: its floor and the
+    counter the clear witness records (ADR-13.2), each read only where the start in force reads it;
+  - with evidence, and no ref `refs/tessera/alloc/<key>` on the remote (in Local mode, in the clone), a Ledger
+    granted that number and no Ledger this clone can read holds it. Every command that converges refuses
+    `E-ALLOC-ABSENT`, exit 1, before it writes a Ledger, a file or a ref. With no evidence, convergence creates the
+    Ledger as before. The number named is the greatest such number, with the commit that added it.
+
+  The exact lines, for the fixture of AC-460 (Registry `adr`, declared at `3290ddd7cbf5`, `ADR-2` added at
+  `60ae25dea762`, the remote `origin` a bare clone of the upstream), a mint refused:
+
+  ```
+  tessr: error[E-ALLOC-ABSENT]: refs/tessera/alloc/adr: origin holds no ledger of registry adr, though the default branch added ADR-2 at 60ae25dea762 after declaring the registry at 3290ddd7cbf5: a ledger granted it on another remote, as a fork's upstream holds its ledgers, and a new ledger would grant again every number granted there and never landed; expected the ledger that granted ADR-2, found no ref of registry adr on origin.
+    next: git remote rename origin fork && git remote add origin <the URL of the repository you forked> && git fetch origin && git remote set-head origin --auto && tessr system fetch
+  ```
+
+  - **One action** (ADR-26.2.24.7): the command that brings what this clone lacks, the ledgers, before any other.
+    `tessr explain E-ALLOC-ABSENT` names the other ways out, in this order: in a fork, push your branches to the fork
+    (`git push fork <branch>`) and, without push rights on the upstream, draft (`tessr draft start`); if another
+    clone of this repository still holds the Ledger, `tessr system fetch` there refuses `E-ALLOC-REGRESSION` with the
+    push that puts it back; to start a new Ledger all the same, `tessr setup converge --new-ledger <key>`.
+  - **When another remote of the clone holds the Ledger**, read by one `git ls-remote <remote>
+    refs/tessera/alloc/<key>` per other remote, in name order, the `next:` names the first that does and runs as
+    printed, here for the remote `upstream` that `gh repo fork --clone` adds: `next: git remote rename origin fork &&
+    git remote rename upstream origin && tessr system fetch`. A remote that does not answer is passed over.
+  - **In Local mode** the error reads `this clone holds no ledger of registry adr` and `found no ref of registry adr
+    in this clone`, and its `next:` is `work in the clone that holds this repository's ledgers`.
+  - **`tessr check`** meets the same state as `E-CHECK-LEDGER`, exit 2, after its one fetch; its `next:` is then
+    `E-ALLOC-ABSENT`'s, in place of `tessr system fetch`, which cannot cure it.
+  - **`tessr setup converge --new-ledger <key>`**, repeatable, creates the Ledger of each Registry it names despite
+    the evidence, from the history as before: the explicit act for a hard fork that starts its own numbering, a
+    first install whose numbers were written by hand after its configuration landed, and a Ledger lost with no
+    clone left that holds it. Its plan and its run print, after the `created ledger` line, `tessr: notice[ledger]:
+    adr: a new ledger, though ADR-2 was granted elsewhere: a number granted there and never landed may be granted
+    again`. A Registry that has a Ledger, or no evidence, is converged as without the option, with no notice.
+  - **`tessr mint --provisional` and `tessr draft start` are not refused**: they write no Ledger (above). A
+    contributor without push rights drafts in a clone whose `allocator.remote` is the upstream, the remote every
+    reader of the ledgers fetches.
+  - **The User guide, once built.** UG-17.1's paragraph `Without push rights, draft` gains: `In a fork, the ledgers
+    stay on the repository you forked: a fork copies no ref under refs/tessera/. Make that repository the remote
+    your configuration names, and push your branches to the fork: git remote rename origin fork && git remote add
+    origin <the URL of the repository you forked>, then git push fork <branch>.` UG-20.1 lists `E-ALLOC-ABSENT`.
+  - **A stated limit.** A fork taken before any number landed after D is a first install to every reader: its tree
+    and its remote hold what they hold before a first convergence, so its clone creates a Ledger. The upstream's
+    check on its pull request refuses each document the fork numbered at a path the upstream's Ledger does not record
+    (UG-11.1); a document whose path is the one the upstream recorded for the same number, as a file name without a
+    title slug makes it, passes as that Entry. Recording the remote's URL in the configuration was rejected: a clone
+    over SSH, one over HTTPS, a renamed repository and a mirror name one remote by different URLs, and each would be
+    refused.
+  - **What breaks if this is wrong.** Without the refusal, a contributor in a fork mints `ADR-3`, cites it, and
+    learns at the pull request that the upstream gave `ADR-3` to someone else, after every Citation is written;
+    the fork's Ledger then keeps granting the numbers the upstream grants. With the evidence read more loosely, as
+    any commit after D, a first install whose configuration landed before other work refuses its first
+    convergence. Read more strictly, the witness's counter not explaining a number, a reinstall refuses as soon as
+    a colleague lands a number the cleared Ledger granted (AC-461).
+- **The first grant of a prefix whose tree shows another numbering of it is refused** (decided and built on 2026-11-29,
+  AC-464; from the second quickstart run, where a repository holding 17 decision records `adr-001-…md` at its root, cited
+  as `ADR-005`, got `ADR-1 "Use PostgreSQL"` beside its own `ADR-001 "Use ADRs"`, for good). The grant is the act no
+  command undoes, and a notice an agent reads past makes that failure permanent, so it is a refusal. `tessr mint` of a
+  directory Registry whose Ledger holds no row, `--plan` included, reads the working tree, as its own configuration
+  classifies it, for **the evidence**: the numbered files of a folder of documents or of the repository root, two or
+  more, whose names state the prefix (`adr-001-use-adrs.md` states `ADR`, ADR-26.2.21), outside the Registry's storage
+  or in it under a name its template does not number; and the zero-padded ids of the prefix that the citation scope
+  reads padded to another width than the Registry's file names, as `E-CITE-WIDTH` reads them (`ADR-005` where the
+  names pad none, ADR-7.2): one padded as the names are is `E-CITE-PADDED`, of the same numbering. A file `citations.exclude` or `citations.history` matches is no evidence: classifying it
+  is the escape for another numbering kept apart, and needs no flag. With evidence the mint is refused
+  `E-MINT-NUMBERING`, exit 1, before any write: `<PREFIX> has no grant yet, and the working tree holds another
+  numbering of it: a first grant would start a second numbering beside it, for good`, found `<n> numbered files
+  (<first> …); <m> padded ids in <k> files (<id> in <file>)`.
+  - **Its `next:` numbers the records in the Registry**, each under the number its name states: `number those records
+    in <key>, each under the number its name states: ` then the files moved into the storage, `mkdir -p <storage> &&
+    git mv <file>… <storage>/` (`mv` for a file the index does not hold), or, when every file is in one other folder,
+    `tessr registry move <key> --path <folder>`; then `tessr setup detect <key>`, which writes the template their names
+    state, carries their debt and drops what it leaves with no finding (ADR-8.2); then the landing and `tessr setup
+    converge`, whose first run after it adopts them as the projection of a Ledger that has granted no number (ADR-8.2).
+    With padded ids alone, whose records the tree does not hold, it reads `if they cite another numbering kept
+    elsewhere, add the files that cite them to citations.history in .tessera/registries.toml (<file>…), then mint
+    again: <the mint as typed>`.
+  - **`init` states it** before any grant: for each Registry its draft declares with evidence and no file its
+    template numbers, whose Ledger's creation therefore adopts nothing, a line `another
+    numbering of <PREFIX>: <what shows it>; tessr mint <key> refuses its first grant until they are numbered in it, or
+    listed in citations.history or citations.exclude`, in `--plan` and in the draft, and the draft's `next:` ends `;
+    then, before its first mint, number the other <PREFIX> records in <key> as its refusal names: tessr mint <key>
+    "<title>" --plan`. An adoption is no second numbering: it takes the number a name states.
+  - **What breaks if this is wrong.** A repository whose old notes hold stale padded ids meets one refusal at its first
+    mint, and one classification lifts it; a refusal missing gives one prefix two numberings, the failure this rule
+    exists for.
+  - **Under a cite policy and a shared folder** (RUL-182). A padded id of a Registry whose cite
+    policy is `relaxed`, the default, cites that Registry's Entry (ADR-7.2) and is no evidence: the numbered files
+    are, and under `strict` the padded ids at another width too, as above. The `next:` adopts the records where they
+    stand: when every numbered file stands in one folder, the repository root included, it is `tessr registry move
+    <key> --path <folder>`, which writes `candidates = "named"` for the root (ADR-5.2), then `tessr setup detect
+    <key>`, which writes the template and, for a shared folder, `candidates = "named"`, then the landing and `tessr
+    setup converge`, which adopts them by the projection of ADR-8.2. The `git mv` into the storage stays the fallback,
+    for numbered files spread over several folders. The `next:` for padded ids alone stays, for a `strict` Registry.
+    **What breaks if this is wrong:** counting the padded ids of a `relaxed` Registry refuses a first grant for
+    citations that the adoption will resolve; under `relaxed`, another numbering shown only by its citations, its
+    records kept outside the tree, gets no refusal, and its old ids cite the new grants, the price ADR-7.2 names.
+- **Confirmed while building** (RUL-20): `.tessera/` is committed between `init` and the first
+  mint; publishing fast-forwards a remote holding an earlier version of the same history; a new
+  Ledger's counter starts at the larger of `counter_start − 1` and the highest adopted number.
+
+## 3. Why
+
+- A ref outside every branch is shared by all of them, and git's own non-fast-forward rule plus
+  the receive side's compare-and-swap give exactly one winner per race, with no service to run.
+  Measured on GitHub: custom refs are accepted, listed and served by an explicit refspec, and 50 of
+  50 two-way races had exactly one winner.
+- The read-back makes the protocol independent of how a host reports a push: an identical-object
+  push exits 0 as "up to date", and the per-mint nonce makes two minters' objects differ.
+- Hosts cannot protect a custom ref (GitHub rulesets refuse the pattern; a plain git remote
+  accepted a forced push even with `receive.denyNonFastForwards`), so the high-water mark is the
+  clients' own protection, and it is load-bearing.
+- A plain push is a compare-and-swap only against a remote that moved forward: it lands on a ref that was forced
+  back or deleted. A push that names its expected commit lets the remote's ref move from one value alone, which is
+  what a chain of grants needs, and what `git update-ref` always gave Local mode.
+- The fetch before a mint's push buys likelihood, never safety, and is a fifth of a mint against a hosted remote.
+  Who wrote a Ledger's last two commits is read from the Ledger, so the rule that spares the fetch needs no clock, no
+  record of its own and no setting, and it can only cost a push: two clones that share a clone id, or a head that
+  moved, are refused by the remote.
+- Group commit and the winner's wait came from measurement: two clones minting back to back lost
+  about 0.6 % of mints to contention before; with the wait on the loser, a loser kept building on
+  heads the winner had already replaced. After: 1 600 mints from 16 clients in 200 Ledger commits
+  and 16–19 s instead of 212 s, and two clones split their wins evenly.
+- A draft is read from the working tree, and its final number from the Ledger, because the clone that minted
+  it is not the only place it lives: a draft is committed on a branch, checked out elsewhere, and synced from
+  any clone. The pair on the Ledger is what lets a Citation of the draft, in any tree, be told its final id: it
+  is a grant, and grants are the Ledger's.
+- A draft is committed and reviewed before its number is spent, as a Rust RFC's `0000-` placeholder or a
+  towncrier orphan fragment is; refusing it at the first commit made drafting a single sitting on one machine,
+  and left a contributor without push rights on `refs/tessera/*` no clean pull request. The gate moves to where
+  the draft would land.
+- A grant's order is a statement about the change, as a move is, so it is written in the tree, where the
+  change's reviewer reads it and whoever syncs the branch applies it. An order never rots: a number written in
+  the tree would be false as soon as another clone minted. Sync prints each grant it makes, so the author
+  reads the exact numbers once they are given.
+- A draft mint that wrote the shared Ledgers would spend the very thing drafting defers: a user who drafts
+  before declaring the right registries would find every Registry of the first configuration created, its
+  prefix recorded for ever.
+
+## 4. Consequences
+
+- **A mint that fetches first costs a fetch, a push and a fetch**, the last being the read-back: 3.3 s at the median
+  against GitHub, and 0.15 s against a bare repository on local disk (2026-12-02, git 2.43.0 over HTTPS, a
+  round trip of 24 ms, 40 mints in series by one clone). The three operations are 96 % of the hosted figure. A mint that
+  pushes first (section 2) costs the push and the read-back. Bursts are amortised by group commit.
+- **Mint titles are permanent remote data**: a Ledger commit stays fetchable by its SHA after its
+  ref moves, until the host's own cleanup runs. A title must never carry a secret.
+- **A Ledger moved backwards on the remote can grant a number twice**: the high-water mark
+  protects only the heads a clone saw. A clone accepts the remote
+  head when it has seen no head of the Registry (a fresh clone) or when its last-seen head is that
+  head or an ancestor of it. After a rewind, a clone that never saw past the rewound head mints on
+  it and grants again the numbers the lost commits granted; a clone that saw a lost commit refuses
+  `E-ALLOC-REGRESSION`. After a deleted ref, a fresh clone creates a new Ledger and mints on it only while no number
+  has landed since the Registry's declaration; after one, it refuses section 2's `E-ALLOC-ABSENT`.
+- **Two clones that both ran Local mode and then add one remote** hold two histories; publishing
+  refuses, and a human decides which history is kept.
+- **Gaps are allowed** in every Registry's numbering: an abandoned branch's numbers stay owned.
+- **Recovering a bad Ledger** (an adoption gone wrong, a lost or divergent history) is the reset
+  red button's decision, which keeps this ADR's invariant: never twice.
+- **Two clones whose clone parts match** (6 hexadecimal digits, 24 bits) and whose drafts share `k` in one
+  Registry write one Provisional id for two drafts, and `sync` grants both one number. The odds for a given
+  pair of clones are 1 in 16 777 216 before `k` is counted; a stated limit.
+- **Non-goal:** reusing or renumbering a number, ever.
+- **Not measured yet:** GitLab, Bitbucket and Gitea's handling of custom refs; a remote reached over SSH, and
+  `http.proactiveAuth`; a mint that pushes first, against any host; three clones minting at once against a hosted
+  remote.
+
+## 5. Alternatives rejected
+
+- **A counter in a branch or in a file of the default branch.** Two branches allocate the same
+  number and learn it at merge.
+- **A central allocation service.** It adds a server, an account and a vendor between a team and
+  its own repository.
+- **A fixed count of retries, with the wait on the loser.** Measured to starve one clone; replaced
+  by a time budget with the winner's wait.
+- **A mint that pushes first whenever its clone holds a head.** Where several clones write a Registry, most mints
+  then lose a push, and a mint costs more than one that fetches: modelled on GitHub's medians, 3.7 s against 3.3 s
+  for four clones sharing a Registry, at any pace.
+- **A view trusted for a time, and fetched again once it is old.** Age decides nothing. A head that moved costs one
+  refused push, about 0.5 s, and a head that did not move saves a fetch of 0.70 s, so for a clone that writes a
+  Registry alone no age makes the fetch the better bet; a clone that does not write it alone is told so by the
+  Ledger's last two commits, at any age. An age would also need a clock and a record that outlive the engine. The
+  first mint after a long idle therefore pushes first where section 2's conditions hold, and loses that one push
+  where a colleague wrote meanwhile.
+- **One push that names the expected head of every Ledger.** It cannot name a Ledger the view lacks, it needs a host
+  that takes an atomic push, and it would fail a quiet Registry's mint on a busy one's grant.
+- **A first push for every command that writes a Ledger.** Their plans read several ledgers and the Default branch,
+  and a refusal computed on a view is one a fetch may lift.
+- **The winner's wait capped, or taken before the mint's fetch.** Modelled on GitHub's medians, each is faster for
+  two clones and refuses more mints of three: 2 % at a cap of 0.5 s.
+- **The engine speaking git's protocol itself**, to carry the push and the read-back on one connection. Not taken: a
+  budget of 2.5 s does not call for it, and the engine would own a wire client, its authentication and its proxies.
+- **Silent offline fallback to provisional ids.** A team would discover drafts it never asked for;
+  provisional is explicit.
+- **A mint that finalises the pending drafts first.** It renames files the user did not ask to rename, prints
+  the final ids once, in another command's output, and leaves the pair nowhere a later Citation can find it.
+- **A clone's own record of every draft.** A draft committed on a branch that is not checked out could neither
+  be synced nor skipped, and it blocked every mint of the clone. The same record kept for a text-keyed row
+  alone made that draft invisible to every other clone and uncommittable.
+- **Refusing a draft at its first commit.** Drafting was a single sitting on one machine, and every number
+  was spent before anyone reviewed the work.
+- **Granting drafts in creation order only.** The user who drafts a registry's first entries wants to say
+  which is first, and creation order is an accident of the order they were written in.
+
+## 6. Acceptance criteria
+
+- AC-8 — Atomic mint, two clones
+- AC-9 — Atomic mint, one clone
+- AC-10 — False-win guard
+- AC-11 — Regression refused
+- AC-12 — Provisional
+- AC-13 — Mint output
+- AC-19 — Local mode
+- AC-165 — Every Ledger row records its grant date
+- AC-273 — A Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
+- AC-274 — A mint never finalises a draft, and a draft never blocks a mint
+- AC-275 — sync grants each Provisional id its number once, from the working tree, and records it in the Ledger's map
+- AC-276 — sync rewrites every Citation of the drafts it grants, and every stale Citation
+- AC-277 — A draft's verdict in every tree: stale once the Ledger maps it, a notice on a branch, refused where it lands
+- AC-246 — A publish is judged by its read-back, and a publish that lands in part says what landed and what to do
+- AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft
+- AC-464 — The first grant of a prefix whose tree shows another numbering of it is refused, its next: the move into the Registry, and classifying the evidence lifts it
+- AC-470 — No two refs Tessera writes differ only in case
+- AC-471 — A Ledger push takes effect only on the head it was built on: a remote that holds another head, or none, keeps its ref
+- AC-472 — A mint pushes on the Ledger head its clone holds, with no fetch first, where the clone wrote that head and its parent
+- AC-473 — A mint whose Ledger head is behind the remote's loses one push and nothing else: it then grants as a mint that fetches first, and never a number twice
+- AC-474 — The winner's wait is taken only while another clone is writing: a head another clone granted earlier starts none
+- AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head

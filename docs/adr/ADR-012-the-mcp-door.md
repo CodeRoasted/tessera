@@ -1,0 +1,135 @@
+# ADR-12 — The MCP door
+
+## 1. Context
+
+Agents are Tessera's main users, and they reach tools through the Model Context Protocol. An agent
+door must answer exactly what the CLI and the editor answer, must not flood an agent's context,
+must never change shared state, and must be closable at once without stopping the human's own tools.
+
+## 2. Decision
+
+- **A thin client of the engine.** `tessr system mcp` maps each tool call to one engine request and returns
+  the engine's answer verbatim, as one text item of canonical JSON; it holds no resolution, parsing,
+  Citation, bounding or policy logic and imports only what the CLI and the language server import.
+  It serves one clone, the working tree it started in, and ignores MCP `roots`.
+- **Eight read-only tools**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list` and `kinds` (RUL-113;
+  `hint` by RUL-157, decided, not built), listed in that order, annotated read-only and idempotent; `kinds` lists every
+  declared Registry and the Address forms it serves, `list` every allocated number of one Registry with its title and
+  state, so an agent navigates by Address and never needs a path. A refusal is a tool result with `isError: true`
+  carrying the diagnostic in the one message shape. `brief` takes `short`, the short brief (ADR-10). `hint` takes
+  `text`, the user's message, and maps to `POST /v1/hint` with `{"text", "tree": "worktree"}`: it answers the Prompt
+  hint's JSON (ADR-22.2), pointers with their titles and never a node's text, bounded by the hint's own 5 items, with
+  no deadline of the hook's; the endpoint table opens `POST /v1/hint` to the MCP door beside the Prompt hint (AC-321).
+- **The pointer-first habit** (RUL-157; decided, not built), carried where each client reads it, since none reads
+  every carrier (AC-322):
+  - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's
+    message as text. It returns the declared addresses and names the message mentions, each with its title and why
+    it matched: pointers, never a document's text. Then call brief on the addresses you need, and read them before
+    relying on them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve
+    accepted."
+  - **the plugin's skill**, `tessera-lookup`, which `tessr setup agents` writes and which loads in claude.ai chat,
+    Cowork and Claude Code alike, where the plugin's hook, language server and stdio server do not all run: with the
+    `tessera` tools present, call `hint` with the user's message first, then `brief` the addresses it returns; in a
+    shell, `tessr brief` and `tessr resolve` as today; never invent an id;
+  - **the server's `instructions`**, at `initialize` and at `server/discover`, a bonus where a client reads them,
+    beginning: "Call hint with the user's message first: it returns the declared addresses and names the message
+    mentions, with titles, never content. Then call brief on the addresses you need, and read them before relying on
+    them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve accepted." The
+    sentences after it are the door's today, `hint` added to the list of what each tool answers.
+    *Amended* (decided on 2026-12-02, built; RUL-189): they end with the sentences on drafting that ADR-34.2.11.8
+    fixes, for an agent that also holds a shell.
+- **Read-only, enforced in the engine**: a request carrying `X-Tessera-Door: mcp` to any
+  side-effecting endpoint is refused `E-MCP-READONLY` before it is queued. Agents mint and adopt
+  through the CLI, under the human's review of the commit. The door has no write tool: the clone-local
+  cache writes once decided here were retired with the knowledge cache.
+- **stdio only** (RUL-61); a network transport, its authentication and the public door's limits are
+  designed with the public door.
+- **Both protocol eras** (RUL-74): the current revision, `2026-07-28` (no handshake, a version on
+  every request, `server/discover`), and the handshake revisions `2025-11-25` and `2025-06-18`. The
+  first request fixes the era of the process; a request of the other era afterwards is `-32600`.
+- **The allowlist** (RUL-57, RUL-58, RUL-75): a client is admitted only when the MCP door is open and
+  the Desired state's `mcp.clients` holds its name exactly; the name is the `tessr system mcp --client
+  <name>` launch argument the project's plugin file sets, in both eras, never the self-reported
+  `clientInfo`. With no `[mcp]` table no client is admitted. The engine re-applies the rule to every
+  request, so removing a name closes its sessions at their next call once fetched.
+- **Bounds** (RUL-59): `mcp.max_results` (default 100) and `mcp.max_bytes` (default 48 000) bound
+  every answer. The byte default sits under 50 000 because Claude Code shows a tool result inline up
+  to 50,000 characters, and an answer never holds more characters than bytes. Each bounded list is cut by count at an `offset`, then filled greedily in a fixed
+  order (neighbours before the node's text) while the encoding fits; a Truncation record states what
+  was cut and the `next_offset`. An answer that cannot fit even emptied is refused `E-MCP-BOUND`. A
+  table row's cells are never cut.
+- **The kill switch** (RUL-60): `tessr system mcp close | open | status`, per clone, persisted in the runtime
+  state across restarts. From the moment `close` returns, every MCP request is refused
+  `E-MCP-CLOSED`, a request already running included; open sessions end at their next call. The
+  CLI, the hook and the language server are never affected, and the engine does not restart.
+- **A rate limit** (RUL-76): one door process serves at most `mcp.max_calls_per_minute` tool calls
+  in any 60 s window, on a monotonic clock; a call over the limit answers `E-MCP-RATE` with the
+  seconds to wait, and the process keeps serving. Its default, 130, was fixed by measuring agents
+  doing their ordinary work through the door (RUL-79): twice the largest 60 s count observed.
+- **Agents' setup**: `tessr setup agents` writes the plugin's MCP server declaration with
+  `--client`, and the `[mcp]` table admitting it where the project has written none and the
+  configuration file is the default branch's (ADR-26.2.12). The door admits the plugin once the
+  commit holding that table lands on the default branch: `[mcp]` is read from the Desired state
+  alone.
+
+## 3. Why
+
+- A thin door cannot disagree with the CLI or the editor: every answer is the engine's.
+- The Prompt hint reaches an agent only through Claude Code's `UserPromptSubmit` hook. Any other MCP client, and
+  claude.ai chat, which ignores a plugin's hooks, reaches the same pointers by a tool call, and the habit of making
+  it first by the tool's description, the one carrier every client shows its agent (RUL-157).
+- Bounds protect an agent's context and the engine's time; neighbours first, because a long
+  document pushing out its neighbours loses what no file read recovers.
+- The launch argument lives in a file the project reviews; `clientInfo` is optional in the current
+  revision, which advises servers not to base security on it.
+- Both eras, because a modern-only server fails every handshake client (Claude Code's v1 runtime
+  and `MCP_PROTOCOL_NEGOTIATION=legacy` among them) and a handshake-only server fails modern-only
+  clients; "we need to be up to date" made the current revision a requirement.
+- The current revision makes servers rate-limit tool calls; a per-process limit costs nothing to
+  the human's own tools.
+- Deny by default costs one reviewed line; an open default would let any agent host the user
+  installs read the Knowledge base through a door nobody chose.
+
+## 4. Consequences
+
+- **The allowlist is not authentication**: on stdio the server runs as the user, and any program the
+  user runs can launch the door with any name, or run `tessr` directly. It is a policy guard against
+  hosts the project did not intend.
+- **The kill switch is not a sandbox** for an agent that also has a shell; it guarantees the door
+  stops answering, at once.
+- **Reopening needs the host to start the server again**, deliberately.
+- **Bounds that cut too often** make the door chatty; the default was checked against the measured
+  distribution of response sizes before it was built.
+- **The rate limit reads a clock**, which no replay logic does; a transcript stays byte-deterministic
+  for any session under the limit.
+- **Non-goals**: MCP resources, prompts or sampling; any write tool, and any tool that pushes or publishes.
+
+## 5. Alternatives rejected
+
+- **Per-client tokens on stdio.** A secret in configuration files and a leak surface, protecting
+  nothing a same-user process cannot read.
+- **Admit every client until a table restricts them.**
+- **A per-user kill switch** (every clone at once): it needs state outside every clone.
+- **Keep sessions alive refusing calls** after a close: it invites a host to retry in a loop.
+- **An HTTP transport now**: an open network listener before its authentication is designed.
+- **A single pinned revision** (`2025-06-18`): a defect to remove, not a stated limit.
+- **Defer the rate limit to the public door.**
+
+## 6. Acceptance criteria
+
+- AC-93 — Thin door
+- AC-94 — The engine's answer, verbatim
+- AC-95 — The count bound
+- AC-96 — The size bound
+- AC-97 — Bounds configuration
+- AC-98 — The allowlist
+- AC-99 — The kill switch
+- AC-100 — Read-only
+- AC-101 — Determinism
+- AC-102 — Errors
+- AC-112 — Agents
+- AC-120 — The door's two protocol eras
+- AC-121 — The door's rate limit
+- AC-169 — The list and kinds reads
+- AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
+- AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id

@@ -1,0 +1,2583 @@
+"""The identity of cited sections (UG-8.4): a citation means the title its address held in the
+commit that introduced the citation's line (plain blame), and the cited node is followed from there to
+the judged tree by exact proofs only; anything else is refused with a named choice.
+
+- **Citations** are UG-8.1's definition (`citations.py`, the one citation table). Only citations with
+  segments whose entry is bound or followed in the judged tree reach this judge; every other citation is
+  `check`'s (UG-1.2).
+- **Attribution** (UG-19.2) runs the pinned blame invocation, one call per citing file with every citation
+  line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
+  `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `HEAD..` for the working
+  tree and `--contents - HEAD..` for the staged tree, with the five reading rules and the fallback.
+- **Every git call that reads an object carries `--no-replace-objects`**: the judge's `Git` is
+  `Git.history()`, which prefixes it to every invocation; a non-empty `info/grafts` is refused.
+- **Meaning and lineage** (UG-8.4–UGD-8.3): the entry's document at the introducing commit is located on
+  the judged tree's first-parent history by following its path back through exact moves (UG-9.2's rule
+  read backwards), and the node is followed along every step that changes the entry's blob by rules
+  R1 (exact), R2 (body edit), R3 (renamed in place), the confirmations covering a break: the judged tree's
+  moves file's `confirm` lines. A citation
+  off the first-parent chain enters it at the first first-parent commit that has its introducing commit as an
+  ancestor, judged as one step. A chain that starts at a commit relocating the registry
+  (UGD-7.1) continues below the former storage, each document read under the declaration it was written in.
+
+`judge` returns one verdict per citation it is given; `check` (UG-7.1) calls it for the citations its own
+table routes here (UG-1.2), and `renumber` and `confirm` call it too."""
+
+from __future__ import annotations
+
+import bisect
+import contextvars
+import hashlib
+import os
+import re
+import threading
+import tomllib
+from collections import Counter, deque
+from dataclasses import dataclass, field, replace
+from functools import partial
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_registries, readable_at,
+                             registries_at, registries_at_many, relocated)
+from ..config.template import NUMBERED
+from ..documents import address as grammar
+from ..documents.forms import form_key, node_table
+from ..documents.markdown import canonical_body, masked_form, split_lines, top_headings
+from ..documents.rows import LOCATOR_MARK, TABLE
+from ..foundation.errors import NOWHERE, Diagnostic, fail
+from ..foundation.gitio import Git, failed
+from ..foundation.wire import canonical_json
+from ..registries.entries import EntryState, Judgement, judge
+from ..registries.history import BlobForms, first_parent_reaches, follow_targets
+from ..registries.index import DerivedIndex
+from ..registries import drafts, moves as moving
+from ..registries.ledger import VACATED, LedgerHead
+from ..registries.moves import DROPPED as DROPPED_TARGET, Confirmation, SectionMove
+from ..registries.trees import CommitTree, IndexTree, Tree, has_grafts, merge_heads, parse_raw
+from . import baseline as baselines
+from .citations import Citation, CitationTable, citation_table
+
+GIT_FLOOR = (2, 34, 1)
+TREE = "tree"
+SHALLOW_MARK = "shallow:"
+BASELINE_MARK = "baseline:"
+ADOPTED_MARK = "adopted:"
+CHANGE = "change"
+RESOLVES = "resolves"
+STALE = "stale"
+IDENTITY = "identity"
+DROPPED = "dropped"
+HISTORY = "history"
+PAIRED = "paired"
+REFORMED = "reformed"
+SHALLOW = "shallow"
+OUTSIDE = "outside"
+_REGULAR = ("100644", "100755")
+_VERSION = re.compile(r"git version (\d+)\.(\d+)(?:\.(\d+))?")
+_HEADER = re.compile(rb"([0-9a-f]{40}|[0-9a-f]{64}) (\d+) (\d+)(?: \d+)?\Z")
+BLAME = ("-c", "diff.algorithm=myers", "-c", "diff.indentHeuristic=true", "blame", "--porcelain",
+         "--no-ignore-revs-file", "--no-textconv", "--no-root")
+STALE_NEXT = "tessr fix"
+SHALLOW_NEXT = "git fetch --unshallow"
+
+
+def cpus() -> int:
+    """The CPUs available to the engine, c (UG-19.2): its affinity where the OS has one, else every CPU."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+
+
+class Batch:
+    """One request's blames on the pool (UG-21.1, *The pool shares its workers among the batches waiting*): its tasks
+    not yet started, in the order submitted, how many of them run, and its place in the pool's line. `results` waits
+    for them; a request has at most one batch on the pool, since it waits for its batch before it submits another."""
+
+    def __init__(self, pool: "BlamePool", tasks: list[Callable[[], Any]]):
+        self._pool = pool
+        self._done = threading.Condition(pool._mutex)
+        self.waiting: deque[tuple[int, Callable[[], Any]]] = deque(enumerate(tasks))
+        self.running = 0
+        self.turn = 0
+        self._left = len(tasks)
+        self._values: list[Any] = [None] * len(tasks)
+        self._failures: dict[int, BaseException] = {}
+
+    def finished(self, index: int, value: Any, failure: BaseException | None) -> None:
+        """Task `index` returned `value` or raised `failure`; called by its worker with the pool's lock held."""
+        self.running -= 1
+        self._left -= 1
+        if failure is None:
+            self._values[index] = value
+        else:
+            self._failures[index] = failure
+        self._done.notify_all()
+
+    def results(self) -> list[Any]:
+        """Each task's result, in the order of the tasks, whatever order they ran in. When a task fails (or the
+        waiting thread is interrupted), the tasks not yet started are withdrawn and those running are awaited before
+        the exception is raised: of the failed tasks, the first in the order of the tasks."""
+        with self._done:
+            try:
+                while self._left and not self._failures:
+                    self._done.wait()
+            finally:
+                self._left -= self._pool._withdraw(self)
+                while self.running:
+                    self._done.wait()
+            if self._failures:
+                raise self._failures[min(self._failures)]
+            return self._values
+
+
+class BlamePool:
+    """The engine's one pool of attribution workers (UG-21.1, *Workers within the budget*; UG-19.2): every blame of
+    every request runs on it, none on a request's thread, so at most w blames run at once however many requests are
+    served. The engine sizes it once at start (`size`, with the w of `connections.capacity`); a worker thread is
+    started only when a task finds none idle, up to w.
+
+    A request submits its blames as one batch, and the batches with blames waiting stand in a line (UG-21.1, *The pool
+    shares its workers among the batches waiting*): a batch joins the line's end when it is submitted and goes back to
+    the end each time a worker takes one of its blames; a free worker takes the next blame of the batch that has the
+    fewest blames running, the first in the line among those. So no batch waits for another to finish: a commit hook's
+    few blames are not queued behind another request's full build. The order decides when a blame runs, never what it
+    answers: each batch's results are returned in the order of its tasks (AC-31)."""
+
+    def __init__(self) -> None:
+        self._mutex = threading.Lock()
+        self._ready = threading.Condition(self._mutex)
+        self._line: list[Batch] = []
+        self._turns = 0
+        self._workers = 0
+        self._threads = 0
+        self._idle = 0
+        self._local = threading.local()
+        self._started: list[threading.Thread] = []
+
+    def size(self, workers: int) -> None:
+        """At most `workers` blames run at once from now on: a worker past that count ends once its task is done."""
+        if workers < 1:
+            raise ValueError(f"the attribution pool needs at least one worker, not {workers}")
+        with self._ready:
+            self._workers = workers
+            self._ready.notify_all()
+
+    def end(self) -> None:
+        """Every worker ended and joined, the pool unsized until `size` is called again: what the engine does once it
+        has stopped and no blame runs (`Engine.end`), so an engine served in a process that goes on leaves no worker
+        behind."""
+        with self._ready:
+            self._workers = 0
+            self._ready.notify_all()
+            started, self._started = self._started, []
+        for worker in started:
+            worker.join()
+
+    def on_pool(self) -> bool:
+        """Whether the calling thread is one of the pool's workers."""
+        return getattr(self._local, "worker", False)
+
+    def run(self, tasks: list[Callable[[], Any]]) -> list[Any]:
+        """Each task's result, in the order of `tasks`, every task run on the pool as one batch (`Batch.results`)."""
+        return self.submit(tasks).results()
+
+    def submit(self, tasks: list[Callable[[], Any]]) -> Batch:
+        """`tasks` as one batch at the line's end; its results are read with `Batch.results`. Each runs in the context
+        of the thread that submits it, so its object reads are its request's (ADR-29.2.1)."""
+        batch = Batch(self, [partial(contextvars.copy_context().run, task) for task in tasks])
+        if not tasks:
+            return batch
+        with self._ready:
+            if self._workers < 1:
+                raise RuntimeError("the attribution pool was never sized: the engine sizes it at start")
+            batch.turn = self._next_turn()
+            self._line.append(batch)
+            waiting = sum(len(queued.waiting) for queued in self._line)
+            self._started = [worker for worker in self._started if worker.is_alive()]
+            for _ in range(min(self._workers - self._threads, waiting - self._idle)):
+                worker = threading.Thread(target=self._work, name="tessr-blame", daemon=True)
+                self._started.append(worker)
+                worker.start()
+                self._threads += 1
+            self._ready.notify(len(tasks))
+        return batch
+
+    def _next_turn(self) -> int:
+        self._turns += 1
+        return self._turns
+
+    def _withdraw(self, batch: Batch) -> int:
+        """`batch`'s tasks not yet started leave the pool; how many. Called with the pool's lock held."""
+        withdrawn = len(batch.waiting)
+        if withdrawn:
+            batch.waiting.clear()
+            self._line.remove(batch)
+        return withdrawn
+
+    def _work(self) -> None:
+        self._local.worker = True
+        with self._ready:
+            while True:
+                while not self._line and self._threads <= self._workers:
+                    self._idle += 1
+                    self._ready.wait()
+                    self._idle -= 1
+                if self._threads > self._workers:
+                    self._threads -= 1
+                    self._ready.notify()
+                    return
+                batch = min(self._line, key=lambda queued: (queued.running, queued.turn))
+                index, task = batch.waiting.popleft()
+                if not batch.waiting:
+                    self._line.remove(batch)
+                batch.running += 1
+                batch.turn = self._next_turn()
+                self._mutex.release()
+                value, failure = None, None
+                try:
+                    value = task()
+                except BaseException as exc:
+                    failure = exc
+                finally:
+                    self._mutex.acquire()
+                batch.finished(index, value, failure)
+
+
+POOL = BlamePool()
+"""The engine's attribution pool (UG-21.1, *Workers within the budget*): one per engine process, sized at its start."""
+
+
+JUDGE_NEEDS = "the citation judge needs git 2.34.1 or later, the oldest git its blame invocation is measured on"
+
+
+def check_git_version(git: Git, needs: str = JUDGE_NEEDS) -> None:
+    """Below git 2.34.1 the citation judge does not start (UGD-8.3): every verdict exits 2. `needs` names the
+    verb that refuses and why (`tessr ledger reset` checks the same floor before its first git call, UGD-18)."""
+    text = git.check("--version").text.strip()
+    match = _VERSION.match(text)
+    found = tuple(int(group or 0) for group in match.groups()) if match else None
+    if found is None or found < GIT_FLOOR:
+        raise fail("E-GIT-VERSION", "git", needs, "git 2.34.1 or later", text or "no version", "install git 2.34.1 or later and put it first on PATH")
+
+
+def grafts_error(git: Git) -> Diagnostic:
+    location = git.check("rev-parse", "--git-path", "info/grafts").text.strip()
+    return Diagnostic("E-RESOLVE-SHALLOW", location,
+                      "the identity of cited sections reads history, and this repository holds info/grafts, "
+                      "which no flag neutralises", "a repository without grafts", "a non-empty info/grafts",
+                      "git replace --convert-graft-file", path=NOWHERE)
+
+
+def history_refusal(git: Git) -> Diagnostic | None:
+    """The identity of cited sections refused as a whole: a non-empty `info/grafts`, which no flag neutralises, is
+    the judgement's one error and no citation gets a verdict; None when history can be read. `CitationJudge.judge`
+    returns it, and the LSP door's semantic tokens read it, so no routed citation reads refused where `check`
+    locates none (UG-5.1, what reads grey or red)."""
+    return grafts_error(git) if has_grafts(git) else None
+
+
+def has_segments(citation: Citation) -> bool:
+    return "." in citation.address
+
+
+# -- attribution (UG-19.2) --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class BlameLine:
+    final: int
+    commit: str
+    path: str
+    line: int
+    boundary: bool
+    text: bytes = b""
+    """The line's bytes in the blamed tip, its line ending excluded."""
+
+
+def _unquote(raw: bytes) -> str:
+    """A path as git writes it after `filename `: C-quoted when it holds special bytes."""
+    if not raw.startswith(b'"'):
+        return raw.decode("utf-8", "surrogateescape")
+    out = bytearray()
+    index = 1
+    escapes = {ord("n"): 10, ord("t"): 9, ord('"'): 34, ord("\\"): 92, ord("a"): 7, ord("b"): 8, ord("f"): 12,
+               ord("r"): 13, ord("v"): 11}
+    while index < len(raw) - 1:
+        byte = raw[index]
+        if byte == 92:
+            following = raw[index + 1]
+            if 48 <= following <= 55:
+                out.append(int(raw[index + 1:index + 4], 8))
+                index += 4
+                continue
+            out.append(escapes[following])
+            index += 2
+            continue
+        out.append(byte)
+        index += 1
+    return bytes(out).decode("utf-8", "surrogateescape")
+
+
+def parse_porcelain(out: bytes) -> list[BlameLine]:
+    """`git blame --porcelain`: a commit's `boundary` and `filename` are written with its first group; a
+    later group of the same commit repeats `filename` only when the commit touched several paths."""
+    rows: list[BlameLine] = []
+    boundary: set[str] = set()
+    filename: dict[str, str] = {}
+    commit, original, final = "", 0, 0
+    for raw in out.split(b"\n"):
+        if raw.startswith(b"\t"):
+            rows.append(BlameLine(final, commit, filename[commit], original, commit in boundary, raw[1:]))
+            continue
+        header = _HEADER.match(raw)
+        if header is not None:
+            commit, original, final = header.group(1).decode("ascii"), int(header.group(2)), int(header.group(3))
+        elif raw == b"boundary":
+            boundary.add(commit)
+        elif raw.startswith(b"filename "):
+            filename[commit] = _unquote(raw[len(b"filename "):])
+    return rows
+
+
+@dataclass(frozen=True)
+class Shallow:
+    """The clone's shallow file (UG-19.2 rule 3): its commits, and a digest every history-derived record of
+    the index is keyed by, so a clone deepened, unshallowed or re-shallowed recomputes them (UG-19.2)."""
+
+    commits: frozenset[str]
+    digest: str
+
+    @staticmethod
+    def read(git: Git) -> "Shallow":
+        path = Path(git.check("rev-parse", "--git-path", "shallow").text.strip())
+        path = path if path.is_absolute() else Path(git.worktree) / path
+        data = path.read_bytes() if path.is_file() else b""
+        return Shallow(frozenset(data.decode("ascii").split()), hashlib.sha256(data).hexdigest())
+
+
+class _Fallback(Exception):
+    """A line the range call cannot attribute (UG-19.2 rules 2 and 5): the file is blamed in full."""
+
+
+@dataclass(frozen=True)
+class Bound:
+    """The identity baseline an attribution is bounded by (ADR-6.2, UG-8.4): `commit`, the effective identity
+    baseline C, given as `^C` to every blame and keying every attribution record; and `earlier`, every value the key
+    held on the default branch's first-parent history, newest declaration first, which bound the attribution of a line
+    git credits to another boundary commit. The read point is no part of a key: a blame bounded by `^C` reads no
+    configuration, and a line credited to C is read in a form every step to the read point leaves equal, which the
+    lineage record's own key names."""
+
+    commit: str
+    earlier: Callable[[], list[str]]
+    adopted: bool = False
+    """Whether `commit` is a Registry's adoption commit A_K rather than the effective identity baseline (ADR-6.2,
+    RUL-162.2): a line it holds is introduced there all the same, marked `ADOPTED_MARK`, since A_K is never verified
+    and may be older than the readable boundary."""
+
+    @property
+    def mark(self) -> str:
+        return ADOPTED_MARK if self.adopted else BASELINE_MARK
+
+    def below(self, git: Git, commit: str) -> str | None:
+        """The newest earlier identity baseline that is `commit` or one of its ancestors; None when there is none."""
+        return next((value for value in self.earlier()
+                     if value == commit or git.is_ancestor(value, commit)), None)
+
+
+class Attributor:
+    """Introducing commits of citation lines, cached per tip in the derived index (`attributions`), with
+    the last tip each slot served (`attribution-last`) from which a range call continues."""
+
+    def __init__(self, git: Git, index: DerivedIndex, prefixes: list[str], shallow: "Shallow",
+                 bound: Bound | None = None, descends: Callable[[str, str, str], bool] | None = None):
+        self.git = git
+        self.index = index
+        self.prefixes = sorted(prefixes)
+        self.shallow = shallow.commits
+        self.shallow_digest = shallow.digest
+        self.zero = git.zero_oid()
+        self.bound = bound
+        self.descends = descends
+        """Whether a commit descends from an adoption floor, `(floor, commit, tip)` (`History.descends_from`)."""
+        self._roots: dict[str, bool] = {}
+        self._roots_lock = threading.Lock()
+        self._tip: str | None = None
+
+    def _key(self, **extra: Any) -> dict[str, Any]:
+        bounded = ({"adopted" if self.bound.adopted else "baseline": self.bound.commit} if self.bound is not None
+                   else {})
+        return {"prefixes": self.prefixes, "shallow": self.shallow_digest, **bounded, **extra}
+
+    def _bound(self) -> str | None:
+        return self.bound.commit if self.bound is not None else None
+
+    def _bounded(self, revision: list[str]) -> list[str]:
+        """`revision` with the identity baseline's `^C` beside it (UG-19.2)."""
+        return [f"^{self.bound.commit}", *revision] if self.bound is not None else revision
+
+    def blame(self, path: str, lines: list[int], revision: list[str], contents: bytes | None = None,
+              first_parent: bool = False) -> list[BlameLine]:
+        """One file's porcelain lines, blamed on the engine's pool and nowhere else (UG-21.1): a blame on any other
+        thread would run past the w the descriptor budget allows, so it is refused as a defect."""
+        if not POOL.on_pool():
+            raise fail("E-ENGINE-INTERNAL", path, "a blame ran outside the engine's attribution pool",
+                       "every blame on the pool's workers", f"a blame on thread {threading.current_thread().name}",
+                       "report this to the Tessera maintainers")
+        ranges = [arg for line in lines for arg in ("-L", f"{line},{line}")]
+        stdin = ["--contents", "-"] if contents is not None else []
+        followed = ["--first-parent"] if first_parent else []
+        out = self.git.check(*BLAME, *followed, *ranges, *stdin, *revision, "--", path, input_bytes=contents).stdout
+        return parse_porcelain(out)
+
+    def _is_root(self, commit: str) -> bool:
+        """Whether `commit` has no parent, read once per commit whichever blame thread asks first (AC-195)."""
+        with self._roots_lock:
+            if commit not in self._roots:
+                found = self.git.objects([commit])[0]
+                if found is None or found[1] != "commit":
+                    raise fail("E-GIT", "git cat-file", "a commit git blame named cannot be read", f"commit {commit}",
+                               "no such commit" if found is None else f"a {found[1]}",
+                               "see why git cannot read the objects of this clone: git fsck")
+                header = found[2].split(b"\n\n", 1)[0]
+                self._roots[commit] = not any(line.startswith(b"parent ") for line in header.split(b"\n"))
+            return self._roots[commit]
+
+    def read(self, rows: list[BlameLine], last: str | None, cached: dict[str, dict[int, str]] | None,
+             full: bool, bound: str | None, path: str) -> dict[int, str]:
+        """Rules 1-5 of UG-19.2 on one file's porcelain lines, `path` the file's path in the blamed tip; `last` is the
+        range's last-seen tip; `bound`, the identity baseline the blame was given as `^<bound>`, None for an unbounded
+        blame (ADR-6.2): a line the identity baseline holds is introduced there (`BASELINE_MARK`), one git credits to
+        it and, in a full call, one git credits to another boundary commit whose bytes its blob holds (`_held`); any
+        other line a full call credits to another boundary commit keeps its own introduction (`_beyond`)."""
+        held = self._held(rows, last, bound, path) if full and bound is not None else set()
+        out: dict[int, str] = {}
+        for row in rows:
+            if row.commit == self.zero:
+                out[row.final] = TREE
+            elif not row.boundary:
+                out[row.final] = row.commit
+            elif last is not None and row.commit == last:
+                found = (cached or {}).get(row.path, {}).get(row.line)
+                if found is None:
+                    raise _Fallback()
+                out[row.final] = found
+            elif row.commit == bound or row.final in held:
+                out[row.final] = (self.bound.mark if bound == self.bound.commit else BASELINE_MARK) + bound
+            elif row.commit in self.shallow:
+                out[row.final] = SHALLOW_MARK + row.commit
+            elif self._is_root(row.commit):
+                out[row.final] = row.commit
+            elif not full:
+                raise _Fallback()
+            elif bound is not None:
+                out[row.final] = self._beyond(row)
+            else:
+                raise fail("E-ENGINE-INTERNAL", row.path,
+                           "an unbounded blame stopped on a commit that is neither a root nor a shallow boundary",
+                           "a root commit or a commit of the shallow file", row.commit,
+                           "report this repository's history shape to the Tessera maintainers")
+        return out
+
+    def _held(self, rows: list[BlameLine], last: str | None, bound: str, path: str) -> set[int]:
+        """The lines a bounded blame credits to a boundary commit other than `bound` that `bound` holds all the same
+        (ADR-6.2): a merge that reorders a block reads a line its first parent holds as changed, and git then
+        passes it to the branch. Each is looked for in `bound`'s blob at `path`, every identical line counted once: the
+        lines git credits to `bound` take their matches first, then the others in file order; a line matched is
+        `bound`'s, by its final line number."""
+        others = sorted((row for row in rows if row.boundary and row.commit not in (bound, last, self.zero)),
+                        key=lambda row: row.final)
+        if not others:
+            return set()
+        spec = f"{bound}:{path}"
+        blob = self.git.read_paths([spec])[spec]
+        if blob is None:
+            return set()
+        available = Counter(blob.split(b"\n"))
+        for row in sorted(rows, key=lambda row: row.final):
+            if row.boundary and row.commit == bound and available[row.text] > 0:
+                available[row.text] -= 1
+        held = set()
+        for row in others:
+            if available[row.text] > 0:
+                available[row.text] -= 1
+                held.add(row.final)
+        return held
+
+    def _beyond(self, row: BlameLine) -> str:
+        """A line a bounded call credits to a boundary commit other than its bound, a commit reached through a branch
+        forked before the identity baseline (ADR-6.2, the merge case): its introduction found by the same attribution
+        at that commit, bounded by the newest earlier identity baseline below it, or by none."""
+        earlier = self.bound.below(self.git, row.commit)
+        if earlier == row.commit:
+            return BASELINE_MARK + row.commit
+        revision = [f"^{earlier}", row.commit] if earlier is not None else [row.commit]
+        rows = self.blame(row.path, [row.line], revision)
+        found = self.read(rows, None, None, True, earlier, row.path)
+        return found[row.line]
+
+    def _run(self, tasks: dict[str, Callable[[], dict[int, str]]]) -> dict[str, dict[int, str]]:
+        """Each task on the engine's pool (`POOL`); the results merged in path order, so nothing depends on the pool's
+        size, on completion order or on what else the pool ran (UG-21.1, AC-31)."""
+        order = sorted(tasks, key=lambda name: name.encode("utf-8", "surrogateescape"))
+        return dict(zip(order, POOL.run([tasks[path] for path in order])))
+
+    def at_commit(self, tip: str, lines: dict[str, list[int]], slot: str) -> dict[str, dict[int, str]]:
+        """The attribution of every line of `lines` at commit `tip`. The record kept for a tip is the union of
+        every line attributed there (`check --changed` asks for a part of a tip's lines): only the lines it
+        lacks are attributed, and an attribution is a function of the tip and the line alone."""
+        self._tip = tip
+        cached = self.index.get("attributions", self._key(tip=tip))
+        known = _decode(cached) if cached is not None else {}
+        need = {path: [number for number in numbers if number not in known.get(path, {})]
+                for path, numbers in lines.items()}
+        need = {path: numbers for path, numbers in need.items() if numbers}
+        if not need:
+            self._served(tip, slot)
+            return known
+        result = self._attribute(tip, need, slot)
+        merged = {path: dict(rows) for path, rows in known.items()}
+        for path, rows in result.items():
+            merged.setdefault(path, {}).update(rows)
+        self.index.put("attributions", self._key(tip=tip), _encode(merged))
+        self._served(tip, slot)
+        return merged
+
+    def _served(self, tip: str, slot: str) -> None:
+        """The slot's last-seen tip becomes `tip` whenever the slot serves its attributions, computed or read whole
+        from the tip's record (`check --tree default` fills `HEAD`'s record in the `commit` slot, a branch switch
+        lands on a tip already attributed), so the next tip's range call continues from it rather than from an older
+        tip or from nothing; written only when it moves."""
+        key = self._key(slot=slot)
+        last = self.index.get("attribution-last", key)
+        if last is None or last.get("tip") != tip:
+            self.index.put("attribution-last", key, {"tip": tip})
+
+    def _attribute(self, tip: str, lines: dict[str, list[int]], slot: str) -> dict[str, dict[int, str]]:
+        """Each line of `lines` at `tip`, its introducing commit; at the identity baseline itself, every line the tip
+        holds is the baseline's (ADR-6.2), and no blame runs: `git blame ^<C> <C>` has no commit left to blame, and
+        git then reads the working tree's file in its place."""
+        if self._bound() == tip:
+            return {path: {number: self.bound.mark + tip for number in numbers} for path, numbers in lines.items()}
+        last_record = self.index.get("attribution-last", self._key(slot=slot))
+        last = last_record["tip"] if last_record else None
+        previous = None
+        if last is not None and last != tip:
+            stored = self.index.get("attributions", self._key(tip=last))
+            if stored is not None and first_parent_reaches(self.git, last, tip):
+                previous = _decode(stored)
+        if previous is None:
+            result = self._run({path: (lambda path=path, numbers=numbers: self._full(path, numbers, self._bounded([tip])))
+                                for path, numbers in lines.items()})
+        else:
+            touched = self._touched(last, tip)
+            tasks = {}
+            result = {}
+            for path, numbers in lines.items():
+                old = previous.get(path, {})
+                if path not in touched and all(number in old for number in numbers):
+                    result[path] = {number: old[number] for number in numbers}
+                else:
+                    tasks[path] = (lambda path=path, numbers=numbers:
+                                   self._ranged(path, numbers, [f"{last}..{tip}"], last, previous,
+                                                self._bounded([tip]), None))
+            result.update(self._run(tasks))
+        return result
+
+    def _full(self, path: str, numbers: list[int], revision: list[str], contents: bytes | None = None) -> dict[int, str]:
+        found = self.read(self.blame(path, numbers, revision, contents), None, None, True, self._bound(), path)
+        return self._entered(path, found, revision, contents)
+
+    def _entered(self, path: str, found: dict[int, str], revision: list[str], contents: bytes | None) -> dict[int, str]:
+        """Under an adoption floor (ADR-6.2), a line `found` credits to a commit that does not descend from A_K, one a
+        branch forked before the adoption brought in, is introduced at its entry into the first-parent chain: the
+        commit `git blame --first-parent` credits for it, one call per file holding such a line, so nothing written
+        before the adoption is held against it and every rename after its entry is judged."""
+        if self.bound is None or not self.bound.adopted:
+            return found
+        strays = sorted(line for line, credited in found.items()
+                        if _is_commit(credited) and credited == introducing(credited) and not self._descends(credited))
+        if not strays:
+            return found
+        rows = self.blame(path, strays, revision, contents, first_parent=True)
+        return {**found, **self.read(rows, None, None, True, self._bound(), path)}
+
+    def _descends(self, commit: str) -> bool:
+        """Whether `commit`, credited by a blame bounded by `^A_K` at the tip being attributed, descends from A_K."""
+        return self.descends(self.bound.commit, commit, self._tip)
+
+    def _ranged(self, path: str, numbers: list[int], revision: list[str], last: str,
+                previous: dict[str, dict[int, str]], full_revision: list[str], contents: bytes | None) -> dict[int, str]:
+        try:
+            found = self.read(self.blame(path, numbers, revision, contents), last, previous, False, self._bound(), path)
+            return self._entered(path, found, full_revision, contents)
+        except _Fallback:
+            return self._full(path, numbers, full_revision, contents)
+
+    def _touched(self, last: str, tip: str) -> set[str]:
+        """Files touched by any commit of the range, against any parent, both sides of a rename."""
+        out = self.git.check("log", "-m", "--name-only", "--no-renames", "-z", "--format=", f"{last}..{tip}").stdout
+        return {token.lstrip(b"\n").decode("utf-8", "surrogateescape") for token in out.split(b"\0")
+                if token.strip(b"\n")}
+
+    def at_tree(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
+                staged: dict[str, bytes], keep: Callable[[Citation], bool] = has_segments) -> dict[str, dict[int, str]]:
+        """The attribution of the lines of `table`'s citations that `keep` selects (by default those with segments,
+        the identity judge's) in a judged tree; `head_table` is `HEAD`'s whole table beneath a staged or working tree,
+        and `staged` the staged bytes of each of its citing files. `HEAD`'s attributions are brought current for the
+        lines of `head_table` in the judged paths alone (UG-19.2, *The working tree and the staged tree*): a line on
+        the boundary at `HEAD` that the record lacks, a judged file renamed from another path, takes rule 2's
+        fallback. A file `HEAD` cannot hold, an untracked candidate or the path `check --propose` writes untracked,
+        has every line introduced by the judged tree."""
+        lines = table.lines_by_path(keep)
+        if tree.kind == "commit":
+            return self.at_commit(tree.commit, lines, "commit")
+        if tree.commit is None:
+            return {path: {number: TREE for number in numbers} for path, numbers in lines.items()}
+        head = self.at_commit(tree.commit, {path: numbers for path, numbers in head_table.lines_by_path(keep).items()
+                                            if path in lines}, "head")
+        self._tip = tree.commit
+        cached = "--cached" if tree.kind == "index" else None
+        # note: plumbing, so the index is never refreshed (porcelain `git diff` rewrites a stat-dirty index).
+        out = self.git.check("diff-index", "--name-only", "--no-renames", "-z", *([cached] if cached else []),
+                             tree.commit).stdout
+        changed = {raw.decode("utf-8", "surrogateescape") for raw in out.split(b"\0") if raw}
+        buffers = tree.overlay if tree.kind == "worktree" else {}
+        changed |= set(buffers)
+        result: dict[str, dict[int, str]] = {}
+        tasks = {}
+        for path, numbers in lines.items():
+            old = head.get(path, {})
+            if path not in changed and all(number in old for number in numbers):
+                result[path] = {number: old[number] for number in numbers}
+                continue
+            if path in table.untracked or (path == tree.proposed and not tree.tracked(path)):
+                result[path] = {number: TREE for number in numbers}
+                continue
+            contents = staged.get(path) if cached else buffers.get(path)
+            tasks[path] = (lambda path=path, numbers=numbers, contents=contents:
+                           self._ranged(path, numbers, [f"{tree.commit}.."], tree.commit, head, self._bounded([]),
+                                        contents))
+        result.update(self._run(tasks))
+        return result
+
+    def carried(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
+                found: dict[str, dict[int, str]], sections: Iterable[SectionMove | Confirmation]) -> dict[Citation, str]:
+        """The Citations on a line `found` credits to the judged tree (`TREE`) that keep the attribution of a line of
+        `HEAD` (UG-8.4, UG-19.2): the line is that line of `HEAD`'s file with one Citation or more rewritten from the
+        source of a section move of the moves file, `sections`, to its target, every other character equal. Each
+        Citation the rewrite left as written keeps that line's attribution; each one it wrote stays the judged tree's.
+        When several lines of `HEAD` are such a rewrite of it, none is kept. Empty for a tree with no `HEAD` beneath it
+        (`head_table` None)."""
+        if head_table is None:
+            return {}
+        pairs = {(move.source, move.target) for move in sections if isinstance(move, SectionMove)}
+        targets = {target for _, target in pairs}
+        rewritten: dict[str, set[int]] = {}
+        for citation in table.citations:
+            if citation.address in targets and \
+                    found.get(citation.path, {}).get(table.git_line[(citation.path, citation.line)]) == TREE:
+                rewritten.setdefault(citation.path, set()).add(citation.line)
+        paths = sorted(rewritten, key=lambda path: path.encode("utf-8", "surrogateescape"))
+        now, then = tree.read_many(paths), CommitTree(self.git, "HEAD", tree.commit).read_many(paths)
+        out: dict[Citation, str] = {}
+        for path in paths:
+            older: dict[tuple[str, ...], list[tuple[int, list[Citation]]]] = {}
+            texts = split_lines(then[path] or b"")
+            for number, cited in _by_line(head_table.citations, path).items():
+                older.setdefault(_gaps(texts[number - 1].text, cited), []).append((number, cited))
+            texts = split_lines(now[path])
+            lines = _by_line(table.citations, path)
+            matches: dict[int, tuple[int, tuple[int, ...]]] = {}
+            for number in sorted(rewritten[path]):
+                found_ = [(old, kept) for old, held in older.get(_gaps(texts[number - 1].text, lines[number]), [])
+                          if (kept := _kept(held, lines[number], pairs)) is not None]
+                if len(found_) == 1:
+                    matches[number] = found_[0]
+            asked = sorted({head_table.git_line[(path, old)] for old, _ in matches.values()})
+            credited = self.at_commit(tree.commit, {path: asked}, "head").get(path, {})
+            for number, (old, kept) in matches.items():
+                out.update({lines[number][index]: credited[head_table.git_line[(path, old)]] for index in kept})
+        return out
+
+
+def _by_line(citations: list[Citation], path: str) -> dict[int, list[Citation]]:
+    """`path`'s Citations by line, each line's in column order."""
+    out: dict[int, list[Citation]] = {}
+    for citation in citations:
+        if citation.path == path:
+            out.setdefault(citation.line, []).append(citation)
+    return {number: sorted(cited, key=lambda citation: citation.start) for number, cited in out.items()}
+
+
+def _gaps(text: str, cited: list[Citation]) -> tuple[str, ...]:
+    """A line's `text` with its Citations `cited` cut out: the text before, between and after them."""
+    bounds = [0, *(edge for citation in cited for edge in (citation.start, citation.end)), len(text)]
+    return tuple(text[bounds[index]:bounds[index + 1]] for index in range(0, len(bounds), 2))
+
+
+def _kept(older: list[Citation], newer: list[Citation], pairs: set[tuple[str, str]]) -> tuple[int, ...] | None:
+    """The positions of `newer`'s Citations written as `older`'s, where `newer` is `older` with one Citation or more
+    rewritten from a pair's source to its target; None when it is not."""
+    kept, moved = [], False
+    for index, (old, new) in enumerate(zip(older, newer, strict=True)):
+        if new.written == old.written:
+            kept.append(index)
+        elif (old.address, new.address) in pairs:
+            moved = True
+        else:
+            return None
+    return tuple(kept) if moved else None
+
+
+ADOPTIONS = "adoptions"
+"""The Derived index's record of a Registry's adoption commit (`adoption_commit`), keyed by the Desired state's commit
+and the Registry."""
+
+
+UNKNOWN = "unknown"
+"""`adoption_commit` of a Registry whose run of declarations reaches this clone's shallow boundary."""
+
+
+def adoption_commit(git: Git, index: DerivedIndex, desired: str, key: str, shallow: "Shallow") -> str | None:
+    """A_K (ADR-6.2, RUL-162.2): the first-parent commit of the default branch at `desired` whose configuration declares
+    Registry `key` while its first parent's does not, the newest such when `key` was withdrawn and declared again: the
+    commit that starts the unbroken run of declarations ending at `desired`'s. Read by one path-limited first-parent
+    log of the configuration file and one batch read of its versions, newest first, stopping at the first that does
+    not declare `key`. A configuration that does not parse as TOML is not read as declaring nothing: it stays in the
+    run, so a declaration under a configuration this build cannot read keeps its adoption there, older than the
+    readable boundary. None when `desired` does not declare it; `UNKNOWN` when the run reaches this clone's shallow
+    boundary, which hides where it starts. Never stored in a Ledger; kept in the Derived index by `desired`, `key` and
+    the shallow boundary."""
+    record = {"desired": desired, "registry": key, "shallow": shallow.digest}
+    found = index.get(ADOPTIONS, record)
+    if found is not None:
+        return found["commit"]
+    commits = git.check("log", "--first-parent", "--format=%H", desired, "--", REGISTRIES_FILE).text.split()
+    read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
+    adopted, ended = None, False
+    for commit in commits:
+        data = read[f"{commit}:{REGISTRIES_FILE}"]
+        if data is None:
+            ended = True
+            break
+        try:
+            registries = tomllib.loads(data.decode("utf-8")).get("registries")
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            adopted = commit
+            continue
+        if not isinstance(registries, dict) or key not in registries:
+            ended = True
+            break
+        adopted = commit
+    if adopted is not None and not ended and adopted in shallow.commits:
+        adopted = UNKNOWN
+    index.put(ADOPTIONS, record, {"commit": adopted})
+    return adopted
+
+
+def _encode(result: dict[str, dict[int, str]]) -> dict[str, list[list]]:
+    return {path: [[number, result[path][number]] for number in sorted(result[path])] for path in result}
+
+
+def _decode(stored: dict[str, list[list]]) -> dict[str, dict[int, str]]:
+    return {path: {number: value for number, value in rows} for path, rows in stored.items()}
+
+
+# -- the entry's history on the first-parent chain --------------------------------------------------------
+
+@dataclass(frozen=True)
+class Change:
+    """One first-parent step that changes the entry's path or blob: its state before (None at the step
+    that starts the entry's chain) and after."""
+
+    commit: str
+    before: tuple[str, str] | None
+    after: tuple[str, str]
+
+
+@dataclass
+class Timeline:
+    """The entry's (path, blob) along the tip's first-parent chain, then the steps HEAD -> index -> working
+    tree of a staged or working tree. Each state is read under the declaration it was found under, which the timeline
+    keeps beside it: `owners`, each change's state after, the former declaration of a relocation the chain crossed
+    (UGD-7.1) for the states below it; `tip_owner`, the tip state's; `extra_owners`, each extra step's state after.
+    One document id can be the Entry's under two declarations, at two places of its timeline, or another Entry's: the
+    declaration is the state's own, never looked up by its document id."""
+
+    tip: str | None
+    position: dict[str, int]
+    changes: list[Change]
+    tip_state: tuple[str, str] | None
+    extra: list[tuple[tuple[str, str] | None, tuple[str, str]]] = field(default_factory=list)
+    owners: list[Registry] = field(default_factory=list)
+    tip_owner: Registry | None = None
+    extra_owners: list[Registry] = field(default_factory=list)
+
+    def state_at(self, commit: str) -> tuple[str, str] | None:
+        return self.owned_at(commit)[0]
+
+    def owned_at(self, commit: str) -> tuple[tuple[str, str] | None, Registry | None]:
+        """The entry's state at `commit` of the chain, and the declaration it is read under. Before the oldest change
+        the entry has no state: a storage's log always reaches the commit that adds the file or the row, and a crossing
+        continues the chain below the former storage, so the oldest change's state before is always None."""
+        where = self.position[commit]
+        newest = next((index for index, change in enumerate(self.changes) if self.position[change.commit] >= where),
+                      None)
+        if newest is not None:
+            return self.changes[newest].after, self.owners[newest]
+        if self.changes:
+            return None, None
+        return self.tip_state, self.tip_owner
+
+    def steps_after(self, commit: str) -> list[tuple[Change, Registry]]:
+        """The chain's changes newer than `commit`, oldest first, each with the declaration its state after is read
+        under."""
+        where = self.position[commit]
+        return [(change, owner) for change, owner in reversed(list(zip(self.changes, self.owners)))
+                if self.position[change.commit] < where]
+
+    def extra_steps(self) -> list[tuple[str, tuple[str, str], Registry]]:
+        """A staged or working tree's own steps (your change): each (label, state after, its declaration)."""
+        return [(CHANGE, after, owner) for (_, after), owner in zip(self.extra, self.extra_owners)]
+
+
+_LOG = ("log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw", "--no-renames", "--no-abbrev", "-r",
+        "-z", "--format=%x01%H")
+
+
+def _parse_log(data: bytes) -> list[list]:
+    """`_LOG`'s output: per commit, newest first, `[commit, [[path, status, old mode, new mode, old blob, new blob],
+    ...]]` in git's order."""
+    out: list[list] = []
+    tokens = data.split(b"\0")
+    index = 0
+    while index < len(tokens):
+        token = tokens[index].lstrip(b"\n")
+        index += 1
+        if token.startswith(b"\x01"):
+            out.append([token[1:].decode("ascii").split()[0], []])
+        elif token.startswith(b":"):
+            old_mode, new_mode, old_blob, new_blob, status = token[1:].decode("ascii").split()[:5]
+            path = tokens[index].decode("utf-8", "surrogateescape")
+            index += 1
+            out[-1][1].append([path, status, old_mode, new_mode, old_blob, new_blob])
+    return out
+
+
+@dataclass(frozen=True)
+class PathLog:
+    """The first-parent log of a pathspec at a tip (AC-196), newest first: each commit, its raw records by path, and
+    per path the positions of the commits whose records hold it, ascending."""
+
+    commits: tuple[str, ...]
+    records: tuple[dict[str, tuple[str, str, str, str, str]], ...]
+    touching: dict[str, tuple[int, ...]]
+
+    @staticmethod
+    def of(steps: list[list]) -> "PathLog":
+        records = tuple({path: (status, old_mode, new_mode, old_blob, new_blob)
+                         for path, status, old_mode, new_mode, old_blob, new_blob in rows} for _, rows in steps)
+        touching: dict[str, list[int]] = {}
+        for position, by_path in enumerate(records):
+            for path in by_path:
+                touching.setdefault(path, []).append(position)
+        return PathLog(tuple(commit for commit, _ in steps), records,
+                       {path: tuple(positions) for path, positions in touching.items()})
+
+    def next_touch(self, path: str, start: int) -> int | None:
+        """The first position at or after `start` whose commit's records hold `path`."""
+        positions = self.touching.get(path, ())
+        where = bisect.bisect_left(positions, start)
+        return positions[where] if where < len(positions) else None
+
+
+def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_candidate: Callable[[str], bool],
+              forms: BlobForms) -> tuple[str, str] | None | bool:
+    """UG-9.2's rule read backwards on one step's records: the entry's (path, blob) before the step, None when
+    the step starts its chain, False when the step leaves it untouched. `locators` are the other rows' paths: the
+    entry's own recorded locator, where `tessr sync` recorded a move, is followed back like any path (ADR-6.2). The
+    entry's state after the step is `path`'s record, its new blob, never a blob of the walk's own. The step's one deleted regular file that
+    the forward rule (`history.follow_targets`, both forms) follows to `path` is where the entry was; none, or
+    several, start the chain here."""
+    record = records.get(path)
+    if record is None:
+        return False
+    status, old_mode, new_mode, old_blob, new_blob = record
+    if status == "M":
+        return path, old_blob
+    if status not in ("A", "T") or path in locators:
+        return None
+    deleted = {name: (name, before) for name, (kind, mode, _, before, _) in records.items()
+               if kind in ("D", "T") and mode in _REGULAR and name != path}
+    candidates = {name: after for name, (kind, _, mode, _, after) in records.items()
+                  if kind in ("A", "T") and mode in _REGULAR and is_candidate(name) and name not in locators}
+    if path not in candidates:
+        return None
+    sources = [name for name, target in follow_targets(deleted, candidates, forms).items() if target == path]
+    return deleted[sources[0]] if len(sources) == 1 else None
+
+
+@dataclass(frozen=True)
+class Locators:
+    """The repository paths no exact move may land on (UG-9.2), every live row locator of a ledger under one
+    declaration, and the digest that names them in a `timelines` key: the SHA-256 of the sorted paths' canonical
+    JSON, so the key changes exactly when the set does and its length never grows with the ledger."""
+
+    paths: frozenset[str]
+    digest: str
+
+    @classmethod
+    def of(cls, paths: Iterable[str]) -> "Locators":
+        found = frozenset(paths)
+        return cls(found, hashlib.sha256(canonical_json(sorted(found))).hexdigest())
+
+
+ROW_ID = "row:"
+
+
+def row_id(file_blob: str, key: str) -> str:
+    """The id of a heading row's bytes in a file registry (UGD-12): the file's blob and the row key."""
+    return f"{ROW_ID}{file_blob}:{key}"
+
+
+def split_row_id(document: str) -> tuple[str, str]:
+    file_blob, _, key = document[len(ROW_ID):].partition(":")
+    return file_blob, key
+
+
+KEPT_COMMITS = 4096
+"""How many commits' author names, and how many commits' listings under a path, the engine keeps (`History.author`,
+`History.listing`): what a commit holds never changes, so each is asked of git once while it is kept."""
+_authors: dict[str, str] = {}
+_listings: dict[tuple[str, str, str], dict[str, str]] = {}
+_kept_lock = threading.Lock()
+
+
+def _keep(kept: dict, key: Any, value: Any) -> None:
+    """`value` kept under `key`, the oldest kept item dropped past `KEPT_COMMITS`; nothing kept once the request's
+    reader has failed (ADR-29.2.2)."""
+    if failed():
+        return
+    with _kept_lock:
+        while len(kept) >= KEPT_COMMITS:
+            kept.pop(next(iter(kept)))
+        kept[key] = value
+
+
+class History:
+    """First-parent lists, the first-parent log of a pathspec per tip and the entry timelines derived from it,
+    entry points and authors, read with `--no-replace-objects`."""
+
+    def __init__(self, git: Git, index: DerivedIndex, shallow: Shallow):
+        self.git = git
+        self.index = index
+        self.shallow = shallow
+        self._first_parent: dict[str, list[str]] = {}
+        self._positions: dict[str, dict[str, int]] = {}
+        self._logs: dict[tuple[tuple[str, ...], str], PathLog] = {}
+        self._changed: dict[str, list[int]] = {}
+        self._entry_points: dict[str, dict[str, str]] = {}
+        self._boundaries: dict[str, str | None] = {}
+        self._declaring: dict[str, tuple[list[str], dict[str, bool | None]]] = {}
+        self._descends: dict[tuple[str, str], bool] = {}
+        self._descents: dict[tuple[str, str], baselines.Descent] = {}
+        self._parents: dict[str, dict[str, list[str]]] = {}
+        self._descent: dict[tuple[str, str], dict[str, bool]] = {}
+        self._walk_lock = threading.Lock()
+        self.forms = BlobForms(git)
+
+    def first_parent(self, tip: str) -> list[str]:
+        if tip not in self._first_parent:
+            self._first_parent[tip] = self.git.check("rev-list", "--first-parent", tip).text.split()
+        return self._first_parent[tip]
+
+    def positions(self, tip: str) -> dict[str, int]:
+        """Each commit of `tip`'s first-parent chain by its position, the tip at 0; one mapping per tip."""
+        if tip not in self._positions:
+            self._positions[tip] = {commit: where for where, commit in enumerate(self.first_parent(tip))}
+        return self._positions[tip]
+
+    def parent(self, tip: str, commit: str) -> str | None:
+        """The first parent of `commit`, a commit of `tip`'s first-parent chain: the chain's next commit, None at its
+        root (or at a shallow boundary, whose parents the clone does not hold)."""
+        chain = self.first_parent(tip)
+        where = self.positions(tip)[commit] + 1
+        return chain[where] if where < len(chain) else None
+
+    def configured(self, tip: str) -> list[int]:
+        """The positions on `tip`'s first-parent chain of the commits whose first-parent step changes a configuration
+        file, ascending (newest first)."""
+        if tip not in self._changed:
+            positions = self.positions(tip)
+            self._changed[tip] = sorted(positions[changed] for changed in self.log(tip, (REGISTRIES_FILE,)).commits)
+        return self._changed[tip]
+
+    def declared_at(self, tip: str, commit: str) -> dict[str, Registry] | None:
+        """`registries_at(commit)` for a commit of `tip`'s first-parent chain, read at the newest commit at or below
+        it whose first-parent step changes a configuration file, which holds the same configuration bytes: one read
+        per configuration change on the chain, not one per commit asked about. A commit whose tree holds no registries
+        file is read in the configuration of the oldest commit after it on the chain that holds one (ADR-6.2), None
+        when none does: the judged tree's."""
+        changed, declared = self._declarations(tip)
+        at = bisect.bisect_left(self.configured(tip), self.positions(tip)[commit])
+        found = next((holder for holder in reversed(changed[:at + 1]) if declared[holder] is not None), None)
+        return registries_at(self.git, found) if found is not None else None
+
+    def _declarations(self, tip: str) -> tuple[list[str], dict[str, bool | None]]:
+        """The commits of `tip`'s chain at which its configuration is read, newest first: each whose first-parent step
+        changes a configuration file, then the chain's root; and what each declares (`readable_at`)."""
+        if tip not in self._declaring:
+            chain = self.first_parent(tip)
+            changed = [chain[position] for position in self.configured(tip)]
+            if chain[-1] not in changed:
+                changed.append(chain[-1])
+            self._declaring[tip] = changed, readable_at(self.git, changed)
+        return self._declaring[tip]
+
+    def readable_boundary(self, tip: str) -> str | None:
+        """The readable boundary of `tip`'s history (ADR-6.2): the oldest commit of its first-parent chain from which
+        every commit to `tip` declares a configuration this build reads (`readable_at`), read at the commits whose
+        step changes a configuration file, as `declared_at` reads them. A commit with no registries file is read in the
+        configuration of the oldest commit after it on the chain that has one, the judged tree's when none does, and
+        is readable when that one is. None when the whole chain is readable, `TREE` when `tip` itself is not, so that
+        no commit is and the judged tree is the boundary."""
+        if tip not in self._boundaries:
+            changed, declared = self._declarations(tip)
+            unread, newer = None, True
+            for at, commit in enumerate(changed):
+                newer = newer if declared[commit] is None else declared[commit]
+                if not newer:
+                    unread = at
+                    break
+            self._boundaries[tip] = None if unread is None else TREE if unread == 0 else changed[unread - 1]
+        return self._boundaries[tip]
+
+    def readable(self, tip: str, commit: str) -> bool:
+        """Whether this build reads the configuration `commit` declares (ADR-6.2): a commit of `tip`'s first-parent
+        chain read at the commit its configuration is read at, one with no registries file in the oldest later
+        configuration that has one (the judged tree's, readable, when none does); a commit off the chain by its own
+        file, else as the chain commit it enters at."""
+        if commit in self.positions(tip):
+            changed, declared = self._declarations(tip)
+            at = bisect.bisect_left(self.configured(tip), self.positions(tip)[commit])
+            return next((declared[holder] for holder in reversed(changed[:at + 1]) if declared[holder] is not None),
+                        True)
+        own = readable_at(self.git, [commit])[commit]
+        if own is not None:
+            return own
+        point = self.entry_point(tip, commit)
+        return self.readable(tip, point) if point is not None else True
+
+    def before(self, tip: str, boundary: str, commit: str) -> bool:
+        """Whether `commit`, an ancestor of `tip` or of a merged head, is no descendant of `boundary`, a commit of
+        `tip`'s first-parent chain: by where it enters the chain, an ancestry walk only for a commit entering it after
+        the boundary."""
+        point = self.entry_point(tip, commit)
+        if point is None:
+            return not self.descends(boundary, commit, tip)
+        positions = self.positions(tip)
+        if positions[point] > positions[boundary]:
+            return True
+        if point == boundary:
+            return commit != boundary
+        return not self.descends(boundary, commit, tip)
+
+    def descends(self, ancestor: str, commit: str, tip: str) -> bool:
+        """Whether `ancestor`, a commit of `tip`'s first-parent chain, is an ancestor of `commit`: as the one listing of
+        `ancestor..tip` answers it (`listed`, ADR-6.2), else asked of `git merge-base --is-ancestor` once per pair and
+        History: two commits' ancestry never changes, and a History lives one judge of one request, so every
+        citation whose line one commit introduced reuses one answer."""
+        listed = self.listed(ancestor, commit, tip)
+        if listed is not None:
+            return listed
+        if (ancestor, commit) not in self._descends:
+            self._descends[(ancestor, commit)] = self.git.is_ancestor(ancestor, commit)
+        return self._descends[(ancestor, commit)]
+
+    def listed(self, ancestor: str, commit: str, tip: str) -> bool | None:
+        """Whether `ancestor` is an ancestor of `commit` as the listing of `ancestor..tip` answers it
+        (`baseline.Descent`): read once per pair and History, or kept from the identity baseline's location (`keep`),
+        never one process per commit; None for a commit outside the listing, which only the attribution of a merge
+        in progress gives."""
+        if (ancestor, tip) not in self._descents:
+            self._descents[(ancestor, tip)] = baselines.Descent.read(self.git, ancestor, tip)
+        return self._descents[(ancestor, tip)].descends(commit)
+
+    def keep(self, descent: baselines.Descent) -> None:
+        """`descent`, a listing read already, answering `listed` for its start and tip with no read of its own."""
+        self._descents.setdefault((descent.start, descent.tip), descent)
+
+    def _log_key(self, paths: tuple[str, ...], **extra: Any) -> dict[str, Any]:
+        return {"paths": list(paths), "shallow": self.shallow.digest, **extra}
+
+    def log(self, tip: str, paths: tuple[str, ...]) -> PathLog:
+        """The first-parent log of `paths` at `tip`: read once per request, recorded per pathspec and tip
+        (`path-logs`), and `path-log-last` naming the last tip read, from which the next tip continues."""
+        if (paths, tip) not in self._logs:
+            key = self._log_key(paths, tip=tip)
+            steps = self.index.get("path-logs", key)
+            if steps is None:
+                steps = self._read_log(tip, paths)
+                self.index.put("path-logs", key, steps)
+                self.index.put("path-log-last", self._log_key(paths), {"tip": tip})
+            self._logs[(paths, tip)] = PathLog.of(steps)
+        return self._logs[(paths, tip)]
+
+    def _read_log(self, tip: str, paths: tuple[str, ...]) -> list[list]:
+        """The range after the last tip read joined to its record when that tip is on `tip`'s first-parent chain
+        (UG-9.2's walk and UG-19.2's attributions extend the same way); else the whole log."""
+        last = self.index.get("path-log-last", self._log_key(paths))
+        if last is not None and last["tip"] != tip:
+            known = self.index.get("path-logs", self._log_key(paths, tip=last["tip"]))
+            if known is not None and first_parent_reaches(self.git, last["tip"], tip):
+                return _parse_log(self.git.check(*_LOG, f"{last['tip']}..{tip}", "--", *paths).stdout) + known
+        return _parse_log(self.git.check(*_LOG, tip, "--", *paths).stdout)
+
+    def changes(self, tip: str, registry: Registry, path: str, blob: str, locators: Locators) -> list[Change]:
+        key = {"tip": tip, "storage": registry.path, "path": path, "locators": locators.digest, "shallow": self.shallow.digest}
+        cached = self.index.get("timelines", key)
+        if cached is not None:
+            return [Change(commit, tuple(before) if before else None, tuple(after)) for commit, before, after in cached]
+        log = self.log(tip, (registry.path,))
+        changes: list[Change] = []
+        current = (path, blob)
+        position = log.next_touch(path, 0)
+        others = locators.paths - {path}
+        while position is not None:
+            before = back_step(log.records[position], current[0], others, registry.follows, self.forms)
+            changes.append(Change(log.commits[position], before, current))
+            if before is None:
+                break
+            current = before
+            position = log.next_touch(current[0], position + 1)
+        self.index.put("timelines", key, [[change.commit, list(change.before) if change.before else None,
+                                           list(change.after)] for change in changes])
+        return changes
+
+    def row_changes(self, tip: str, registry: Registry, document: str,
+                    content: Callable[[str, Registry], bytes | None],
+                    row_key: Callable[[str, Registry, str, int | None], str | None]) -> list[Change]:
+        """A heading row's timeline (UGD-9: no move inside a file): every first-parent step that changes the row's
+        bytes, newest first, back to the step that adds the row. The row of each older version is the one `row_key`
+        finds there: the same key, else the one row stating the Entry's number, so an id rewritten in another prefix
+        is the same row."""
+        file_blob, key = split_row_id(document)
+        cache = {"tip": tip, "row": document, "path": registry.path,
+                 "rows": [registry.rows.key_text(), registry.prefix, list(registry.former), list(registry.peers),
+                          registry.slugs],
+                 "shallow": self.shallow.digest}
+        cached = self.index.get("timelines", cache)
+        if cached is not None:
+            return [Change(commit, tuple(before) if before else None, tuple(after)) for commit, before, after in cached]
+        log = self.log(tip, (registry.path,))
+        changes: list[Change] = []
+        current = row_id(file_blob, key)
+        number = registry.id_number(key)
+        for position in log.touching.get(registry.path, ()):
+            status, old_mode, _, old_blob, _ = log.records[position][registry.path]
+            older = row_key(old_blob, registry, key, number) if status in ("M", "T") and old_mode in _REGULAR else None
+            previous = row_id(old_blob, older) if older is not None else None
+            before_bytes = content(previous, registry) if previous is not None else None
+            if before_bytes is not None and before_bytes == content(current, registry):
+                current = previous
+                continue
+            before = (registry.path, previous) if before_bytes is not None else None
+            changes.append(Change(log.commits[position], before, (registry.path, current)))
+            if before is None:
+                break
+            current = previous
+        self.index.put("timelines", cache, [[change.commit, list(change.before) if change.before else None,
+                                             list(change.after)] for change in changes])
+        return changes
+
+    def entry_point(self, tip: str, commit: str) -> str | None:
+        """The oldest first-parent commit of `tip` that has `commit` as an ancestor; None when `commit` is no ancestor
+        of `tip`."""
+        return self._entry_points_of(tip).get(commit)
+
+    def _entry_points_of(self, tip: str) -> dict[str, str]:
+        """Every commit `tip` reaches, by its entry point: one `git rev-list --parents` walk per tip and request, then
+        the first-parent chain from its oldest commit, each chain commit claiming the commits it reaches that no older
+        chain commit reached, never one ancestry subprocess per commit asked about."""
+        if tip not in self._entry_points:
+            parents = self._parents_of(tip)
+            points: dict[str, str] = {}
+            for chain_commit in reversed(self.first_parent(tip)):
+                pending = [chain_commit]
+                while pending:
+                    commit = pending.pop()
+                    if commit not in points:
+                        points[commit] = chain_commit
+                        pending.extend(parents[commit])
+            self._entry_points[tip] = points
+        return self._entry_points[tip]
+
+    def _parents_of(self, tip: str) -> dict[str, list[str]]:
+        """Every commit `tip` reaches, by its parents: one `git rev-list --parents` walk per tip and request, which the
+        entry points and the descent from an adoption commit share."""
+        with self._walk_lock:
+            if tip not in self._parents:
+                parents: dict[str, list[str]] = {}
+                for line in self.git.check("rev-list", "--parents", tip).text.splitlines():
+                    commit, *rest = line.split()
+                    parents[commit] = rest
+                self._parents[tip] = parents
+            return self._parents[tip]
+
+    def descends_from(self, ancestor: str, commit: str, tip: str) -> bool:
+        """Whether `commit` is `ancestor` or one of its descendants: by their positions when both are on `tip`'s
+        first-parent chain, else from the walk `_parents_of` reads, each commit's answer kept for the request; a
+        commit `tip` does not reach, one a merge in progress brings, is asked of `git merge-base` once per request."""
+        positions = self.positions(tip)
+        if commit in positions and ancestor in positions:
+            return positions[commit] <= positions[ancestor]
+        parents = self._parents_of(tip)
+        if commit not in parents:
+            if (ancestor, commit) not in self._descends:
+                self._descends[(ancestor, commit)] = self.git.is_ancestor(ancestor, commit)
+            return self._descends[(ancestor, commit)]
+        with self._walk_lock:
+            known = self._descent.setdefault((ancestor, tip), {ancestor: True})
+            pending = [commit]
+            while pending:
+                current = pending[-1]
+                if current in known:
+                    pending.pop()
+                    continue
+                above = [parent for parent in parents.get(current, []) if parent not in known]
+                if above:
+                    pending.extend(above)
+                    continue
+                known[current] = any(known[parent] for parent in parents.get(current, []))
+                pending.pop()
+            return known[commit]
+
+    def merged_parents(self, commit: str) -> list[str]:
+        """The parents of `commit` after its first, the sides a merge brings; none for any other commit."""
+        return self.git.check("rev-list", "--parents", "-n", "1", commit).text.split()[2:]
+
+    def author(self, commit: str) -> str:
+        """The author name of `commit`, a finding's step names (UGD-8.3): asked of git once per commit and engine, since
+        a commit never changes (`_authors`, the last `KEPT_COMMITS`)."""
+        with _kept_lock:
+            found = _authors.get(commit)
+        if found is None:
+            found = self.git.check("show", "-s", "--format=%an", commit).text.strip()
+            _keep(_authors, commit, found)
+        return found
+
+    def listing(self, commit: str, path: str) -> dict[str, str]:
+        """Every path `git ls-tree -r` lists under `path` in `commit`, by its object id: asked of git once per commit,
+        path and engine, since a commit's tree never changes (`_listings`, the last `KEPT_COMMITS`)."""
+        key = (str(self.git.worktree), commit, path)
+        with _kept_lock:
+            found = _listings.get(key)
+        if found is None:
+            found = {}
+            for item in self.git.check("ls-tree", "-r", "-z", commit, "--", path).stdout.split(b"\0"):
+                if item:
+                    meta, _, name = item.partition(b"\t")
+                    found[name.decode("utf-8", "surrogateescape")] = meta.split()[2].decode("ascii")
+            _keep(_listings, key, found)
+        return dict(found)
+
+
+# -- nodes and lineage (UGD-8.3) ----------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class NodeFacts:
+    """A node's address, slot, title, body hash and emptiness, for a title holding a link destination its masked title
+    (ADR-6.2), the title the same node has in the document's masked form (`markdown.masked_form`), and the hash of its
+    heading line (a row's heading, an item's first line), the bytes before its body, in the canonical form: what a
+    form step compares (ADR-6.2, each commit read in the form it declares), and `unlabelled`, the hash of that line
+    with the span its own form reads as the label removed (`unlabelled_line`), None where it cannot be cut exactly.
+    `rooted_body`, `rooted_line` and `rooted_unlabelled` hash the same bytes in their rooted form (`rooted`, ADR-6.2):
+    what every comparison of the judge reads; `body` stays the hash as written, the `<body>` of a `section` or
+    `confirm` line."""
+
+    address: str
+    slot: str
+    title: str
+    body: str
+    empty: bool
+    masked: str | None
+    line: str
+    unlabelled: str | None
+    rooted_body: str
+    rooted_line: str
+    rooted_unlabelled: str | None
+
+    @property
+    def identity(self) -> str:
+        """The title R1 and R2 compare (UGD-8.3): the masked title when the title holds a destination, else the
+        title as written."""
+        return self.title if self.masked is None else self.masked
+
+
+@dataclass(frozen=True)
+class Lineage:
+    """Followed: the node's address and effective title in the judged tree, and the last step that changed
+    its address. Broken: the step, the address and effective title before it, the title found there after, the
+    body hash of the node before the step (`body`), which a `section` or `confirm` line covering the break records
+    (ADR-6.2), and, in their rooted forms, the body and heading-line hashes of the node before the step
+    (`rooted_body`, `rooted_line`) and of the node found there after (`found_body`, `found_line`), which tell what
+    changed, and whether the node before it was untitled and empty (`untitled`), which a form step never follows. `moved`: the key (address, title, body)
+    of the node the last section move followed covered, None when none did; a dropped lineage's is its break's own."""
+
+    followed: bool
+    address: str
+    title: str
+    step: str | None = None
+    kind: str | None = None
+    found: str | None = None
+    body: str | None = None
+    moved: tuple[str, str, str] | None = None
+    found_body: str | None = None
+    rooted_body: str | None = None
+    found_line: str | None = None
+    rooted_line: str | None = None
+    untitled: bool = False
+
+
+def _follows(entry: _Entry, lineage: Lineage) -> tuple[str, ...]:
+    """The paths of the judged tree whose change a followed `lineage` of `entry` follows (`Rewrite.follows`): where
+    the step that last changed its address is the tree's own change (`CHANGE`), the entry's document at its path in
+    the judged tree and at its path before that change when it moved, so that staging both stages the move, and the
+    configuration file when that change declares the form that gives the address (`REFORMED`); and the moves file
+    when one of its section moves covered the node."""
+    follows: list[str] = []
+    if lineage.step == CHANGE and entry.timeline.extra:
+        before, after = entry.timeline.extra[-1]
+        follows += sorted({after[0]} | ({before[0]} if before is not None else set()))
+        if lineage.kind == REFORMED:
+            follows.append(REGISTRIES_FILE)
+    if lineage.moved is not None:
+        follows.append(moving.MOVES_FILE)
+    return tuple(follows)
+
+
+def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[NodeFacts], bool]],
+           sections: tuple[SectionMove, ...], entry_id: str,
+           confirmed: frozenset[tuple[str, str, str, str]] = frozenset()) -> Lineage:
+    """R1 exact, R2 body edit, R3 renamed in place, else a break unless a confirmation covers it, a `confirm` line of
+    the judged tree's moves file (`confirmed`, the entry's (address, title before, title after, body before)), else a
+    section move
+    of the judged tree's moves file (`sections`, the entry's, UGD-8.3, RUL-153), R1 and R2 comparing titles with their
+    link destinations masked (`NodeFacts.identity`, ADR-6.2), a title rewritten in its destinations alone becoming the
+    node's effective title; a node unchanged at its address continues as that step's node, its slot included. `steps`
+    are (step label, the node table after the step by address, the same table in order, whether the step's two sides
+    are read in two Document forms, `_is_form_step`). Every body and heading line is compared in its rooted form
+    (`rooted`, ADR-6.2). A form step (ADR-6.2, ADR-8.2) follows the one node whose heading line and body are
+    byte-identical, in their rooted forms, to the node's (kind `REFORMED`), and applies no other rule: any other node
+    breaks there unless a confirmation or a section move covers it. A move `(A, t, b) -> (A', t')` covers a break of the node at A titled t whose body has the hash b (any body
+    for a line without one): the lineage continues at the node of A' titled t', or ends followed at A' when A' is the
+    entry `entry_id` or an address outside it, or ends dropped (kind `DROPPED`) when A' is `-`; a move whose node is not
+    found covers nothing."""
+    node = start
+    last_step: str | None = None
+    last_kind: str | None = None
+    moved: tuple[str, str, str] | None = None
+    for label, by_address, ordered, reform in steps:
+        at = by_address.get(node.address)
+        if not reform and at is not None and at.identity == node.identity and at.rooted_body == node.rooted_body:
+            node = at
+            continue
+        found = _reformed(node, ordered) if reform else _followed(node, ordered)
+        if found is not None:
+            successor, kind = found
+        elif at is not None and (node.address, node.title, at.title, node.body) in confirmed:
+            successor, kind = at, "confirmed"
+        else:
+            paired = _paired(node, by_address, sections, entry_id)
+            if paired is None:
+                return Lineage(False, node.address, node.title, label, None, at.title if at is not None else None,
+                               node.body, found_body=at.rooted_body if at is not None else None,
+                               rooted_body=node.rooted_body, found_line=at.rooted_line if at is not None else None,
+                               rooted_line=node.rooted_line, untitled=node.title == "" and node.empty)
+            moved = (node.address, node.title, node.body)
+            if isinstance(paired, str):
+                return (Lineage(False, node.address, node.title, label, DROPPED, body=node.body, moved=moved)
+                        if paired == DROPPED_TARGET else Lineage(True, paired, node.title, label, PAIRED, moved=moved))
+            successor, kind = paired, PAIRED
+        if successor.address != node.address:
+            last_step, last_kind = label, kind
+        node = successor
+    return Lineage(True, node.address, node.title, last_step, last_kind, moved=moved)
+
+
+def _followed(node: NodeFacts, ordered: list[NodeFacts]) -> tuple[NodeFacts, str] | None:
+    """R1 to R3 on one step read in one form (UGD-8.3): the one exact copy elsewhere (moved), else the node of its slot
+    with its title (edited) or with its body (renamed); None when none holds."""
+    copies = [other for other in ordered if other.identity == node.identity and other.rooted_body == node.rooted_body]
+    if len(copies) == 1 and not (node.title == "" and node.empty):
+        return copies[0], "moved"
+    slot = next((other for other in ordered if other.slot == node.slot), None)
+    if slot is not None and slot.identity == node.identity:
+        return slot, "edited"
+    if slot is not None and slot.rooted_body == node.rooted_body and not node.empty:
+        return slot, "renamed"
+    return None
+
+
+def _reformed(node: NodeFacts, ordered: list[NodeFacts]) -> tuple[NodeFacts, str] | None:
+    """A form step's one rule (ADR-6.2, ADR-8.2): the one node of the new form whose heading line and body are
+    byte-identical to the node's in their rooted forms, else the one whose heading line differs from the node's
+    by its label alone (each side's line with the span its own form reads as the label removed byte-identical) and
+    whose body is; None when none is, or several are."""
+    if node.title == "" and node.empty:
+        return None
+    same = [other for other in ordered if other.rooted_line == node.rooted_line and other.rooted_body == node.rooted_body]
+    if not same and node.rooted_unlabelled is not None:
+        same = [other for other in ordered
+                if other.rooted_unlabelled == node.rooted_unlabelled and other.rooted_body == node.rooted_body]
+    return (same[0], REFORMED) if len(same) == 1 else None
+
+
+def _paired(node: NodeFacts, by_address: dict[str, NodeFacts], sections: tuple[SectionMove, ...],
+            entry_id: str) -> NodeFacts | str | None:
+    """Where the section move keyed by the node's address, title and body leads (`follow`; the moves file's conflicting
+    lines are none of `sections`, so at most one target is keyed so): the node of its target titled as recorded, or
+    the target itself, an address outside the entry's sections (the entry, another entry) or `-`; None when no move
+    covers the node."""
+    for pair in sections:
+        if not pair.covers(node.address, node.title, node.body):
+            continue
+        if pair.target == DROPPED_TARGET or pair.target.split(".", 1)[0] != entry_id or pair.target == entry_id:
+            return pair.target
+        found = by_address.get(pair.target)
+        if found is not None and found.title == pair.target_title:
+            return found
+    return None
+
+
+def body_identity(git: Git, body: bytes) -> str:
+    """A node's body hash (ADR-6.2's body identity): the blob id of the body's canonical form, what R1 and R2 compare
+    and a `section` or `confirm` line's `<body>` records."""
+    return git.object_oid("blob", canonical_body(body))
+
+
+def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
+    """The nodes of a document under the registry's form as the desired state declares it. A document whose form is
+    refused keeps the nodes its form still reads, each Address one node alone holds (ADR-8.2, RUL-167.3): a Citation
+    of such a section is judged on that node, its identity included, so no finding waits for the repair."""
+    table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
+    held = Counter(node.address.lower() for node in table.nodes)
+    nodes = [node for node in table.nodes if not table.errors or held[node.address.lower()] == 1]
+    masked = _masked_titles(data, entry_id, registry, nodes)
+    root = _root_level(registry)
+    headings = top_headings(data)
+    openings = {headings.source[heading.start_line - 1].start: heading.level
+                for heading in headings.headings if not heading.setext}
+    out = []
+    for node in nodes:
+        body_start = min(node.body_start, node.end)
+        body = data[body_start:node.end]
+        line = data[node.start:body_start]
+        unlabelled = unlabelled_line(node, line)
+        level = openings.get(node.start)
+        rooted_unlabelled = None if unlabelled is None else _rerooted(unlabelled, level, root)
+        out.append(NodeFacts(node.address, node.slot, node.title, body_identity(git, body),
+                             body.strip(b" \t\r\n\f\v") == b"", masked.get(node.address),
+                             git.object_oid("blob", canonical_body(line)),
+                             None if unlabelled is None else git.object_oid("blob", canonical_body(unlabelled)),
+                             git.object_oid("blob", rooted(data, body_start, node.end, openings, root)),
+                             git.object_oid("blob", canonical_body(_rerooted(line, level, root))),
+                             None if rooted_unlabelled is None else git.object_oid("blob", canonical_body(rooted_unlabelled))))
+    return out
+
+
+_ATX_OPENING = re.compile(rb" {0,3}(#{1,6})")
+"""The opening of an ATX heading line: up to three spaces of indentation, then its run of `#` (CommonMark 4.2)."""
+
+
+def _root_level(registry: Registry) -> int:
+    """`R`, the level of an Entry's root a declaration gives (ADR-6.2): the Row form's `level` for a heading row of a
+    File registry, else 1, a directory Registry's document."""
+    if registry.is_file and registry.rows is not None and registry.rows.on == "heading":
+        return registry.rows.level
+    return 1
+
+
+def _rerooted(line: bytes, level: int | None, root: int) -> bytes:
+    """`line`, a top-level ATX heading of level `level` (None when it is no such heading, left as written), with its
+    opening `#` run rewritten to `level - root + 1` signs, its indentation and every byte after the run kept."""
+    if level is None:
+        return line
+    match = _ATX_OPENING.match(line)
+    return line[:match.start(1)] + b"#" * (level - root + 1) + line[match.end(1):]
+
+
+def rooted(data: bytes, start: int, end: int, openings: dict[int, int], root: int) -> bytes:
+    """The rooted form of `data[start:end]` (ADR-6.2): its canonical form with the opening `#` run of each top-level
+    ATX heading in it (`openings`, each heading line's offset in `data` with its level, as the parse of the whole
+    document reads them) rewritten to `k - root + 1` signs. A setext heading, a heading inside a container block and
+    a line of a code block are no such heading, and stay as written."""
+    out: list[bytes] = []
+    at = start
+    for offset in sorted(offset for offset in openings if start <= offset < end):
+        match = _ATX_OPENING.match(data, offset)
+        out.append(data[at:match.start(1)])
+        out.append(b"#" * (openings[offset] - root + 1))
+        at = match.end(1)
+    out.append(data[at:end])
+    return canonical_body(b"".join(out))
+
+
+def unlabelled_line(node, line: bytes) -> bytes | None:
+    """A node's heading line (`line`, the bytes before its body) with the span its own form reads as its label
+    removed (ADR-6.2): the line itself for a node that has none; under a declared form, the line less that span,
+    where the line holds the text the span is read in exactly once; None where it does not, and for a default-form
+    node carrying an anchor, whose cut is not proven exact."""
+    if node.label_span is None:
+        return line if node.label is None else None
+    first, last = node.label_span
+    text = node.text.split("\n", 1)[0]
+    if last > len(text):
+        return None
+    try:
+        written = line.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if written.count(text) != 1:
+        return None
+    return written.replace(text, text[:first] + text[last:], 1).encode("utf-8")
+
+
+def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) -> dict[str, str]:
+    """Each title holding `](` as the same node reads in the document's masked form, its destinations read from the
+    parse `move`, C5 and the walk share (UGD-8.3), by address: masking a destination changes neither block structure
+    nor plain text, so the masked document holds the same nodes at the same addresses. Empty when no title holds
+    `](`, or the document has no masked form (not UTF-8, or holding a NUL), whose titles then compare as written."""
+    if not any("](" in node.title for node in nodes):
+        return {}
+    form = masked_form(data)
+    if form is None:
+        return {}
+    other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file)
+    if other.errors or [node.address for node in other.nodes] != [node.address for node in nodes]:
+        raise fail("E-ENGINE-INTERNAL", entry_id, "masking a document's link destinations changed its nodes",
+                   "the same addresses in the masked form", ", ".join(node.address for node in other.nodes),
+                   "report this document to the Tessera maintainers")
+    return {node.address: masked.title for node, masked in zip(nodes, other.nodes) if "](" in node.title}
+
+
+# -- verdicts ---------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Verdict:
+    citation: Citation
+    kind: str
+    meaning: str | None = None
+    effective: str | None = None
+    target: str | None = None
+    diagnostic: Diagnostic | None = None
+    broken_at: str | None = None
+    broken_from: str | None = None
+    broken_to: str | None = None
+    broken_body: str | None = None
+    """The body hash of the node before the breaking step: the `<body>` of a `section` or `confirm` line covering it."""
+    uncommitted: bool = False
+    """For `OUTSIDE`: the Citation's line is the judged tree's own, not committed yet, so no introducing commit was
+    read (ADR-6.2): `E-CITE-SECTION` says so in place of `and did not where the line was written`."""
+    moved: tuple[str, str, str] | None = None
+    """For a citation a section move of the moves file followed (`E-CITE-STALE` or `E-CITE-DROPPED`), the key
+    (address, title, body) of the node the move covered (`Lineage.moved`): what `renumber` compares a pair's line
+    with."""
+
+
+@dataclass
+class Report:
+    verdicts: list[Verdict]
+    errors: list[Diagnostic]
+
+
+@dataclass
+class _Entry:
+    registry: Registry
+    entry_id: str
+    timeline: Timeline
+    tree_nodes: list[NodeFacts] | None
+    tree_blob: str
+    index_state: tuple[str, str] | None = None
+    """The entry's (path, document id) in the index, for a staged or working tree: where a commit of a merged branch
+    meets the judged tree (UG-8.4), the commit the index becomes."""
+    index_owner: Registry | None = None
+    """The declaration `index_state` is read under: the index's own."""
+
+
+@dataclass(frozen=True)
+class _Origin:
+    """Where a citing line's commit meets an entry's timeline (UG-8.4, UGD-8.3): the entry's (path, document id)
+    there, the declaration it is read under (`owner`), and the steps (label, (path, document id) after, its
+    declaration) from there to the judged tree. With `diff`, the commit is off the timeline's commits and `state` is
+    the entry's where the commit enters the judged tree's history; the entry's state in the commit itself is read at
+    the same path (`at`), else proved by that raw diff (`_introduced_state`), under `owner`, whose storage holds it."""
+    state: tuple[str, str] | None
+    steps: list[tuple[str, tuple[str, str], Registry]]
+    diff: tuple[str, ...] | None = None
+    at: str | None = None
+    owner: Registry | None = None
+    introduced: str | None = None
+    """With `diff`, the introducing commit."""
+
+
+def _is_commit(attribution: str) -> bool:
+    """Whether an attribution names the commit that introduced a line, not the judged tree (`TREE`) nor a shallow
+    boundary (`SHALLOW_MARK`): a line credited to an identity baseline (`BASELINE_MARK`) or to an adoption commit
+    (`ADOPTED_MARK`) is introduced there."""
+    return attribution != TREE and not attribution.startswith(SHALLOW_MARK)
+
+
+def introducing(attribution: str) -> str:
+    """The commit an attribution names (`_is_commit`), a floor's mark removed."""
+    for mark in (BASELINE_MARK, ADOPTED_MARK):
+        if attribution.startswith(mark):
+            return attribution[len(mark):]
+    return attribution
+
+
+def _quote(title: str | None) -> str:
+    return f'"{title}"'
+
+
+class CitationJudge:
+    """The identity judgement of one judged tree."""
+
+    def __init__(self, git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
+                 judge_tree: Callable[[Registry, Tree], Judgement],
+                 located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None):
+        """`located`: the identity baselines already located (`baseline.locate`), by the kind and commit of the tree
+        each was located for, so that a request locates each once."""
+        self.git = git
+        self.index = index
+        self.state = state
+        self.heads = heads
+        self.judge_tree = judge_tree
+        self.shallow = Shallow.read(git)
+        self.history = History(git, index, self.shallow)
+        self.prefixes = {registry.prefix: registry for registry in state.registries.values()}
+        self._bytes: dict[str, bytes] = {}
+        self._facts: dict[tuple[str, str, str, str | None], list[NodeFacts] | None] = {}
+        self._probed: dict[bytes, Any] = {}
+        self._locator_sets: dict[tuple[str, str, str], Locators] = {}
+        self._beneath: dict[tuple[str, str], Tree] = {}
+        self._declarations: dict[Tree, dict[str, Registry] | None] = {}
+        self._merged: dict[str, bool] = {}
+        self._merging: tuple[str, ...] = ()
+        """The `MERGE_HEAD` commits of the tree judged during a merge: a step of the judged tree is then the merge's
+        (ADR-6.2)."""
+        self._at_commit: dict[str, tuple[str, bytes] | None] = {}
+        self._located: dict[tuple[str, str | None], baselines.Baseline | None] = {}
+        self._earlier: list[list[str]] = []
+        self._floors: dict[tuple[str, str | None, str], str | None] = {}
+        self._adoptions: dict[str, str | None] = {}
+        self._ancestry: dict[tuple[str, str], bool] = {}
+        for slot, found in (located or {}).items():
+            self._locate(slot, found)
+
+    def baseline(self, tree: Tree) -> baselines.Baseline | None:
+        """The identity baseline `tree` is judged under (`baseline.locate`), located once per judged tree."""
+        slot = (tree.kind, tree.commit)
+        if slot not in self._located:
+            self._locate(slot, baselines.locate(self.git, self.state, tree))
+        return self._located[slot]
+
+    def _locate(self, slot: tuple[str, str | None], found: baselines.Baseline | None) -> None:
+        """`found` as the identity baseline of the tree `slot` names, and the listing its location read kept for the
+        ancestry of the effective identity baseline (`History.keep`)."""
+        self._located[slot] = found
+        if found is not None and found.descent is not None:
+            self.history.keep(found.descent)
+
+    def floor(self, tree: Tree, registry: Registry) -> str | None:
+        """F, the floor every Citation of `registry`'s Entries in `tree` is judged with (ADR-6.2, RUL-162.2): the
+        newest, in the default branch's first-parent order, of the horizon S, the effective identity baseline C and
+        A_K, the Registry's adoption commit (`adoption`), so an A_K behind S is S; None when none stands, so history is
+        read to its root. A tree that does not contain A_K, a declaring commit not yet landed or a branch forked before
+        K was declared, stands for A_K itself: `TREE`, every Citation judged at the tree. One answer per tree and
+        Registry."""
+        slot = (tree.kind, tree.commit, registry.key)
+        if slot not in self._floors:
+            located = self.baseline(tree)
+            effective = self._newest(located.effective if located is not None else None, self.state.horizon)
+            adopted = self.adoption(registry.key)
+            if adopted == UNKNOWN:
+                self._floors[slot] = effective
+            elif adopted is None or tree.commit is None or not self._contains(tree.commit, adopted):
+                self._floors[slot] = TREE
+            else:
+                self._floors[slot] = self._newest(adopted, effective)
+        return self._floors[slot]
+
+    def _newest(self, one: str | None, other: str | None) -> str | None:
+        """The newer of two first-parent commits of the default branch, in its first-parent order; either when the
+        other is None or they are one."""
+        if one is None or other is None or one == other:
+            return one if other is None else other
+        order = self.history.positions(self.state.coordinate)
+        if one in order and other in order:
+            return one if order[one] < order[other] else other
+        return one if self._holds(other, one) else other
+
+    def adoption(self, key: str) -> str | None:
+        """A_K (`adoption_commit`) of the Desired state's commit, once per judge."""
+        if key not in self._adoptions:
+            self._adoptions[key] = (adoption_commit(self.git, self.index, self.state.coordinate, key, self.shallow)
+                                    if self.state.coordinate is not None else None)
+        return self._adoptions[key]
+
+    def _contains(self, commit: str, adopted: str) -> bool:
+        """Whether `commit` is `adopted` or descends from it."""
+        return adopted == commit or adopted in self.history.positions(commit) or self._holds(adopted, commit)
+
+    def _holds(self, ancestor: str, commit: str) -> bool:
+        """`git merge-base --is-ancestor`, asked once per pair and judge."""
+        if (ancestor, commit) not in self._ancestry:
+            self._ancestry[(ancestor, commit)] = self.git.is_ancestor(ancestor, commit)
+        return self._ancestry[(ancestor, commit)]
+
+    def _floor_of(self, tree: Tree, citation: Citation) -> str | None:
+        """The floor of `citation` (`floor`): its cited Registry's; the effective identity baseline's for a prefix no
+        Registry declares, which this judge never gives a verdict."""
+        parsed = grammar.parse(citation.address)
+        registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
+        if registry is not None:
+            return self.floor(tree, registry)
+        located = self.baseline(tree)
+        return self._newest(located.effective if located is not None else None, self.state.horizon)
+
+    def _bound(self, tree: Tree, floor: str | None) -> Bound | None:
+        """The bound of every attribution under `floor` (ADR-6.2): `^F`, whether F is an adoption commit rather than the
+        effective identity baseline, and the earlier identity baselines a line credited to another boundary is
+        attributed under; None for no floor."""
+        if floor is None:
+            return None
+        located = self.baseline(tree)
+        return Bound(floor, self._earlier_baselines, located is None or located.effective != floor)
+
+    def _earlier_baselines(self) -> list[str]:
+        """`baseline.declared_baselines` of the Desired state's commit, read once per judge and only when a line is
+        credited to a boundary commit other than the identity baseline."""
+        if not self._earlier:
+            coordinate = self.state.coordinate
+            self._earlier.append(baselines.declared_baselines(self.git, coordinate) if coordinate is not None
+                                 else [self.state.baseline])
+        return self._earlier[0]
+
+    # -- inputs -------------------------------------------------------------------------------------
+
+    def table(self, tree: Tree) -> CitationTable:
+        tree.prepare(self.state.registries.values())
+        judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
+        return citation_table(self.git, tree, self.state, self.index, judgements)
+
+    def candidates(self, tree: Tree, table: CitationTable) -> tuple[list[Citation], dict[str, Judgement]]:
+        """The citations this judge speaks about: with segments, of an entry bound or followed in `tree`."""
+        tree.prepare(self.state.registries.values())
+        judgements = {key: self.judge_tree(registry, tree) for key, registry in self.state.registries.items()}
+        out = []
+        for citation in table.citations:
+            parsed = grammar.parse(citation.address)
+            registry = self.prefixes.get(parsed.prefix) if parsed is not None else None
+            if registry is None or not parsed.segments:
+                continue
+            entry = judgements[registry.key].entries.get(parsed.number)
+            table_rows = registry.is_file and registry.rows.on == TABLE
+            if entry is not None and entry.resolves and not table_rows:
+                out.append(citation)
+        return out, judgements
+
+    def _reading(self, registry: Registry) -> Registry:
+        """`registry`, a declaration of the Registry, perhaps read from history, which names its own prefix alone,
+        reading every other prefix the judged state knows for the Registry's key as a former one: a row id written in
+        any prefix of the Registry is the Registry's."""
+        judged = self.state.registries.get(registry.key)
+        prefixes = tuple(dict.fromkeys(prefix for prefix in (*registry.former, *(judged.prefixes if judged else ()))
+                                       if prefix != registry.prefix))
+        return registry.reading(prefixes)
+
+    def _content(self, blob: str, registry: Registry) -> bytes | None:
+        """The bytes a document id stands for: a blob, or a heading row of a file registry (`row_id`), its rows read
+        as `_reading` reads them."""
+        if not registry.is_file:
+            self._read([blob])
+            return self._bytes[blob]
+        file_blob, key = split_row_id(blob)
+        self._read([file_blob])
+        row = self.index.rows(self._bytes[file_blob], self._reading(registry)).find(key)
+        return None if row is None else self._bytes[file_blob][row.start:row.end]
+
+    def _row_key(self, file_blob: str, registry: Registry, key: str, number: int | None) -> str | None:
+        """The key of the Entry's row in the file `file_blob` read under `registry`'s Row form: `key` when a row holds
+        it, else the key of the one row stating the Entry's `number`, its id written in another prefix; None when
+        none or several do. A row is the Entry's by its number, never by its key's text alone (rows read as
+        `_reading` reads them)."""
+        self._read([file_blob])
+        rows = self.index.rows(self._bytes[file_blob], self._reading(registry))
+        if rows.find(key) is not None:
+            return key
+        numbered = [row for row in rows.rows if number is not None and row.number == number]
+        return numbered[0].key if len(numbered) == 1 else None
+
+    def _read(self, oids: list[str]) -> None:
+        missing = sorted({oid for oid in oids if oid not in self._bytes})
+        if missing:
+            for oid, found in self.git.read_objects(missing).items():
+                self._bytes[oid] = found[1] if found else b""
+
+    @staticmethod
+    def _facts_key(blob: str, entry_id: str, registry: Registry) -> dict[str, Any]:
+        key = {"blob": blob, "entry": entry_id,
+               "form": form_key(registry.form, registry.slugs, row=registry.is_file)}
+        if registry.is_file:
+            key["rows"] = [registry.rows.key_text(), registry.prefix, list(registry.peers)]
+        return key
+
+    def _prefetch(self, tree: Tree, cited: list[Citation], judgements: dict[str, Judgement]) -> None:
+        """The bytes of every cited entry's document in `tree` that no `node-facts` record covers, read by one
+        `git cat-file --batch` (AC-195), and the records found kept for `facts`, which reads none twice."""
+        wanted: dict[str, tuple[Registry, EntryState]] = {}
+        for citation in cited:
+            parsed = grammar.parse(citation.address)
+            registry = self.prefixes[parsed.prefix]
+            wanted.setdefault(parsed.entry_id, (registry, judgements[registry.key].entries[parsed.number]))
+        if tree.kind == "worktree":
+            paths = sorted({current.path for _, current in wanted.values()})
+            blobs = tree.blobs(paths)
+            contents = tree.read_many(paths)
+            for path in paths:
+                self._bytes.setdefault(blobs[path], contents[path])
+        missing = []
+        for entry_id, (registry, current) in wanted.items():
+            blob = self._tree_blob(registry, current, tree)
+            document = row_id(blob, current.key) if registry.is_file else blob
+            key = self._facts_key(document, entry_id, registry)
+            cached = self.index.get("node-facts", key)
+            if cached is None:
+                missing.append(blob)
+            else:
+                self._probed[canonical_json(key)] = cached
+        self._read(missing)
+
+    def read_facts(self, blob: str, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
+        """The nodes of a document id read under `registry`'s Document form and Row form."""
+        slot = (blob, entry_id, form_key(registry.form, registry.slugs, row=registry.is_file),
+                registry.rows.key_text() if registry.rows is not None else None)
+        if slot not in self._facts:
+            key = self._facts_key(blob, entry_id, registry)
+            cached = self._probed.pop(canonical_json(key), None)
+            if cached is None:
+                cached = self.index.get("node-facts", key)
+            if cached is None:
+                data = self._content(blob, registry)
+                found = node_facts(self.git, data, entry_id, registry) if data is not None else None
+                cached = {"nodes": None if found is None else [[fact.address, fact.slot, fact.title, fact.body,
+                                                                fact.empty, fact.masked, fact.line, fact.unlabelled,
+                                                                fact.rooted_body, fact.rooted_line,
+                                                                fact.rooted_unlabelled]
+                                                               for fact in found]}
+                self.index.put("node-facts", key, cached)
+            nodes = cached["nodes"]
+            self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]
+        return self._facts[slot]
+
+    # -- the judgement ---------------------------------------------------------------------------------
+
+    def judge(self, tree: Tree, table: CitationTable | None = None) -> Report:
+        table = table if table is not None else self.table(tree)
+        cited, judgements = self.candidates(tree, table)
+        if not cited:
+            return Report([], [])
+        check_git_version(self.git)
+        refusal = history_refusal(self.git)
+        if refusal is not None:
+            return Report([], [refusal])
+        head_table = None
+        staged: dict[str, bytes] = {}
+        if tree.kind in ("index", "worktree") and tree.commit is not None:
+            head_table = self.table(self._beneath_tree(CommitTree, tree.commit))
+        if tree.kind == "index":
+            paths = sorted(table.lines_by_path(has_segments))
+            self._read([table.blobs[path] for path in paths])
+            staged = {path: self._bytes[table.blobs[path]] for path in paths}
+        merging = merge_heads(self.git) if tree.kind in ("index", "worktree") else ()
+        self._merging = merging
+        floors = {citation: self._floor_of(tree, citation) for citation in cited}
+        attributions: dict[str | None, dict[str, dict[int, str]]] = {}
+        moved = self.moved(tree)
+        carried: dict[str | None, dict[Citation, str]] = {}
+        for floor in sorted(set(floors.values()) - {TREE}, key=lambda floor: floor or ""):
+            attributor = Attributor(self.git, self.index, self.state.prefixes(), self.shallow, self._bound(tree, floor),
+                                    self.history.descends_from)
+            attributions[floor] = attributor.at_tree(tree, table, head_table, staged, partial(self._floored, tree, floor))
+            carried[floor] = attributor.carried(tree, table, head_table, attributions[floor], moved)
+        self._prefetch(tree, cited, judgements)
+        entries: dict[str, _Entry] = {}
+        attributed: list[tuple[Citation, str, _Entry]] = []
+        origins: dict[tuple[str, str], _Origin] = {}
+        for citation in cited:
+            parsed = grammar.parse(citation.address)
+            registry = self.prefixes[parsed.prefix]
+            if parsed.entry_id not in entries:
+                entries[parsed.entry_id] = self._entry(registry, parsed.number, tree, judgements)
+            entry = entries[parsed.entry_id]
+            floor = floors[citation]
+            attribution = (TREE if floor == TREE else carried[floor].get(citation)
+                           or attributions[floor][citation.path][table.git_line[(citation.path, citation.line)]])
+            attributed.append((citation, attribution, entry))
+            meeting = (entry.entry_id, attribution)
+            if _is_commit(attribution) and meeting not in origins:
+                origins[meeting] = self._origin(entry, introducing(attribution), merging)
+        self._read_at_commits([origin.at for origin in origins.values() if origin.at is not None])
+        registries_at_many(self.git, sorted({introducing(introduced) for (_, introduced), origin in origins.items()
+                                             if origin.diff is not None}))
+        return Report([self._verdict(citation, attribution, entry, origins.get((entry.entry_id, attribution)),
+                                     moved) for citation, attribution, entry in attributed], [])
+
+    def _floored(self, tree: Tree, floor: str | None, citation: Citation) -> bool:
+        """Whether `citation` has segments and is attributed under `floor` (`_floor_of`): the lines one floor's
+        attribution reads."""
+        return has_segments(citation) and self._floor_of(tree, citation) == floor
+
+    def moved(self, tree: Tree) -> tuple[SectionMove | Confirmation, ...]:
+        """The section moves and confirmations of `tree`'s moves file (UG-8.4, UG-8.4), an Address written with a
+        Provisional id read with its final id once the Ledger's `map` holds it (`moves.Moves.through`, ADR-6.2); a move
+        whose target names a draft not yet granted leads to that draft's node in a tree that states the draft, and
+        covers nothing in one that does not."""
+        moves = moving.read(tree, self.state.as_declared).through(lambda: drafts.granted_all(self.state, self.heads))
+        sections = moves.sections
+        drafted = {move.target.split(".", 1)[0] for move in sections
+                   if grammar.provisional_prefix(move.target.split(".", 1)[0]) is not None}
+        if drafted:
+            unstated = drafted - {draft.entry_id for draft in drafts.stated(self.state, tree, self.index.rows)}
+            sections = tuple(move for move in sections if move.target.split(".", 1)[0] not in unstated)
+        return (*sections, *moves.confirmations)
+
+    def _read_at_commits(self, specs: list[str]) -> None:
+        """The `<commit>:<path>` objects every introducing commit off its entry's timeline is asked for, read by one
+        `git cat-file --batch`, never one process per citation; each blob's bytes kept for `_content`."""
+        missing = sorted({spec for spec in specs if spec not in self._at_commit})
+        if missing:
+            for spec, found in self.git.read_objects(missing).items():
+                self._at_commit[spec] = found
+                if found is not None:
+                    self._bytes.setdefault(found[0], found[1])
+
+    def _entry(self, registry: Registry, number: int, tree: Tree, judgements: dict[str, Judgement]) -> _Entry:
+        entry_id = registry.entry_id(number)
+        current = judgements[registry.key].entries[number]
+        path = current.path
+        tree_blob = self._tree_blob(registry, current, tree)
+        if registry.is_file:
+            tree_blob = row_id(tree_blob, current.key)
+        extra: list[tuple[tuple[str, str] | None, tuple[str, str]]] = []
+        extra_owners: list[Registry] = []
+        tip_state: tuple[str, str] | None = (path, tree_blob)
+        tip_owner: Registry | None = registry
+        index_state, index_owner = None, None
+        if tree.kind in ("index", "worktree"):
+            states: list[tuple[tuple[str, str] | None, Registry | None]] = [(tip_state, registry)]
+            index_state, index_owner = tip_state, registry
+            if tree.kind == "worktree":
+                index_state, index_owner = self._state_in(registry, number, self._beneath_tree(IndexTree, tree.commit))
+                states.insert(0, (index_state, index_owner))
+            committed = (self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit))
+                         if tree.commit is not None else (None, None))
+            states.insert(0, committed)
+            for (before, _), (after, owner) in zip(states, states[1:]):
+                if after is not None:
+                    extra.append((before, after))
+                    extra_owners.append(owner)
+            tip_state, tip_owner = committed
+        tip = tree.commit
+        changes: list[Change] = []
+        owners: list[Registry] = []
+        position: dict[str, int] = {}
+        if tip is not None:
+            position = self.history.positions(tip)
+            if tip_state is not None:
+                changes, owners = self._timeline(tip, tip_owner, tip_state, registry, number)
+        timeline = Timeline(tip, position, changes, tip_state, extra, owners, tip_owner, extra_owners)
+        return _Entry(registry, entry_id, timeline, self.read_facts(tree_blob, entry_id, registry), tree_blob,
+                      index_state, index_owner)
+
+    def _beneath_tree(self, kind: type[CommitTree] | type[IndexTree], commit: str) -> Tree:
+        """The `HEAD` commit's tree or the index beneath a judged tree whose `HEAD` is `commit`: one per judge, so that
+        each of its listings, reads and judgements is made once for every entry it is asked about."""
+        slot = (kind.kind, commit)
+        if slot not in self._beneath:
+            self._beneath[slot] = kind(self.git, "HEAD" if kind is CommitTree else "staged", commit)
+            self._beneath[slot].prepare(self.state.registries.values())
+        return self._beneath[slot]
+
+    @staticmethod
+    def _tree_blob(registry: Registry, current: EntryState, tree: Tree) -> str:
+        """The blob of the file an entry resolves to in `tree`; the working tree's as git would store it."""
+        if tree.kind == "worktree":
+            return tree.blobs([current.path])[current.path]
+        return tree.files(registry.path)[current.path]
+
+    def _declared(self, tree: Tree, registry: Registry) -> Registry:
+        """The registry as `tree`'s own configuration declares it when that places its storage elsewhere (a relocation
+        between `HEAD`, the index and the working tree); else `registry`."""
+        if tree not in self._declarations:
+            self._declarations[tree] = (registries_at(self.git, tree.commit) if tree.kind == "commit"
+                                        else declared_registries(self.git, tree.read_many([REGISTRIES_FILE])))
+        declared = self._declarations[tree]
+        found = declared.get(registry.key) if declared is not None else None
+        if found is not None and redeclared(found, registry):
+            return found
+        return registry
+
+    def _state_in(self, registry: Registry, number: int, tree: Tree
+                  ) -> tuple[tuple[str, str] | None, Registry | None]:
+        """The entry's (path, document id) in `tree`, and that tree's own declaration of the registry it is read
+        under, its storage and its Document form (`_reader`); (None, None) when the tree holds no such entry."""
+        declared = self._declared(tree, registry)
+        judged = (self.judge_tree(registry, tree) if declared is registry
+                  else judge(self.git, declared, self.heads[registry.key], tree, self.index))
+        entry = judged.entries.get(number)
+        if entry is None or not entry.resolves:
+            return None, None
+        owner = declared if declared is not registry else self._reader(registry, self._declarations[tree])
+        return (entry.path, self._doc_id(declared, tree.files(declared.path)[entry.path], entry.key)), owner
+
+    def _locators(self, ledger: Registry, declaration: Registry) -> Locators:
+        """The repository paths, under `declaration`, of every live row locator of `ledger`'s ledger (a row member
+        excepted): built once per ledger and declaration in a judgement, never once per cited entry. A path depends
+        on the declaration's storage path and kind alone, which key it with the ledger."""
+        memo = (ledger.key, declaration.path, declaration.kind)
+        if memo not in self._locator_sets:
+            head = self.heads[ledger.key]
+            rows = head.rows if head is not None else ()
+            self._locator_sets[memo] = Locators.of(
+                declaration.repo_path(row.locator) for row in rows
+                if row.state not in VACATED and not row.locator.startswith(LOCATOR_MARK))
+        return self._locator_sets[memo]
+
+    def _timeline(self, tip: str, registry: Registry, state: tuple[str, str], ledger: Registry,
+                  number: int) -> tuple[list[Change], list[Registry]]:
+        """The entry's steps on the tip's first-parent chain, newest first, `ledger` the registry whose ledger
+        holds the entry, `registry` the declaration `state` is read under; and beside each step the declaration its
+        state after is read under. A chain that starts at a commit relocating the registry (UGD-7.1) continues below
+        the former storage, at the same locator, or across a change of kind at the file or row stating the entry's
+        number (UG-9.2), its states read under that former declaration."""
+        if registry.is_file:
+            changes = list(self.history.row_changes(tip, self._reading(registry), state[1], self._content,
+                                                    self._row_key))
+        else:
+            changes = list(self.history.changes(tip, registry, state[0], state[1], self._locators(ledger, registry)))
+        owners = [registry for _ in changes]
+        if not changes or changes[-1].before is not None:
+            return changes, owners
+        crossed = self._cross(tip, changes[-1].commit, registry, changes[-1].after, number)
+        if crossed is None:
+            return changes, owners
+        parent, before, former = crossed
+        changes[-1] = Change(changes[-1].commit, before, changes[-1].after)
+        below, below_owners = self._timeline(parent, former, before, ledger, number)
+        return changes + below, owners + below_owners
+
+    def _cross(self, tip: str, commit: str, registry: Registry, after: tuple[str, str], number: int
+               ) -> tuple[str, tuple[str, str], Registry] | None:
+        """The entry's (path, document id) in the first parent of `commit`, a commit of `tip`'s first-parent chain,
+        with that parent's declaration, when it declares the registry's storage elsewhere, under any prefix (the
+        registry is its key; a prefix change is no other registry): the same locator below a former directory under
+        the same template, the row keyed by its id in a former file, or the one file a former template numbers with
+        its number (a change of kind or of template). The parent and its declaration come from the tip's chain and its
+        configuration log, read once per tip (AC-196), never per entry."""
+        parent = self.history.parent(tip, commit)
+        declared = self.history.declared_at(tip, parent) if parent is not None else None
+        former = declared.get(registry.key) if declared is not None else None
+        if former is None or not redeclared(former, registry):
+            return None
+        before = self._found_in(parent, former, registry, after, number)
+        return None if before is None else (parent, before, former)
+
+    def _found_in(self, commit: str, former: Registry, registry: Registry, after: tuple[str, str], number: int
+                 ) -> tuple[str, str] | None:
+        """The entry's (path, document id) in `commit`, whose declaration `former` places the registry's storage
+        elsewhere than `registry`, under which the entry is `after`: the same locator below a former directory under
+        the same template, the one row of a former file that `former`'s Row form numbers with the Entry's number, its
+        key whatever text it has (a prefix or Row form change), or the one file a former template numbers with its
+        number (a change of kind or of template); None when `commit` holds no such one."""
+        files = CommitTree(self.git, "located", commit).files(former.path)
+        if former.is_file:
+            if former.path not in files:
+                return None
+            self._read([files[former.path]])
+            rows = [row for row in self.index.rows(self._bytes[files[former.path]], self._reading(former)).rows
+                    if row.number == number]
+            if len(rows) != 1:
+                return None
+            before = (former.path, row_id(files[former.path], rows[0].key))
+        else:
+            if registry.is_file or former.template.source != registry.template.source:
+                outcomes = {path: former.template.parse(former.locator(path)) for path in files if former.is_candidate(path)}
+                paths = [path for path, outcome in outcomes.items() if outcome.kind == NUMBERED and outcome.number == number]
+            else:
+                paths = [former.repo_path(registry.locator(after[0]))]
+            if len(paths) != 1 or paths[0] not in files:
+                return None
+            before = (paths[0], files[paths[0]])
+        return before
+
+    @staticmethod
+    def _doc_id(registry: Registry, blob: str, key: str | None) -> str:
+        return row_id(blob, key) if registry.is_file else blob
+
+    def _origin(self, entry: _Entry, introduced: str, merging: tuple[str, ...]) -> _Origin:
+        """Where the introducing commit meets the entry's timeline, and the steps (label, blob after) to the judged
+        tree: along the tip's first-parent chain, then a staged or working tree's own steps (your change). During a
+        merge (`merging`, the `MERGE_HEAD` commits), a commit of a merged branch, an ancestor of none of the chain's
+        commits, enters it at the index: its steps are the index, read under the index's own declaration, then the
+        judged tree, each labelled your change (UG-8.4, UGD-8.3), so a form the index declares and a relocation the
+        working tree declares are two steps, each judged as itself."""
+        timeline = entry.timeline
+        tail = timeline.extra_steps()
+        if introduced in timeline.position:
+            state, owner = timeline.owned_at(introduced)
+            steps = [(change.commit, change.after, after) for change, after in timeline.steps_after(introduced)]
+            return _Origin(state, steps + tail, owner=owner)
+        point = self.history.entry_point(timeline.tip, introduced) if timeline.tip is not None else None
+        if point is not None:
+            state, owner = timeline.owned_at(point)
+            if state is None:
+                return _Origin(None, [])
+            steps = [(point, state, owner)] + [(change.commit, change.after, after)
+                                               for change, after in timeline.steps_after(point)]
+            return _Origin(state, steps + tail, ("diff-tree", introduced, point), f"{introduced}:{state[0]}", owner,
+                           introduced)
+        if introduced not in self._merged:
+            self._merged[introduced] = any(self.git.is_ancestor(introduced, head) for head in merging)
+        if not self._merged[introduced]:
+            raise fail("E-ENGINE-INTERNAL", introduced, "blame attributed a line to a commit outside the tip's history",
+                       f"an ancestor of {timeline.tip}" + "".join(f" or of {head}" for head in merging), introduced,
+                       "report this history shape to the Tessera maintainers")
+        if entry.index_state is None:
+            return _Origin(None, [])
+        index_step = (CHANGE, entry.index_state, entry.index_owner)
+        return _Origin(entry.index_state, [index_step, *tail[-1:]], ("diff-index", "--cached", introduced),
+                       f"{introduced}:{entry.index_state[0]}", entry.index_owner, introduced)
+
+    def _start(self, entry: _Entry, origin: _Origin
+               ) -> tuple[tuple[str, str] | None, list[tuple[str, tuple[str, str], Registry]], Registry]:
+        """The entry's (path, document id) in the introducing commit, the steps (label, state after, its declaration)
+        to the judged tree, from where that commit meets the entry's timeline, and the declaration the introducing
+        commit's document id is read under: that of the entry's state where that commit meets its timeline
+        (`_Origin.owner`), or, off the timeline, the introducing commit's own when it places the storage elsewhere
+        (`_introduced_state`)."""
+        owner = origin.owner if origin.owner is not None else entry.registry
+        if origin.diff is None:
+            return origin.state, origin.steps, owner
+        state, owner = self._introduced_state(entry, origin, owner)
+        return state, origin.steps, owner
+
+    def _introduced_state(self, entry: _Entry, origin: _Origin, owner: Registry
+                          ) -> tuple[tuple[str, str] | None, Registry]:
+        """The entry's (path, document id) in the introducing commit, from its state where that commit enters the
+        judged tree's history, under `owner`, that state's declaration, and the declaration it is read under: when the
+        introducing commit declares the storage elsewhere (a relocation it precedes, UGD-7.1), under any prefix, its
+        document is the one
+        its own storage holds at the entry's locator or number (`_found_in`), read under that declaration; else, under
+        `owner`, at the same path (`origin.at`, read with every other by `_read_at_commits`), or the one path the raw
+        diff (the commit against that point) proves it came from."""
+        state = origin.state
+        declared = registries_at(self.git, origin.introduced)
+        former = declared.get(owner.key) if declared is not None else None
+        if former is not None and redeclared(former, owner):
+            number = entry.registry.id_number(entry.entry_id)
+            return self._found_in(origin.introduced, former, owner, state, number), former
+        return self._introduced_at(entry, origin, owner), owner
+
+    def _introduced_at(self, entry: _Entry, origin: _Origin, owner: Registry) -> tuple[str, str] | None:
+        """`_introduced_state` in the storage `owner` declares."""
+        state, diff = origin.state, origin.diff
+        found = self._at_commit[origin.at]
+        if owner.is_file:
+            if found is None:
+                return None
+            _, key = split_row_id(state[1])
+            older = self._row_key(found[0], owner, key, entry.registry.id_number(entry.entry_id))
+            return None if older is None else (state[0], row_id(found[0], older))
+        if found is not None:
+            return state[0], found[0]
+        out = self.git.check(*diff[:1], "-r", "--raw", "--no-renames", "--no-abbrev", "-z", *diff[1:], "--",
+                             owner.path).stdout
+        records = {record.path: (record.status, record.old_mode, record.new_mode, record.old_blob, record.new_blob)
+                   for record in parse_raw(out)}
+        before = back_step(records, state[0], self._locators(entry.registry, owner).paths - {state[0]},
+                           owner.follows, self.history.forms)
+        return before if before else None
+
+    def _verdict(self, citation: Citation, attribution: str, entry: _Entry, origin: _Origin | None,
+                 sections: tuple[SectionMove | Confirmation, ...]) -> Verdict:
+        """`origin`: where the citing line's commit meets the entry's timeline (`_origin`), None for a line of the
+        judged tree's own or one past the shallow boundary; `sections`, the section moves and the confirmations of the
+        judged tree's moves file (`moves.Moves.sections`, `moves.Moves.confirmations`), the only lines that cover a
+        break in it (UGD-8.3)."""
+        address = citation.address
+        if attribution.startswith(SHALLOW_MARK):
+            boundary = attribution[len(SHALLOW_MARK):]
+            return Verdict(citation, SHALLOW, diagnostic=Diagnostic(
+                "E-RESOLVE-SHALLOW", citation.location,
+                f"{address}: the citation's line was introduced before this clone's shallow boundary (commit "
+                f"{boundary[:12]}), so its meaning cannot be known", "the full history", "a shallow clone",
+                SHALLOW_NEXT, path=citation.path))
+        nodes = {fact.address: fact for fact in entry.tree_nodes or []}
+        now = nodes.get(address)
+        if attribution == TREE:
+            return Verdict(citation, RESOLVES if now is not None else OUTSIDE, now.title if now else None,
+                           now.title if now else None, uncommitted=now is None)
+        verified = attribution.startswith(BASELINE_MARK)
+        if verified or attribution.startswith(ADOPTED_MARK):
+            if self.state.in_history(citation.path):
+                return Verdict(citation, OUTSIDE)
+            attribution = introducing(attribution)
+        if not verified:
+            tip = entry.timeline.tip
+            boundary = self.history.readable_boundary(tip) if tip is not None else None
+            if boundary is not None and (boundary == TREE or self.history.before(tip, boundary, attribution)) \
+                    and not self.history.readable(tip, attribution):
+                return self._before_boundary(citation, attribution, entry, boundary, now, sections)
+        state, steps, owner = self._start(entry, origin)
+        if state is None:
+            return self._unreached(citation, attribution, entry, now, sections)
+        reader = self._reader(owner, self._declared_by(entry, attribution))
+        labelled = self._read_steps(entry, (attribution, state[1], owner, reader), steps)
+        start = self._node_at(state[1], entry, reader, address)
+        if start is None:
+            return Verdict(citation, OUTSIDE)
+        if now is not None and now.title == start.title:
+            return Verdict(citation, RESOLVES, start.title, start.title)
+        lineage = self._lineage(entry, start, (attribution, reader), labelled, sections)
+        if lineage.followed and lineage.address == address:
+            return Verdict(citation, RESOLVES, start.title, lineage.title)
+        step = self._step_name(lineage.step) if lineage.step else ""
+        if lineage.kind == DROPPED:
+            dropped = "drops" if lineage.step == CHANGE else "dropped"
+            diagnostic = Diagnostic("E-CITE-DROPPED", citation.location,
+                                    f"{address} cites {_quote(lineage.title)}, which {step} {dropped}",
+                                    f"a section that holds {_quote(lineage.title)}", "none",
+                                    "cite the address that now holds what you meant, or remove the citation",
+                                    path=citation.path)
+            return Verdict(citation, DROPPED, start.title, lineage.title, None, diagnostic, lineage.address,
+                           lineage.title, broken_body=lineage.body, moved=lineage.moved)
+        if lineage.followed and lineage.kind == REFORMED:
+            form, brought = "your change's form", ""
+            if lineage.step != CHANGE:
+                named = self._form_commit(entry, lineage.step)
+                form = f"the form declared by {self._step_name(named)}"
+                brought = f", brought by merge {lineage.step[:12]}" if named != lineage.step else ""
+            diagnostic = Diagnostic("E-CITE-STALE", citation.location,
+                                    f"{address} cites {_quote(start.title)}, which {form} gives the address "
+                                    f"{lineage.address}{brought}", lineage.address, address, STALE_NEXT,
+                                    rewrites=(citation.rewritten(lineage.address, _follows(entry, lineage)),),
+                                    path=citation.path)
+            return Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic)
+        if lineage.followed:
+            what = {"renamed": f"renames in place to {_quote(lineage.title)} at {lineage.address}" if lineage.step == CHANGE
+                    else f"renamed in place to {_quote(lineage.title)} at {lineage.address}",
+                    "moved": f"{'moves' if lineage.step == CHANGE else 'moved'} unchanged to {lineage.address}",
+                    PAIRED: f"{'moves' if lineage.step == CHANGE else 'moved'} to {lineage.address}, as the moves file "
+                            "records"}.get(
+                        lineage.kind, f"{'moves' if lineage.step == CHANGE else 'moved'} to {lineage.address}")
+            diagnostic = Diagnostic("E-CITE-STALE", citation.location,
+                                    f"{address} cites {_quote(start.title)}, which {step} {what}", lineage.address,
+                                    address, STALE_NEXT,
+                                    rewrites=(citation.rewritten(lineage.address, _follows(entry, lineage)),),
+                                    path=citation.path)
+            return Verdict(citation, STALE, start.title, lineage.title, lineage.address, diagnostic,
+                           moved=lineage.moved)
+        return self._broken(citation, start.title, lineage, now)
+
+    def _broken(self, citation: Citation, meaning: str, lineage: Lineage, now: NodeFacts | None) -> Verdict:
+        """`E-CITE-IDENTITY`: the lineage broke at `lineage.step` and no confirmation or section move covers it."""
+        address = citation.address
+        step = self._step_name(lineage.step) if lineage.step else ""
+        if lineage.found is not None:
+            changed = ([f"the title {_quote(lineage.found)}"] if lineage.found != lineage.title
+                       else ["a different heading line"] if lineage.found_line != lineage.rooted_line else [])
+            if lineage.found_body != lineage.rooted_body:
+                changed.append("a different body")
+            given = (" and ".join(changed) if changed else "an untitled, empty section in another form"
+                     if lineage.untitled else "a section another section copies")
+            what = f"{step} gives {lineage.address} {given}, so Tessera cannot prove it is the same section"
+            found = _quote(lineage.found)
+        else:
+            what = f"{step} removes it and no section is proven to be it"
+            found = f"no section at {lineage.address}"
+        choice = f"if the section moved: tessr fix renumber --plan {address}=<its new address>"
+        if now is not None:
+            choice += f"; if it is the same section renamed: tessr fix confirm --plan {address}"
+        diagnostic = Diagnostic("E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(lineage.title)}; {what}",
+                                _quote(lineage.title), found, choice, path=citation.path)
+        return Verdict(citation, IDENTITY, meaning, lineage.title, None, diagnostic, lineage.address,
+                       lineage.title, lineage.found, lineage.body)
+
+    def _unreached(self, citation: Citation, attribution: str, entry: _Entry, now: NodeFacts | None,
+                   sections: tuple[SectionMove | Confirmation, ...]) -> Verdict:
+        """A Citation whose introducing commit the Entry's chain does not reach (ADR-6.2): its meaning is read at that
+        commit, in the configuration it declares, at the Entry's file there. When that file holds a node at the
+        Address, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now has
+        the title it had then, or a `confirm` line covers the break, and is `E-CITE-IDENTITY` otherwise; an Address that
+        held no node then keeps the rule for an Address that never held (`OUTSIDE`)."""
+        address = citation.address
+        changes = entry.timeline.changes
+        then = self._node_in_commit(entry, attribution, address)
+        if then is None or not changes or changes[-1].before is not None:
+            return Verdict(citation, OUTSIDE)
+        key = (address, then.title, now.title if now is not None else None, then.body)
+        if now is not None and (now.title == then.title or any(
+                isinstance(move, Confirmation)
+                and (move.address, move.source_title, move.target_title, move.source_body) == key
+                for move in sections)):
+            return Verdict(citation, RESOLVES, then.title, now.title)
+        lineage = Lineage(False, address, then.title, changes[-1].commit, None, now.title if now else None,
+                          then.body, found_body=now.rooted_body if now else None, rooted_body=then.rooted_body,
+                          found_line=now.rooted_line if now else None, rooted_line=then.rooted_line,
+                          untitled=then.title == "" and then.empty)
+        return self._broken(citation, then.title, lineage, now)
+
+    def _node_in_commit(self, entry: _Entry, commit: str, address: str) -> NodeFacts | None:
+        """The node at `address` of the Entry's file in `commit`'s tree, found and read in the configuration `commit`
+        declares (the Entry's own declaration where it declares none this build reads): the file its storage's
+        template numbers as the Entry's, or for a file registry the Entry's row in that file; None when there is
+        none."""
+        declared = self._declared_by(entry, commit)
+        found = declared.get(entry.registry.key) if declared is not None else None
+        registry = found if found is not None else entry.registry
+        number = entry.registry.id_number(entry.entry_id)
+        blobs = self.history.listing(commit, registry.path)
+        if registry.is_file:
+            if registry.path not in blobs:
+                return None
+            older = self._row_key(blobs[registry.path], registry, split_row_id(entry.tree_blob)[1], number)
+            if older is None:
+                return None
+            document = row_id(blobs[registry.path], older)
+        else:
+            matches = [blob for path, blob in blobs.items()
+                       if (outcome := registry.template.parse(registry.locator(path))).kind == NUMBERED
+                       and outcome.number == number]
+            if len(matches) != 1:
+                return None
+            document = matches[0]
+        return self._node_at(document, entry, self._reader(registry, declared), address)
+
+    def _before_boundary(self, citation: Citation, attribution: str, entry: _Entry, boundary: str,
+                         now: NodeFacts | None, sections: tuple[SectionMove | Confirmation, ...]) -> Verdict:
+        """A Citation introduced at `attribution`, before `boundary`, its readable boundary (ADR-6.2): its meaning
+        would be read in a configuration this build does not read. A `confirm` line of the moves file whose two titles
+        are the title its Address holds at the boundary and whose body is that node's body there re-affirms it: its
+        lineage is then walked from the boundary. Without one it is `E-CITE-HISTORY`, naming the boundary and that
+        title. The boundary is a commit of the Entry's chain, read at the Entry's file on the chain there: when the
+        chain starts after the readable boundary (a move and an edit relinked in one step, say), it is the chain's
+        oldest step. `boundary` is `TREE` when the tip itself is unread: the judged tree is the boundary, and a
+        re-affirmed Citation resolves at its node."""
+        address = citation.address
+        origin = None
+        starts = False
+        if boundary == TREE:
+            held = now
+        else:
+            changes = entry.timeline.changes
+            if entry.timeline.state_at(boundary) is None and changes and changes[-1].before is None:
+                boundary, starts = changes[-1].commit, True
+            origin = self._origin(entry, boundary, ())
+            if origin.at is not None:
+                self._read_at_commits([origin.at])
+            state, _, owner = self._start(entry, origin)
+            held = None if state is None else self._node_at(
+                state[1], entry, self._reader(owner, self._declared_by(entry, boundary)), address)
+        if held is not None and any(isinstance(move, Confirmation) and move.address == address
+                                    and move.source_title == move.target_title == held.title
+                                    and move.source_body == held.body for move in sections):
+            if origin is None:
+                return Verdict(citation, RESOLVES, held.title, held.title)
+            return self._verdict(citation, boundary, entry, origin, sections)
+        holds = f"{address} holds {_quote(held.title)}" if held is not None else f"{address} holds no section"
+        choice = (f"if it meant {_quote(held.title)}: tessr fix confirm {address}; else cite the section it meant"
+                  if held is not None else "cite the section it meant")
+        written = f"{address} was written at commit {attribution[:12]}"
+        if boundary == TREE:
+            message = f"{written}; this build reads no configuration older than your change; in your change, {holds}"
+        else:
+            which = (f"where the history Tessera follows for {entry.entry_id} starts" if starts
+                     else "the oldest whose configuration this build reads")
+            message = f"{written}, before commit {boundary[:12]}, {which}; at {boundary[:12]}, {holds}"
+        diagnostic = Diagnostic("E-CITE-HISTORY", citation.location, message,
+                                "a citation whose meaning its history gives", "a line older than the readable history",
+                                choice, path=citation.path)
+        title = held.title if held is not None else None
+        return Verdict(citation, HISTORY, title, None, None, diagnostic, address, title, title,
+                       held.body if held is not None else None)
+
+    def _node_at(self, document: str, entry: _Entry, reader: Registry, address: str) -> NodeFacts | None:
+        """The node at `address` of a document id read under `reader`, None when it holds none."""
+        return next((fact for fact in self.read_facts(document, entry.entry_id, reader) or []
+                     if fact.address == address), None)
+
+    def _lineage(self, entry: _Entry, start: NodeFacts, origin: tuple[str, Registry],
+                 labelled: list[tuple[str, str, Registry]], moved: tuple[SectionMove | Confirmation, ...]) -> Lineage:
+        """`origin`: the introducing commit and the declaration its document is read under; `labelled`, the steps
+        from there each with the declaration it is read under (`_read_steps`); `moved`, the judged tree's section
+        moves and confirmations."""
+        introduced, reader = origin
+        sections = tuple(move for move in moved
+                         if isinstance(move, SectionMove) and move.source.split(".", 1)[0] == entry.entry_id)
+        confirmations = [move for move in moved
+                         if isinstance(move, Confirmation) and move.address.split(".", 1)[0] == entry.entry_id]
+        confirmed = frozenset((move.address, move.source_title, move.target_title, move.source_body)
+                              for move in confirmations)
+        key = {"entry": entry.entry_id, "address": start.address,
+               "introduced": introduced, "start": [start.title, start.body, start.line], "form": _form_tag(reader),
+               "steps": [[label, blob, _form_tag(step_reader)] for label, blob, step_reader in labelled],
+               "sections": [move.line() for move in sections], "confirmed": [move.line() for move in confirmations]}
+        cached = self.index.get("lineage", key)
+        if cached is not None:
+            return Lineage(**{**cached, "moved": tuple(cached["moved"]) if cached["moved"] is not None else None})
+        tables = []
+        previous = None
+        before = reader
+        for label, blob, step_reader in labelled:
+            tag = _form_tag(step_reader)
+            if (blob, tag) == previous:
+                continue
+            previous = (blob, tag)
+            ordered = self.read_facts(blob, entry.entry_id, step_reader) or []
+            reform = _is_form_step(before, step_reader)
+            tables.append((label, {fact.address: fact for fact in ordered}, ordered, reform))
+            before = step_reader
+        lineage = follow(start, tables, sections, entry.entry_id, confirmed)
+        self.index.put("lineage", key, {"followed": lineage.followed, "address": lineage.address, "title": lineage.title,
+                                        "step": lineage.step, "kind": lineage.kind, "found": lineage.found,
+                                        "body": lineage.body, "found_body": lineage.found_body, "rooted_body": lineage.rooted_body,
+                                        "found_line": lineage.found_line, "rooted_line": lineage.rooted_line,
+                                        "untitled": lineage.untitled,
+                                        "moved": list(lineage.moved) if lineage.moved is not None else None})
+        return lineage
+
+    def _declared_by(self, entry: _Entry, commit: str) -> dict[str, Registry] | None:
+        """The registries `commit` declares: read on the tip's chain for one of its commits, else at the commit."""
+        tip = entry.timeline.tip
+        if tip is not None and commit in self.history.positions(tip):
+            return self.history.declared_at(tip, commit)
+        return registries_at(self.git, commit)
+
+    @staticmethod
+    def _reader(registry: Registry, declared: dict[str, Registry] | None) -> Registry:
+        """`registry` read in the Document form `declared` gives it, its slug policy included (ADR-6.2: each commit is
+        read in the form it declares), when that declaration, the same Registry by its key whatever prefix it holds,
+        keeps its storage; else `registry` itself, whose own declaration, or a relocation's former one
+        (`Timeline.owners`), reads the commits it does not. A heading row is still
+        found by `registry`'s Row form, the form whose key its document id names (`row_id`): the entry's timeline
+        follows the row under that key, so a row a Row form re-keys, its heading line and body unchanged, is the same
+        row in every commit, and a Row form alone changes no node (ADR-8.2)."""
+        found = declared.get(registry.key) if declared is not None else None
+        if found is None or relocated(found, registry):
+            return registry
+        if (found.form, found.slugs) == (registry.form, registry.slugs):
+            return registry
+        return replace(registry, form=found.form, slugs=found.slugs)
+
+    def _read_steps(self, entry: _Entry, origin: tuple[str, str, Registry, Registry],
+                    steps: list[tuple[str, tuple[str, str], Registry]]) -> list[tuple[str, str, Registry]]:
+        """The steps from the introducing commit to the judged tree, each (label, document id after, the declaration
+        it is read under): a commit's in the form that commit declares (ADR-6.2, ADR-8.2), a step of your change in the
+        judged tree's; and, between them, each commit of the tip's chain that changes the configuration, with the
+        document id it leaves unchanged, so a form that changes alone is a step. A commit tree judged in a form its tip
+        does not declare ends with the tip read in the judged form. `origin`: the introducing commit, its document
+        id, the declaration that document id is read under (`_start`) and that declaration in the form the commit
+        declares."""
+        introduced, document, owner, reader = origin
+        tip = entry.timeline.tip
+        chain = self.history.first_parent(tip) if tip is not None else []
+        positions = self.history.positions(tip) if tip is not None else {}
+        configured = self.history.configured(tip) if tip is not None else []
+        last = positions.get(introduced)
+        out: list[tuple[str, str, Registry]] = []
+
+        def configurations(newer: int) -> None:
+            for position in reversed(configured):
+                if newer < position < last:
+                    commit = chain[position]
+                    out.append((commit, document, self._reader(owner, self.history.declared_at(tip, commit))))
+
+        for label, after, after_owner in steps:
+            if label == CHANGE:
+                if last is not None:
+                    configurations(-1)
+                    last = None
+                out.append((CHANGE, after[1], after_owner))
+            else:
+                where = positions[label]
+                if last is not None:
+                    configurations(where)
+                out.append((label, after[1], self._reader(after_owner, self.history.declared_at(tip, label))))
+                last = where
+            document, owner = after[1], after_owner
+        if last is not None:
+            configurations(-1)
+        judged = entry.registry
+        read = out[-1][2] if out else reader
+        if tip is not None and not entry.timeline.extra and _form_tag(read) != _form_tag(judged):
+            out.append((tip, entry.tree_blob, judged))
+        return out
+
+    def _form_commit(self, entry: _Entry, step: str) -> str:
+        """The commit a form step names (ADR-6.2): `step` itself, unless it is a merge whose merged side declares the
+        form `step` declares, where it is that side's form commit, the oldest commit of the side's first-parent chain
+        from which every newer one declares that form. A branch that merged the default branch is never told that its
+        own merge changed the form; a merge whose sides declare none of it changed the form itself."""
+        declared = self._reader(entry.registry, registries_at(self.git, step))
+        tag = _form_tag(declared)
+        for side in self.history.merged_parents(step):
+            chain = self.history.first_parent(side)
+            named = None
+            for position in self.history.configured(side):
+                found = (self.history.declared_at(side, chain[position]) or {}).get(entry.registry.key)
+                if found is None or relocated(found, entry.registry) \
+                        or _form_tag(replace(entry.registry, form=found.form, slugs=found.slugs)) != tag:
+                    break
+                named = chain[position]
+            if named is not None:
+                return named
+        return step
+
+    def _step_name(self, label: str) -> str:
+        """A step as a message names it: a commit by its id and author; the judged tree's own step `your change`, or
+        during a merge `your merge of <MERGE_HEAD sha12>`, since the merge makes it (ADR-6.2, RUL-167.2)."""
+        if label == CHANGE:
+            return f"your merge of {self._merging[0][:12]}" if self._merging else "your change"
+        return f"commit {label[:12]} ({self.history.author(label)})"
+
+
+def redeclared(former: Registry, registry: Registry) -> bool:
+    """Whether a declaration places the registry's Entries where `registry` does not read them: another storage
+    (`relocated`, UGD-7.1), or, for a File registry kept in its file, another Row form, whose rows `registry`'s Row
+    form does not find (a heading row's `level`, its syntax), or another prefix, in which its rows' ids, their keys,
+    are written. An Entry's state under such a declaration is read under it, and its timeline crosses the commit that
+    changes it, by the Entry's number (`_found_in`), as it crosses a relocation: a Row form or a prefix alone changes
+    no node (ADR-8.2)."""
+    return relocated(former, registry) or (former.is_file and registry.is_file
+                                           and (former.rows != registry.rows or former.prefix != registry.prefix))
+
+
+def _is_form_step(before: Registry, after: Registry) -> bool:
+    """Whether a step whose two sides are read under `before` and `after` is a form step: two Document forms (ADR-6.2),
+    whatever the storage either declares; a relocation alone or a Row form alone is none."""
+    return form_key(before.form, before.slugs) != form_key(after.form, after.slugs)
+
+
+def _form_tag(registry: Registry) -> str:
+    """What reading a document under `registry` depends on besides its bytes: its Document form and its Row form; with
+    the Document form, every input of `_is_form_step`, so it keys the `lineage` record."""
+    rows = registry.rows.key_text() if registry.rows is not None else ""
+    return f"{form_key(registry.form, registry.slugs, row=registry.is_file)}|{rows}"
+
+
+def sort_key(diagnostic: Diagnostic) -> tuple:
+    path, _, rest = diagnostic.location.partition(":")
+    line, _, column = rest.partition(":")
+    return (path.encode("utf-8", "surrogateescape"), int(line) if line.isdigit() else 0,
+            int(column) if column.isdigit() else 0, diagnostic.code)

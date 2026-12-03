@@ -1,0 +1,225 @@
+"""Following exact moves (UG-9.2): one forward pass over the judged tree's first-parent
+history, restricted to a registry's storage path (and, across a relocation, its former ones), following every ledger row at once.
+
+The walk is the one measured on python/peps at `018ddd7` (2026-10-24, 10 951 first-parent commits, Linux under WSL2:
+about half a second for the whole history, literal folder pathspec): `git log --first-parent
+--reverse --raw --no-renames --no-abbrev -r -z` over a literal folder pathspec, with
+`--no-replace-objects` (UG-19.2) and `--root` (a user's `log.showRoot = false` would hide the root
+commit's additions), parsed here. Blobs are matched here, never by git's rename detection:
+a row follows a step only when exactly one new candidate path is added that is the same entry under the first of two
+forms that finds a copy: its canonical id, the blob id of the bytes with every CR LF and bare CR written as LF
+(`documents.markdown.canonical_body`), so a move that also flips the file's line endings is followed and two copies
+equal under that form end the chain; then, for a `.md` entry, its masked id, the blob id of that form with every
+markdown link destination replaced by one NUL (`documents.markdown.masked_form`), so a move that also rewrites the
+entry's link destinations is followed and two copies equal only under that form end the chain.
+
+A row's walk state is (seen, current): `seen` once its locator has existed on the chain, `current` the
+path it is tracked at (None once a step broke the chain). A later step that adds the locator again
+restarts the chain from it: the rule starts at the last first-parent commit holding the locator."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+from ..documents.markdown import canonical_body, masked_form
+from ..foundation.errors import fail
+from ..foundation.gitio import Git
+
+@dataclass
+class Track:
+    seen: bool = False
+    current: str | None = None
+
+    def to_json(self) -> list:
+        return [self.seen, self.current]
+
+    @staticmethod
+    def from_json(value: list) -> "Track":
+        return Track(bool(value[0]), value[1])
+
+
+@dataclass(frozen=True)
+class Step:
+    """One first-parent step: paths deleted with their old blob, paths added with their new blob."""
+
+    deleted: dict[str, str]
+    added: dict[str, str]
+
+
+class BlobForms:
+    """Each blob's ids under the two forms a move is proven under (UG-9.2), memoised by blob id: its canonical id, the
+    blob id of its bytes under `canonical_body`, and its masked id, the blob id of `masked_form` (None for a blob
+    that has none). The blobs one call of `ids` reads come from one `cat-file --batch`; a blob the object store does
+    not hold (an untracked file's, hashed and never written) is read through `unstored`, blob ids to bytes. A blob
+    holding no NUL and neither `](` nor `]:` is its own masked form, known when it is read; any other is parsed only
+    when `masked_ids` asks for it, from the bytes the last `ids` call read."""
+
+    def __init__(self, git: Git, canonical: dict[str, str] | None = None, masked: dict[str, str | None] | None = None,
+                 unstored: Callable[[list[str]], dict[str, bytes]] | None = None):
+        self.git = git
+        self._canonical: dict[str, str] = {} if canonical is None else canonical
+        self._masked: dict[str, str | None] = {} if masked is None else masked
+        self._unstored = unstored
+        self._held: dict[str, bytes] = {}
+
+    def reading(self, unstored: Callable[[list[str]], dict[str, bytes]]) -> "BlobForms":
+        """The same memos, reading the blobs the object store does not hold through `unstored`."""
+        return BlobForms(self.git, self._canonical, self._masked, unstored)
+
+    def ids(self, blobs: list[str], keep: frozenset[str] = frozenset()) -> dict[str, str]:
+        """The canonical ids of `blobs`. The bytes of each blob of `keep` whose masked id is not known are read in the
+        same batch and held for `masked_ids` until the next call."""
+        missing = sorted({blob for blob in blobs if blob not in self._canonical}
+                         | {blob for blob in keep if blob not in self._masked})
+        self._held = {}
+        if missing:
+            found = {blob: item[1] for blob, item in self.git.read_objects(missing).items() if item is not None}
+            absent = [blob for blob in missing if blob not in found]
+            if absent and self._unstored is not None:
+                found.update(self._unstored(absent))
+            for blob in missing:
+                if blob not in found:
+                    raise fail("E-GIT", blob, "a blob the move walk compares cannot be read",
+                               "the blob in the object store", "no such blob", "check the objects of this clone: git fsck")
+                data = found[blob]
+                if blob not in self._canonical:
+                    self._canonical[blob] = self.git.object_oid("blob", canonical_body(data))
+                if blob in self._masked:
+                    continue
+                if b"\0" not in data and b"](" not in data and b"]:" not in data:
+                    self._masked[blob] = self._canonical[blob] if _utf8(data) else None
+                elif blob in keep:
+                    self._held[blob] = data
+        return {blob: self._canonical[blob] for blob in blobs}
+
+    def masked_ids(self, blobs: list[str]) -> dict[str, str | None]:
+        """The masked ids of `blobs`, each known or held by the last `ids` call that kept it."""
+        for blob in blobs:
+            if blob not in self._masked:
+                masked = masked_form(self._held[blob])
+                self._masked[blob] = None if masked is None else self.git.object_oid("blob", masked)
+        return {blob: self._masked[blob] for blob in blobs}
+
+
+def _utf8(data: bytes) -> bool:
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
+                   ) -> dict[str, str | None]:
+    """UG-9.2's rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
+    the step: the one candidate (path to added blob, no row's locator) that is the same entry, under the canonical
+    form, or, when that form finds no copy and the entry's path ends in `.md`, under the masked form; None when no
+    form finds exactly one. A raw blob id equal is equal under both forms, so blobs are read only when a candidate's
+    raw id differs from a deleted entry's, all of the step's in one batch, and the masked ids are computed from the
+    bytes that batch read."""
+    if not moving or not candidates:
+        return {key: None for key in moving}
+    ids: dict[str, str] = {}
+    if any(added != blob for _, blob in moving.values() for added in candidates.values()):
+        every = sorted({*(blob for _, blob in moving.values()), *candidates.values()})
+        markdown = any(path.endswith(".md") for path, _ in moving.values())
+        ids = forms.ids(every, frozenset(every) if markdown else frozenset())
+    out: dict[str, str | None] = {}
+    for key, (path, blob) in moving.items():
+        wanted = ids.get(blob, blob)
+        targets = [name for name, added in candidates.items() if ids.get(added, added) == wanted]
+        if not targets and path.endswith(".md"):
+            masked = forms.masked_ids([blob, *candidates.values()])
+            if masked[blob] is not None:
+                targets = [name for name, added in candidates.items() if masked[added] == masked[blob]]
+        out[key] = targets[0] if len(targets) == 1 else None
+    return out
+
+
+def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str], bool], forms: BlobForms) -> None:
+    """A row whose tracked path the step deletes follows it to the one added candidate path, no other row's
+    locator, that is the same entry (`follow_targets`); zero or several end its chain."""
+    locators = set(tracks)
+    candidates = {path: step.added[path] for path in step.added if is_candidate(path) and path not in locators}
+    moving = {locator: (track.current, step.deleted[track.current]) for locator, track in tracks.items()
+              if locator not in step.added and track.current is not None and track.current in step.deleted}
+    targets = follow_targets(moving, candidates, forms)
+    for locator, track in tracks.items():
+        if locator in step.added:
+            track.seen = True
+            track.current = locator
+        elif locator in targets:
+            track.current = targets[locator]
+
+
+def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
+    """(commit, first parent, step) per commit of the log output, oldest first."""
+    out: list[tuple[str, str | None, Step]] = []
+    tokens = data.split(b"\0")
+    index = 0
+    deleted: dict[str, str] = {}
+    added: dict[str, str] = {}
+    header: tuple[str, str | None] | None = None
+    while index < len(tokens):
+        token = tokens[index].lstrip(b"\n")
+        index += 1
+        if token.startswith(b"\x01"):
+            if header is not None:
+                out.append((header[0], header[1], Step(deleted, added)))
+            fields = token[1:].decode("ascii").split()
+            header = (fields[0], fields[1] if len(fields) > 1 else None)
+            deleted, added = {}, {}
+        elif token.startswith(b":"):
+            meta = token[1:].decode("ascii").split()
+            path = tokens[index].decode("utf-8", "surrogateescape")
+            index += 1
+            old_mode, new_mode, old_blob, new_blob, status = meta[0], meta[1], meta[2], meta[3], meta[4]
+            if status in ("D", "T", "M") and old_mode.startswith("100"):
+                if status != "M":
+                    deleted[path] = old_blob
+            if status in ("A", "T") and new_mode.startswith("100"):
+                added[path] = new_blob
+    if header is not None:
+        out.append((header[0], header[1], Step(deleted, added)))
+    return out
+
+
+def log_steps(git: Git, revision_range: str, storage_paths: tuple[str, ...]) -> list[tuple[str, str | None, Step]]:
+    result = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
+                       "--reverse", "--raw", "--no-renames", "--no-abbrev", "-r", "-z", "--format=%x01%H %P",
+                       revision_range, "--", *storage_paths)
+    return _parse_log(result.stdout)
+
+
+def walk(git: Git, tip: str, storage_paths: tuple[str, ...], locators: list[str], is_candidate: Callable[[str], bool],
+         forms: BlobForms, start: tuple[str, dict[str, Track]] | None = None) -> dict[str, Track]:
+    """Every locator's track at `tip`. `start` is a cached (commit, tracks) on the same locators: when that
+    commit is on `tip`'s first-parent chain only the steps after it are walked, else the whole history."""
+    if start is not None:
+        since, cached = start
+        if since == tip:
+            return {locator: Track(track.seen, track.current) for locator, track in cached.items()}
+        if first_parent_reaches(git, since, tip):
+            tracks = {locator: Track(track.seen, track.current) for locator, track in cached.items()}
+            for _, _, step in log_steps(git, f"{since}..{tip}", storage_paths):
+                apply_step(tracks, step, is_candidate, forms)
+            return tracks
+    tracks = {locator: Track() for locator in locators}
+    for _, _, step in log_steps(git, tip, storage_paths):
+        apply_step(tracks, step, is_candidate, forms)
+    return tracks
+
+
+def first_parent_reaches(git: Git, ancestor: str, tip: str) -> bool:
+    """Whether `ancestor` is on `tip`'s first-parent chain: the oldest first-parent commit after it in
+    `ancestor..tip` has `ancestor` as its first parent. `ancestor` is a tip the Derived index recorded, a range's
+    base: an index restored from another checkout names commits this repository may not hold, so it is first
+    confirmed held, and a commit the repository does not hold reaches nothing, the record a miss, never `E-GIT`
+    (ADR-6.2, AC-31)."""
+    if not git.has_commit(ancestor):
+        return False
+    out = git.check("--no-replace-objects", "rev-list", "--first-parent", "--reverse", "--parents",
+                    f"{ancestor}..{tip}").text.split("\n", 1)[0]
+    fields = out.split()
+    return len(fields) >= 2 and fields[1] == ancestor

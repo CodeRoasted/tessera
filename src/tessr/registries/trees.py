@@ -1,0 +1,629 @@
+"""Judged trees (UG-9.1): a commit, the index (staged content) or the working tree, each
+listing its regular files under a path with their blob ids and reading a file's bytes. Every read
+leaves the working tree, the git index and every ref unchanged (`GIT_OPTIONAL_LOCKS=0`, `gitio`)."""
+
+from __future__ import annotations
+
+import os
+import re
+import threading
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from .. import quantity
+from ..config.config import ROOT
+from ..config.template import Folded
+from ..documents.markdown import line_texts
+from ..foundation.errors import fail
+from ..foundation.gitio import Git, Memo, failed
+
+if TYPE_CHECKING:
+    from ..config.config import Registry
+
+DEFAULT = "default"
+WORKTREE = "worktree"
+STAGED = "staged"
+_REGULAR_MODES = ("100644", "100755")
+_BLOB_MODES = (*_REGULAR_MODES, "120000")
+"""The index modes whose entry is a blob: a regular file's, and a symbolic link's, whose blob holds its target."""
+_STAGED_RECORD = re.compile(rb"([0-7]{6}) ([0-9a-f]{40,64}) ([0-3])\t(.+)", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class IndexListing:
+    """The index as one `git ls-files -s` read it: its stage-0 entries, path -> (mode, blob id), and the paths it holds
+    at stages 1 to 3 alone, unmerged while a merge is in progress."""
+
+    entries: dict[str, tuple[str, str]]
+    unmerged: frozenset[str]
+
+
+@dataclass(frozen=True)
+class RawRecord:
+    status: str
+    path: str
+    old_mode: str
+    new_mode: str
+    old_blob: str
+    new_blob: str
+
+
+def by_prefix(prefixes: list[str], records: Iterable[tuple[str, str | None]]) -> dict[str, dict[str, str | None]]:
+    """The records (path, value) under each of `prefixes`, a path under a prefix when it is the prefix or lies below
+    it, component by component, as a literal pathspec matches it; every path under `.`, the repository root."""
+    out: dict[str, dict[str, str | None]] = {prefix: {} for prefix in prefixes}
+    wanted: dict[str, list[str]] = {}
+    for prefix in prefixes:
+        wanted.setdefault(prefix.rstrip("/"), []).append(prefix)
+    for path, value in records:
+        for prefix in wanted.get(ROOT, ()):
+            out[prefix][path] = value
+        parts = path.split("/")
+        for depth in range(1, len(parts) + 1):
+            for prefix in wanted.get("/".join(parts[:depth]), ()):
+                out[prefix][path] = value
+    return out
+
+
+def parse_raw(data: bytes) -> list[RawRecord]:
+    """`git diff-* --raw -z --no-renames` records."""
+    tokens = data.split(b"\0")
+    out = []
+    index = 0
+    while index + 1 < len(tokens):
+        meta = tokens[index].lstrip(b"\n")
+        if not meta.startswith(b":"):
+            index += 1
+            continue
+        old_mode, new_mode, old_blob, new_blob, status = meta[1:].decode("ascii").split()[:5]
+        out.append(RawRecord(status, tokens[index + 1].decode("utf-8", "surrogateescape"), old_mode, new_mode,
+                             old_blob, new_blob))
+        index += 2
+    return out
+
+
+class Tree:
+    """One judged tree. `kind` is `commit`, `index` or `worktree`; `commit` is the judged commit, or the
+    `HEAD` commit beneath the index and the working tree (None on an unborn branch)."""
+
+    kind = ""
+    proposed: str | None = None
+
+    def __init__(self, git: Git, label: str, commit: str | None):
+        self.git = git
+        self.label = label
+        self.commit = commit
+        self._files: Memo[str, dict[str, str | None]] = Memo()
+        self._folded: Memo[str, Folded] = Memo()
+        self._lines: Memo[str, list[str] | None] = Memo()
+
+    def files(self, prefix: str) -> dict[str, str | None]:
+        """Regular files under `prefix`: path -> blob id (None in the working tree until `blobs` is asked)."""
+        return self.list_under([prefix])[prefix]
+
+    def list_under(self, prefixes: Iterable[str]) -> dict[str, dict[str, str | None]]:
+        """The regular files under each of `prefixes`, those not listed yet listed by one git process, and kept."""
+        asked = set(prefixes)
+        missing = sorted(asked - self._files.keys())
+        listed = self._list(missing) if missing else {}
+        self._files.update(listed)
+        return {prefix: listed[prefix] if prefix in listed else self._files[prefix] for prefix in asked}
+
+    def prepare(self, registries: Iterable[Registry]) -> None:
+        """Before every registry of `registries` is judged on this tree: their storage listed by one git process,
+        and the files of the file registries the tree holds read by one batch, rather than both once per registry."""
+        registries = list(registries)
+        listed = self.list_under(registry.path for registry in registries)
+        self.read_many([registry.path for registry in registries
+                        if registry.is_file and registry.path in listed[registry.path]])
+
+    def folded(self, prefix: str) -> Folded:
+        """The regular files under `prefix` by their fold key (UGD-16.1), each path folded once per tree."""
+        if prefix in self._folded:
+            return self._folded[prefix]
+        return self._folded.keep(prefix, Folded(self.files(prefix)))
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        raise NotImplementedError
+
+    def read(self, path: str) -> bytes | None:
+        raise NotImplementedError
+
+    def read_many(self, paths: list[str]) -> dict[str, bytes | None]:
+        raise NotImplementedError
+
+    def shown(self, path: str) -> bytes | None:
+        """The bytes a read that only shows text reads (`brief`, `resolve`, the LSP door's cards): a commit's and
+        the index's are their blobs; the working tree's, the disk's (ADR-6.2). Each path is read once per tree."""
+        return self.read(path)
+
+    def shown_lines(self, path: str) -> list[str] | None:
+        """The texts of the lines of `shown(path)` (`markdown.line_texts`), None where it is None; split once per tree,
+        so the graph the engine keeps splits a file once, however many requests then measure a position in it."""
+        if path not in self._lines:
+            data = self.shown(path)
+            return self._lines.setdefault(path, line_texts(data) if data is not None else None)
+        return self._lines[path]
+
+    def blobs(self, paths: list[str]) -> dict[str, str]:
+        out = {}
+        for path in paths:
+            for files in self._files.values():
+                if files.get(path):
+                    out[path] = files[path]
+        return out
+
+
+class StoredTree(Tree):
+    """A tree whose files are blobs git already stores (a commit's, the index's): every path is read once per tree,
+    and the paths one `read_many` asks are read by one `git cat-file --batch`."""
+
+    def __init__(self, git: Git, label: str, commit: str | None):
+        super().__init__(git, label, commit)
+        self._read: Memo[str, bytes | None] = Memo()
+
+    def _spec(self, path: str) -> str:
+        raise NotImplementedError
+
+    def read(self, path: str) -> bytes | None:
+        return self.read_many([path])[path]
+
+    def read_many(self, paths: list[str]) -> dict[str, bytes | None]:
+        missing = sorted({path for path in paths if path not in self._read})
+        read = {}
+        if missing:
+            found = self.git.read_paths([self._spec(path) for path in missing])
+            read = {path: found[self._spec(path)] for path in missing}
+            self._read.update(read)
+        return {path: read[path] if path in read else self._read[path] for path in paths}
+
+
+COMMIT_LISTINGS = 256
+_commit_listings: dict[tuple[str, str, str], dict[str, str | None]] = {}
+_commit_listings_lock = threading.Lock()
+
+
+class CommitTree(StoredTree):
+    """A commit's tree. A commit's listing under a prefix never changes, so it is memoised per clone, commit and prefix
+    (the last `COMMIT_LISTINGS`), and the trees of one commit that one judgement opens (the `--changed` base, the
+    `HEAD` beneath the working tree) list it once."""
+
+    kind = "commit"
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        worktree = str(self.git.worktree)
+        with _commit_listings_lock:
+            found = {prefix: _commit_listings[key] for prefix in prefixes
+                     if (key := (worktree, self.commit, prefix)) in _commit_listings}
+        unlisted = [prefix for prefix in prefixes if prefix not in found]
+        if unlisted:
+            out = self.git.check("ls-tree", "-r", "-z", "--full-tree", self.commit, "--", *unlisted).stdout
+            files: dict[str, str | None] = {}
+            for record in out.split(b"\0"):
+                if not record:
+                    continue
+                meta, _, path = record.partition(b"\t")
+                mode, kind, oid = meta.decode("ascii").split()
+                if kind == "blob" and mode in _REGULAR_MODES:
+                    files[path.decode("utf-8", "surrogateescape")] = oid
+            listed = by_prefix(unlisted, files.items())
+            found.update(listed)
+            if not failed():
+                with _commit_listings_lock:
+                    for prefix, held in listed.items():
+                        while len(_commit_listings) >= COMMIT_LISTINGS:
+                            _commit_listings.pop(next(iter(_commit_listings)))
+                        _commit_listings[(worktree, self.commit, prefix)] = held
+        return {prefix: dict(found[prefix]) for prefix in prefixes}
+
+    def _spec(self, path: str) -> str:
+        return f"{self.commit}:{path}"
+
+
+class IndexTree(StoredTree):
+    """The index: listed once (`read_index`), its files read by the blob ids of that listing, never by an index path,
+    so every file it reads is of the one moment its listing read (ADR-29.2.1)."""
+
+    kind = "index"
+
+    def __init__(self, git: Git, label: str, commit: str | None, entries: dict[str, tuple[str, str]] | None = None):
+        """`entries`: the index's stage-0 entries as a judged tree already listed them (`index_beneath`), else listed
+        at the first need."""
+        super().__init__(git, label, commit)
+        self._entries = entries
+
+    def index_entries(self) -> dict[str, tuple[str, str]]:
+        """The index's stage-0 entries, path -> (mode, blob id), listed once (`read_index`), published whole."""
+        found = self._entries
+        if found is None:
+            found = read_index(self.git).entries
+            if not failed():
+                self._entries = found
+        return found
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        files = {path: oid for path, (mode, oid) in self.index_entries().items() if mode in _REGULAR_MODES}
+        return by_prefix(prefixes, files.items())
+
+    def read_many(self, paths: list[str]) -> dict[str, bytes | None]:
+        """Each path's staged blob, None where the index holds no blob at stage 0 for it."""
+        missing = sorted({path for path in paths if path not in self._read})
+        read = {}
+        if missing:
+            entries = self.index_entries()
+            blobs = {path: entries[path][1] for path in missing if path in entries and entries[path][0] in _BLOB_MODES}
+            found = self.git.read_paths(sorted(set(blobs.values()))) if blobs else {}
+            read = {path: found[blobs[path]] if path in blobs else None for path in missing}
+            self._read.update(read)
+        return {path: read[path] if path in read else self._read[path] for path in paths}
+
+
+class WorktreeTree(Tree):
+    """The working tree; `overlay` maps a path to the unsaved bytes of an editor buffer that replace the file's
+    bytes on the disk (UGD-5), for a regular file the disk holds.
+
+    Every judgement reads it as the bytes git would commit (ADR-6.2, UGD-8.3): a tracked path the index holds
+    unmodified (no `git diff-files` record, no buffer) is the index's blob, and every other file or buffer is the
+    blob `Git.committed_bytes` has git compute. `shown` is the disk's bytes, for the reads that only show text,
+    each path read once per tree, as a stored tree reads each blob once.
+    A tracked path's kind is the index's: a symbolic link checked out as a file (`core.symlinks=false`) is no
+    regular file here, as at `HEAD`.
+
+    `proposed` names the one path of `overlay` that `check --propose` writes (UG-14.4): it is a regular file of
+    this tree whether or not the disk holds it, and it joins the citation scope as the file a commit would stage."""
+
+    kind = "worktree"
+
+    def __init__(self, git: Git, label: str, commit: str | None, overlay: dict[str, bytes] | None = None,
+                 proposed: str | None = None):
+        super().__init__(git, label, commit)
+        self._hashed: Memo[str, str] = Memo()
+        self._committed: Memo[str, bytes | None] = Memo()
+        self._staged: IndexListing | None = None
+        self._modified: set[str] | None = None
+        self._shown: Memo[str, bytes | None] = Memo()
+        self._followed: Memo[str, bytes | None] = Memo()
+        self._unindexed: Memo[str, None] = Memo()
+        self.proposed = proposed
+        root = Path(git.worktree)
+        self.overlay = {path: data for path, data in (overlay or {}).items()
+                        if path == proposed or ((root / path).is_file() and not (root / path).is_symlink())}
+
+    def _list(self, prefixes: list[str]) -> dict[str, dict[str, str | None]]:
+        out = self.git.check("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--",
+                             *_literal(prefixes)).stdout
+        files: dict[str, str | None] = {}
+        for record in out.split(b"\0"):
+            if not record:
+                continue
+            staged = _STAGED_RECORD.fullmatch(record)
+            path = (staged.group(4) if staged is not None else record).decode("utf-8", "surrogateescape")
+            if staged is not None and staged.group(1).decode("ascii") not in _REGULAR_MODES \
+                    and path not in self.modified():
+                continue
+            if self._on_disk(path):
+                files[path] = None
+                if staged is None:
+                    self._unindexed.keep(path, None)
+        if self.proposed is not None:
+            files[self.proposed] = None
+        return by_prefix(prefixes, files.items())
+
+    def tracked(self, path: str) -> bool:
+        """Whether the index holds `path` at stage 0."""
+        return path in self._index()
+
+    def _on_disk(self, path: str) -> bool:
+        full = Path(self.git.worktree) / path
+        return full.is_file() and not full.is_symlink()
+
+    def index_entries(self) -> dict[str, tuple[str, str]]:
+        """The index's stage-0 entries, path -> (mode, blob id), as this tree read them once: the listing its stamp
+        names (ADR-26.2.8), which every later read of the tree answers from."""
+        return self._index()
+
+    def _index(self) -> dict[str, tuple[str, str]]:
+        """The index's stage-0 entries, from its one listing (`_listing`)."""
+        return self._listing().entries
+
+    def _listing(self) -> IndexListing:
+        """The index as this tree read it once (`read_index`), published whole once read, since a kept graph's tree
+        is read by concurrent requests (ADR-25.2.10)."""
+        found = self._staged
+        if found is None:
+            found = read_index(self.git)
+            if not failed():
+                self._staged = found
+        return found
+
+    def unmerged(self) -> list[str]:
+        """The paths the index holds at stages 1 to 3 alone, from the listing this tree read once, in path order: a
+        file of the working tree, read from the disk as a modified tracked file is (ADR-26.2.17)."""
+        return sorted(self._listing().unmerged, key=lambda path: path.encode("utf-8", "surrogateescape"))
+
+    def untracked_candidates(self, registries: Iterable[Registry]) -> list[str]:
+        """The untracked files of `registries`' storage that the working tree's citation scope holds (ADR-26.2.17,
+        `Registry.scopes`), from this tree's listing, the one its stamp counts, in path order."""
+        registries = list(registries)
+        self.list_under(registry.path for registry in registries)
+        found = {path for registry in registries for path in self.untracked(registry.path) if registry.scopes(path)}
+        return sorted(found, key=lambda path: path.encode("utf-8", "surrogateescape"))
+
+    def modified(self) -> set[str]:
+        """The tracked paths whose disk file may differ from the index (`git diff-files`, stat-dirty included)."""
+        found = self._modified
+        if found is None:
+            found = {raw.decode("utf-8", "surrogateescape")
+                     for raw in self.git.check("diff-files", "--name-only", "-z").stdout.split(b"\0") if raw}
+            if not failed():
+                self._modified = found
+        return found
+
+    def regular(self, path: str) -> bool:
+        """A regular file of this tree: on the disk as one, and, when tracked, a regular file in the index."""
+        if path == self.proposed:
+            return True
+        staged = self._index().get(path)
+        return self._on_disk(path) and (staged is None or staged[0] in _REGULAR_MODES or path in self.modified())
+
+    def _unchanged(self, path: str) -> str | None:
+        """The index's blob id of a path git holds unmodified there (no buffer, no `diff-files` record)."""
+        staged = self._index().get(path)
+        if staged is None or path in self.overlay or path in self.modified():
+            return None
+        return staged[1]
+
+    def blobs(self, paths: list[str]) -> dict[str, str]:
+        """Blob ids as git would store each file (its path's filters and line-ending rules applied): the index's for a
+        path it holds unmodified, else the id of the bytes `read_many` read and keeps, so a file's id and its bytes come
+        from one read. A path that is no regular file of this tree has git hash what the disk holds there, refused as
+        any git failure when it holds nothing."""
+        found = self.committed_blobs(paths)
+        absent = sorted({path for path, oid in found.items() if oid is None})
+        hashed = dict(zip(absent, self.git.check("hash-object", "--", *absent).text.split())) if absent else {}
+        self._hashed.update(hashed)
+        return {path: found[path] or hashed[path] for path in paths}
+
+    def committed_blobs(self, paths: list[str]) -> dict[str, str | None]:
+        """The blob id of each of `paths` as git would commit it, None for a path that is no regular file of this tree
+        and holds no editor buffer: the index's for a path it holds unmodified, read from no disk; for any other, the
+        id of the bytes `read_many` read and keeps. The stamp's blobs (`check.stamp`, ADR-26.2.8): every later read of
+        the tree judges the bytes the stamp names, never the disk again."""
+        known = {path: self._hashed.get(path) or self._unchanged(path) for path in paths}
+        read, hashed = self._committed_many([path for path, oid in known.items() if oid is None])
+        return {path: known[path] or (hashed.get(path) or self._hashed[path] if read[path] is not None else None)
+                for path in paths}
+
+    def read(self, path: str) -> bytes | None:
+        return self.read_many([path])[path]
+
+    def read_many(self, paths: list[str]) -> dict[str, bytes | None]:
+        """The bytes git would commit for each path, None for a path that is no regular file of this tree."""
+        return self._committed_many(paths)[0]
+
+    def _committed_many(self, paths: list[str]) -> tuple[dict[str, bytes | None], dict[str, str]]:
+        """`read_many`'s bytes of each path, and the blob id git computed for each path it read whose bytes it
+        converted or no index entry names; both kept unless the request's reader has failed (ADR-29.2.2)."""
+        missing = sorted({path for path in paths if path not in self._committed})
+        committed: dict[str, bytes | None] = {}
+        hashed: dict[str, str] = {}
+        unchanged: dict[str, str] = {}
+        computed: list[str] = []
+        for path in missing:
+            if path not in self.overlay and not self.regular(path):
+                committed[path] = None
+                continue
+            oid = self._unchanged(path)
+            if oid is None:
+                if path not in self.overlay:
+                    computed.append(path)
+                continue
+            data = self._disk(path)
+            if data is None:
+                committed[path] = None
+            elif self.git.object_oid("blob", data) == oid:
+                committed[path] = data
+            else:
+                unchanged[path] = oid
+        if unchanged:
+            found = self.git.read_objects(sorted(set(unchanged.values())))
+            for path, oid in unchanged.items():
+                committed[path] = found[oid][1] if found.get(oid) else None
+        buffers = {path: self.overlay[path] for path in missing if path in self.overlay}
+        disk = {path: self._disk(path) for path in computed}
+        committed.update((path, None) for path, data in disk.items() if data is None)
+        for path, (oid, data) in self.git.committed_bytes({path: data for path, data in disk.items()
+                                                           if data is not None}, buffers).items():
+            hashed[path] = oid
+            committed[path] = data
+        self._hashed.update(hashed)
+        self._committed.update(committed)
+        return {path: committed[path] if path in committed else self._committed[path] for path in paths}, hashed
+
+    def _disk(self, path: str) -> bytes | None:
+        """A regular file's bytes, read from the disk unless `shown` holds them, then held there: a path is read from
+        the disk once per tree, for what it judges and what it shows alike; None when `shown` found no regular file."""
+        if path in self._shown:
+            return self._shown[path]
+        return self._shown.setdefault(path, (Path(self.git.worktree) / path).read_bytes())
+
+    def followed(self, path: str) -> bytes | None:
+        """The bytes opening `path` reads, a symbolic link followed, or the editor buffer overlaying that file; None
+        when no file is there. Read once per tree: C1 reads the configuration file so (`config.worktree_files`), and a
+        second judgement of the tree reads the bytes the first read (ADR-26.2.8). A regular file of the tree is read
+        once for this, its judgement and its showing alike (`_disk`)."""
+        if path not in self._followed:
+            full = Path(self.git.worktree) / path
+            if not full.is_file():
+                data = None
+            elif path in self.overlay:
+                data = self.overlay[path]
+            else:
+                data = self._disk(path) if self.regular(path) else full.read_bytes()
+            return self._followed.setdefault(path, data)
+        return self._followed[path]
+
+    def shown(self, path: str) -> bytes | None:
+        """The disk's bytes (an editor buffer's, when one overlays the path), for a read that only shows text; None
+        where the tree holds no regular file. Read once per tree, so every reader of one tree (of one graph: the
+        resolution of an address and the titles of a retired entry's successors, the spans and the documents, the
+        lines a range or a position is measured on, a brief's mentions) gets the same bytes of a file, whatever the
+        disk does meanwhile. Assigned only once read, the first assignment kept: two concurrent first reads may both
+        read the disk, and every reader gets the one assigned first."""
+        if path not in self._shown:
+            if path in self.overlay:
+                data = self.overlay[path]
+            elif not self.regular(path):
+                data = None
+            else:
+                return self._disk(path)
+            return self._shown.setdefault(path, data)
+        return self._shown[path]
+
+    def differing(self, paths: set[str]) -> list[str]:
+        """The paths of `paths` whose bytes may differ from the index's: a `diff-files` record or an editor buffer."""
+        return sorted((path for path in paths if path in self.modified() or path in self.overlay),
+                      key=lambda path: path.encode("utf-8", "surrogateescape"))
+
+    def rewritable(self, paths: list[str]) -> None:
+        """Refuse an in-place rewrite of a file whose git conversion changes more than its line endings
+        (`E-REWRITE-FILTER`, UG-8.4): its locations, found in git's bytes, would not hold on the disk's."""
+        committed = self.read_many(paths)
+        for path in sorted(paths, key=lambda name: name.encode("utf-8", "surrogateescape")):
+            disk = self.shown(path)
+            if disk is None or committed[path] is None:
+                continue
+            if committed[path] not in (disk, disk.replace(b"\r\n", b"\n")):
+                raise fail("E-REWRITE-FILTER", path,
+                           "git's conversion of this file changes more than its line endings, so a rewrite located in "
+                           "the bytes git would commit cannot be applied to the bytes on the disk",
+                           "a file whose conversion (clean filter, text, eol, core.autocrlf) changes line endings only",
+                           "a conversion that changes other bytes (a clean filter or ident)",
+                           "edit the citation by hand, then check it: tessr check --tree worktree")
+
+    def untracked(self, prefix: str) -> list[str]:
+        """The regular files under `prefix` the index holds no entry of, from this tree's listing (`files`), read once:
+        the untracked files the stamp counts are the ones every later read of the tree finds (ADR-26.2.8)."""
+        names = {path for path in self.files(prefix) if path in self._unindexed}
+        if self.proposed is not None and self.proposed in self.files(prefix) and not self.tracked(self.proposed):
+            names.add(self.proposed)
+        return sorted(names, key=lambda path: path.encode("utf-8", "surrogateescape"))
+
+
+def index_beneath(git: Git, tree: Tree) -> IndexTree:
+    """The index beneath `tree`, a judged tree of kind `index` or `worktree`, read through `git`: its files the blobs
+    of the index listing `tree` already read, so a request lists the index of a judged tree once (ADR-29.2.1)."""
+    if isinstance(tree, (IndexTree, WorktreeTree)):
+        return IndexTree(git, "staged", tree.commit, tree.index_entries())
+    raise ValueError(f"a {tree.kind} tree has no index beneath it")
+
+
+def read_index(git: Git) -> IndexListing:
+    """The index's stage-0 entries and its unmerged paths, read by one `git ls-files`."""
+    found = {}
+    staged_above: set[str] = set()
+    for record in git.check("ls-files", "-s", "-z").stdout.split(b"\0"):
+        staged = _STAGED_RECORD.fullmatch(record) if record else None
+        if staged is None:
+            continue
+        path = staged.group(4).decode("utf-8", "surrogateescape")
+        if staged.group(3) == b"0":
+            found[path] = (staged.group(1).decode("ascii"), staged.group(2).decode("ascii"))
+        else:
+            staged_above.add(path)
+    return IndexListing(found, frozenset(staged_above - set(found)))
+
+
+def head_commit(git: Git) -> str | None:
+    return git.resolve("HEAD")
+
+
+def merge_heads(git: Git) -> tuple[str, ...]:
+    """The commits `MERGE_HEAD` names while a merge is in progress (one, or several for an octopus merge), read at
+    `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress (UG-8.4)."""
+    path = Path(git.check("rev-parse", "--git-path", "MERGE_HEAD").text.strip())
+    path = path if path.is_absolute() else Path(git.worktree) / path
+    return tuple(path.read_text("ascii").split()) if path.is_file() else ()
+
+
+def _literal(prefixes: list[str]) -> list[str]:
+    """`prefixes` as literal pathspecs, matched as `by_prefix` matches them (a `*`, `?` or `[` of a path is no
+    wildcard)."""
+    return [f":(literal){prefix}" for prefix in prefixes]
+
+
+def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, bytes] | None = None,
+              proposed: str | None = None) -> Tree:
+    """The judged tree a `--tree` value names: `default` (the desired-state coordinate), `worktree` (with the
+    editor buffers of `overlay`, `proposed` among them), `staged`, or a revision."""
+    if overlay and label != WORKTREE:
+        raise fail("E-CLI-USAGE", "--tree", "editor buffers overlay the working tree only",
+                   "--tree worktree with buffers", f"--tree {label} with {quantity(len(overlay), 'buffer', 'buffers')}",
+                   "judge the working tree, or send no buffer")
+    if label == DEFAULT:
+        return CommitTree(git, DEFAULT, default_commit)
+    if label == WORKTREE:
+        return WorktreeTree(git, WORKTREE, head_commit(git), overlay, proposed)
+    if label == STAGED:
+        return IndexTree(git, STAGED, head_commit(git))
+    commit = git.resolve(label)
+    if commit is None:
+        raise fail("E-CLI-USAGE", "--tree", "the judged tree names no commit",
+                   "default, worktree, staged or a revision of this clone", f'"{label}"',
+                   "pass --tree default, worktree, staged or an existing revision")
+    return CommitTree(git, label, commit)
+
+
+def is_shallow(git: Git) -> bool:
+    return git.check("rev-parse", "--is-shallow-repository").text.strip() == "true"
+
+
+def has_grafts(git: Git) -> bool:
+    return _git_file(git, "info/grafts").strip() != b""
+
+
+def _git_file(git: Git, name: str) -> bytes:
+    """The bytes of `$GIT_DIR/<name>`, empty when it is absent."""
+    path = Path(git.check("rev-parse", "--git-path", name).text.strip())
+    path = path if path.is_absolute() else Path(git.worktree) / path
+    return path.read_bytes() if path.is_file() else b""
+
+
+def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
+    """Why the history from `tip` down to the horizon `start` may stop short (ADR-6.2): `grafts` or `shallow`, None when
+    it is whole. With no horizon, or with no tip, it is the clone's whole history that must be whole (`has_grafts`,
+    `is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a graft or
+    a replace ref names, one listed in `.git/shallow`; and the horizon itself must be held. A clone fetched down to the
+    horizon is whole."""
+    whole = "grafts" if has_grafts(git) else ("shallow" if is_shallow(git) else None)
+    if whole is None or start is None or tip is None or not git.has_commit(start):
+        return whole
+    walked = beyond_horizon(git, tip, start)
+    grafts = {line.split()[0] for line in _git_file(git, "info/grafts").decode("ascii", "replace").splitlines()
+              if line.strip() and not line.startswith("#")}
+    replaced = {name.rsplit("/", 1)[-1] for name in git.refs("refs/replace/")}
+    if walked & (grafts | replaced):
+        return "grafts"
+    return "shallow" if walked & set(_git_file(git, "shallow").decode("ascii", "replace").split()) else None
+
+
+def beyond_horizon(git: Git, tip: str, start: str) -> set[str]:
+    """The commits of `git rev-list <tip> ^<start>`: every commit a read from `tip` down to the horizon may reach."""
+    return set(git.check("--no-replace-objects", "rev-list", tip, f"^{start}").text.split())
+
+
+def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
+    """Whether this clone's shallow boundary cuts the history from `tip` down to the horizon `start` (ADR-6.2): any
+    shallow clone with no horizon or no tip, or whose horizon it does not hold; else whether a commit `.git/shallow`
+    lists is one of `beyond_horizon`. A clone fetched down to the horizon is not short."""
+    if not is_shallow(git):
+        return False
+    if start is None or tip is None or not git.has_commit(start):
+        return True
+    return bool(beyond_horizon(git, tip, start) & set(_git_file(git, "shallow").decode("ascii", "replace").split()))
+
+
+def symlink(git: Git, path: str) -> bool:
+    return os.path.islink(Path(git.worktree) / path)

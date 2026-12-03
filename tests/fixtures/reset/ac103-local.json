@@ -1,0 +1,93 @@
+{
+ "already_released": [],
+ "citations": [],
+ "configuration": {
+  "branch": "main",
+  "commit": "<sha-1>",
+  "source": "default",
+  "worktree_differs": []
+ },
+ "digest": "<digest>",
+ "empty": false,
+ "epoch": 1,
+ "floor": 8,
+ "floor_set_by": "W1",
+ "kept": [
+  "DEC-1",
+  "DEC-2",
+  "DEC-4",
+  "DEC-5"
+ ],
+ "mode": "local",
+ "next": [
+  "tessr adopt docs/dec --plan",
+  "tessr check --tree default"
+ ],
+ "parents": [
+  {
+   "commit": "<sha-2>",
+   "counter": 8,
+   "source": "ledger head"
+  }
+ ],
+ "plan": true,
+ "registry": "dec",
+ "released": [
+  {
+   "id": "DEC-6",
+   "number": 6,
+   "path": "docs/dec/notes-x.md",
+   "reason": "unnumbered"
+  },
+  {
+   "id": "DEC-7",
+   "number": 7,
+   "path": "docs/dec/notes-y.md",
+   "reason": "unnumbered"
+  },
+  {
+   "id": "DEC-8",
+   "number": 8,
+   "path": "docs/dec/notes-z.md",
+   "reason": "unnumbered"
+  }
+ ],
+ "remote": "",
+ "removed": [],
+ "retired": [
+  "DEC-3"
+ ],
+ "steps": [],
+ "witnesses": [
+  {
+   "name": "histories",
+   "source": "<sha-2>",
+   "value": 8,
+   "witness": "W1"
+  },
+  {
+   "name": "high-water mark",
+   "source": "<sha-2>",
+   "value": 8,
+   "witness": "W2"
+  },
+  {
+   "name": "reset refs",
+   "source": null,
+   "value": null,
+   "witness": "W3"
+  },
+  {
+   "name": "branch tips",
+   "source": "refs/heads/main:docs/dec",
+   "value": 5,
+   "witness": "W4"
+  },
+  {
+   "name": "--floor",
+   "source": null,
+   "value": null,
+   "witness": "W5"
+  }
+ ]
+}

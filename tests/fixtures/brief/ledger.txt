@@ -1,0 +1,24 @@
+stamp: worktree <HEAD> · default branch <HEAD> · ledgers <DIGEST>
+resolved: name "Ledger"
+node: Ledger · global (Names) · docs/lexicon.md:11-11 · bound
+
+== text ==
+| Term | Meaning |
+|---|---|
+| <a id="ledger"></a>**Ledger** | The per-registry allocation history; its layout is DEC-2.d4, its writer DEC-1. |
+
+== cites (2) ==
+DEC-2.d4 "D4" · dec · docs/dec/DEC-2.md:7 · bound
+DEC-1 "One engine per clone" · dec · docs/dec/DEC-1.md:1 · bound
+
+== cited by (3) ==
+Ledger
+  README.md:3 · not in a numbered document · by name "Ledger"
+  DEC-2 "Ledger per registry" · docs/dec/DEC-2.md:1 · by name "Ledger"
+  NOTE-1.2 "The allocation reads the Ledger first (LEX-3)." · docs/design-notes/NOTE-1.md:4 · by name "Ledger"
+
+== coverage ==
+beyond one hop: 0 addresses cited by neighbours, 1 citer of neighbours
+case variants (2): docs/dec/DEC-2.md:9 "ledger" (in DEC-2.d4), docs/lexicon.md:10 "ledger"
+equal titles: none
+excluded from citation scope: 0 files, 0 hold case variants

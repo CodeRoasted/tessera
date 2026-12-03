@@ -1,0 +1,235 @@
+Business Source License 1.1
+
+Parameters
+
+Licensor:             Emmanuel Prunet (CodeRoast)
+Licensed Work:        Tessera — the tessr engine and command line, its VS Code
+                      extension and its Claude Code plugin
+                      tessera-citation-links, as the Licensor distributes
+                      them, except the MIT-0 Files and the Unicode Data below.
+                      The Licensed Work is (c) 2026 Emmanuel Prunet (CodeRoast).
+
+                      MIT-0 Files. The following are not part of the Licensed
+                      Work. They are licensed under the MIT No Attribution
+                      License (SPDX identifier MIT-0), whose text is in the
+                      file LICENSES/MIT-0.txt:
+                      (a) the file src/tessr/registries/agents.py;
+                      (b) every file below the directories .claude/plugins/,
+                      .claude/skills/tessera/ and .claude/skills/tessera-map/;
+                      (c) everything that `tessr setup agents` writes into
+                      any repository: each file it creates, and the text it
+                      writes into a file that already exists, from the line
+                      that begins `<!-- tessera:begin` to the line
+                      `<!-- tessera:end -->` (in this repository, in the files
+                      AGENTS.md and llms.txt).
+                      The MIT-0 grant covers those files and that text only.
+                      It grants no right to use the rest of the Licensed
+                      Work, which they call.
+
+                      Unicode Data. The tables in the file
+                      src/tessr/foundation/unicode15.py are derived from the
+                      Unicode Character Database, data files of Unicode, Inc.,
+                      and are not part of the Licensed Work. They are licensed
+                      under the Unicode License v3 (SPDX identifier
+                      Unicode-3.0), whose copyright and permission notice is
+                      in the file LICENSES/Unicode-3.0.txt and at the head of
+                      that file.
+
+                      Output. What the Licensed Work writes into a repository
+                      from that repository's own content (its entries, rows,
+                      ledgers and git refs) is not part of the Licensed Work.
+Additional Use Grant: This grant only adds to the rights granted in the Terms
+                      below. Nothing in it defines, narrows or conditions the
+                      right to make non-production use of the Licensed Work,
+                      or any other right the Terms grant, and no part of it
+                      is to be read as doing so. Every condition below is a
+                      condition of this grant alone.
+
+                      In addition to the rights granted in the Terms, you may
+                      make production use of the Licensed Work:
+                      (a) if you are an Individual;
+                      (b) on behalf of a Small Organization;
+                      (c) on behalf of an Educational Institution, for its
+                      Teaching and Non-commercial Research;
+                      (d) to teach or learn, or to develop or test the
+                      Licensed Work itself or a modification of it, where it
+                      operates only on repositories and data that exist for
+                      that purpose;
+                      each term as defined below. A commercial license for
+                      production use that this grant does not cover is
+                      available from the Licensor at contact@coderoast.fr.
+
+                      1. Individual. A natural person who uses the Licensed
+                      Work for their own work: their personal projects, which
+                      no organization owns or directs other than one described
+                      in this paragraph, and the work they do as a
+                      self-employed person (such as a freelancer or sole
+                      trader) for their clients, directly or through a company
+                      that they alone own and in which no one else uses the
+                      Licensed Work. A person employed by an umbrella or
+                      wage-portage company (such as a French société de
+                      portage salarial) only to invoice their own clients is
+                      self-employed for this paragraph. A person who uses the
+                      Licensed Work as an employee, officer or member of staff
+                      of an organization, including staff supplied to it by an
+                      agency or other intermediary, uses it on that
+                      organization's behalf, and this grant covers that
+                      production use only if it covers the organization's.
+                      Production use of the Licensed Work by a client's own
+                      personnel or systems (including its continuous
+                      integration pipelines and servers) is the client's, and
+                      this grant covers it only if it covers the client's.
+
+                      2. Small Organization. A company, partnership,
+                      association, foundation or other organization whose
+                      Revenue plus Funding, each counted for the organization
+                      together with all of its Affiliates, is less than
+                      US$1,000,000. A Government Entity is never a Small
+                      Organization. Nor is an organization formed or used
+                      mainly to give another organization, which is not a
+                      Small Organization, the production use of the Licensed
+                      Work that this grant does not give that other
+                      organization.
+
+                      3. Revenue. Everything the organization earned or
+                      received in its most recently completed financial year,
+                      from every source (including sales, services,
+                      licensing, advertising, interest, investment income,
+                      loans forgiven, grants, subsidies and donations), before
+                      deducting any cost or expense, as its financial
+                      statements show it or would show it, excluding sales tax
+                      and value-added tax collected for a tax authority,
+                      excluding the principal of loans and other borrowed
+                      money, and excluding amounts counted as Funding. A
+                      financial year longer or shorter than twelve months is
+                      scaled to twelve months. An organization that has not
+                      yet completed a financial year counts everything it has
+                      received since it was formed.
+
+                      4. Funding. The total the organization has received
+                      since it was formed in exchange for its equity, or for
+                      an instrument that can convert into its equity (such as
+                      a convertible note or a SAFE), whether or not the
+                      instrument has converted. Loans and other borrowed money
+                      that cannot convert into equity are not Funding.
+
+                      5. Affiliate. Any entity that controls the organization,
+                      is controlled by it, or is under common control with
+                      it, where control means owning, directly or
+                      indirectly, more than half of an entity's voting rights
+                      or equity, or having the right to appoint a majority of
+                      its board or to direct its management.
+
+                      6. Government Entity. A national, federal, state,
+                      regional or local government; any ministry,
+                      department, agency or other body of one; an
+                      intergovernmental organization; and any entity that
+                      one of these controls, as control is defined in
+                      paragraph 5.
+
+                      7. Educational Institution. A school, college or
+                      university, public or private, that the authority
+                      responsible for education in the country where it is
+                      established accredits, or authorizes to award diplomas
+                      or degrees, or that an accrediting body this authority
+                      recognizes accredits. Teaching is the teaching of its
+                      enrolled students and the learning they do for it.
+                      Non-commercial Research is research that its own staff
+                      or enrolled students carry out, that no organization
+                      other than a Government Entity, an Educational
+                      Institution or a non-profit organization pays for or
+                      holds rights in the results of, and whose results the
+                      institution neither sells nor licenses for a fee. Use
+                      of the Licensed Work for an Educational Institution's
+                      administration or operations is neither.
+
+                      8. Measurement. An organization qualifies on each day
+                      it makes production use of the Licensed Work, measured
+                      that day. Amounts in another currency are converted to
+                      US dollars at the European Central Bank's euro
+                      foreign exchange reference rates (for a currency it
+                      does not publish, at that currency's central bank's
+                      rate): for Revenue, the average of the financial
+                      year's daily rates; for Funding, the rate of the day
+                      the amount was received.
+
+                      9. Crossing the threshold. This grant continues to
+                      cover the production use of an organization that ceases
+                      to be a Small Organization for 60 days from the first
+                      day it no longer qualifies.
+Change Date:          Four years from the date each version of the Licensed
+                      Work is first publicly distributed
+Change License:       Apache License, Version 2.0
+
+Terms
+
+The Licensor hereby grants you the right to copy, modify, create derivative
+works, redistribute, and make non-production use of the Licensed Work. The
+Licensor may make an Additional Use Grant, above, permitting limited
+production use.
+
+Effective on the Change Date, or the fourth anniversary of the first publicly
+available distribution of a specific version of the Licensed Work under this
+License, whichever comes first, the Licensor hereby grants you rights under
+the terms of the Change License, and the rights granted in the paragraph
+above terminate.
+
+If your use of the Licensed Work does not comply with the requirements
+currently in effect as described in this License, you must purchase a
+commercial license from the Licensor, its affiliated entities, or authorized
+resellers, or you must refrain from using the Licensed Work.
+
+All copies of the original and modified Licensed Work, and derivative works
+of the Licensed Work, are subject to this License. This License applies
+separately for each version of the Licensed Work and the Change Date may vary
+for each version of the Licensed Work released by Licensor.
+
+You must conspicuously display this License on each original or modified copy
+of the Licensed Work. If you receive the Licensed Work in original or
+modified form from a third party, the terms and conditions set forth in this
+License apply to your use of that work.
+
+Any use of the Licensed Work in violation of this License will automatically
+terminate your rights under this License for the current and all other
+versions of the Licensed Work.
+
+This License does not grant you any right in any trademark or logo of
+Licensor or its affiliates (provided that you may use a trademark or logo of
+Licensor as expressly required by this License).
+
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSED WORK IS PROVIDED ON
+AN “AS IS” BASIS. LICENSOR HEREBY DISCLAIMS ALL WARRANTIES AND CONDITIONS,
+EXPRESS OR IMPLIED, INCLUDING (WITHOUT LIMITATION) WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND
+TITLE.
+
+MariaDB hereby grants you permission to use this License’s text to license
+your works, and to refer to it using the trademark “Business Source License”,
+as long as you comply with the Covenants of Licensor below.
+
+Covenants of Licensor
+
+In consideration of the right to use this License’s text and the “Business
+Source License” name and trademark, Licensor covenants to MariaDB, and to all
+other recipients of the licensed work to be provided by Licensor:
+
+1. To specify as the Change License the GPL Version 2.0 or any later version,
+   or a license that is compatible with GPL Version 2.0 or a later version,
+   where “compatible” means that software provided under the Change License can
+   be included in a program with software provided under GPL Version 2.0 or a
+   later version. Licensor may specify additional Change Licenses without
+   limitation.
+
+2. To either: (a) specify an additional grant of rights to use that does not
+   impose any additional restriction on the right granted in this License, as
+   the Additional Use Grant; or (b) insert the text “None”.
+
+3. To specify a Change Date.
+
+4. Not to modify this License in any other way.
+
+Notice
+
+The Business Source License (this document, or the “License”) is not an Open
+Source license. However, the Licensed Work will eventually be made available
+under an Open Source License, as stated in this License.

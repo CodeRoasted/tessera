@@ -1,0 +1,87 @@
+# ADR-14 — The CI gate
+
+## 1. Context
+
+The commit hook is the first gate, and it is bypassable (`git commit --no-verify`). A gate that
+cannot be skipped runs where the change lands: on the pull request and on the default branch.
+
+## 2. Decision
+
+- **A GitHub Action**, `action.yml` at this repository's root, versioned with `tessr` (one ref, one
+  build), built beside the MCP door (RUL-52). Its steps, each failing the job on a non-zero exit:
+  refuse a Windows runner until the signed binary; refuse an `on-findings` value other than `fail` or `report`;
+  install `tessr` from the Action's own checkout, so
+  the tool judging is exactly the pinned build (its version and build digest logged); add the
+  declared remote name when it is not `origin`; record the remote's default branch; run `tessr system fetch`, which brings
+  the default branch, the Ledgers, the reset witnesses and the floors in one fetch, the projection of an absent Ledger
+  reading the floors (ADR-2.2, ADR-8), so CI never judges a Ledger after a reset without its witness; run `tessr check
+  --tree <tree> --fetched`, so an unknown id is called a wrong id there rather than sent to a fetch the job just made; stop
+  the engine whatever happened.
+- **Inputs**: `remote` (default `origin`), `tree` (default `HEAD`), and `on-findings` (RUL-86; default
+  `fail`).
+- **It judges the merge commit** on a pull request (RUL-63): the checkout's `HEAD`, the tree the
+  default branch would hold if it merged now; on a push to the default branch, the pushed commit.
+  C2–C4 judge with the Desired state, as on every clone; a commit that only declares registries is
+  judged with its own configuration (ADR-8), so the pull request that declares a Registry gets the
+  verdict its merge will get.
+- **Full history**: the documented checkout sets `fetch-depth: 0`, and `check` in any shallow
+  repository exits 2 `E-CHECK-SHALLOW` before judging (RUL-62).
+- **Severity** (RUL-82, RUL-86): `on-findings: fail` (the default) makes `check`'s exit code the
+  job's; `report` prints the findings and a count line and exits 0 on findings; a run that cannot
+  judge (exit 2) always fails; any other value fails before installing; ignored findings are never
+  counted, and a stale ignore entry is a finding.
+- **Read-only**: it never pushes, converges, adopts or mints; `contents: read` suffices, and it runs
+  unchanged on pull requests from forks.
+- **Branch protection on this repository** (RUL-81, RUL-89): the default branch requires the
+  `tessera` check for everyone, administrators included, with no bypass list; getting past it is a
+  visible act (protection off, the change, protection on). It is enabled once the documentation
+  refactor is done.
+- **This repository's workflow** runs on pull requests and on pushes to the default branch only
+  (RUL-88).
+- **Publication**: published with the repository, pinned by commit SHA in the documentation, never
+  by a moving tag.
+
+## 3. Why
+
+- Judging the head of a pull request passes a pull request whose citations break only when merged
+  (a section renamed or removed on the base meanwhile); the merge commit is the tree the default
+  branch receives.
+- Under the former rule (exit 2 only when a cited line needed missing history), a shallow CI passed
+  for weeks and failed one day on an innocent pull request; refusing every shallow repository makes
+  the verdict independent of which citations happen to need history.
+- Severity as an Action input governs CI only; as a desired-state key, choosing `report` for CI would
+  also stop the commit hook from refusing.
+- A gate that cannot judge is never green.
+- No standing exemption: a bypass list would make the required check optional for exactly the people
+  who can change it.
+
+## 4. Consequences
+
+- **The job is a gate only once branch protection requires it**, a repository owner's setting
+  documented beside the Action.
+- **A fresh CI clone cannot detect a Ledger regression** that happened before it fetched; CI judges
+  the Ledger it is given.
+- **A full-history checkout costs time** proportional to the history; the scale test measures it,
+  and a partial clone is the candidate remedy, unmeasured.
+- **A fresh CI clone pays the full attribution build** each run unless it restores the Derived index.
+- **The trigger set is the cost driver**: one checkout, one install and one `check` per job; a
+  repository narrows its `on:` block or runs its own runner.
+- **Non-goals**: no GitHub annotations, no pull request comments, no other CI system (they run the
+  same commands by hand).
+
+## 5. Alternatives rejected
+
+- **Judge the pull request's head commit.**
+- **Keep the former shallow rule.**
+- **A desired-state key for severity** (`[ci] on-findings`).
+- **Converge or mint in CI.** The gate would become a writer, and fork pull requests could not run it.
+- **Trigger on pushes to every branch** for this repository: minutes spent for no merge judged.
+
+## 6. Acceptance criteria
+
+- AC-113 — The gate
+- AC-114 — Full history
+- AC-115 — Ledgers and permissions
+- AC-116 — One build
+- AC-117 — Platforms
+- AC-123 — CI severity

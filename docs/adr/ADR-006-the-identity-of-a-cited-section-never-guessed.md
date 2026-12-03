@@ -1,0 +1,895 @@
+# ADR-6 — The identity of a cited section, never guessed
+
+## 1. Context
+
+An Address names a position inside a document, and authors change what a position holds:
+renumbering under a declared label, rewording a heading under the default form's slugs, swapping
+two sections. A Citation written last month against `ADR-3.2` must not silently start meaning
+whatever `ADR-3.2` holds today. Yet most documents are edited all the time, and nobody should be
+stopped for editing a section nobody cites.
+
+## 2. Decision
+
+- **Only cited sections are judged** (RUL-26). A section no Citation names can be renamed,
+  renumbered, moved or rewritten in silence, and a body edit that keeps a cited section's title is
+  silent too.
+- **A Citation means the title its Address held at the commit that introduced the citing line**,
+  found by plain blame (no `-M`, `-C`, `-w` or `--first-parent`, ignored revisions cleared, every
+  attribution-changing input pinned on the command line, `--no-replace-objects` on every git call
+  that reads an object). A line not yet committed means what its Address holds in the Judged tree.
+  *Amended* on 2026-11-30, built: a line not yet committed that is one committed line with
+  Citations rewritten from a `section` line's source to its target, every other character equal, as `tessr fix
+  renumber`, `tessr fix` and `tessr sync` rewrite it, keeps that line's commit for each Citation left as written; a
+  line two committed lines answer keeps none (UG-19.2).
+- **A tree judged during a merge is judged as the merge commit it becomes** (AC-243). While a merge is in progress,
+  `MERGE_HEAD` names the commits that committing the staged tree will make its further parents, after `HEAD`; the
+  staged and working trees are judged as that commit, with those parents, as git's own blame of them already does.
+  A line blame attributes to a commit I on a merged branch, an ancestor of a `MERGE_HEAD` commit and not of `HEAD`,
+  means its Address's title at I, as on any merged branch; a squash, a cherry-pick, a revert and a rebase write no
+  `MERGE_HEAD`, and the lines they bring are the Judged tree's own, as they will be at the commit they become. Why
+  the merged branch's commit and not the Judged tree: the committed merge attributes the line to I, so a staged tree
+  that took the line as its own would read its meaning from the Judged tree, and a Citation whose section was
+  retitled on `HEAD`'s side after the fork would pass the pre-commit hook and fail `E-CITE-IDENTITY` once
+  committed. **What breaks if this is wrong:** with no rule, every merge whose merged branch adds a Citation line to
+  a cited Registry fails the hook with `E-ENGINE-INTERNAL`, and its author can commit only past the hook, unchecked;
+  with the line taken as the tree's own, the hook and the check of the commit disagree, and the hook stops being the
+  check the commit will meet.
+- **A commit off the first-parent chain is read where it enters the chain.** A commit a merged branch brings enters
+  the Judged tree's first-parent chain at the oldest first-parent commit that has it as an ancestor; for a staged or
+  working tree during a merge, at the Judged tree itself when no commit of `HEAD`'s chain has it as an ancestor and a
+  `MERGE_HEAD` commit does. The Entry's path in that commit is its path where the commit enters, or the one path the
+  joining step's tree diff proves it came from. The commit and its entry point are compared as one step, under the
+  same rules, as a squash would make them. A commit that is an ancestor of neither `HEAD` nor a `MERGE_HEAD` commit
+  is answered `E-ENGINE-INTERNAL`, never a verdict: blame's parents are exactly those, so it is inferred
+  unreachable.
+  - **The node is read at the introducing commit, then at its entry point** (the clause and the merge's step built on 2026-11-18; the
+    step from I to its entry point for a node absent there decided, not built; RUL-167.2). A
+    Citation whose introducing commit I lies off the chain means its Address's title at I. The node is read in I's
+    own tree first: absent there, the Citation never held and keeps that rule; present there and absent where I
+    enters the chain, the step from I to its entry point breaks it, `E-CITE-IDENTITY` naming that step, or
+    `E-CITE-STALE` where the step proves a move. `E-CITE-SECTION`'s clause `and did not where the line was written` is
+    printed only when the judge read I's tree and found no node at the Address; a Citation of the Judged tree's own,
+    not yet committed, says `and the line is not committed yet` in its place. A Citation of a section of a table row
+    takes neither clause: a table row holds no Address inside it at any commit. **What breaks if this is wrong:** a
+    stale branch merged with a removed section read `ADR-41.D1: … its section does not, and did not where the line was
+    written` on the newcomer's clone, where the section stood on the branch that wrote the line: the message sent the
+    author to correct an Address that was right when written, and hid the change that broke it.
+  - **During a merge, a step is named for the merge.** A step of a tree judged during a merge (AC-243) that the
+    merge itself makes, a node the merged branch or `HEAD`'s side removed, is named `your merge of <MERGE_HEAD sha12>`,
+    never `your change`, which tells the author of the merge that they removed what the other side removed.
+- **Exact proofs are followed, as an exact file move is.** Along first-parent history, a cited node
+  is followed when it is unchanged, moved with identical title and body, edited in place under the
+  same title, or renamed in place with an unchanged, non-empty body, every body compared in its rooted form (below).
+  Its verdict:
+  - same title, or followed with the Address kept: resolves;
+  - followed to another Address: `E-CITE-STALE`, with the exact fix, `tessr fix`;
+  - anything else (title and body changed in one step, slot taken by another node, node removed,
+    two exact copies), unless a confirmation or a section move covers the step: `E-CITE-IDENTITY`,
+    with a named choice between `tessr fix renumber <from>=<to>` ("it moved") and `tessr fix confirm
+    <address>` ("same section, renamed").
+- **A node keeps the slot it holds in each commit.** A node unchanged at its Address continues as that commit's
+  node, its slot included (its slug and ordinal, its label or its anchor), so a step that changes only the kind of
+  slot, such as an anchor added, hands a later rename in place the slot the node then holds. Kept from an earlier
+  commit, a stale slot made the first rewording of an anchored section a break, against the anchor's whole promise.
+- **Bytes compare counted from the Entry's root** (decided and built on 2026-11-23). Every comparison of bytes the
+  judge makes compares each side's rooted form: the body in R1 to R3 and in a node unchanged at its Address; the
+  heading line, that line without its label span, and the body in a form step (below).
+  - **The rooted form** of a node's bytes is their canonical form, with the opening `#` sequence of each ATX heading
+    in them rewritten to `k − R + 1` signs. Only an ATX heading that the parse of the node's own document reads as a
+    top-level block is rewritten, the node's own heading line included. `k` is that heading's level. `R` is the level
+    of the Entry's root that the side's declaration gives: 1 for the document of a directory Registry, the Row form's
+    `level` for a heading row of a File registry. The indentation before the sequence and every byte after it are
+    kept. A setext heading, a heading inside a container block and a line of a code block stay as written.
+  - **On a step whose two sides give one `R`, the rooted form compares as the bytes as written do.** Every top-level
+    heading inside a judged body is deeper than `R`, so the rewrite is one to one there. Only a step that changes `R`,
+    a change of storage kind or of a heading Row form's `level`, compares otherwise: the shift of every heading such a
+    step writes (AC-126: `registry migrate` writes each heading of an Entry one level down) changes no rooted form,
+    and a rename in place, an edit in place or a move made in the same step is followed as in a step of its own.
+  - **The `<body>` of a `section` or `confirm` line stays the body hash as written**, of the node before the breaking
+    step (below). A line keys one break at one step, whose bytes never change, so no line written before this rule
+    covers less, and a line is checked by the same hash `tessr fix` writes.
+  - **The rooted form is a function of what already keys the Derived index's records.** `R` comes from the storage
+    kind and the Row form, which the `node-facts` record's key names, with the document's blob, and which the form
+    tag of each step of a `lineage` record's key names, with the start node's body hash and heading-line hash: no key
+    changes, and the records of each build live apart, so a record without the rooted hashes is never read by a
+    build that compares them.
+  - **Why counted from the Entry's root, not from the node's own level.** The root's level is the one offset a change
+    of kind applies to every heading of an Entry: counting from it undoes that change and nothing else, so a section
+    re-nested in the same step changes its rooted form as it changes its bytes in a commit of its own. Counted from
+    the node's own level, a subtree moved to another depth would compare equal: the combined step would follow what
+    the same change split into two commits breaks, and on a step that changes no kind the comparison would no longer
+    be the bytes as written.
+  - **What breaks if this is wrong.** Compared as written, one history gets two verdicts by where the citing line was
+    written. With `## Beta`, holding `### Beta detail`, renamed in place in one commit of the first-parent chain and
+    its Registry's storage kind changed in the next, a Citation of it written on the chain is `E-CITE-STALE` with
+    its exact rewrite. The same Citation written on a branch forked before both is `E-CITE-IDENTITY`, `commit <sha>
+    removes it`, since its introducing commit and its entry point are compared as one step (above). That message
+    names the removal of a section `resolve` finds at its new Address, so `check` disagrees with `resolve`, and each
+    such Citation is corrected by `tessr fix confirm`, one Address at a time, its line then kept in the moves file
+    for good. Compared as rooted, the risk is a false identity: two sides that differ only by the offset between
+    their roots' levels compare equal. That offset is exactly what a change of kind writes, and a node must still
+    match by title or by slot, so the rule adds no match a step that changes no kind does not already accept. Across
+    a change of kind it removes one: compared as written, another node of the same title whose body is the unshifted
+    bytes, rather than the node's own shifted body, can match it by R1.
+- **Each commit is read in the form it declares** (ADR-8.2, the form change). At a step whose two sides are read in
+  different Document forms, a form step, a node is followed when its heading line, or its row, and its body are
+  byte-identical in their rooted forms (above), to its Address under the new form, or when they differ only by the
+  heading's label: the heading line with the span its own form reads as the label removed, on each side, the old
+  form's on the old side and the new form's on the new, is byte-identical, and so is the body, and exactly one node
+  of the new form matches. Any other node breaks there, unless a confirmation or a section move covers the step.
+  A label written by hand into a heading is so proven; a heading whose text the same step also edits is not. A
+  Citation of an Address the form moves is then `E-CITE-STALE`
+  with its exact rewrite, never `E-CITE-SECTION`; its message names the step as every verdict does, `your change's
+  form gives the Address <A′>` in the working tree and the index, `which the form commit <sha> (<author>) declares
+  gives the Address <A′>` for a commit. When the step is a merge commit, the commit named is the merged side's, the
+  first on its first-parent chain whose configuration declares the new form, the message adding `, brought by merge
+  <sha>`: a branch that merged the default branch is never told that its own merge changed the form. That commit is
+  the oldest of the unbroken run of the merged side's first-parent commits, ending at the merged parent, that declare
+  the new form: the commit that set it, so a form set, undone and set again names the last setting. The merged
+  parents are read in their order; when none declares the new form, the merge itself set it, and the merge is named,
+  as a commit is, with no `brought by`. A commit off the
+  first-parent chain, a merged branch's, is read in its own configuration too. A Row form change alone is no form step for a section's identity: a re-keyed row's nodes are
+  matched by R1 to R3, and a node whose bytes are identical is followed in silence. A form step it cannot prove is a
+  break like any other (ADR-8.2).
+- **A step that relocates a Registry and changes its Document form is a form step** (decided 2026-11-23). The commit
+  hook and `check` refuse the pair (`E-CHECK-FORM`, ADR-8.2), but history can hold it, made before that rule or
+  without the hook. The Document forms the step's two sides are read in decide alone, whatever else the step changes:
+  - A relocation that keeps the Document form is no form step, and neither is a change of storage kind that keeps it:
+    the Row form and the heading-row reading such a change brings belong to the relocation (ADR-8.2), and its nodes
+    are followed by R1 to R3, as AC-126 requires.
+  - A relocating form step follows each node by the form step's rule alone. A Citation of a section the step carries
+    byte for byte, or changed by its label alone, is `E-CITE-STALE`, its message naming that commit as `the form
+    commit <sha> (<author>)`: the verdict the same change gives split into a relocation and a form change, and the
+    Address `resolve` gives. A section whose heading or body the step also edits breaks there, `E-CITE-IDENTITY` with
+    the named choice. A step that changes the Document form and the storage kind together is judged by the same rule
+    (decided and built on 2026-11-23): the shift its change of kind writes into every heading (AC-126) changes no
+    rooted form (above), so it proves or breaks no node by itself, and a section carried byte for byte but for that
+    shift is `E-CITE-STALE`, as the same change split into a change of kind and a form change gives.
+  - **Why the Document form decides.** R1 to R3 compare Addresses, titles and slots, which each form gives in its own
+    terms: across two Document forms they prove nothing. Read as a relocation, the pair broke every section it cited
+    with `E-CITE-IDENTITY` and a message that the commit removed a section it kept, and one history got two verdicts
+    by how its commits were cut.
+  - **What breaks if this is wrong.** Read as a relocation, every Citation of a section such a commit kept byte for
+    byte is `E-CITE-IDENTITY`, corrected by hand one `tessr fix renumber` or `fix confirm` at a time where `tessr fix`
+    rewrites it exactly, and `check` disagrees with `resolve` on where the section is. Read as a form step on any
+    difference of Row form or storage kind, a change of kind alone becomes one, and every cited section of every
+    migrated Registry that the same step edits in place, which R2 follows, breaks there, a verdict it does not get
+    in a step that changes no kind.
+- **A confirmation is recorded in the tree, in its moves file**, as a section move is (from a review of
+  UG-8.4). `tessr fix confirm <address>` appends the line
+  `confirm\t<address>\t<from-title>\t<to-title>\t<body>` to `.tessera/moves`, writes no Ledger and needs no
+  remote; it is reviewed, reverted and abandoned with the change it confirms. Keyed by Address and titles, it
+  survives a rebase or a squash merge. A Ledger's `confirms` record, written before this rule, is read by nothing
+  (ADR-1.2, nothing kept for compatibility before the first release).
+  - **Why the Ledger held it.** A confirmation turns a refusal green with no rewrite in the prose, so a false one
+    passes silently; on the Ledger it was at least outside the branch that benefits. But the Ledger write is
+    reviewed by nobody, needs the network and has no undo, while a line in the tree is a line of the pull request:
+    the reviewer reads it, and a revert removes it. A branch that never merges the confirmed change never holds the
+    step the line covers, so nothing needs the confirmation outside the trees that hold it.
+  - **What breaks if this is wrong.** On the Ledger, a mistaken confirmation is permanent and global, and a branch
+    abandoned after confirming leaves a record that covers the same break on any later branch that makes it. In
+    the tree, a false confirmation reaches the default branch only through a review that let the line pass.
+- **Each section and confirm line carries the body it covers**, as its last field, `<body>`: the body hash of the
+  node before the breaking step (the blob id of its canonical form, ADR-6.2's body identity). A line covers only a
+  break of a node whose body before the step has that hash. So one Address and title reused, years later, by another
+  section that moves elsewhere is another key: its line never conflicts with the old one, and the old line keeps
+  covering the citations it always covered. Two lines conflict (`E-MOVES-CONFLICT`) only when their Address, title
+  and body agree and their targets differ: the same section, moved two ways.
+- **The moves file merges by union.** `.tessera/.gitattributes` holds the line `moves merge=union`, written with
+  the moves file by the first command that creates it (`fix renumber`, `fix confirm`, `relink`, `adopt
+  --provisional`, `mint --provisional`, `sync`, `registry migrate`), and never rewritten once it exists. Two branches that each append
+  lines then merge with no conflict marker: git keeps both sides' lines. A line both sides wrote counts once,
+  at its first occurrence. What a union can produce that the engine refuses is exactly what two people decided
+  differently: two `section` or `confirm` lines for one Address, title and body with different targets, two
+  `relink` lines for one id with different paths, each `E-MOVES-CONFLICT` at both lines, for a person to choose.
+  The grant order of `draft` and `adopt` lines a union interleaves is the order the merged file states, which
+  `sync --plan` shows before anything is granted. A repository whose root `.gitattributes`, or
+  `.git/info/attributes`, sets another merge driver for that path keeps it: git's own precedence decides, and
+  without union a merge of two appends conflicts as any text file does, its markers then refused
+  `E-MOVES-LINE` until resolved.
+- **The moves file is kept, not compacted.** A `section` or `confirm` line covers a break for every branch that
+  will ever merge the step, so no time comes when it is safe to drop it; a line deleted makes its citations
+  `E-CITE-IDENTITY` again, never another verdict. A `relink` line is different: once `sync` records it on the
+  Ledger it is inert, and `sync` deletes it from the working tree when it records it, a deletion the user commits.
+- **A section move is recorded in the tree, in its moves file** (RUL-153). `tessr fix renumber <from>=<to>`
+  names where a broken section went: another Address, the Entry itself, or `-` for a section dropped on
+  purpose.
+  - It rewrites the working tree's refused citations and appends the line
+    `section\t<from>\t<from-title>\t<to>\t<to-title>\t<body>` to `.tessera/moves`. It writes no Ledger and
+    needs no remote. The line is keyed by Address and titles, as a confirmation is, never by a commit.
+  - `check` reads the moves file of the tree it judges, and no other. At a breaking step, the lineage of
+    the node at `<from>` with the title `<from-title>` continues at the node of `<to>` whose title is
+    `<to-title>`. Each Citation of it is then `E-CITE-STALE`, with its exact fix, in every tree that
+    holds both the step and the line.
+  - A move to the Entry ends the lineage at the Entry: its citations are `E-CITE-STALE`, to the Entry's
+    id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
+    no rewrite is offered.
+  - Two lines with one `<from>`, `<from-title>` and `<body>` and different targets are refused
+    `E-MOVES-CONFLICT`, located at both lines, and neither is followed. Identical lines count once. A line
+    written before `<body>` existed, with five fields, covers its Address and title whatever the body.
+  - A line covers only the trees that hold it. A move recorded on a branch that never lands changes no
+    verdict elsewhere, and a move reverted with its commit is gone. Deleting a line makes each Citation it
+    covered `E-CITE-IDENTITY` again, never another verdict, except a line that covers a form step: deleting it
+    leaves that step unproven, read as such a step is (above).
+  - `sync` rewrites every `E-CITE-STALE` Citation of its working tree, as `tessr fix` does.
+  - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
+    and a change to it never changes which configuration judges a tree.
+  - Every Address of the moves file is read with each former prefix of its Registry as the declared one
+    (ADR-1.2), so a prefix change orphans no line, and an Address of a `section` line written with a Provisional id
+    is read through its Registry's Ledger `map` once the map holds it (ADR-2.2), so a grant orphans no line either.
+    A `draft` line's Provisional id is no Address and is read as written, never through the map: it names the draft
+    `sync` grants in its turn, and `sync`, resuming after a grant that stopped part way, finds the draft by that id,
+    the line being deleted only once its draft is granted. `fix renumber` takes a
+    draft's Address as `<to>`, its citations rewritten to it and its line written with it; before the grant it
+    leads to the draft's node in a tree that states the draft, and covers nothing in a tree that does not.
+    The file is outside the Citation scope: a former prefix or a Provisional id in it is never a finding, and no
+    rewrite touches it.
+    - **Why read through the map rather than have `sync` rewrite the line.** A line on another branch, or in a
+      clone that never runs that sync, would still name the Provisional id after the grant, and nothing would
+      rewrite it there; read through the map, every copy of the line stays valid wherever it is, as a former prefix
+      keeps every line valid. A rewrite would add a second writer of the file for a case the reading already
+      covers.
+    - **What breaks if this is wrong.** Refusing a draft target, a restructure that moves sections into a chapter
+      not yet granted (the UG-20.1 split: about 255 citations) takes two landings, the chapter first, its sections'
+      citations left `E-CITE-IDENTITY` meanwhile; and read through nothing, every line naming a draft would cover
+      nothing from the grant on, its citations `E-CITE-IDENTITY` again.
+- **Messages speak at commit time to the commit's author**: "your change" in the hook and the
+  working tree, `commit <sha> (<author>)` on a commit.
+- **A cited node's history crosses a relocation, and a Citation older than the history Tessera can read is never
+  judged by the present tree alone.**
+  - The Entry's chain, walked back from the Judged tree, continues across a step that changes its Registry's storage
+    declaration (a relocation, ADR-8.2): at that step it continues at the Entry's path under the declaration before
+    the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
+    relocation's step is a move like any other, and the nodes it moves byte for byte are followed in silence; one
+    that also changes the Document form is a form step (above).
+  - The meaning of a Citation is read at its introducing commit, in the configuration that commit declares, whether
+    or not the chain reaches that commit. When that commit's tree holds a node at the Address and the chain does not
+    reach it, the lineage breaks at the chain's oldest step: the Citation resolves if the node at its Address now
+    has the title it had then, and is `E-CITE-IDENTITY` with the named choice otherwise. Only a Citation written
+    before its Address held any node, in a tree read in its own configuration, keeps the rule for an Address that
+    never held: it resolves where the Judged tree holds the Address, `E-CITE-SECTION` where it does not.
+  - **History this build cannot read is never judged as if it were absent** (amended on the implementation's
+    findings). Until the first public release, a build reads the configuration of its own
+    schema alone, and keeps no reader of an earlier one (ADR-1.2: nothing is kept for compatibility before the first
+    release). From the first release on, a schema bump keeps the reader
+    of every released schema, so the history a released build wrote stays readable for good.
+    The **readable boundary** of a Citation is the oldest commit of the Entry's chain from which every commit to the
+    Judged tree declares a configuration this build reads; when none does, it is the Judged tree itself. It is a commit
+    of the chain, so when the chain starts after the oldest such commit (a move and an edit relinked in one step,
+    say), the boundary is the chain's oldest step; and the document read at the boundary is the Entry's file on the
+    chain there, never a path the chain does not give at that commit. Before a chain can start, the Entry's own
+    recorded locator never stops it: the step that moved the file there, which `tessr sync` then recorded, is
+    followed back as UG-9.2's rule says, whose bar is another row's path, not the Entry's. Only a Citation whose
+    introducing commit this build cannot read is ever `E-CITE-HISTORY`: one written in a readable commit before
+    the chain's oldest step is judged by the rule above, its meaning read at that commit and its lineage broken at
+    the chain's oldest step, never `E-CITE-HISTORY`. A Citation
+    introduced before its readable boundary, whose meaning would be read in a configuration this build does not read
+    (every schema before its own, until the first release, which only this repository's own history holds, no
+    release having shipped), is neither `OUTSIDE` nor resolved by the present tree: it is **`E-CITE-HISTORY`**, exit
+    1, located at the Citation, one verdict of C4, ignorable by name.
+    - **What a commit declares.** A commit declares a configuration this build reads when its
+      `.tessera/registries.toml` is readable as UGD-7.1 defines it for `check` itself: it parses as TOML, declares
+      this build's schema, and holds no schema defect (`E-CONFIG-SCHEMA`, UG-15.3) in a key the arms after C1 read. A
+      file that fails any of the three, unparsable included, is history this build cannot read: its meaning is never
+      guessed. A schema defect in a key no arm reads, such as one in the `[mcp]` table, and a rule of S1–S14 broken
+      (`E-CONFIG-SEMANTIC`, UGD-15) leave it readable: C2–C4 judge with that configuration (UGD-7.1), so the build
+      reads it, and one definition of readable serves the run and the history (decided on 2026-11-13). A commit whose tree holds no `.tessera/registries.toml`, as in the history before
+      the repository adopted Tessera, declares no configuration of its own: it is read in the configuration of the
+      oldest commit after it, on the first-parent chain to the Judged tree, whose tree holds one (the Judged tree's,
+      when none does), and is readable when that one is. A Citation written before the adoption thus has its lineage
+      followed in the configuration the adoption declared: neither judged by the present tree alone, which is the
+      guess this clause removes, nor refused for history Tessera never wrote, which would make every adopter's older
+      Citations `E-CITE-HISTORY`. Every schema Tessera has declared, 1 to 9, holds that file, so no commit of an
+      earlier schema is taken for history before the adoption.
+    - **A boundary in your change.** When no commit to the Judged tree is readable, as with a schema bump in the
+      staged or working tree, the boundary is the Judged tree, read in the configuration C2–C4 use (UGD-7.1); a
+      `confirm` line written there carries the body the Judged tree holds. A bump staged on an identity baseline (below)
+      meets no such Citation: the identity baseline is carried to the bump's own tree, and every line it covers is read
+      there.
+    - Its message: `<A> was written at commit <sha12>, before commit <bsha12>, the oldest whose configuration this
+      build reads; at <bsha12>, <A> holds "<title>"`, or `holds no section`, which says that the Entry's file on the
+      chain at the boundary holds no node at `<A>`; with the boundary at the chain's oldest step, newer than the
+      oldest readable commit, `before commit <bsha12>, where the history Tessera follows for <id> starts` in place
+      of `the oldest whose configuration this build reads`; with the boundary in the staged or
+      working tree, `<A> was written at commit <sha12>; this build reads no configuration older than your change; in
+      your change, <A> holds "<title>"`, or `holds no section`; `expected` `a Citation whose meaning
+      its history gives`; `found` `a line older than the readable history`; `next` `if it meant "<title>", tessr
+      fix confirm <A>; else cite the section it meant`, or, with no section there, `cite the section it meant`.
+    - **Re-affirming it.** `tessr fix confirm <A>` takes these Citations as it takes a break at `<A>`, and appends to
+      the moves file, as every confirmation (ADR-6.2, a confirmation is recorded in the tree), the line
+      `confirm\t<A>\t<title>\t<title>\t<body>`: the title the node at `<A>` holds at the boundary, written twice,
+      and that node's body hash there, the body field's one definition (the body before the step, the boundary
+      being the step). It writes no Ledger and needs no remote. A line whose two titles are equal confirms no
+      rename: a node that keeps its title at its Address is followed with no confirmation, so no break ever asks
+      for such a line, and its key is free to mean this: the Citations of `<A>` written before the readable
+      boundary meant the node of that title and body there. The body field holds it to that one node, as it holds
+      every line: an Address and title another section reused later is another key. With it, the lineage is
+      walked from the boundary as every lineage is: it resolves, is `E-CITE-STALE`, or is `E-CITE-IDENTITY`, as
+      the history since the boundary says. Rewriting the citing line re-affirms it too (RUL-27): the new line
+      means what it names. `fix confirm` takes several Addresses in one invocation and appends one line per Address
+      and title, in the order given.
+    - **The pass, for history no build reads and no identity baseline covers, and how it avoids a bulk false pass.**
+      A confirmation here vouches for the stretch of
+      history no build reads, from the line's introducing commit to the boundary; the history since the boundary
+      is judged by `check` itself once the line is written. So a triage that compares the boundary with today
+      checks what `check` already checks, and nothing of the unread stretch. The pass compares the unread stretch
+      instead, by a script of the pass, never shipped: for each finding it reads the Entry's document at the
+      introducing commit (git reads every commit's bytes, whatever its configuration), the path given by the
+      relocation's rename, and the heading at the cited Address, and compares that title and body with the
+      boundary's. Equal title and equal body: `tessr fix confirm <A>`. Anything else, a title changed even in case, a
+      body edited, no heading found: a person reads the citing line in its introducing commit and either confirms
+      or rewrites the Address. The pass lands as one commit with its moves lines and rewrites, reviewed as one.
+    - **Why a finding.** A historical reader for schemas 1 to 8 would be code kept for good to serve one
+      repository's past; following an exact byte-identical move without the old declaration is the guess this
+      clause exists to remove, since a byte-identical file in another folder need not be the same Registry's Entry.
+      A finding asks the one person who can know, once.
+  - **What breaks if this is wrong.** A chain that stops at a relocation, or at a configuration it cannot read,
+    leaves every older Citation judged by whatever its Address holds today. Measured on a throwaway
+    clone of the default branch on 2026-11-11: 452 of 4 004 section citations are judged so, 444 `UG` citations
+    stopping at a relocation of 2026-10-27, 4 at one of 2026-11-10 and 4 `AC` citations at another of 2026-10-27, all
+    relocations made under schema 6. The UG-19.2
+    restructure was the first change to shift one: `renumber` rewrote the 34 citations `check` refused and left six
+    of those older ones pointing at the section that took their Address. Under this clause each of the 452 is
+    `E-CITE-HISTORY` on the default branch once the build lands, so the landing carries their settlement, done once:
+    the `confirm` lines and the rewritten lines in the landing commit, so the default branch never sees them red.
+- **An identity baseline bounds the history a Citation's judgement reads** (decided on 2026-11-13: history
+  needs a point behind which nothing is read). The configuration may declare `[identity] baseline = "<commit>"`: a
+  first-parent commit D of the default branch at which every Citation with segments resolved. The judge reads it at
+  C, the effective identity baseline, D advanced across the commits that touch no judged path (below).
+  - **What it covers: the lines C holds.** The attribution runs with C as its boundary, `git blame ^C <tip>`
+    (UG-19.2). A line git credits to C itself was present at C. A line git credits to another boundary commit, an
+    ancestor of C reached through a branch forked before C, may have been present at C all the same: git aligns a
+    merge with its first parent by a diff, and a merge that reorders a block reads a line C holds as changed and
+    passes it to the branch (measured on this repository, its baseline at the first commit of schema 9: 274 of 304 findings were such
+    lines). So before anything else is read for it, such a line is looked for in C's blob of its file, at the path it
+    has in the Judged tree: when that blob holds a line of the same bytes not already taken, it is taken and the line
+    is C's, every identical line counted once, those git credits to C first, then the others in file order. Every
+    line C holds is judged as introduced at C, its meaning the node its Address holds at C, its lineage walked from C
+    to the Judged tree, and nothing before C is read for it, not even a second attribution. A line C does not hold
+    keeps its own introduction, found by the same attribution with the newest earlier identity baseline below its
+    boundary commit as its boundary. Not chosen: `blame --first-parent`, which credits every line a merge brings to
+    the merge itself, so a branch's old line would be read as written at the merge, the merge case lost; and git's
+    move detection (`-M`), which misses lines under its length threshold and changes every attribution, baseline or
+    not. **Accepted limit:** two lines of the same bytes in one file are one line to git and to this rule; a branch
+    line written, before C, with the very bytes of a line C holds is C's. That is the merge case: a branch forked before C keeps a
+    line citing `UGD-7.1` while the default branch, before C, moved that section and rewrote its own copy of the
+    line; the branch's line is not C's, and is judged from where it was written. A line of history credited to C is
+    resolved by its Address alone, as a whole-Entry Citation is: history is never a finding, and C is verified
+    without its history.
+  - **Verified when declared, by the gate.** A tree whose configuration declares another identity baseline than the Desired
+    state's is refused **`E-CHECK-BASELINE`** (exit 1, at `.tessera/registries.toml#identity.baseline`, before
+    C2) unless D is a first-parent commit of the default branch the Desired state is read from, D descends from the
+    Desired state's identity baseline when it has one, D is readable as this clause defines it or carried (below), and
+    `check --tree D`, judged as it judges that commit, gives no Citation with segments outside the records the verdict
+    `E-CITE-STALE`, `E-CITE-IDENTITY`, `E-CITE-DROPPED` or `E-CITE-HISTORY`, ignored or not. That one check, bounded by
+    the current identity baseline, is the declaration's whole cost. The tree that declares it is judged with it at
+    once, as a tightening is: C1 has verified it, or accepted its waiver, in that very run, so nothing unverified is
+    read, and the commit that lands it, the first baseline of a history no build reads among them, passes its own
+    gate. Landed, the identity baseline is the Desired state's, trusted
+    as the rest of it is, and never verified again.
+  - **Advanced automatically across the commits that touch no judged path.** For a Judged tree J, C is the newest
+    commit of the default branch's first-parent history from D to the Desired state's commit that is an ancestor of
+    J and such that, over every commit reachable from C and not from D, a merge's branches included, not only its
+    first parent: each is a descendant of D (`git rev-list D..C` lists exactly what `git rev-list --ancestry-path
+    D..C` lists), and each, read against every one of its parents, either changes no judged path, or changes no
+    file but `.tessera/registries.toml` and leaves the node keys equal: the Registry set, `[global]`, `citations.exclude`,
+    every Document form and every storage declaration, compared as plain TOML as `E-CHECK-BUMP` compares them
+    (UGD-7.1). The second kind is the commit that declares D, a bump, or a policy change: it changes no citing line
+    and no node, so it is crossed as an untouched commit is, and the advance passes the declaration itself.
+    The **judged paths** are: every Registry's storage path as the configuration at D declares it, a directory
+    Registry's folder and a File registry's file, the Global registry's files included; everything
+    under `.tessera/`, the configuration and the moves file included; and every `.gitattributes` file, wherever it
+    stands, since attributes decide the bytes a document is read as (UGD-8.3). A file outside them that holds a
+    Citation is not a judged path: a Citation's own file holds its line, never its meaning. Every commit between D
+    and C, on any branch merged there, then holds the judged paths as D holds them, so a line written in one of them
+    means at its introduction what it means at C; and since every history of C older than D passes through D, a line
+    C holds that none of them wrote is a line D held, which means at C what it meant at D. Judging from C gives what
+    judging from D gives, and nothing needs verifying. Both conditions are needed. A merge of a branch forked before
+    D brings lines that D never held and that were written against judged paths as they stood before D, the merge
+    case, so it stops the advance even when it changes only a citing file against its first parent: crossed, git
+    would credit the branch's old line to C and resolve it at the section that took its Address. And a branch
+    forked after D that edits a document, cites it, then reverts the edit merges with no judged change against its
+    first parent, yet its line was written against the edited document; reading each of its commits against every
+    parent stops the advance there. An octopus merge is read the same way, every parent's branch at once. A
+    cherry-pick of an older line onto a branch forked after D writes that line in the cherry-pick's commit, where
+    git credits it, as it would with no baseline (the accepted limit below, RUL-27). It costs one path-limited `git
+    log -m` and one ancestry comparison over the commits since D, and it moves with every commit that leaves the judged paths alone, with no action
+    of anyone. Moving the identity baseline past a commit that changes a judged path stays a declared line, verified
+    as above.
+  - **It changes no verdict it covers but two, and both are stated.** At a verified C, each covered line's lineage
+    from its introduction reached the node its Address holds at C, so walking from C gives the verdict the whole
+    history gives. The two differences: a line that resolved at C by the rule for an Address that held no node
+    when it was written is now followed from C's node, a tightening; and a line of history is resolved by its
+    Address. And no covered line is `E-CITE-HISTORY`, which is what an identity baseline is for.
+  - **Carried over a bump, so a bump costs one line, never a pass.** C is read at its read point: C itself, or the
+    Judged tree when it is reached from C by steps the advance would cross, each of the second kind above or
+    touching no judged path: the staged or working tree of a HEAD that is C, and a commit whose first parent is C,
+    a bump committed on a branch that has not landed, as much as a bump staged. A
+    line present at C is present at the read point and means the same there, and this build reads the read point
+    even when C's configuration, or D's, is of a schema it does not read. A bump
+    is refused `E-CHECK-BUMP` when the Desired state declares no identity baseline, or when its effective identity
+    baseline C, advanced as above, does not reach the bump's tree as its read point, its
+    `next:` to declare the identity baseline at the default branch's tip, land that alone, and stage the bump on it; and a
+    bump that changes the identity baseline is refused too, since it lands alone. Before the first release, a bump so
+    staged meets no `E-CITE-HISTORY`; from the first release on, the reader of every released schema is kept as well.
+  - **Past a judged path, moved by a reviewed line, its candidate named automatically.** Not chosen: (a) a ref the Action writes when the
+    default branch's check passes: the Action would hold a token that writes `refs/tessera/*`, a secret the gate never
+    needed (ADR-14), Local mode has no Action, and the ref would be one producer certifying itself outside every diff
+    and review, so a wrong one re-anchors every older Citation in silence. (b) the newest passing commit, recomputed:
+    deterministic, but a fresh clone, which every CI run is, recomputes it from the root, the cost an identity baseline
+    exists to remove, and since an identity baseline tightens and reads records by Address, moving it is a change of
+    meaning, which a person reviews. Chosen: (c), the declared key, one line in a commit the gate verifies, two
+    producers, the person who declares and the check that proves. What is automatic is the advance across commits
+    that touch no judged path (above), which needs no proof, and the candidate: `check`'s
+    `--json` names `baseline_candidate`, the judged commit, when it is a first-parent commit of the default branch
+    that would verify, at no cost beyond the check itself, and the Action prints it as a notice.
+  - **Determinism.** D is a key of the Desired state, whose commit the stamp names (`configuration: default branch at
+    <sha12>`), and C is a function of D, that commit and the Judged tree, whose commit the stamp's coordinate names,
+    over git history those commits fix; the Ledgers the stamp names are read alike from C or D. So equal stamps give
+    equal C and equal answers, and moving D, or a new commit on the default branch that moves C, is a new stamp.
+    `--json`'s `configuration` adds `baseline`, `{"declared", "effective", "read_at"}`, `null` with none; the text
+    stamp is unchanged. Every derived-index record attribution or an Entry's chain feeds is keyed by the read
+    point.
+  - **Cost.** Attribution and the chain walk read the commits from the read point to the Judged tree, and, for a
+    line credited to another boundary, its branch's commits since the newest identity baseline below its fork: O(commits
+    since the identity baseline), never O(history). With no identity baseline declared, nothing changes: history is read to the horizon (below), or to its
+    root.
+  - **Ancestry of C is read in one listing per request, never one process per commit.** Whether
+    C is an ancestor of a line's introducing commit was one `git merge-base --is-ancestor` per distinct
+    introducing commit since C. Measured on a throwaway clone of this repository on 2026-11-15 (the declared
+    baseline and C two commits of 2026-11-14), a warm `check --tree default`: 11 such processes of 97; after 300 more first-parent
+    commits each adding a whole-Entry Citation to an Entry, still 11 of 97 (1.5 s); after 100, then 200, more each
+    adding a section Citation, 111 of 197 (2.2 s) and 211 of 297 (4.0 to 6.4 s): one process per commit that
+    introduced a section Citation since C, about 1.7 ms each on Linux, more where a process costs more. The advance
+    across untouched commits does not bound it: in a repository whose commits edit its documents, it stops at the
+    first one, as it did here two commits after the declared baseline. So for a Judged tree whose commit is T, the commits of
+    `C..T` are read once, in the `git rev-list --parents C..T` the read point is found with, and the commits that
+    descend from C, exactly what `git rev-list --ancestry-path C..T` lists, are derived from it: a commit of the range
+    descends from C when one of its parents is C or descends from it, since a parent outside the range is C or one of
+    its ancestors. An introducing commit among them has C as an ancestor; one of `C..T` not among them has not; any
+    other, which the attribution of T's lines never gives, is asked of `git merge-base`, so no answer depends on where
+    the commit came from. Two processes per request and C, that listing and the advance's path-limited one, whatever
+    the commits since C; the walk inside git stays O(commits since C), the cost this section accepts.
+  - **No nudge to move the identity baseline.** Moving D stays a reviewed line (above), named by `check --json`'s
+    `baseline_candidate` and the Action's notice. With ancestry read in one listing, commits since D cost git's own
+    walks, not processes per commit, so a repository that moves D rarely pays no cost a nudge would remove, and a
+    notice printed on every local check would nag where the advance never moves.
+  - **What breaks if this is wrong.** An identity baseline that covered a line C did not hold, the merge case, would resolve
+    a moved section's old Citation at the section that took its Address, the UG-19.2 failure; so coverage is git's own
+    credit to C, never a date or an ancestry test. An identity baseline declared without its verification launders every
+    break before it into a pass. With none, the walk grows with history (the cold first judgement of a
+    5 000-commit corpus cost 6 to 9 minutes on 2026-10-28), and every pre-release bump costs a pass of every
+    Citation written before it. An advance across a judged path's change would read a moved or rewritten section
+    at C as if D had verified it; so the judged paths include every input of a node, `.gitattributes` among them.
+  - **This repository's first identity baseline is vouched for by a ruling** (decided on 2026-11-13). Its history
+    before the first commit of schema 9 (2026-11-07) is read by no build, so no commit of it verifies until its `E-CITE-HISTORY` findings are settled. The
+    six Citations UG-19.2's first restructure left pointing at the section that took their Address no longer do: the
+    UG-19.2 restructure of 2026-11-13 rewrote them. The identity baseline is declared at the default branch's tip the
+    build lands on, in a commit whose configuration also holds `[identity] vouched = "<RUL-n>"`, the
+    ruling that records it. Why the tip, not that first commit: judged with no identity baseline, the tip's 1 658
+    findings are all `E-CITE-HISTORY`; judged from that commit, with a line it holds credited to it (above), the
+    readable stretch to the tip holds 30 `E-CITE-HISTORY`, lines that branches forked before it brought in later and
+    it never held, and one `E-CITE-IDENTITY`, `service.py:1074` citing `UGD-5`, a real change of meaning, which the
+    landing rewrites before the declaration. So the waiver vouches for the history no build reads and for those 30
+    branches' lines, never for a break in the readable stretch. `E-CHECK-BASELINE` waives its lineage test for that one declaration,
+    and only while the Desired state declares no identity baseline and `<RUL-n>` resolves to a ruling; every other
+    condition holds. The next declaration removes `vouched`, and one that keeps it, or a `vouched` beside a Desired
+    state that already declares an identity baseline, is refused `E-CHECK-BASELINE`: the waiver covers one commit.
+    What it accepts: every other line the history before it left wrong, among the 452 that cross the relocations
+    made under schema 6, is read as resolved from then on.
+- **A Registry's sections are judged from its adoption on** (built on 2026-11-17, the horizon on 2026-11-18; RUL-162.2). Tessera promises that a
+  reference cannot rot from the moment it is adopted, not before: a project held to the meaning a section had before
+  anyone adopted Tessera would answer for promises nobody made, as a private repository's 438 `E-CITE-IDENTITY` on 65 sections
+  renamed before adoption showed.
+  - **The adoption commit, derived, never stored.** A_K, for a Registry K, is the first-parent commit of the default
+    branch, as the Desired state names it, whose configuration declares K while its first parent's does not, the
+    newest such commit when K was withdrawn and declared again: the commit that started the unbroken run of
+    declarations of K ending at the Desired state's. It is read by one path-limited `git log --first-parent
+    --format=%H -- .tessera/registries.toml` and one batch read of those commits' configurations, newest first,
+    stopping at the first that does not declare K, and kept in the Derived index by the Desired state's commit and K.
+    No Ledger records it, so two remotes holding one declaration still write byte-identical initial Ledger commits.
+    A_K behind S is S: nothing behind the start is read. A configuration this build cannot read, one that does not
+    parse included, neither starts nor ends the run: the walk passes it, and the stretch it covers is judged by the
+    readable boundary's clause, so `E-CITE-HISTORY` stays where it was. When the walk reaches a shallow boundary, or a
+    graft or a replace, before the run ends, A_K is unknown: the floor holds S and C alone, and a Citation whose
+    judgement needs the history beyond the boundary is `E-RESOLVE-SHALLOW`, exit 2, as before, never judged from a
+    guessed A_K.
+  - **The floor of a Citation.** A Citation of an Entry of K, or of one of its sections, is judged with the floor
+    F = the newest, in the default branch's first-parent order, of the horizon S (below), the identity
+    baseline's effective commit C (above), and A_K; each is a first-parent commit of that branch, or absent. Every
+    line F holds is introduced at F, its meaning the node its Address holds at F, as for an identity baseline, and
+    nothing before F is read for it. So a Citation that resolves at adoption is taken as resolving there, and every
+    rename after adoption is judged as before. A line written before F that F does not hold keeps its own
+    introduction, with F as its boundary as the identity baseline's rule gives.
+  - **How the three compose.** S bounds every read and changes verdicts on purpose; C is declared and verified and
+    preserves verdicts; A_K is set by the adoption, unverified, and covers only citations of K. Taking the newest
+    keeps each one's promise: nothing behind S is read, nothing C verified is read again, and nothing before K's
+    adoption is held against it. A declared identity baseline newer than A_K governs; one older governs only the
+    registries adopted before it.
+  - **In a projection, and on a branch forked before the adoption.** A Judged tree that does not contain A_K, a
+    declaring commit not yet landed or a branch forked before K was declared, stands for A_K itself: every Citation of
+    K is judged at the Judged tree, resolving or `E-CITE-SECTION`, never `E-CITE-IDENTITY`, which is what its merge
+    will give while the default branch has not renamed the section. In a tree that contains A_K, a line git credits to
+    a commit that is neither A_K nor one of its descendants, a line a branch forked before the adoption brought in, is
+    introduced at its entry into the first-parent chain, the commit `git blame --first-parent` credits for it, so
+    nothing written before the adoption is held against it, and every rename after its entry is judged.
+  - **Unreadable history stays unreadable.** The floor never makes readable what this build cannot read: when F is
+    older than a Citation's readable boundary, as when K was declared under a schema this build does not read, the
+    stretch from F to the boundary is judged as the readable boundary's clause says, `E-CITE-HISTORY` included. So
+    `E-CITE-HISTORY` keeps its one meaning, a line written after a Registry's adoption and before the history this
+    build reads.
+  - **What breaks if this is wrong.** Judged from the root, an adopter's first `check` holds every rename its history
+    ever made against citations nobody can now prove, and the only remedies are hundreds of `tessr fix confirm`
+    lines or an identity baseline declared over a tree its verification refuses.
+- **The horizon: a commit behind which no read of Tessera looks** (built on 2026-11-18, but for an Entry's chain of
+  moves, whose walk still starts at the root and gives the same verdict once every Ledger is caught up to S; RUL-158,
+  RUL-159, named by RUL-169.2). History wins by default: a number a deleted file stated stays taken
+  (ADR-5.2). A team that wants its numbers to start again, or its history to begin after a past it does not own,
+  moves the repository's one horizon forward, and it never goes back.
+  - **One rule, one key.** `[horizon] start = "<commit>"` names a first-parent commit S of the default branch. No history
+    read of Tessera looks behind S: identity attribution and lineage walks (a line older than S is introduced at S, its
+    meaning the node its Address holds at S), the readable boundary (no commit behind S is read, so none is history
+    this build cannot read), an Entry's chain of moves (it starts at S), a Temporary registry's removal (a deletion
+    behind S is known only from the Ledger), an Entry shape's rollout baseline (never behind S), the first adoption's
+    removal read (ADR-5.2), and the Reset floors (ADR-13): a floor whose purge read a commit at or behind S is not
+    read. Absent, S is the root, and every read is as before. There is no start per Registry: the registries cite one
+    another, so they share one past (RUL-158.2). The key is new, so it arrives with a schema bump, which lands alone
+    (ADR-1.2).
+  - **Not the identity baseline, and why two keys** (accepted, RUL-158.2). The identity baseline D preserves verdicts:
+    it is verified so that reading from it changes none, and a team moves it often, at each `baseline_candidate`, to
+    bound the cost of `check`. The horizon changes verdicts on purpose: numbers it leaves behind are free again
+    for a Ledger created after it. Made one key, every advance for speed would also forget, and a Registry declared
+    months later would find the deleted documents its history must record already behind the horizon: the private
+    repository's case of ADR-5.2, `E-CHECK-LEDGER` at every Citation of a drained design note, back by a routine move. So D descends
+    from S, and S moves only by a reviewed decision to forget.
+  - **Moved by `tessr setup horizon <commit> [--plan]`** (ADR-26.2.22). It writes `start = "<sha40>"` under `[horizon]`
+    in the working tree's configuration, after the checks below, prints what the move frees, `wrote the working-tree
+    configuration (not committed)`, and the `next:` that commits and lands it; `--plan` prints the same and writes
+    nothing. A working tree whose configuration differs from the default branch's otherwise is refused
+    `E-HORIZON-MIXED`, its `next:` the landing of that change first, since a move lands alone.
+  - **Verified when declared, by the gate.** A tree that moves the start is refused **`E-CHECK-START`** (exit 1, at
+    `.tessera/registries.toml#horizon.start`, before C2) unless: S is a first-parent commit of the default branch; S
+    descends from the current start (below); the identity baseline, when declared, descends from S; `check --tree S`
+    passes the identity baseline's verification at S; and every Ledger is caught up to S, every move, relink and
+    removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`). A move lands
+    alone: anything else in the same commit is refused `E-CHECK-START`, its parts named in ADR-8.2's order, the move
+    last.
+  - **Never back** (RUL-158.3). A move to a commit that does not descend from the current start is refused
+    `E-CHECK-START`, `found` `<new sha12>, which does not descend from the horizon <current sha12>`. On a
+    configuration that declares it, the `next:` is `tessr fix`, which writes the current start back into the working
+    tree's configuration, the one rewrite that is certain. `tessr setup horizon` refuses before it writes, so it
+    leaves nothing to fix: its `next:` lists the commits a move may name, `name a first-parent commit after the
+    horizon: git log --first-parent --format=%H <current start, 40 hex>..<the default branch's ref>`. Removing the key
+    is a move to the root, refused the same way; a commit that removes the whole configuration, as `tessr setup clear`
+    stages it (ADR-13), declares no start and is not judged by Tessera.
+  - **How the gate knows the current start.** It is the newest of three records, which form one chain of
+    descendants:
+    - the Desired state's key, the default branch as last fetched;
+    - the start each Ledger head records. A Ledger commit written while a horizon is in force carries a `start`
+      file, `<sha40>` and a newline, that horizon; one written while none was declared carries none and reads as the
+      root, so a repository that never declares a horizon writes the Ledger commits it wrote before, byte for byte.
+      The convergence that follows a landed move stamps each Ledger with one
+      commit whose op is `start <sha40>`, as it stamps a prefix. The high-water marks keep that record from moving
+      back (ADR-2.2);
+    - the start `refs/tessera/cleared` records, fetched with the Ledgers: the start in force when Tessera was last
+      cleared, recorded only when one was declared (ADR-13). It outlives the Ledgers the clear deletes.
+    - *Amended* (built on 2026-11-24; AC-354, AC-421): while the Desired state holds no configuration, and no
+      Ledger head is in the clone, **the start a reinstall's draft takes** (below): the start of the clone's view
+      of the witness when it holds one, else the newest `[horizon] start` committed on the default branch's
+      first-parent history, by the same one path-limited read. The commit hook, `check --tree staged`, `check --tree
+      worktree` and `check --tree <commit>` judge a tree that installs Tessera again against it, so the clone that
+      ran the clear and a clone that never fetched the witness ask one question and get one answer: a draft passes
+      the hook installed beside it, since it wrote that very start, and a branch merged after the clear with an
+      older start is refused `E-CHECK-START`, `next: tessr fix`, in either clone. A clone learns the witness itself
+      only by a fetch, the one convergence makes or `tessr system fetch`: no command fetches it before the
+      configuration lands, and the clear keeps no copy of it, so its "no `refs/tessera/` ref left" holds. The read
+      runs only while the default branch holds no configuration, once per judgement, and not at all when the clone
+      holds the witness. **What breaks if this is wrong:** with the witness as the only record once the Ledgers are
+      gone, a clone that never fetched it judged such a merge by nothing, and the hook, which the draft now installs
+      before the landing, passed it with the first-configuration notice; with the witness required instead, the
+      clearing clone, whose refs the clear removed, refused its own reinstall at that hook. **Accepted:** a default
+      branch whose history was rewritten below the witness passes the hook in a clone that has not fetched the
+      witness, the history agreeing with the draft; convergence, which fetches, refuses it `E-CONVERGE-START`
+      before any Ledger is written.
+    - *Amended* (built on 2026-11-24; AC-354): **while the Desired state holds no configuration, the gate always
+      walks.** The record above joins the current start whatever else the clone holds: the gate takes the newest of
+      the Ledger heads in the clone, the clone's view of the witness and the newest start the default branch's
+      first-parent history declares, the walk run on every such judgement. Ledger heads fetched before a clear and
+      a view of an earlier clear's witness are records of an older state, so neither may stand in for the walk.
+      The draft keeps its own rule, the witness view when held, and nothing walked: a draft from a stale view is
+      refused at its commit, `E-CHECK-START`, and `tessr fix`, its `next:`, writes the current start. **What
+      breaks if this is wrong:** a teammate's clone that fetched the Ledgers before the clear and pulled the clear
+      with git alone skipped the walk, holding Ledger heads, and its hook passed a branch merged after the clear
+      with an older horizon. **Cost:** one path-limited `git log --first-parent` and one batch read per judgement,
+      only while the default branch holds no configuration.
+
+    A Judged tree whose start equals the one at its merge base with the default branch reads the current start: a
+    branch forked before a move is not refused for the start it inherited. The Desired state's own start is no
+    inheritance: a tree that keeps it while another record holds a newer one, a default branch rewritten to an older
+    start and every tree checked out or forked from it, is a move back, its `next:` `tessr fix`, which writes the
+    current start forward. Read as inherited, the rewritten branch's own working tree would pass, and `tessr fix`,
+    `E-CONVERGE-START`'s `next:`, would write nothing. That holds only while the default branch
+    declares a configuration: a tree that holds one while the Desired state holds none, a branch carrying
+    `.tessera/` merged after a clear among them, installs Tessera again, and its start is judged against the current
+    start, the witness's included. So such a merge is refused `E-CHECK-START`, `next: tessr fix`, from the moment the
+    clear's push lands, before any reinstall converges. A tree that changes the start is judged against the current
+    start. A rewrite of the default branch's configuration to an older start fakes nothing once one
+    convergence has stamped the move: every `check` refuses it `E-CHECK-START` against the Ledgers' record, and
+    convergence refuses to stamp an older start (`E-CONVERGE-START`, `next: tessr fix`). Two records that are not one
+    chain exit 2, `E-CHECK-START`, `next: tessr ledger reset <key> --plan`.
+  - **A reinstall starts from the newest horizon ever declared** (RUL-159.3). A configuration with no `[horizon]` key,
+    the one `tessr init` or a first `tessr setup declare` drafts, takes as its start the newest `[horizon] start` ever
+    committed on the default branch's first-parent history. When the clone's view of the witness records a start
+    (`refs/tessera/fetched-cleared/<remote>`, the clone's own `refs/tessera/cleared` in Local mode), that start is
+    read and nothing is walked; the draft opens no connection to the remote, so a first `init` or `setup declare`
+    drafts offline as before (built on 2026-11-19). Otherwise one path-limited `git log --first-parent --format=%H <B>
+    -- .tessera/registries.toml` runs, newest first, with one batch read of those commits' configuration blobs,
+    stopping at the first that declares a start; the starts only move forward, so the first found is the newest. With
+    none ever declared, the read starts at the root. A reinstall therefore rebuilds the numbers history holds: a clear
+    frees no number (RUL-159.1). The draft writes it, prints `horizon: <sha12>, the newest ever declared on <branch>`,
+    and ends its output with `to move it further: tessr setup horizon <commit>`. Cost: O(first-parent commits) walked
+    by git, O(commits that touched the configuration, newest first, until a start) blobs read, run once, by the draft;
+    afterwards the key holds the value and no read repeats it, so no cache is kept. Only a rewrite of git history
+    takes the start further back, and then the draft's start is no older than the gate allows: the commit that lands
+    it is judged against the current start, the witness's included, as last fetched, and `tessr setup converge`, which
+    fetches, refuses an older one `E-CONVERGE-START`, both with `next: tessr fix`.
+  - **Its output names what it frees** (RUL-158.4). `tessr setup horizon`, and `check` and the commit hook on the tree
+    that moves the start, print one `notice[horizon]` per Registry and per numbered folder no Registry declares whose
+    numbers the move frees, for every prefix, not only the one being restarted:
+    - `notice[horizon]: <key>: the horizon <sha12> frees <PREFIX>-<a> to <PREFIX>-<b> (the floor of <PREFIX> at
+      <b>, and <n> deleted files, lie behind it); an old id outside the repository now points at a different
+      document`, `(<n> deleted files lie behind it)` where no floor does, for a declared Registry whose Ledger is
+      absent; and for a floor behind S whose prefix no Registry declares, under the key of the Registry its newest
+      purge behind S removed, the key its `purged` line names and the purge's `next:` printed;
+    - `notice[horizon]: <key>: the horizon <sha12> frees <PREFIX>-<a> to <PREFIX>-<b>, the numbers at or below the
+      floor of <PREFIX> at <b> that no row holds, which adoption no longer refuses; its rows keep every grant; an old
+      id outside the repository now points at a different document`, for a declared Registry whose Ledger exists
+      and a floor of its prefix behind S. Its counter stays, so no mint grants these numbers again, but an adoption of
+      a file stating one does, and the stated limit holds as for the others (the limit built on 2026-11-19);
+    - `notice[horizon]: <folder>: the horizon <sha12> frees the numbers <n> deleted files stated (<a> to <b>),
+      for a registry declared there from now on`, for a numbered folder (ADR-26.2.21) that no Registry declares.
+
+    Each notice is its own line, in byte order of its label, then of its prefix: a floor whose key a declared
+    Registry of another prefix holds prints its own line under that key, beside the Registry's, never in its place
+    (built on 2026-11-19). A notice dropped is a freed number nobody named.
+
+    A reviewed commit is the confirmation; no number is typed (RUL-158.4).
+  - **Restarting a Registry's numbers from 1.** Withdraw it, its files removed, and converge; `tessr ledger purge
+    <key>` writes the floor, each `purged` line now ending with the default-branch commit P the purge read; move the
+    start to P or after it, `tessr setup horizon <P>`, and land it alone; declare the Registry again. The floor and
+    the deleted files lie behind the start, so the new Ledger starts at `counter_start`. The purge's `next:` names that
+    route: `to number <PREFIX> from 1 again, tessr setup horizon <P>, land it, then mkdir -p <path> && tessr setup
+    declare <path> --key <key> --prefix <PREFIX>; to keep its numbers taken, mkdir -p <path> && tessr setup declare
+    <path> --key <key> --prefix <PREFIX>`. A Registry whose last declaration is no folder, a File registry or the
+    Global registry, is declared by no command, so each declaration of that route reads `restore the table declaring
+    <key> that git show <C>:.tessera/registries.toml prints, and land it`, C in full the last default-branch commit
+    whose configuration declared `<key>`: the `git show` runs as printed, and the table it prints is the one to
+    restore (built on 2026-11-19). A purge that writes no floor frees nothing a move could restart, and prints no
+    `next:`. `--forget-numbers`, `--floor <PREFIX> --forget-numbers`, `--forget` and
+    `E-PURGE-FORGET` left with it (RUL-158.5).
+  - **Determinism.** Every read is a function of S, of B or the Judged tree, of the configuration and of the Ledger and
+    floor heads the Coordinate stamp names.
+  - **A shallow clone is refused only where the start is not reached.** `E-CHECK-SHALLOW` and `E-RESOLVE-SHALLOW` are
+    given only when a commit of `git rev-list <J> ^<S>` is listed in `.git/shallow`, carries a graft or a replace, or
+    S is absent: a clone fetched to the start judges as a full one.
+  - **What breaks if this is wrong.** Without a start, a team restarts its numbers only by a red button that deletes
+    floors outside every review, and every history read walks to the root. With one key for both purposes, each
+    advance for speed forgets. With a start that may move back, or a reinstall that reads from the first commit, a
+    restarted number is read as taken again, or one number names two documents.
+- **A shallow clone never guesses**: a Citation whose introduction lies beyond the boundary cannot
+  be judged (exit 2), unless that boundary lies at or behind the horizon (above).
+- **The minimum git version is 2.34.1** (RUL-36); below it the Citation judge refuses to start,
+  `E-GIT-VERSION`, rather than judge on an unmeasured git.
+- **Accepted limit** (RUL-27): rewriting a citing line re-affirms the Citation, since blame credits
+  the rewriting commit.
+- **The Derived index** caches meanings and lineages, is rebuildable byte for byte from the
+  repository, and never moves a Ledger ref (RUL-66).
+- **An index from elsewhere is a cache miss, never an error** (from a usage audit of UG-11.1). A record that names a commit the repository does not hold, as one restored from another checkout's CI
+  cache does, is ignored and rebuilt, as if absent: no git call is made with a commit the index names before the
+  repository is known to hold it, so a range read never fails `E-GIT` on a missing commit. A restored index then
+  only speeds what it matches. **What breaks if this is wrong:** a CI cache restore, the one way to warm a fresh
+  job's index, fails the job with exit 2 on any pull request whose history differs from the cached one.
+- **A record's key names exactly the bytes its value was computed from** (2026-10-28). A key that
+  holds a git blob id holds a value computed from that blob's bytes; a value computed from any other
+  bytes is keyed by their own SHA-256, never by a blob id. A record written before this rule lies under another
+  build's directory and is never read, since a poisoned record cannot be told from an honest one.
+- **A record belongs to the build that wrote it, and the index holds one build's records** (AC-295).
+  Records live under `$GIT_DIR/tessera/index/<build>/<kind>/`,
+  `<build>` the build digest's 64 hex digits (UG-21.1), the digest of the package's bytes and its stated version.
+  A key names its kind's inputs and no version of any kind: the hand-bumped record versions (`SCAN_VERSION`,
+  `JUDGE_VERSION` and the eleven others), the `engine` field that holds the product version, `INDEX_FORMAT` and the
+  `FORMAT` file leave. The build digest changes whenever any byte of the code that computes a record changes, so a
+  record written by other code is never read; a version number is bumped by hand, and one missed bump serves a
+  record computed by other code as a valid answer, which no test of the build's own answers can see. With the
+  build, AC-194's sentences on the `FORMAT` file are rewritten to the build's directory.
+  - **Pruning.** The engine prunes, holding the clone's engine lock, at its start, before its first request:
+    1. every entry of `index/` other than `<build>` is renamed, at once, to `index/.prune-<random hex>`, and every
+       `.prune-*` entry is then deleted in a background thread;
+    2. at most once in 24 hours, timed by the modification time of `index/<build>/PRUNED`, which the pass writes
+       when it ends, the same thread deletes every record of `<build>` whose modification time is more than 30 days
+       before the pass started and before the engine started.
+
+    `PRUNED` is written under `index/`, made when the pass finds none, and never above the engine's runtime
+    directory (amended on 2026-11-30): a clone moved or deleted while the pass runs (ADR-3.2, its engine then
+    stops) ends the pass with no `PRUNED`, said on the engine's log, so the next start runs it again. Made again at
+    the old path, the directories would plant a `.git` there, in the moved clone's copy or where no clone is, and the
+    rename of a `PRUNED` written before the move fails, a thread's exception, not a pass.
+
+    A record's modification time is the time it was last written or last read from disk: a read that misses the
+    record cache and accepts the record sets it. A view that writes nothing (`persist` false, `ledger reset --plan`)
+    sets none. A record held in the record cache was read or written by this engine, so the second rule never
+    deletes it.
+  - **The bound.** Between two passes the index holds the records of one build: those read or written in the last
+    30 days, those read or written since the engine started, and those written since the last pass, which runs at
+    most 24 hours after the previous one at the next engine start. A former build's records are held only from a new
+    build's engine start until the background deletion ends.
+  - **No answer depends on it.** A key names everything its value depends on, so a deleted record is a miss,
+    recomputed by the request that needs it: a deletion racing a request, or a rename into place racing a deletion,
+    costs that request its latency, never its answer. The wall clock decides what is pruned, never what is
+    answered.
+  - **The cost.** Every change of the package's bytes starts a cold index: an upgrade, and on a clone that runs `tessr`
+    from a source tree, every change of that tree's `src/tessr`. A cold first `check` on this repository took 4.8 s,
+    measured on 2026-11-14. Two builds run in turn on one clone, an installed one and a source tree, each
+    start cold. **What breaks if this is wrong:** keyed by versions bumped by hand, a record computed under an unbumped
+    constant is a wrong answer served from disk, silently, on every clone that wrote it; unpruned, the index grows with
+    every build and every blob a clone ever judged: 31 845 records, 275.7 MiB on disk in one working clone on
+    2026-11-14, of which 28 090 records and 249.6 MiB keyed by a product version or a record version that build no
+    longer reads.
+- **Every judgement reads the bytes git would commit** (2026-10-28). The Citation table, the node
+  facts and the timeline read each file of the Judged tree as its normalised blob (the path's clean
+  filter, `text`, `eol` and `core.autocrlf` applied), never as raw working-tree bytes. A commit and
+  the index already hold those bytes. For the working tree and an editor buffer, git computes them:
+  `hash-object` names the blob, which is the bytes read when that id is theirs (git's conversion left
+  them unchanged), else is read from the repository when it is there, and otherwise
+  from a scratch object directory git writes for that one judgement (the repository's store as its
+  alternate, `core.safecrlf=false` pinned), deleted when the judgement ends. Tessr never writes a
+  working-tree blob into the repository's store and never reimplements git's conversion. A tracked
+  path's kind (regular file or symbolic link) is the index's, not the filesystem's. Locations stay
+  lines and characters, which a line-ending conversion preserves; an in-place rewrite (`fix`,
+  `fix renumber`, `fix name`, the LSP door's rename) refuses a file whose conversion changes more than its
+  line endings, `E-REWRITE-FILTER`, before writing anything. Reads that only show text (`brief`,
+  `resolve`, the LSP door's cards) show the disk's bytes, keyed by their own digest.
+- **A body's identity ignores its line terminators** (2026-10-28): the body hash is the blob id of the
+  body's bytes with every line terminator the markdown reader splits on (CR LF, LF, a bare CR)
+  written as LF; nothing else is normalised. A line-ending flip in the step of a rename or a move
+  leaves the proof exact.
+- **A title's identity ignores its link destinations** (RUL-125). Where the rules compare a
+  node's title with the title it had (exact, edited in place), the destination of every inline link and image
+  written in either title is replaced by one NUL byte first, the masked form an Entry's move is proven under
+  (ADR-5.2); a title with no link compares as written, and bodies compare by their hash as before.
+
+## 3. Why
+
+- Tessera cannot guess node identity, so it needs a rule that is deterministic and provable: the
+  title at introduction is a fact git records, and the four exact proofs mirror the file rule's
+  exact move.
+- Judging only cited nodes keeps Tessera silent for the ordinary edit: a user updating a document
+  nobody refers to is never stopped.
+- A section move is the human's answer to a break, and it is a statement about one change. It is
+  reviewed in that change, reverted with its commit and abandoned with its branch, as Terraform's
+  `moved` blocks and Antora's page aliases are. A branch that cites the old Address meets the step only
+  by merging the change, and the merge brings the line with it, so the human decides once.
+- A move never turns a refusal green on its own: it turns `E-CITE-IDENTITY` into `E-CITE-STALE`,
+  whose rewrite is a diff in the same change, or into `E-CITE-DROPPED`. A false line is therefore seen by
+  whoever reviews the change. A confirmation does turn a refusal green, which is one reason it stays on
+  the Ledger.
+- A confirmation is a human decision about one change, as a section move is, so it travels with that change
+  and its review, as a relink does.
+- Pinning blame's inputs makes verdicts a function of the repository, not of a user's git
+  settings: measured, a configured `diff.algorithm` changes attributions on git 2.53.0 and later
+  unless pinned back to `myers`.
+- Git 2.34.1 is Ubuntu 22.04 LTS's: measured before any version was excluded, its attributions equal
+  2.43.0's on all 4 101 Citation lines of a 10 951-commit repository and on 1 000 constructed
+  histories, and it is not slower.
+- The incremental attribution (blame bounded by the commits since the last check) equals the full
+  build on every measured case; the first design, keyed on changed blobs, gave a wrong attribution
+  on a file edited then reverted inside the range, and was replaced before any code.
+
+- **The bytes git would commit** are what the hook, CI and a reviewer judge, so a verdict that is a
+  function of them is the same in every clone. Raw bytes gave one commit two verdicts: measured on
+  2026-10-28 with CRLF working-tree bytes over LF blobs (the shape of Windows' default
+  `core.autocrlf=true`), a fresh clone judges HEAD `E-CITE-STALE` and a clone that ran `check --tree
+  worktree` first judges the same HEAD `E-CITE-IDENTITY`, because a node-facts record computed from
+  the CRLF bytes was filed under the LF blob's id. Asking git keeps every clean
+  filter and attribute exact; the scratch directory keeps a validator from writing into the
+  repository (measured: no object written) for 13 ms over 10 changed files, on 2026-10-28.
+- **Line terminators are not content**: the reader already splits CR LF, LF and CR alike, so two
+  bodies that differ only there hold the same text for every reader. The proof stays exact over a
+  declared canonical form and follows nothing by similarity. Byte-exactness made a rename
+  unprovable whenever an editor or a contributor without autocrlf flipped a file's line endings in
+  the same commit, an invisible difference (measured on Windows 11, 2026-10-28).
+- **A link destination is where a link points, not what a section is called.** `tessr registry move` rewrites
+  destinations (RUL-125), and a one-line slot whose first line holds a link has an empty body, so neither the
+  edit-in-place rule (title kept) nor the rename rule (non-empty body kept) could follow it across the rewrite:
+  every Citation of it would be refused `E-CITE-IDENTITY` by a change no author made by hand. That holds today for a
+  link in a file that does not move, read in the rules, not measured. Masking only destinations keeps every word
+  of the title compared.
+- **A key that names other bytes than its value's** is the one way a content-keyed record is wrong
+  rather than cold; the invariant is what makes "deleting the index changes no answer" true.
+
+## 4. Consequences
+
+- **The working tree costs one more git read**: the changed files' normalised bytes, 13 ms over 10
+  files measured on 2026-10-28, inside the 2 s edit-time budget, re-measured when built.
+- **A clean filter that changes more than line endings** on a markdown file (`ident`, a custom
+  filter) is judged exactly, but its working-tree locations are those of the bytes git would
+  commit, and an in-place rewrite of it is refused: such a file is edited by hand.
+- **Every new build starts a cold Derived index**: an upgrade's first judgement is cold, and the former build's
+  records are pruned at the engine's start.
+- **An edit that only changes line endings** is no change to any proof; R1's "two exact copies"
+  compares bodies after the terminators are written as LF.
+
+- **A swap that also rewrites** both sections in one step breaks both lineages; each cited one is
+  refused and the human chooses, once: the moves `tessr fix renumber` records answer every branch that merges
+  the change.
+- **Renumbering a cited section is an ordinary edit**: the restructure lands with its `tessr fix renumber`,
+  and the branches that cite the old Address follow it through `tessr sync` once they hold the step.
+- **A move is keyed by the titles of the tree it was recorded from**: a title edited again before the
+  commit lands leaves the line unmatched, and the Citation is refused `E-CITE-IDENTITY` again.
+- **The moves file grows with every recorded move**, and its lines are kept, as Terraform keeps its
+  `moved` blocks. A line may be deleted at any time; the cost is that a branch still citing the old
+  Address meets `E-CITE-IDENTITY` and chooses again.
+- **Two branches that make the same restructure** each record its move, or one merges the other first:
+  a line on one branch covers nothing on the other.
+- **The title is the meaning**: two nodes that held the same title at one Address over time are the
+  same node; a body edit never reds.
+- **A cited one-line item** has an empty body, so a typo fix in it is a break and costs one
+  `fix confirm`.
+- **Blame cost**: the full attribution build cost 10.2 s on 8 workers (69.3 s serially) on a
+  repository of 10 951 first-parent commits and 4 101 Citation lines, paid once per clone; the
+  commit hook's range call 51 to 66 ms. A fresh CI clone pays the full build each run unless it
+  restores the index. Not measured: 100 000-commit repositories, Windows, network filesystems.
+- **CI needs full history** (`fetch-depth: 0`); a shallow repository makes `check` refuse.
+- **Determinism is per git version** for ambiguous lines; two versions disagreeing under the pinned
+  invocation was not observed, not excluded. Versions between the measured ones are admitted by
+  bracketing, inferred.
+- **Tessera writes no commit-graph** (validators never write); the documentation names the git
+  command that makes blame about five times faster.
+
+## 5. Alternatives rejected
+
+- **Confirmations on the Ledger.** Permanent, global, unreviewed and online-only; see section 2.
+- **Compacting section lines once landed.** A branch forked before the move still needs the line when it merges,
+  however late, and nothing tells when the last such branch is gone.
+- **Accept re-pointed labels as a stated property** of the `number` shape, with a later check on
+  identity changes between two commits. A reader would follow a renumbered Address to the wrong
+  section with no signal.
+- **Refuse numbered labels as Citation targets.** Stable, but it defeats letting an author's own
+  numbering resolve.
+- **Judge every node, cited or not.** Every edit to any section would need a decision.
+- **Follow by similarity.** A guess.
+- **Section moves on the Ledger** (the first design of RUL-153). The Ledger is append-only, global and
+  outside review: a mistyped move could not be replaced, a move recorded from an abandoned branch steered
+  a later, unrelated restructure of the same section and blamed its commit, two people's moves of one
+  section were ordered silently, and a document edit needed the network.
+- **A user-run `tessr index --optimize`** writing a commit-graph. The file belongs to git's own maintenance, the
+  verb would only wrap one git command the user can run, `git commit-graph write --reachable --changed-paths`, and
+  its gain falls on the one-time full build (69.3 s to 13.1 s serially, 10.2 s to 2.0 s on 8 workers), not on the
+  commit hook (66 ms to 57 ms at `HEAD~10`); writing it from a validator would break "validators never write"
+  (UG-7.5). The documentation names the command and what it buys.
+- **A minimum git of 2.43.0**, the first version measured. It would have shut out teams on an LTS
+  distribution's git with no measurement saying 2.34.1 differs.
+
+## 6. Acceptance criteria
+
+- AC-31 — Derived index
+- AC-40 — Shallow honesty
+- AC-52 — Only cited nodes are judged
+- AC-53 — Meaning by plain blame
+- AC-53.a — Incremental equals full
+- AC-243 — A tree judged during a merge gets the verdict of the merge commit it becomes
+- AC-54 — Renamed in place, Address kept
+- AC-55 — Followed to a new Address
+- AC-56 — Unprovable change, named choice
+- AC-57 — Confirmations outlive history rewrites
+- AC-58 — Refusals of the new verbs
+- AC-59 — Shallow honesty for citations
+- AC-60 — Messages
+- AC-184 — One commit, one verdict, whatever the clone judged before
+- AC-185 — A line-ending flip keeps a proof exact
+- AC-278 — A section move renumber writes in the tree's moves file is followed in every tree that holds it, and a dropped section is refused
+- AC-295 — The Derived index holds the records of one build, under its build digest, and the engine prunes the rest without changing an answer
+- AC-313 — A full check asks whether the identity baseline is an ancestor in two git processes per request, whatever the commits since it
+- AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it frees
+- AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
+- AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge

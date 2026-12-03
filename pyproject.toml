@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tessr"
+version = "0.1.0.dev0"
+description = "Tessera: a local, deterministic knowledge base for software projects."
+readme = "README.md"
+license = "BUSL-1.1 AND MIT-0 AND Unicode-3.0"
+license-files = ["LICENSE", "LICENSES/MIT-0.txt", "LICENSES/Unicode-3.0.txt"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+tessr = "tessr.doors.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tessr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: criteria whose verdict or figure reads time or the CPUs, so they need the machine to themselves; run serially (tools/suite.py)"]
+
+# The one linter, pinned with its hash in .github/test-requirements.txt and run by the tests and tessera workflows
+# on src/, tests/, tools/ and ci/. Its rules catch defects, not style: every Pyflakes check (F: an unused import or
+# variable, an undefined name, a redefinition, an f-string with no placeholder), Pylint's errors (PLE: among them an
+# invisible or bidirectional character written unescaped in the source), syntax and I/O errors (E9), and a `noqa`
+# that silences nothing (RUF100), so a suppression cannot outlive its finding.
+# `required-version` is the pin's own version, so a ruff of any other version refuses this configuration rather
+# than judging the tree by rules of its own; the two move together.
+[tool.ruff]
+required-version = "==0.17.3"
+
+[tool.ruff.lint]
+select = ["F", "PLE", "E9", "RUF100"]

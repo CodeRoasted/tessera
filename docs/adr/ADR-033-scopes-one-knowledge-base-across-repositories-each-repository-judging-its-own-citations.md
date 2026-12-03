@@ -1,0 +1,455 @@
+# ADR-33 — Scopes: one Knowledge base across repositories, each repository judging its own citations
+
+## 1. Context
+
+RUL-171 rules that a Knowledge base is not bounded by one repository: every Address belongs to a scope, a foreign
+Address `<scope>::<address>` names another repository's Entry, each Ledger allocates only for its own repository,
+and a repository judges its own citations of foreign addresses (verified, refused or unverified) and never the
+foreign repository's documents. A foreign scope is reached through the shared configuration; a local setting, never
+committed, may name a clone already present so that editors and plugins open its files. Its first user is Tessera
+itself: the measurements, audits and baselines leave the public repository, scope `tessera`, for a private one, scope
+`tessera-private`, which cites the public half; the public half declares no scope to cite.
+
+What the engine does today, on 2026-11-18:
+
+- **A Citation** is `(?<![A-Za-z0-9_-]) PREFIX "-" n ( "." segment )*` (UG-8.1). `:` is not in the lookbehind, so
+  `logcraft::ADR-10` is read today as a Citation of this repository's `ADR-10`.
+- **The Ledgers** are fetched from the remote into `refs/tessera/fetched/<remote>/*` by `tessr sync` and `tessr system
+  fetch`, and lazily once by a command-line `check`, `brief` or `resolve` whose first judgement names the refresh
+  (UG-1.2); the commit hook and the doors never fetch.
+- **The clone's shallow file keys the history records.** Every attribution record of the Derived index is keyed by
+  the SHA-256 of `$GIT_DIR/shallow` (`identity.Shallow`, UG-19.2): a depth-limited fetch into the clone's own object
+  store rewrites that file, and every history record is computed again.
+- **Tessera's public files cite the private half 281 times**, 85 distinct addresses of MEAS, AUD and BASE, counted
+  from each Entry's citers on 2026-11-18: 93 in the User guide, 73 in ADRs, 31 in rulings, 14 in tasks, 1 in the
+  Lexicon, 1 in the README, 1 in an editor README, and 67 in code comments (`src/` 17, `tests/` 32, `tools/` 16,
+  `.github/` 2). No criterion cites one. The list, each citation with its treatment, is the working material of the
+  split's slice.
+
+## 2. Decision
+
+Decided (RUL-171): the contract of the scopes build, built on 2026-11-19 and 2026-11-20 but for what this section
+marks decided, not built where it stands: section 2.9's colouring of a foreign Citation by its verdict and its
+`<scope>::` completion in the language server, and section 2.10's conveniences that may follow and its citations of
+the public half once the public repository exists.
+
+### 2.1. A scope, and how it is named
+
+- **Every repository has one scope**, a name of `[a-z0-9]` and inner `-`, 1 to 64 characters. It is
+  `project.scope` in `.tessera/registries.toml`, read from the Desired state as every key is.
+- **`tessr init` writes it**, derived from the remote's URL, never from the folder: the URL's last path segment,
+  `.git` dropped, lowercased, each run of other characters made one `-`, `-` trimmed. A clone of
+  `git@github.com:CodeRoasted/tessr.git` gets `scope = "tessr"`, whatever its folder is called. On a terminal, `init`
+  proposes it as every drafted line (RUL-164); with no remote, it writes none.
+- **A repository with no scope** cites no foreign scope and is cited by none: a foreign token there is refused
+  `E-CITE-SCOPE`, whose `next:` is to declare `project.scope`.
+- **Declared, it never follows a rename**: a repository renamed on its host keeps its scope, so no Address changes.
+
+### 2.2. The grammar: a foreign Address, and no local reading of it
+
+- **A foreign Citation** is a maximal match of
+
+  ```
+  (?<![A-Za-z0-9_-]) SCOPE "::" PREFIX "-" n ( "." segment )*
+  ```
+
+  `SCOPE` the scope grammar of section 2.1, `PREFIX` any `[A-Z][A-Z0-9]{0,7}`, the prefix grammar of the
+  configuration, `n` and `segment` as UG-8.1 and UG-8.2 define them. It is read in the same places as a Citation:
+  outside markdown code, a markdown link's destination included, a non-markdown file read whole.
+- **A local Citation gains one condition**: `(?<!::)`. An id written right after `::` is never this repository's
+  Citation. That is the only change to UG-8.1's grammar, and it is what makes `logcraft::ADR-10` never also a
+  Citation of the local `ADR-10`.
+- **This repository's own scope, written**, is a local Citation: `tessr::ADR-10` in Tessera's repository cites
+  `ADR-10` and is judged as a local Citation, so a text copied between repositories keeps its meaning.
+- **One span.** A foreign token is one unit for every reader of text: the name matcher (ADR-23.2.3) matches no
+  declared name inside it, the scope word included (a scope may be spelled as a declared lowercase name), and no
+  local Citation starts inside it. A foreign scope's declared names are never matched bare (RUL-173.1): a foreign
+  name is cited `<scope>::<name>`, one span too, and its number is refused (section 2.11).
+- **What it does not touch.**
+  - The label grammar (ADR-4.2): a label is of shape `number`, `section` or `code`, none of which holds `:`, so no
+    segment ever holds `::`. A heading label written with a `: ` separator is read in headings, never in a Citation.
+  - Backticks: a foreign token in markdown code cites nothing, as a local one.
+  - A zero-padded or former-prefix lookalike is a local notion; a foreign token is judged against the foreign
+    scope's own configuration (section 2.4).
+- **What breaks if this is wrong.** Without `(?<!::)`, every foreign Citation of `ADR-10` is also a local one: a
+  repository whose own `ADR-10` exists passes a citation its author meant for another repository, and one whose
+  `ADR-10` does not exist is refused for a citation that is right.
+
+### 2.3. Reaching a foreign scope
+
+- **Declared in the configuration**, shared by the team: `[scopes.<scope>] url = "<git URL>"`, one table per
+  scope this repository may cite. A token of a scope no table declares, other than the repository's own, is refused
+  `E-CITE-SCOPE`, `next:` naming the table to add.
+- **A schema of its own.** No schema before it admits `project.scope` or `[scopes]`, so both arrive with the next
+  free schema number when the build that reads them lands, its bump alone (ADR-1.2): 13, after the horizon's 12 and
+  before debt's 14, in the order the builds land. A build that lands before it takes that number, and this one the
+  next.
+- **Fetched into a store of its own**, a bare repository per scope at `$GIT_DIR/tessera/scopes/<scope>.git`, never
+  into the clone's object store:
+  - the foreign default branch's tip, at depth 1, as `refs/tessera/tip`;
+  - the foreign Ledgers whole, as Ledgers are fetched today (`refs/tessera/alloc/*`, the reset and floor refs), since
+    a Ledger is a short chain and its retirements, releases and successors are read from it.
+
+  The store is shallow by itself; the clone's `$GIT_DIR/shallow` never changes, so no history record of the clone is
+  computed again. Deleting the store loses nothing a fetch does not bring back.
+- **When it fetches: when the Ledgers are fetched.** `tessr sync` and `tessr system fetch` fetch every declared
+  scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
+  judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
+  coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook, the doors and
+  `--fetched` never fetch. CI runs `tessr system fetch` first, as it does for the Ledgers.
+- **An access failure is never an error.** A scope that cannot be fetched (no network, no right, a URL gone) leaves
+  its last fetched coordinate in place, or none; its citations are judged against what is there, unverified when
+  nothing is. `check` prints one notice per scope that failed, `notice[scope]: <scope>: <n> citations unverified:
+  fetching failed (<git's first line of error, credentials removed>)`, and its exit is unchanged. When an earlier
+  fetch left a store, its citations are judged there, and the notice says so: `notice[scope]: <scope>: fetching
+  failed (<git's first line of error, credentials removed>); judged at its last fetch, <tip, 12 hex>`.
+- **A foreign configuration this build cannot read is no error either.** A foreign tip whose configuration states a
+  schema this build does not read, which happens whenever two repositories upgrade Tessera at different times, is not
+  judged: a fetch that brings such a tip keeps the store's previous tip, when it was readable, and its citations are
+  judged there, with `notice[scope]: <scope>: its configuration at <tip, 12 hex> is schema <n>, which this build does
+  not read; judged at its last readable fetch, <tip, 12 hex>`; with no readable tip in the store, they are unverified,
+  the notice ending `; <n> citations unverified`. A build reads exactly one schema and keeps no compatibility path
+  before the first release (ADR-1.2), so a citing repository that upgrades first reads no foreign tip until the foreign
+  one upgrades too: a stated limit, which the first release revisits. `tessr system fetch` and `tessr sync` say it too,
+  never `fetched`, for a scope whose new tip they kept out: `scope <scope>: kept at <tip, 12 hex>: its configuration at
+  <new tip, 12 hex> is schema <n>, which this build does not read`.
+- **A failed fetch is not retried at once.** The lazy fetch of a command-line `check`, `brief` or `resolve` skips a
+  scope whose last fetch failed less than ten minutes ago, as recorded beside its store
+  (`$GIT_DIR/tessera/scopes/<scope>.failed`, its time and git's first line), and says so in the notice, `not fetched
+  again until <time>`; `tessr system fetch` and `tessr sync` always try, since a person asked for them. The record is
+  runtime state, never an input of a verdict: the stamp's line for the scope already names the coordinate judged.
+- **What a fetch waits for.** The remote's first answer, the connection and its first byte, is awaited 5 s at most: a
+  remote that does not answer within it fails the attempt. Once bytes flow, the transfer fails only when none arrives
+  for 30 s. A lazy fetch, which a command-line `check`, `brief` or `resolve` makes on its way, also stops after 60 s in
+  all, keeps the store as it was, and says `notice[scope]: <scope>: the fetch takes longer than a check waits: run tessr
+  system fetch`; `tessr system fetch` and `tessr sync` have no total bound, since a person asked for them and a first
+  fetch of a large foreign tip over a slow link must be able to finish. A bound on the whole attempt would leave such a
+  scope unverified for good. A lazy fetch stopped at 60 s is recorded as a failure, so the next command-line read waits
+  the ten minutes above rather than another minute.
+  - **How a client waits for a fetch with no total bound**. A client waits at most the engine's
+    answer bound for each operation of its socket (ADR-3.4), 90 s by default, so a fetch longer than that would end
+    in `E-ENGINE-LOST`. While a request's scope fetch receives bytes, the engine sends the client an interim answer,
+    `102 Processing`, at most every 10 s and only when the fetch received bytes since the last one; each resets the
+    client's wait. An interim answer commits no final status, so ADR-3.4's reason against a heartbeat holds: the
+    status still says, once sent, whether the request was served. It is progress, not liveness: an engine or a
+    remote that hangs sends none, and the bound fires as before. The CLI client honours it on `tessr system fetch`
+    and `tessr sync`; a lazy fetch, bounded at 60 s inside its request, needs none.
+- **A scope's fetch is not a side effect of the serial queue**. It writes its scope's store and
+  nothing else, no Ledger, no tree and no index, so it runs beside the queue, under a lock per scope that lets one
+  fetch of a scope run at a time. A `mint` or a `sync` queued behind a `check` never waits for that check's lazy
+  fetch; a lazy fetch that finds its scope's lock held does not wait: it judges at the store as it stands, and the
+  stamp's line for the scope names that coordinate. The 60 s of a lazy fetch stays: it bounds a `check`, not the
+  queue.
+- **A store holds only what its refs reach.** After a fetch that moved a store's refs, the objects no ref of the store
+  reaches are pruned, `git gc --prune=now` on that store alone, which holds one tree and its Ledgers. Its refs
+  include the previous fetch's: before a fetch moves `refs/tessera/tip` and the foreign Ledger
+  refs, it copies each to `refs/tessera/previous/`, so the pruning keeps exactly the current and the previous tip and
+  Ledger heads, and a read that began before the fetch reads on. A date-based keep was rejected: git dates a dropped
+  object by its pack, two fetches within its window keep a tip it should drop, and it keeps a deleted or force-moved
+  foreign Ledger for as long, where one generation of refs is exact. `tessr system fetch` deletes the store of a
+  scope no table declares any more. Neither changes an answer: deleting a store loses nothing a fetch does not bring
+  back.
+- **Cost.** One depth-1 checkout of the foreign tip's tree, compressed, plus its Ledgers, per scope; nothing of its
+  history. For Tessera's own split, the private repository holds one copy of the public repository's tip. Measured
+  before the slice that builds it is landed: the store's size and the fetch's time for that pair.
+
+### 2.4. The coordinate, and the three verdicts
+
+- **The coordinate is the foreign default branch's tip as last fetched**, never a pinned commit. A judgement is a
+  function of the tree, the Ledger heads, the configuration, the tool's version and, now, each foreign scope's
+  fetched tip and Ledger heads; the stamp names them, one line per scope cited: `scope <scope> at <tip, 12 hex>,
+  ledgers <digest>`, or `scope <scope> not fetched`.
+  - **The trade-off.** A moving coordinate catches a foreign rename at the next fetch, and is the one the Ledgers
+    already follow; a judgement repeated after a fetch may differ, and its stamp says why. A pin repeats exactly, but
+    hides every foreign break until someone moves the pin, a commit per scope per change. Repeatability is already
+    the stamp's job; catching breakage early is not otherwise done.
+  - **Not now: a pin per scope**, for a release branch that must judge as it judged. It is added when a user asks,
+    as `[scopes.<scope>] at = "<commit>"`, with no other change.
+- **The three verdicts** (RUL-171), for each foreign Citation, against the scope's fetched tip with the scope's own
+  configuration at that tip, by the same resolution as a local Address (UG-8.2, UG-1.2):
+  - **verified**: it resolves; the Citation passes, and its coordinate is the stamp's line for that scope;
+  - **refused**: the scope was fetched and the Address does not resolve there, with the local codes and their
+    scope (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`, …), the location `<file>:<line>:<column>` and the
+    Address written `<scope>::<address>`; a finding as any;
+  - **unverified**: the scope was never fetched, or not since its table was added; a notice, never a finding, and
+    `check --json` lists it under `unverified` with its scope.
+- **What is never judged**: the foreign repository's own documents, its own citations, its section identities
+  (ADR-6) and its findings. A foreign section is resolved as it stands at the tip; a move the foreign `.tessera/moves`
+  records is read only to propose a fix (section 2.6). A foreign name is judged by the same three verdicts (section
+  2.11).
+
+### 2.5. The local clone, for navigation
+
+- **A per-clone or per-user git setting**, never committed: `git config tessera.scope.<scope>.clone <path>`, in the
+  clone's `.git/config` or in the user's `~/.gitconfig`, where each member of a team names the clone where it is.
+- **It serves navigation only**: the language server's definition and the Markdown preview's links open the foreign
+  node's file in that clone, the path the fetched tip gives, the line found again in the clone's file by its heading
+  when the two differ; with no setting, a foreign Citation has a hover card and no definition.
+- **It is opened, never judged.** Verdicts, briefs, `resolve` and the MCP door read the fetched store alone, so two
+  members of a team, whatever their clones hold, judge alike. A refusal of an Address that the named clone holds
+  unlanded says so in its `found`: `ADR-12 is in /home/me/logcraft's working tree, not at the fetched tip`, and its
+  `next:` is to land it there and fetch.
+
+### 2.6. A foreign rename or retirement
+
+- **At the next fetch**, a foreign Citation whose Address no longer resolves is refused in the citing repository,
+  in a full `check`, its CI included. Where the foreign Ledger names a successor, or the foreign `.tessera/moves`
+  records the section's new Address, the refusal's `next:` is the rewrite, and `tessr fix` writes it, in the citing
+  repository's own text only.
+- **It never blocks an unrelated commit**: the commit hook judges with `--changed`, and a foreign Citation in a file
+  the commit does not change is not judged there, so the owner's rename reddens the citing repository's CI, never
+  its contributors' commits. A retired foreign Entry is cited as a retired local Entry is.
+- **Not debt by default**: debt is a file the owner declares (RUL-168), and a foreign break is a finding the citing
+  team fixes with one command. A team that cannot fix at once declares the file debt, as for any finding.
+
+### 2.7. A repository cites the scopes it declares
+
+- **A repository cites only the scopes its `[scopes]` tables declare** (RUL-171): a token of any other scope is
+  refused `E-CITE-SCOPE`. The table that makes a scope reachable is the permission to cite it, and no list of
+  allowed scopes is kept apart from it.
+- **The product sets no direction between scopes.** Any repository may declare any other, a public repository a
+  private one included. Which scopes a repository cites is its configuration's choice: public Tessera declares none,
+  so nothing of `tessera-private` can be cited there, and `tessera-private` declares `tessera`.
+- **What breaks if this is wrong.** A list apart from the tables can disagree with them: a scope reachable and not
+  allowed, or allowed and unreachable, has two answers to one question. A direction built into the product would
+  forbid a configuration a team chose on purpose.
+
+### 2.8. Who can read what
+
+- **A Ledger is readable by whoever can read its repository.** A foreign scope's store is fetched with the reader's
+  own git credentials; a reader with no access to the foreign repository has its citations unverified (section
+  2.3), and learns nothing of it.
+- **What a citing repository exposes of a foreign scope is what its own tracked text writes**: the scope's name, the
+  URL its `[scopes]` table holds, and the addresses it cites. Never a title or a document's text: the store lives
+  under `$GIT_DIR/tessera/scopes/`, never committed or pushed, and the stamp names a commit id and a Ledger digest,
+  not a title. A public repository citing a private one shows that the private repository exists, where, and which
+  of its numbers are cited; nothing they hold.
+- **The floor-2 export is where a leak can happen.** An export that holds both scopes (RUL-171, point 7) carries
+  the foreign nodes' text; its view policies (ADR-30.2.4, ADR-30.2.5) govern foreign nodes as they govern local ones,
+  and a view decides which scopes it shows.
+
+### 2.9. Reads of a foreign Address
+
+- `tessr brief`, `tessr resolve`, the MCP door's tools, the Prompt hint's address class (ADR-22.2) and the floor-2 graph
+  answer a foreign Address from the scope's store, stamped with that scope's line; `cites` and `citers` list foreign
+  citations with their scope; citers of a foreign Address are this repository's citations of it, never the foreign
+  repository's. A foreign node's neighbours are those its own graph gives it, what it cites, and this repository's
+  citers of it, never the foreign repository's own citers: what a citing repository answers is its relation to the
+  foreign node, and the foreign repository briefs its own.
+- **A foreign brief's coverage follows the same line.** Its counts of what the neighbours cite, of equal titles and of
+  files outside the Citation scope are read from the foreign graph at the fetched tip; its count of the neighbours'
+  citers, `coverage.beyond.citers`, counts this repository's citations of those neighbours, as its citers are, never the
+  foreign repository's, so it is no zero standing for "not counted" and gives no count of another repository's own
+  citations.
+- The language server colours a foreign Citation as it colours a local one, by its verdict, completes `<scope>::`
+  with the scope's prefixes and numbers from its store (the colouring and the completion decided, not built), and
+  renames no foreign token.
+
+### 2.10. Tessera's own split
+
+- **This repository is the private half** (RUL-177, RUL-190): it keeps the Measurements, Audits, Baselines and Tasks
+  registries, the registry of design notes, the comparisons (the benchmark decision record, its baseline criteria and
+  the rulings on the benchmark and on other tools), the Lexicon's rows of other tools, the passages the public
+  decision records left (`private/docs/comparisons.md`), and the Founder's own words, the field of each ruling that
+  quotes him, each declared and bound here under its number. No Ledger act serves the split. The registry of design notes has no declared name: "Design notes" is the title the shipped presets give
+  their own registry of design notes, public pages show that title, and a name bound here would make those pages
+  cite a private Registry.
+- **The public half**, scope `tessera`, is a fresh repository whose first commit is the cut of a commit of this one
+  (below), its Ledgers started fresh with the numbers its files state (RUL-170). It carries none of this repository's
+  history, so no record of the private half reaches it through git. It declares no Measurements, Audits, Baselines
+  or Tasks registry, no registry of design notes and no `[scopes]` table, no file of it cites the private half, and
+  none carries the Founder's own words (RUL-190): a public ruling holds its date, its decision and what it informs.
+  The number of a ruling the cut leaves out stays a gap. The citations that rule meets in the shared files are
+  treated in place, before the cut:
+
+  | Where | Citations | Treatment |
+  |---|---|---|
+  | User guide, the closing table of each chapter | 93 | the measurements column leaves; the section is "Decisions" (ADR-24.2.2) |
+  | ADRs, a number or finding a decision rests on | 62 | the number stays with its coordinate (machine, date), as ADR-24.2.3 allows; the id goes |
+  | ADRs, a comparison, a benchmark arm or a figure measured on the private corpus | 11 | the passage goes to `private/docs/comparisons.md`; the section keeps its decision |
+  | Rulings | 31 | history: the record is named in words ("the usage-fatigue audit's recommendation 1"), its id goes |
+  | A task's id in an example, code spans included | 85 | the example names a row of its own fixture, never a task of this repository |
+  | A quotation or a retelling of the Founder, or a decision attributed to him, outside a ruling's field | 71 | the rule stays, as the project's or cited from its ruling; his words stay in their ruling's field |
+  | README and the VS Code extension's README | 2 | the claim stays, the id goes |
+  | Code comments (`src/`, `tests/`, `tools/`, `.github/`) | 67 | the measured fact stays with its coordinate where it justifies a constant; the id goes |
+  | A citation of an entry the cut leaves out, in a public file | 34 | the same treatments, by the file's registry |
+  | A citation of a ruling the cut leaves out, in a public file | 83 | the decision stays, as the project's; the id goes |
+
+  `tools/measure/` and `tests/measure/` stay public: they are instruments, not records, and some are criteria's
+  tests.
+- **The cut** is made by a tool, `tools/cut.py <commit> <out>`, from the cut declaration `private/cut.toml` at that
+  commit, which the cut itself leaves out:
+  - **its tree** is the commit's tree less the declared paths, the five registries' storage, `private/` and
+    `.tessera/moves`, whose lines record acts and earlier texts of this repository's history; less each declared
+    entry, resolved at the commit by `tessr resolve`, a whole entry file with its file and a row with its bytes and
+    the blank line after it; less each declared name's row, found by `tessr brief`; and less each declared field of
+    a File registry's rows, in every row the cut keeps: the field's line and its value, as the shape's own reader
+    finds them, with the blank line after;
+  - **its configuration** is the commit's `.tessera/registries.toml` less the five registries' tables, less each
+    `citations.exclude` pattern and `[global] files` entry under a declared path, less the table of each declared
+    field in its Registry's shape, less `[identity]`, which names a commit of a history the public repository does
+    not have, and less `[scopes]`, with `project.scope = "tessera"`;
+  - **it refuses** a cut in which a file holds a token of a dropped registry's prefix, with or without a scope, code
+    spans included; a cut in which a file cites an entry it left out; a cut in which a line of a file opens with the
+    label of a field it left out; and a configuration that does not read as the original less what it drops. The rule "the public half cites nothing private" is thus judged by the tool that
+    makes the public half, at the commit it makes it from, and AC-422's test runs it on the commit under test.
+
+  The declaration lives in the private half because what is private is the private half's to say; with no
+  declaration at a commit, the cut is that commit's tree, its configuration unchanged. A row is cut by its resolved
+  bytes rather than by a pattern of its own, and a field by the shape's reader, so the cut and every other reader of
+  the tree agree on where an entry and a field end. The refusal on a field's label judges the field alone: a
+  quotation or a retelling of the Founder in running prose is no form a tool can tell from other prose, so it is
+  treated in place before the cut (the table above). **What breaks if this is wrong**: a cut made by hand would publish whatever its maker missed, and a private
+  entry cited from a public file would be refused `E-CITE-UNKNOWN` in the public repository's first check.
+- **What the split needs built, and what may follow** (the requirement built; what may follow decided, not built).
+  Before the public half goes public, no answer may present a foreign Citation as a local one: `brief`'s and the MCP
+  door's `cites` and `citers`, and the floor-2 graph of the private half, carry each foreign Citation's scope, or leave
+  it out; that is required, since a listing that drops the scope is a wrong answer, not a missing one. Leaving it out is
+  the floor, not the contract: section 2.9's listing with the scope is what the build owes, and a node's `cites` that
+  leaves foreign Citations out is complete only once it lists them. What may follow, each a convenience whose absence
+  leaves an answer true: foreign former-prefix citations (refused as unknown meanwhile, the citing text rewritten at the
+  split); the language server's `<scope>::` completion and colouring by verdict (the token stays one unmarked span);
+  and ignore entries and ranges for foreign findings (`citations.debt` holds such a file meanwhile).
+- **Once the public repository exists** (decided, not built), this repository is the private half alone, and cites
+  the public half through its scope (RUL-177.3):
+  - **its configuration** declares `project.scope = "tessera-private"` and a `[scopes.tessera]` table naming the
+    public repository's URL;
+  - **its records cite the public half as `tessera::<address>`**: every local Citation, in a file the cut left out, of
+    an Address the cut published is rewritten with the scope, by a rewrite read off `check --json`'s Citations, in
+    the same commit as the next bullet;
+  - **the public half's files leave this repository** (recommended): every path the cut published is removed, so each
+    document has one home and no copy here drifts from the public one; the registries that then hold only private
+    entries keep their Ledgers, each reset (`tessr ledger reset`, its plan shown to the Founder) so that every number
+    whose document left is released and every private Entry kept; the registries that hold no private entry,
+    the User guide and the Command examples, are no longer declared here. The Rulings registry keeps the rulings the
+    cut left out; the Founder's own words on a published ruling are kept nowhere but this repository's history
+    (RUL-191). Keeping the public files here, marked
+    as copies, is rejected: two homes for one document drift, and a private record citing the local copy would be
+    judged against text the public repository has since changed.
+
+### 2.11. A foreign name: `<scope>::<name>`
+
+Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
+
+- **A declared name belongs to its scope** (RUL-173.1). Declaring a foreign scope imports none of its names: in a
+  citing repository, a name another repository declares is cited `<scope>::<name>`, and bare it is plain words. A
+  team that wants the bare word declares it in its own Global registry, an ordinary row whose meaning may write the
+  foreign name (`Ledger`, meaning `See tessera::Ledger.`); nothing treats that row apart (RUL-173.2), and inside its
+  meaning the foreign token is one span, so the row's own name does not match there.
+- **Where it is read.** In markdown prose of the name scope, the places a local name is read (ADR-23.2.1), never in a
+  file read whole: there `<word>::<Word>` is code (`serde::Deserialize`, a Rust or C++ path), and the foreign Address
+  stays the one foreign token of such a file. A token starts only at a declared foreign scope or the repository's own
+  scope, whole word before it (N2), then `::`; `std::fmt` in prose is no token, and the scan costs nothing where no
+  declared scope precedes `::`. At `<scope>::`, the foreign Address grammar of section 2.2 is tried first, as N1 puts
+  an Address before a name; a name is tried only where no Address starts.
+- **Where it ends, the scope fetched.** The candidates are the names and aliases the scope's declaring files declare at
+  its fetched tip, and the retired and released names its Global registry's Ledger records. At the code point after
+  `::`, the token is the longest candidate that matches there, under the name matcher's rules N2, N3, N4, N6, N7 and N8
+  (ADR-23.2.3), with one change to N5: code points are compared after `foundation`'s case folding, the one slugs use, so
+  `tessera::Desired State` and `tessera::desired   state` both match `Desired state` (RUL-173.3). That folding is
+  Unicode's full case folding, one-to-many mappings included, so `tessera::Strasse` and `tessera::STRASSE` match a name
+  `Straße`: the text and the candidates are compared folded, and the token is the span of the text whose folded form
+  matched, so `tessr brief tessera::Strasse`, which folds by slug, and the Citation never disagree. An exact-case match
+  wins over a folded one. In bare prose case is what tells a term from the common word (ADR-23.3); after `<scope>::` the
+  writer has already said the word is a term, so case carries nothing more.
+- **Where it ends, the scope not fetched, or nothing matching.** The token is its head: `<scope>::` and the maximal
+  run of word characters after it, a single `-` or `.` between two word characters continuing it (`tessera::Ledger`,
+  `tessera::Node.js`, and `tessera::Desired` of `tessera::Desired State`). Without the scope's names, no rule can
+  tell `tessera::Desired State` from `tessera::Desired` followed by the word "State", so nothing past the head is
+  claimed: the head is located, counted and listed, and a local name in the rest (`State`, were it declared here)
+  cites locally until the scope is fetched. The fetch then claims the whole name, and the stamp's line for the scope
+  says why the two judgements differ (section 2.4).
+- **How it is judged** (RUL-171.4), against the scope's fetched tip and Ledger:
+  - **verified**: a name or alias declared at the tip, whose Entry the foreign Ledger holds active; the Citation
+    passes, its coordinate the stamp's line for that scope;
+  - **refused `E-CITE-NAME-RETIRED`**, with its scope: a retired name. Where the foreign Ledger names a successor,
+    its `next:` is the rewrite to `<scope>::<successor's primary name>`, which `tessr fix` writes in the citing text
+    only (section 2.6); a foreign rename is this case, since a rename retires the old name with the new one as its
+    successor (ADR-23.2.4). A retired name with no successor, and a released name, have `write the words you mean:
+    <scope>::<name> is no longer a name of <scope>`;
+  - **refused `E-CITE-UNKNOWN`**, with its scope: the scope fetched and no candidate matching, or two candidates
+    matching only after folding (`Ledger` and `ledger` both declared, `LEDGER` written); located at the head, `found`
+    the head, its `did you mean:` the candidates within an edit distance of 2 of the head after folding, or the two
+    that tie;
+  - **refused `E-CITE-PENDING`**, with its scope: a name declared at the tip that the foreign Ledger binds to no
+    Entry yet, as a foreign Address its Ledger has not granted;
+  - **unverified**: the scope never fetched, as for a foreign Address; the head is listed.
+- **A name's number, written with its scope, is refused as a local one is** (RUL-172). `<scope>::<P>-<n>`, P the
+  prefix, or a former prefix, of the scope's Global registry at its fetched tip, is refused `E-CITE-NAME-NUMBER` in
+  the citing repository, in place of every other verdict, located at the whole token; its `next:` names the name
+  with its scope, by ADR-23.2.10's three cases: `write the name <scope>::<primary name> in its place`, the
+  successor's for a retired Entry that has one, else `write the words you mean: a name is never cited by a number`.
+  Not fetched, the token is an unverified foreign Address, since the foreign prefix is not known until then.
+- **Reads.** `tessr brief <scope>::<name>`, `tessr resolve` and the MCP door's tools take a foreign name, its whole
+  argument read as the token and matched as above; `cites` lists a foreign name Citation as `<scope>::<primary
+  name>`; the language server colours it by its verdict, as a foreign Address. A bare argument of `brief` that no
+  local name holds and a fetched scope declares is refused `E-BRIEF-TERM` as before, its `did you mean:` naming
+  `tessr brief <scope>::<name>` for each such scope, so the friction of the scope is met once, at the refusal.
+- **Cost.** One table of names per fetched scope, read from its store when the scope's tip or its Global registry's
+  Ledger head moves, kept in the Derived index under those two: the scope's declaring files at the tip and one Ledger
+  walk. The scan runs only at a declared scope's `::` in prose.
+- **Stated limits.** A misspelled scope (`tesera::Ledger`) starts no token: what follows its `::` is bare prose, a
+  local name there cited as anywhere, and no finding names the typo; a foreign name in a file read whole cites
+  nothing; a name followed by `-` and a digit is read as an Address (N3); and before a fetch, the head alone is
+  claimed.
+- **What breaks if this is wrong.** Case compared exactly would refuse `tessera::Desired State`, which RUL-173.3 says
+  resolves. A span guessed past the head without the names would claim or leave local words by chance. Imported bare
+  names would make two Lexicons fight over every word: one team's acronym is another's other meaning (RUL-173).
+
+## 3. Why
+
+- **A store of its own, not refs in the clone.** The clone's shallow file keys every history record (section 1); a
+  depth-1 fetch into the clone's store rewrites it at each fetch that moves a foreign tip, and every attribution is
+  computed again, minutes on a large repository. A full fetch into the clone's store avoids that and brings the
+  foreign repository's whole history, which nothing here reads. A separate store costs one more object reader per
+  scope (ADR-29.2.1, one per view already).
+- **The Ledgers' timing.** One rule for every remote fact a judgement reads: the user learns one model, and CI one
+  step.
+- **The grammar change is one lookbehind.** Every existing Citation keeps its reading except an id written after
+  `::`, which no repository writes as a local Citation today except by accident.
+- **Navigation from the clone, judgement from the store.** A judgement that read a member's clone would differ from
+  a teammate's, and from CI's, on the same commit.
+
+## 4. Consequences
+
+- **The stamp grows one line per foreign scope cited**, and `check --json` a `scopes` object and an `unverified`
+  list.
+- **An id after `::` stops being a local Citation**, in every file the scope reads, a GitHub workflow command such
+  as `::error ...::ADR-9` in a non-markdown file included: its `ADR-9` cites nothing.
+- **A foreign fetch needs the user's access to the foreign remote**, through git's own credentials; Tessera stores
+  none.
+- **Going public waits on the split** (section 2.10).
+
+## 5. Alternatives rejected
+
+- **Refs in the clone's own store** (`refs/tessera/foreign/<scope>/…`): the shallow file (section 3).
+- **A submodule or a required clone path**: intrusive, and a team's members disagree on where a clone is (RUL-171).
+- **Judging against the local clone when one is named**: two members judge one commit differently.
+- **A pinned coordinate by default**: hides breakage until a pin moves (section 2.4).
+- **An allow-list of citable scopes apart from `[scopes]`**: two answers to one question (section 2.7).
+- **A rule in the product that a public repository never cites a private one**: a team's configuration decides
+  which scopes it cites (section 2.7, RUL-171).
+- **Matching a foreign scope's declared names bare, in prose**: two repositories' Lexicons would fight over every
+  word (RUL-173.1).
+- **Quotes or another delimiter required around a multi-word foreign name**: RUL-173.3 says
+  `tessera::Desired State` resolves as written, and the scope's names, once fetched, delimit it.
+- **A span past the head before the fetch, to the end of the line or the sentence**: it would claim local words
+  that are no part of any foreign name, and hide their own citations.
+- **Debt by default for a foreign break**: debt is the owner's declaration, never inferred (RUL-168).
+
+## 6. Acceptance criteria
+
+- AC-422 — Public Tessera declares no Measurements, Audits, Baselines or design notes registry and no file of it cites one
+- AC-423 — A scope is declared, and init derives it from the remote's URL, never from the folder
+- AC-424 — A foreign Citation is one token, and an id written after :: is never a local Citation
+- AC-425 — A foreign scope the configuration does not declare is refused, so a repository cites only the scopes it declares
+- AC-426 — A foreign scope is fetched into a store of its own when the Ledgers are, and the clone's shallow file never changes
+- AC-427 — Each foreign Citation is verified, refused or unverified at its scope's fetched coordinate, which the stamp names
+- AC-428 — A foreign scope that cannot be fetched leaves its citations unverified, with one notice, and never an error
+- AC-429 — brief, resolve and the MCP door answer a foreign Address from its scope's store
+- AC-430 — A local clone setting opens a foreign node's file, and judges nothing
+- AC-431 — A foreign rename is refused at the next fetch with its rewrite, in a full check and never in the hook for an unchanged file
+- AC-434 — A foreign name is read after a declared scope in markdown prose, and ends at the longest name of that scope, case folded, or at its head before a fetch
+- AC-435 — A foreign name Citation is verified, refused or unverified at its scope's fetched coordinate, and a renamed name's citation is rewritten by fix
+- AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope
+- AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row

@@ -1,0 +1,292 @@
+"""The slug of a text (UG-8.2, steps 2-4), computed over the Unicode 15.0.0 tables this
+package carries (`unicode15`), never over the running Python's `unicodedata`.
+
+Two policies, chosen once per project by `project.slugs`:
+- `ascii`: NFKD, drop every combining mark (Mn), full case folding, keep `[a-z0-9]`.
+- `unicode`: NFKD, drop a combining mark (Mn) only when its base is an ASCII letter, full case folding,
+  drop such marks again (folding can put one on an ASCII letter), NFC, keep the characters of
+  categories L, M and N.
+Then each maximal run of other characters becomes one `-`, `-` is trimmed at both ends, an empty slug
+becomes `section`, and an all-digit slug (`[0-9]` for ascii, category Nd for unicode) is prefixed `h`.
+"""
+
+from __future__ import annotations
+
+import re
+from bisect import bisect_right
+from functools import cache, lru_cache
+
+from . import unicode15
+
+POLICIES = ("ascii", "unicode")
+DEFAULT_POLICY = "ascii"
+EMPTY_SLUG = "section"
+DIGIT_PREFIX = "h"
+
+_HANGUL_S_BASE = 0xAC00
+_HANGUL_L_BASE = 0x1100
+_HANGUL_V_BASE = 0x1161
+_HANGUL_T_BASE = 0x11A7
+_HANGUL_L_COUNT = 19
+_HANGUL_V_COUNT = 21
+_HANGUL_T_COUNT = 28
+_HANGUL_N_COUNT = _HANGUL_V_COUNT * _HANGUL_T_COUNT
+_HANGUL_S_COUNT = _HANGUL_L_COUNT * _HANGUL_N_COUNT
+_ASCII_LETTERS = frozenset(range(ord("A"), ord("Z") + 1)) | frozenset(range(ord("a"), ord("z") + 1))
+_ASCII_KEPT = frozenset("abcdefghijklmnopqrstuvwxyz0123456789")
+_MARK_CLASSES = frozenset("nce")
+_KEPT_CLASSES = frozenset("ncedNL")
+_ASCII_SPACE = re.compile("[\t\n\x0b\x0c\r ]+")
+_ASCII_TOKEN = re.compile("[a-z0-9]+")
+
+
+def category_class(code: int) -> str:
+    """The class letter of `unicode15.CATEGORY_CODES` for one code point."""
+    return unicode15.CATEGORY_CODES[bisect_right(unicode15.CATEGORY_STARTS, code) - 1]
+
+
+def word_character(char: str) -> bool:
+    """A word character by the pinned Unicode 15.0 table: `_`, or a letter (L*), a mark (M*) or a number (N*);
+    never the interpreter's `\\w`, whose Unicode version follows the Python release (UG-4)."""
+    return char == "_" or category_class(ord(char)) in _KEPT_CLASSES
+
+
+def _decompose(code: int, compatibility: bool, out: list[int]) -> None:
+    index = code - _HANGUL_S_BASE
+    if 0 <= index < _HANGUL_S_COUNT:
+        out.append(_HANGUL_L_BASE + index // _HANGUL_N_COUNT)
+        out.append(_HANGUL_V_BASE + (index % _HANGUL_N_COUNT) // _HANGUL_T_COUNT)
+        if index % _HANGUL_T_COUNT:
+            out.append(_HANGUL_T_BASE + index % _HANGUL_T_COUNT)
+        return
+    mapping = unicode15.DECOMPOSITION.get(code)
+    if mapping is None or (mapping[0] and not compatibility):
+        out.append(code)
+        return
+    for part in mapping[1]:
+        _decompose(part, compatibility, out)
+
+
+def _canonical_order(codes: list[int]) -> list[int]:
+    """Stable-sort every run of non-starters by canonical combining class."""
+    out: list[int] = []
+    run: list[int] = []
+    for code in codes:
+        if unicode15.COMBINING.get(code, 0):
+            run.append(code)
+            continue
+        out.extend(sorted(run, key=lambda point: unicode15.COMBINING[point]))
+        run = []
+        out.append(code)
+    out.extend(sorted(run, key=lambda point: unicode15.COMBINING[point]))
+    return out
+
+
+def _decomposed(text: str, compatibility: bool) -> list[int]:
+    codes: list[int] = []
+    for char in text:
+        _decompose(ord(char), compatibility, codes)
+    return _canonical_order(codes)
+
+
+def nfkd(text: str) -> str:
+    return "".join(map(chr, _decomposed(text, compatibility=True)))
+
+
+def _compose_pair(first: int, second: int) -> int | None:
+    l_index = first - _HANGUL_L_BASE
+    v_index = second - _HANGUL_V_BASE
+    if 0 <= l_index < _HANGUL_L_COUNT and 0 <= v_index < _HANGUL_V_COUNT:
+        return _HANGUL_S_BASE + (l_index * _HANGUL_V_COUNT + v_index) * _HANGUL_T_COUNT
+    s_index = first - _HANGUL_S_BASE
+    t_index = second - _HANGUL_T_BASE
+    if 0 <= s_index < _HANGUL_S_COUNT and s_index % _HANGUL_T_COUNT == 0 and 0 < t_index < _HANGUL_T_COUNT:
+        return first + t_index
+    return unicode15.COMPOSITION.get((first, second))
+
+
+def nfc(text: str) -> str:
+    """Canonical decomposition, canonical ordering, then the canonical composition algorithm (UAX #15)."""
+    codes = _decomposed(text, compatibility=False)
+    out: list[int] = []
+    starter: int | None = None
+    last_class = 0
+    for code in codes:
+        ccc = unicode15.COMBINING.get(code, 0)
+        if starter is not None and (last_class < ccc or last_class == 0):
+            composite = _compose_pair(out[starter], code)
+            if composite is not None:
+                out[starter] = composite
+                continue
+        if ccc == 0:
+            starter = len(out)
+        last_class = ccc
+        out.append(code)
+    return "".join(map(chr, out))
+
+
+def casefold(text: str) -> str:
+    """Full case folding (CaseFolding.txt statuses C and F), code point by code point."""
+    folded: list[str] = []
+    for char in text:
+        mapping = unicode15.CASE_FOLDING.get(ord(char))
+        folded.append(char if mapping is None else "".join(map(chr, mapping)))
+    return "".join(folded)
+
+
+def lowercase(text: str) -> str:
+    """The full lower-case mapping of Unicode 15.0.0, code point by code point."""
+    lowered: list[str] = []
+    for char in text:
+        mapping = unicode15.LOWERCASE.get(ord(char))
+        lowered.append(char if mapping is None else "".join(map(chr, mapping)))
+    return "".join(lowered)
+
+
+def _drop_marks(text: str, policy: str) -> str:
+    kept: list[str] = []
+    base: int | None = None
+    for char in text:
+        code = ord(char)
+        cls = category_class(code)
+        if cls == "n" and (policy == "ascii" or base in _ASCII_LETTERS):
+            continue
+        if cls not in _MARK_CLASSES:
+            base = code
+        kept.append(char)
+    return "".join(kept)
+
+
+def slug_character(char: str, policy: str) -> bool:
+    """Whether a slug under `policy` can hold `char` as written: a kept character case folding leaves alone."""
+    if policy == "ascii":
+        return char in _ASCII_KEPT
+    return category_class(ord(char)) in _KEPT_CLASSES and casefold(char) == char
+
+
+def _runs(text: str, policy: str) -> list[str]:
+    """The maximal runs of the characters a slug under `policy` keeps, after its normalisation and case folding."""
+    if policy == "ascii":
+        folded = casefold(_drop_marks(nfkd(text), policy))
+    else:
+        folded = nfc(_drop_marks(casefold(_drop_marks(nfkd(text), policy)), policy))
+    if policy == "ascii":
+        keep = [char in _ASCII_KEPT for char in folded]
+    else:
+        keep = [category_class(ord(char)) in _KEPT_CLASSES for char in folded]
+    runs: list[str] = []
+    pieces: list[str] = []
+    for char, kept in zip(folded, keep):
+        if kept:
+            pieces.append(char)
+        elif pieces:
+            runs.append("".join(pieces))
+            pieces = []
+    if pieces:
+        runs.append("".join(pieces))
+    return runs
+
+
+def slug(text: str, policy: str = DEFAULT_POLICY) -> str:
+    if policy not in POLICIES:
+        raise ValueError(f"unknown slug policy {policy!r}")
+    result = "-".join(_runs(text, policy))
+    if result == "":
+        return EMPTY_SLUG
+    all_digits = (all(char in "0123456789" for char in result) if policy == "ascii"
+                  else all(category_class(ord(char)) == "d" for char in result))
+    return DIGIT_PREFIX + result if all_digits else result
+
+
+def token_set(text: str, policy: str = DEFAULT_POLICY) -> frozenset[str]:
+    """The set of the slug's tokens of `text` (ADR-22.2.1): the kept runs of `_runs(text, policy)`, computed by an
+    ASCII fast path. No step of the slug joins two characters across ASCII whitespace (it decomposes, folds, drops
+    and composes characters in place, and whitespace is kept by neither policy and is a starter), so the text's runs
+    are the union of its ASCII-whitespace-separated words' runs; a word made only of ASCII characters is its own
+    NFKD and its case folding is its lower-casing, so its runs are its `[a-z0-9]` runs after lower-casing under
+    either policy. Every other word goes through `_runs`."""
+    if policy not in POLICIES:
+        raise ValueError(f"unknown slug policy {policy!r}")
+    found: set[str] = set()
+    plain: list[str] = []
+    for line in text.split("\n"):
+        if line.isascii():
+            plain.append(line)
+            continue
+        for word in _ASCII_SPACE.split(line):
+            if word.isascii():
+                plain.append(word)
+            else:
+                found.update(_runs(word, policy))
+    found.update(_ASCII_TOKEN.findall("\n".join(plain).lower()))
+    return frozenset(found)
+
+
+@lru_cache(maxsize=4096)
+def _separates(char: str, policy: str) -> bool:
+    """A character that ends a word: not a mark, and no character a slug keeps comes of it."""
+    return category_class(ord(char)) not in _MARK_CLASSES and not _runs(char, policy)
+
+
+def words(text: str, policy: str = DEFAULT_POLICY) -> list[tuple[str, int, int]]:
+    """The slug's tokens of `text`, each with the code-point range of the word it comes from: a word is a maximal run
+    of characters none of which `_separates`, and its tokens are its own kept runs, so the tokens of a text are its
+    slug's hyphen-separated parts, less the empty and all-digit rules, which apply to a whole slug only."""
+    if policy not in POLICIES:
+        raise ValueError(f"unknown slug policy {policy!r}")
+    out: list[tuple[str, int, int]] = []
+    start: int | None = None
+    for position, char in enumerate(text + " "):
+        if position < len(text) and not _separates(char, policy):
+            if start is None:
+                start = position
+            continue
+        if start is not None:
+            out.extend((token, start, position) for token in _runs(text[start:position], policy))
+            start = None
+    return out
+
+
+@cache
+def word_class() -> str:
+    """A regular-expression class of the word characters of the pinned Unicode 15.0 table (`word_character`):
+    `_`, and every letter, mark and number."""
+    ranges: list[list[int]] = []
+    starts, codes = unicode15.CATEGORY_STARTS, unicode15.CATEGORY_CODES
+    for index, start in enumerate(starts):
+        if codes[index] in _KEPT_CLASSES:
+            end = (starts[index + 1] if index + 1 < len(starts) else 0x110000) - 1
+            if ranges and ranges[-1][1] + 1 == start:
+                ranges[-1][1] = end
+            else:
+                ranges.append([start, end])
+    parts = ["_"]
+    for low, high in ranges:
+        parts.append(re.escape(chr(low)) if low == high else f"{re.escape(chr(low))}-{re.escape(chr(high))}")
+    return "".join(parts)
+
+
+@cache
+def _code_points() -> str:
+    """Every Unicode scalar value, in order: the text a character's case class is read in (`ignorecase_class`)."""
+    return "".join(map(chr, (*range(0xD800), *range(0xE000, 0x110000))))
+
+
+@cache
+def ignorecase_class(char: str) -> str:
+    """The characters Python's regular expressions match `char` with under `re.IGNORECASE`, read from the engine
+    itself, so the class is exactly the one a pattern compiled with `re.IGNORECASE` matches with (the brief's case
+    variants): equal for every member."""
+    return "".join(re.findall(re.escape(char), _code_points(), re.IGNORECASE))
+
+
+def ignorecase_fold(chars: str) -> dict[int, str]:
+    """A translation that writes every member of each case class of `chars` (`ignorecase_class`) as its least member,
+    and leaves every other character as it is: a folded word occurs in a folded text exactly where the word matches the
+    text ignoring case, a character outside every class matching only itself."""
+    table: dict[int, str] = {}
+    for char in sorted(set(chars)):
+        members = ignorecase_class(char)
+        for member in members:
+            table[ord(member)] = min(members)
+    return table

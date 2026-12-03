@@ -1,0 +1,22 @@
+{
+  "counted_sessions": 10,
+  "enough_sessions": true,
+  "gate": "G9",
+  "largest_max_60s": 63,
+  "max_10s_distribution": {
+    "count": 10,
+    "max": 20,
+    "median": 15,
+    "min": 9
+  },
+  "max_60s_distribution": {
+    "count": 10,
+    "max": 63,
+    "median": 33,
+    "min": 21
+  },
+  "min_calls": 20,
+  "min_sessions": 10,
+  "proposed_default": 130,
+  "range_revisited": false
+}

@@ -1,0 +1,84 @@
+{
+  "name": "tessera",
+  "displayName": "Tessera",
+  "publisher": "coderoast",
+  "description": "Tessera's registries in VS Code: hover cards, go to definition, references, rename and completion for registry addresses, tessr check's errors as diagnostics, the addresses a terminal prints as links, and citations coloured and linked in the Markdown preview, all served by tessr system lsp.",
+  "version": "0.6.0",
+  "license": "BUSL-1.1",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeRoasted/tessera.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.93.0",
+    "node": ">=22"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "activationEvents": [
+    "workspaceContains:.tessera/registries.toml"
+  ],
+  "main": "./extension.js",
+  "scripts": {
+    "package": "vsce package --out tessera.vsix"
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Tessera",
+      "properties": {
+        "tessera.command": {
+          "type": "string",
+          "default": "tessr",
+          "description": "The tessr executable that serves the language server (tessr system lsp)."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "tessera.brief",
+        "title": "Tessera: Brief of the address or term under the cursor"
+      }
+    ],
+    "markdown.markdownItPlugins": true,
+    "markdown.previewStyles": [
+      "./preview.css"
+    ],
+    "configurationDefaults": {
+      "[markdown]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "editor.semanticTokenColorCustomizations": {
+        "rules": {
+          "enumMember:markdown": {
+            "underline": true
+          },
+          "enumMember.declaration:markdown": {
+            "foreground": "#A05EE0",
+            "bold": true,
+            "underline": false
+          },
+          "enumMember.refused:markdown": {
+            "foreground": "#CC5867",
+            "underline": false
+          },
+          "enumMember.deprecated:markdown": {
+            "foreground": "#7F7F7F",
+            "italic": true,
+            "underline": false
+          }
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.0",
+    "markdown-it": "14.3.2"
+  }
+}

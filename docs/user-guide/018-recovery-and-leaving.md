@@ -1,0 +1,107 @@
+# UG-18 — Recovery and leaving: the red buttons
+
+Four commands change many numbers at once, or cannot be undone. Tessera calls them red buttons: `tessr ledger reset`,
+`tessr ledger purge`, `tessr ledger restore --now` and `tessr setup clear`. An agent should run none of them unless
+you ask.
+
+For an ordinary mistake, a number minted by error or the wrong document retired, read UG-9 first.
+
+In depth: UGD-18 (what a reset writes, its plan, its witnesses and its floor).
+
+## 1. What every red button asks
+
+- It runs only when you name it on the command line. No hook, no configuration key and no door runs it, and the MCP
+  door refuses it to agents.
+- `--plan` prints exactly what it would do and writes nothing. The plan ends with a digest.
+- It applies once you type the Registry's key at the prompt, or pass `--confirm <registry> --digest <digest>` with
+  the digest of the plan you read. For a clear, the key is the project's name.
+
+When the plan changed since you read it, the apply is refused and nothing is written.
+
+## 2. Reset: an adoption gone wrong, or a Ledger with two histories
+
+<!-- replay: not run: a synopsis; a red button the replay does not press -->
+
+```
+tessr ledger reset <registry> --plan
+```
+
+A reset is the answer in two cases: an adoption that numbered your documents wrongly, and a Ledger that lost its
+history or holds two.
+
+It starts the Registry's bindings over. Each number is either kept, bound to its document as before, or released: the
+number stays taken for good and resolves to nothing, and its document is free to be adopted under a new one. It keeps
+every number a file's name states and every retired number retired, and it never gives a number twice. The plan lists
+each number kept and each Released number, and the citations of released ids on your Default branch.
+
+A reset cannot be undone.
+
+## 3. Purge: the Ledger of a Registry you no longer declare
+
+<!-- replay: not run: a synopsis; a red button the replay does not press -->
+
+```
+tessr ledger purge <registry> --plan
+```
+
+A purge deletes the Ledger of a Registry whose tables you removed (UG-16), and frees its prefix. Its numbers stay
+taken. A purge made by mistake is put back while a clone still holds what it deleted: declare the Registry again, land
+it, and run the line the purge printed last.
+
+## 4. Restore: returning a retired document or name
+
+`tessr ledger restore <id>` is drafted like a retirement and recorded by `tessr sync` (UG-9). With `--now` it writes
+the Ledger at once, and is a red button.
+
+## 5. The Horizon
+
+The Horizon is the commit of your Default branch behind which Tessera reads nothing. Absent, every read starts at your
+first commit. Moving it forward is the one act that lets old numbers be given again, for instance after you ended a
+Registry whole and purged it:
+
+<!-- replay: not run: a synopsis; a red button the replay does not press -->
+
+```
+tessr setup horizon <commit> --plan
+```
+
+The plan prints what the move frees. Run it without `--plan`, then commit and land the configuration as its `next:`
+says. Before the change lands, git undoes it. Once it has landed, the Horizon never moves back.
+
+## 6. Leaving Tessera
+
+<!-- replay: not run: a synopsis; a red button the replay does not press -->
+
+```
+tessr setup clear --plan
+```
+
+A clear removes what Tessera installed: the configuration, the files written for agents, the hooks, and every Ledger
+on your remote. It changes no
+document. It runs twice: the first run removes Tessera from your tree, and once that commit has landed, the second
+deletes the ledgers.
+
+Your files stay where they are, under the same names, as plain markdown. The ids in them stay as plain text, which
+nothing checks any more.
+
+What a clear leaves for you: lines you edited in the agents' files, each colleague's own hooks (they pull, then run
+the clear in their clone), the Claude Code plugin where it was loaded, your CI workflow, and the program.
+
+To change your mind, run the line the clear printed before its `next:`, before you commit. If you come back later, a
+new setup rebuilds each Ledger from the files your Default branch ever held. Retirements, successors and declared
+names are not rebuilt.
+
+To take Tessera off your own clone only, remove your hooks (UG-7). Do not run a clear: while the team's configuration
+stands, it plans the removal of the team's ledgers too.
+
+## 7. What has no way back
+
+- a reset, once applied;
+- a purge or a clear, once no clone holds what it deleted;
+- a move of the Horizon, once it has landed;
+- a name given to the wrong Entry.
+
+A number or a name once given is never given to another holder.
+
+More: `tessr explain UC-6` (a mistake in the Ledger, thirty questions), `tessr explain UC-7` (leaving Tessera),
+`tessr help ledger reset`, `tessr help ledger purge`, `tessr help setup clear`, `tessr help setup horizon`.

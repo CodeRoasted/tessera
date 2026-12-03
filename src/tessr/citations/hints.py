@@ -1,0 +1,596 @@
+"""The prompt hint's matches (ADR-22, UG-6.3): the declared addresses a prompt names, pointers and never answers.
+
+- **The input**: the prompt's first `INPUT_BYTES` bytes of UTF-8, cut back to a code-point boundary; a text that is not
+  UTF-8 has no item.
+- **The tokens** are the suggestions' (ADR-10.2): the slug's tokens of the text under the project's slug policy, each
+  with the prompt's words it comes from (`slug.words`), so a matched span quotes the prompt as written.
+- **Four classes, in order**, one item per address, its first class:
+  1. *address*: every address-shaped span (`<prefix>-<n>[.<sections>]`, any case, markdown code included) whose prefix
+     is declared as written, the global registry's included, and which resolves: a node the tree binds (a global entry
+     titled by its primary name, a retired one too), or a retired entry with its chain of successors (UG-9.3); an entry
+     removed from a temporary registry is no item, and the commit that removed it is never read; any other
+     address-shaped span goes to class 4;
+  2. *name*: a bound entry of the global registry one of whose names or aliases (declared in its row, bound `active`)
+     has slug tokens that occur contiguous and in order in the prompt's tokens, titled by its primary name.
+     Case-folding stays (ADR-23.2.1), and two Citation rules hold (ADR-23.2.3): an occurrence with `/` or `\\` just
+     before or after its text, or `.` and a word character just after it, is no match (N4, `naming.in_path`); the
+     prompt is then read from the left, and at each token position the longest remaining occurrence is taken and the
+     scan resumes after it (N7), so a shorter name inside a longer one and a path name nothing. An entry's item spans
+     its first occurrence taken; a longer name (more tokens) first, then the earlier first position;
+  3. *title*: a resolving entry's title (its root title or its row's, never a section's) of at least 2 tokens whose slug
+     no other resolving entry's title shares, when the prompt holds a contiguous run of at least max(2, ⌈n/2⌉) of its n
+     tokens, contiguous in the title too, that holds every token of the title's anchor (ADR-22.2.1); the longer run
+     first, then the earlier position;
+  4. *near*: "did you mean" (`suggestions.candidates`, unchanged) for each address-shaped span that does not resolve,
+     with the code its resolution is refused with, and for each span of at most `NEAR_SPAN_BYTES` bytes between
+     backticks or double quotes on one line that holds no address-shaped span and overlaps no match of classes 1 to 3,
+     as a term (`E-BRIEF-TERM`); spans in prompt order, each span's suggestions in their order; a padded span
+     (`DN-003`) is read as `brief` reads it, its unpadded reading its near item when that reading resolves.
+- **What it cannot resolve, it names** (ADR-22.2, RUL-167.9): every address-shaped span the four classes leave with no
+  item is an item of class `unresolved`, in prompt order, its `why` what it is (`removed by <c12>`, `never granted in
+  <key>, counter <n>`, `above this clone's ledger view at counter <n>`, `released`, `no registry here has the prefix
+  <P>`); a span in a former prefix (ADR-1.2) is read through its one rewrite, as a padded span is, that rewrite its
+  near item when it resolves, else the span named with what the rewrite is; the note names them on one line after
+  the items (`foundation.notes`), outside the item bound.
+
+  Ties by address in UTF-8 byte order. Never "did you mean" over the prompt's other words.
+- **A token's use** (ADR-22.2.1) is a pair of counts over the judged tree: how many resolving entries have a document
+  holding it (a directory registry's entry its file, a file registry's its row, read with the slug's tokens and counted
+  once per document), then how many titles of the title table hold it; pairs order by the first, then the second. **A
+  title's anchor** is the set of its tokens of least use: one token in general, several when they tie on both counts.
+- **The title table** (`Titles`) is the one part computed from every entry; the engine keeps it per judged tree,
+  keyed by what it is computed from (`title_key`), in memory only. It is summed from each document's token set
+  (`Corpus`, `TokenSets`): a derived-index record keyed by the document's blob id (a row's own `sha256:` digest) and the
+  slug policy, under the build's directory, written only by the engine's background build, so a hint writes no record. A
+  prompt tokenises at most `PROMPT_TOKENISE_BYTES` of documents whose sets the index lacks (`slug.token_set`, the
+  ASCII fast path); past that bound the table is incomplete and the answer **partial**: the address and name classes
+  only, the prefix of the complete answer (`"partial": true`).
+- **The bounds** (`foundation.notes`): titles cut at 96 bytes, the items the note shows and how many it leaves out,
+  and the notice's labels.
+
+Every item is `{"address", "title", "class", "span", "why", "superseded_by", "cut", "anchor"}`: `span` the prompt's
+text it matched (each run of ASCII whitespace written as one space), `why` the note's parenthesis (None for a node an
+address names), `superseded_by` the chain of a retired entry ([] otherwise), `cut` whether the title was cut, `anchor`
+a title item's anchor tokens in title order, each `{"token", "documents", "titles"}` with its two counts ([] in the other
+classes; the note never shows it). Nothing in an item is a
+node's text: a title, an address and the prompt's own words."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import TYPE_CHECKING, Any, Callable
+
+from ..documents.forms import form_key
+from ..documents.rows import row_slice
+from ..foundation import notes
+from ..documents import address as grammar
+from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
+from ..foundation.gitio import failed
+from ..foundation.slug import slug, token_set, words
+from ..registries.entries import BOUND, REMOVED, RETIRED
+from ..registries.ledger import ACTIVE
+from . import naming, scopes, suggestions
+from .citations import foreign_line, scan_line
+from .resolution import global_row, relaxed_reading, unpadded
+
+if TYPE_CHECKING:
+    from ..registries.index import DerivedIndex
+    from .brief import Graph
+
+INPUT_BYTES = 32768
+PROMPT_TOKENISE_BYTES = 256 * 1024
+WORDS = "words"
+NEAR_SPAN_BYTES = 64
+TITLE_MIN_TOKENS = 2
+ADDRESS = notes.ADDRESS
+NAME = notes.NAME
+TITLE = notes.TITLE
+NEAR = notes.NEAR
+UNRESOLVED = notes.UNRESOLVED
+_SHAPED = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Za-z][A-Za-z0-9]{0,7}-0*[1-9][0-9]*")
+_QUOTED = re.compile(r"`([^`\n]+)`|\"([^\"\n]+)\"")
+_SPACE = re.compile("[\t\n\v\f\r ]+")
+
+
+def judged_text(text: str) -> str | None:
+    """The prompt's first `INPUT_BYTES` bytes, cut back to a code-point boundary; None when it is not UTF-8."""
+    try:
+        data = text.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    if len(data) <= INPUT_BYTES:
+        return text
+    end = INPUT_BYTES
+    while end > 0 and data[end] & 0xC0 == 0x80:
+        end -= 1
+    return data[:end].decode("utf-8")
+
+
+def _quoted(text: str) -> str:
+    return _SPACE.sub(" ", text)
+
+
+def _item(address: str, title: str | None, kind: str, span: str, why: str | None,
+          chain: list[dict[str, Any]] | None = None, anchor: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    cut, was_cut = notes.cut_title(title) if title is not None else (None, False)
+    return {"address": address, "title": cut, "class": kind, "span": _quoted(span), "why": why,
+            "superseded_by": chain or [], "cut": was_cut, "anchor": anchor or []}
+
+
+def _successor_why(chain: list[dict[str, Any]], named: bool = False) -> str:
+    """`retired`, then the chain's last hop when the ledger names a successor (UG-9.3); a global entry's (`named`) by
+    its name alone, never its number (ADR-23.2.10)."""
+    if not chain:
+        return "retired"
+    last = chain[-1]
+    title = f'"{notes.cut_title(last["title"])[0]}"' if last["title"] is not None else ""
+    if named and title:
+        return f"retired; superseded by {title}"
+    return f"retired; superseded by {last['address']}{' ' + title if title else ''}"
+
+
+class _Matcher:
+    def __init__(self, graph: Graph, text: str):
+        self.graph = graph
+        self.text = text
+        self.tokens = words(text, graph.state.slugs)
+        self.starts: dict[str, list[int]] = {}
+        for position, (token, _, _) in enumerate(self.tokens):
+            self.starts.setdefault(token, []).append(position)
+        self.matched: list[tuple[int, int]] = []
+        self.unresolved: dict[int, tuple[str, str]] = {}
+        """Each address-shaped span with no item yet, by its start: the span and what it is (ADR-22.2)."""
+
+    def span(self, first: int, last: int) -> tuple[str, int, int]:
+        """The prompt's text from token `first`'s word to token `last`'s."""
+        start, end = self.tokens[first][1], self.tokens[last][2]
+        return self.text[start:end], start, end
+
+    def foreign(self) -> list[dict[str, Any]]:
+        """Class 1's foreign Addresses (ADR-33.2.9), in prompt order: each `<scope>::<Address>` of a declared scope
+        that resolves in its fetched store; an id written after `::` is never read as a local one."""
+        graph = self.graph
+        found = []
+        for start, end, scope, address in foreign_line(self.text, []):
+            if scope not in graph.state.scopes:
+                continue
+            view = scopes.opened(graph.git, graph.index, scope)
+            if view is None or view.state is None:
+                continue
+            try:
+                scopes.resolved(view, address, False)
+            except TesseraError:
+                continue
+            self.matched.append((start, end))
+            found.append(_item(f"{scope}::{address}", None, ADDRESS, self.text[start:end], None))
+        return found
+
+    def addresses(self) -> tuple[list[dict[str, Any]], list[tuple[int, str, str]]]:
+        """Class 1's items in prompt order, and the address-shaped spans that do not resolve, with their refusal
+        codes, for class 4; each span that resolves neither is kept with what it is (`unresolved`, ADR-22.2)."""
+        graph = self.graph
+        found, misses = self.foreign(), []
+        for start, end, written in scan_line(self.text, _SHAPED, []):
+            self.matched.append((start, end))
+            token = relaxed_reading(graph.state, written) or written
+            prefix = token.split("-", 1)[0]
+            declared = prefix in graph.prefixes or prefix == (graph.state.names.prefix if graph.state.names else None)
+            try:
+                held = graph.entry_of(token) if declared and not graph.is_global(token) else None
+                if held is not None and held[1].state == REMOVED:
+                    self.unresolved[start] = (written, _removed(held[1]))
+                    continue
+                answer = graph.resolve(token) if declared else None
+            except TesseraError as refusal:
+                code = refusal.diagnostics[0].code if not refusal.is_list else ""
+                if code in suggestions.REFUSALS:
+                    misses.append((start, written, code))
+                self.unresolved[start] = (written, _refused(graph, token, refusal))
+                continue
+            if answer is None:
+                rewritten = _former(graph, token)
+                if rewritten is None:
+                    misses.append((start, written, "E-RESOLVE-ADDRESS"))
+                    self.unresolved[start] = (written, f"{notes.UNDECLARED}{prefix}")
+                    continue
+                try:
+                    graph.resolve(rewritten)
+                except TesseraError as refusal:
+                    self.unresolved[start] = (written, _refused(graph, token, refusal))
+                    continue
+                misses.append((start, written, FORMER))
+                continue
+            if graph.is_global(token):
+                row = global_row(graph.tree, graph.names, int(token.split("-", 1)[1]))
+                retired = answer["state"] == RETIRED
+                chain = answer.get("superseded_by", [])
+                found.append(_item(answer["id"], row["name"] if row is not None else None, ADDRESS, written,
+                                   _successor_why(chain, True) if retired else None, chain))
+                continue
+            if answer["state"] == RETIRED:
+                found_entry = graph.entry_of(token)
+                spans = graph.spans(*found_entry) if found_entry is not None and found_entry[1].declares else []
+                chain = answer.get("superseded_by", [])
+                found.append(_item(answer["id"], spans[0].title if spans else None, ADDRESS, written,
+                                   _successor_why(chain), chain))
+                continue
+            node = graph.span_of(token)
+            found.append(_item(token, node.title if node is not None else None, ADDRESS, written, None))
+        return found, misses
+
+    def _occurrences(self, wanted: list[str]) -> list[int]:
+        """Every position at which `wanted` occurs contiguous in the prompt's tokens and N4 does not refuse its text
+        (`naming.in_path`): no `/` or `\\` just before or after it, no `.` and a word character just after it."""
+        width = len(wanted)
+        found = []
+        for position in self.starts.get(wanted[0], ()):
+            if position + width <= len(self.tokens) and all(
+                    self.tokens[position + offset][0] == wanted[offset] for offset in range(1, width)):
+                _, start, end = self.span(position, position + width - 1)
+                if not naming.in_path(self.text, start, end):
+                    found.append(position)
+        return found
+
+    def names(self) -> list[dict[str, Any]]:
+        """Class 2: every bound global entry by each name and alias its row declares and the ledger binds `active`,
+        matched by slug tokens (ADR-22, ADR-23.2.1). Every occurrence
+        N4 does not refuse is read from the left, and at each token position the longest (in tokens) is taken and
+        the scan resumes after it (N7), so no match overlaps another; occurrences tied at the longest are taken
+        together, as their spans are the same. An entry's item is its first taken occurrence."""
+        graph = self.graph
+        state = graph.state
+        if not self.tokens:
+            return []
+        keys: list[tuple[str, str | None, list[str]]] = []
+        if state.names is not None:
+            judgement = graph.names
+            bindings = judgement.bindings()
+            held = naming.name_set(state, judgement).addresses
+            titles: dict[int, str | None] = {}
+            for name, declared in judgement.declared().items():
+                bound = bindings.get(name)
+                if (name not in held or bound is None or bound.state != ACTIVE
+                        or judgement.entries.get(bound.number) != BOUND):
+                    continue
+                if bound.number not in titles:
+                    row = global_row(graph.tree, judgement, bound.number)
+                    titles[bound.number] = row["name"] if row is not None else None
+                keys.append((held[name], titles[bound.number], slug(name, state.slugs).split("-")))
+        at: dict[int, list[tuple[int, str, str | None]]] = {}
+        for entry_id, title, key in keys:
+            for position in self._occurrences(key):
+                at.setdefault(position, []).append((len(key), entry_id, title))
+        first: dict[str, tuple[int, int, str | None]] = {}
+        position = 0
+        while position < len(self.tokens):
+            here = at.get(position)
+            if not here:
+                position += 1
+                continue
+            width = max(length for length, _, _ in here)
+            for length, entry_id, title in here:
+                if length == width and entry_id not in first:
+                    first[entry_id] = (position, width, title)
+            position += width
+        ranked: list = []
+        for entry_id, (position, width, title) in first.items():
+            text, start, end = self.span(position, position + width - 1)
+            self.matched.append((start, end))
+            ranked.append(((-width, position, entry_id.encode("utf-8")),
+                           _item(entry_id, title, NAME, text, f'name "{_quoted(text)}"')))
+        return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
+
+    def _read_through(self, argument: str) -> dict[str, Any]:
+        """The near item of a span in a former prefix whose one rewrite resolves (ADR-22.2): that Address, titled, `did
+        you mean, for "<span>"`, a retired one marked with its chain."""
+        graph = self.graph
+        rewritten = _former(graph, argument)
+        answer = graph.resolve(rewritten)
+        why = f'did you mean, for "{_quoted(argument)}"'
+        if answer.get("state") == RETIRED:
+            chain = answer.get("superseded_by", [])
+            found = graph.entry_of(rewritten)
+            spans = graph.spans(*found) if found is not None and found[1].declares else []
+            return _item(answer["id"], spans[0].title if spans else None, NEAR, argument,
+                         f"{why}; {_successor_why(chain)}", chain)
+        node = graph.span_of(rewritten)
+        return _item(rewritten, node.title if node is not None else None, NEAR, argument, why)
+
+    def unnamed(self) -> list[dict[str, Any]]:
+        """The class `unresolved` (ADR-22.2, RUL-167.9): each address-shaped span no class gave an item, in prompt
+        order, with what it is."""
+        return [_item(token, None, UNRESOLVED, token, why) for _, (token, why) in sorted(self.unresolved.items())]
+
+    def titles(self, table: Titles) -> list[dict[str, Any]]:
+        prompt = [token for token, _, _ in self.tokens]
+        candidates = sorted({index for position in range(len(prompt) - 1)
+                             for index in table.by_pair.get((prompt[position], prompt[position + 1]), ())})
+        ranked = []
+        for index in candidates:
+            entry_id, title, tokens = table.entries[index]
+            anchor = table.anchors[index]
+            run, position = _anchored_run(prompt, tokens, {token for token, _, _ in anchor})
+            if run < max(TITLE_MIN_TOKENS, -(-len(tokens) // 2)):
+                continue
+            text, start, end = self.span(position, position + run - 1)
+            self.matched.append((start, end))
+            ranked.append(((-run, position, entry_id.encode("utf-8")),
+                           _item(entry_id, title, TITLE, text, f'title words "{_quoted(text)}"', anchor=[
+                               {"token": token, "documents": documents, "titles": titles}
+                               for token, documents, titles in anchor])))
+        return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
+
+    def near(self, misses: list[tuple[int, str, str]]) -> list[dict[str, Any]]:
+        spans = list(misses)
+        for match in _QUOTED.finditer(self.text):
+            group = 1 if match.group(1) is not None else 2
+            inner, start, end = match.group(group), match.start(group), match.end(group)
+            if len(inner.encode("utf-8")) > NEAR_SPAN_BYTES or _SPACE.fullmatch(inner):
+                continue
+            if any(low < end and start < high for low, high in self.matched):
+                continue
+            spans.append((start, inner, "E-BRIEF-TERM"))
+        out = []
+        for start, argument, code in sorted(spans, key=lambda item: item[0]):
+            if code == FORMER:
+                out.append(self._read_through(argument))
+                continue
+            for suggestion in suggestions.candidates(self.graph, argument, code):
+                if suggestion["why"].endswith(UNRESOLVING):
+                    continue
+                self.unresolved.pop(start, None)
+                retired = suggestion["why"].endswith(RETIRED_SUGGESTION)
+                chain = suggestion.get("superseded_by", [])
+                named = self.graph.is_global(suggestion["address"])
+                why = f'did you mean, for "{_quoted(argument)}"' + (f"; {_successor_why(chain, named)}" if retired else "")
+                out.append(_item(suggestion["address"], suggestion["title"], NEAR, argument, why, chain))
+        return out
+
+
+UNRESOLVING = (STATE_SUGGESTIONS["removed"], STATE_SUGGESTIONS["released"])
+"""What ends a suggestion's `why` that resolves no node: a padded span's reading as a removed or released Entry is no
+near item, and the span is named unresolved (ADR-22.2)."""
+
+
+FORMER = "former"
+"""The class 4 code of a span in a former prefix whose one rewrite resolves: its near item is that rewrite."""
+
+
+def _former(graph: Graph, token: str) -> str | None:
+    """`token` in a former prefix (ADR-1.2) read through its one rewrite to the declared prefix (ADR-22.2); None for a
+    prefix that is no former one, or that two ledgers own, which no one rewrite reads."""
+    prefix = token.split("-", 1)[0]
+    owners = graph.state.former_prefixes().get(prefix)
+    if not owners or len(owners) != 1:
+        return None
+    return owners[0][1] + token[len(prefix):]
+
+
+def _removed(entry: Any) -> str:
+    """What a removed Entry is: removed, by the commit its Ledger row records, never walked for (ADR-22.2)."""
+    commit = entry.row.removed_by
+    return f"removed by {commit[:12]}" if commit is not None else "removed"
+
+
+def _refused(graph: Graph, token: str, refusal: TesseraError) -> str:
+    """What an address-shaped span of a declared prefix is when its resolution is refused (ADR-22.2): a number never
+    granted, said as `check` says it (above this clone's Ledger view in a clone of a remote), a released one, a padded
+    one by its reading, or the refusal's own words."""
+    code = refusal.diagnostics[0].code if not refusal.is_list else ""
+    padded = unpadded(graph.state, token) or _former(graph, token)
+    if padded is not None:
+        held = graph.entry_of(padded)
+        if held is not None and held[1].state == REMOVED:
+            return f"reads as {padded}, {_removed(held[1])}"
+        try:
+            graph.resolve(padded)
+        except TesseraError as reading:
+            return f"reads as {padded}, {_refused(graph, padded, reading)}"
+        return f"reads as {padded}"
+    if code == "E-RESOLVE-UNKNOWN":
+        parsed = grammar.parse(token)
+        global_ = graph.is_global(token)
+        registry = graph.state.names if global_ else graph.prefixes[parsed.prefix]
+        head = graph.names.head if global_ else graph.judgements[registry.key].head
+        counter = head.counter if head is not None else registry.counter_start - 1
+        if not graph.state.local_mode and parsed.number > counter:
+            return f"above this clone's ledger view at counter {counter}"
+        return f"never granted in {registry.key}, counter {counter}"
+    if code == "E-RESOLVE-RELEASED":
+        return "released"
+    return refusal.diagnostics[0].message
+
+
+def document_blob(data: bytes) -> str:
+    """A row's own blob id: the `sha256:` digest of its bytes, as a citation table names a buffer's object."""
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+class Corpus:
+    """What a title table is computed from, read from a judged tree in registry then number order: each resolving
+    entry's document (a directory registry's entry its file as the tree would commit it, keyed by its blob id; a file
+    registry's its row, keyed by `document_blob`), read but never tokenised nor parsed, so it costs reads only; and,
+    from `titled`, every resolving entry's title (its root title or its row's), which parses each document whose node
+    table the index lacks, so a prompt reads them only within its bound."""
+
+    def __init__(self, graph: Graph):
+        self.graph = graph
+        self.policy = graph.state.slugs
+        self.located: list[tuple[Any, Any]] = []
+        self.documents: list[tuple[str, bytes]] = []
+        for key in sorted(graph.state.registries):
+            registry = graph.state.registries[key]
+            judgement = graph.judgements[key]
+            resolving = [judgement.entries[number] for number in sorted(judgement.entries)
+                         if judgement.entries[number].resolves and judgement.entries[number].declares]
+            if registry.is_file:
+                data = graph.document(registry, registry.path)
+                table = graph.index.rows(data, registry)
+                for entry in resolving:
+                    row = table.find(entry.key) if data is not None else None
+                    if row is not None:
+                        piece = row_slice(data, row)
+                        self.located.append((registry, entry))
+                        self.documents.append((document_blob(piece), piece))
+            else:
+                paths = [entry.path for entry in resolving]
+                blobs, contents = graph.tree.blobs(paths), graph.tree.read_many(paths)
+                for entry in resolving:
+                    if contents[entry.path] is not None:
+                        self.located.append((registry, entry))
+                        self.documents.append((blobs[entry.path], contents[entry.path]))
+
+    def titled(self, between: Callable[[], None]) -> list[tuple[str, str]]:
+        """Each located entry's id and title, where it has one; `between` runs before each entry."""
+        out = []
+        for registry, entry in self.located:
+            between()
+            spans = self.graph.spans(registry, entry)
+            if spans and spans[0].title:
+                out.append((entry.entry_id, spans[0].title))
+        return out
+
+
+class TokenSets:
+    """Each document's token set (ADR-22.2.1): the derived index's `words` record, keyed by the document's blob id, the
+    slug policy, under the build's directory, and in memory the sets of the documents the last table was built from, the
+    ones a prompt tokenised among them. The memory map is replaced whole, never mutated, so concurrent builds share it
+    without a lock."""
+
+    def __init__(self, index: DerivedIndex) -> None:
+        self.index = index
+        self._memory: dict[tuple[str, str], frozenset[str]] = {}
+
+    @staticmethod
+    def key(policy: str, blob: str) -> dict[str, str]:
+        return {"slugs": policy, "blob": blob}
+
+    def known(self, corpus: Corpus) -> list[frozenset[str] | None]:
+        """Each document's set, from memory or the index; None where neither holds it."""
+        memory = self._memory
+        out: list[frozenset[str] | None] = []
+        for blob, _ in corpus.documents:
+            tokens = memory.get((corpus.policy, blob))
+            out.append(tokens if tokens is not None else self.index.get(WORDS, self.key(corpus.policy, blob), frozenset))
+        return out
+
+    def complete(self, corpus: Corpus, known: list[frozenset[str] | None], record: bool,
+                 between: Callable[[], None]) -> list[frozenset[str]]:
+        """Every document's set, tokenising each one `known` lacks; `record`, the background build's, writes each as
+        a `words` record, a prompt's keeps it in memory only; `between` runs before each document tokenised. Neither is
+        kept once the request's reader has failed (ADR-29.2.2)."""
+        out = []
+        for (blob, data), tokens in zip(corpus.documents, known):
+            if tokens is None:
+                between()
+                tokens = token_set(data.decode("utf-8", "replace"), corpus.policy)
+                if record:
+                    self.index.put(WORDS, self.key(corpus.policy, blob), sorted(tokens), tokens)
+            out.append(tokens)
+        if not failed():
+            self._memory = {(corpus.policy, blob): tokens for (blob, _), tokens in zip(corpus.documents, out)}
+        return out
+
+
+def missing_bytes(corpus: Corpus, known: list[frozenset[str] | None]) -> int:
+    return sum(len(data) for (_, data), tokens in zip(corpus.documents, known) if tokens is None)
+
+
+class Titles:
+    """One judged tree's title table: every resolving entry's title of at least `TITLE_MIN_TOKENS` tokens whose slug no
+    other resolving entry's title shares, with its tokens, its anchor (each token of least use with its two counts, in
+    title order, each once, ADR-22.2.1), and the entries each pair of adjacent tokens occurs in, since a run of at least
+    2 tokens holds one; from a corpus's `titled` entries and its documents' token sets. A function of `title_key`'s inputs alone, so the engine keeps it per key (ADR-22: the hint's
+    token tables kept per judged tree)."""
+
+    def __init__(self, policy: str, titled: list[tuple[str, str]], sets: list[frozenset[str]]):
+        found = [(entry_id, title, slug(title, policy).split("-")) for entry_id, title in titled]
+        owners: dict[str, int] = {}
+        for _, _, tokens in found:
+            owners["-".join(tokens)] = owners.get("-".join(tokens), 0) + 1
+        self.entries = [entry for entry in found
+                        if len(entry[2]) >= TITLE_MIN_TOKENS and owners["-".join(entry[2])] == 1]
+        vocabulary = {token for _, _, tokens in self.entries for token in tokens}
+        held: dict[str, int] = dict.fromkeys(vocabulary, 0)
+        for tokens in sets:
+            for token in tokens & vocabulary:
+                held[token] += 1
+        titled: dict[str, int] = dict.fromkeys(vocabulary, 0)
+        for _, _, tokens in self.entries:
+            for token in set(tokens):
+                titled[token] += 1
+        self.anchors: list[list[tuple[str, int, int]]] = []
+        self.by_pair: dict[tuple[str, str], list[int]] = {}
+        for index, (_, _, tokens) in enumerate(self.entries):
+            least = min((held[token], titled[token]) for token in tokens)
+            self.anchors.append([(token, *least) for token in dict.fromkeys(tokens)
+                                 if (held[token], titled[token]) == least])
+            for pair in sorted({(tokens[position], tokens[position + 1]) for position in range(len(tokens) - 1)}):
+                self.by_pair.setdefault(pair, []).append(index)
+
+
+def title_key(graph: Graph) -> str:
+    """What a title table is computed from: the slug policy, each registry's form or row declaration, and each
+    resolving entry's id, row key and the blob id of its document as the judged tree holds it; never a version, since
+    the table lives in one engine's memory, of one build."""
+    state = graph.state
+    lines = [f"slugs {state.slugs}"]
+    for key in sorted(state.registries):
+        registry = state.registries[key]
+        judgement = graph.judgements[key]
+        form = registry.rows.key_text() if registry.is_file else form_key(registry.form, registry.slugs)
+        lines.append(f"registry {key} {registry.prefix} {form}")
+        resolving = [judgement.entries[number] for number in sorted(judgement.entries)
+                     if judgement.entries[number].resolves and judgement.entries[number].declares]
+        paths = [registry.path if registry.is_file else entry.path for entry in resolving]
+        blobs = graph.tree.blobs(sorted(set(paths)))
+        lines.extend(f"entry {entry.entry_id} {entry.key} {path} {blobs[path]}" for entry, path in zip(resolving, paths))
+    return hashlib.sha256("\n".join(lines).encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tuple[int, int]:
+    """The longest run of tokens contiguous in both that holds every token of `anchor`, and its earliest position in
+    the prompt; (0, 0) when none does. Only maximal runs are read: a run holding the anchor lies in a maximal one,
+    which holds it too and is at least as long."""
+    best, where = 0, 0
+    for start, token in enumerate(prompt):
+        for column, other in enumerate(title):
+            if token != other or (start and column and prompt[start - 1] == title[column - 1]):
+                continue
+            length = 1
+            while (start + length < len(prompt) and column + length < len(title)
+                   and prompt[start + length] == title[column + length]):
+                length += 1
+            if length > best and anchor <= set(title[column:column + length]):
+                best, where = length, start
+    return best, where
+
+
+def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[str, Any]:
+    """The items the note shows, in order, how many it leaves out (`not_shown`), and whether the answer is `partial`;
+    `titles` gives the judged tree's title table, read only when the prompt holds two adjacent tokens, or None while it
+    is incomplete: the answer is then the address and name classes only, the prefix of the complete one, since near
+    reads the spans the title class matched (ADR-22.2.1). A global entry's item carries `"global": true`, which the
+    note and the notice read to name it by its name, never its number; its `address` stays (ADR-23.2.10)."""
+    judged = judged_text(text)
+    if judged is None:
+        return {"items": [], "not_shown": 0, "partial": False}
+    matcher = _Matcher(graph, judged)
+    addressed, misses = matcher.addresses()
+    classes = [addressed, matcher.names()]
+    table = titles() if len(matcher.tokens) > 1 else None
+    partial = len(matcher.tokens) > 1 and table is None
+    if not partial:
+        classes.append(matcher.titles(table) if table is not None else [])
+        classes.append(matcher.near(misses))
+    items: dict[str, dict[str, Any]] = {}
+    for found in classes:
+        for item in found:
+            items.setdefault(item["address"], item)
+    for item in items.values():
+        if graph.is_global(item["address"]):
+            item[notes.GLOBAL] = True
+    unnamed = matcher.unnamed() if not partial else []
+    shown, not_shown = notes.fitted(list(items.values()), unnamed)
+    return {"items": shown + unnamed, "not_shown": not_shown, "partial": partial}

@@ -1,0 +1,17 @@
+[registries.roadmap]
+prefix = "RM"
+title = "Roadmap items"
+counter_start = 1
+
+[registries.roadmap.storage]
+kind = "directory"
+path = "docs/roadmap"
+
+[registries.wip]
+prefix = "WIP"
+title = "Work in progress"
+counter_start = 1
+
+[registries.wip.storage]
+kind = "directory"
+path = "docs/wip"

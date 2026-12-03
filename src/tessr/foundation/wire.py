@@ -1,0 +1,615 @@
+"""What the client and the engine share on the wire, kept apart from the engine so that a CLI call
+imports neither the engine nor the service (each call is a fresh process)."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import shlex
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, unquote_to_bytes
+
+from .. import quantity, stated_version
+from .errors import TesseraError, fail, operand
+
+REGISTRIES_FILE = ".tessera/registries.toml"
+"""The configuration's file (UG-15), which the engine reads and a door names: the configuration line of a working tree
+whose copy differs from the default branch's says where it is read (ADR-26.2.20)."""
+STOPPING_MESSAGE = "the engine is stopping"
+BUILD_HEADER = "X-Tessera-Build"
+DOOR_HEADER = "X-Tessera-Door"
+CLIENT_HEADER = "X-Tessera-Client"
+MCP_DOOR = "mcp"
+HINT_DOOR = "hint"
+OPEN = "open"
+CLOSED = "closed"
+UNANSWERED = "unanswered"
+BRIEF_LISTS = ("coverage.case_variants", "coverage.equal_titles", "cites", "cited_by", "outside_policy")
+"""The lists of the long brief a `/v1/brief` request's `list` names, to read that one list from an `offset` (UG-6.4,
+ADR-10.2): its two coverage lists, which no other endpoint returns, and its three neighbour lists, the citers within
+and outside the node's cite-from policy apart, each citer carrying the Address it cites."""
+NEIGHBOUR_LISTS = ("cites", "cited_by", "outside_policy")
+"""The neighbour lists of `BRIEF_LISTS`: those the command line pages too, `tessr brief <address> --list`."""
+NONCE_HEADER = "X-Tessera-Nonce"
+GIT_DIR_HEADER = "X-Tessera-Git-Dir"
+"""The client's `$GIT_DIR`, as it spells it, percent-encoded (ADR-3.2, UG-21.1): the directory the engine judges by
+device and inode before it admits the request, and the `<git dir>` both proofs carry as sent."""
+PROOF_HEADER = "X-Tessera-Proof"
+PROOF_SCHEME = "Tessera"
+"""The client authenticates its engine (UG-21.1): the client's proof goes as `Authorization: Tessera <proof>` with its
+nonce as `X-Tessera-Nonce`; the engine's proof comes back as `X-Tessera-Proof` on every answer to a request that proof
+admitted."""
+NONCE_BYTES = 16
+KEY_BYTES = 32
+_HEX_DIGITS = frozenset("0123456789abcdef")
+
+
+_SPAN_GAPS = re.compile(r"[ \t\r\n]+")
+
+
+def shown_span(span: str) -> str:
+    """A name citation's span as every text rendering shows it (ADR-23.2.1): each run of spaces, tabs and line endings
+    written as one space. The JSON answers keep the span exactly as written; the name grammar admits no `"` or `\\`,
+    so nothing is escaped."""
+    return _SPAN_GAPS.sub(" ", span)
+
+
+def is_hex(value: Any, length: int) -> bool:
+    """Whether `value` is a string of exactly `length` lowercase hexadecimal characters: a nonce (32), a key or a proof
+    (64), as UG-21.1 writes them."""
+    return isinstance(value, str) and len(value) == length and set(value) <= _HEX_DIGITS
+
+
+def git_dir_header(git_dir: str) -> str:
+    """`X-Tessera-Git-Dir`'s value for `git_dir` (UG-21.1): its bytes, on POSIX as the file system holds them, on Windows
+    its UTF-8, percent-encoded (RFC 3986), every byte but an unreserved character and `/`, so the value is ASCII."""
+    raw = git_dir.encode("utf-8") if os.name == "nt" else os.fsencode(git_dir)
+    return quote(raw, safe="/")
+
+
+def named_git_dir(value: str) -> str | bytes:
+    """The directory an `X-Tessera-Git-Dir` value names, decoded whatever the client's encoder chose: bytes on POSIX,
+    as `os.stat` takes them; on Windows the UTF-8 they spell."""
+    raw = unquote_to_bytes(value)
+    return raw.decode("utf-8", "surrogateescape") if os.name == "nt" else raw
+
+
+def client_proof(key: str, nonce: str, clone_id: str, git_dir: str, method: str, path: str) -> str:
+    """The client's proof of the key (UG-21.1, ADR-3.2): the HMAC-SHA256, under the key's 32 bytes, of `tessera client`
+    LF `<nonce>` LF `<clone id>` LF `<git dir>` LF `<method>` LF `<path>` as UTF-8, `clone_id` the client's clone id,
+    `git_dir` the `X-Tessera-Git-Dir` value as sent, `path` the request target as sent; 64 lowercase hexadecimal
+    characters."""
+    message = f"tessera client\n{nonce}\n{clone_id}\n{git_dir}\n{method}\n{path}".encode("utf-8", "surrogateescape")
+    return hmac.new(bytes.fromhex(key), message, hashlib.sha256).hexdigest()
+
+
+def engine_proof(key: str, nonce: str, clone_id: str, git_dir: str) -> str:
+    """The engine's proof of the key (UG-21.1, ADR-3.2): the HMAC-SHA256 under the key of `tessera engine` LF `<nonce>`
+    LF `<clone id>` LF `<git dir>`, `clone_id` the engine's own, recorded at its start, and `git_dir` the request's
+    `X-Tessera-Git-Dir` value as sent."""
+    message = f"tessera engine\n{nonce}\n{clone_id}\n{git_dir}".encode("utf-8", "surrogateescape")
+    return hmac.new(bytes.fromhex(key), message, hashlib.sha256).hexdigest()
+
+
+def same_proof(found: str | None, expected: str) -> bool:
+    """Whether a proof received equals the one computed, compared in constant time; a missing one never does."""
+    return found is not None and hmac.compare_digest(found.encode("utf-8", "surrogateescape"), expected.encode("ascii"))
+
+
+READ = "read"
+PLAN = "plan"
+EFFECT = "effect"
+"""The three classes of an endpoint (UG-21.1): a read whatever its body; a plan row, a read when its body carries
+`"plan": true` and no `"staged_if_policy": true`, a side effect otherwise; a side effect whatever its body."""
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    """One row of the endpoint table (UG-21.1): a method, a path, its class, and the doors that may call it."""
+
+    method: str
+    path: str
+    cls: str
+    doors: frozenset[str] = frozenset()
+
+
+def _table(rows: tuple[Endpoint, ...]) -> tuple[Endpoint, ...]:
+    """The endpoint table as declared, refused when it is built if a method and path is declared twice, a class is not
+    one of the three, or a door names a row that is not a read: a door's gate reads the method and path, never the
+    body, so only a read whatever its body may be a door's (UG-21.1)."""
+    seen: set[tuple[str, str]] = set()
+    for row in rows:
+        if (row.method, row.path) in seen:
+            raise ValueError(f"the endpoint table declares {row.method} {row.path} twice")
+        seen.add((row.method, row.path))
+        if row.cls not in (READ, PLAN, EFFECT):
+            raise ValueError(f"the endpoint table declares {row.method} {row.path} of class {row.cls!r}, not one of "
+                             f"{READ}, {PLAN} or {EFFECT}")
+        if row.doors and row.cls != READ:
+            raise ValueError(f"the endpoint table opens {row.method} {row.path}, a {row.cls} row, to the door "
+                             f"{', '.join(sorted(row.doors))}; a door calls read rows alone")
+    return rows
+
+
+_MCP = frozenset({MCP_DOOR})
+_HINT = frozenset({HINT_DOOR})
+ENDPOINTS = _table((
+    Endpoint("GET", "/v1/status", READ, _MCP),
+    Endpoint("GET", "/v1/kinds", READ, _MCP),
+    Endpoint("POST", "/v1/list", READ, _MCP),
+    Endpoint("POST", "/v1/registry", READ),
+    Endpoint("POST", "/v1/validate", READ, _MCP),
+    Endpoint("POST", "/v1/resolve", READ, _MCP),
+    Endpoint("POST", "/v1/cites", READ, _MCP),
+    Endpoint("POST", "/v1/citers", READ, _MCP),
+    Endpoint("POST", "/v1/brief", READ, _MCP),
+    Endpoint("POST", "/v1/check", READ, _MCP),
+    Endpoint("POST", "/v1/graph", READ),
+    Endpoint("POST", "/v1/hint", READ, _HINT),
+    Endpoint("POST", "/v1/locate", READ),
+    Endpoint("POST", "/v1/complete", READ),
+    Endpoint("POST", "/v1/citations", READ),
+    Endpoint("POST", "/v1/text-links", READ),
+    Endpoint("POST", "/v1/rename", READ),
+    Endpoint("GET", "/v1/door", READ, _MCP),
+    Endpoint("POST", "/v1/door/admit", READ, _MCP),
+    Endpoint("GET", "/v1/engine", READ),
+    Endpoint("POST", "/v1/adopt", PLAN),
+    Endpoint("POST", "/v1/migrate", PLAN),
+    Endpoint("POST", "/v1/move", PLAN),
+    Endpoint("POST", "/v1/renumber", PLAN),
+    Endpoint("POST", "/v1/readdress", PLAN),
+    Endpoint("POST", "/v1/confirm", PLAN),
+    Endpoint("POST", "/v1/fix", PLAN),
+    Endpoint("POST", "/v1/reset", PLAN),
+    Endpoint("POST", "/v1/purge", PLAN),
+    Endpoint("POST", "/v1/restore", PLAN),
+    Endpoint("POST", "/v1/clear", PLAN),
+    Endpoint("POST", "/v1/detect", PLAN),
+    Endpoint("POST", "/v1/declare", PLAN),
+    Endpoint("POST", "/v1/horizon", PLAN),
+    Endpoint("POST", "/v1/mint", PLAN),
+    Endpoint("POST", "/v1/retire", PLAN),
+    Endpoint("POST", "/v1/fetch", PLAN),
+    Endpoint("POST", "/v1/sync", EFFECT),
+    Endpoint("POST", "/v1/init", EFFECT),
+    Endpoint("POST", "/v1/converge", EFFECT),
+    Endpoint("POST", "/v1/relink", EFFECT),
+    Endpoint("POST", "/v1/index", EFFECT),
+    Endpoint("POST", "/v1/hooks", EFFECT),
+    Endpoint("POST", "/v1/draft", EFFECT),
+    Endpoint("POST", "/v1/draft/stop", EFFECT),
+    Endpoint("POST", "/v1/door", EFFECT),
+    Endpoint("POST", "/v1/shutdown", EFFECT),
+))
+"""Every endpoint the engine serves, once, in a fixed order that every list read from it keeps (UG-21.1)."""
+_ROWS = {(row.method, row.path): row for row in ENDPOINTS}
+
+
+def row_of(method: str, path: str) -> Endpoint | None:
+    """The row of `method` `path`, None when the table declares none."""
+    return _ROWS.get((method, path))
+
+
+def door_rows(door: str) -> tuple[Endpoint, ...]:
+    """The rows a door may call, in the table's order (UG-21.1)."""
+    return tuple(row for row in ENDPOINTS if door in row.doors)
+
+
+def is_read(method: str, path: str, body: dict[str, Any] | None) -> bool:
+    """Whether a request is a read (UG-21.1), read from the endpoint table: it decides what a client sends again after
+    its answer is lost and how the engine runs the request. A read row is a read whatever its body; a plan row only when
+    its body carries `"plan": true` and no `"staged_if_policy": true`, with which the engine runs the plan on its serial
+    queue; an effect row, and a method and path the table does not declare, never. The engine refuses a body whose
+    `plan` or `staged_if_policy` is not a boolean before it classes it, so only `true` counts here."""
+    row = _ROWS.get((method, path))
+    if row is None or row.cls == EFFECT:
+        return False
+    if row.cls == READ:
+        return True
+    return isinstance(body, dict) and body.get("plan") is True and body.get("staged_if_policy", False) is not True
+
+
+VALIDATION_NEXT = "once its owner has reviewed the draft: tessr draft stop --digest {}"
+"""The last line of the validation's plan, its digest formatted in (ADR-34.2.9): the one `next:` that names the
+validation, which its owner reads; an agent's instructions name it as the `next:` it never follows (ADR-34.2.11.6)."""
+DRAFT_PLAN_NEXT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+"""The `next:` of the commit hook's notice on a tree that drafts every act (ADR-34.2.11.6): the plan, which writes
+nothing, for the human to review."""
+HOOK_RUN = "tessr system pre-commit"
+"""The command each commit hook runs (ADR-26.2.18), its whole behaviour."""
+INSTALL_LINE = "uv tool install git+https://github.com/CodeRoasted/tessera"
+"""The command that installs `tessr`, as the first hour's chapter of the guide gives it (UG-1.1's step 1): the `next:` of a
+hook that finds no `tessr` (`hook_guard`), checked against that chapter's block."""
+
+
+def hook_guard(hook: str) -> str:
+    """The line a hook Tessera writes at `hook` runs before its gate line (ADR-26.2.18, AC-463): where the PATH git
+    gives the hook holds no `tessr`, the commit, or for `pre-merge-commit` the merge, is refused with
+    `E-HOOK-TESSR` and the install as its `next:`, printed by `printf '%s\\n'`, which prints each line as written, each
+    quoted for the shell (`shlex.quote`); with `tessr` on the PATH it does nothing."""
+    act = "the merge" if hook == "pre-merge-commit" else "the commit"
+    refusal = (f"tessr: error[E-HOOK-TESSR]: {hook}: this hook runs tessr, which is not on the PATH git gave it, so "
+               f"{act} is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found "
+               "the hook and no tessr.")
+    lines = " ".join(shlex.quote(line) for line in (refusal, f"  next: {INSTALL_LINE}"))
+    return f"command -v tessr >/dev/null 2>&1 || {{ printf '%s\\n' {lines} >&2; exit 1; }}"
+
+
+HOOK_GATE_NEXT = (f"make this line the first command of that hook, or add it to the configuration of the tool that runs "
+                  f'it: "{HOOK_RUN} || exit $?"')
+HOOK_GATE_LINES = (f"exec {HOOK_RUN}", f"{HOOK_RUN} || exit $?")
+"""The two lines that carry the gate's verdict to a hook's exit (ADR-26.2.18), compared word by word: `exec` replaces
+the shell, and `|| exit $?` leaves with the gate's code when it refuses."""
+HOOK_LOST_NEXT = f'make it the first command of that hook, after its #! line: "{HOOK_RUN} || exit $?"'
+"""The two `next:` lines of the hook notice that give a line to write into a hook (ADR-26.2.24.7): a line to write is a
+value, between double quotes, and no command; run as one, it would end the reader's shell when the check refuses."""
+HOOK_CRLF_NEXT = "convert that hook's line endings to LF, then: tessr setup hooks"
+"""The `next:` of the hook notice at a hook holding a carriage return, which git cannot run as written (ADR-26.2.18)."""
+"""The `next:` of the hook notice at a line that runs the gate in another form, whose verdict may not reach the hook's
+exit (ADR-26.2.18)."""
+"""The `next:` of the hook notice at a commit hook Tessera did not write and does not recognise as running the gate
+(ADR-26.2.18): the line that runs it, in that hook or in the hook manager's configuration."""
+FETCHED_PREFIX = "refs/tessera/fetched/"
+FETCHED_RESET_PREFIX = "refs/tessera/fetched-reset/"
+FETCHED_FLOOR_PREFIX = "refs/tessera/fetched-floor/"
+FETCHED_CLEARED_PREFIX = "refs/tessera/fetched-cleared/"
+VIEW_PREFIXES = (FETCHED_PREFIX, FETCHED_RESET_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_CLEARED_PREFIX)
+"""Where a clone holds its view of a remote (ADR-2.2): the ledgers, the reset refs, the floors and the clear's witness,
+each under `<prefix><remote>`; a `fetch` value whose destination starts with one is a line of Tessera's
+(`registries.fetchlines`)."""
+
+
+def refspec_destination(value: str) -> str:
+    """The destination of a refspec: what follows its first `:`, empty for one with none."""
+    _, colon, after = value.removeprefix("+").partition(":")
+    return after if colon else ""
+
+
+def names_view_of(value: str, remote: str) -> bool:
+    """Whether the destination of the refspec `value` is in `remote`'s own view (`VIEW_PREFIXES`)."""
+    to = refspec_destination(value)
+    if to.startswith(FETCHED_CLEARED_PREFIX):
+        return to in (f"{FETCHED_CLEARED_PREFIX}{remote}", f"{FETCHED_CLEARED_PREFIX}{remote}*")
+    return any(to.startswith(f"{prefix}{remote}/") for prefix in VIEW_PREFIXES[:3])
+
+
+def fetch_lines_text(answer: dict[str, Any], plan_only: bool, every: bool) -> list[str]:
+    """The lines a command prints of its repair of the lines of Tessera's in git's fetch configuration (ADR-2.2), from
+    its JSON (`fetchlines.Repair.to_json`): for each remote a line of another remote's view was taken from, in the order
+    git lists them, `removed remote.<name>.fetch: <n> lines that fetched into another remote's ledger view`; then, for
+    the remote it writes, `wrote remote.<R>.fetch: <n> lines, so git fetch and git pull bring the ledgers`. A line of
+    the remote's own view that was edited is replaced, and the `wrote` line counts it. `would remove` and `would write`
+    under a plan. With `every` (`tessr setup hooks`), the remote's line is also printed when nothing is written:
+    `unchanged remote.<R>.fetch`, or, when the key holds no value, the `kept` line."""
+    remote = answer["remote"]
+    counts: dict[str, int] = {}
+    for line in answer["removed"]:
+        if line["remote"] != remote or not names_view_of(line["value"], remote):
+            counts[line["remote"]] = counts.get(line["remote"], 0) + 1
+    out = [f"{'would remove' if plan_only else 'removed'} remote.{name}.fetch: {quantity(count, 'line', 'lines')} "
+           "that fetched into another remote's ledger view" for name, count in counts.items()]
+    name = f"remote.{remote}.fetch"
+    written = len(answer["wrote"])
+    if written:
+        out.append(f"{'would write' if plan_only else 'wrote'} {name}: {quantity(written, 'line', 'lines')}, so git "
+                   "fetch and git pull bring the ledgers")
+    elif every and answer["kept"]:
+        out.append(f"kept {name}: it holds no value, and a first one would stop git fetch from fetching {remote}'s "
+                   "branches")
+    elif every:
+        out.append(f"unchanged {name}")
+    return out
+
+
+FETCH_NEXT = "tessr system fetch"
+"""The refresh every `next:` names (ADR-26.2.24.3, RUL-167.8): `tessr system fetch`, which fetches and never grants,
+never a bare `tessr sync`, which would grant a draft as a side effect of following unrelated advice, nor `tessr sync
+--plan`, which reads the remote and moves no ref; the engine writes it into findings and the client into the sync
+notice."""
+SCOPE_TOO_LONG = "the fetch takes longer than a check waits"
+"""The failure of a lazy fetch of a foreign scope stopped at its total bound (ADR-33.2.3), recorded as any failure is,
+so its back-off applies; `check` says it with its own notice, the fetch to run."""
+
+
+def init_ask_next(preset: str | None) -> str:
+    """The `next:` of `E-INIT-ASK` (ADR-26.2.23, ADR-26.2.24.2): the named choice of the two routes with no terminal,
+    every default taken when the repository's owner chose them, or the proposal written and answered in the file, each
+    command repeating `--preset <name>` when it was given, so a script or an agent with no terminal reads its way
+    through. A choice holds two clauses (ADR-26.2.24.7): the terminal, which a reader at one needs no line to find, is
+    the one left out."""
+    command = "tessr init" + (f" --preset {preset}" if preset is not None else "")
+    return (f"to take every default, when the repository's owner chose them: {command} --defaults; to answer in "
+            f"writing, print the proposal for the repository's owner and save the answers as .tessera/registries.toml: "
+            f"{command} --plan")
+
+
+def init_ask_refusal(preset: str | None, ended_at: str | None = None) -> TesseraError:
+    """`E-INIT-ASK` (ADR-26.2.23, RUL-165.1, ADR-26.2.24.2): no draft and nobody to ask its decisions, refused by the
+    engine; or, `ended_at` naming the question it was asked, the input of a terminal ended before the last answer,
+    refused by the client. Nothing is written."""
+    if ended_at is not None:
+        return fail("E-INIT-ASK", REGISTRIES_FILE, "the input ended before every question was answered, and nothing "
+                    "was written", f"an answer to {ended_at}", "the end of input", init_ask_next(preset))
+    return fail("E-INIT-ASK", REGISTRIES_FILE, "the draft holds decisions its owner makes, and no terminal "
+                "is here to ask them", "a terminal, or the answers written", "neither", init_ask_next(preset))
+
+
+YES, NO = ("y", "yes"), ("n", "no")
+"""The words a yes-or-no question takes, in any case (ADR-26.2.23): `init`'s and `setup agents`' (ADR-26.2.24.4)."""
+
+
+def yes_no(value: str) -> str | None:
+    """Why `value` answers no yes-or-no question (ADR-26.2.23): none of `y`, `yes`, `n`, `no`, in any case."""
+    return None if value.lower() in YES + NO else f"{value} is none of y, n"
+
+
+def answered_yes(value: str) -> bool:
+    """Whether the checked answer `value` says yes."""
+    return value.lower() in YES
+
+
+AGENTS_COMMAND = "tessr setup agents"
+
+
+def agents_ask_refusal(at: str, ended: bool = False) -> TesseraError:
+    """`E-AGENTS-ASK` (ADR-26.2.24.4) at `at`, the first file asked with no answer: `setup agents` would edit a file the
+    project holds, and nobody answered for it, with no terminal, or, `ended`, an input that ended at its question. Its
+    `next` names the terminal, then the plan, which lists every file to answer with `--edit` or `--leave`: a command
+    stands alone or after its clause's last `: ` (ADR-26.2.24.7's rule 2)."""
+    route = (f"to answer at a terminal: {AGENTS_COMMAND}; to answer in writing, read what it would add, then answer "
+             f"each file with --edit or --leave: {AGENTS_COMMAND} --plan")
+    if ended:
+        return fail("E-AGENTS-ASK", at, "the input ended before every file was answered, and nothing was written",
+                    f"an answer for {at}", "the end of input", route)
+    return fail("E-AGENTS-ASK", at, "setup agents would add Tessera's block to a file this project holds, and no terminal "
+                "is here to ask", "a terminal, or an answer for each such file", "neither", route)
+
+
+ABOVE_VIEW_PLAN_AFTER = "still above after the fetch, tessr adopt claims it"
+"""What the text of an adoption plan holding an assignment above the ledger view says, on the line before its
+`next:`, the fetch alone (UG-2.1): a number still above after the fetch is claimed by `tessr adopt`."""
+
+
+NAME_NOTICE = "{path} starts with a number but {template} does not name it{held}; if it is a record"
+"""The name notice's head after `notice[name]: ` (ADR-5.2): a file of a `"named"` storage whose name starts with a
+number its template does not name, printed by `check`, the commit hook and `tessr status`, never a finding; `held` is
+empty where the number is free, else `name_holder`'s words."""
+
+
+def name_holder(holder: dict[str, str | None] | None) -> str:
+    """The words the name notice adds when the number a name states is held (ADR-5.2): `, and <id> is <path>, so
+    adopting it takes another number`, the holder's state in place of a path it does not have; empty for None."""
+    if holder is None:
+        return ""
+    return f", and {holder['id']} is {holder['path'] or holder['state']}, so adopting it takes another number"
+
+
+def above_view(counter: int) -> str:
+    """The words for a number above the counter of this clone's ledger view (UG-10.2): the view notice of `tessr
+    status` and the annotation of `adopt --plan`, which the client prints, and the `found` of `check`, which the
+    engine writes, say it in these words (AC-219)."""
+    return f"above this clone's ledger view at counter {counter}; it may have been granted"
+
+
+def retired_move(entry_id: str, recorded: str) -> str:
+    """The words for a candidate git proves to be an exact move of a retired entry's file (ADR-5.2): the `found` of
+    `check`'s finding (AC-29) and the reason the hook withholds it (AC-30) say it in these words."""
+    return f"the file of {entry_id}, retired, moved from {recorded}"
+
+
+def withheld_reason(item: dict[str, Any]) -> str:
+    """Why the hook's adoption withheld a candidate (AC-30), from its `withheld` item: the pending entry its name or
+    first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
+    registry holds, the retired entry whose file it is, the `storage` table the commit changes, or the history the
+    clone lacks to tell. Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)`
+    (ADR-26.2.24.11)."""
+    if "storage" in item:
+        return f"the commit changes {item['storage']}; adopt it once the change lands"
+    if "pending" in item and isinstance(item["pending"], list):
+        return f"the file states {', '.join(item['pending'])}, pending"
+    if "pending" in item:
+        return f"the earlier file of {item['pending']}, pending"
+    if "unbound" in item:
+        return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
+    if "retired" in item:
+        return retired_move(item["retired"], item["from"])
+    why = "this clone is shallow" if item["unproven"] == "shallow" else "this repository holds info/grafts"
+    return f"git cannot prove which entry it is: {why}"
+
+
+PACKAGE = Path(__file__).resolve().parents[1]
+"""The directory of the imported `tessr` package, whose files make its build."""
+
+
+@lru_cache(maxsize=1)
+def build_digest() -> str:
+    """The build of this process (UG-21.1, amended): its package's digest (`package_digest`), computed once, at the
+    first call. A client and an engine of different builds never serve each other. A door that lives beyond one
+    request calls it when it starts (UG-21.1, a stale client), so that its build names the code it imported."""
+    return package_digest()
+
+
+def package_files(root: str) -> list[tuple[bytes, str]]:
+    """Every regular file below the directory `root`, outside `__pycache__/` and not a symbolic link, a directory that
+    is a symbolic link entered by no path: its path relative to `root` as UTF-8 bytes, components joined by `/`, and
+    its path to read, sorted by those bytes (ADR-3.2, the walk)."""
+    found = []
+    pending = [(root, b"")]
+    while pending:
+        directory, prefix = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if entry.name == "__pycache__":
+                    continue
+                relative = prefix + entry.name.encode("utf-8", "surrogateescape")
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append((entry.path, relative + b"/"))
+                elif entry.is_file(follow_symlinks=False):
+                    found.append((relative, entry.path))
+    found.sort()
+    return found
+
+
+def package_digest() -> str:
+    """The digest of the `tessr` package on disk now: the SHA-256 of `<version> NUL`, the version its metadata states
+    now (ADR-3.2, which lives outside the package directory, so a version bumped alone is a new build), then of
+    `<relative path> NUL <byte length> NUL <bytes>` for every regular file of the package directory, every domain
+    included (ADR-19), outside `__pycache__/` and not a symbolic link, sorted by relative POSIX path as UTF-8 bytes
+    (`package_files`), each file read once. A copy with no version raises `Uninstalled`."""
+    digest = hashlib.sha256(stated_version().encode("utf-8") + b"\0")
+    for relative, path in package_files(os.fspath(PACKAGE)):
+        with open(path, "rb") as file:
+            data = file.read()
+        digest.update(relative + b"\0" + str(len(data)).encode("ascii") + b"\0")
+        digest.update(data)
+    return digest.hexdigest()
+
+
+def canonical_json(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def ledger_digest(heads: dict[str, str | None]) -> str:
+    """The digest of the Ledger heads an answer read (ADR-26.2.8): the first 12 hex digits of the SHA-256 of one line
+    `<key>\\t<head>` per Ledger the configuration declares, in key order by UTF-8 bytes, an absent head empty. The
+    engine computes it for `brief`, `resolve` and `status <registry>`, the CLI door for `check` from the heads its
+    answer carries (ADR-26.2.20): one digest, whichever reads the heads."""
+    lines = "".join(f"{key}\t{heads[key] or ''}\n" for key in sorted(heads, key=lambda key: key.encode("utf-8")))
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()[:12]
+
+
+def coordinate_text(coordinate: dict[str, Any]) -> str:
+    """A coordinate stamp as its line writes it after `coordinate: ` (UG-4.3), and as a declaration's ledger commit
+    records the working tree it previewed (UG-12.1)."""
+    if coordinate["tree"] == "commit":
+        return (f"commit {coordinate['commit']}" if coordinate["commit"] is not None
+                else "none (the default branch's configuration did not load)")
+    text = (f"{coordinate['tree']} at {coordinate['head']}, "
+            f"{quantity(coordinate['differ'], 'path differs', 'paths differ')}")
+    return text + (f" (digest {coordinate['digest']})" if coordinate["digest"] else "")
+
+
+HORIZON_LIMIT = "an old id outside the repository now points at a different document"
+"""The stated limit a notice of freed ids ends with (RUL-158.4)."""
+
+
+def horizon_text(item: dict[str, Any]) -> str:
+    """A `notice[horizon]` line after its `tessr: notice[horizon]: ` (ADR-6.2)."""
+    at = item["start"][:12]
+    numbers = item["numbers"]
+    if item["prefix"] is None:
+        return (f"{item['label']}: the horizon {at} frees the numbers {item['deleted']} deleted files stated "
+                f"({numbers[0]} to {numbers[-1]}), for a registry declared there from now on")
+    prefix = item["prefix"]
+    span = f"{prefix}-{numbers[0]} to {prefix}-{numbers[-1]}"
+    if item["kept_rows"]:
+        return (f"{item['label']}: the horizon {at} frees {span}, the numbers at or below the floor ref of {prefix} at "
+                f"{item['floor']} that no row holds, which adoption no longer refuses; its rows keep every grant; "
+                f"{HORIZON_LIMIT}")
+    behind = (f"the floor ref of {prefix} at {item['floor']}, and {item['deleted']} deleted files," if item["floor"] is not None
+              else f"{item['deleted']} deleted files")
+    return f"{item['label']}: the horizon {at} frees {span} ({behind} lie behind it); {HORIZON_LIMIT}"
+
+
+DEBT_ANSWER, HISTORY_ANSWER, EXCLUDE_ANSWER, FIX_ANSWER = "debt", "history", "exclude", "fix"
+"""The four answers to a folder's debt question (ADR-26.2.25.3): its words, which the engine asks and the command
+line prints, live here, where the thin client reads them."""
+DEBT_ANSWERS = (DEBT_ANSWER, HISTORY_ANSWER, EXCLUDE_ANSWER, FIX_ANSWER)
+"""The four answers to a folder's debt_question, in the order the debt_question names them."""
+DEBT_STAKES = ("For each one asked below: debt (judged and counted, never blocks a commit), history (read, never judged), "
+               "exclude (not read), or fix (judged, blocks a commit until fixed).")
+"""What the debt line says of the four answers, so the debt_question needs no guide."""
+DEBT_QUESTION = "Keep it as debt, record it as history, exclude it, or fix it?"
+DEBT_INIT_SUBJECT = "the registries declared above give"
+"""What `init`'s debt line says gives the findings; `setup declare` says `declaring <key> gives`."""
+
+
+def debt_root_file(unit: dict[str, Any]) -> bool:
+    """Whether a unit is a file at the repository root, asked about alone (RUL-169.1)."""
+    return "/" not in unit["unit"] and unit["paths"] == [unit["unit"]]
+
+
+def debt_stake_line(subject: str, units: list[dict[str, Any]]) -> str:
+    """The line before the questions: `subject`, then what the questions below ask about, each folder and each file
+    at the repository root, which is asked about alone (`debt_root_file`), counted as what it is."""
+    findings = sum(unit["findings"] for unit in units)
+    files = sum(unit["files"] for unit in units)
+    alone = sum(1 for unit in units if debt_root_file(unit))
+    asked = " and ".join(part for count, part in (
+        (len(units) - alone, quantity(len(units) - alone, "folder", "folders")),
+        (alone, quantity(alone, "file at the repository root", "files at the repository root"))) if count)
+    return (f"debt: {subject} {quantity(findings, 'finding', 'findings')} in {quantity(files, 'file', 'files')}, in "
+            f"{asked}. {DEBT_STAKES}")
+
+
+def debt_facts(unit: dict[str, Any]) -> str:
+    """A unit's findings as its debt_question states them: counted, then by code, most first."""
+    codes = ", ".join(f"{code} {count}" for code, count in unit["codes"].items())
+    files = "" if debt_root_file(unit) else f" in {quantity(unit['files'], 'file', 'files')}"
+    return f"{quantity(unit['findings'], 'finding', 'findings')}{files} ({codes})"
+
+
+def debt_question(unit: dict[str, Any]) -> str:
+    """A unit's question, its default `debt` in brackets."""
+    return f"{unit['unit']}: {debt_facts(unit)}. {DEBT_QUESTION} [{DEBT_ANSWER}]"
+
+
+def debt_candidate_lines(unit: dict[str, Any]) -> tuple[str, ...]:
+    """The lines that follow a unit's question, whatever the answer (ADR-26.2.24.7): each file of the unit that stays
+    an unregistered candidate of a Registry the run declares, since debt never covers that refusal, with the adoption
+    once the declaration lands or the exclusion."""
+    return tuple(f"{item['path']} is a candidate of registry {item['registry']} that debt does not cover, so every "
+                 "commit that changes it is refused; if it is a record, adopt it once the declaration lands: tessr "
+                 f"adopt {operand(item['path'])} --plan; if it is not: exclude it in "
+                 f"registries.{item['registry']}.storage.exclude" for item in unit.get("unregistered", ()))
+
+
+def debt_default_pattern(unit: dict[str, Any]) -> str:
+    """The pattern `history` and `exclude` propose: the folder's `<folder>/**`, a root file's own path."""
+    return unit["unit"] if debt_root_file(unit) else f"{unit['unit']}/**"
+
+
+def debt_pattern_prompt(unit: dict[str, Any], answer: str) -> str:
+    """The debt_question after `history` or `exclude`, its default in brackets."""
+    asked = "Pattern to record as history?" if answer == HISTORY_ANSWER else "Pattern to exclude?"
+    return f"{asked} [{debt_default_pattern(unit)}]"
+
+
+def debt_answer_problem(value: str) -> str | None:
+    """Why `value` answers no folder's debt_question: none of its four words, in any case."""
+    return None if value.lower() in DEBT_ANSWERS else \
+        f"{value if value else 'an empty answer'} is none of {', '.join(DEBT_ANSWERS)}"
+
+
+def debt_plan_comment(unit: dict[str, Any]) -> str:
+    """The comment `init --plan` writes above a unit's paths in `debt`, which the owner edits to his answer."""
+    return (f"# {unit['unit']}: {quantity(unit['findings'], 'finding', 'findings')} in "
+            f"{quantity(unit['files'], 'file', 'files')}. For history, add \"{debt_default_pattern(unit)}\" to "
+            "citations.history, or to exclude it, to citations.exclude, and delete these lines; to fix it, delete them.")
+
+
+def debt_growth_line(item: dict[str, Any]) -> str:
+    """What `setup declare` prints per debt file the declaration grows, in the commit notice's form (ADR-8.2)."""
+    return (f"adds {quantity(item['added'], 'finding', 'findings')} to the debt of {item['path']} "
+            f"({item['before']} → {item['after']})")
+
+
+def fix_path_refusal(worktree: Path, path: str) -> TesseraError | None:
+    """`E-CLI-USAGE` of a `tessr fix` path operand (ADR-26.2.25.7), a repository path, `""` or `.` for the root, that
+    names no file or folder of the working tree at `worktree`, lies outside it or under `.git`; None for one that
+    names one. The door refuses it before an engine starts, the engine for any other caller."""
+    parts = [] if path in ("", ".") else path.split("/")
+    full = worktree.joinpath(*parts)
+    if ".." not in parts and parts[:1] != [".git"] and (full.is_file() or full.is_dir()):
+        return None
+    shown = path or "."
+    return fail("E-CLI-USAGE", shown, f"{shown} names no file or folder of the working tree",
+                "a file or a folder of the working tree", operand(shown),
+                "name a file or a folder of the working tree: tessr fix <path>")

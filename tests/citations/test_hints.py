@@ -1,0 +1,295 @@
+"""The prompt hint's matches and note (ADR-22, UG-6.3, UG-6.3): AC-201, AC-202 and AC-204's determinism. A hint
+names addresses and titles, quotes the prompt, and never prints a node's text."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from support.hint import hook_answer, hook_printed
+from support.refused import refused_repo
+from support.world import local_repo_with, write_lf
+from tessr.citations import brief
+from tessr.citations import hints as hinting
+from tessr.foundation.slug import slug, words
+from tessr.engine.service import Service
+from tessr.foundation import notes
+
+REGISTRIES = """\
+schema = 14
+
+[project]
+name = "hints"
+
+[registries.dec]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+
+[global]
+files = ["docs/lexicon.md"]
+prefix = "LEX"
+title = "Names"
+
+[global.rows]
+on = "table"
+column = "Term"
+"""
+LONG_TITLE = ("Archive every rotated segment of the write-ahead journal before the compactor reclaims its space on "
+              "the volume")
+TITLES = {1: "Engine per clone thin doors", 2: "One ledger per registry", 3: "Shared title", 4: "Shared title",
+          5: "Old title", 6: "New title", 7: LONG_TITLE, 8: "Cache channel export", 9: "Cache channel auth",
+          12: "Cache channel window"}
+SECTIONS = {1: ["Release cadence plan", "Decision"], 2: ["Release cadence plan", "Decision"]}
+# Words other entries' bodies hold, so each title's anchor (ADR-22.2.1) is the run its test sends: "engine" for DEC-1,
+# "cache channel" for DEC-8, DEC-9 and DEC-12, "quota mirror" for DEC-11 once retitled "Quota mirror cursor".
+USED = {13: "thin doors export auth window cursor", 14: "export auth window", 15: "export auth window"}
+TERMS = ["clone", "Ledger", "Floor door"]
+TEXT = "a body no hint may print"
+MEANING = "a meaning no hint may print"
+HEADER = notes.HEADER
+
+
+def documents() -> dict[str, str]:
+    files = {}
+    for number in range(1, 20):
+        title = TITLES.get(number, f"Number {number}")
+        body = "".join(f"## {section}\n\n{TEXT} ({section.lower()}).\n\n" for section in SECTIONS.get(number, []))
+        used = f"Also {USED[number]}.\n\n" if number in USED else ""
+        files[f"docs/dec/DEC-{number}.md"] = f"# DEC-{number} — {title}\n\n{TEXT}, decision {number}.\n\n{used}{body}"
+    rows = "".join(f"| {term} | {MEANING} ({term.lower()}). |\n" for term in TERMS)
+    files["docs/lexicon.md"] = f"# Lexicon\n\n| Term | Meaning |\n|---|---|\n{rows}"
+    return files
+
+
+def hint_repo(world, name: str = "repo") -> Path:
+    """DEC-1 to DEC-19 bound (DEC-3 and DEC-4 share a title; DEC-1 and DEC-2 hold a section titled alike; DEC-7's
+    title is over 96 bytes), DEC-5 retired by DEC-6, and the global registry's names clone (LEX-1), Ledger (LEX-2) and
+    Floor door (LEX-3), in local mode."""
+    repo = local_repo_with(world, documents(), registries=REGISTRIES, adopt=("docs/dec",), name=name)
+    retired = world.tessr(repo, "retire", "--now", "DEC-5", "--by", "DEC-6", "--reason", "replaced")
+    assert retired.code == 0, retired.out + retired.err
+    return repo
+
+
+def hinted(world, repo: Path, text: str) -> dict:
+    """`tessr system hint - --json` with `text` on standard input: a 32 KiB prompt is longer than a Windows command line."""
+    result = world.tessr(repo, "system", "hint", "-", "--json", stdin=text.encode("utf-8"))
+    assert result.code == 0 and result.err == "", f"tessr system hint {text!r}: exit {result.code}\n{result.out}{result.err}"
+    return result.json()
+
+
+def named(world, repo: Path, text: str) -> list[tuple[str, str, str | None]]:
+    return [(item["address"], item["class"], item["why"]) for item in hinted(world, repo, text)["items"]]
+
+
+def suggested(world, repo: Path, argument: str) -> list[str]:
+    """The addresses "did you mean" offers for `tessr brief <argument>` (AC-293)."""
+    result = world.tessr(repo, "brief", argument, "--json")
+    assert result.code == 1, f"tessr brief {argument}: exit {result.code}, expected a refusal\n{result.out}"
+    return [item["address"] for item in result.error().get("suggestions", [])]
+
+
+# -- AC-201 ---------------------------------------------------------------------------------------------------------
+
+def test_ac201_addresses_inside_code_too_and_a_retired_one_names_its_successor(world):
+    repo = hint_repo(world)
+    assert named(world, repo, "compare DEC-2 with `DEC-1` and DEC-1.release-cadence-plan") == [
+        ("DEC-2", "address", None), ("DEC-1", "address", None), ("DEC-1.release-cadence-plan", "address", None)]
+    [retired] = hinted(world, repo, "what did DEC-5 say?")["items"]
+    assert (retired["address"], retired["title"], retired["why"]) == (
+        "DEC-5", "Old title", 'retired; superseded by DEC-6 "New title"'), retired
+    assert retired["superseded_by"] == [{"address": "DEC-6", "title": "New title", "state": "bound"}], retired
+
+
+def test_ac201_a_declared_name_in_any_case_and_spacing(world):
+    repo = hint_repo(world)
+    assert named(world, repo, "the CLONE sits by the floor   DOOR") == [
+        ("LEX-3", "name", 'name "floor DOOR"'), ("LEX-1", "name", 'name "CLONE"')]
+    assert named(world, repo, "a Floor-door") == [("LEX-3", "name", 'name "Floor-door"')]
+
+
+def test_ac201_a_title_by_a_run_of_half_its_tokens(world):
+    repo = hint_repo(world)
+    assert named(world, repo, "how is the Engine-per-clone started?") == [
+        ("LEX-1", "name", 'name "clone"'), ("DEC-1", "title", 'title words "Engine-per-clone"')]
+    assert named(world, repo, "the engine per day") == [], "a run of 2 of 5 tokens named DEC-1"
+    assert named(world, repo, "one shared title for all") == [], "a title two entries share named one"
+    assert named(world, repo, "our release cadence plan") == [], "a section's title named a node"
+    assert named(world, repo, "a cache channel, then") == [
+        ("DEC-12", "title", 'title words "cache channel"'), ("DEC-8", "title", 'title words "cache channel"'),
+        ("DEC-9", "title", 'title words "cache channel"')], "ties are not by address bytes"
+
+
+def test_ac201_near_on_address_shapes_and_quoted_spans_only(world):
+    repo = hint_repo(world)
+    found = named(world, repo, "is DEC-21 right?")
+    expected = suggested(world, repo, "DEC-21")
+    assert [address for address, _, _ in found] == expected and expected, (found, expected)
+    assert {(kind, why) for _, kind, why in found} == {("near", 'did you mean, for "DEC-21"')}, found
+    assert named(world, repo, "about dec-2") == [("DEC-2", "near", 'did you mean, for "dec-2"')]
+    assert [item[0] for item in named(world, repo, "see `ledgr` here")] == suggested(world, repo, "ledgr") == ["LEX-2"]
+    assert [item[0] for item in named(world, repo, 'see "ledgr" here')] == ["LEX-2"]
+    assert named(world, repo, "the ledgr is late") == [], "a prose word at distance 1 named a term"
+    assert named(world, repo, "please close the door") == [], "close is one letter from clone"
+
+
+def test_ac201_one_item_per_address_in_class_order(world):
+    repo = hint_repo(world)
+    found = named(world, repo, 'the clone of "ledgr" and LEX-1, then DEC-22 and one ledger per registry')
+    assert found == [("LEX-1", "address", None), ("LEX-2", "name", 'name "ledger"'),
+                     ("DEC-2", "title", 'title words "one ledger per registry"'),
+                     ("DEC-12", "near", 'did you mean, for "DEC-22"')], found
+
+
+# -- AC-202 ---------------------------------------------------------------------------------------------------------
+
+EIGHT = "DEC-7 DEC-1 DEC-2 DEC-6 DEC-8 DEC-9 DEC-10 DEC-11"
+GOLDEN = (HEADER + "\n"
+          '- DEC-7 "Archive every rotated segment of the write-ahead journal before the compactor reclaims its space…"\n'
+          '- DEC-1 "Engine per clone thin doors"\n'
+          '- DEC-2 "One ledger per registry"\n'
+          '- DEC-6 "New title"\n'
+          '- DEC-8 "Cache channel export"\n'
+          "(+3 not shown)")
+FIVE = 'tessr: 5 relevant: DEC-7 "Archive every rotated segment of…"; DEC-6 "New title" (+3 more)'
+"""The notice of `EIGHT`, 91 bytes: it counts the 5 matches of the note, `(+3 not shown)` standing in the note only,
+and shows DEC-7 and DEC-6, tried in the note's order: DEC-1 would take it to 109 bytes, DEC-2 to 105 and DEC-8 to
+121."""
+SIX = EIGHT.rsplit(" ", 2)[0]
+"""Six addresses: the note shows the same 5 as for `EIGHT`, `(+1 not shown)`, and the notice is `FIVE`, its count of
+the matches it leaves out never the note's."""
+
+
+def test_ac202_the_hook_prints_the_note_within_its_bounds(world):
+    repo = hint_repo(world)
+    printed = hook_answer(world, repo, f"look at {EIGHT}")
+    assert sorted(printed) == ["hookSpecificOutput", "systemMessage"], printed
+    context = printed["hookSpecificOutput"]["additionalContext"]
+    assert context == GOLDEN, f"the note:\n{context}\nexpected:\n{GOLDEN}"
+    assert len(context.encode("utf-8")) <= notes.MAX_BYTES, len(context.encode("utf-8"))
+    assert printed["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit", printed
+    assert printed["systemMessage"] == FIVE, printed
+    assert len(FIVE.encode("utf-8")) == 91, FIVE
+    six = hook_answer(world, repo, f"look at {SIX}")
+    assert six["hookSpecificOutput"]["additionalContext"] == GOLDEN.replace("(+3 not shown)", "(+1 not shown)"), six
+    assert six["systemMessage"] == FIVE, six
+    assert TEXT not in json.dumps(printed) and MEANING not in json.dumps(printed), "the hint printed a node's text"
+    [seventh] = [item for item in hinted(world, repo, EIGHT)["items"] if item["address"] == "DEC-7"]
+    assert seventh["cut"] is True and len(seventh["title"].encode("utf-8")) <= notes.TITLE_BYTES + len("…".encode()), \
+        seventh
+    assert hook_printed(world, repo, "nothing declared here") == "", "the hook printed for a prompt naming nothing"
+    assert world.tessr(repo, "system", "hint", "nothing declared here").out == "", "the human form printed a no-match line"
+
+
+def hook_notice(world, repo: Path, prompt: str) -> str:
+    return hook_answer(world, repo, prompt)["systemMessage"]
+
+
+def test_ac202_the_notice_names_near_misses_apart(world):
+    repo = hint_repo(world)
+    near = suggested(world, repo, "DEC-21")
+    assert near, "the fixture offers no suggestion for DEC-21"
+    alone = hook_notice(world, repo, "is DEC-21 right?")
+    expected = f'tessr: did you mean {", ".join(near)} (for "DEC-21")'
+    assert alone == expected, f"near misses alone:\nactual:   {alone!r}\nexpected: {expected!r}"
+    mixed = hook_notice(world, repo, 'the clone of "ledgr" and LEX-1, then DEC-22 and one ledger per registry')
+    expected = 'tessr: 3 relevant: "clone"; "ledger" (+1 more); did you mean DEC-12 (for "DEC-22")'
+    assert len(expected.encode("utf-8")) == 82, expected
+    assert mixed == expected, f"exact matches and near misses:\nactual:   {mixed!r}\nexpected: {expected!r}"
+    spans = hook_notice(world, repo, 'is DEC-21 like "ledgr"?')
+    expected = f'tessr: did you mean {", ".join(near)} (for "DEC-21"), "Ledger" (for "ledgr")'
+    assert spans == expected, f"near misses of two spans:\nactual:   {spans!r}\nexpected: {expected!r}"
+    exact = hook_notice(world, repo, f"look at {EIGHT}")
+    assert exact == FIVE, exact
+
+
+def test_ac202_the_notice_stays_within_the_note_bound():
+    """Near-miss groups of 64-byte spans take the notice past 96 bytes: they are never cut nor left out, and the notice
+    still holds no more than the note; a match beside them is counted and never shown, since a notice longer than 96
+    bytes shows no match."""
+    near = [{"address": f"DEC-{number}", "title": "t" * 96, "class": "near", "span": f"{number:02d}" + "s" * 62,
+             "why": f'did you mean, for "{number:02d}{"s" * 62}"'} for number in range(1, 9)]
+    match = {"address": "DEC-20", "title": "Short", "class": "address", "span": "DEC-20", "why": None}
+    for items, head in ((near, "tessr: did you mean "), ([match, *near], "tessr: 1 relevant; did you mean ")):
+        shown, left = notes.fitted(items)
+        line = notes.notice(shown)
+        assert "\n" not in line and len(line.encode("utf-8")) <= len(notes.note(shown, left).encode("utf-8")) <= \
+            notes.MAX_BYTES, (len(line.encode("utf-8")), line)
+        groups = [item for item in shown if item["class"] == "near"]
+        assert len(groups) >= 2 and line.startswith(head + 'DEC-1 (for "01s'), line
+        assert line.count("(for ") == len(groups) and all(f'(for "{item["span"]}")' in line for item in groups), line
+    assert "DEC-20" not in line and len(line.encode("utf-8")) > notes.NOTICE_BYTES, line
+
+
+def test_ac202_the_byte_bound_leaves_items_out():
+    items = [{"address": f"DEC-{number}", "title": "t" * 96, "why": f'title words "{"w" * 60}"'}
+             for number in range(1, 9)]
+    shown, left = notes.fitted(items)
+    text = notes.note(shown, left)
+    assert len(text.encode("utf-8")) <= notes.MAX_BYTES < len(notes.note(items[:len(shown) + 1], left - 1).encode())
+    assert left == len(items) - len(shown) and text.endswith(f"(+{left} not shown)"), text
+    assert notes.cut_title("é" * 60) == ("é" * 48 + "…", True)
+
+
+# -- AC-204 ---------------------------------------------------------------------------------------------------------
+
+def test_ac204_byte_identical_in_two_clones_and_after_an_index_rebuild(world):
+    first = hint_repo(world, "first")
+    second = hint_repo(world, "elsewhere/deeper/second")
+    prompts = ["DEC-5 and the CLONE", f"look at {EIGHT}", 'is DEC-21 like "ledgr"?', "a cache channel"]
+    for prompt in prompts:
+        one, two = hook_printed(world, first, prompt), hook_printed(world, second, prompt)
+        assert one and one == two, f"{prompt!r} differs between two clones:\n{one}\n{two}"
+        assert world.tessr(second, "system", "index", "rebuild").code == 0
+        assert hook_printed(world, second, prompt) == one, f"{prompt!r} changed after an index rebuild"
+
+
+def test_ac204_a_long_prompt_is_judged_on_its_first_32768_bytes(world):
+    repo = hint_repo(world)
+    filler = "x " * ((hinting.INPUT_BYTES - 1) // 2) + "x"
+    head = filler + "é"
+    assert len(head.encode("utf-8")) == hinting.INPUT_BYTES + 1
+    assert hinting.judged_text(head + " DEC-2") == filler, "the cut is not back at a code-point boundary"
+    assert named(world, repo, head + " DEC-2") == [], "an address past the first 32768 bytes was judged"
+    assert named(world, repo, filler[:-7] + " DEC-2 " + "é") == [("DEC-2", "address", None)]
+    assert hinting.judged_text("\ud800 DEC-2") is None
+
+
+def test_the_title_table_follows_the_tree(world):
+    """The engine keeps a title table per judged tree (ADR-22): a retitled entry is matched by its new title at
+    once."""
+    repo = hint_repo(world)
+    assert named(world, repo, "the quota mirror") == []
+    path = repo / "docs/dec/DEC-11.md"
+    write_lf(path, path.read_text("utf-8").replace("Number 11", "Quota mirror cursor"))
+    assert named(world, repo, "the quota mirror") == [("DEC-11", "title", 'title words "quota mirror"')]
+
+
+def test_words_are_the_slug_tokens_with_their_spans():
+    for policy in ("ascii", "unicode"):
+        for text in ("Engine-per-clone, thin doors!", "Ærø ﬁle ½ é́x  _a_b", "ŞEHİR 42 1-2", "áb c"):
+            found = words(text, policy)
+            assert "-".join(token for token, _, _ in found) == slug(text, policy), (policy, text, found)
+            assert all(0 <= start < end <= len(text) for _, start, end in found), found
+    assert [(text[start:end]) for text in ["see Engine-per-clone now"] for _, start, end in words(text)] == [
+        "see", "Engine", "per", "clone", "now"]
+
+
+def test_an_address_removed_from_a_temporary_registry_is_named_unresolved_and_its_removing_commit_is_never_read(
+        world, monkeypatch):
+    """The hint names a removed entry unresolved (ADR-22.2, AC-380) by what its Ledger row records, and never walks
+    history for the commit that removed it: the walk is `brief.removing_commit`, the one way a graph reads that commit,
+    here made to count its calls. Sent in process to a `Service` over AC-223's fixture (`support.refused`), where
+    `ITEM-2` is removed and `ITEM-1` bound."""
+    asked = []
+    walk = brief.removing_commit
+    monkeypatch.setattr(brief, "removing_commit", lambda *args: asked.append(args[2].number) or walk(*args))
+    answer = Service(refused_repo(world)).hint("Is ITEM-2 gone, and ITEM-1?", "worktree")
+    assert [(item["address"], item["class"], item["why"]) for item in answer["items"]] == [
+        ("ITEM-1", "address", None), ("ITEM-2", "unresolved", "removed")], answer
+    assert asked == [], "the hint asked for the commit that removed ITEM-2"

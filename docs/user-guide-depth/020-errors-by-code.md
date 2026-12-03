@@ -1,0 +1,330 @@
+# UGD-20 — Errors: where each code points, and its cases
+
+In depth for UG-20: what `tessr explain <CODE>` leaves out. Section 1 says where an error points. Sections 2 and 3
+give each code's cases, its location and what its `next:` names, area by area, and section 4 details the engine's
+refusals. `tessr explain <CODE>` prints what a code means, and the refusal's own `next:` is the fix: take that action
+first.
+
+## 1. Where an error points
+
+A code is a stable identifier, and so is an endpoint's path, so neither follows a command's name: the codes
+`E-RENUMBER-*` and the endpoint `/v1/renumber` belong to `tessr fix renumber`, and the codes `E-READDRESS-*` and the
+endpoint `/v1/readdress` to `tessr fix name`.
+
+**The location.**
+
+| Error | `<location>` |
+|---|---|
+| A TOML syntax error | `<file>:<line>:<col>` |
+| A schema or semantic error of the configuration | `<file>#<dotted.key.path>` |
+| An error of a form, a row, an Entry (one numbered document or row) or a Citation | `<path>:<line>:<col>` in the Judged tree, the tree the command judged: a commit, the staged content or the working tree (UG-7.1) |
+| Any other | the thing the error is about, by its own name: a Registry key or a prefix, an Address, a ref or a remote, a hook (`pre-commit`), the command or the option you typed (`tessr mint`, `digest`), a setting (`mcp.max_calls_per_minute`, `TESSR_ENGINE_IDLE_SECONDS`), an endpoint's path (`/v1/mint`), a path such as `.git/shallow`, or `engine` |
+
+**The JSON form.** The API, and every command under `--json`, returns the same fields as `{"error": {"code",
+"location", "message", "expected", "found", "next"}}`, with `"suggestions"` when a resolution refusal has any. A
+refused `tessr setup validate` writes `"error"` as a list of such objects, one per defect, even for one.
+
+**A command in a message runs as written** when pasted into a POSIX shell, so each operand it interpolates, a path, a
+Locator, a Registry's title, a declared name, a remote, a ref or an operand you typed, is one word there:
+
+| The operand | Written |
+|---|---|
+| No character of it is special to the shell | as it is |
+| It holds a blank, an operator (`\|`, `&`, `;`, `<`, `>`, parentheses), a single quote, a glob or brace character (`*`, `?`, brackets, braces), starts with `#` or `~`, or is empty | between double quotes: `tessr adopt ".tessera/registries.toml#Field notes" --plan` |
+| A declared name given as an operand of its own | between double quotes, whatever it holds: `tessr fix name "Ledger" "Allocation ledger" --plan` |
+| It holds `"`, `$`, a backtick, `\` or `!` | in the single-quoted form of Python's `shlex.quote`: `'Say "hi"'` |
+
+**No warnings.** No verdict holds a warning. `tessr status`'s notices (UG-13.4, UGD-7.1, UGD-14, UG-10.2) carry no
+code and are not diagnostics.
+
+## 2. The general codes
+
+The codes of the configuration, of convergence and allocation, of the command line, of git and of the engine:
+
+| Code | When | Exit |
+|---|---|---|
+| `E-CONFIG-SYNTAX` | TOML does not parse | 1 |
+| `E-CONFIG-SCHEMA` | missing key, unknown key, wrong type, pattern mismatch, wrong `schema`; `project.default_branch` missing in Local mode, a repository with no remote, whose ledgers, the records of the numbers each Registry granted, live in the clone (UG-1.4), or present with a remote; the formats `tessera-row-syntax`, keys and types of UGD-15 | 1 |
+| `E-CONFIG-SEMANTIC` | a rule of S1–S15 broken (UGD-15) | 1 |
+| `E-CONFIG-SOURCE` | Default branch or a configuration file absent at the coordinate, or another remote declared there (in Local mode, another remote or branch); in Remote mode, no HEAD recorded for the remote, or a recorded HEAD naming a branch the clone does not hold (UG-1.4), or the remote's HEAD naming another branch or none when convergence writes a Ledger ref (UGD-15) | 1 |
+| `E-CONFIG-ENV` | an engine setting in the environment (UG-19.1), `TESSR_ENGINE_IDLE_SECONDS`, `TESSR_MINT_RETRY_SECONDS` or `TESSR_RECORD_CACHE_BYTES`, holds no value of its kind, `bogus`, `inf` and `nan` included; located at the variable's name, `found` its value, `next` `set <variable> to <kind>, or unset it for the default (<default>)`; the client refuses it before it starts an engine, and an engine started under it writes the refusal to `engine.log` as one line and exits | 1 |
+| `E-CONFIG-LAYOUT` | a declaration a command must rewrite is in a layout its editor does not write: a storage table outside the inline table, the `[registries.<key>.storage]` table and dotted keys (UG-16.2), or a registries.toml flag outside the Registry's own `[registries.<key>]` table, or a Document form or shape `tessr setup detect` writes for a Registry declared as an inline table, or replaces where it is declared by dotted keys or inline (UGD-2); nothing is written; `next`: edit it by hand, or rewrite it in a written layout | 1 |
+| `E-CONVERGE-REMOVED` | an undeclared Registry still holds an active row, or its Ledger owns a number and records no prefix (UGD-16.2); `check`, a Judged tree removes a Registry whose Ledger, as last fetched, holds an active row (UGD-7.1) | 1 |
+| `E-CONVERGE-PREFIX` | a declared Registry's prefix is recorded by another Ledger, an undeclared Registry's, one owning no number included, or another declared Registry's, and its own Ledger does not record it or another Ledger owns it; a declared prefix two ledgers own, refused at the Registry that declares it (UGD-16.2); a removed Registry's prefix declared under another key, a Registry's key being permanent (UGD-16.2); `check`, any of these in a Judged tree, as convergence would refuse it once landed (UGD-7.1); location = the dotted key, `registries.<key>.prefix` or `global.prefix` | 1 |
+| `E-CONVERGE-START` | the Default branch's configuration declares an older Horizon than a Ledger records, or none beside one (UG-18.5) | 1 |
+| `E-HISTORY-NUMBER` | the first adoption's history read finds a number stated by one document, deleted, then stated by another (UGD-9) | 1 |
+| `E-CONVERGE-DUPLICATE` | two adopted files carry the same number (UGD-2) | 1 |
+| `E-CONVERGE-PATH` | a storage path exists as a file, or cannot be created | 1 |
+| `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1); location = the path | 1 |
+| `E-FORM-PORTABLE` | a candidate's or a bound Entry's Locator is not a portable name, or collides with another tracked path of its storage under case folding and NFC (UGD-16.1); location = the path | 1 |
+| `E-DETECT-MIXED` | `tessr setup detect`, without `--plan`, would add its proposal to a configuration change in flight and make it a mixed change `tessr check` refuses; nothing is written, and `next` names the change to land first (UG-15.1) | 1 |
+| `E-DECLARE-PATH` | `tessr setup declare` names a path that is no folder, the root of the working tree, a path under `.git` or `.tessera`, or a path holding a tab or a line break; with `--global`, a folder, or a file whose first table holds no `Name` or `Term` cell, nor the `--column` cell in any table (UG-12.1) | 1 |
+| `E-DECLARE-PREFIX` | `tessr setup declare` on a folder `tessr init` does not recognise, without `--prefix`, or on a folder whose name gives no key; `next` the whole command, the prefix suggested (UG-2.1) | 1 |
+| `E-DECLARE-TAKEN` | `tessr setup declare` with a key or a prefix a Registry or the Global registry declares, or a Ledger records; location = `registries.<key>`, or `global` with `--global`; `next` the move of the Registry that holds them when it holds no Entry (UG-2.1); with `--global`, also a Global registry already declared, on the Default branch or in the working tree (UG-12.1) | 1 |
+| `E-DECLARE-KNOWN` | `tessr setup declare` on a folder a Registry of the working tree is declared at; location = the path; `next` the landing and the adoption, or `tessr status <key>` once landed (UG-2.1); given `--debt`, `--history` or `--exclude`, the hand edit of those lists first | 1 |
+| `E-DECLARE-MIXED` | `tessr setup declare` with the working tree's configuration differing from the Default branch's by more than the registries it adds and the items of the three outcome lists; location = `.tessera/registries.toml` (UG-2.1) | 1 |
+| `E-HORIZON-MIXED` | `tessr setup horizon` with the working tree's configuration differing from the Default branch's by another change than the Horizon; a move lands alone (UG-18.5) | 1 |
+| `E-DECLARE-ASK` | `tessr setup declare` whose Registry brings findings in folders no `--debt`, `--fix`, `--history` or `--exclude` answers, with no terminal to ask, or an input that ended before every folder was answered, the question it ended at named; location = the folder declared; nothing written | 1 |
+| `E-DEBT-STALE` | an item of `citations.debt` naming a file that holds no finding debt takes: no finding, no such file, a folder, or a file `citations.exclude` or `citations.history` matches; location = the item's string in `.tessera/registries.toml`; never ignorable | 1 |
+| `E-INIT-EXISTS` | `tessr init --preset` in a repository whose working tree holds `.tessera/registries.toml` | 1 |
+| `E-INIT-EMPTY` | `tessr init` without `--preset` in a repository holding folders of documents, none of which it recognises or you declare; nothing written (UG-1.2) | 1 |
+| `E-INIT-ASK` | `tessr init` with no `.tessera/registries.toml`, no terminal to ask and neither `--plan` nor `--defaults`, or an input that ended before the last answer, the question it ended at named; nothing written (UG-1.2) | 1 |
+| `E-AGENTS-ASK` | `tessr setup agents` would add its block to a file the project holds, with no terminal to ask and no `--edit` or `--leave` for it, or an input that ended at its question; nothing written (UG-6) | 1 |
+| `E-ALLOC-REGRESSION` | a declared Registry's Ledger is absent or is not a descendant of the last-seen head, its `next:` the plain `git push` that puts that head back when this clone holds it and the remote's head carries no other history, else `tessr ledger reset <key> --plan`; or it holds a commit that is not a Tessera Ledger commit, its `next:` `tessr ledger reset <key> --plan`; or it holds another Registry's Ledger; or a floor ref holds a commit that is not a floor commit (UG-17.5); location = the ref | 1 |
+| `E-ALLOC-MARK` | a command that writes meets this clone's High-water file that does not read, before any fetch (UG-17.6); `next:` `rebuild it from this clone's ledger view: tessr system fetch --rebuild-marks` | 1 |
+| `E-ALLOC-CONTENTION` | lost races for the whole retry budget (UG-10.2) | 2 |
+| `E-ALLOC-ABSENT` | a command that would create a missing Ledger finds the history shows a Ledger granted its numbers: a number added after the Registry's declaration, above every counter a record keeps, with no ref of the Registry on the remote, or in Local mode in the clone (UGD-17); nothing written; `tessr setup converge --new-ledger <key>` creates it all the same | 1 |
+| `E-ALLOC-PUBLISH` | publishing a local Ledger meets a different history on the remote, or the remote's Ledger or reset refs moved while it was being published and nothing of the publish landed (UG-17.4, UGD-18) | 1 |
+| `E-ALLOC-REMOTE` | remote unreachable, or the push refused for a reason other than non-fast-forward (permissions, a host refusing the ref namespace); a refused push's words are quoted as UGD-18 states, `no output from git` when git wrote none; a publish's push that landed in part, its read-back stated and no words quoted (UGD-18) | 2 |
+| `E-ALLOC-REMOTE-RULESET` | the host's push ruleset refused the counter update (GitHub: GH013); git's words of the refusal are quoted as UGD-18 states | 1 |
+| `E-ALLOC-REMOTE-ARCHIVED` | the remote repository is archived (HTTP 403); git's words of the refusal are quoted as UGD-18 states | 2 |
+| `E-MINT-REGISTRY` | unknown Registry key, given to `mint`, `ledger reset` or any command that names one; the Global registry's key given to `ledger reset`, which does not reach it (UGD-18); a binding while the Default branch declares no Global registry (UGD-12), or any unknown key in a project that declares none, its `next:` `declare one: tessr setup declare docs/lexicon.md --global`. A key your working tree declares and the Default branch does not is refused saying so, `<key> is declared in your working tree and not yet on <default branch>`, its `next:` the landing of the configuration, then the command again. Given to `mint` as a Registry's prefix or its key in another case, its `next:` is the whole command under the key (UG-1.2). Given to `tessr setup detect`, its `next:` is the `tessr setup declare` command of a folder no Registry's storage holds, when the key is one (UG-2.1) | 1 |
+| `E-MINT-TITLE` | title empty, too long, or contains a newline; or a rendered path component exceeds 255 bytes, or the rendered Locator is not portable (UGD-16.1) | 1 |
+| `E-MINT-NUMBERING` | the first grant of a directory Registry whose Ledger holds no row, while the working tree, as its own configuration classifies it, holds another numbering of the prefix: two or more numbered files stating it outside the storage or under a name the template does not number, or padded ids of it the Citation scope reads; nothing is granted, and the `next:` numbers those records in the Registry (UG-1.2) | 1 |
+| `E-MINT-EXISTS` | the target file already exists, or a tracked path equals it under case folding and NFC (UGD-16.1); found before the grant, nothing granted; found at the number the mint won, the number is granted and that file is its document (UG-1.2) | 1 |
+| `E-SYNC-CONFLICT` | a draft file's first line no longer carries the Provisional id its name states (nothing granted in any Registry); or a final path the Registry's grant would give is held by another file, found before that grant is pushed (nothing granted in that Registry or after it); or that path is taken between the check and the rename, after the push (the numbers stay granted and recorded in the `map`) (UGD-3) | 1 |
+| `E-SYNC-MOVED` | `sync --digest <digest>` whose plan, read again from the remote before any fetch, has another digest: a Ledger, the Default branch or the working tree moved since `sync --plan` printed it; no ref and no file moves (UGD-3) | 1 |
+| `E-CLI-USAGE` | the command line is malformed (UG-19.4); a request body the engine cannot read, or a field that classes a request with another value (UGD-21); an unknown endpoint | 1 |
+| `E-GIT` | a git invocation failed for a reason no other code names; git's text is quoted (a refused local-mode Ledger update: as UGD-18 states for a refused push) | 2 |
+| `E-ENGINE-UNREACHABLE` | no engine answers within 15 s of the request's first engine start, the time spent waiting for an answer or a stop not counted; `found` names how many engines were started and, when answers came that did not prove the engine's key, how many and from which port; `next` the engine log (UG-19.1) | 2 |
+| `E-ENGINE-LOST` | the answer to a side effect was lost after its body was sent, so it may have been served, and the client did not send it again; or the answer to any request was not given within the answer bound; `found` says how the answer was lost, `next` the state to read before sending it again, with `tessr system engine stop` first at the bound (UG-19.1) | 2 |
+| `E-ENGINE-VERSION` | the engine is of another API version or build and did not stop when asked; `next` the step that finds the lock's holder, naming the clone's lock path and no pid (section 4) | 2 |
+| `E-ENGINE-STOP` | `tessr system engine stop` asked the engine to stop and it still holds its lock 15 s after the stop's answer, its loss, or the answer bound with no answer, or on Windows its process still runs then; `next` as for `E-ENGINE-VERSION`, or the step that finds the log's holder (section 4) | 2 |
+| `E-CLIENT-STALE` | the client's package changed on disk after the client started, so no engine it can start is of its build; it stopped and started none (UG-19.1); `next`: start the command again | 2 |
+| `E-INSTALL` | a copy of the tessr package with no version metadata: never installed, and not in a source tree whose `pyproject.toml` names tessr; every door refuses it, the command line, the language server and the MCP door alike, located at the package directory, `expected` `an installed package`, `found` `a copy of the package with no metadata`, `next` `install it: pip install <the project directory>; for a checkout you edit: pip install -e <the project directory>` | 2 |
+| `E-ENGINE-EXHAUSTED` | the engine admitted the request, then could not get a descriptor, a thread or a process to serve it; `found` the OS error, the phase and the limits; `next` how to raise the limits or free them, then to send the request again, or, for a side effect whose operation had begun, to read the state first; never sent again by the client on its own (section 4) | 2 |
+| `E-ENGINE-INTERNAL` | the engine hit an unexpected internal failure, a defect; `found` names the phase, below | 2 |
+
+`E-ENGINE-INTERNAL` is located at `engine`, its message `the engine failed unexpectedly`, `expected` `a completed
+operation`. Its `found` names the phase that failed, then the trace:
+
+| Phase | `found` | `next` |
+|---|---|---|
+| A read, or before a side effect began | `a failure in a read, which changed nothing: <trace>` | `report this defect with the engine log` |
+| While a side effect ran | `a failure while <verb> ran (its effect may be partial): <trace>` | `report this defect with the engine log; <verb> is not idempotent, so read the state before retrying: tessr status && git status` |
+| After a side effect completed | `a failure after <verb> completed (its effect happened; the response could not be built): <trace>` | the same |
+
+A read's Derived index records are a cache, not state, so a failed read changed nothing.
+
+## 3. The codes by area
+
+### 3.1. Adoption, entries and relinking
+
+| Code | When | Exit |
+|---|---|---|
+| `E-ADOPT-OUTSIDE` | path outside every Registry (a folder no Registry's storage holds: `next:` its `tessr setup declare` command, UG-2.1), excluded (`registries.<key>.storage.exclude`, `next:` remove its pattern and land that change), or not a candidate | 1 |
+| `E-ADOPT-MISSING` | path does not exist in the working tree; no declaring row, or no Registry of the configuration read, holds the name (UG-12.1) | 1 |
+| `E-ADOPT-SYMLINK` | path is a symbolic link | 1 |
+| `E-ADOPT-KNOWN` | a row already resolves to this path, its `next:` by its owner: a retired Entry's file takes a new number by a move, an adoption and the move landed, any other Entry's file is already that Entry (UGD-17); every name of the named declaring row or Registry is bound (UG-12.1) | 1 |
+| `E-ADOPT-NUMBER-TAKEN` | the filename's number already has a row | 1 |
+| `E-ADOPT-NAME-NUMBER` | a file the declared template does not number, whose name a template `setup detect` proposes numbers (UGD-17) | 1 |
+| `E-ADOPT-DUPLICATE` | two files with one number, or two rows with one key | 1 |
+| `E-ADOPT-CASE` | two candidates equal under case folding or NFC | 1 |
+| `E-ADOPT-FLOOR` | adoption of a file or row stating a number at or below the counter of its prefix's floor ref (UG-18.3) | 1 |
+| `E-ADOPT-CONFIG` | adoption of files of a Registry whose `storage` table the working tree's configuration changes; `next:` land that change, then adopt again (UGD-17) | 1 |
+| `E-RELINK-STATE` | Entry neither unbound nor pending (retired, bound, released, unknown); `next:` `relink an entry whose file is gone, or that is pending; to see its state: tessr resolve <id>` | 1 |
+| `E-RELINK-BOUND` | `relink --now` while the Default branch's commit binds the Entry at its recorded file; `next:` the same relink without `--now`; nothing written (UG-9.2, UGD-3) | 1 |
+| `E-RELINK-TARGET` | target held by another Entry (`found` names it and its state, `a file of DEC-3 (retired)`), excluded, in another Registry, or numbered by the template with another number or refused by it (UG-9.2) | 1 |
+| `E-RETIRE-STATE` | Entry unknown or already retired, except a `--by` naming the successor of a retired Entry and a `--release` of a retired Global entry's names; an Entry your working tree's Moves file relinks (UG-9.2); `retire <id> --release` of an Entry with no name left to release; for `retire --name`, a name no Ledger row binds, compared exactly, or a name already retired or released (UG-12.4) | 1 |
+| `E-RETIRE-NAME` | `retire --name` would leave the Entry with no active name: its one active name, with no `--by` of the same Entry or a new name; `next:` retire the Entry, `tessr retire <id> --force` when the Default branch declares it (UG-12.4) | 1 |
+| `E-RETIRE-RELEASE` | `retire --name --release`, or `retire <id> --release` of a Global entry: the working tree still declares the name, or one of the Entry's names, at the row it names; delete it, then release (UG-12.4) | 1 |
+| `E-RETIRE-BY` | a successor not bound in the Default branch's tree, the Entry itself or an Address inside it (UG-9.3), with or without `--force`; a successor already recorded is no refusal: `unchanged`, exit 0, nothing written | 1 |
+| `E-RETIRE-BOUND` | `retire <id>` with no `--by` and no `--force`, its `--plan` included, of an Entry the Default branch's commit binds, read after the fetch `retire` makes first (none in Local mode); the message names the ref and where it binds the Entry, `origin/main binds DEC-3 at docs/decisions/DEC-3.md` (`main` in Local mode, `at docs/tasks.md#TK-4` for a File registry's row), and the `next:` is `if DEC-3 is superseded: tessr retire DEC-3 --by <its successor>; if it is withdrawn for good: tessr retire DEC-3 --force`, each command as given, its options in the order `--by`, `--reason`, `--release`, `--force`, `--plan` (UG-9.3); nothing written | 1 |
+| `E-ENTRY-UNBOUND` | Judged tree holds an unbound Entry; when the Default branch, as last fetched, binds a directory Registry's Entry at its recorded file, the `next:` is `origin/main binds <id> at <path>: git checkout origin/main -- <path>; to bind it to another file: tessr relink <id> <its file>; to end it, drafted, if it is superseded: tessr retire <id> --by <its successor>; if it is withdrawn for good: tessr retire <id> --force` (`main` in Local mode), each retirement a line the branch carries for review (UG-9.3), and a Global entry's is the restore of its declaration alone (`tessr explain <CODE>`) | 1 |
+| `E-ENTRY-UNREGISTERED` | staged tree or commit holds an unregistered candidate; its `next:` names `relink` to an unbound Entry it may be, `adopt` when none can be (UGD-7.3), the adoption or the exclusion for a file `citations.debt` lists (UGD-17), and for an exact move of a retired Entry's file, the move back; one stating a number above the counter of this clone's Ledger view, in a clone of a remote, gets `next:` the fetch, and `tessr adopt` only after it (UGD-7.1); a Temporary registry's row or file whose removal is on your Default branch, brought back, gets `next:` its deletion, or its reopening under a new number (UGD-9); a new document staged in the commit that changes its Registry's storage gets `next:` the change landed without it, then its adoption (UG-16.2) | 1 |
+| `E-ENTRY-NAME` | a bound file's Locator is numbered by its template with a number other than its id | 1 |
+
+### 3.2. Document forms and rows
+
+| Code | When | Exit |
+|---|---|---|
+| `E-FORM-ANCHOR` | Default form only: Anchor malformed, duplicated, ambiguous, doubled on one node, or on the title (UGD-8.1) | 1 |
+| `E-FORM-LABEL` | declared form: two rules on one node, two nodes with one Address, a required label missing, a label on the root title (UGD-8.1) | 1 |
+| `E-FORM-ROWS` | a File registry breaks UGD-12: a lower-level heading after the first row, another Registry's id as a Row key, an empty key cell, two rows with one key | 1 |
+| `E-MINT-NO-TABLE` | mint into a table-row Registry whose file holds no row table (UG-12.2), or a name's mint into a Declaring file holding no declaring table, or none with the aliases column `--alias` needs (UG-12.1); refused before any number is allocated | 1 |
+
+### 3.3. Resolution
+
+| Code | When | Exit |
+|---|---|---|
+| `E-RESOLVE-ADDRESS` | Address does not parse (UGD-8.1), or wrong case, or is written in a Former prefix, `next:` the command on its rewrite (UGD-4), or in a prefix no Registry declares, `next:` the declaration (UGD-4); its suggestions (UGD-4) name addresses to ask for, never an answer | 1 |
+| `E-RESOLVE-UNKNOWN` | id never allocated; its suggestions (UGD-4) name addresses to ask for, never an answer; above the fetched counter of a clone of a remote, `resolve` and `brief` from the command line fetch the ledgers once and answer again, and `next:` is then `correct the address`; where they do not fetch, or the fetch fails, `next:` is the fetch and the read again, `tessr system fetch && tessr brief <address>` (`resolve` for `resolve`), never `tessr mint` (UGD-7.1) | 1 |
+| `E-RESOLVE-SECTION` | Entry resolves, section or position does not; `expected` counts every addressable node of the Entry, the Entry's own Address included (`2 addressable nodes` for an Entry and one section); its suggestions (UGD-4) name addresses to ask for, never an answer, and its `next:` is `correct the address, reading the entry first: tessr brief <id>` | 1 |
+| `E-RESOLVE-PENDING` | the Entry is pending in the Judged tree (UGD-9), or the id is a Provisional id that no draft of the Judged tree states (UGD-3), its `found` `no draft of this tree states it`; its message naming what is missing as the Registry stores it, `its file <path> is not in this tree` or `its row <file>#<key> is not in this tree`, its `found` `no file` or `no row`; when the Default branch as last fetched holds that file or row, the message adds `origin/main holds it, so this tree is behind the default branch` and the `next:` is `git merge origin/main` (`main` in Local mode); else the `next:` for a pending Entry is `fetch origin/main, on which it may have landed since this clone last fetched it: tessr system fetch; if it has not landed there, merge the branch that holds its document; if this tree holds the document under another name: tessr relink <id> <its file in this tree>` (`<its row in this tree>` for a File registry; in Local mode, `merge the branch that holds its document first; if this tree holds the document under another name: tessr relink <id> <its file in this tree>`), as `E-CITE-PENDING`'s (UGD-7.1), never naming `tessr retire`, since the document may only be elsewhere: a minted Entry whose document you discarded is retired by your own act (UGD-13); for such a Provisional id, check out the branch that holds the draft. A Provisional id a draft of the Judged tree states resolves to that draft, state `draft` | 1 |
+| `E-RESOLVE-SHALLOW` | the judgement needs history the clone lacks: a Citation whose introducing commit lies beyond a shallow boundary (UGD-8.3, UGD-8.3 rule 3), located at the Citation, `next:` `git fetch --unshallow`; the state of an Entry whose move `tessr sync` has not recorded, in a shallow clone, located at the Entry's id, the same `next:` (UG-16.2); or the repository holds `info/grafts` (UGD-8.3), `next:` `git replace --convert-graft-file`. In `check`, a shallow repository is refused `E-CHECK-SHALLOW` first | 2 |
+| `E-RESOLVE-RELEASED` | `resolve` or `brief` of an id released by a reset (UGD-18) | 1 |
+| `E-RESOLVE-REMOVED` | `resolve` of a removed Entry, a Temporary registry's or a Durable registry's (UGD-13, UGD-2); its `next:` is the `git show` that prints its last text; `brief` prints that text instead (UGD-4) | 1 |
+| `E-GIT-VERSION` | the Citation judge needs git 2.34.1 or later; expected the floor, found the version `git --version` reports (UGD-8.3); `next:` install a newer git | 2 |
+
+A shallow boundary is fixed by fetching the full history, never by a partial deepening.
+
+### 3.4. Migration and relocation
+
+| Code | When | Exit |
+|---|---|---|
+| `E-MIGRATE-FORM` | unsupported form pair, a generated label over 32 characters, a heading at level 6 that the migration to a File registry would move down, or the Global registry's key, a Registry with no form migration (UGD-16.2) | 1 |
+| `E-REWRITE-DIRTY` | `registry move` or `registry migrate`, `--plan` included, would write, move or stage a file that has an uncommitted change, staged, unstaged or untracked; nothing is written, so `git restore` undoes any run of them (UG-16.3, UG-16.2); its `next:` commits those changes first, for `registry migrate` in a commit that leaves out `.tessera/registries.toml`, then names the command again | 1 |
+| `E-MIGRATE-STATE` | Registry holds unbound entries or unregistered candidates (for `registry move`, a tracked unregistered candidate; an untracked one is listed, UG-16.2) | 1 |
+| `E-MIGRATE-ORPHAN` | a Citation's node has no Address under the target form (UG-16.3) | 1 |
+| `E-MIGRATE-TARGET` | `registry move` or migrate pair 3 would write to a path that already holds a file, tracked or untracked, or two entries render one path (UGD-7.1, UG-16.2) | 1 |
+| `E-MOVE-TITLE` | `registry move --template` renders a `{title}` for an Entry whose old name holds none and whose document has no root title heading, or an empty name title once its id lead is removed; every such Entry is listed and nothing is written (UG-16.2) | 1 |
+| `E-MOVE-KIND` | `registry move --template` names a File registry, which has no file-name template (UG-16.2) | 1 |
+| `E-MOVE-IDENTITY` | a link rewrite `registry move` plans inside an Entry that moves would change it outside its link destinations, so the step would not keep it the same Entry; nothing is written (UGD-9, UG-16.2) | 1 |
+| `E-MOVE-PATTERN` | after the move, a `citations.exclude` or `citations.history` pattern, rewritten or not, would match a tracked file its value before the move did not match at that file's old path, which would loosen the relocation's own judging; the pattern, its list and each such file are named, and nothing is written (UG-16.2, UGD-7.1) | 1 |
+
+### 3.5. Identity of cited sections, renumbering and confirmation
+
+| Code | When | Exit |
+|---|---|---|
+| `E-CITE-STALE` | a cited node's lineage is followed exactly, or through a section move of the tree's Moves file, to another Address, or the Citation is written in a Former prefix (UGD-8.2); the Citation still names the old one (UGD-8.3); or the Citation names a Provisional id the `map` of its Registry's Ledger holds (UGD-7.1); location = the Citation | 1 |
+| `E-CITE-IDENTITY` | a cited node's lineage breaks and no confirmation or section move covers it (UGD-8.3); location = the Citation | 1 |
+| `E-CITE-HISTORY` | a Citation's line was introduced before its readable boundary, the oldest commit of its Entry's chain from which every commit declares a configuration this build reads, in a commit whose configuration this build does not read, and no confirmation covers it (UGD-8.3); location = the Citation | 1 |
+| `E-CITE-DROPPED` | a cited node's lineage ends at a section move to `-`: the section was dropped on purpose (UGD-8.3); location = the Citation | 1 |
+| `E-RENUMBER-TARGET` | `fix renumber <from>=<to>`: `<to>` does not parse or does not resolve in the working tree, for every pair, a released `<from>`'s included, before any other refusal (UG-8.4, UGD-18) | 1 |
+| `E-RENUMBER-SOURCE` | `fix renumber <from>=<to>`: `<from>` has no Citation refused `E-CITE-IDENTITY` (UG-8.4); or `<from>` is a released id whose last document `<to>`, which resolves, is not bound to, or a released id's segments its released content holds no node at, or whose released content this clone cannot read (UGD-18) | 1 |
+| `E-REWRITE-FILTER` | an in-place rewrite (`fix`, `fix renumber`, the LSP door's rename, `registry move`'s link rewrites) of a working-tree file whose git conversion changes more than its line endings; nothing is written (UG-8.4) | 1 |
+| `E-READDRESS-SOURCE` | `fix name <old name> <new name>`: `<old name>` has no Citation a staged tree refuses `E-CITE-NAME-RETIRED`, outside a history file (UG-12.4) | 1 |
+| `E-READDRESS-TARGET` | `fix name <old name> <new name>`: `<new name>` is not an active name (UG-12.4) | 1 |
+| `E-CONFIRM-STATE` | `fix confirm <address>…`: an Address does not resolve in the working tree, or none of its citations is refused `E-CITE-IDENTITY` with its lineage broken at that Address, nor `E-CITE-HISTORY` with a section at the boundary; names the first such Address in the order given, before any write (UG-8.4) | 1 |
+| `E-MOVES-LINE` | a line of the Judged tree's `.tessera/moves` of no known kind, with another count of tab-separated fields (a git conflict marker included), a `draft` or `adopt` line naming no draft or candidate of the tree, or a `relink` line whose Entry is bound at its recorded Locator or retired, whose id was never granted or names no declared Registry, or whose path the tree does not hold (UG-8.4, UG-9.2); location = `.tessera/moves:<line>:1` | 1 |
+| `E-MOVES-CONFLICT` | two `section` or `confirm` lines of the Moves file with one Address, title and body (a five-field `section` line agreeing on any body) and different targets, or two `relink` lines with one `<id>` and different paths, neither followed, as a union merge of two branches can leave them; `relink` while the Moves file relinks the Entry elsewhere; or `fix renumber` with a pair whose line would make such a conflict, before any write (UG-8.4); location = `.tessera/moves:<line>:1`, one finding per line, each naming the other line's number; or two drafted acts of one Entry or name at one generation the Ledger has not reached that state two acts (UGD-3) | 1 |
+| `E-DRAFT-SHARED` | in a tree whose `.tessera/moves` holds the line `drafting`, a command whose own act writes a Ledger or a ref of the remote: an act with `--now`, `tessr sync --digest`, an applied `tessr ledger reset`, `tessr ledger purge` or `tessr setup clear`, an applied `tessr setup converge` or `tessr init` that would create a Ledger or bind a name; refused before it writes anything; location = the option or the command; `next:` `once its owner has reviewed the draft: tessr draft stop` (UGD-3) | 1 |
+| `E-DRAFT-FINDINGS` | `tessr draft stop`, with `--plan`, `--digest` or neither, and `tessr sync` or `tessr sync --plan` in a tree that drafts, where the working tree, judged as the commit hook judges a staged tree, holds a finding a commit refuses, the unfinished ones included, less the Citations of the drafts the validation grants and the line `drafting` it deletes; location = the command, `next:` `tessr check`; nothing is granted, bound, recorded or written (UGD-3) | 1 |
+| `E-MOVES-DRAFTING` | the line `drafting` of `.tessera/moves` in a tree that lands: a commit tree, the Default branch's included, and a staged tree on the Default branch or with `HEAD` detached, location = `.tessera/moves:<line>:1`, an unfinished finding in the working tree there; or `tessr draft start` on the Default branch, location = `tessr draft start`, its `next:` `to draft on a branch of your own: git switch -c <branch> && tessr draft start` (UGD-3) | 1 |
+| `E-DRAFT-CONFLICT` | a drafted act of the Moves file (`retire`, `retire-name`, `release-name`, `restore`, `restore-name`) the Ledger contradicts: another act recorded at its generation, an Entry or a name that cannot take the act at it, a generation above the one the Ledger reaches, or a successor retired; location = `.tessera/moves:<line>:1`; the line is not read (UGD-3) | 1 |
+
+### 3.6. Names
+
+| Code | When | Exit |
+|---|---|---|
+| `E-NAME-SHAPE` | a name breaks the name grammar: in a declaring row (C2), or given to `mint` or `adopt`, refused before any number is allocated (UG-12.1) | 1 |
+| `E-NAME-DUPLICATE` | two declaring rows hold colliding names, or names of one Entry; a row holds names of two entries, a Registry's names among the rows (UGD-12) (C2); or a name `mint` or `adopt` would bind collides so in the working tree, or is given twice (UG-12.1) | 1 |
+| `E-NAME-TAKEN` | a name to bind collides with a name the Ledger binds to another Entry, in any state; refused at bind time, against the head the binding builds on, never retried (UG-12.1) | 1 |
+| `E-NAME-UNBOUND` | a name the Ledger binds active is declared by no row of the Judged tree, and a Declaring file on its history declared it (C2, UG-12.1) | 1 |
+| `E-NAME-UNREGISTERED` | a staged tree or commit declares a name no Ledger row binds (C3, UG-12.1) | 1 |
+| `E-NAME-RELEASED` | a declaring row holds a name the Ledger records as released, which binds no Entry, and the Default branch's tree no longer declares it; `next:` merge the Default branch (C2, UG-12.4) | 1 |
+
+### 3.7. Citations and links
+
+| Code | When | Exit |
+|---|---|---|
+| `E-CITE-UNKNOWN` | a Citation names an id never allocated in its Registry (UGD-7.1); above the fetched counter of a clone of a remote, `tessr check` from the command line, except for the staged tree, fetches the ledgers once and judges again, and the message then says the ledgers were just fetched, its `next:` `correct the id`; where it does not fetch, or the fetch fails, the message names the fetched head and `next:` is `tessr system fetch && tessr check --fetched`, the run's `--tree` repeated, never `tessr mint`; in every case, a `did you mean: tessr brief <id>` line names each id one edit away from the cited number, its title under it (UGD-7.1); `tessr explain E-CITE-UNKNOWN` says where an id written as an example goes, a code span, and a file of test data, `citations.exclude` | 1 |
+| `E-CITE-SECTION` | a Citation's Entry resolves, its segments did not resolve when the line was written and do not now (UGD-7.1); a Citation that resolved where it was written and was moved by a form change is `E-CITE-STALE` instead (UGD-7.1); the `next:` names a code span only when the token is the name of a tracked file, and in a file read whole says that no markup exempts a token | 1 |
+| `E-CITE-PADDED` | a declared prefix's token whose number carries leading zeros, as many digits as its Registry's template pads to, outside markdown code and the two file-name exemptions; it cites nothing (UGD-8.2) | 1 |
+| `E-CITE-WIDTH` | the same token padded to another count of digits than its Registry's template pads to, or in a Registry whose template pads none; it may cite another numbering, and `tessr fix` never rewrites it (UGD-8.2) | 1 |
+| `E-CITE-SCOPE` | a Citation of another repository, `<scope>::<Address>`, names a Scope no `[scopes]` table of the configuration declares, or the repository declares no `project.scope` (UGD-8.2) | 1 |
+| `E-SCOPE-UNFETCHED` | a read of `<scope>::<Address>` or `<scope>::<name>` names a declared Scope whose store was never fetched, or whose configuration at its tip this build does not read (UGD-8.2) | 1 |
+| `E-CITE-PENDING` | a Citation names an Entry whose recorded file the Judged tree never held: minted or relinked on a branch that has not landed, or landed on the Default branch after the Judged tree's branch forked from it (UGD-7.1) | 1 |
+| `E-CITE-NAME-NUMBER` | a number of the Global registry written outside markdown code; `next:` the name to write in its place (UG-12.1); never ignored | 1 |
+| `E-CITE-NAME-RETIRED` | a staged or committed name Citation of a retired name the Judged tree no longer declares and its history declared; it names the successor the Ledger records, or for a name retired with its Entry the Entry's chain, its `next:` `tessr fix name --plan`; a name nothing replaces says `with no successor`, and its `next:` is `write it as a common word, in lower case or in other words`, or `write it in other words` (UGD-7.1, UG-12.4); never ignored | 1 |
+| `E-CITE-PROVISIONAL` | a staged or committed Citation names a Provisional id the Ledger's `map` does not hold, or a working-tree one that no draft of the working tree states (UGD-7.1); a staged one on a branch other than the Default branch is counted in the `notice[draft]` instead, when a draft of that tree states it (UGD-3) | 1 |
+| `E-CITE-RELEASED` | a Citation names an id released by a reset (UGD-7.1, UGD-18) | 1 |
+| `E-CITE-REMOVED` | a Citation names a removed Entry, from a place its Registry's Cite-from policy does not admit: an Entry removed from a Temporary registry (UGD-13), or a number a Durable registry's folder held in its history and no longer held when its Ledger was created, which that first adoption records removed (UGD-2); the message names the removing commit by its first 12 hexadecimal characters; for a Durable registry the `next:` also offers to list the citing file in `citations.history` (UGD-8.2) | 1 |
+| `E-CITE-FROM` | a staged or committed Citation from a place the cited Registry's `shape.cited_from` does not admit; under a Temporary registry's default it is the rooted Citation (UGD-9, UG-14.4) | 1 |
+| `E-LINK-TARGET` | a relative markdown link whose path is not tracked in the Judged tree (UGD-7.1, C5) | 1 |
+| `E-LINK-ANCHOR` | a link's `#anchor` that its target does not hold (UGD-7.1, C5) | 1 |
+
+### 3.8. `check`, the commit hook and ignored findings
+
+| Code | When | Exit |
+|---|---|---|
+| `E-CHECK-LEDGER` | a declared Registry's Ledger ref is absent in the clone and is not judged as its initialisation (no Ledger shows a fetch, or the tree holds something its initialisation does not decide), so `check` cannot judge (UGD-7.2); `tessr check` from the command line fetches the ledgers once before it refuses (UGD-7.1) | 2 |
+| `E-CHECK-SHALLOW` | `check` in a shallow repository, refused before judging; a clone fetched down to the Horizon is judged (UGD-7.2, UG-11.1) | 2 |
+| `E-CHECK-BUMP` | a Judged tree changes the configuration's schema and also the Registry set, `citations.exclude`, a Document form or the identity baseline, or the Desired state, the configuration as committed on the Default branch (UG-1.4), declares no identity baseline, or its effective identity baseline, advanced across the commits that touch no judged path and the configuration-only ones, does not reach the bump's tree as its read point (UGD-7.1): a schema bump lands alone, on an identity baseline | 1 |
+| `E-CHECK-BASELINE` | a Judged tree declares an identity baseline that is no first-parent commit of the Default branch, does not descend from the current one, or whose own check gives a Citation with segments outside the records a lineage verdict (UGD-7.1) | 1 |
+| `E-CHECK-START` | a Judged tree moves the Horizon back or removes its key, names no first-parent commit of the Default branch, lies beyond the identity baseline, names a commit whose check gives a lineage verdict, lies beyond a move, relink or removal no Ledger records, or moves it with anything else; `tessr setup horizon` refuses the first two before writing; `check --tree default` refuses a Default branch whose key is older than a Ledger's record (UG-18.5) | 1; 2 when the configuration, the ledgers and the witness of the clears record starts that are not one chain |
+| `E-CHECK-DECLARE` | a Judged tree adds or removes a Registry, changes a kept Registry's title, names, description or prefix, changes `global.prefix` or adds a `[global]` table the Desired state lacks, and changes anything else in the configuration in the same commit (UGD-7.1): a declaration lands alone | 1 |
+| `E-CHECK-FORM` | a tree whose configuration changes the Document form or Row form of a Registry it keeps, and anything else of the configuration alongside (UGD-7.1); location = `.tessera/registries.toml` | 1 |
+| `E-CHECK-CONFLICT` | a markdown file of the Citation scope holds an unresolved git conflict outside code: a line opening with exactly seven `<`, a later line of exactly seven `=`, then a later line opening with exactly seven `>` (UGD-7.1); in every tree; location = the `<<<<<<<` line, column 1; never ignored (UGD-7.3) | 1 |
+| `E-CHECK-RELOCATE` | a Judged tree relocates a Registry's storage and changes anything else in the same commit, or widens what its patterns leave unjudged, such as a `links.untracked` pattern added beside it (UGD-7.1): a relocation lands alone | 1 |
+| `E-IGNORE-STALE` | an item of the Judged tree's list, `.tessera/ignore.toml`, whose finding the tree holds fewer times than its `count`, on a full check (UGD-7.3) | 1 |
+| `E-IGNORE-CODE` | an item of `.tessera/ignore.toml` names a code that cannot be ignored (UGD-7.3) | 1 |
+| `E-IGNORE-DUPLICATE` | two items name one (`code`, `path`, `address`) (UGD-7.3) | 1 |
+| `E-HOOK-TESSR` | a commit hook Tessera wrote finds no `tessr` on the PATH git gave it; printed by the hook itself, the commit or the merge refused (UGD-7.3) | 1 |
+
+### 3.9. Entry shapes
+
+| Code | When | Exit |
+|---|---|---|
+| `E-SHAPE-SECTION` | a staged or committed Entry missing a required section, holding one twice, out of the declared order, empty, or holding an undeclared heading under `headings = "closed"` (UGD-14) | 1 |
+| `E-SHAPE-FIELD` | a staged or committed Entry missing a required field, holding one twice, or holding a value that does not fit its kind or its `cites` (UGD-14) | 1 |
+| `E-SHAPE-LINES` | a staged or committed Entry or section longer than its `max_lines` (UGD-14, UG-14.4) | 1 |
+| `E-SHAPE-COUNT` | a staged or committed tree holding more entries than `shape.max_entries` (UG-14.4) | 1 |
+| `E-MINT-COUNT` | a mint into a Registry whose working tree already holds `shape.max_entries` entries; nothing is allocated (UG-14.4) | 1 |
+
+### 3.10. `brief`, `explain`, the doors and the Prompt hint
+
+| Code | When | Exit |
+|---|---|---|
+| `E-BRIEF-TERM` | the brief's argument is not an Address, and no name of the Global registry is it or has its slug; or the project declares no Global registry (UGD-4); its suggestions name addresses to ask for, never an answer, and its `next:` is the brief the reader meant, `tessr brief <address>` for one suggestion and `run the did you mean line that names what you meant` for several, never a mint; with none it lists the declared names, `tessr status <key>`, and for an error code, or a word `tessr explain` defines, `tessr explain <term>` in its place | 1 |
+| `E-EXPLAIN-UNKNOWN` | `tessr explain`'s argument is neither a code of the build's catalog nor a word it defines, nor `cases` or the Address of a case or of a question it holds; its `did you mean:` lines name at most five commands to run, one a line, never an answer (for an Address, `tessr explain UC-<n>` when that case exists, else `tessr explain cases`), and its `next:` is `list every word and code tessr explains: tessr explain` | 1 |
+| `E-LSP-RENAME` | an LSP rename on an id or a slug segment, or to a name that breaks the label shape or collides (UGD-5); returned as the request's `ResponseError` | 1 |
+| `E-MCP-CLIENT` | the MCP client's name is not in the Desired state's `mcp.clients`, or no `[mcp]` table is declared (UG-6.4); location = `.tessera/registries.toml#mcp.clients`; `next:` names that file and the Default branch, then `git fetch` in a clone of a remote | 1 |
+| `E-MCP-CLOSED` | the MCP door is closed in this clone by the kill switch (UGD-6) | 1 |
+| `E-MCP-READONLY` | a request from the MCP door names a method and path that none of the door's rows of the endpoint table holds (UG-3.2, UGD-21) | 1 |
+| `E-MCP-BOUND` | a bounded response exceeds `max_bytes` with every bounded field emptied, or a table row's unbounded fields exceed it (UGD-6) | 1 |
+| `E-MCP-LAUNCH` | `tessr system mcp` launched without `--client`, or with a value outside `[A-Za-z0-9._-]{1,64}`, or with a `TESSR_MCP_CALL_LOG` the door cannot open, located at that variable; printed on standard error before any input is read (UGD-6 S1, UGD-6) | 1 |
+| `E-MCP-RATE` | a `tools/call` would exceed `mcp.max_calls_per_minute` in a 60 s window of the door process (UGD-6 S2) | 1 |
+| `E-HINT-READONLY` | a request carrying `X-Tessera-Door: hint` to any method and path but `POST /v1/hint`, the door's one row of the endpoint table, refused before it is queued (UGD-21); the hook door prints no diagnostic, and `tessr system hint --json` shows it | 1 |
+
+### 3.11. Reset and purge
+
+| Code | When | Exit |
+|---|---|---|
+| `E-RESET-CONFIRM` | a reset apply without the typed Registry name, with another name, or with nothing to reset (UG-18.1, UGD-18) | 1 |
+| `E-RESET-MOVED` | the plan recomputed at apply differs from the confirmed digest, or the Ledger moved before the push landed (UG-18.1, UGD-18) | 1 |
+| `E-RESET-INCLUDE` | an `--include` names an object that is absent or is not a Ledger commit of this Registry (UGD-18) | 1 |
+| `E-RESET-HISTORY` | the clone saw grants no reachable history records (UGD-18) | 1 |
+| `E-RESTORE-CONFIRM` | a restore apply without the typed Registry key, with another key, or with no digest (UG-9.6) | 1 |
+| `E-RESTORE-MOVED` | the restore plan recomputed at apply differs from the confirmed digest, or the Ledger moved before the push landed (UG-9.6) | 1 |
+| `E-RESTORE-STATE` | `ledger restore` of an active Entry or name, of a number or a name the Ledger never recorded, of a Released or a removed number, or of a Global entry whose retirement retired no name; `ledger restore --now` while the working tree drafts an act on what it returns (UG-9.6) | 1 |
+| `E-RESTORE-UNBOUND` | `ledger restore` of a numbered Entry whose document the Default branch, just fetched, holds neither at its recorded path nor at a path it followed; `next:` the commit that puts the file back, its landing, then the plan again (UG-9.6) | 1 |
+| `E-RESTORE-TREE` | `ledger restore` of a name, or of a Global entry, that the working tree declares no row of; `next:` put the row back, then the plan again (UG-9.6) | 1 |
+| `E-PURGE-CONFIRM` | a purge apply without the typed Registry name, or with another name (UG-18.1, UG-18.3) | 1 |
+| `E-PURGE-MOVED` | the purge plan recomputed at apply differs from the confirmed digest, or a ref moved before the push landed (UG-18.3) | 1 |
+| `E-PURGE-DECLARED` | `ledger purge` names a Registry the Desired state declares, the Global registry included (UG-18.3); `next:` `remove [registries.<key>] from the configuration on the default branch first, or reset it and keep it declared`, and for the Global registry `remove [global] from the configuration on the default branch first`, naming no guide section | 1 |
+| `E-PURGE-PREFIX` | `ledger purge` names a Ledger that granted numbers and whose head records no prefix, so neither a floor ref nor the freed ids can be named (UG-18.3) | 1 |
+| `E-CLEAR-CONFIRM` | `tessr setup clear` applied without the project's name typed, with another name, or without `--digest` (UG-18.6) | 1 |
+| `E-CLEAR-MOVED` | `tessr setup clear` applied with a digest other than the recomputed plan's (UG-18.6) | 1 |
+
+## 4. The engine's refusals in detail
+
+The Windows rows below are what a native Windows run prints. Inside WSL, `tessr` runs as on Linux, and prints the
+Linux rows.
+
+**The step that finds the lock's holder.** No refusal names a pid. `E-ENGINE-VERSION` and `E-ENGINE-STOP` name the
+step that lists the process holding this clone's lock, the lock path written with `/`:
+
+| Platform | `next:` |
+|---|---|
+| Linux and macOS | `end the process that holds this clone's engine lock, which this command names: lsof <lock path>` |
+| Windows | `Resource Monitor (resmon), CPU, Associated Handles, searching engine.lock, lists the processes that hold an engine lock; end the one whose handle name is <lock path>` |
+
+Resource Monitor writes handle names with `\`, so read the row's path across that one difference of separator.
+
+On Windows, an `E-ENGINE-STOP` whose engine released its lock and still runs names the step that finds the process
+holding the engine log, its path written with `/`: `Resource Monitor (resmon), CPU, Associated Handles, searching
+engine.log, lists the processes that hold an engine log; end the one whose handle name is <log path>`.
+
+**`E-ENGINE-EXHAUSTED` in full.** The engine answers it when the OS refuses a descriptor (`EMFILE`, `ENFILE`; on
+Windows `WSAEMFILE`, the C runtime's `EMFILE`, or `ERROR_TOO_MANY_OPEN_FILES`), a process (`EAGAIN` from the spawn;
+on Windows `ERROR_NO_SYSTEM_RESOURCES` or `ERROR_NOT_ENOUGH_MEMORY` from `CreateProcess`), or a thread (Python's
+`can't start new thread`). The message is `the engine has no free descriptor, thread or process to serve the
+request`; `expected` is `a free descriptor, thread and process`; `found` names the OS error and its name, the phase,
+and the limits as the log line gives them (UGD-21). Its `next:` is one of two forms on each platform. For a read,
+or a request refused before its operation began, each route ends on sending the request again:
+
+| Platform | `next:` of a request sent again |
+|---|---|
+| Linux and macOS | `if a process you started holds the engine's connections: end it, then send the request again; if none does: raise the shell's limits with ulimit -n and ulimit -u, stop the engine so its next start inherits them, then send the request again: tessr system engine stop` |
+| Windows | `if a process you started holds the engine's connections: end it, then send the request again; if none does: stop the engine, then send the request again: tessr system engine stop` |
+
+For a side effect whose operation had begun, the state is read before the request is sent again:
+
+| Platform | `next:` of a side effect begun |
+|---|---|
+| Linux and macOS | `if a process you started holds the engine's connections: end it; if none does: raise the shell's limits with ulimit -n and ulimit -u, then stop the engine so its next start inherits them: tessr system engine stop; then read the state before sending it again: tessr status && git status` |
+| Windows | `if a process you started holds the engine's connections: end it; if none does: tessr system engine stop; then read the state before sending it again: tessr status && git status` |
+
+A git process that cannot start for want of a descriptor or a process is this refusal, not `E-GIT`. The client never
+sends such a request again on its own.

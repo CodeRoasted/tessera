@@ -1,0 +1,19 @@
+stamp: worktree <HEAD> · default branch <HEAD> · ledgers <DIGEST>
+resolved: address DEC-1
+node: DEC-1 · dec (Decisions) · docs/dec/DEC-1.md · retired
+
+== text (retired) ==
+# DEC-1 — One engine per clone
+
+Every side effect runs in one process.
+
+== cites (0) ==
+
+== cited by (1) ==
+DEC-1
+  docs/lexicon.md:11 · not in a numbered document
+
+== coverage ==
+beyond one hop: 0 addresses cited by neighbours, 0 citers of neighbours
+equal titles: none
+excluded from citation scope: 0 files

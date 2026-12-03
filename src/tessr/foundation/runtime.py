@@ -1,0 +1,415 @@
+"""Per-clone runtime state under `$GIT_DIR/tessera/`: never in a branch, never shared."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path, PurePath
+from typing import Any, Callable
+
+from .errors import fail
+from .wire import is_hex
+
+
+BINARY = getattr(os, "O_BINARY", 0)
+"""The flag every `os.open` that writes carries: on Windows, without it the C runtime opens a text-mode descriptor
+whose writes turn each LF into CR LF, and an existing CR LF into CR CR LF (on Windows 11, CPython 3.12.10, surveyed
+2026-10-28); elsewhere it is 0."""
+
+
+RETRY_SECONDS = 2.0
+RETRY_INTERVAL_SECONDS = 0.01
+PROVISIONAL_FILE = "provisional.json"
+
+
+def _retried(action: Callable[[], None]) -> None:
+    """`action`, retried on `PermissionError` every 10 ms for at most 2 s from the first refusal, then the refusal
+    raised. On Windows a rename onto a file, or its deletion, is refused while another handle holds the file open
+    without `FILE_SHARE_DELETE`, which Python's `open()` never grants: a reader of the same file, an antivirus scanner,
+    an indexer (`PermissionError [WinError 5]` on Windows 11, CPython 3.12.10, surveyed 2026-10-28).
+    Elsewhere the refusal is a lasting one, raised after the same 2 s."""
+    deadline = None
+    while True:
+        try:
+            action()
+            return
+        except PermissionError:
+            now = time.monotonic()
+            deadline = now + RETRY_SECONDS if deadline is None else deadline
+            if now >= deadline:
+                raise
+            time.sleep(RETRY_INTERVAL_SECONDS)
+
+
+def rename(source: Path, target: Path) -> None:
+    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, both keep their bytes."""
+    _retried(lambda: os.replace(source, target))
+
+
+def replace(source: Path, target: Path) -> None:
+    """`os.replace(source, target)`, retried as `_retried` says; when it still fails, `source` is deleted and `target`
+    keeps its old bytes."""
+    try:
+        rename(source, target)
+    except OSError:
+        source.unlink(missing_ok=True)
+        raise
+
+
+def remove(path: Path) -> None:
+    """`path` deleted, retried as `_retried` says; an absent file is no failure."""
+    _retried(lambda: path.unlink(missing_ok=True))
+
+
+def is_terminal(stream: Any) -> bool:
+    """Whether `stream` is a terminal: `isatty()` on POSIX. On Windows `isatty()` is true of every character device,
+    the null device `NUL` included (a door started with `< NUL`), so a stream is a terminal there when it is also a
+    console, whose mode `GetConsoleMode` reads."""
+    if not stream.isatty():
+        return False
+    if os.name != "nt":
+        return True
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    mode = wintypes.DWORD()
+    return bool(kernel32.GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(mode)))
+
+
+def remove_tree(path: Path) -> None:
+    """The directory `path` deleted with everything under it. On Windows a read-only file cannot be deleted
+    (`PermissionError [WinError 5]`), and git writes its pack files and loose objects read-only, so each file is made
+    writable first; elsewhere a file's mode does not decide its deletion."""
+    import shutil  # here: only the deletion of a directory needs it, and every command line pays for an import at the top
+
+    if os.name == "nt":
+        import stat
+
+        for directory, _, files in os.walk(path):
+            for name in files:
+                os.chmod(os.path.join(directory, name), stat.S_IWRITE)
+    shutil.rmtree(path)
+
+
+def temporary_name(path: Path) -> Path:
+    """The temporary file a write of `path` fills before its rename: in the same directory, named after the process
+    and the thread, so two threads of one engine writing one file never share it: on Windows the second rename of a
+    shared one is refused, on POSIX one writer finds it gone."""
+    return path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+
+
+def write_atomic(path: Path, data: bytes, mode: int = 0o644) -> None:
+    """`data` at `path` by a rename of a temporary file written and synced first; the rename is retried for at most
+    2 s while another handle holds `path` open (`replace`)."""
+    tmp = temporary_name(path)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | BINARY, mode)
+    try:
+        os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    replace(tmp, path)
+
+
+PRIVATE_SDDL = "D:P(A;;FA;;;{sid})"
+"""The DACL `engine.json` carries on Windows (ADR-3.2): protected from inheritance, one ACE granting full control to
+the engine process's user SID."""
+
+
+def lock_holder_step(lock: PurePath) -> str:
+    """The step that finds the process holding the engine lock at `lock` on this OS, and ends it: the `next` of a
+    refusal whose engine keeps its lock after a stop (UG-19.1, the step that finds the lock's holder; AC-242). It names no pid: the one
+    `engine.json` names may since belong to another program. It names `lock`, written with `/`, so a person with several
+    clones ends the holder of this one's; on Windows the search term stays the file name, since Resource Monitor
+    matches handle names, which it writes with `\\`."""
+    if os.name == "nt":
+        return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.lock, lists the processes that "
+                f"hold an engine lock; end the one whose handle name is {lock.as_posix()}")
+    return f"end the process that holds this clone's engine lock, which this command names: lsof {lock.as_posix()}"
+
+
+def log_holder_step(log: PurePath) -> str:
+    """The step that finds an engine process that released its lock and still runs, and ends it: the `next` of a stop
+    that waited for that process, which only a stop on Windows does (UG-19.1, the step that finds the lock's holder).
+    The process holds the engine log at `log` as its standard streams until it ends; it names no pid, and `log` written
+    with `/`, as `lock_holder_step` does."""
+    return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.log, lists the processes that hold an "
+            f"engine log; end the one whose handle name is {log.as_posix()}")
+
+
+def write_private(path: Path, data: bytes) -> None:
+    """`data` at `path` readable by this process's account only, from the file's creation (ADR-3.2, AC-193): on
+    Linux and macOS mode 0600; on Windows, where the mode is not enforced, the temporary file is created by
+    `CreateFileW` (`CREATE_NEW`) with the protected one-ACE DACL `PRIVATE_SDDL` before any byte is written, then
+    moved by the same `replace` as every other write, which keeps its DACL."""
+    if os.name != "nt":
+        write_atomic(path, data, mode=0o600)
+        return
+    tmp = temporary_name(path)
+    fd = _create_private(tmp)
+    try:
+        os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    replace(tmp, path)
+
+
+def _create_private(path: Path) -> int:
+    """A new file at `path` holding `PRIVATE_SDDL`'s DACL for the process token's user, opened for writing in binary
+    mode; `FileExistsError` when `path` exists."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+
+    class SecurityAttributes(ctypes.Structure):
+        _fields_ = [("length", wintypes.DWORD), ("descriptor", ctypes.c_void_p), ("inherit", wintypes.BOOL)]
+
+    def checked(result, call: str):
+        if not result:
+            raise ctypes.WinError(ctypes.get_last_error(), f"{call} for {path}")
+        return result
+
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+                                             ctypes.POINTER(wintypes.DWORD)]
+    advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD)]
+    token_query, token_user, sddl_revision = 0x0008, 1, 1
+    generic_write, create_new, file_attribute_normal = 0x40000000, 1, 0x80
+    invalid_handle = wintypes.HANDLE(-1).value
+    token = wintypes.HANDLE()
+    checked(advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), token_query, ctypes.byref(token)),
+            "OpenProcessToken")
+    try:
+        needed = wintypes.DWORD()
+        advapi32.GetTokenInformation(token, token_user, None, 0, ctypes.byref(needed))
+        buffer = ctypes.create_string_buffer(needed.value)
+        checked(advapi32.GetTokenInformation(token, token_user, buffer, needed, ctypes.byref(needed)),
+                "GetTokenInformation")
+    finally:
+        kernel32.CloseHandle(token)
+    sid_text = wintypes.LPWSTR()
+    checked(advapi32.ConvertSidToStringSidW(ctypes.c_void_p.from_buffer(buffer).value, ctypes.byref(sid_text)),
+            "ConvertSidToStringSidW")
+    try:
+        sddl = PRIVATE_SDDL.format(sid=sid_text.value)
+    finally:
+        kernel32.LocalFree(sid_text)
+    descriptor = ctypes.c_void_p()
+    checked(advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, sddl_revision, ctypes.byref(descriptor),
+                                                                         None),
+            "ConvertStringSecurityDescriptorToSecurityDescriptorW")
+    try:
+        attributes = SecurityAttributes(ctypes.sizeof(SecurityAttributes), descriptor, False)
+        handle = kernel32.CreateFileW(str(path), generic_write, 0, ctypes.byref(attributes), create_new,
+                                      file_attribute_normal, None)
+        if handle == invalid_handle:
+            error = ctypes.get_last_error()
+            if error == 80:
+                raise FileExistsError(17, "the file exists", str(path))
+            raise ctypes.WinError(error, f"CreateFileW for {path}")
+    finally:
+        kernel32.LocalFree(descriptor)
+    return msvcrt.open_osfhandle(handle, os.O_WRONLY | BINARY)
+
+
+def pid_space() -> str | None:
+    """The pid space this process's pid is a number in (UG-19.1, its pid line): on Linux the target of
+    `/proc/self/ns/pid`, the pid namespace; None elsewhere, and when that link cannot be read."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return None
+
+
+CLONE_ID_FILE = "clone-id"
+CLONE_ID_LOCK = "clone-id.lock"
+_CLONE_ID_HEX = 32
+
+
+def _recorded_clone_id(data: bytes | None) -> tuple[str, str] | None:
+    """`clone-id`'s bytes as the clone id and the `<device> <inode>` of the `$GIT_DIR` it was drawn for, its one format,
+    two lines; None for no file, and for bytes in no other form."""
+    if data is None:
+        return None
+    try:
+        lines = data.decode("ascii").split("\n")
+    except UnicodeDecodeError:
+        return None
+    if len(lines) != 3 or lines[2] != "" or not is_hex(lines[0], _CLONE_ID_HEX):
+        return None
+    fields = lines[1].split(" ")
+    if len(fields) != 2 or not all(field.isdigit() for field in fields):
+        return None
+    return lines[0], lines[1]
+
+
+def _read_or_none(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+HIGH_WATER_FILE = "high-water.json"
+"""This clone's High-water mark of each Ledger (ADR-2.2), under `$GIT_DIR/tessera/`."""
+_JSON_KINDS = {list: "array", str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
+
+
+class Runtime:
+    def __init__(self, git_dir: Path):
+        self.dir = git_dir / "tessera"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.git_dir = git_dir.resolve().as_posix()
+        """The path of `$GIT_DIR`, every link resolved: the directory a client names in `X-Tessera-Git-Dir`, and the one
+        whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
+
+    @property
+    def lock_path(self) -> Path:
+        return self.dir / "engine.lock"
+
+    @property
+    def endpoint_path(self) -> Path:
+        return self.dir / "engine.json"
+
+    @property
+    def log_path(self) -> Path:
+        return self.dir / "engine.log"
+
+    def clone_id(self) -> str:
+        """The clone id (ADR-3.2, UGD-15): `clone-id` holds it on its first line, and on its second the device and the
+        inode of the `$GIT_DIR` it was drawn for, `<device> <inode>`. A file recording another device or inode is a
+        copied clone's: a new id is drawn; a clone moved within one file system keeps its inode, so its id. A file that
+        does not hold both lines, missing or in any other form, draws one too. The file is read as it stands, then, when
+        it must be drawn, read again and written under the OS lock on `clone-id.lock`, to a temporary file of the same
+        directory moved over it (`write_atomic`): a reader never sees it torn, and two processes of one clone that find
+        it to draw, a client and the engine it starts, draw one id between them."""
+        from .lock import exclusive, open_lock  # lock.py imports this module's BINARY, so it is imported here
+
+        stat = os.stat(self.dir.parent)
+        place = f"{stat.st_dev} {stat.st_ino}"
+        path = self.dir / CLONE_ID_FILE
+        recorded = _recorded_clone_id(_read_or_none(path))
+        if recorded is not None and recorded[1] == place:
+            return recorded[0]
+        fd = open_lock(self.dir / CLONE_ID_LOCK)
+        try:
+            with exclusive(fd):
+                recorded = _recorded_clone_id(_read_or_none(path))
+                if recorded is not None and recorded[1] == place:
+                    return recorded[0]
+                import secrets  # here: only a clone with no id yet draws one, and `tessr --version` imports this module
+
+                drawn = secrets.token_hex(_CLONE_ID_HEX // 2)
+                write_atomic(path, f"{drawn}\n{place}\n".encode("ascii"))
+                return drawn
+        finally:
+            os.close(fd)
+
+    def _read_json(self, name: str, default: Any) -> Any:
+        path = self.dir / name
+        if not path.exists():
+            return default
+        return json.loads(path.read_text("utf-8"))
+
+    def _write_json(self, name: str, value: Any) -> None:
+        text = json.dumps(value, sort_keys=True, indent=1, ensure_ascii=False) + "\n"
+        write_atomic(self.dir / name, text.encode("utf-8"))
+
+    # High-water marks: registry -> {"ledger": sha, "counter": n}.
+    @property
+    def high_water_path(self) -> Path:
+        return self.dir / HIGH_WATER_FILE
+
+    def high_water_location(self) -> str:
+        """The High-water file as a refusal locates it (ADR-34.2.7): `.git/tessera/high-water.json` in a plain clone,
+        whose git directory is the worktree's `.git`; its whole path otherwise."""
+        path = PurePath(self.git_dir)
+        return f".git/tessera/{HIGH_WATER_FILE}" if path.name == ".git" else (path / "tessera" / HIGH_WATER_FILE).as_posix()
+
+    def high_water(self) -> dict[str, dict[str, Any]]:
+        """This clone's marks, read whole (ADR-2.2): none when the file is absent. A file that is no JSON object of
+        marks, each `{"ledger": <commit>, "counter": <n>}`, is refused `E-ALLOC-MARK` at the file (ADR-34.2.7): it is the
+        clone's protection against a rewound Ledger, so it is never read as empty, and only `tessr system fetch
+        --rebuild-marks` writes it again."""
+        found = self.high_water_found()
+        if found is not None:
+            raise fail("E-ALLOC-MARK", self.high_water_location(), "this clone's record of the ledger heads it saw does "
+                       "not read", "one mark per registry", found,
+                       "rebuild it from this clone's ledger view: tessr system fetch --rebuild-marks")
+        return self._read_json(HIGH_WATER_FILE, {})
+
+    def high_water_read(self) -> dict[str, dict[str, Any]] | None:
+        """This clone's marks as a judgement reads them (ADR-2.2): None when the High-water file does not read, never a
+        refusal: a judgement then reads the view as it stands (ADR-34.2.7), and no mark moves by what it read."""
+        if self.high_water_found() is not None:
+            return None
+        return self._read_json(HIGH_WATER_FILE, {})
+
+    def high_water_found(self) -> str | None:
+        """What the High-water file holds that is no mark (ADR-34.2.7), as a refusal's `found` says it; None when the
+        file is absent or reads."""
+        path = self.high_water_path
+        if not path.exists():
+            return None
+        try:
+            marks = json.loads(path.read_bytes().decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return "a file that is no JSON"
+        if not isinstance(marks, dict):
+            return f"a JSON {_JSON_KINDS.get(type(marks), 'value')}, no object"
+        for registry, mark in marks.items():
+            if not isinstance(mark, dict) or not (is_hex(mark.get("ledger"), 40) or is_hex(mark.get("ledger"), 64)) \
+                    or type(mark.get("counter")) is not int or mark["counter"] < 0:
+                return f"the mark of {registry}, which holds no ledger commit and counter"
+        return None
+
+    def rebuild_high_water(self, marks: dict[str, dict[str, Any]]) -> None:
+        """Write `marks` in place of a High-water file that does not read (ADR-34.2.7), never one that reads."""
+        self._write_json(HIGH_WATER_FILE, marks)
+
+    def set_high_water(self, registry: str, ledger: str, counter: int) -> None:
+        marks = self.high_water()
+        if marks.get(registry) == {"ledger": ledger, "counter": counter}:
+            return
+        marks[registry] = {"ledger": ledger, "counter": counter}
+        self._write_json(HIGH_WATER_FILE, marks)
+
+    def drop_high_water(self, registry: str) -> None:
+        marks = self.high_water()
+        if marks.pop(registry, None) is not None:
+            self._write_json(HIGH_WATER_FILE, marks)
+
+    # The provisional sequence (UG-3, UGD-15): {"next": k}, the `k` of this clone's next Provisional id, counting its
+    # provisional mints across all its registries. It records no draft: the tree and the ledgers' maps are a draft's
+    # whole state (ADR-2.2).
+    def next_provisional(self) -> int:
+        """The `k` of this clone's next Provisional id, the sequence advanced past it."""
+        k = self._read_json(PROVISIONAL_FILE, {"next": 1})["next"]
+        self._write_json(PROVISIONAL_FILE, {"next": k + 1})
+        return k
+
+    # Door states (UG-6.5): door -> "open" | "closed"; an absent file or door is open.
+    def doors(self) -> dict[str, str]:
+        return self._read_json("doors.json", {})
+
+    def set_door(self, door: str, state: str) -> None:
+        self._write_json("doors.json", {**self.doors(), door: state})

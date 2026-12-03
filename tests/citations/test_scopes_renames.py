@@ -1,0 +1,59 @@
+"""AC-431 (ADR-33.2.6): a foreign rename is refused at the next fetch with its rewrite, in a full check, which `tessr
+fix` writes in the citing repository alone, and never in the commit hook for a file the commit does not change.
+
+Tokens are spelled with `@` for the fixture's prefix, which this repository declares (`support.scopes.spelled`)."""
+
+from __future__ import annotations
+
+from support.scopes import CITING, landed, scopes_fixture, spelled
+from support.view import ok
+from support.world import run_bounded, write_lf
+
+MOVED = "section\t@-1.2\tSecond\t@-3.1\tFirst\n"
+"""`pub`'s moves file line: its section `@-1.2` became `@-3.1`."""
+
+
+def renamed(world):
+    """The scopes fixture once `pub` retired `@-1` with `@-3` its successor, recording `@-1.2 → @-3.1` in its moves
+    file, and `priv` fetched."""
+    scopes = scopes_fixture(world)
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    minted = ok(world.tessr(scopes.pub, "mint", "adr", "New engine", "--json"), "mint").json()["id"]
+    assert minted == spelled("@-3"), minted
+    landed(world, scopes.pub, {"docs/adr/@-3.md": "# @-3 — New engine\n\n## 1. First\n\nThe second section, moved.\n",
+                               ".tessera/moves": MOVED}, "pub: @-3 takes over @-1")
+    ok(world.tessr(scopes.pub, "retire", "--now", spelled("@-1"), "--by", spelled("@-3")), "retire @-1")
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch again")
+    return scopes
+
+
+def pub_state(world, scopes) -> tuple[str, str]:
+    return (world.git(scopes.pub, "status", "--porcelain"),
+            world.git(scopes.pub_remote, "for-each-ref", "--format=%(refname) %(objectname)"))
+
+
+def test_ac431_check_refuses_the_moved_section_with_its_rewrite_and_fix_writes_it_in_priv_alone(world):
+    scopes = renamed(world)
+    before = pub_state(world, scopes)
+    found = world.tessr(scopes.priv, "check", "--json")
+    stale = [error for error in found.json()["errors"] if error["code"] == "E-CITE-STALE"]
+    assert [(error["location"], error["found"]) for error in stale] == [
+        (f"{CITING}:3:17", spelled("pub::@-1.2"))], found.out
+    assert spelled("pub::@-3.1") in stale[0]["next"], stale[0]
+    fixed = world.tessr(scopes.priv, "fix")
+    assert f"wrote {CITING}" in fixed.out, fixed.out
+    assert spelled("pub::@-3.1,") in (scopes.priv / CITING).read_text("utf-8")
+    assert pub_state(world, scopes) == before
+
+
+def test_ac431_the_hook_passes_a_commit_of_another_file_and_refuses_the_citing_file_unrewritten(world):
+    scopes = renamed(world)
+    write_lf(scopes.priv / "docs/other.md", "# Other\n")
+    world.git(scopes.priv, "add", "docs/other.md")
+    world.git(scopes.priv, "commit", "-q", "-m", "an unrelated file")
+    text = (scopes.priv / CITING).read_text("utf-8")
+    write_lf(scopes.priv / CITING, text + "\nMore words.\n")
+    world.git(scopes.priv, "add", CITING)
+    refused = run_bounded(["git", "commit", "-q", "-m", "the citing file, unrewritten"], cwd=scopes.priv,
+                          env=world.env, capture_output=True, encoding="utf-8")
+    assert refused.returncode != 0 and "E-CITE-STALE" in refused.stdout + refused.stderr, refused.stdout

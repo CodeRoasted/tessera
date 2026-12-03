@@ -1,0 +1,328 @@
+"""`tessr ledger purge` (UG-18.3): the second red button, which deletes the history of a registry no longer declared
+and keeps, when the ledger granted a number, a floor per prefix it recorded, at or below which no later registry of
+that prefix grants.
+
+The plan lists the ledger ref, the registry's reset refs and every floor (`ls-remote`, then a fetch of objects
+only: no ref, no `FETCH_HEAD`, no automatic maintenance), reads the clone's high-water mark, and writes nothing.
+The apply recomputes the plan, refuses unless the registry's key is typed and the digest equals the recomputed
+plan's, then deletes the ledger and reset refs and writes the floors in one atomic push: each deletion leased to the
+head the plan read, each floor a child of the floor it replaces, never forced (local mode: one `update-ref --stdin`
+transaction). It judges that push by its exit code and a read-back of every ref it touches, never by the push's report.
+
+A purge frees no number: each `purged` line of a floor ends with the default-branch commit the purge read, and only
+a move of the horizon to it or after it frees the numbers the floor holds (ADR-6.2, RUL-158); the landed purge's
+`next:` names that route and the declaration that keeps the numbers taken."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass
+from typing import Any
+
+from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
+from ..config.declare import PREFIX
+from ..foundation.errors import TesseraError, fail, sent
+from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.runtime import Runtime
+from ..registries import ledger, moves
+from ..registries.converge import declaring_table
+from ..registries.ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, BuiltCommit, ref_epoch
+from .reset import digest_of, read_back, remote_error, reset_prefix
+
+GIT_NEEDS = ("tessr ledger purge needs git 2.34.1 or later, Tessera's floor: its fetch passes --no-auto-maintenance and "
+             "--no-write-fetch-head")
+KEY_SHAPE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+
+
+@dataclass(frozen=True)
+class Request:
+    """A purge of an undeclared registry's ledger."""
+
+    registry: str
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The plan's response (`json`, digest included) and what the apply writes from it: each ref deleted with the
+    value the plan read, and each floor written with the value it replaces."""
+
+    json: dict[str, Any]
+    deletes: tuple[tuple[str, str], ...]
+    floors: tuple[tuple[str, str | None, BuiltCommit], ...]
+
+    @property
+    def digest(self) -> str:
+        return self.json["digest"]
+
+
+def _usage(location: str, message: str, expected: str, found: str, next_action: str) -> TesseraError:
+    return fail("E-CLI-USAGE", location, message, expected, found, next_action)
+
+
+def request_of(body: dict[str, Any]) -> Request:
+    """The request a `POST /v1/purge` body names."""
+    registry = body.get("registry")
+    if registry is None:
+        raise _usage("tessr ledger purge", "a purge names the registry no longer declared", "tessr ledger purge <registry>",
+                     "no registry", "name the registry no longer declared by its key; to list the keys: tessr status")
+    if not (isinstance(registry, str) and KEY_SHAPE.fullmatch(registry)):
+        raise fail("E-MINT-REGISTRY", str(registry), "not a registry key", "a key of [a-z][a-z0-9-]{0,31}",
+                   sent(registry), "name the registry no longer declared by its key; to list the keys: tessr status")
+    return Request(registry)
+
+
+class Purge:
+    def __init__(self, git: Git, runtime: Runtime, state: DesiredState):
+        self.git = git
+        self.runtime = runtime
+        self.state = state
+
+    # -- reading ---------------------------------------------------------------------------------------------
+
+    def _remote(self, request: Request) -> dict[str, str]:
+        """The ledger ref, the reset refs and every floor where they live; in remote mode their objects are
+        fetched, and no ref or file outside the object database is written."""
+        key = request.registry
+        alloc = ledger.ledger_ref(key)
+        resets = reset_prefix(key)
+
+        def wanted(name: str) -> bool:
+            return (name == alloc or ref_epoch(resets, name) is not None
+                    or (name.startswith(FLOOR_PREFIX) and PREFIX.fullmatch(name[len(FLOOR_PREFIX):]) is not None))
+
+        if self.state.local_mode:
+            found = {**self.git.refs(FLOOR_PREFIX), **self.git.refs(alloc), **self.git.refs(resets)}
+            return {name: oid for name, oid in found.items() if wanted(name)}
+        remote = self.state.remote
+        patterns = [alloc, resets + "*", FLOOR_PREFIX + "*"]
+        listed = self.git.run("ls-remote", remote, *patterns)
+        if listed.returncode != 0:
+            raise remote_error(remote, "listing the ledger, reset and floor refs failed", listed)
+        refs = {}
+        for line in listed.text.splitlines():
+            oid, _, name = line.partition("\t")
+            if wanted(name):
+                refs[name] = oid
+        if refs:
+            fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", remote,
+                                   *sorted(refs))
+            if fetched.returncode != 0:
+                raise remote_error(remote, "fetching the ledger, reset and floor refs failed", fetched)
+            moved = sorted(name for name, oid in refs.items() if not self.git.has_commit(oid))
+            if moved:
+                raise fail("E-PURGE-MOVED", ", ".join(moved), "the remote refs moved while the plan read them",
+                           "the commits ls-remote listed", "other commits after the fetch",
+                           f"plan it again: tessr ledger purge {request.registry} --plan")
+        return refs
+
+    def _floors(self, refs: dict[str, str]) -> dict[str, ledger.Floor]:
+        floors = {}
+        for name in sorted(refs):
+            if name.startswith(FLOOR_PREFIX):
+                floor = ledger.read_floor(self.git, refs[name])
+                if floor is None or floor.prefix != name[len(FLOOR_PREFIX):]:
+                    raise fail("E-ALLOC-REGRESSION", name, "the floor ref does not hold a floor commit",
+                               f"a floor commit whose `prefix` file names {name[len(FLOOR_PREFIX):]}",
+                               refs[name], f"restore {name} to the last floor commit of its prefix, by a push")
+                floors[floor.prefix] = floor
+        return floors
+
+    # -- the plan --------------------------------------------------------------------------------------------
+
+    def plan(self, request: Request) -> Plan:
+        key = request.registry
+        if self.state.names is not None and key == self.state.names.key:
+            raise fail("E-PURGE-DECLARED", "global", "a purge deletes only an undeclared registry's history",
+                       f"the global registry {key} no longer declared on the default branch",
+                       f"the global registry {key} declared",
+                       "remove [global] from the configuration on the default branch first")
+        if key in self.state.registries:
+            raise fail("E-PURGE-DECLARED", f"registries.{key}", "a purge deletes only an undeclared registry's history",
+                       f"registry {key} no longer declared on the default branch", f"registry {key} declared",
+                       f"remove [registries.{key}] from the configuration on the default branch first, or reset it "
+                       "and keep it declared")
+        marks = self.runtime.high_water()
+        refs = self._remote(request)
+        floors = self._floors(refs)
+        read = self.state.coordinate
+        body: dict[str, Any] = {
+            "plan": True, "registry": key, "mode": "local" if self.state.local_mode else "remote",
+            "remote": self.state.remote, "read": read, "ledger": None, "resets": [], "floors": [], "granted": None,
+            "forgotten": [],
+        }
+        deletes: list[tuple[str, str]] = []
+        written: list[tuple[str, str | None, BuiltCommit]] = []
+        alloc = ledger.ledger_ref(key)
+        if alloc not in refs:
+            raise fail("E-MINT-REGISTRY", key, "no ledger of this registry is held",
+                       f"the ledger ref {alloc}", "no ref", "name a registry no longer declared; to list them: tessr status")
+        head = ledger.require_head(self.git, key, refs[alloc])
+        prefix = reset_prefix(key)
+        resets = []
+        for name in sorted(name for name in refs if ref_epoch(prefix, name) is not None):
+            found = ledger.read_head(self.git, refs[name])
+            resets.append({"ref": name, "commit": refs[name], "counter": found.counter if found else None})
+        mark = marks.get(key)
+        granted = bool(self.git.has_parent(head.commit) or head.rows or resets
+                       or (mark is not None and mark["ledger"] != head.commit))
+        if granted and not head.prefixes:
+            raise fail("E-PURGE-PREFIX", alloc,
+                       "the ledger granted numbers and records no prefix, so its floor cannot be named",
+                       "a ledger head with a prefixes record, or a ledger that granted no number",
+                       f"a ledger at counter {head.counter} without one",
+                       f"restore {declaring_table(key, head)} on the default branch and converge once, which "
+                       f"records its prefix, then remove its declaration and plan the purge again: tessr ledger purge {key} "
+                       "--plan")
+        body["granted"] = granted
+        body["ledger"] = {"ref": alloc, "head": head.commit, "counter": head.counter}
+        body["resets"] = resets
+        deletes.append((alloc, head.commit))
+        deletes.extend((item["ref"], item["commit"]) for item in resets)
+        if granted:
+            counter = max([head.counter, *(item["counter"] for item in resets if item["counter"] is not None),
+                           *([mark["counter"]] if mark else [])])
+            for recorded in head.prefixes:
+                held = floors.get(recorded)
+                top = max(counter, held.counter if held else counter)
+                purged = (*(held.purged if held else ()), (key, head.commit, counter, read))
+                built = ledger.build_floor(self.git, recorded, top, purged, held.commit if held else None)
+                written.append((ledger.floor_ref(recorded), held.commit if held else None, built))
+                body["floors"].append({"prefix": recorded, "ref": ledger.floor_ref(recorded), "counter": top,
+                                       "parent": held.commit if held else None,
+                                       "was": held.counter if held else None})
+        shown = head.prefixes[-1] if head.prefixes else None
+        body["forgotten"] = [{"id": f"{shown}-{row.number}", "number": row.number, "state": row.state,
+                              "locator": row.locator} for row in head.rows]
+        body["digest"] = digest_of(body)
+        return Plan(body, tuple(deletes), tuple(written))
+
+    def route(self, key: str, prefix: str) -> str:
+        """The landed purge's `next:` (ADR-6.2, restarting a Registry's numbers from 1): the move of the horizon to
+        the commit the purge read, which frees the floor's numbers, then the declaration again; or the declaration
+        alone, which keeps them taken. The declaration is the last one of `key` on the default branch's first-parent
+        history: a directory registry is declared again with `tessr setup declare`; any other, a File registry or the
+        Global registry, which no command declares, by restoring the table that commit's configuration holds, which
+        `git show <C>:.tessera/registries.toml` prints."""
+        commit, declared = last_declaration(self.git, str(self.state.coordinate), key)
+        move = f"tessr setup horizon {self.state.coordinate}"
+        if declared is not None and not declared.is_file:
+            path = declared.path
+            kept = f"declare it again: mkdir -p {path} && tessr setup declare {path} --key {key} --prefix {prefix}"
+        else:
+            shown = commit if commit is not None else str(self.state.coordinate)
+            kept = (f"restore the table declaring {key}, which this prints, and land it: git show "
+                    f"{shown}:{REGISTRIES_FILE}")
+        return (f"to number {prefix} from 1 again, move the horizon and land that move before you declare it again: "
+                f"{move}; to keep its numbers taken, {kept}")
+
+    # -- the apply -------------------------------------------------------------------------------------------
+
+    def apply(self, request: Request, confirm: str | None, digest: str | None) -> dict[str, Any]:
+        name = request.registry
+        again = (f"read the plan: tessr ledger purge {name} --plan; then confirm it with its digest: "
+                 f"tessr ledger purge {name} --confirm {name} --digest <its digest>")
+        if confirm != name:
+            raise fail("E-PURGE-CONFIRM", "confirm", "a purge is applied only when the registry's key is typed",
+                       f'"{name}"', "no key" if confirm is None else f'"{confirm}"', again)
+        if digest is None:
+            raise fail("E-PURGE-CONFIRM", "digest", "a purge is applied only with the digest of the plan it confirms",
+                       "the digest tessr ledger purge --plan printed", "no digest", again)
+        plan = self.plan(request)
+        if digest != plan.digest:
+            raise fail("E-PURGE-MOVED", name, "the plan changed since it was confirmed", f"digest {digest}",
+                       plan.digest, f"plan it again, read it, and confirm the new digest: tessr ledger purge {name} --plan")
+        for _, _, built in plan.floors:
+            built.write(self.git)
+        result = self.push(plan, plan.floors)
+        expected = {ref: None for ref, _ in plan.deletes}
+        expected.update({ref: built.commit for ref, _, built in plan.floors})
+        before = {ref: old for ref, old in plan.deletes}
+        before.update({ref: old for ref, old, _ in plan.floors})
+        names = list(expected)
+        back = read_back(self.git, self.state, names, "the purge")
+        if result.returncode == 0 and back == expected:
+            self._record(request, plan)
+            floors = plan.json["floors"]
+            return {"plan": False, "registry": name, "read": plan.json["read"],
+                    "deleted": [ref for ref, _ in plan.deletes],
+                    "floors": [{"prefix": built_ref[len(FLOOR_PREFIX):], "ref": built_ref, "commit": built.commit,
+                                "counter": item["counter"]}
+                               for (built_ref, _, built), item in zip(plan.floors, floors)],
+                    "next": self.route(name, floors[-1]["prefix"]) if floors else None,
+                    "undo": ledger.purge_undo(name, plan.json["ledger"]["head"]) if floors else None, "digest": plan.digest}
+        raise self._lost(name, names, before, expected, result, back)
+
+    def push(self, plan: Plan, floors: tuple[tuple[str, str | None, BuiltCommit], ...]) -> Completed:
+        """Every ref in one transaction: an atomic push whose deletions are leased to the values the plan read and
+        whose floors are fast-forwards, never forced; or in local mode one `update-ref --stdin` transaction; refused
+        `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`)."""
+        moves.guard_shared(self.git, "tessr ledger purge", self.state)
+        if self.state.local_mode:
+            lines = [f"delete {ref} {old}\n" for ref, old in plan.deletes]
+            lines += [f"update {ref} {built.commit} {old}\n" if old else f"create {ref} {built.commit}\n"
+                      for ref, old, built in floors]
+            return self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode())
+        leases = [f"--force-with-lease={ref}:{old}" for ref, old in plan.deletes]
+        return self.git.run("push", "--atomic", "--porcelain", *leases, self.state.remote,
+                            *(f":{ref}" for ref, _ in plan.deletes),
+                            *(f"{built.commit}:{ref}" for ref, _, built in floors))
+
+    def _record(self, request: Request, plan: Plan) -> None:
+        """The clone's view of a landed purge: no ledger, reset ref or high-water mark of the registry, and the
+        floors as written."""
+        if not self.state.local_mode:
+            remote = self.state.remote
+            view = f"refs/tessera/fetched/{remote}/{request.registry}"
+            lines = [f"delete {name}\n" for name in self.git.refs(view) if name == view]
+            lines += [f"delete {name}\n" for name in self.git.refs(f"{FETCHED_RESET_PREFIX}{remote}/{request.registry}/")]
+            lines += [f"update {FETCHED_FLOOR_PREFIX}{remote}/{ref[len(FLOOR_PREFIX):]} {built.commit}\n"
+                      for ref, _, built in plan.floors]
+            if lines:
+                self.git.check("update-ref", "--stdin", input_bytes="".join(lines).encode())
+        self.runtime.drop_high_water(request.registry)
+
+    def _lost(self, target: str, names: list[str], before: dict[str, str | None],
+              expected: dict[str, str | None], result: Completed, back: dict[str, str | None]) -> TesseraError:
+        """What the read-back shows, never what the push's report said (UG-18.2, UG-18.3)."""
+        shown = "read back: " + ", ".join(f"{name} at {back[name] or 'no ref'}" for name in names)
+        first = names[0]
+        landed = [name for name in names if back[name] == expected[name]]
+        if landed:
+            return fail("E-ALLOC-REMOTE", first, "the purge push did not complete as one transaction: "
+                        f"{', '.join(landed)} landed", "every ref as planned and a push that exits 0", shown,
+                        f"see the refs as they stand, then plan again: git ls-remote && tessr ledger purge {target} --plan")
+        if any(back[name] != before[name] for name in names):
+            return fail("E-PURGE-MOVED", first, "the refs moved before the purge landed; nothing of this purge landed",
+                        ", ".join(f"{name} at {before[name] or 'no ref'}" for name in names), shown,
+                        f"plan it again, read it, and confirm the new digest: tessr ledger purge {target} --plan")
+        refusal = push_refusal(result, None if self.state.local_mode else self.state.remote)
+        refused = "the local refs could not be updated" if self.state.local_mode else "the remote refused the purge push"
+        return fail(refusal.code, first, f"{refused}; nothing landed", "every ref updated", f"{shown}; {refusal.words}",
+                    refusal.next)
+
+
+def last_declaration(git: Git, commit: str, key: str) -> tuple[str | None, Registry | None]:
+    """The newest commit of `commit`'s first-parent history whose configuration declares the Ledger `key` (the first
+    parent of the commit that withdrew it, or `commit` itself), a
+    Registry's or the Global registry's, and the Registry it declares there, read as this build reads a configuration
+    (None for the Global registry, or a configuration this build does not read); (None, None) when none does. One
+    `git log` and one batch read of those configurations."""
+    commits = git.check("log", "--first-parent", "--format=%H", commit, "--", REGISTRIES_FILE).text.split()
+    read = git.read_paths([f"{found}:{REGISTRIES_FILE}" for found in commits])
+    withdrawn: str | None = None
+    for found in commits:
+        data = read[f"{found}:{REGISTRIES_FILE}"]
+        try:
+            document = tomllib.loads(data.decode("utf-8")) if data is not None else {}
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            continue
+        registries = document.get("registries")
+        table = document.get("global")
+        last = (git.resolve(f"{withdrawn}^1") if withdrawn is not None else commit) or found
+        if isinstance(registries, dict) and key in registries:
+            return last, (registries_at_many(git, [found])[found] or {}).get(key)
+        if isinstance(table, dict) and table.get("key", GLOBAL_KEY) == key:
+            return last, None
+        withdrawn = found
+    return None, None

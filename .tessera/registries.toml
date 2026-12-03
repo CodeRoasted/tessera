@@ -1,0 +1,196 @@
+schema = 14
+
+[project]
+scope = "tessera"
+name = "tessera"
+
+[allocator]
+remote = "origin"
+
+[global]
+key = "lexicon"
+prefix = "TERM"
+title = "Names"
+files = ["docs/lexicon.md", "src/tessr/manual/words.md"]
+
+[global.rows]
+on = "table"
+column = "Name"
+aliases = "Aliases"
+
+[registries.acceptance]
+prefix = "AC"
+title = "Acceptance criteria"
+names = ["Acceptance criteria"]
+counter_start = 1
+
+[registries.acceptance.storage]
+kind = "file"
+path = "docs/acceptance-criteria.md"
+
+[registries.acceptance.rows]
+on = "heading"
+level = 2
+syntax = "{id} — {title}"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+names = ["Architecture decision records"]
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+file_name = "{PREFIX}-{n:03}-{title}.md"
+
+[registries.adr.document]
+kind = "markdown"
+
+[[registries.adr.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = true
+
+[registries.adr.shape]
+headings = "closed"
+
+[[registries.adr.shape.sections]]
+label = "1"
+title = "Context"
+
+[[registries.adr.shape.sections]]
+label = "2"
+title = "Decision"
+
+[[registries.adr.shape.sections]]
+label = "3"
+title = "Why"
+
+[[registries.adr.shape.sections]]
+label = "4"
+title = "Consequences"
+
+[[registries.adr.shape.sections]]
+label = "5"
+title = "Alternatives rejected"
+
+[[registries.adr.shape.sections]]
+label = "6"
+title = "Acceptance criteria"
+
+[registries.cases]
+prefix = "UC"
+title = "User cases"
+names = ["User cases"]
+counter_start = 1
+
+[registries.cases.storage]
+kind = "directory"
+path = "src/tessr/manual/cases"
+file_name = "{PREFIX}-{n:03}-{title}.md"
+
+[registries.cases.document]
+kind = "markdown"
+
+[[registries.cases.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = true
+
+[registries.examples]
+prefix = "EX"
+title = "Command examples"
+names = ["Command examples"]
+counter_start = 1
+
+[registries.examples.storage]
+kind = "directory"
+path = "src/tessr/manual/examples"
+file_name = "{PREFIX}-{n:03}-{title}.md"
+
+[registries.examples.document]
+kind = "markdown"
+
+[[registries.examples.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = true
+
+[registries.rulings]
+prefix = "RUL"
+title = "Rulings"
+names = ["Rulings"]
+counter_start = 1
+
+[registries.rulings.storage]
+kind = "file"
+path = "docs/rulings.md"
+
+[registries.rulings.rows]
+on = "heading"
+level = 2
+syntax = "{id} — {title}"
+
+[registries.rulings.shape]
+headings = "closed"
+
+[[registries.rulings.shape.fields]]
+name = "Date"
+value = "date"
+
+[[registries.rulings.shape.fields]]
+name = "Decision"
+
+[[registries.rulings.shape.fields]]
+name = "Informs"
+cites = ["adr", "acceptance", "rulings"]
+
+[registries.user-guide]
+prefix = "UG"
+title = "User guide"
+names = ["User guide"]
+counter_start = 1
+
+[registries.user-guide.storage]
+kind = "directory"
+path = "docs/user-guide"
+file_name = "{n:03}-{title}.md"
+
+[registries.user-guide.document]
+kind = "markdown"
+
+[[registries.user-guide.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = true
+
+[registries.user-guide-depth]
+prefix = "UGD"
+title = "User guide in depth"
+names = ["User guide in depth"]
+counter_start = 1
+
+[registries.user-guide-depth.storage]
+kind = "directory"
+path = "docs/user-guide-depth"
+file_name = "{n:03}-{title}.md"
+
+[registries.user-guide-depth.document]
+kind = "markdown"
+
+[[registries.user-guide-depth.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = true
+
+[citations]
+exclude = ["tests/fixtures/**"]
+
+[mcp]
+clients = ["claude-code"]

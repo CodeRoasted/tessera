@@ -1,0 +1,5 @@
+== coverage ==
+beyond one hop: 0 addresses cited by neighbours, 2 citers of neighbours
+case variants (4): docs/architecture.md:3 "ledger", docs/dec/DEC-2.md:9 "ledger" (in DEC-2.d4), docs/lexicon.md:10 "ledger", vendor/notes.md:1 "ledger" (excluded)
+equal titles: NOTE-2 "Ledger" (docs/design-notes/NOTE-2.md)
+excluded from citation scope: 1 file, 1 holds case variants

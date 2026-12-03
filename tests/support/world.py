@@ -1,0 +1,1034 @@
+"""The test sandbox: isolated git configuration, local bare remotes, and a CLI runner that also enforces AC-2
+(no diagnostic that is not an error) on every invocation of the suite; the configurations most tests start from."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import sysconfig
+import threading
+import time
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, TypeVar
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src"
+FIXTURES = REPO / "tests/fixtures"
+sys.path.insert(0, str(SRC))
+os.environ["PYTHONPATH"] = os.pathsep.join([str(SRC), *filter(None, [os.environ.get("PYTHONPATH")])])
+"""The tree under test is this one, in this process and in every process it starts with its environment: an engine an
+in-process client starts, a `python -m tessr` given `os.environ`. Without it such a child imports whichever `tessr`
+the interpreter's site directories hold, on a desk the editable install of another worktree (measured 2026-11-05: the
+engines `test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_its_own_build` started ran the main
+tree's build), and on a runner that installs none, no `tessr` at all. `foreign_tessr` proves it holds."""
+
+from tessr.doors.client import LOCK_WAIT_SECONDS, START_TIMEOUT_SECONDS, Client, Lost, NotSent
+from tessr.foundation.lock import held
+from tessr.foundation.gitio import Git
+from tessr.foundation.runtime import Runtime, write_private
+from tessr.foundation.wire import STOPPING_MESSAGE, build_digest
+
+TREE_UNDER_TEST = (SRC / "tessr" / "__init__.py").resolve()
+T = TypeVar("T")
+
+COMMAND_SECONDS = 300
+"""How long the harness waits for a process it runs to exit: above a `tessr` command's own longest wait, the client's
+start deadline, lock wait and answer wait end to end (15 s, 15 s and 90 s, UG-21.1); past it the process is killed and
+the test fails, naming the command (`run_bounded`)."""
+
+
+def run_bounded(argv: list[str], **options) -> subprocess.CompletedProcess:
+    """`subprocess.run(argv, **options)`, bounded: a process that has not exited `COMMAND_SECONDS` after it started
+    is killed, and the test fails with a message naming the command, where it ran, and what it wrote to its error
+    stream."""
+    try:
+        return subprocess.run(argv, timeout=COMMAND_SECONDS, **options)
+    except subprocess.TimeoutExpired as expired:
+        told = expired.stderr.decode("utf-8", "replace") if isinstance(expired.stderr, bytes) else expired.stderr
+        raise AssertionError(f"{' '.join(map(str, argv))} in {options.get('cwd') or os.getcwd()} had not exited "
+                             f"{COMMAND_SECONDS} s after it started; its error stream: {told!r}") from None
+
+
+def finished(proc: subprocess.Popen, what: str) -> tuple[int, Any, Any]:
+    """The exit code, output and error output of `proc`, a child started with its streams piped, read as it runs: one
+    that has not exited `COMMAND_SECONDS` after the test began to wait is killed, and the test fails naming `what` it
+    ran and what it wrote to its error stream."""
+    try:
+        out, err = proc.communicate(timeout=COMMAND_SECONDS)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        _, err = proc.communicate(timeout=WAIT_SECONDS)
+        raise AssertionError(f"{what} had not exited {COMMAND_SECONDS} s after the test began to wait for it; its "
+                             f"error stream: {err!r}") from None
+    return proc.returncode, out, err
+
+
+WAIT_SECONDS = 60.0
+"""How long a test waits for an event that a healthy run reaches in well under a second (a thread's end, a child's
+line or its exit, a barrier's other party): a bound on a defect, never a condition of a pass. A wait whose healthy
+length is longer names its own bound."""
+
+
+def joined(thread: threading.Thread, what: str, seconds: float = WAIT_SECONDS) -> None:
+    """`thread` joined; one still running `seconds` later fails the test, naming `what` it was doing."""
+    thread.join(timeout=seconds)
+    assert not thread.is_alive(), f"{what} still ran {seconds:g} s after the test began to wait for it"
+
+
+def within(read: Callable[[], T], what: str, seconds: float = WAIT_SECONDS) -> T:
+    """What `read()` returned, called on a daemon thread: a blocking read with no timeout of its own, a child's pipe
+    read to a line or to its end. One not returned `seconds` later fails the test, naming `what` it waited for; the
+    thread then ends when the test's teardown closes what it reads."""
+    returned: list[T] = []
+    raised: list[BaseException] = []
+
+    def call() -> None:
+        try:
+            returned.append(read())
+        except BaseException as exc:  # what the read raised is the caller's to see
+            raised.append(exc)
+
+    thread = threading.Thread(target=call, name=f"reading {what}", daemon=True)
+    thread.start()
+    thread.join(timeout=seconds)
+    if raised:
+        raise raised[0]
+    assert returned, f"no {what} within {seconds:g} s"
+    return returned[0]
+
+
+def foreign_tessr() -> list[str]:
+    """Where this process, and a process it starts with its environment, import `tessr` from when that is not
+    `TREE_UNDER_TEST`: empty when both import this tree's. The child runs from the repository's root, as a CLI or an
+    engine does from a clone; it is asked the package's file, not its build, so a copy of the tree is still foreign."""
+    found = []
+    here = Path(sys.modules["tessr"].__file__).resolve()
+    if here != TREE_UNDER_TEST:
+        found.append(f"this process imports {here}")
+    child = run_bounded([sys.executable, "-c", "import tessr; print(tessr.__file__)"], cwd=REPO, capture_output=True,
+                        encoding="utf-8")
+    imported = child.stdout.strip()
+    if child.returncode != 0 or Path(imported).resolve() != TREE_UNDER_TEST:
+        what = Path(imported).resolve() if imported else child.stderr.strip()
+        found.append(f"a process this session starts imports {what}")
+    return found
+
+FETCH_LEDGERS = ("+refs/tessera/alloc/*:refs/tessera/fetched/origin/*",
+                 "+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*")
+"""The refspecs a test passes to `git fetch` to fill a clone's view of `origin`'s ledgers and floors by git alone, as a
+reader's own plain fetch would: deliberately not the fetch tessr runs, whose `next:` form is `support.check.NEXT_FETCH`
+(AC-216)."""
+
+EXAMPLE_REGISTRIES = """\
+schema = 14
+
+[project]
+name = "tessera"
+
+[registries.design-notes]
+prefix = "DN"
+title = "Design notes"
+counter_start = 1
+
+[registries.design-notes.storage]
+kind = "directory"
+path = "docs/design-notes"
+
+[registries.dec]
+prefix = "DEC"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+
+[registries.rulings]
+prefix = "RUL"
+title = "Rulings"
+counter_start = 1
+
+[registries.rulings.storage]
+kind = "directory"
+path = "docs/rulings"
+
+[registries.roadmap]
+prefix = "RM"
+title = "Roadmap items"
+counter_start = 1
+
+[registries.roadmap.storage]
+kind = "directory"
+path = "docs/roadmap"
+
+[registries.wip]
+prefix = "WIP"
+title = "Work in progress"
+counter_start = 1
+
+[registries.wip.storage]
+kind = "directory"
+path = "docs/wip"
+
+[registries.acceptance]
+prefix = "AC"
+title = "Acceptance criteria"
+counter_start = 1
+
+[registries.acceptance.storage]
+kind = "directory"
+path = "docs/acceptance"
+"""
+"""A schema-14 configuration without its `[allocator]` table, which `World.write_config` appends (`configured`)."""
+
+LOCAL_BRANCH = "main"
+"""The default branch a Local-mode configuration names (`configured`): in remote mode none is named, the clone's record
+of the remote's HEAD being the default branch (ADR-1.2)."""
+
+
+CLONE_BRANCH = "main"
+"""The default branch `clone_under_test` gives a clone of a remote-mode repository: the configuration names none, and
+the clone's record of the remote's HEAD, which the fixture writes, names this one (ADR-1.2)."""
+
+
+def allocator(remote: str) -> str:
+    """The `[allocator]` table naming `remote` ("" for local mode), as a configuration's last table."""
+    return f'\n[allocator]\nremote = "{remote}"\n'
+
+
+def configured(registries: str, remote: str) -> str:
+    """`registries`, a configuration without `[allocator]` and naming no default branch, completed for `remote`: the
+    `[allocator]` table appended, and in Local mode (`remote` "") `default_branch = "main"` as the first key of
+    `[project]`, the one statement of the default branch Local mode has (ADR-1.2)."""
+    return (local_project(registries) if remote == "" else registries) + allocator(remote)
+
+
+def local_project(registries: str) -> str:
+    """`registries`, naming no default branch, with `default_branch = "main"` as the first key of `[project]`: the one
+    statement of the default branch Local mode has (ADR-1.2)."""
+    assert "\ndefault_branch = " not in registries, f"a configuration naming its own default branch: {registries}"
+    assert registries.count("[project]\n") == 1, registries
+    return registries.replace("[project]\n", f'[project]\ndefault_branch = "{LOCAL_BRANCH}"\n', 1)
+
+
+def package_copy(root: Path) -> Path:
+    """A runnable copy of the package under test laid out as its source tree is, `root/src/tessr` beside
+    `root/pyproject.toml`, the file its one version is read from (ADR-3.2); the directory to put on `PYTHONPATH`."""
+    source = root / "src"
+    shutil.copytree(SRC / "tessr", source / "tessr", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(REPO / "pyproject.toml", root / "pyproject.toml")
+    return source
+
+
+def index_root(repo: Path) -> Path:
+    """The directory of this build's Derived index in the plain clone `repo` (ADR-6.2): `.git/tessera/index/<build>/`,
+    `<build>` the build digest of the package under test, the one every engine a test starts runs."""
+    return repo / ".git/tessera/index" / build_digest()
+
+
+def write_lf(path: Path, text: str) -> int:
+    """The suite's one text writer (AC-189): `text` as UTF-8 bytes, its line ends exactly as written, so a fixture holds
+    LF on every OS where `Path.write_text` would write CR LF on Windows."""
+    return path.write_bytes(text.encode("utf-8"))
+
+
+def write_endpoint(path: Path, text: str) -> None:
+    """A fake engine's `engine.json`, written as an engine writes it (`write_private`): the whole file replaced at once.
+    A client reads the file while it polls; a write that truncates then fills it can be read empty or half written,
+    which names no engine, and the client then starts a real one (UG-21.1). That engine waits for the lock the fake
+    holds and takes it the moment the fake lets go, so it outlives the test that wrote the file."""
+    write_private(path, text.encode("utf-8"))
+
+
+def clone_of(repo: Path) -> tuple[str, str]:
+    """The clone id and the canonical `$GIT_DIR` of `repo`, which both proofs carry (ADR-3.2, UG-21.1): what a fake
+    engine of `repo` proves, and what a test's own request to `repo`'s engine proves; read as the client reads them,
+    which draws the clone id when the clone has none."""
+    runtime = Runtime(Git(repo).git_dir())
+    return runtime.clone_id(), runtime.git_dir
+
+
+TESSR_SHIM = "import runpy\nrunpy.run_module('tessr', run_name='__main__', alter_sys=True)\n"
+"""A shim's source that runs `python -m tessr` with the shim's arguments, the package found on `PYTHONPATH`."""
+
+
+OLD_GIT = """import subprocess, sys
+calls = {calls!r}
+if calls:
+    with open(calls, "a", encoding="utf-8") as log:
+        log.write(" ".join(sys.argv[1:]) + "\\n")
+if "--version" in sys.argv[1:]:
+    print("git version {version}")
+    sys.exit(0)
+sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
+"""
+"""A `git` shim's source: `--version` answers `version`, every other call runs the real git at `real`; with `calls` a
+path, each call's arguments are appended to it as one line."""
+
+
+def command_shim(directory: Path, name: str, source: str) -> Path:
+    """A command `name` in `directory` that runs the Python `source` with this interpreter (AC-189): a Python file whose
+    first line names the interpreter, which a POSIX exec and Git for Windows' `sh` both honour, and on Windows a
+    `name.cmd` beside it for the command interpreter and PATHEXT lookups."""
+    directory.mkdir(parents=True, exist_ok=True)
+    script = directory / name
+    write_lf(script, f"#!{Path(sys.executable).as_posix()}\n{source}")
+    script.chmod(0o755)
+    if os.name == "nt":
+        write_lf(directory / f"{name}.cmd", f'@"{sys.executable}" "%~dp0{name}" %*\r\n')
+    return script
+
+
+ENGINE_STARTS_ENV = "TESSR_TEST_ENGINE_STARTS"
+"""The directory where every engine process a world's environment starts records itself (`ENGINE_STARTS_SHIM`)."""
+ENGINE_STARTS_SHIM = """import os as _os, sys as _sys
+if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
+    import tessr.foundation.lock as _lock
+    _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
+    _lock.try_lock(_start[0])
+    _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
+    _git = _os.path.join(_repo, ".git")
+    if _os.path.isfile(_git):
+        with open(_git, encoding="utf-8") as _file:
+            _git = _os.path.join(_repo, _file.read().split("gitdir:", 1)[1].strip())
+    _engine_lock = _os.path.join(_git, "tessera", "engine.lock")
+    _try_lock = _lock.try_lock
+
+    def _taken(fd):
+        took = _try_lock(fd)
+        if took and _start and _os.path.samestat(_os.fstat(fd), _os.stat(_engine_lock)):
+            _os.close(_start.pop())
+        return took
+
+    _lock.try_lock = _taken
+"""
+"""The head of every `sitecustomize` the tests write (`write_sitecustomize`): an engine process locks a file of its own
+under `ENGINE_STARTS_ENV`'s directory before it runs and holds it until it takes its clone's engine lock, or exits
+having given up on it, so `World.stop_all` sees an engine whose start is in flight by the same liveness truth as the
+engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving engine
+holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A process that is
+no engine, or that runs outside a world's environment, records nothing."""
+
+
+def write_sitecustomize(directory: Path, source: str = "") -> None:
+    """`directory/sitecustomize.py`: `ENGINE_STARTS_SHIM`, then `source`. Every `sitecustomize` the tests write is
+    written here, since a process imports only the first one on its path, and one written otherwise would hide the
+    engine starts `World.stop_all` waits for."""
+    directory.mkdir(parents=True, exist_ok=True)
+    write_lf(directory / "sitecustomize.py", ENGINE_STARTS_SHIM + source)
+
+
+CLIENT_WAITS_SHIM = """import tessr.doors.client
+tessr.doors.client.START_TIMEOUT_SECONDS = {seconds!r}
+tessr.doors.client.LOCK_WAIT_SECONDS = {seconds!r}
+"""
+
+
+def shortened_client_waits(directory: Path, seconds: float) -> dict[str, str]:
+    """The environment that gives a `tessr` process the client's start deadline and lock wait (UG-21.1), each `seconds`
+    long instead of `START_TIMEOUT_SECONDS` and `LOCK_WAIT_SECONDS`: a `sitecustomize` in `directory`, first on its
+    `PYTHONPATH`. For a test whose property holds whatever their length and which would otherwise wait them out;
+    AC-183's tests of the deadline keep the real one, and test_client_waits.py proves both lengths."""
+    directory.mkdir(parents=True, exist_ok=True)
+    write_sitecustomize(directory, CLIENT_WAITS_SHIM.format(seconds=float(seconds)))
+    return {"PYTHONPATH": path_first(directory, str(SRC))}
+
+
+def executable(directory: Path, name: str) -> Path:
+    """The program `name` in `directory` as this OS names it: `name.exe` on Windows, `name` elsewhere."""
+    return directory / f"{name}{sysconfig.get_config_var('EXE') or ''}"
+
+
+def _symlinks_allowed() -> bool:
+    """Whether this account may create a symbolic link: always on POSIX; on Windows only with Developer Mode on or the
+    SeCreateSymbolicLinkPrivilege, which a standard account lacks (WinError 1314)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as scratch:
+        try:
+            os.symlink(scratch, os.path.join(scratch, "link"), target_is_directory=True)
+        except OSError:
+            return False
+    return True
+
+
+SYMLINKS = pytest.mark.skipif(not _symlinks_allowed(), reason="this Windows account may not create a symbolic link "
+                                                              "(no Developer Mode, no SeCreateSymbolicLinkPrivilege)")
+"""A test that creates a symbolic link on disk."""
+
+
+REDIRECTED = os.name == "nt" and os.path.normcase(sys.executable) != os.path.normcase(sys._base_executable)
+"""Whether this interpreter is a Windows virtual environment's `python.exe`: a launcher that starts the base
+interpreter as its child and waits on it, so the process `sys.executable` starts is not the one that runs the
+command, and its pid is not the one the command writes (a door's log line)."""
+INTERPRETER = sys._base_executable if REDIRECTED else sys.executable
+"""The interpreter a test starts when it judges the pid the command writes: the process it starts is the one that runs
+the command. Under a Windows virtual environment's launcher, the base interpreter, given `INTERPRETER_ENV`."""
+INTERPRETER_ENV = {"__PYVENV_LAUNCHER__": sys.executable} if REDIRECTED else {}
+"""What the launcher gives the base interpreter it starts (`__PYVENV_LAUNCHER__`, the launcher's path), so that
+`INTERPRETER` runs as that virtual environment's, its `sys.executable` and its packages the launcher's."""
+
+
+def venv_executable(venv: Path, name: str) -> Path:
+    """The program `name` a virtual environment at `venv` holds: in `Scripts\\` on Windows, `bin/` elsewhere."""
+    scripts = sysconfig.get_path("scripts", "venv", vars={"base": str(venv), "platbase": str(venv)})
+    return executable(Path(scripts), name)
+
+
+def remove_tree(path: Path) -> None:
+    """`path` and everything below it, read-only files included (git's loose objects are read-only, and Windows refuses
+    to delete a read-only file); an absent path is no failure."""
+    def writable(function, name, _error) -> None:
+        os.chmod(name, stat.S_IWRITE)
+        function(name)
+
+    if path.exists():
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=writable)
+        else:
+            shutil.rmtree(path, onerror=writable)
+
+
+def clone_under_test(path: Path, source: Path = REPO) -> str:
+    """A clone at `path` of the commit under test, `source`'s `HEAD`, and that commit's id. Its checkout, its `HEAD`,
+    its default branch (the one a Local-mode configuration names, else `CLONE_BRANCH`) and the remote-tracking default
+    branch the default tree reads (`source_ref`) all hold it, never `source`'s local `main`, which a branch, or a merged
+    tree before `main` moves to it, does not hold; the remote's HEAD it records names that default branch (AC-272),
+    never the branch `source` has checked out, which `git clone` records. Only committed bytes travel, as the landing gate commits before its suite runs. The ledgers are the caller's to fetch,
+    into `refs/tessera/fetched/*`: the clone holds none of `source`'s `refs/tessera/*`."""
+    def git(cwd: Path, *args: str) -> str:
+        proc = run_bounded(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8")
+        assert proc.returncode == 0, f"git {' '.join(args)} in {cwd}: exit {proc.returncode}: {proc.stderr}"
+        return proc.stdout.strip()
+
+    head = git(source, "rev-parse", "HEAD")
+    configuration = tomllib.loads(git(source, "show", "HEAD:.tessera/registries.toml"))
+    remote = configuration["allocator"]["remote"]
+    branch = configuration["project"]["default_branch"] if remote == "" else CLONE_BRANCH
+    git(path.parent, "clone", "-q", "--no-local", "--no-checkout", "--origin", remote or "origin", str(source),
+        str(path))
+    git(path, "fetch", "-q", "--no-tags", str(source), "HEAD")
+    assert git(path, "rev-parse", "FETCH_HEAD") == head, f"{source} moved while it was cloned"
+    git(path, "checkout", "-q", "-B", branch, head)
+    if remote:
+        git(path, "update-ref", f"refs/remotes/{remote}/{branch}", head)
+        git(path, "remote", "set-head", remote, branch)
+    return head
+
+
+def fetch_origin_ledgers(clone: Path, launcher: dict[str, str], tip: str | None = None) -> None:
+    """The origin's ledgers fetched into `clone`, a clone of the commit under test (`clone_under_test`), with the
+    allocator's own refspecs (`ledger.fetch_refspecs`: ledgers, reset refs, floors), over the network as the allocator
+    reads them; then served. The suite's one git process that runs under the launcher's environment (`launcher`, the
+    `launcher_environment` fixture), for the credentials the network origin asks of it (a developer's credential
+    helper, a CI job's `GIT_CONFIG_COUNT` header): it writes only those refs, which every verdict then reads under the
+    sandbox.
+
+    Served: the clone's remote becomes a bare repository beside it, `<clone>.origin.git`, holding the clone's default
+    branch and every ref fetched, each at the remote name it was fetched from. A fetch the clone itself makes (`check`'s
+    lazy fetch on a finding the ledger answers, ADR-26.2.8; `tessr system fetch`) then moves nothing, where `source`'s
+    checkout, the remote `clone_under_test` leaves, holds no ledger and would prune every one into `E-CHECK-LEDGER`. The
+    network origin is read once, here, and never written: the clone's push URL is the served repository too. With
+    `tip`, a ref name, the origin's default branch (its `HEAD`) is fetched there by the same fetch, so the ledgers and
+    that tip are one snapshot of the origin, read from one advertisement of its refs."""
+    from tessr.registries.ledger import fetch_refspecs
+
+    def git(*args: str, cwd: Path = REPO, env: dict[str, str] | None = None) -> str:
+        proc = run_bounded(["git", *args], cwd=cwd, env=env, capture_output=True, encoding="utf-8")
+        assert proc.returncode == 0, f"git {' '.join(args[:2])} in {cwd}: exit {proc.returncode}: {proc.stderr}"
+        return proc.stdout.strip()
+
+    remote = tomllib.loads(git("show", "HEAD:.tessera/registries.toml"))["allocator"]["remote"]
+    origin = git("remote", "get-url", remote)
+    specs = fetch_refspecs(remote)
+    git("fetch", "-q", origin, *specs, *([f"+HEAD:{tip}"] if tip else []), cwd=clone, env=launcher)
+    branch = git("symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD", cwd=clone).removeprefix(f"{remote}/")
+    served = clone.with_name(f"{clone.name}.origin.git")
+    git("init", "-q", "--bare", str(served), cwd=clone.parent)
+    served_back = [f"+{spec.split(':')[1]}:{spec.split(':')[0].removeprefix('+')}" for spec in specs]
+    git("fetch", "-q", str(clone), f"+refs/remotes/{remote}/{branch}:refs/heads/{branch}", *served_back, cwd=served)
+    git("symbolic-ref", "HEAD", f"refs/heads/{branch}", cwd=served)
+    git("remote", "set-url", remote, str(served), cwd=clone)
+
+
+def git_shell(program: str) -> str:
+    """`sh` or `bash` as git runs hooks and the Action runs its script: on PATH on POSIX; on Windows the one Git for
+    Windows ships beside its `git` (a `bash` on PATH there may be WSL's)."""
+    if os.name != "nt":
+        found = shutil.which(program)
+        assert found is not None, f"no {program} on PATH"
+        return found
+    exec_path = run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True).stdout
+    return str(Path(exec_path.strip()).parents[2] / "bin" / f"{program}.exe")
+
+
+def path_first(directory: Path, path: str) -> str:
+    """A search path (`PATH`, `PYTHONPATH`) with `directory` searched first, joined with the OS's separator."""
+    return f"{directory}{os.pathsep}{path}"
+
+
+WINDOWS_ENVIRONMENT = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "PATHEXT", "COMSPEC")
+"""What a Windows process needs from its parent (AC-189): without SYSTEMROOT Winsock does not load and an engine dies at
+start (`OSError [WinError 10106]`, Windows 11, CPython 3.12.10, surveyed 2026-10-28); the others locate the
+temporary directory, the profile and the command interpreter."""
+
+TEMPLATE_DONE = ".template-built"
+"""The file a template's directory holds once its repository is whole, beside it: a name no repository a test builds
+takes (a repository named `built` once found this file in its place)."""
+
+TEMPLATE_LEFT_BEHIND = frozenset({"engine.json", "engine.lock", "engine.log", "index"})
+"""What a template's `.git/tessera` holds that a copy leaves behind: its engine's files and the derived index."""
+
+_ERROR_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z tessr (?:lsp|mcp) \d+: (?=  )"
+                         r"|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z tessr (?:lsp|mcp) \d+: error (?=tessr: ))?"
+                         r"(tessr: error\[E-[A-Z-]+\]: .+|  did you mean: .+| {16}[\"(].+|  next: .+)$")
+"""An error's line on standard error: the CLI's as it prints it, or a door's as its log writes it, each line after
+the door's prefix (`<time> tessr <door> <pid>: `), the first after `error ` (UGD-5). The line of sixteen spaces is
+the one under a `did you mean:` item, which says what its command names: a title in double quotes, a state in
+parentheses (ADR-26.2.24.8)."""
+_DIAGNOSTIC_LINE = re.compile(r"^(?:tessr: (?P<said>[a-z]+)|(?:tessr: )?(?P<coded>[a-z]+)\[(?P<code>[^\]]*)\]:)", re.I)
+"""A line printed as a diagnostic, in the two shapes tessr prints one: `tessr: <severity>...` and `<word>[<code>]:`
+(`error[E-...]`, `ignored[E-...]`, `notice[age]`). Document text tessr echoes (a title, an excerpt, a path) is not a
+diagnostic, whatever words it holds."""
+
+_DIAGNOSTIC_KEYS = {"warning", "warnings"}
+"""Keys a JSON answer would carry a warning under; an answer's own diagnostics are `error` and, in `status`, `notices`."""
+
+
+def _diagnostics_in(value) -> list[str]:
+    """The keys of a parsed JSON answer, at any depth, that name a diagnostic other than an error."""
+    if isinstance(value, list):
+        return [key for item in value for key in _diagnostics_in(item)]
+    if not isinstance(value, dict):
+        return []
+    return [key for key in value if key.lower() in _DIAGNOSTIC_KEYS] + \
+        [key for item in value.values() for key in _diagnostics_in(item)]
+
+
+@dataclass
+class Result:
+    code: int
+    out: str
+    err: str
+
+    def json(self):
+        return json.loads(self.out)
+
+    def drafted(self) -> dict[str, Any]:
+        """The draft's answer in a `tessr init --json` answer (ADR-26.2.3), its first step; an answer whose chain holds
+        no draft fails here with its exit and its whole output."""
+        steps = self.json().get("steps") or [{}]
+        assert steps[0].get("step") == "draft", \
+            f"expected init's chain, found exit {self.code}\nstdout:\n{self.out}\nstderr:\n{self.err}"
+        return steps[0]["answer"]
+
+    def error(self) -> Any:
+        """The `error` of a refused `--json` answer, one object or, for a verb that refuses several, a list. An answer that is no refusal, a wrong success above all, fails
+        here with its exit and its whole output, never with a bare KeyError."""
+        try:
+            answer = json.loads(self.out)
+        except ValueError:
+            answer = None
+        assert isinstance(answer, dict) and "error" in answer, \
+            f"expected a refusal as JSON, found exit {self.code}\nstdout:\n{self.out}\nstderr:\n{self.err}"
+        return answer["error"]
+
+
+def ask_to_stop(client: Client) -> bytes | None:
+    """Send the clone's engine `shutdown`, which every build accepts, and say whether the stop was sent, as `tessr system engine
+    stop` counts it (UG-21.1, a stop the client asks for): answered 200, answered that the engine is stopping, or its
+    answer lost, which includes an answer not come within the answer bound the engine's `engine.json` names, the bound
+    every socket operation waits (`Client._shutdown`); to an engine of a build before the key, whose answer is not
+    taken, once sent. The stop sent, the bytes of the `engine.json` it was sent to, which the caller's lock wait compares
+    (`World.stop_all`). An engine with the lock but no endpoint yet, a connection not opened, or an answer that does not
+    prove the key reads None, the stop not sent, so the caller asks again."""
+    endpoint, before = client._endpoint_read()
+    if endpoint is None:
+        return None
+    try:
+        answer = client._shutdown(endpoint)
+    except Lost:
+        return before
+    except (NotSent, ValueError):
+        return None
+    if answer is None or answer[0] == 200:
+        return before
+    error = answer[1].get("error")
+    return before if isinstance(error, dict) and error.get("message") == STOPPING_MESSAGE else None
+
+
+LEDGER_NOTICE = "tessr: notice[ledger]: "
+"""A Ledger created despite ADR-2.2's evidence: printed by `tessr setup converge --new-ledger` alone, after its `created
+ledger` line."""
+HORIZON_NOTICE = "tessr: notice[horizon]: "
+"""What a move of the horizon frees (ADR-6.2): printed by `tessr setup horizon`, and by `check` on any tree that moves
+it, the commit hook's included."""
+MOVES_NOTICE = "tessr: notice[moves]: "
+"""A line of the Default branch's Moves file `tessr sync` has not recorded (ADR-26.2.24.13): printed by `check` of the
+working tree and of the staged tree, and the commit hook, on standard output as every notice; `status` prints it too,
+among its notices."""
+ADOPT_NOTICE = "tessr: notice[adopt]: "
+"""`tessr check`'s line for the candidates of the working tree the commit hook adopts under `policy.adopt_on_commit`
+(ADR-26.2.13), on standard output as every notice."""
+CHECK_NOTICES = ("tessr: notice[draft]: ", "tessr: notice[move]: ", "tessr: notice[shape]: this change edits ",
+                 "tessr: notice[sync]: ", HORIZON_NOTICE)
+"""The notices `tessr check --tree staged` and the commit hook print (AC-2): the draft, move, held-shape and sync
+notices (AC-288); `tessr status`'s `notice[shape]: <key>:` is another notice, which neither prints, and no other
+command or tree prints these."""
+
+
+UNFINISHED_NOTICE = re.compile(r"^tessr: notice\[unfinished\]: E-[A-Z-]+: .+$")
+"""An unfinished notice (AC-350): a finding `tessr check` on the working tree allows and a commit refuses, printed on
+standard error beside the findings, in the error's shape with `notice[unfinished]: <CODE>: ` for its label."""
+
+
+DEBT_NOTICE = re.compile(r"^tessr: debt\[E-[A-Z-]+\]: .+$")
+"""A finding counted as debt (ADR-26.2.25.5), listed by `tessr check --debt` alone, on standard error after the findings
+and the unfinished notices, in the error's shape with `debt[<CODE>]` for its label."""
+
+
+def _unfinished(argv: tuple[str, ...]) -> bool:
+    """Whether `argv` is a run that prints unfinished notices (AC-350): `check` judging the working tree, its default."""
+    if argv[:1] != ("check",):
+        return False
+    trees = [following for word, following in zip(argv, argv[1:]) if word == "--tree"]
+    return "--propose" not in argv and trees in ([], ["worktree"])
+
+
+DEBT_GROWN = re.compile(r"^tessr: notice\[debt\]: (this commit|the working tree|commit [0-9a-f]{12}) adds \d+ findings? "
+                        r"to the debt of .+ \(\d+ → \d+\)$")
+"""A debt file a judged tree's debt grows in (ADR-8.2): printed by `tessr check` on standard error, after the findings,
+the unfinished notices and the debt list, one line per file."""
+
+HOOK_NOTICE = "tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked"
+"""The line a command that writes what a commit carries prints on standard error in a clone with no pre-commit hook,
+whatever standard error is (AC-303, ADR-26.2.24.5), its `next:` after it: a notice, which AC-2 sets aside."""
+
+
+NAME_NOTICE = "tessr: notice[name]: "
+"""A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
+standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
+`tessr: `."""
+SCOPE_NOTICE = "tessr: notice[scope]: "
+"""A foreign scope's notice (ADR-33.2.3): its Citations unverified, or its fetch failed. Printed on standard output by
+`check` on any tree and the commit hook, and by `tessr system fetch` and `tessr sync` for a scope they could not
+fetch."""
+
+
+CONFIG_NOTICE = "tessr: notice[config]: "
+"""The notice `check`, on any tree, and the commit hook print while the judged tree repairs a configuration the default
+branch holds refused (AC-381, ADR-8.2), or declares the first one while that branch holds none (AC-421)."""
+FOREIGN_HOOK_NOTICE = "tessr: notice[hook]: "
+"""The notice every command that installs the hooks, `setup hooks`, `init` and a `setup declare` that creates the
+configuration, prints on standard output at a hook Tessera did not write and does not recognise as running the gate
+(AC-421, ADR-26.2.18)."""
+
+
+def unhooked(err: str) -> str:
+    """`err` without `notice[hook]` and its `next:`, which a command that writes prints in a clone with no pre-commit
+    hook (AC-303): what the command itself printed on standard error."""
+    lines = err.splitlines(keepends=True)
+    out, skip = [], False
+    for line in lines:
+        if line.rstrip("\n") == HOOK_NOTICE:
+            skip = True
+            continue
+        if skip and line.startswith("  next: "):
+            skip = False
+            continue
+        skip = False
+        out.append(line)
+    return "".join(out)
+
+
+def _gate(argv: tuple[str, ...]) -> bool:
+    """Whether `argv` is one of the two runs that print `CHECK_NOTICES` (AC-2): the commit hook, or `check` judging the
+    staged tree."""
+    if argv[:2] == ("system", "pre-commit"):
+        return True
+    return argv[:1] == ("check",) and any(word == "--tree" and following == "staged"
+                                          for word, following in zip(argv, argv[1:]))
+
+
+def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
+    """AC-2: stderr holds only error-shaped lines, from `check` on the working tree its unfinished notices (AC-350), and
+    from `check --debt` its debt findings (ADR-26.2.25.5), from `check` its debt growth notices (ADR-8.2);
+    standard output prints no diagnostic but an error (a finding the
+    ignore list waives stays one, `ignored[E-...]`, AC-122), from `tessr status` its notices, and from `tessr check
+    --tree staged` and the commit hook their draft, move, held-shape and sync notices, `CHECK_NOTICES` (AC-277, AC-28,
+    AC-160, AC-288, AC-2: the notices of another verb, printed by no other command or tree,
+    on standard output as every notice, UG-19.4); a JSON answer carries none under a warning key. A refusal exits other
+    than 0 with its error on stderr, except `tessr fix` and `tessr fix --plan`, which exit with the judgement's code
+    while they leave a finding, their counts on standard output and no finding (AC-289, AC-368), and `tessr check
+    --code` or `--path`, whose exit is the whole judgement's while they may print none of its findings (AC-411). The
+    rule reads a diagnostic's shape, not its
+    words: an echoed document that says "warning" (UG-11.2) is content, not a diagnostic."""
+    told = f"tessr {' '.join(argv)}"
+    unfinished = _unfinished(argv)
+    for line in result.err.splitlines():
+        assert (_ERROR_LINE.match(line) or unfinished and UNFINISHED_NOTICE.match(line) or line == HOOK_NOTICE
+                or argv[:1] == ("check",) and "--debt" in argv and DEBT_NOTICE.match(line)
+                or argv[:1] == ("check",) and DEBT_GROWN.match(line)), \
+            f"{told}: non-error diagnostic on stderr: {line!r}"
+    allowed = {"error", "notice"} if argv[:1] == ("status",) else {"error"}
+    for line in result.out.splitlines():
+        shape = _DIAGNOSTIC_LINE.match(line)
+        if shape:
+            severity = (shape["said"] or shape["coded"]).lower()
+            if severity == "ignored" and shape["code"].startswith("E-"):
+                continue
+            if line.startswith(CHECK_NOTICES) and _gate(argv):
+                continue
+            if line.startswith(CONFIG_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
+            if line.startswith(FOREIGN_HOOK_NOTICE) and (argv[:1] == ("init",)
+                                                         or argv[:2] in (("setup", "declare"), ("setup", "hooks"))):
+                continue
+            if line.startswith(HORIZON_NOTICE) and (argv[:1] == ("check",) or argv[:2] == ("setup", "horizon")):
+                continue
+            if line.startswith(ADOPT_NOTICE) and argv[:1] == ("check",):
+                continue
+            if line.startswith(MOVES_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
+            if line.startswith(LEDGER_NOTICE) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
+                continue
+            if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
+            if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",)) or _gate(argv)
+                                                  or argv[:2] == ("system", "fetch")):
+                continue
+            assert not line.startswith(CHECK_NOTICES), f"{told}: a notice of the staged tree's check: {line!r}"
+            assert severity in allowed, f"{told}: {severity} diagnostic on standard output: {line!r}"
+    try:
+        answer = json.loads(result.out)
+    except ValueError:
+        answer = None
+    if answer is not None:
+        assert not _diagnostics_in(answer), f"{told}: JSON answer carries {_diagnostics_in(answer)}: {result.out!r}"
+        if isinstance(answer, dict) and argv[:1] != ("status",):
+            assert "notices" not in answer, f"{told}: notices outside tessr status: {result.out!r}"
+    fixed = argv[:1] == ("fix",) and all(word.startswith("-") for word in argv[1:])
+    selected = argv[:1] == ("check",) and any(word in ("--code", "--path") or word.startswith(("--code=", "--path="))
+                                              for word in argv[1:])
+    if result.code != 0 and "--json" not in argv and not fixed and not selected:
+        assert result.err, f"{told}: exit {result.code} without an error on stderr"
+
+
+class World:
+    """A sandbox: its own git configuration, bare remotes, clones and their engines. Its `PATH` finds `tessr` first in
+    its own `build-under-test/`, a shim of this build: the hooks `tessr init` installs `exec tessr`, and a hook a
+    commit of the world runs must run the build under test, never a `tessr` the machine installed, or none at all."""
+
+    def __init__(self, root: Path, templates: Path | None = None):
+        """`templates`: the session's directory of repositories built once and copied per test (`from_template`);
+        None builds each in place."""
+        self.root = root
+        self.templates = templates
+        home = root / "home"
+        home.mkdir()
+        gitconfig = home / ".gitconfig"
+        write_lf(gitconfig, "[user]\n\tname = Test\n\temail = test@example.invalid\n"
+            "[init]\n\tdefaultBranch = main\n[protocol \"file\"]\n\tallow = always\n"
+            "[advice]\n\tdetachedHead = false\n")
+        self.env = {
+            "PATH": path_first(command_shim(root / "build-under-test", "tessr", TESSR_SHIM).parent,
+                               os.environ["PATH"]),
+            "HOME": str(home), "GIT_CONFIG_GLOBAL": str(gitconfig),
+            "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": path_first(root / "engine-starts-shim", str(SRC)),
+            ENGINE_STARTS_ENV: str(root / "engine-starts"), "TESSR_ENGINE_IDLE_SECONDS": "60",
+            "LANG": "C.UTF-8", "PYTHONUTF8": "1",
+            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
+        }
+        self.clones: list[Path] = []
+        self.starts = root / "engine-starts"
+        self.starts.mkdir()
+        write_sitecustomize(root / "engine-starts-shim")
+
+    def sandbox_this_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """This process's environment, as git reads it, made this world's until the test ends (`monkeypatch`): for a
+        `Git` or an engine served in this process, whose git inherits it. Git's configuration comes from the world's
+        `HOME` and global file alone, as for a process this world spawns; no `GIT_` variable and no `XDG_CONFIG_HOME`
+        of the developer's reaches it."""
+        for name in list(os.environ):
+            if name.startswith("GIT_") or name == "XDG_CONFIG_HOME":
+                monkeypatch.delenv(name)
+        for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
+            monkeypatch.setenv(name, self.env[name])
+
+    def from_template(self, name: str, key: str, build: Callable[[World, str], Path]) -> Path:
+        """The repository `build(world, name)` makes, at `self.root / name`: built once per session (per pytest-xdist
+        worker) for `key`, in a world of its own under `templates` whose engines are then stopped, whether the build
+        returned or failed, and copied here for each test. The copy is what a build of its own would leave, its refs,
+        objects and high-water mark included, less what an engine of the template left (`TEMPLATE_LEFT_BEHIND`), so
+        no test shares an engine, a lock or a cache with another; its `$GIT_DIR` on another inode, it draws its own
+        clone id at its first command (ADR-3.2). A world without
+        `templates` builds in place."""
+        if self.templates is None:
+            return build(self, name)
+        template = self.templates / key
+        if not (template / TEMPLATE_DONE).exists():
+            remove_tree(template)
+            template.mkdir(parents=True)
+            builder = World(template)
+            try:
+                built = build(builder, name)
+            finally:
+                builder.stop_all()
+            assert built == template / name, f"{key}: built at {built}, not at {template / name}"
+            write_lf(template / TEMPLATE_DONE, name + "\n")
+        runtime = template / name / ".git/tessera"
+
+        def left_behind(directory: str, names: list[str]) -> set[str]:
+            return set(names) & TEMPLATE_LEFT_BEHIND if Path(directory) == runtime else set()
+
+        path = self.root / name
+        shutil.copytree(template / name, path, symlinks=True, ignore=left_behind)
+        self.clones.append(path)
+        return path
+
+    def git(self, cwd: Path, *args: str, check: bool = True) -> str:
+        proc = run_bounded(["git", *args], cwd=cwd, env=self.env, capture_output=True, encoding="utf-8")
+        if check and proc.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)} in {cwd} failed ({proc.returncode}): {proc.stderr}")
+        return proc.stdout.strip()
+
+    def tessr(self, cwd: Path, *argv: str, env: dict[str, str] | None = None, stdin: bytes | None = None) -> Result:
+        """`tessr <argv>` in `cwd`, `stdin` its standard input when given (none read otherwise)."""
+        proc = run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd, env={**self.env, **(env or {})},
+                           capture_output=True, input=stdin if stdin is not None else b"")
+        result = Result(proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
+        check_only_errors(result, argv)
+        if cwd not in self.clones:
+            self.clones.append(cwd)
+        return result
+
+    def bare(self, name: str = "remote.git") -> Path:
+        path = self.root / name
+        self.git(self.root, "init", "--bare", "-q", str(path))
+        return path
+
+    def repo(self, name: str) -> Path:
+        path = self.root / name
+        path.mkdir(parents=True)
+        self.git(path, "init", "-q")
+        return path
+
+    def write_config(self, repo: Path, registries: str = EXAMPLE_REGISTRIES, remote: str | None = "origin") -> None:
+        """`.tessera/registries.toml` holding `registries` and, unless `remote` is None (a text that declares its own),
+        completed for `remote` (`configured`)."""
+        (repo / ".tessera").mkdir(exist_ok=True)
+        write_lf(repo / ".tessera/registries.toml", registries if remote is None else configured(registries, remote))
+
+    def commit_all(self, repo: Path, message: str = "commit") -> str:
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "-m", message)
+        return self.git(repo, "rev-parse", "HEAD")
+
+    def seeded_remote(self, registries: str = EXAMPLE_REGISTRIES, extra: dict[str, str] | None = None,
+                      remote: str = "origin") -> Path:
+        """A bare remote whose main branch holds the configuration, its allocator naming `remote` (and optional extra
+        files)."""
+        bare = self.bare()
+        seed = self.repo("seed")
+        self.write_config(seed, registries, remote)
+        for rel, text in (extra or {}).items():
+            (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+            write_lf(seed / rel, text)
+        self.commit_all(seed, "configuration")
+        self.git(seed, "remote", "add", "origin", str(bare))
+        self.git(seed, "push", "-q", "origin", "main")
+        return bare
+
+    def record_default(self, repo: Path, remote: Path, branch: str = "main", name: str = "origin") -> None:
+        """`branch`, already pushed from `repo` to the bare `remote`, made the remote's HEAD, and recorded in `repo` as
+        `refs/remotes/<name>/HEAD`, as `git clone` records it: in remote mode every verb reads the default branch there
+        (AC-272, UG-1.4), and a repository given its remote by `git remote add` records none."""
+        self.git(remote, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
+        self.git(repo, "remote", "set-head", name, "--auto")
+
+    def clone(self, remote: Path, name: str) -> Path:
+        path = self.root / name
+        self.git(self.root, "clone", "-q", str(remote), str(path))
+        return path
+
+    def remote_refs(self, remote: Path, prefix: str = "refs/tessera/") -> dict[str, str]:
+        out = self.git(remote, "for-each-ref", "--format=%(refname) %(objectname)", prefix)
+        return dict(line.split(" ", 1) for line in out.splitlines() if line)
+
+    def ledger_file(self, repo: Path, ref: str, name: str) -> str | None:
+        proc = run_bounded(["git", "cat-file", "-p", f"{ref}:{name}"], cwd=repo, env=self.env,
+                           capture_output=True, encoding="utf-8")
+        return proc.stdout if proc.returncode == 0 else None
+
+    def stop_all(self) -> None:
+        """Ends only once every engine of this world's clones has let its lock go, and no engine process its environment
+        started is still starting (`engine_starts`): one started while another held the lock tries it again for a
+        bounded while (UG-21.1) and serves when it frees, so an engine stopped here can be followed by one whose start
+        was in flight; each such engine is stopped in turn (`_stop_engines`), within `START_TIMEOUT_SECONDS` of
+        teardown's beginning."""
+        deadline = time.monotonic() + START_TIMEOUT_SECONDS
+        while True:
+            starting = self.engine_starts()  # read before the sweep: one that takes its lock during it is swept next
+            self._stop_engines()
+            if not starting:
+                return
+            assert time.monotonic() < deadline, (
+                f"engine processes {starting} still running {START_TIMEOUT_SECONDS:g} s after teardown began, holding "
+                "no engine lock of this world's clones")
+            time.sleep(0.01)
+
+    def engine_starts(self) -> list[int]:
+        """The pids of the engine processes this world's environment started that are still starting
+        (`ENGINE_STARTS_SHIM`): alive and holding no engine lock yet."""
+        return sorted(int(record.stem) for record in self.starts.glob("*.lock") if held(record))
+
+    def _stop_engines(self) -> None:
+        """Ends only once every engine of this world's clones has let its lock go, the liveness truth (ADR-3.2). Each is
+        given what `tessr system engine stop` gives it (UG-21.1, a stop the client asks for): its stop sent within the start
+        deadline, `START_TIMEOUT_SECONDS` from teardown's beginning; its answer within the answer bound its `engine.json`
+        names (`ask_to_stop`); then its lock released within `LOCK_WAIT_SECONDS` of that answer or its loss, unless
+        `engine.json` names another engine meanwhile: that stop reached no engine of the file's, and the new one is asked
+        in turn, as the client counts it (UG-21.1, a stop the client asks for). An engine
+        still alive past its own bound fails the test, once every other engine has stopped or passed its own. So an
+        engine whose shutdown waits behind connections it has yet to accept, a flood a test made, is not failed for a
+        stop it never received. They are asked in-process and in one pass, so a world pays no interpreter per clone and
+        waits for its engines together. A linked worktree, whose `.git` is a file, keeps the spawned stop."""
+        engines = []
+        for clone in self.clones:
+            git = clone / ".git"
+            lock = git / "tessera/engine.lock"
+            if git.is_file():
+                run_bounded([sys.executable, "-m", "tessr", "system", "engine", "stop"], cwd=clone, env=self.env,
+                            capture_output=True)
+                engines.append(Client(clone))
+            elif lock.is_file() and held(lock):
+                engines.append(Client(clone))
+        began = time.monotonic()
+        bounds = {client: began + START_TIMEOUT_SECONDS for client in engines}
+        sent: dict[Client, bytes] = {}
+        while True:
+            engines = [client for client in engines if client.engine_running()]
+            for client in engines:
+                now_bytes = client._endpoint_bytes()
+                if client in sent and now_bytes is not None and now_bytes != sent[client]:
+                    del sent[client]
+                    bounds[client] = time.monotonic() + START_TIMEOUT_SECONDS
+                if client not in sent and (asked := ask_to_stop(client)) is not None:
+                    sent[client] = asked
+                    bounds[client] = time.monotonic() + LOCK_WAIT_SECONDS
+            now = time.monotonic()
+            if all(now > bounds[client] for client in engines):
+                break
+            time.sleep(0.01)
+        assert not engines, "engines still alive at teardown: " + "; ".join(
+            f"{client.worktree}: "
+            + (f"its lock still held {LOCK_WAIT_SECONDS:g} s after its shutdown was answered or lost" if client in sent
+               else f"no shutdown sent within {START_TIMEOUT_SECONDS:g} s") for client in engines)
+
+
+def engines_left(root: Path) -> list[Path]:
+    """The worktree of every clone under `root` whose engine lock a live process holds (the liveness truth, ADR-3.2),
+    in path order. A lock lives in its clone's git directory, `tessera/engine.lock`: under the worktree's `.git`, or
+    for a linked worktree under the main clone's `.git/worktrees/<name>`, whose `gitdir` file names the worktree's
+    `.git`. Git's object stores are not walked: no lock lives there."""
+    found = []
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = sorted(name for name in subdirectories if name != "objects")
+        here = Path(directory)
+        if here.name == "tessera" and "engine.lock" in files and held(here / "engine.lock"):
+            git_dir = here.parent
+            linked = git_dir / "gitdir"
+            found.append(Path(linked.read_text("utf-8").strip()).parent if linked.is_file() else git_dir.parent)
+    return sorted(found)
+
+
+SPEC_FORM = """
+[registries.spec.document]
+kind = "markdown"
+
+[[registries.spec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label} "
+required = true
+
+[[registries.spec.document.labels]]
+on = "item"
+shape = "code"
+syntax = "{label}. "
+scope = "parent"
+"""
+
+
+FORMS_REGISTRIES = """\
+schema = 14
+
+[project]
+name = "forms"
+
+[registries.dec]
+prefix = "DEC"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+
+[registries.spec]
+prefix = "SPEC"
+title = "Specs"
+counter_start = 1
+
+[registries.spec.storage]
+kind = "directory"
+path = "docs/spec"
+""" + SPEC_FORM
+
+
+def padded_storage(registries: str, path: str, width: int) -> str:
+    """`registries` with the directory registry stored at `path` naming its files `{PREFIX}-{n:0W}.md`, W = `width`,
+    under the cite policy `strict` (`strict_policy`): a token of its prefix padded to W digits is `E-CITE-PADDED`, to
+    any other count `E-CITE-WIDTH` (ADR-7.2)."""
+    line = f'path = "{path}"\n'
+    assert registries.count(line) == 1, f"no single storage at {path}"
+    key = re.findall(r"^\[registries\.([a-z][a-z0-9-]*)\.storage\]$", registries[:registries.index(line)], re.M)[-1]
+    return strict_policy(registries.replace(line, line + f'file_name = "{{PREFIX}}-{{n:0{width}}}.md"\n'), key)
+
+
+def strict_policy(registries: str, *keys: str) -> str:
+    """`registries` with `cite_policy = "strict"` declared on each Registry of `keys` (ADR-7.2): a token of its prefix
+    padded with zeros is a lookalike, `E-CITE-PADDED` or `E-CITE-WIDTH`, never a Citation."""
+    for key in keys:
+        header = f"[registries.{key}]\n"
+        assert registries.count(header) == 1, f"no single table [registries.{key}]"
+        registries = registries.replace(header, header + 'cite_policy = "strict"\n')
+    return registries
+
+
+def local_repo_with(world: World, files: dict[str, str], registries: str = FORMS_REGISTRIES,
+                    name: str = "repo", adopt: tuple[str, ...] = ()) -> Path:
+    """A local-mode repository: the configuration and `files` committed on main, the ledgers converged,
+    and each directory of `adopt` adopted."""
+    repo = world.repo(name)
+    world.write_config(repo, registries, remote="")
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_bytes(text.encode("utf-8"))
+    world.commit_all(repo, "configuration and documents")
+    converge = world.tessr(repo, "setup", "converge", "--json")
+    assert converge.code == 0, converge.out
+    if adopt:
+        adopted = world.tessr(repo, "adopt", *adopt, "--json")
+        assert adopted.code == 0, adopted.out
+    return repo

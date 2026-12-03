@@ -1,0 +1,654 @@
+"""`tessr setup clear` (ADR-13, ADR-26.2.22): the red button that removes what Tessera installed, in the repository and on
+the remote, so that nobody uninstalls and reinstalls Tessera to reset its state. It changes no document and frees no
+number: a reinstall reads the history again from the horizon in force, which the witness it leaves records (RUL-159).
+
+What it removes, each read by the plan and listed:
+- in the working tree and the git index: every tracked file under `.tessera/`, staged as deleted; the block `tessr
+  setup converge` writes in `.gitattributes`; the block `tessr setup agents` writes in `AGENTS.md`, `CLAUDE.md` and
+  `llms.txt`; every file `tessr setup agents` writes whole whose bytes are those this build writes for the
+  configuration of the working tree or of the default branch. A file a block leaves holding white space alone is
+  deleted, since the block was all it held; a block whose text is not the one this build writes is kept, as is a file
+  whose bytes are not, and each is named as kept. Every change to a tracked file is staged;
+- in the clone: each hook whose bytes are the fixed script `tessr setup hooks` writes, every ref under
+  `refs/tessera/` but the witness, which only Local mode holds there, and `$GIT_DIR/tessera/` when it holds more than an engine's own files (the client deletes it once
+  the engine has stopped);
+- on the remote, in one atomic push judged by the `ls-remote` read-back: every `refs/tessera/alloc/*`,
+  `refs/tessera/reset/*` and `refs/tessera/floor/*` ref, and the witness `refs/tessera/cleared`, created, or advanced
+  without force after an earlier clear (`ledger.build_cleared`). In Local mode the remote part is one `git update-ref
+  --stdin` transaction, and the witness is the clone's own ref, which the clear keeps.
+
+The plan writes nothing; the apply needs the project's name typed and the plan's digest (`E-CLEAR-CONFIRM`,
+`E-CLEAR-MOVED`), recomputes the plan, and runs the remote part before the clone's, so an apply interrupted between
+them plans the clone's part alone. A run that finds nothing plans `nothing to clear` and touches nothing."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ..config.config import (REGISTRIES_FILE, DesiredState, checked_out, cleared_on, format_context, recorded_head,
+                             source_ref, state_from, validate_documents, validate_worktree)
+from ..foundation.errors import TesseraError, fail, operand
+from ..foundation.gitio import Completed, Git, push_refusal
+from ..foundation.runtime import write_atomic
+from ..foundation.wire import hook_guard
+from ..registries import agents, attributes, fetchlines, ledger, moves
+from ..registries.converge import granted_nothing
+from ..registries.entries import PENDING, judge, stated_numbers
+from ..registries.index import PRUNED_FILE, DerivedIndex
+from ..registries.trees import DEFAULT, CommitTree
+from .reset import digest_of, read_back, remote_error
+
+TESSERA_DIR = ".tessera"
+HOOKS = ("pre-commit", "pre-merge-commit")
+ENGINE_FILES = frozenset({"engine.json", "engine.lock", "engine.log", "clone-id", "clone-id.lock"})
+"""The files any engine writes in `$GIT_DIR/tessera/` when it starts, the plan's own included, beside the Derived
+index's `PRUNED` file, which its age pass writes at that start (`index.PRUNED_FILE`): no state of Tessera, so a
+directory holding these alone is nothing to clear."""
+REMOTE_PREFIXES = (ledger.REF_PREFIX, ledger.RESET_PREFIX, ledger.FLOOR_PREFIX)
+"""The refs of the remote part: every Ledger, reset ref and floor."""
+COMMIT_MESSAGE = "Clear Tessera"
+GIT_NEEDS = ("tessr setup clear needs git 2.34.1 or later, Tessera's floor: its fetch passes --no-auto-maintenance and "
+             "--no-write-fetch-head")
+
+
+def hook_script(hook: str) -> re.Pattern[str]:
+    """The script `tessr setup hooks` writes at `hook`, of any build's version (`service.hook_script`): with the guard
+    that refuses a commit when no `tessr` is on the hook's PATH (`wire.hook_guard`), or without it, the three-line form
+    an earlier build wrote (AC-463)."""
+    return re.compile(rf"#!/bin/sh\n# Tessera {re.escape(hook)} hook \(tessr [^)\n]*\); edits are replaced\.\n"
+                      rf"(?:{re.escape(hook_guard(hook))}\n)?exec tessr system pre-commit\n")
+
+
+@dataclass(frozen=True)
+class Edit:
+    """One working-tree file the clear changes: `after` its new text, None to delete it; `tracked`, whether the index
+    holds it, so the change is staged."""
+
+    path: str
+    after: str | None
+    tracked: bool
+
+
+@dataclass(frozen=True)
+class Plan:
+    json: dict[str, Any]
+    edits: tuple[Edit, ...]
+    hooks: tuple[Path, ...]
+    local_refs: tuple[tuple[str, str], ...]
+    remote_refs: tuple[tuple[str, str], ...]
+    witness: ledger.BuiltCommit | None
+    witness_parent: str | None
+    phase: str
+    fetch: tuple[fetchlines.Line, ...] = ()
+    """The lines of Tessera's in git's fetch configuration the clone's part removes (ADR-2.2): left in place, the next
+    `git fetch` would bring the clear's witness back under `refs/tessera/`, into a clone that was cleared. They are
+    removed before the remote part pushes: git's push updates the destination a configured fetch refspec maps each
+    pushed ref to, so with them in place the push would delete this clone's view of each Ledger before the clone's
+    part deletes it, leased to the head the plan read, and write a view of the new witness the clone's part never
+    names."""
+
+    @property
+    def digest(self) -> str:
+        return self.json["digest"]
+
+
+TREE = "tree"
+"""The first run (ADR-13.2): the Default branch declares a Registry, so the clear removes the tree part alone."""
+LEDGERS = "ledgers"
+"""The second run: the Default branch declares none, so the clear deletes the ledgers, leased, and the clone's part."""
+CLONE = "clone"
+"""A clone whose Default branch never held, or no longer locates, a configuration: the clone's part alone."""
+UNTIL = "nothing to clear until {branch} declares no registry: the commit that removes .tessera/ has not landed"
+"""What a plan between the two runs prints (ADR-13.2): the tree part is done and has not landed."""
+
+
+def default_branches(git: Git) -> list[tuple[str, str]]:
+    """Each default branch a clear may read, as `(remote, branch)`: for each remote of the clone in name order, the
+    branch it records as its HEAD; then, for Local mode, the branch checked out, with no remote."""
+    out = []
+    for remote in sorted(git.check("remote").text.split()):
+        try:
+            out.append((remote, recorded_head(git, remote)))
+        except TesseraError:
+            continue
+    branch = checked_out(git)
+    return [*out, *([("", branch)] if branch is not None else [])]
+
+
+def declaring(git: Git) -> tuple[str, str] | None:
+    """The first default branch (`default_branches`) whose tip holds a configuration file: one a clear's first run
+    left declaring, while its commit has not landed, located with no configuration in the working tree."""
+    for remote, branch in default_branches(git):
+        tip = git.resolve(source_ref(branch, remote))
+        spec = f"{tip}:{REGISTRIES_FILE}"
+        if tip is not None and git.read_paths([spec])[spec] is not None:
+            return branch, remote
+    return None
+
+
+def cleared_state(git: Git) -> tuple[DesiredState, str] | None:
+    """The configuration a clear removed from the Default branch, and the commit K that removed it (ADR-13.2): for each
+    remote of the clone in name order, the branch it records as its HEAD, then, in Local mode, the branch checked out;
+    the first whose first-parent history deleted the configuration (`cleared_on`) while its parent's configuration names
+    that remote and branch. The state is stamped with that branch's tip, the commit the second run reads. None when no
+    branch holds such a commit."""
+    return next((found for remote, branch in default_branches(git)
+                 if (found := _cleared_by(git, remote, branch)) is not None), None)
+
+
+def _cleared_by(git: Git, remote: str, branch: str) -> tuple[DesiredState, str] | None:
+    """`cleared_state` for one default branch: the configuration of the first parent of the commit that deleted it,
+    when it validates and locates that remote and branch."""
+    removed = cleared_on(git, remote, branch)
+    if removed is None:
+        return None
+    spec = f"{removed}^:{REGISTRIES_FILE}"
+    data = git.read_paths([spec])[spec]
+    if data is None:
+        return None
+    documents, diagnostics = validate_documents({REGISTRIES_FILE: data}, format_context(git))
+    if diagnostics:
+        return None
+    state = state_from(documents, git.resolve(source_ref(branch, remote)), data, branch if remote else None)
+    if state.remote != remote or state.default_branch != branch:
+        return None
+    return state, removed
+
+
+def _without_block(text: str, start: int, end: int) -> str:
+    """`text` without the bytes `start` to `end` and the line end that follows them."""
+    tail = text[end:]
+    if tail.startswith("\r\n"):
+        tail = tail[2:]
+    elif tail.startswith("\n"):
+        tail = tail[1:]
+    return text[:start] + tail
+
+
+def _line_of(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+class Clear:
+    def __init__(self, git: Git, index: DerivedIndex, worktree: Path, runtime_dir: Path, state: DesiredState | None,
+                 removed: str | None, marks: dict[str, dict[str, Any]]):
+        """`state`, the Default branch's configuration while it declares a Registry (the first run), or the one the
+        commit `removed` deleted from it (`cleared_state`, the second run), else None; `marks`, the clone's High-water
+        marks, whose counters the witness records (ADR-13.2)."""
+        self.git = git
+        self.index = index
+        self.worktree = worktree
+        self.runtime_dir = runtime_dir
+        self.state = state
+        self.removed = removed
+        self.marks = marks
+        self.phase = CLONE if state is None else TREE if removed is None else LEDGERS
+
+    # -- reading -----------------------------------------------------------------------------------------------
+
+    def _project(self) -> str:
+        """The name `--confirm` takes: in the first run, the default branch's `project.name`; else the working tree's,
+        else the working tree's folder name, the one name left once no configuration remains, which the second run
+        takes as the clear of a clone left with refs does (AC-462)."""
+        if self.state is not None and self.phase == TREE:
+            return self.state.project
+        path = self.worktree / REGISTRIES_FILE
+        try:
+            name = tomllib.loads(path.read_text("utf-8")).get("project", {}).get("name") if path.is_file() else None
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            name = None
+        return name if isinstance(name, str) and name else self.worktree.name
+
+    def _rendered(self) -> list[DesiredState]:
+        """The configurations whose agent files this build would write: the working tree's when it validates, and the
+        default branch's."""
+        states = []
+        try:
+            states.append(validate_worktree(self.git))
+        except TesseraError:
+            pass
+        if self.state is not None:
+            states.append(self.state)
+        return states
+
+    def _tracked(self, paths: list[str]) -> set[str]:
+        if not paths:
+            return set()
+        listed = self.git.check("ls-files", "-z", "--", *paths).stdout
+        return {name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name}
+
+    def _read(self, relative: str) -> str | None:
+        path = self.worktree / relative
+        return path.read_text("utf-8") if path.is_file() else None
+
+    def _tessera_files(self) -> list[str]:
+        listed = self.git.check("ls-files", "-z", "--", TESSERA_DIR).stdout
+        return sorted(name.decode("utf-8", "surrogateescape") for name in listed.split(b"\0") if name)
+
+    def _attributes(self, kept: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[tuple[str, str | None]]]:
+        """The block of `.gitattributes`, removed when every line inside it is a `merge=union` line, the form `tessr
+        setup converge` writes; kept otherwise."""
+        text = self._read(attributes.ATTRIBUTES_FILE)
+        inside = attributes.block_lines(text)
+        if text is None or inside is None:
+            return [], []
+        if not all(line.endswith(f" {attributes.UNION}") for line in inside):
+            kept.append({"path": attributes.ATTRIBUTES_FILE, "why": "its block holds a line tessr setup converge does "
+                                                                    "not write"})
+            return [], []
+        start = next(at for at in [0, *(i + 1 for i, c in enumerate(text) if c == "\n")]
+                     if text.startswith(attributes.OPENS, at))
+        close = next(at for at in [i + 1 for i, c in enumerate(text) if c == "\n" and i >= start]
+                     if text.startswith(attributes.CLOSES, at))
+        end = text.find("\n", close)
+        end = len(text) if end < 0 else end
+        after = _without_block(text, start, end)
+        return ([{"path": attributes.ATTRIBUTES_FILE, "first": _line_of(text, start), "last": _line_of(text, end),
+                  "by": "tessr setup converge", "whole": not after.strip()}],
+                [(attributes.ATTRIBUTES_FILE, after if after.strip() else None)])
+
+    def _agents(self, kept: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str],
+                                                           list[tuple[str, str | None]]]:
+        """The blocks and the whole files of `tessr setup agents`: a block removed when its text is one this build
+        writes, the lines outside it named as kept; a whole file deleted when its bytes are."""
+        states = self._rendered()
+        blocks: list[dict[str, Any]] = []
+        whole: list[str] = []
+        changes: list[tuple[str, str | None]] = []
+        expected: dict[str, set[str]] = {}
+        for state in states:
+            for name in agents.INSTRUCTION_FILES:
+                expected.setdefault(name, set()).add(agents.block(state))
+            expected.setdefault(agents.LLMS_PATH, set()).add(agents.llms_block(state))
+        for name in (*agents.INSTRUCTION_FILES, agents.LLMS_PATH):
+            text = self._read(name)
+            span = agents._block_span(text) if text is not None else None
+            if text is None or span is None:
+                continue
+            start, marker = span
+            end = marker + len(agents.END)
+            found = text[start:end] + "\n"
+            if found not in expected.get(name, set()):
+                kept.append({"path": name, "why": "its block holds other text than tessr setup agents writes"})
+                continue
+            after = _without_block(text, start, end)
+            if not after.strip() or (name == agents.LLMS_PATH and any(
+                    after == f"# {state.project}\n\n" for state in states)):
+                whole.append(name)
+                changes.append((name, None))
+                continue
+            first, last = _line_of(text, start), _line_of(text, end)
+            blocks.append({"path": name, "first": first, "last": last, "by": "tessr setup agents", "whole": False})
+            changes.append((name, after))
+            kept.extend({"path": name, "line": number, "text": line}
+                        for number, line in enumerate(text.splitlines(), 1)
+                        if line.strip() and not first <= number <= last)
+        written: dict[str, set[str]] = {}
+        for state in states:
+            for item in agents._planned(self.worktree, state):
+                if item.path not in (*agents.INSTRUCTION_FILES, agents.LLMS_PATH):
+                    written.setdefault(item.path, set()).add(item.after)
+        for path in sorted(written):
+            text = self._read(path)
+            if text is None:
+                continue
+            if text in written[path]:
+                whole.append(path)
+                changes.append((path, None))
+            else:
+                kept.append({"path": path, "why": "edited since tessr setup agents wrote it"})
+        return blocks, whole, changes
+
+    def _hook_path(self, hook: str) -> Path:
+        folder = Path(self.git.check("rev-parse", "--git-path", "hooks").text.strip())
+        return (folder if folder.is_absolute() else self.worktree / folder) / hook
+
+    def _shown(self, path: Path) -> str:
+        return path.relative_to(self.worktree).as_posix() if path.is_relative_to(self.worktree) else path.as_posix()
+
+    def _hooks(self, kept: list[dict[str, Any]]) -> list[Path]:
+        removed = []
+        for hook in HOOKS:
+            path = self._hook_path(hook)
+            if not path.is_file():
+                continue
+            text = path.read_bytes().decode("utf-8", "replace")
+            if hook_script(hook).fullmatch(text):
+                removed.append(path)
+            else:
+                kept.append({"path": self._shown(path), "why": "not the hook tessr setup hooks writes"})
+        return removed
+
+    def _runtime(self) -> bool:
+        """Whether `$GIT_DIR/tessera/` holds state: anything but an engine's own files."""
+        if not self.runtime_dir.is_dir():
+            return False
+        return any(path.is_file() and not self._engine_file(path) for path in self.runtime_dir.rglob("*"))
+
+    def _engine_file(self, path: Path) -> bool:
+        parts = path.relative_to(self.runtime_dir).parts
+        return ((len(parts) == 1 and parts[0] in ENGINE_FILES)
+                or (len(parts) == 3 and parts[0] == "index" and parts[2] == PRUNED_FILE))
+
+    def _remote(self) -> tuple[dict[str, str], str | None]:
+        """The remote part's refs, by name, and the witness's head: from `ls-remote`, the objects of each this clone
+        lacks fetched (no ref, no `FETCH_HEAD`), since the witness's counters read them; in Local mode, the clone's own
+        refs."""
+        state = self.state
+        if state is None:
+            return {}, None
+        if state.local_mode:
+            refs = self.git.refs(*REMOTE_PREFIXES)
+            return refs, self.git.refs(ledger.CLEARED_REF).get(ledger.CLEARED_REF)
+        listed = self.git.run("ls-remote", state.remote, "refs/tessera/*")
+        if listed.returncode != 0:
+            raise remote_error(state.remote, "listing the refs under refs/tessera/ failed", listed)
+        refs: dict[str, str] = {}
+        witness = None
+        for line in listed.text.splitlines():
+            oid, _, name = line.partition("\t")
+            if name == ledger.CLEARED_REF:
+                witness = oid
+            elif name.startswith(REMOTE_PREFIXES):
+                refs[name] = oid
+        listed_refs = {**refs, **({ledger.CLEARED_REF: witness} if witness is not None else {})}
+        missing = sorted(name for name, oid in listed_refs.items() if not self.git.has_commit(oid))
+        if missing:
+            fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=", state.remote,
+                                   *missing)
+            if fetched.returncode != 0:
+                raise remote_error(state.remote, f"fetching {', '.join(missing)} failed", fetched)
+        return refs, witness
+
+    def _counters(self, refs: dict[str, str]) -> dict[str, int]:
+        """The counter each prefix reached in the refs the clear deletes (ADR-13.2): the greatest of each Ledger's
+        counter, its reset refs', the counter the clone's High-water mark holds for it, for each prefix its `prefixes`
+        record names, and each floor's for its prefix. A Ledger that granted no number, by the purge's test
+        (`converge.granted_nothing`) or at counter 0, adds none."""
+        state = self.state
+        assert state is not None
+        found: dict[str, int] = {}
+        for name, oid in sorted(refs.items()):
+            if name.startswith(ledger.FLOOR_PREFIX):
+                floor = ledger.read_floor(self.git, oid)
+                if floor is not None:
+                    found[floor.prefix] = max(found.get(floor.prefix, floor.counter), floor.counter)
+                continue
+            if not name.startswith(ledger.REF_PREFIX):
+                continue
+            key = name[len(ledger.REF_PREFIX):]
+            head = ledger.read_head(self.git, oid)
+            if head is None or granted_nothing(self.git, state, key, head):
+                continue
+            counters = [head.counter]
+            counters += [reset.counter for reset_name, reset_oid in refs.items()
+                         if ledger.ref_epoch(f"{ledger.RESET_PREFIX}{key}/", reset_name) is not None
+                         and (reset := ledger.read_head(self.git, reset_oid)) is not None]
+            mark = self.marks.get(key)
+            if mark is not None and isinstance(mark.get("counter"), int):
+                counters.append(mark["counter"])
+            if max(counters) <= 0:
+                continue
+            for prefix in head.prefixes:
+                found[prefix] = max(found.get(prefix, 0), *counters)
+        return found
+
+    def _not_rebuilt(self) -> list[dict[str, Any]]:
+        """The rows a reinstall cannot rebuild: each retired row whose document the default branch still holds, which a
+        reinstall adopts active again; and each active row whose number no commit of the Default branch's history
+        states (`PENDING` there, ADR-13.2), which the witness's counter keeps taken and an adoption binds once its
+        file lands."""
+        state = self.state
+        if state is None or state.coordinate is None:
+            return []
+        view = (ledger.REF_PREFIX if state.local_mode else f"refs/tessera/fetched/{state.remote}/")
+        heads = {name[len(view):]: oid for name, oid in self.git.refs(view).items()}
+        keys = [key for key in sorted(state.registries) if key in heads]
+        found = ledger.read_heads(self.git, [heads[key] for key in keys])
+        specs = {key: f"{state.coordinate}:{state.registries[key].path}" for key in keys}
+        stored = self.git.object_ids(list(specs.values()))
+        out = []
+        tree = CommitTree(self.git, DEFAULT, state.coordinate)
+        for key in keys:
+            head = found[heads[key]]
+            registry = state.registries[key]
+            what = "row" if registry.is_file else "file"
+            standing = (stated_numbers(self.git, self.index, registry, *stored[specs[key]])
+                        if stored[specs[key]] is not None else set())
+            for row in head.rows if head is not None else ():
+                if row.state == ledger.RETIRED and row.number in standing:
+                    out.append({"id": registry.entry_id(row.number), "state": row.state,
+                                "after": f"its {what} stands: adopted active again"})
+            judged = judge(self.git, registry, head, tree, self.index).entries if head is not None else {}
+            for number, entry in sorted(judged.items()):
+                if entry.state == PENDING:
+                    out.append({"id": registry.entry_id(number), "state": PENDING,
+                                "after": f"its {what} never on {state.default_branch}: the number stays taken; once "
+                                         f"its {what} lands after a reinstall: tessr adopt "
+                                         f"{operand(registry.repo_path(entry.row.locator))} --plan"})
+        return out
+
+    # -- the plan ----------------------------------------------------------------------------------------------
+
+    def plan(self) -> Plan:
+        """The clear's plan (ADR-13.2), by the run the Default branch leaves: while it declares a Registry, the tree
+        part alone, every ref it leaves listed as waiting, outside the digest; once it declares none, the ledgers
+        leased and the witness with its counters, then the clone's part; with no configuration located, the clone's
+        part. A first run that finds nothing left in the tree answers `until`: the commit that removes `.tessera/` has
+        not landed."""
+        state = self.state
+        kept: list[dict[str, Any]] = []
+        files = self._tessera_files()
+        attribute_blocks, attribute_changes = self._attributes(kept)
+        agent_blocks, whole, agent_changes = self._agents(kept)
+        hooks = self._hooks(kept)
+        changes = [*attribute_changes, *agent_changes]
+        remote_refs, witness_head = self._remote()
+        waiting = remote_refs if self.phase == TREE else {}
+        if self.phase == TREE:
+            remote_refs, witness_head, runtime, local, lines = {}, None, False, {}, []
+        else:
+            lines = fetchlines.tesseras(self.git)
+            runtime = self._runtime()
+            local = {name: oid for name, oid in self.git.refs("refs/tessera/").items() if name != ledger.CLEARED_REF}
+            if state is not None and state.local_mode:
+                local = {name: oid for name, oid in local.items() if not name.startswith(REMOTE_PREFIXES)}
+        witness = None
+        built = None
+        earlier = ledger.read_cleared(self.git, witness_head) if witness_head is not None else None
+        start = state.horizon if state is not None and self.phase == LEDGERS else None
+        recorded = earlier.start if earlier is not None else None
+        if self.phase == LEDGERS and (remote_refs or (start is not None and start != recorded)):
+            deleted = (*(earlier.deleted if earlier is not None else ()), *sorted(remote_refs.items()))
+            counters = ledger.merged_counters(earlier, self._counters(remote_refs), str(state.coordinate))
+            built = ledger.build_cleared(self.git, deleted, start, witness_head, counters)
+            witness = {"ref": ledger.CLEARED_REF, "parent": witness_head, "start": start, "commit": built.commit,
+                       "counters": [{"prefix": prefix, "counter": counter} for prefix, counter, _ in
+                                    sorted(counters, key=lambda line: line[0].encode("utf-8"))]}
+        nothing = not (files or changes or hooks or lines or runtime or local or remote_refs or witness)
+        body: dict[str, Any] = {
+            "plan": True, "project": self._project(), "phase": self.phase,
+            "mode": None if state is None else ("local" if state.local_mode else "remote"),
+            "remote": state.remote if state is not None else None,
+            "branch": state.default_branch if state is not None else None,
+            "read": state.coordinate if state is not None else None,
+            "nothing": nothing,
+            "files": files,
+            "blocks": [*attribute_blocks, *agent_blocks],
+            "whole": whole,
+            "hooks": [self._shown(path) for path in hooks],
+            "fetch": [line.to_json() for line in lines],
+            "runtime": (self._shown(self.runtime_dir) + "/") if runtime else None,
+            "refs": [{"ref": name, "head": oid} for name, oid in sorted(local.items())],
+            "remote_refs": [{"ref": name, "head": oid} for name, oid in sorted(remote_refs.items())],
+            "witness": witness,
+            "not_rebuilt": self._not_rebuilt() if self.phase == LEDGERS and not nothing else [],
+            "kept": kept,
+        }
+        body["digest"] = digest_of(body)
+        body["waiting"] = [{"ref": name, "head": oid} for name, oid in sorted(waiting.items())]
+        body["until"] = (UNTIL.format(branch=state.default_branch)
+                         if self.phase == TREE and nothing and state is not None else None)
+        tracked = self._tracked([path for path, _ in changes])
+        edits = (*(Edit(path, None, True) for path in files),
+                 *(Edit(path, after, path in tracked) for path, after in changes))
+        return Plan(body, edits, tuple(hooks), tuple(sorted(local.items())), tuple(sorted(remote_refs.items())),
+                    built, witness_head, self.phase, tuple(lines))
+
+    # -- the apply ---------------------------------------------------------------------------------------------
+
+    def apply(self, confirm: str | None, digest: str | None) -> dict[str, Any]:
+        """The confirmed clear (ADR-13.2). A plan that finds nothing to clear is answered so, with nothing to confirm
+        and nothing written. The first run stages the tree part and removes the hooks, its way back the restore of the
+        tree and the hooks, its `next:` the landing then the second plan; the second deletes the ledgers, leased, then
+        the clone's part, its way back the push that puts every ref back before the configuration lands again, then
+        the move of the horizon that frees the numbers it recorded (ADR-34.2.6)."""
+        plan = self.plan()
+        if plan.json["nothing"]:
+            return {"plan": False, "nothing": True, "until": plan.json["until"], "runtime": None, "next": None,
+                    "digest": plan.digest}
+        project = plan.json["project"]
+        again = ("read the plan: tessr setup clear --plan; then confirm it with its digest: tessr setup clear "
+                 f"--confirm {project} --digest <its digest>")
+        if confirm != project:
+            raise fail("E-CLEAR-CONFIRM", "confirm", "a clear is applied only when the project's name is typed",
+                       f'"{project}"', "no name" if confirm is None else f'"{confirm}"', again)
+        if digest is None:
+            raise fail("E-CLEAR-CONFIRM", "digest", "a clear is applied only with the digest of the plan it confirms",
+                       "the digest tessr setup clear --plan printed", "no digest", again)
+        if digest != plan.digest:
+            raise fail("E-CLEAR-MOVED", "digest", "the plan changed since it was confirmed", f"digest {digest}",
+                       plan.digest, "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+        body = plan.json
+        fetchlines.remove(self.git, list(plan.fetch))
+        if plan.remote_refs or plan.witness is not None:
+            self._remote_part(plan)
+        if plan.local_refs:
+            self.git.check("update-ref", "--stdin", input_bytes="".join(
+                f"delete {name} {oid}\n" for name, oid in plan.local_refs).encode("utf-8"))
+        self._worktree_part(plan)
+        for path in plan.hooks:
+            path.unlink()
+        state = self.state
+        then = None
+        if any(edit.tracked for edit in plan.edits):
+            then = f'git commit -m "{COMMIT_MESSAGE}"'
+            if state is not None and not state.local_mode:
+                then += f" && git push {state.remote} {state.default_branch}"
+            if plan.phase == TREE:
+                then += " && tessr setup clear --plan"
+        return {"plan": False, "nothing": False, "project": body["project"], "phase": plan.phase,
+                "undo": self._undo(plan),
+                "free": (f"to free these numbers when Tessera is installed again, once tessr init has drafted its "
+                         f"configuration: tessr setup horizon {state.coordinate}"
+                         if plan.phase == LEDGERS and state is not None and state.coordinate is not None else None),
+                "deleted": [item["ref"] for item in body["remote_refs"]],
+                "witness": ({"ref": ledger.CLEARED_REF, "commit": plan.witness.commit, "start": body["witness"]["start"]}
+                            if plan.witness is not None else None),
+                "refs": [item["ref"] for item in body["refs"]], "files": body["files"],
+                "blocks": [item["path"] for item in body["blocks"]], "whole": body["whole"], "hooks": body["hooks"],
+                "fetch": body["fetch"],
+                "runtime": self.runtime_dir.as_posix() if body["runtime"] is not None else None,
+                "next": then, "digest": plan.digest}
+
+    def _undo(self, plan: Plan) -> str | None:
+        """The way back from a clear made by mistake (ADR-34.2.6). After the first run nothing on the remote moved:
+        the working tree and the index restored from `HEAD`, and the hooks written again. After the second, every
+        Ledger, reset ref and floor it deleted is pushed back at the head the plan read, by one plain push git refuses
+        for a ref that arrived meanwhile, then the commit that removed the configuration reverted and pushed, so the
+        ledgers stand again before the configuration lands; in Local mode each deleted ref is created again by `git
+        update-ref`, which refuses a ref that exists, then the revert. None when the run deleted no ref and staged
+        nothing."""
+        if plan.phase == TREE:
+            return "git restore --staged --worktree . && tessr setup hooks"
+        if not plan.remote_refs:
+            return None
+        state = self.state
+        assert state is not None
+        revert = f"git revert --no-edit {self.removed}" if self.removed is not None else None
+        if state.local_mode:
+            return " && ".join([*(f"git update-ref {name} {oid} ''" for name, oid in plan.remote_refs),
+                                *([revert] if revert else [])])
+        pushed = " ".join(f"{oid}:{name}" for name, oid in plan.remote_refs)
+        tail = f" && {revert} && git push {state.remote} {state.default_branch}" if revert else ""
+        return f"git push {state.remote} {pushed}{tail}"
+
+    def _remote_part(self, plan: Plan) -> None:
+        """Every Ledger, reset ref and floor deleted, each leased to the head the plan read, and the witness written,
+        a child of the one the plan read, in one transaction, judged by the read-back; refused `E-DRAFT-SHARED` in a
+        drafting tree before anything is written (`moves.guard_shared`)."""
+        moves.guard_shared(self.git, "tessr setup clear", self.state)
+        state = self.state
+        built = plan.witness
+        assert state is not None and built is not None
+        built.write(self.git)
+        names = [name for name, _ in plan.remote_refs] + [ledger.CLEARED_REF]
+        expected: dict[str, str | None] = {name: None for name, _ in plan.remote_refs}
+        expected[ledger.CLEARED_REF] = built.commit
+        before: dict[str, str | None] = dict(plan.remote_refs)
+        before[ledger.CLEARED_REF] = plan.witness_parent
+        if state.local_mode:
+            lines = [f"delete {name} {oid}\n" for name, oid in plan.remote_refs]
+            lines.append(f"update {ledger.CLEARED_REF} {built.commit} {plan.witness_parent}\n"
+                         if plan.witness_parent else f"create {ledger.CLEARED_REF} {built.commit}\n")
+            result = self.git.run("update-ref", "--stdin", input_bytes="".join(lines).encode("utf-8"))
+        else:
+            leases = [f"--force-with-lease={name}:{oid}" for name, oid in plan.remote_refs]
+            leases.append(f"--force-with-lease={ledger.CLEARED_REF}:{plan.witness_parent or ''}")
+            result = self.git.run("push", "--atomic", "--porcelain", *leases, state.remote,
+                                  *(f":{name}" for name, _ in plan.remote_refs),
+                                  f"{built.commit}:{ledger.CLEARED_REF}")
+        back = read_back(self.git, state, names, "the clear")
+        if result.returncode == 0 and back == expected:
+            return
+        raise self._lost(names, before, expected, result, back)
+
+    def _lost(self, names: list[str], before: dict[str, str | None], expected: dict[str, str | None],
+              result: Completed, back: dict[str, str | None]) -> TesseraError:
+        """What the read-back shows, never what the push's report said (UG-18.2)."""
+        state = self.state
+        assert state is not None
+        shown = "read back: " + ", ".join(f"{name} at {back[name] or 'no ref'}" for name in names)
+        landed = [name for name in names if back[name] == expected[name]]
+        if landed:
+            return fail("E-ALLOC-REMOTE", names[0], "the clear's push did not complete as one transaction: "
+                        f"{', '.join(landed)} landed", "every ref as planned and a push that exits 0", shown,
+                        "see the refs as they stand, then plan again: git ls-remote && tessr setup clear --plan")
+        if any(back[name] != before[name] for name in names):
+            return fail("E-CLEAR-MOVED", names[0], "the refs moved before the clear landed; nothing of this clear "
+                        "landed", ", ".join(f"{name} at {before[name] or 'no ref'}" for name in names), shown,
+                        "plan it again, read it, and confirm the new digest: tessr setup clear --plan")
+        refusal = push_refusal(result, None if state.local_mode else state.remote)
+        refused = "the local refs could not be updated" if state.local_mode else "the remote refused the clear's push"
+        return fail(refusal.code, names[0], f"{refused}; nothing landed", "every ref updated",
+                    f"{shown}; {refusal.words}", refusal.next)
+
+    def _worktree_part(self, plan: Plan) -> None:
+        """Each file deleted or rewritten, every tracked one staged, and each folder its deletion left empty removed,
+        up to the working tree's root."""
+        removed = [edit.path for edit in plan.edits if edit.after is None and edit.tracked]
+        if removed:
+            self.git.check("rm", "-q", "--cached", "--ignore-unmatch", "--", *removed)
+        staged = []
+        for edit in plan.edits:
+            path = self.worktree / edit.path
+            if edit.after is None:
+                if path.is_file():
+                    path.unlink()
+                self._prune(path.parent)
+            else:
+                write_atomic(path, edit.after.encode("utf-8"))
+                if edit.tracked:
+                    staged.append(edit.path)
+        if staged:
+            self.git.check("add", "--", *staged)
+
+    def _prune(self, folder: Path) -> None:
+        while folder != self.worktree and folder.is_relative_to(self.worktree) and folder.is_dir() \
+                and not any(folder.iterdir()):
+            folder.rmdir()
+            folder = folder.parent

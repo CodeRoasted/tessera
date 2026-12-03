@@ -1,0 +1,351 @@
+# The test suite on GitHub-hosted Linux runners, the Linux twin of the Windows leg RUL-116 schedules.
+# Collected on 2026-11-25: 5309 tests, of which 11 are marked `slow` and 5298 are not. The slow ones read time or the
+# CPUs (single-client latency, fairness between two clones, AC-250, AC-323, and the scope fetch's timing criteria
+# AC-426 and AC-428); a test that only takes long, AC-8, AC-9, AC-43 and AC-244 among them, is in the parallel half.
+#
+# What runs, by event:
+# - a pull request, and a push to the default branch: `-m "not slow"`, the parallel half, on Python 3.11, the floor.
+#   While the repository is private these two events start no job (each job's `if:`): hosted minutes are scarce, a run
+#   costs as many minutes as it lasts, and a push already runs tessera.yml, the check and the linter. Once the
+#   repository is public, both run with no edit here.
+# - the nightly schedule (03:23 UTC): `all`, both halves over every test, what `tools/suite.py --full` runs on the
+#   desk. A landing on the desk runs only the tests its change can break (CONTRIBUTING.md), so this schedule is what
+#   catches the change the rule did not foresee.
+# - a dispatch: `all` by default, or `slow` alone, on the Python version chosen, on the branch it names
+#   (`gh workflow run tests --ref <branch>`), which runs that branch's copy of this file.
+# Each event has its own concurrency group per ref: a newer push or pull request cancels the older one of its event,
+# while a nightly or a dispatch runs to its end, never cancelled by a push (the nightly of 2026-11-23, run
+# 45182845359, was cancelled after 8 s by a push sharing one group).
+#
+# How it is split. The parallel half runs in `SHARDS` slices, one runner each (`part` 1 to 6): `--shard K/6`
+# (tests/support/shards.py) keeps the K-th slice of the selection, cut by node id, the longest tests dealt one slice
+# each, so the six are disjoint and together are the parallel half, on any runner. Each slice runs under pytest-xdist,
+# one worker per runner vCPU, `--dist worksteal`, as tools/suite.py runs it. The slow half runs serially on a runner of
+# its own (`part` slow), because those criteria load the machine themselves: it never shares a runner with a slice.
+# The last job, `linux`, is the workflow's one verdict: it fails unless every part and `unicode-15` passed, and unless
+# the tests the parts report having run (each part's JUnit report, reduced to test names and outcomes) are, each
+# exactly once, the tests a collection of its own selects for the event's marks. So a slice lost, a test run twice, or
+# a test no slice took reddens it.
+# Every part names each failure and error and why each skipped test skipped (`-rfEs`; `-rs` alone drops the first
+# two). Nothing here retries a test or forgives a run: a failure, a crashed worker or an empty slice reddens its part,
+# and every other part still runs to its end (`fail-fast: false`).
+# Measured on the private repository's 2-vCPU runners, unsplit (runs 45390886659, 45410669426 and 45563681638,
+# 2026-11-24 and 25): the parallel half 2942 s to 4687 s, the slow half 630 s to 638 s, each job's tools 50 s to 63 s.
+# Split six ways (run 45585992480, 2026-11-25): the slices' pytest times 766 s to 1023 s, the slow part's 522 s, the
+# run 18 min 48 s from dispatch to verdict, and 110 billed minutes (each job rounded up to the minute) against 91 for
+# the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
+# The Windows job joins once the package passes on Windows (AC-192), with this same parallel step and no
+# `continue-on-error`.
+# No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      marks:
+        description: The tests to run, by pytest mark.
+        type: choice
+        options: ["all", "slow"]
+        default: "all"
+      python:
+        description: The Python version.
+        type: choice
+        options: ["3.11", "3.12", "3.13", "3.14"]
+        default: "3.11"
+  schedule:
+    - cron: "23 3 * * *"
+permissions:
+  contents: read
+env:
+  MARKS: ${{ github.event_name == 'schedule' && 'all' || inputs.marks || 'not slow' }}
+  PYTHON: ${{ inputs.python || '3.11' }}
+  SHARDS: "6"
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+jobs:
+  # The matrix names the parts the event's marks need: the six slices for `not slow`, the slow part for `slow`, all
+  # seven for `all`. The `linux` job checks the parts it finds against MARKS.
+  part:
+    name: part ${{ matrix.part }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "6", "slow"]' || '["1", "2", "3", "4", "5", "6"]') }}
+    env:
+      PART: ${{ matrix.part }}
+      # A test whose tool this job installs fails here when the tool is missing, instead of skipping (CONTRIBUTING.md).
+      TESSERA_TESTS_REQUIRE: claude pre-commit
+      DISABLE_AUTOUPDATER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON }}
+      - name: install the test tools
+        shell: bash
+        run: >-
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
+          -r .github/test-requirements.txt
+      # Claude Code runs AC-87's `claude plugin validate --strict` and AC-229's kit tests; neither needs a credential.
+      # The native binary from the official installer's channel, at the version
+      # tests/fixtures/validated-claude-code-version.json records, checked against its sha256 before it runs: the
+      # same bytes as the npm package @anthropic-ai/claude-code-linux-x64 at that version and the release manifest's
+      # checksum (2026-11-21). Proprietary, used under Anthropic's terms, never redistributed.
+      - name: install Claude Code
+        shell: bash
+        env:
+          CLAUDE_CODE_VERSION: "2.1.327"
+          CLAUDE_CODE_SHA256: 343c744baa14bfd38286a7cb90871051f04379956da6c5b803a9e66019a76ac9
+        run: |
+          bin="$RUNNER_TEMP/claude-code"
+          mkdir -p "$bin"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$bin/claude" \
+            "https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION/linux-x64/claude"
+          echo "$CLAUDE_CODE_SHA256  $bin/claude" | sha256sum --check --strict -
+          chmod +x "$bin/claude"
+          test "$("$bin/claude" --version | cut -d' ' -f1)" = "$CLAUDE_CODE_VERSION"
+          echo "$bin" >> "$GITHUB_PATH"
+      # Node runs AC-218's `npm ci` steps and the extension's halves of AC-228 and AC-232 (tests/system/test_install.py),
+      # and `npm ci` in editors/vscode installs markdown-it, AC-232's devDependency, from the lockfile's integrity
+      # hashes, its install scripts not run. Node 22.23.5, the newest 22 LTS (2026-11-11), from nodejs.org: its sha256
+      # read from SHASUMS256.txt.asc, whose signature verifies against a key of github.com/nodejs/release-keys, and
+      # from the downloaded bytes, the two agreeing (2026-11-24). Placed first on the PATH: the runner image's own
+      # Node stays behind it, the one AC-218's refusal reads when it is older than 22.
+      - name: install Node and the extension's dependencies
+        shell: bash
+        env:
+          NODE_VERSION: "22.23.5"
+          NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+        run: |
+          dir="$RUNNER_TEMP/node"
+          mkdir -p "$dir"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/node.tar.xz" \
+            "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz"
+          echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.xz" | sha256sum --check --strict -
+          tar -xJf "$RUNNER_TEMP/node.tar.xz" -C "$dir" --strip-components=1
+          test "$("$dir/bin/node" --version)" = "v$NODE_VERSION"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          (cd editors/vscode && PATH="$dir/bin:$PATH" npm ci --ignore-scripts --no-audit --no-fund)
+      # AC-218's refusal needs a real Node below 22 (tests/system/test_install.py): Node 20.20.2, the last 20, past its
+      # end of life (2026-04-30), so a known-vulnerable runtime. Accepted on 2026-11-24 as the refusal's subject and
+      # nothing else, contained three ways: never first on the PATH (the pytest step appends it behind Node 22 and
+      # checks that `node` is 22), never given the job token (the test runs it in the world's environment, which
+      # holds no GIT_CONFIG_* header), and offline (`npm ci` refuses on `engines` before it fetches anything). A use
+      # beyond that refusal is not covered by this acceptance. Its sha256 read as Node 22's (2026-11-24).
+      - name: install Node 20 for AC-218's refusal
+        shell: bash
+        env:
+          NODE_OLD_VERSION: "20.20.2"
+          NODE_OLD_SHA256: df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d
+        run: |
+          dir="$RUNNER_TEMP/node-old"
+          mkdir -p "$dir"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/node-old.tar.xz" \
+            "https://nodejs.org/dist/v$NODE_OLD_VERSION/node-v$NODE_OLD_VERSION-linux-x64.tar.xz"
+          echo "$NODE_OLD_SHA256  $RUNNER_TEMP/node-old.tar.xz" | sha256sum --check --strict -
+          tar -xJf "$RUNNER_TEMP/node-old.tar.xz" -C "$dir" --strip-components=1
+          test "$("$dir/bin/node" --version)" = "v$NODE_OLD_VERSION"
+      # VS Code runs AC-218's last step, `code --install-extension`, into a sandbox's directories. VS Code 1.146.0
+      # (2026-11-10), the linux-x64 archive: its sha256 read from the update service's release record and from the
+      # downloaded bytes, the two agreeing (2026-11-24). Proprietary, used under Microsoft's terms, never redistributed.
+      - name: install VS Code
+        shell: bash
+        env:
+          VSCODE_VERSION: "1.146.0"
+          VSCODE_SHA256: cbdb7bde3d358c7297cf1d9d6adc16dfb1d0179501fb2c152df48593e39e3600
+        run: |
+          dir="$RUNNER_TEMP/vscode"
+          mkdir -p "$dir"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/vscode.tar.gz" \
+            "https://update.code.visualstudio.com/$VSCODE_VERSION/linux-x64/stable"
+          echo "$VSCODE_SHA256  $RUNNER_TEMP/vscode.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/vscode.tar.gz" -C "$dir" --strip-components=1
+          test "$("$dir/bin/code" --version | head -1)" = "$VSCODE_VERSION"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+      # fish and zsh run AC-365's completion in those shells (tests/doors/test_cli_completion.py), from the runner's
+      # Ubuntu archive, whose signed index apt verifies; the versions installed are printed with the suite's header.
+      - name: install fish and zsh
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends fish zsh
+      # AC-269 runs `tessr system engine status` in a pid namespace of its own (`unshare --user --pid`), which Ubuntu
+      # 24.04's AppArmor refuses an unprivileged user by default; this throwaway runner allows it.
+      - name: allow unprivileged user namespaces
+        shell: bash
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # The linter before the suite: a finding fails the job in seconds, before the suite's minutes are spent.
+      - name: ruff
+        shell: bash
+        run: python -m ruff check --no-cache --output-format=github src tests tools ci
+      - name: pytest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The dogfood tests fetch the origin's ledgers into a clone of their own, so the job token reaches that
+          # fetch through git's environment configuration, never through a file on disk.
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
+          unset GH_TOKEN
+          # The origin's ledgers fetched into the checkout with the allocator's own refspecs, read and never written,
+          # as a desk's clone holds them: AC-409's graph of the manual and AC-232's invariant over the preview read
+          # this repository's own registries, which refuse a clone with no ledger (E-CHECK-LEDGER).
+          remote="$(python -c 'import tomllib; print(tomllib.load(open(".tessera/registries.toml", "rb"))["allocator"]["remote"])')"
+          mapfile -t specs < <(PYTHONPATH=src python -c 'import sys; from tessr.registries.ledger import fetch_refspecs; print("\n".join(fetch_refspecs(sys.argv[1])))' "$remote")
+          git fetch -q --no-tags "$remote" "${specs[@]}"
+          # The checkout records no HEAD for the remote, which a desk's clone does and which names the default branch
+          # every verdict of this repository reads (E-CONFIG-SOURCE, AC-409's graph).
+          git remote set-head "$remote" --auto
+          # AC-251 starts an engine under a hard limit of a million open files; the runner's is 65 536.
+          sudo prlimit --pid $$ --nofile=1048576:1048576
+          export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
+          test "$(node --version)" = "v22.23.5"
+          echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(nproc)"
+          for program in $(which -a node); do echo "node on the PATH: $program $("$program" --version)"; done
+
+          if [ "$PART" = slow ]; then
+            set -- -m slow
+          else
+            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
+          fi
+          python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
+      # What ran, for the `linux` job: each test's JUnit class name, name and outcome, and nothing else of the report,
+      # so no failure's text or captured output leaves the job (the log's secret masking does not reach an artifact).
+      - name: record the tests that ran
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ran"
+          python - "$RUNNER_TEMP/junit.xml" > "$RUNNER_TEMP/ran/part-$PART.tsv" <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ElementTree
+
+          for case in ElementTree.parse(sys.argv[1]).getroot().iter("testcase"):
+              outcome = next((child.tag for child in case if child.tag in ("failure", "error", "skipped")), "passed")
+              print(f"{case.get('classname')}\t{case.get('name')}\t{outcome}")
+          EOF
+          wc -l < "$RUNNER_TEMP/ran/part-$PART.tsv"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ran-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/ran/part-${{ matrix.part }}.tsv
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+  # The workflow's one verdict, the check to require: red unless every part and `unicode-15` passed and the parts ran,
+  # each exactly once, every test this job's own collection selects for MARKS. It runs whatever the parts did
+  # (`always()`), so a part cancelled or skipped reddens it rather than leaving it skipped, which a required check
+  # would read as passing.
+  linux:
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    needs: [part, unicode-15]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: every part and unicode-15 passed
+        shell: bash
+        env:
+          PARTS: ${{ needs.part.result }}
+          UNICODE: ${{ needs.unicode-15.result }}
+        run: |
+          echo "parts: $PARTS, unicode-15: $UNICODE"
+          test "$PARTS" = success && test "$UNICODE" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON }}
+      - name: install the test tools
+        shell: bash
+        run: >-
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
+          -r .github/test-requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ran-part-*
+          path: ${{ runner.temp }}/ran
+          merge-multiple: true
+      # The second producer is pytest's own collection here, against the names the parts' JUnit reports carry, mapped
+      # by the function pytest's JUnit report itself names a test with.
+      - name: every collected test ran exactly once
+        shell: bash
+        run: |
+          python - "$RUNNER_TEMP/ran" <<'EOF'
+          import collections
+          import os
+          import pathlib
+          import subprocess
+          import sys
+
+          from _pytest.junitxml import mangle_test_address
+
+          marks, shards, ran = os.environ["MARKS"], int(os.environ["SHARDS"]), pathlib.Path(sys.argv[1])
+          parts = [str(k) for k in range(1, shards + 1)] * (marks != "slow") + ["slow"] * (marks != "not slow")
+          found = sorted(path.name for path in ran.iterdir())
+          if found != sorted(f"part-{part}.tsv" for part in parts):
+              sys.exit(f"marks {marks}: the parts reported {found}, not those of {parts}")
+
+          def collected(mark):
+              out = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--collect-only", "-q",
+                                    "-m", mark], capture_output=True, text=True, check=True).stdout
+              ids = out[:out.index("\n\n")].splitlines()
+              assert ids and all("::" in nodeid for nodeid in ids), out[-2000:]
+              return {(".".join(names[:-1]), names[-1]) for names in map(mangle_test_address, ids)}
+
+          expected = set()
+          for mark in ["not slow"] * (marks != "slow") + ["slow"] * (marks != "not slow"):
+              expected |= collected(mark)
+          runs, outcomes = collections.Counter(), collections.Counter()
+          for part in parts:
+              lines = (ran / f"part-{part}.tsv").read_text("utf-8").splitlines()
+              tally = collections.Counter(line.split("\t")[2] for line in lines)
+              print(f"part {part}: {len(lines)} tests, {dict(sorted(tally.items()))}")
+              outcomes += tally
+              runs.update(tuple(line.split("\t")[:2]) for line in lines)
+          twice = sorted(test for test, count in runs.items() if count > 1)
+          missing, extra = sorted(expected - set(runs)), sorted(set(runs) - expected)
+          print(f"collected {len(expected)}, ran {sum(runs.values())}, {dict(sorted(outcomes.items()))}")
+          for label, tests in (("ran twice", twice), ("collected, never ran", missing), ("ran, never collected", extra)):
+              for test in tests[:50]:
+                  print(f"{label}: {test[0]}::{test[1]}")
+          sys.exit(1 if twice or missing or extra else 0)
+          EOF
+  # The two tests whose second producer is CPython's own Unicode 15.0.0 tables run on Python 3.12, the one version
+  # that ships them (3.11 ships 14.0.0, 3.13 15.1.0): on the floor above they skip, by design. A skip here fails.
+  unicode-15:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: install the test tools
+        shell: bash
+        run: >-
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
+          -r .github/test-requirements.txt
+      - name: pytest
+        shell: bash
+        run: |
+          set -o pipefail
+          python -c 'import unicodedata, sys; assert unicodedata.unidata_version == "15.0.0", unicodedata.unidata_version'
+          python -m pytest -p no:cacheprovider -rs \
+            "tests/foundation/test_slug.py::test_carried_tables_equal_a_15_0_0_runtime_on_every_code_point" \
+            "tests/documents/test_anchors.py::test_the_lowercase_table_agrees_with_a_unicode_15_runtime" | tee "$RUNNER_TEMP/unicode.out"
+          grep -Eq '^=+ 2 passed in ' "$RUNNER_TEMP/unicode.out"

@@ -1,0 +1,17 @@
+[registries.design-notes]
+prefix = "DN"
+title = "Design notes"
+counter_start = 1
+
+[registries.design-notes.storage]
+kind = "directory"
+path = "docs/design-notes"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"

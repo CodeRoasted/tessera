@@ -1,0 +1,24 @@
+{
+  "name": "tessera-citation-links",
+  "version": "0.6.1",
+  "license": "BUSL-1.1",
+  "author": {
+    "name": "Tessera"
+  },
+  "description": "Draws each Tessera address an assistant reply cites as a link to its file and the line of its definition, while the reply is written, the engine finding and placing the addresses; in a terminal Tessera's VS Code extension links, it colours them as links without a hyperlink. An address whose retired entry's file or row is gone is drawn in italics, unless markRetired is off; one check refuses stays plain. The stored reply and what the model sees are untouched.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "openWith": {
+      "type": "string",
+      "title": "Open a clicked citation with",
+      "description": "Empty: a click is the terminal's, on the link's file:///<path>#<line> target. A command, like 'code -g', makes the mod draw the ended reply itself and run '<command> <path>:<line>' on a plain click (fullscreen layout); a ctrl-click stays the terminal's.",
+      "default": ""
+    },
+    "markRetired": {
+      "type": "boolean",
+      "title": "Mark retired citations (italic)",
+      "description": "On: an address whose retired entry's file or row is gone is drawn in italics (*address*), as the editor draws it grey. Off: plain text. An address check refuses is plain either way.",
+      "default": true
+    }
+  }
+}

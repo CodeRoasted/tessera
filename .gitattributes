@@ -1,0 +1,7 @@
+* text=auto eol=lf
+tests/fixtures/** -text
+
+# tessera:begin (registry files whose rows git merges by union)
+/docs/lexicon.md merge=union
+/src/tessr/manual/words.md merge=union
+# tessera:end

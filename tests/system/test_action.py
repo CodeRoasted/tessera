@@ -1,0 +1,798 @@
+"""The CI entry point (UG-11.1): the steps of `action.yml`, run by `ci/action.sh` under bash (Git Bash on Windows, with
+`RUNNER_OS=Windows`) against local clones that stand in for a runner's checkout: the local halves of AC-113 to
+AC-117 and AC-192's Action arms. Their live halves need a GitHub-hosted runner (the merge commit of a pull request, a
+Windows runner) and are not run by this suite. Beside it, Tessera's own workflows: every `uses:` pinned, every checkout
+leaving no credential on disk, and AC-402's release train gate, `ci/release_version.py`, run against local repositories
+as the default branch's job runs it."""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from support.check import NEXT_FETCH
+from support.identity import DEC_DOC, PLAN, SPEC_DOC
+from support.world import (FORMS_REGISTRIES, REPO, SRC, TESSR_SHIM, command_shim, git_shell,
+                           path_first, run_bounded, venv_executable, write_lf)
+from tessr.registries.ledger import fetch_argv
+
+ACTION = REPO / "ci/action.sh"
+ALLOC = "refs/tessera/alloc/"
+RUNNER_OS = "Windows" if os.name == "nt" else "Linux"
+INTERPRETER = "python" if os.name == "nt" else "python3"
+
+
+def remote_with_ledgers(world, remote_name: str = "origin") -> Path:
+    """A bare remote whose default branch declares `allocator.remote = <remote_name>` and whose ledgers hold every
+    document adopted, pushed from a developer clone that names the remote `remote_name`."""
+    remote = world.seeded_remote(FORMS_REGISTRIES,
+                                 {"docs/dec/DEC-3.md": DEC_DOC, "docs/spec/SPEC-1.md": SPEC_DOC, "docs/plan.md": PLAN},
+                                 remote_name)
+    developer = world.root / "developer"
+    world.git(world.root, "clone", "-q", "-o", remote_name, remote.as_uri(), str(developer))
+    adopted = world.tessr(developer, "adopt", "docs/dec", "docs/spec")
+    assert adopted.code == 0, adopted.err
+    world.tessr(developer, "system", "engine", "stop")
+    return remote
+
+
+def feature_declaring_itself(world, remote_name: str = "origin") -> None:
+    """The remote's branch `feature`, pushed from `remote_with_ledgers`'s developer clone, whose configuration declares
+    `default_branch = "feature"`: a pull request's head that names its own branch the default, a key remote mode
+    refuses (AC-115, AC-123, AC-304)."""
+    developer = world.root / "developer"
+    world.git(developer, "switch", "-q", "-c", "feature")
+    configuration = developer / ".tessera/registries.toml"
+    text = configuration.read_text("utf-8")
+    assert text.count("[project]\n") == 1 and "default_branch" not in text, text
+    write_lf(configuration, text.replace("[project]\n", '[project]\ndefault_branch = "feature"\n'))
+    world.commit_all(developer, "the feature branch names itself the default")
+    world.git(developer, "push", "-q", remote_name, "feature")
+    world.git(developer, "switch", "-q", "main")
+
+
+def init_checkout(world, remote: Path, name: str, ref: str = "origin/main") -> Path:
+    """A checkout made by `git init`, `git remote add origin` and `git fetch`, which records no
+    `refs/remotes/origin/HEAD`, `ref` checked out detached, as a runner's pull request is."""
+    path = world.repo(name)
+    world.git(path, "remote", "add", "origin", remote.as_uri())
+    world.git(path, "fetch", "-q", "origin")
+    world.git(path, "remote", "set-head", "origin", "--delete", check=False)
+    assert world.git(path, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD", check=False) == ""
+    world.git(path, "switch", "-q", "--detach", ref)
+    return path
+
+
+def runner_checkout(world, remote: Path, name: str = "runner", depth: int | None = None) -> Path:
+    """What actions/checkout leaves: a clone naming its remote `origin`, without the ledger refs."""
+    path = world.root / name
+    argv = ["clone", "-q", *(["--depth", str(depth)] if depth else []), remote.as_uri(), str(path)]
+    world.git(world.root, *argv)
+    assert world.git(path, "for-each-ref", "refs/tessera") == "", "a default clone brings no ledger ref"
+    return path
+
+
+def tessr_shim(world) -> Path:
+    """`tessr` on PATH as the source tree's build, standing in for the venv the install phase fills."""
+    shim = world.root / "shim"
+    if not shim.exists():
+        command_shim(shim, "tessr", TESSR_SHIM)
+    return shim
+
+
+def traced_fetches(trace: Path) -> list[list[str]]:
+    """The arguments from `fetch` on of every `git fetch` that `GIT_TRACE` wrote to `trace`, as git received them: git
+    traces each command it runs, its arguments quoted as a shell reads them, so no shim need stand in for git (a script
+    cannot on Windows, where a process is started by finding `git.exe`)."""
+    marker = "trace: built-in: git "
+    commands = [shlex.split(line.split(marker, 1)[1]) for line in trace.read_text("utf-8").splitlines() if marker in line]
+    return [argv[argv.index("fetch"):] for argv in commands if argv and argv[0] == "fetch"]
+
+
+def phase(world, clone: Path, name: str, remote: str = "origin", tree: str = "HEAD",
+          searched_first: Path | None = None, on_findings: str = "fail") -> subprocess.CompletedProcess:
+    """One phase of the Action; a phase after `install` finds the virtual environment in place, a bare one standing in
+    for the installed one when the test did not run `install` (the phases read the configuration and print findings
+    with its interpreter; `tessr` itself is found on PATH)."""
+    runner_temp = world.root / "runner-temp"
+    runner_temp.mkdir(exist_ok=True)
+    venv = runner_temp / "tessera-action-venv"
+    if name not in ("inputs", "install") and not venv.exists():
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True, timeout=300)
+    first = searched_first if searched_first is not None else tessr_shim(world)
+    env = {**world.env, "PATH": path_first(first, world.env["PATH"]), "RUNNER_OS": RUNNER_OS,
+           "RUNNER_TEMP": str(runner_temp), "GITHUB_PATH": str(runner_temp / "github_path"),
+           "TESSERA_ACTION_PATH": str(REPO), "TESSERA_REMOTE": remote, "TESSERA_TREE": tree,
+           "TESSERA_ON_FINDINGS": on_findings}
+    return subprocess.run([git_shell("bash"), str(ACTION), name], cwd=clone, env=env, capture_output=True,
+                          encoding="utf-8", timeout=600)
+
+
+def job(world, clone: Path, remote: str = "origin", tree: str = "HEAD", ledgers: bool = True,
+        on_findings: str = "fail") -> subprocess.CompletedProcess:
+    """The Action's phases but install, in order, each failing the job on a non-zero exit; `stop` runs always."""
+    names = ["inputs", "remote", *(["ledgers"] if ledgers else []), "judge"]
+    result = None
+    for name in names:
+        result = phase(world, clone, name, remote, tree, on_findings=on_findings)
+        if result.returncode != 0:
+            break
+    stopped = phase(world, clone, "stop", remote, tree)
+    assert stopped.returncode == 0, stopped.stderr
+    return result
+
+
+def remote_refs(world, remote: Path) -> str:
+    return world.git(remote, "for-each-ref", "--format=%(refname) %(objectname)")
+
+
+def codes(text: str) -> list[str]:
+    return [line.split("]", 1)[0].split("[", 1)[1] for line in text.splitlines() if line.startswith("tessr: error[")]
+
+
+# -- AC-113 ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.reads_repository
+def test_ac113_the_exit_code_is_checks(world):
+    remote = remote_with_ledgers(world)
+    clean = runner_checkout(world, remote, "clean")
+    passed = job(world, clean)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert passed.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 0", passed.stdout
+    dangling = runner_checkout(world, remote, "dangling")
+    write_lf(dangling / "docs/plan.md", PLAN + "Also DEC-77.\n")
+    world.commit_all(dangling, "a dangling citation, committed with no hook")
+    failed = job(world, dangling)
+    assert failed.returncode == 1, failed.stdout + failed.stderr
+    assert codes(failed.stderr) == ["E-CITE-UNKNOWN"], failed.stderr
+    assert failed.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 1", failed.stdout
+
+
+@pytest.mark.reads_repository
+def test_the_judge_step_annotates_each_finding_and_keeps_the_exit_code(world):
+    """The judge step's annotations (UG-11.1): beside check's own output, each finding is a workflow command naming its
+    file, line, column and code, in check's order; a format only, so the exit code and the last line are check's. A
+    clean default-branch commit, which `check` names as `baseline_candidate`, is offered as the identity baseline by
+    one notice (UG-11.2); a commit with findings is not."""
+    remote = remote_with_ledgers(world)
+    checkout = runner_checkout(world, remote, "clean")
+    clean = job(world, checkout)
+    tip = world.git(checkout, "rev-parse", "HEAD")
+    assert clean.returncode == 0 and [line for line in clean.stdout.splitlines() if line.startswith("::")] == [
+        f'::notice title=identity baseline::{tip} can be the identity baseline: [identity] baseline = "{tip}"'], \
+        clean.stdout
+    dangling = runner_checkout(world, remote, "dangling")
+    write_lf(dangling / "docs/plan.md", PLAN + "Also DEC-77, then DEC-78.\n")
+    world.commit_all(dangling, "two dangling citations, committed with no hook")
+    failed = job(world, dangling)
+    assert failed.returncode == 1, failed.stdout + failed.stderr
+    assert codes(failed.stderr) == ["E-CITE-UNKNOWN", "E-CITE-UNKNOWN"], failed.stderr
+    line = len(PLAN.splitlines()) + 1
+    annotations = [text for text in failed.stdout.splitlines() if text.startswith("::")]
+    assert annotations == [
+        f"::error file=docs/plan.md,line={line},col=6,title=E-CITE-UNKNOWN::DEC-77 was never allocated, though the ledgers were just fetched",
+        f"::error file=docs/plan.md,line={line},col=19,title=E-CITE-UNKNOWN::DEC-78 was never allocated, though the ledgers were just fetched",
+    ], failed.stdout
+    assert failed.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 1", failed.stdout
+
+
+# -- AC-123 ---------------------------------------------------------------------------------------------------
+
+REPORTED = "tessera: 1 finding reported, not failing (on-findings: report)"
+
+
+def dangling_checkout(world, remote: Path, name: str = "dangling") -> Path:
+    clone = runner_checkout(world, remote, name)
+    write_lf(clone / "docs/plan.md", PLAN + "Also DEC-77.\n")
+    world.commit_all(clone, "a dangling citation, committed with no hook")
+    return clone
+
+
+@pytest.mark.reads_repository
+def test_ac123_on_findings_fail_is_the_default(world):
+    text = (REPO / "action.yml").read_text("utf-8")
+    declared = text.split("  on-findings:", 1)[1].split("runs:", 1)[0]
+    assert "default: fail" in declared and "required: false" in declared, declared
+    remote = remote_with_ledgers(world)
+    failed = job(world, dangling_checkout(world, remote))
+    assert (failed.returncode, codes(failed.stderr)) == (1, ["E-CITE-UNKNOWN"]), failed.stdout + failed.stderr
+    assert REPORTED not in failed.stdout, failed.stdout
+
+
+@pytest.mark.reads_repository
+def test_ac123_report_prints_the_findings_and_passes(world):
+    remote = remote_with_ledgers(world)
+    reported = job(world, dangling_checkout(world, remote), on_findings="report")
+    assert reported.returncode == 0, reported.stdout + reported.stderr
+    assert codes(reported.stderr) == ["E-CITE-UNKNOWN"], reported.stderr
+    lines = reported.stdout.splitlines()
+    assert lines[-2:] == ["tessr check --tree HEAD exited 1", REPORTED], reported.stdout
+    assert [line for line in lines if line.startswith("::error ")] != [], "the finding is annotated under report too"
+    clean = job(world, runner_checkout(world, remote, "clean"), on_findings="report")
+    assert clean.returncode == 0 and clean.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 0", clean.stdout
+
+
+@pytest.mark.reads_repository
+def test_ac123_report_never_passes_a_run_that_cannot_judge(world):
+    remote = remote_with_ledgers(world)
+    shallow = job(world, runner_checkout(world, remote, "shallow", depth=1), on_findings="report")
+    assert (shallow.returncode, codes(shallow.stderr)) == (2, ["E-CHECK-SHALLOW"]), shallow.stdout + shallow.stderr
+    assert "reported, not failing" not in shallow.stdout, shallow.stdout
+    unfetched = job(world, runner_checkout(world, remote, "unfetched"), ledgers=False, on_findings="report")
+    assert unfetched.returncode == 2, unfetched.stdout + unfetched.stderr
+
+
+@pytest.mark.reads_repository
+def test_ac123_report_fails_a_configuration_check_cannot_read(world):
+    """With `on-findings: report`, a pull request whose `.tessera/registries.toml` does not parse fails
+    (`E-CONFIG-SYNTAX`), and so does one that names a `project.default_branch`, which remote mode refuses
+    (`E-CONFIG-SCHEMA`); neither prints the reported line."""
+    remote = remote_with_ledgers(world)
+    feature_declaring_itself(world)
+    unparsed = runner_checkout(world, remote, "unparsed")
+    configuration = unparsed / ".tessera/registries.toml"
+    write_lf(configuration, configuration.read_text("utf-8").replace('prefix = "DEC"', 'prefix = "DEC'))
+    world.commit_all(unparsed, "an unparseable configuration, committed with no hook")
+    elsewhere = runner_checkout(world, remote, "elsewhere")
+    world.git(elsewhere, "switch", "-q", "feature")
+    for clone, code in ((unparsed, "E-CONFIG-SYNTAX"), (elsewhere, "E-CONFIG-SCHEMA")):
+        result = job(world, clone, on_findings="report")
+        assert result.returncode != 0, (code, result.stdout + result.stderr)
+        assert codes(result.stderr) == [code], (code, result.stderr)
+        assert "reported, not failing" not in result.stdout, (code, result.stdout)
+
+
+@pytest.mark.reads_repository
+def test_ac123_another_value_fails_before_installing(world):
+    remote = remote_with_ledgers(world)
+    clone = runner_checkout(world, remote)
+    for value in ("other", "", "Report", "fail "):
+        refused = phase(world, clone, "inputs", on_findings=value)
+        assert refused.returncode == 1, (value, refused.stdout + refused.stderr)
+        assert refused.stdout == f"tessr: on-findings is fail or report; found {value!r}.\n", refused.stdout
+    text = (REPO / "action.yml").read_text("utf-8")
+    assert text.index("- name: inputs") < text.index("- name: install"), "the input is judged before installing"
+    assert "TESSERA_ON_FINDINGS: ${{ inputs.on-findings }}" in text.split("- name: inputs", 1)[1].split("- name:", 1)[0]
+    assert not (world.root / "runner-temp/tessera-action-venv").exists(), "nothing was installed"
+
+
+IGNORE_ENTRY = """schema = 1
+
+[[ignore]]
+code = "E-CITE-UNKNOWN"
+path = "docs/plan.md"
+address = "DEC-77"
+reason = "A quotation of another project's numbering."
+"""
+
+
+@pytest.mark.reads_repository
+def test_ac123_an_ignored_finding_passes_under_fail_and_a_stale_entry_fails(world):
+    remote = remote_with_ledgers(world)
+    developer = world.root / "developer"
+    write_lf(developer / ".tessera/ignore.toml", IGNORE_ENTRY)
+    world.git(developer, "add", ".tessera/ignore.toml")
+    world.git(developer, "commit", "-q", "-m", "ignore DEC-77 in the plan")
+    world.git(developer, "push", "-q", "origin", "main")
+    ignored = job(world, dangling_checkout(world, remote))
+    assert ignored.returncode == 0, ignored.stdout + ignored.stderr
+    assert any(line.startswith("ignored[E-CITE-UNKNOWN]: docs/plan.md:") for line in ignored.stdout.splitlines()), \
+        ignored.stdout
+    assert [line for line in ignored.stdout.splitlines() if line.startswith("::error ")] == [], \
+        "an ignored finding is not annotated"
+    stale = job(world, runner_checkout(world, remote, "stale"))
+    assert (stale.returncode, codes(stale.stderr)) == (1, ["E-IGNORE-STALE"]), stale.stdout + stale.stderr
+    reported = job(world, runner_checkout(world, remote, "stale-reported"), on_findings="report")
+    assert reported.returncode == 0 and reported.stdout.splitlines()[-1] == REPORTED, reported.stdout
+
+
+# -- AC-114 ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.reads_repository
+def test_ac114_a_shallow_checkout_fails_exit_2(world):
+    remote = remote_with_ledgers(world)
+    shallow = runner_checkout(world, remote, "shallow", depth=1)
+    result = job(world, shallow)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert codes(result.stderr) == ["E-CHECK-SHALLOW"], result.stderr
+    assert result.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 2", result.stdout
+
+
+@pytest.mark.reads_repository
+def test_ac114_a_shallow_checkout_fails_even_when_no_citation_needs_history(world):
+    remote = world.seeded_remote(FORMS_REGISTRIES)
+    developer = world.clone(remote, "developer")
+    assert world.tessr(developer, "setup", "converge").code == 0
+    world.tessr(developer, "system", "engine", "stop")
+    full = job(world, runner_checkout(world, remote, "full"))
+    assert full.returncode == 0, ("a tree citing nothing passes with full history", full.stdout + full.stderr)
+    shallow = job(world, runner_checkout(world, remote, "shallow", depth=1))
+    assert (shallow.returncode, codes(shallow.stderr)) == (2, ["E-CHECK-SHALLOW"]), shallow.stdout + shallow.stderr
+
+
+# -- AC-115 ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.reads_repository
+def test_ac115_ledgers_fetched_and_the_remote_untouched(world):
+    remote = remote_with_ledgers(world)
+    before = remote_refs(world, remote)
+    declared = sorted(ref[len(ALLOC):] for ref in world.git(remote, "for-each-ref", "--format=%(refname)",
+                                                             ALLOC).splitlines())
+    assert declared == ["dec", "spec"], declared
+    clone = runner_checkout(world, remote)
+    result = job(world, clone)
+    assert result.returncode == 0, result.stdout + result.stderr
+    fetched = world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/fetched/origin/").splitlines()
+    assert fetched == [f"refs/tessera/fetched/origin/{key}" for key in declared], fetched
+    assert remote_refs(world, remote) == before, "the Action never pushes"
+
+
+@pytest.mark.reads_repository
+def test_ac216_the_judge_step_prints_no_view_notice_and_keeps_its_exit_code(world):
+    """AC-216's last clause, on a runner whose view stands behind C (a checkout reused, its ledger step not run), the
+    premise shown by `status` in that clone: the job judges HEAD, exits 0 and prints no view notice; HEAD, a clean
+    commit of the default branch, is offered as the identity baseline (UG-11.2), its one notice."""
+    remote = remote_with_ledgers(world)
+    runner = runner_checkout(world, remote)
+    assert phase(world, runner, "ledgers").returncode == 0
+    developer = world.root / "developer"
+    assert world.tessr(developer, "mint", "dec", "Fourth").code == 0
+    world.commit_all(developer, "DEC-4")
+    world.git(developer, "push", "-q", "origin", "main")
+    world.git(runner, "fetch", "-q", "origin")
+    told = world.tessr(runner, "status", "--json").json()["notices"]
+    assert [notice["address"] for notice in told] == ["DEC-4"], told
+    judged = job(world, runner, ledgers=False)
+    assert judged.returncode == 0, judged.stdout + judged.stderr
+    head = world.git(runner, "rev-parse", "HEAD")
+    baseline = f'::notice title=identity baseline::{head} can be the identity baseline: [identity] baseline = "{head}"'
+    assert [line for line in (judged.stdout + judged.stderr).splitlines() if "notice" in line] == [baseline], \
+        judged.stdout + judged.stderr
+
+
+@pytest.mark.reads_repository
+def test_ac115_without_the_ledger_step_the_job_cannot_judge(world):
+    remote = remote_with_ledgers(world)
+    clone = runner_checkout(world, remote)
+    result = job(world, clone, ledgers=False)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert codes(result.stderr) == ["E-CHECK-LEDGER", "E-CHECK-LEDGER"], result.stderr
+
+
+@pytest.mark.reads_repository
+def test_ac115_another_remote_name_judges_as_origin(world):
+    remote = remote_with_ledgers(world, "team")
+    before = remote_refs(world, remote)
+    clone = runner_checkout(world, remote)
+    result = job(world, clone, remote="team")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert world.git(clone, "remote") == "origin\nteam"
+    assert world.git(clone, "rev-parse", "refs/remotes/team/main") == world.git(clone, "rev-parse", "origin/main")
+    fetched = world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/fetched/team/").splitlines()
+    assert fetched == ["refs/tessera/fetched/team/dec", "refs/tessera/fetched/team/spec"], fetched
+    assert remote_refs(world, remote) == before, "the Action never pushes"
+    dangling = runner_checkout(world, remote, "dangling")
+    write_lf(dangling / "docs/plan.md", PLAN + "Also DEC-77.\n")
+    world.commit_all(dangling, "a dangling citation")
+    failed = job(world, dangling, remote="team")
+    assert (failed.returncode, codes(failed.stderr)) == (1, ["E-CITE-UNKNOWN"]), failed.stderr
+
+
+# -- AC-134: the ledger step fetches the floors -----------------------------------------------------------------
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("name", ["origin", "team"])
+def test_ac115_a_checkout_made_by_git_init_judges_as_a_clone(world, name):
+    """In a checkout made by `git init`, `git remote add origin` and `git fetch`, which records no
+    `refs/remotes/origin/HEAD`, the job judges as in a clone, with `remote` left to `origin` and with `remote: team`;
+    the remote's refs are unchanged."""
+    remote = remote_with_ledgers(world, name)
+    before = remote_refs(world, remote)
+    checkout = init_checkout(world, remote, "runner")
+    result = job(world, checkout, remote=name)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 0", result.stdout
+    fetched = world.git(checkout, "for-each-ref", "--format=%(refname)", f"refs/tessera/fetched/{name}/").splitlines()
+    assert fetched == [f"refs/tessera/fetched/{name}/dec", f"refs/tessera/fetched/{name}/spec"], fetched
+    assert remote_refs(world, remote) == before, "the Action never pushes"
+
+
+@pytest.mark.reads_repository
+def test_ac115_a_pull_request_naming_a_default_branch_fails(world):
+    """In a checkout made by `git init`, a pull request whose `.tessera/registries.toml` names a
+    `project.default_branch`, which remote mode refuses, fails with `E-CONFIG-SCHEMA`."""
+    remote = remote_with_ledgers(world)
+    feature_declaring_itself(world)
+    checkout = init_checkout(world, remote, "runner", ref="origin/feature")
+    result = job(world, checkout)
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert codes(result.stderr) == ["E-CONFIG-SCHEMA"], result.stderr
+
+
+PULL = "refs/remotes/pull/1/merge"
+
+
+def pull_request_checkout(world, remote: Path, name: str) -> Path:
+    """What a pull request's checkout at depth 1 holds: made by `git init`, `git remote add origin` and `git fetch
+    --depth 1 origin +refs/pull/1/merge:refs/remotes/pull/1/merge`, no other ref, that merge ref checked out. The remote
+    holds `refs/pull/1/merge`, a merge of `main` with a commit adding one file, pushed by `remote_with_ledgers`'s
+    developer clone."""
+    developer = world.root / "developer"
+    world.git(developer, "switch", "-q", "-c", "topic")
+    write_lf(developer / "notes.md", "# Notes\n")
+    world.commit_all(developer, "a pull request's change")
+    world.git(developer, "switch", "-q", "--detach", "main")
+    world.git(developer, "merge", "-q", "--no-ff", "-m", "Merge pull request 1", "topic")
+    remote_name = world.git(developer, "remote")
+    world.git(developer, "push", "-q", remote_name, "HEAD:refs/pull/1/merge")
+    world.git(developer, "switch", "-q", "main")
+    path = world.repo(name)
+    world.git(path, "remote", "add", "origin", remote.as_uri())
+    world.git(path, "fetch", "-q", "--depth", "1", "origin", f"+refs/pull/1/merge:{PULL}")
+    world.git(path, "switch", "-q", "--detach", PULL)
+    assert world.git(path, "for-each-ref", "--format=%(refname)") == PULL, "the checkout holds another ref"
+    return path
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("name", ["origin", "team"])
+def test_ac115_a_depth_1_pull_request_checkout_reaches_tessr_check(world, name):
+    """In a pull request's checkout at depth 1 holding only `refs/remotes/pull/1/merge`, with `remote` left to `origin`
+    and with `remote: team`, the Remote and Ledger steps exit 0 and `tessr check` runs, exiting 2 with `E-CHECK-SHALLOW`
+    as it does in a clone of depth 1 (AC-114), never a configuration error."""
+    remote = remote_with_ledgers(world, name)
+    checkout = pull_request_checkout(world, remote, "runner")
+    for step in ("inputs", "remote", "ledgers"):
+        ran = phase(world, checkout, step, name)
+        assert ran.returncode == 0, (step, ran.stdout + ran.stderr)
+    judged = phase(world, checkout, "judge", name)
+    assert judged.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 2", judged.stdout + judged.stderr
+    assert codes(judged.stderr) == ["E-CHECK-SHALLOW"], judged.stderr
+    shallow = job(world, runner_checkout(world, remote, "shallow-clone", depth=1), remote=name)
+    assert (shallow.returncode, codes(shallow.stderr)) == (2, ["E-CHECK-SHALLOW"]), "as in a clone of depth 1"
+    assert phase(world, checkout, "stop", name).returncode == 0
+
+
+def detached(world, remote: Path) -> None:
+    world.git(remote, "update-ref", "--no-deref", "HEAD", world.git(remote, "rev-parse", "refs/heads/main"))
+
+
+def absent(world, remote: Path) -> None:
+    world.git(remote, "symbolic-ref", "HEAD", "refs/heads/none")
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("name", ["origin", "team"])
+@pytest.mark.parametrize("head", [detached, absent], ids=["detached", "absent-branch"])
+def test_ac115_a_remote_whose_head_names_no_branch_fails_the_remote_step(world, head, name):
+    """With a bare remote whose HEAD is detached, and with one whose HEAD names a branch it does not hold, the Remote
+    step exits non-zero, its output naming the remote, and `tessr check` does not run, with `origin` and with
+    `remote: team`."""
+    remote = remote_with_ledgers(world, name)
+    checkout = runner_checkout(world, remote)
+    head(world, remote)
+    failed = job(world, checkout, remote=name)
+    told = failed.stdout + failed.stderr
+    assert failed.returncode != 0, told
+    assert re.search(rf"\bremote {name}\b|\bremote {name}'s\b", told), f"the output names no remote {name}: {told}"
+    assert "tessr check --tree" not in told and codes(failed.stderr) == [], f"tessr check ran: {told}"
+
+
+@pytest.mark.reads_repository
+def test_ac134_the_ledger_step_fetches_the_floors_with_the_ledgers(world):
+    remote = remote_with_ledgers(world)
+    developer = world.root / "developer"
+    blob = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=developer, env=world.env, check=True,
+                       input=b"OLD\n", capture_output=True).stdout.decode().strip()
+    counter = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=developer, env=world.env, check=True,
+                          input=b"4\n", capture_output=True).stdout.decode().strip()
+    tree = run_bounded(["git", "mktree"], cwd=developer, env=world.env, check=True, capture_output=True,
+                       input=f"100644 blob {counter}\tcounter\n100644 blob {blob}\tprefix\n".encode()
+                       ).stdout.decode().strip()
+    floor = run_bounded(["git", "commit-tree", tree, "-m", "Floor OLD at 4\n"], cwd=developer, env=world.env,
+                        check=True, capture_output=True).stdout.decode().strip()
+    world.git(developer, "push", "-q", "origin", f"{floor}:refs/tessera/floor/OLD")
+    clone = runner_checkout(world, remote)
+    result = job(world, clone)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert world.git(clone, "rev-parse", "refs/tessera/fetched-floor/origin/OLD") == floor
+    script = (REPO / "ci/action.sh").read_text("utf-8")
+    step = script.split("ledgers() {", 1)[1].split("\n}", 1)[0]
+    assert step.strip() == "tessr system fetch", f"the ledgers step runs tessr system fetch, which fetches and never writes (AC-291): {step}"
+    judged = script.split("judge() {", 1)[1].split("\n}", 1)[0]
+    checks = [line.strip() for line in judged.splitlines() if "tessr check --tree" in line and "echo" not in line]
+    assert len(checks) == 2 and all('--tree "$TESSERA_TREE" --fetched' in line for line in checks), \
+        f"the judge step's checks state the fetch the ledgers step made: {checks}"
+    unfetched = job(world, runner_checkout(world, remote, "unfetched"), ledgers=False)
+    nexts = [line for line in unfetched.stderr.splitlines() if line.startswith("  next:")]
+    assert nexts == [f"  next: {NEXT_FETCH}"] * 2, unfetched.stderr
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("name", ["origin", "team"])
+def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_plans(world, name):
+    """The ledgers step runs `tessr system fetch` (ADR-2.2, UG-11.1), whose one `git fetch` is, argument for argument as git
+    receives it, the command `tessr system fetch --plan` prints: `--prune`, the remote, the default branch and the alloc,
+    reset and floor refspecs, in that order; a reset witness on the remote lands in
+    `refs/tessera/fetched-reset/<remote>/`, and the judge step then passes."""
+    remote = remote_with_ledgers(world, name)
+    developer = world.root / "developer"
+    head = world.git(developer, "rev-parse", "HEAD")
+    world.git(developer, "push", "-q", name, f"{head}:refs/tessera/reset/witness")
+    clone = runner_checkout(world, remote)
+    for step in ("inputs", "remote"):
+        ran = phase(world, clone, step, remote=name)
+        assert ran.returncode == 0, f"{step}: {ran.stdout}{ran.stderr}"
+    planned = world.tessr(clone, "system", "fetch", "--plan", "--json")
+    assert planned.code == 0, planned.out
+    assert world.tessr(clone, "system", "engine", "stop").code == 0
+    trace = world.root / "git-trace.txt"
+    world.env, untraced = {**world.env, "GIT_TRACE": str(trace)}, world.env
+    try:
+        fetched = phase(world, clone, "ledgers", remote=name)
+    finally:
+        world.env = untraced
+    assert fetched.returncode == 0, fetched.stdout + fetched.stderr
+    fetches = traced_fetches(trace)
+    expected = shlex.split(planned.json()["command"])[1:]
+    assert fetches == [expected], f"tessr system fetch ran {fetches}, not the fetch its plan prints, {expected}"
+    assert expected == list(fetch_argv(name, "main")), expected
+    assert world.git(clone, "rev-parse", f"refs/tessera/fetched-reset/{name}/witness") == head
+    judged = phase(world, clone, "judge", remote=name)
+    assert judged.returncode == 0, judged.stdout + judged.stderr
+    assert phase(world, clone, "stop", remote=name).returncode == 0
+
+
+# -- AC-116 ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.reads_repository
+def test_ac116_the_installed_build_is_the_actions_and_the_engine_stops(world):
+    remote = remote_with_ledgers(world)
+    clone = runner_checkout(world, remote)
+    env_without_source = {key: value for key, value in world.env.items() if key != "PYTHONPATH"}
+    world.env = env_without_source
+    installed = phase(world, clone, "install", searched_first=Path(sys.executable).parent)
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    venv_bin = (world.root / "runner-temp/github_path").read_text("utf-8").strip()
+    scripts = venv_executable(world.root / "runner-temp/tessera-action-venv", "python").parent
+    assert venv_bin == str(scripts), f"GITHUB_PATH holds {venv_bin!r}, expected the venv's scripts {str(scripts)!r}"
+    expected = run_bounded([sys.executable, "-c", "from tessr.foundation.wire import build_digest; print(build_digest())"],
+                           env={**os.environ, "PYTHONPATH": str(SRC)}, capture_output=True, encoding="utf-8", check=True)
+    version = tomllib.loads((REPO / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    assert installed.stdout.splitlines()[-1] == f"tessr {version}, build {expected.stdout.strip()}", installed.stdout
+    probe = "import tessr; print(tessr.product_version())"
+    reported = run_bounded([str(scripts / Path(sys.executable).name), "-c", probe], cwd=world.root,
+                           env=env_without_source, capture_output=True, encoding="utf-8", check=True)
+    assert reported.stdout == f"{version}\n", \
+        f"the installed engine names {reported.stdout!r}, the install step {version!r}: one version names the build"
+    sys.path.insert(0, str(SRC))
+    from tessr.foundation.runtime import Runtime
+    endpoint = Runtime(clone / ".git").endpoint_path
+    for planted, expected_exit in ((None, 0), ("Also DEC-77.\n", 1)):
+        if planted is not None:
+            write_lf(clone / "docs/plan.md", PLAN + planted)
+            world.commit_all(clone, "a dangling citation")
+        for name in ("remote", "ledgers"):
+            assert phase(world, clone, name, searched_first=Path(venv_bin)).returncode == 0
+        judged = phase(world, clone, "judge", searched_first=Path(venv_bin))
+        assert judged.returncode == expected_exit, judged.stdout + judged.stderr
+        assert endpoint.exists(), "check ran through the engine"
+        stopped = phase(world, clone, "stop", searched_first=Path(venv_bin))
+        assert stopped.returncode == 0 and stopped.stdout == "engine stopped\n", stopped.stdout + stopped.stderr
+        assert not endpoint.exists(), "the engine is stopped whether the check passed or failed"
+
+
+ENGINE_KEEPS_ITS_LOCK = """import sys
+from tessr.foundation.errors import Diagnostic
+from pathlib import Path
+from tessr.foundation.runtime import lock_holder_step
+from tessr.foundation.wire import canonical_json
+if [word for word in sys.argv[1:] if word != "--json"] != ["system", "engine", "stop"]:
+    print("this tessr runs only system engine stop; it was run with", sys.argv[1:], file=sys.stderr)
+    sys.exit(3)
+diagnostic = Diagnostic("E-ENGINE-STOP", ".git/tessera/engine.lock", "the engine did not stop when asked",
+                        "the engine's lock released", "the stop answered, then the engine still holds its lock 15 "
+                        "seconds later", lock_holder_step(Path(".git/tessera/engine.lock")))
+if "--json" in sys.argv[1:]:
+    print(canonical_json({"error": diagnostic.to_json(), "exit": 2}).decode("utf-8"))
+else:
+    print(diagnostic.render("tessr system engine"), file=sys.stderr)
+sys.exit(2)
+"""
+"""`tessr system engine stop` as it fails when the engine keeps its lock 15 s after the stop's answer (UG-21.1, UG-20.1
+`E-ENGINE-STOP`): the CLI's own failure, printed as the CLI prints a refusal, to standard error, or with `--json` to
+standard output, exit 2. That the CLI fails so is proven against an engine that keeps its lock
+(`tests/doors/test_client_waits.py`); here the step's handling of that failure is the subject, and a real engine that
+keeps its lock would cost the step's 15 s wait."""
+
+
+STOP_CRASHES = """import sys
+print("Traceback (most recent call last):", file=sys.stderr)
+print("RuntimeError: 100% broken", file=sys.stderr)
+sys.exit(1)
+"""
+"""`tessr system engine stop` failing in a way no code names: an unhandled error, two lines on standard error, exit 1, its
+output holding a `%` the workflow command escapes."""
+
+STOP_FAILURES = {
+    "engine-keeps-its-lock": (ENGINE_KEEPS_ITS_LOCK, 2, "E-ENGINE-STOP"),
+    "unhandled-error": (STOP_CRASHES, 1, "RuntimeError: 100%25 broken"),
+}
+"""Each failure of `tessr system engine stop` the stop step meets: the shim, its exit code, and what the warning must name."""
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("failure", sorted(STOP_FAILURES))
+def test_the_stop_step_reports_any_failure_of_engine_stop_as_a_warning_and_succeeds(world, failure):
+    """UG-11.1, step 5: the stop never fails a user's job, whatever `tessr system engine stop`'s failure; it prints the failure
+    as one workflow warning naming the exit code and the output, `%`, CR and LF escaped, and succeeds, the job's verdict
+    staying the judge step's."""
+    source, code, named = STOP_FAILURES[failure]
+    clone = world.repo("runner")
+    shim = world.root / "stop-shim"
+    command_shim(shim, "tessr", source)
+    stopped = phase(world, clone, "stop", searched_first=shim)
+    warnings = [line for line in stopped.stdout.splitlines() if line.startswith("::warning")]
+    assert stopped.returncode == 0, (f"the stop step exited {stopped.returncode} when tessr system engine stop failed:\n"
+                                     f"{stopped.stdout}{stopped.stderr}")
+    assert len(warnings) == 1, f"one ::warning workflow command, its output escaped:\n{stopped.stdout}{stopped.stderr}"
+    assert f"tessr system engine stop exited {code}" in warnings[0] and named in warnings[0], (
+        f"the warning does not name exit {code} and {named!r}: {warnings[0]!r}")
+
+
+# -- AC-117 ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.reads_repository
+def test_ac117_an_older_python_fails_naming_its_version(world):
+    remote = remote_with_ledgers(world)
+    clone = runner_checkout(world, remote)
+    old = world.root / "old-python"
+    command_shim(old, INTERPRETER, 'import sys\nif "print" in " ".join(sys.argv[2:3]):\n    print("3.10.12")\n'
+                                   'else:\n    sys.exit(1)\n')
+    result = phase(world, clone, "install", searched_first=old)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert result.stdout == "tessr: needs Python 3.11 or later; found Python 3.10.12.\n", result.stdout
+    assert not (world.root / "runner-temp/tessera-action-venv").exists(), "it fails before installing"
+
+
+@pytest.mark.reads_repository
+def test_ac192_an_interpreter_that_runs_no_python_fails_install_naming_it(world):
+    """A Microsoft Store alias named `python` prints where to get Python and exits 9009 without running any; bash
+    reads an exit status modulo 256, 49."""
+    clone = runner_checkout(world, remote_with_ledgers(world))
+    alias = world.root / "store-alias"
+    command_shim(alias, INTERPRETER, 'import sys\nprint("Python was not found", file=sys.stderr)\nsys.exit(9009)\n')
+    result = phase(world, clone, "install", searched_first=alias)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert result.stdout == (f"tessr: needs Python 3.11 or later; {INTERPRETER} exited {9009 % 256} without printing a "
+                             "Python version.\n"), result.stdout
+    assert not (world.root / "runner-temp/tessera-action-venv").exists(), "it fails before installing"
+
+
+@pytest.mark.reads_repository
+def test_ac192_the_action_refuses_no_platform():
+    text = (REPO / "action.yml").read_text("utf-8")
+    steps = [line.strip()[len("- name: "):] for line in text.splitlines() if line.strip().startswith("- name: ")]
+    assert steps == ["inputs", "install", "remote", "ledgers", "judge", "stop"], steps
+    assert "runner.os" not in text and "Windows" not in text, "action.yml still names a platform"
+    assert all(line.strip() == "shell: bash" for line in text.splitlines() if line.strip().startswith("shell:")), text
+    stop = text.split("- name: stop", 1)[1]
+    assert "if: always() && steps.install.outcome == 'success'" in stop, stop
+
+
+@pytest.mark.reads_repository
+def test_every_uses_is_pinned_to_a_commit_sha():
+    for path in [REPO / "action.yml", *sorted((REPO / ".github/workflows").glob("*.yml"))]:
+        for number, line in enumerate(path.read_text("utf-8").splitlines(), 1):
+            stripped = line.strip().removeprefix("- ")
+            if not stripped.startswith("uses:"):
+                continue
+            target = stripped[len("uses:"):].split("#", 1)[0].strip()
+            if target == "./":
+                continue
+            ref = target.rpartition("@")[2]
+            assert len(ref) == 40 and all(char in "0123456789abcdef" for char in ref), f"{path.name}:{number}: {target}"
+    workflow = (REPO / ".github/workflows/tessera.yml").read_text("utf-8")
+    assert "permissions:\n  contents: read\n" in workflow and "fetch-depth: 0" in workflow and "uses: ./" in workflow
+
+
+# -- AC-402: the release train's gate on the default branch (ADR-32.2.6), ci/release_version.py -----------------------
+
+RELEASE_GATE = REPO / "ci/release_version.py"
+
+
+def state_version(world, repo: Path, version: str) -> str:
+    """A commit of `repo` whose `pyproject.toml` states `version`, and its id."""
+    write_lf(repo / "pyproject.toml", f'[project]\nname = "fixture"\nversion = "{version}"\n')
+    return world.commit_all(repo, f"state {version}")
+
+
+def release_gate(world, repo: Path) -> subprocess.CompletedProcess:
+    return run_bounded([sys.executable, str(RELEASE_GATE)], cwd=repo, env=world.env, capture_output=True,
+                       encoding="utf-8")
+
+
+@pytest.mark.reads_repository
+def test_ac402_a_release_version_tagged_on_another_commit_is_refused_and_a_dev0_or_an_untagged_release_passes(world):
+    repo = world.repo("released")
+    tagged = state_version(world, repo, "0.2.0")
+    world.git(repo, "tag", "-a", "-m", "release 0.2.0", "v0.2.0")
+    passed = release_gate(world, repo)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert passed.stdout == "release version: 0.2.0 is the release tag v0.2.0 marks, this commit; passes\n"
+
+    write_lf(repo / "later.txt", "a later change\n")
+    later = world.commit_all(repo, "a later commit that still states 0.2.0")
+    refused = release_gate(world, repo)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert refused.stdout == (f"release version: pyproject.toml states 0.2.0, released as tag v0.2.0 at {tagged[:12]}, "
+                              f"and this commit {later[:12]} is another; state 0.2.1.dev0, or any later .dev0, in "
+                              "[project] version\n"), refused.stdout
+
+    state_version(world, repo, "0.3.0.dev0")
+    development = release_gate(world, repo)
+    assert development.returncode == 0, development.stdout + development.stderr
+    assert development.stdout == "release version: 0.3.0.dev0 is a development version; passes\n"
+
+    state_version(world, repo, "0.3.0")
+    untagged = release_gate(world, repo)
+    assert untagged.returncode == 0, untagged.stdout + untagged.stderr
+    assert untagged.stdout == "release version: 0.3.0 is a release with no tag v0.3.0 yet; passes\n"
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("version, development", [("0.2.0+desk", True), ("0.2.0rc1", False), ("1!2.0", False)])
+def test_ac402_a_local_version_is_development_and_a_pre_release_is_a_release(world, version, development):
+    repo = world.repo("versions")
+    state_version(world, repo, version)
+    if not development:
+        world.git(repo, "tag", f"v{version}")
+    write_lf(repo / "later.txt", "a later change\n")
+    world.commit_all(repo, "later")
+    result = release_gate(world, repo)
+    if development:
+        assert (result.returncode, result.stdout) == (0, f"release version: {version} is a development version; passes\n")
+    else:
+        nxt = {"0.2.0rc1": "0.2.1.dev0", "1!2.0": "2.1.dev0"}[version]
+        assert result.returncode == 1 and f"tag v{version} at " in result.stdout and f"state {nxt}," in result.stdout, \
+            result.stdout + result.stderr
+
+
+@pytest.mark.reads_repository
+def test_ac402_a_shallow_checkout_cannot_be_judged(world):
+    source = world.repo("source")
+    state_version(world, source, "0.2.0")
+    world.git(source, "tag", "v0.2.0")
+    write_lf(source / "later.txt", "a later change\n")
+    world.commit_all(source, "later")
+    shallow = world.root / "shallow"
+    world.git(world.root, "clone", "-q", "--depth", "1", "--no-tags", source.as_uri(), str(shallow))
+    result = release_gate(world, shallow)
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stdout == ("release version: the checkout is shallow, so it may lack the release tags; check out with "
+                             "fetch-depth: 0\n"), result.stdout
+
+
+@pytest.mark.reads_repository
+def test_every_checkout_leaves_no_credential_and_the_default_branch_runs_the_release_gate():
+    for path in sorted((REPO / ".github/workflows").glob("*.yml")):
+        lines = path.read_text("utf-8").splitlines()
+        for number, line in enumerate(lines):
+            if "uses: actions/checkout@" not in line:
+                continue
+            indent = len(line) - len(line.lstrip(" -"))
+            block = []
+            for following in lines[number + 1:]:
+                if following.strip() and len(following) - len(following.lstrip(" ")) < indent or \
+                        following.lstrip().startswith("- "):
+                    break
+                block.append(following.strip())
+            assert "persist-credentials: false" in block, f"{path.name}:{number + 1}: {block}"
+    workflow = (REPO / ".github/workflows/tessera.yml").read_text("utf-8")
+    assert "run: python3 ci/release_version.py" in workflow, workflow

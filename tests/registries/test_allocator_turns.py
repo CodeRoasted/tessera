@@ -1,0 +1,493 @@
+"""AC-472, AC-473: a mint pushes first, with no fetch, on the Ledger head its clone wrote with that head's parent, and
+loses one push and nothing else when the remote moved. AC-474: the winner's wait is taken only on evidence that another
+clone is writing now.
+
+Each clone's engine is a `Service` of the test's process, driven as the engine drives one: an operation begun, the
+mint served, then the marks its reads moved. Its clock, its sleep and its random source are the test's: the clock
+moves only when the test moves it, when a push is sent (`CYCLE`, the time a write cycle takes) and when the engine
+sleeps. Every git command it runs is traced (`GIT_TRACE2_EVENT`), and a mint's fetches and pushes are counted from the
+trace, the processes the engine started alone, not git's own children."""
+
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+
+import pytest
+
+from support.recovery import cleared
+from support.world import EXAMPLE_REGISTRIES, local_repo_with, write_lf
+from tessr.engine.service import MintRequest, Service
+
+REF = "refs/tessera/alloc/dec"
+CYCLE = 0.4
+"""What the test's clock counts for one push: the duration of a write cycle."""
+BUDGET = 30.0
+"""The retry budget, `TESSR_MINT_RETRY_SECONDS` at its default."""
+
+
+class Clock:
+    """The engine's monotonic clock and its sleep: time moves when the test moves it, by `CYCLE` on each push, and by
+    every sleep, which is recorded."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+class Engine:
+    """One clone's engine in the test's process: its service, its clock, and the trace of every git it runs."""
+
+    def __init__(self, clone: Path, monkeypatch, trace: Path, before=None):
+        self.clone = clone
+        self.clock = Clock()
+        self.trace = trace
+        self.before_push = before
+        monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
+        self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(474))
+        monkeypatch.delenv("GIT_TRACE2_EVENT")
+        built = self.service.allocator
+
+        def allocator(state):
+            made = built(state)
+            push = made.push
+
+            def timed(commit, registry, expected):
+                if self.before_push is not None:
+                    self.before_push()
+                self.clock.now += CYCLE
+                return push(commit, registry, expected)
+
+            made.push = timed
+            return made
+
+        self.service.allocator = allocator
+
+    def commands(self) -> list[str]:
+        """The git subcommands this engine ran, in order: each process it started, never git's own children."""
+        found = []
+        text = self.trace.read_text("utf-8") if self.trace.exists() else ""
+        for line in text.splitlines():
+            event = json.loads(line)
+            if event.get("event") != "start" or "/" in event.get("sid", ""):
+                continue
+            argv = event["argv"][1:]
+            while argv and argv[0].startswith("-"):
+                if argv.pop(0) in ("-C", "-c"):
+                    argv.pop(0)
+            found.append(argv[0] if argv else "")
+        return found
+
+    def serve(self, *requests: MintRequest) -> tuple[list, list[str], list[float]]:
+        """One operation of the engine's queue serving `requests` together, as a group of mints waiting in it is
+        served (UG-10.2): each request's outcome, the entry or the refusal, the fetches and pushes it ran in order, and
+        the sleeps it took."""
+        ran, slept = len(self.commands()), len(self.clock.sleeps)
+        self.service.begin_operation()
+        outcomes = self.service.mint(list(requests))
+        self.service.advance(self.service.seen())
+        network = [command for command in self.commands()[ran:] if command in ("fetch", "push")]
+        return outcomes, network, self.clock.sleeps[slept:]
+
+    def attempt(self, title: str, registry: str = "dec") -> tuple[object, list[str]]:
+        """`tessr mint <registry> "<title>"`, as the engine serves it: its outcome, the entry or the refusal, and the
+        fetches and pushes it ran in order."""
+        (outcome,), network, _ = self.serve(MintRequest(registry, title, provisional=False))
+        return outcome, network
+
+    def mint(self, title: str) -> tuple[dict, list[str], list[float]]:
+        """`tessr mint dec "<title>"`, as the engine serves it, granted: the minted entry, the fetches and pushes it
+        ran in order, and the sleeps it took."""
+        (outcome,), network, slept = self.serve(MintRequest("dec", title, provisional=False))
+        assert isinstance(outcome, dict), f"the mint of {title!r} was refused: {outcome}"
+        return outcome, network, slept
+
+
+def two_clones(world) -> tuple[Path, Path, Path]:
+    remote = world.seeded_remote()
+    a = world.clone(remote, "a")
+    b = world.clone(remote, "b")
+    for clone in (a, b):
+        assert world.tessr(clone, "setup", "converge").code == 0
+        world.tessr(clone, "system", "engine", "stop")
+    return remote, a, b
+
+
+def b_mints(world, b: Path, title: str) -> None:
+    assert world.tessr(b, "mint", "dec", title).code == 0
+    world.tessr(b, "system", "engine", "stop")
+
+
+def no_fetch_twice(network: list[str]) -> bool:
+    return all(not (first == second == "fetch") for first, second in zip(network, network[1:]))
+
+
+def test_ac474_a_grant_another_clone_made_before_this_engines_first_read_starts_no_wait(world, monkeypatch, tmp_path):
+    _, a, b = two_clones(world)
+    b_mints(world, b, "b once")
+    engine = Engine(a, monkeypatch, tmp_path / "a.trace")
+    for n in (1, 2, 3):
+        entry, network, slept = engine.mint(f"a {n}")
+        assert entry["number"] == n + 1, entry
+        assert slept == [], f"a's mint {n} waited {slept} with nobody else writing"
+        assert no_fetch_twice(network), f"a's mint {n} fetched twice with no push between: {network}"
+
+
+def test_ac474_a_head_another_clone_granted_since_a_recent_read_is_the_evidence(world, monkeypatch, tmp_path):
+    _, a, b = two_clones(world)
+    engine = Engine(a, monkeypatch, tmp_path / "a.trace")
+    engine.mint("a first")
+    b_mints(world, b, "b between")
+    engine.clock.now += 5.0
+    entry, network, slept = engine.mint("a finds b's head")
+    assert (entry["number"], slept) == (3, []), "a builds on b's head at once"
+    entry, network, slept = engine.mint("a finds its own head")
+    assert entry["number"] == 4, entry
+    assert len(slept) == 1 and 0 <= slept[0] <= CYCLE, f"a waits at most one cycle: {slept}"
+    assert network[:2] == ["fetch", "fetch"] and network.count("push") == 1, \
+        f"a waits between two fetches, then pushes: {network}"
+    engine.clock.now += BUDGET
+    entry, network, slept = engine.mint("a, the budget later")
+    assert (entry["number"], slept) == (5, []), f"the evidence lasts the retry budget: {slept}"
+
+
+def test_ac474_the_same_head_after_a_read_the_budget_old_is_no_evidence(world, monkeypatch, tmp_path):
+    _, a, b = two_clones(world)
+    engine = Engine(a, monkeypatch, tmp_path / "a.trace")
+    engine.mint("a first")
+    b_mints(world, b, "b between")
+    engine.clock.now += BUDGET
+    engine.mint("a finds b's head a budget after its last read")
+    entry, network, slept = engine.mint("a finds its own head")
+    assert (entry["number"], slept) == (4, []), f"no evidence, no wait: {slept}"
+    assert no_fetch_twice(network), network
+
+
+def test_ac474_a_lost_push_holds_the_evidence_and_the_loser_never_waits(world, monkeypatch, tmp_path):
+    _, a, b = two_clones(world)
+    engine = Engine(a, monkeypatch, tmp_path / "a.trace")
+    engine.mint("a first")
+    engine.clock.now += BUDGET
+    raced: list[bool] = []
+
+    def b_takes_the_number() -> None:
+        if not raced:
+            raced.append(True)
+            b_mints(world, b, "b wins the race")
+
+    engine.before_push = b_takes_the_number
+    entry, network, slept = engine.mint("a loses a push")
+    engine.before_push = None
+    assert raced and entry["number"] == 3, entry
+    assert slept == [], f"the clone that lost retries at once: it waited {slept}"
+    assert network.count("push") == 2, f"one lost push, one won: {network}"
+    entry, network, slept = engine.mint("a finds its own head")
+    assert entry["number"] == 4 and len(slept) == 1, f"the lost push is the evidence: {slept}"
+
+
+# -- AC-472: a mint pushes first where its clone wrote the Ledger's last two commits --------------------------------
+
+def owned(world, monkeypatch, tmp_path, **engine) -> tuple[Path, Path, Path, Engine, str]:
+    """AC-472's clone `a`: its engine granted DEC-1 and DEC-2 with no other clone writing, then idled one cycle; and
+    clone `b`. Answers the remote, `a`, `b`, `a`'s engine and the head `a` holds."""
+    remote, a, b = two_clones(world)
+    held = Engine(a, monkeypatch, tmp_path / "a.trace", **engine)
+    for title in ("a one", "a two"):
+        held.mint(title)
+    held.clock.now += CYCLE
+    return remote, a, b, held, world.remote_refs(remote)[REF]
+
+
+def entry_file(clone: Path, number: int, title: str) -> bytes:
+    return f"# DEC-{number} — {title}\n".encode("utf-8")
+
+
+def test_ac472_a_mint_pushes_on_the_head_its_clone_wrote_then_reads_back(world, monkeypatch, tmp_path):
+    remote, a, _, engine, held = owned(world, monkeypatch, tmp_path)
+    entry, network, slept = engine.mint("pushed first")
+    assert network == ["push", "fetch"], f"one push, then the read-back, and no fetch before: {network}"
+    assert slept == [], slept
+    assert entry == {"id": "DEC-3", "number": 3, "address": "DEC-3", "path": "docs/dec/DEC-3.md",
+                     "provisional": False}, entry
+    assert (a / "docs/dec/DEC-3.md").read_bytes() == entry_file(a, 3, "pushed first")
+    landed = world.remote_refs(remote)[REF]
+    assert world.git(remote, "rev-parse", f"{landed}^") == held, "the grant is not a child of the head a held"
+    twin, network, _ = engine.mint("fetched first")
+    assert network == ["fetch", "push", "fetch"], f"a mint sooner than a cycle after the last fetches: {network}"
+    assert set(twin) == set(entry) and (a / "docs/dec/DEC-4.md").read_bytes() == entry_file(a, 4, "fetched first")
+
+
+def test_ac472_a_group_waiting_together_is_granted_by_the_one_push(world, monkeypatch, tmp_path):
+    remote, a, _, engine, held = owned(world, monkeypatch, tmp_path)
+    titles = ["first of three", "second of three", "third of three"]
+    outcomes, network, _ = engine.serve(*(MintRequest("dec", title, provisional=False) for title in titles))
+    assert [outcome["id"] for outcome in outcomes] == ["DEC-3", "DEC-4", "DEC-5"], outcomes
+    assert network == ["push", "fetch"], network
+    assert world.git(remote, "rev-list", "--count", f"{held}..{REF}") == "1", "one Ledger commit grants the group"
+
+
+def test_ac472_an_engine_that_has_written_nothing_since_it_started_has_no_cycle_to_wait_out(world, monkeypatch,
+                                                                                         tmp_path):
+    _, a, _ = two_clones(world)
+    for title in ("one", "two"):
+        assert world.tessr(a, "mint", "dec", title).code == 0
+    world.tessr(a, "system", "engine", "stop")
+    entry, network, _ = Engine(a, monkeypatch, tmp_path / "a.trace").mint("first of a new engine")
+    assert (entry["number"], network) == (3, ["push", "fetch"]), (entry, network)
+
+
+def test_ac472_after_another_clones_grant_and_a_fetch_two_mints_fetch_first_and_the_third_does_not(
+        world, monkeypatch, tmp_path):
+    _, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
+    b_mints(world, b, "b grants")
+    engine.service.begin_operation()
+    engine.service.fetch(plan_only=False)
+    networks = []
+    for n in (1, 2, 3):
+        engine.clock.now += BUDGET
+        networks.append(engine.mint(f"a {n}")[1])
+    assert networks == [["fetch", "push", "fetch"], ["fetch", "push", "fetch"], ["push", "fetch"]], networks
+
+
+def storage_removed(world, remote, a, b, engine):
+    """The storage directory of the Registry design-notes absent: convergence would create it."""
+    (a / "docs/design-notes").rmdir()
+
+
+def registry_declared(world, remote, a, b, engine):
+    """A Registry `notes` declared on the Default branch, with no Ledger yet: convergence would create it."""
+    world.write_config(b, EXAMPLE_REGISTRIES + NOTES)
+    world.commit_all(b, "declare notes")
+    world.git(b, "push", "-q", "origin", "main")
+    world.git(a, "fetch", "-q", "origin")
+
+
+def act_landed(world, remote, a, b, engine):
+    """A retirement drafted in `b` landed on the Default branch, its line awaiting its record in the Ledger."""
+    write_lf(b / ".tessera/moves", "retire\tDEC-1\t0\n")
+    world.commit_all(b, "draft the retirement of DEC-1")
+    world.git(b, "push", "-q", "origin", "main")
+    world.git(a, "fetch", "-q", "origin")
+
+
+def file_to_adopt(world, remote, a, b, engine):
+    """A numbered file landed in the storage of design-notes, whose Ledger has granted no number: convergence would
+    adopt it."""
+    write_lf(b / "docs/design-notes/DN-1.md", "# DN-1 — Written before the first grant\n")
+    world.commit_all(b, "a design note numbered by hand")
+    world.git(b, "push", "-q", "origin", "main")
+    world.git(a, "fetch", "-q", "origin")
+
+
+def view_behind(world, remote, a, b, engine):
+    """The view of `dec` set back one commit, behind its mark."""
+    view = "refs/tessera/fetched/origin/dec"
+    world.git(a, "update-ref", view, world.git(a, "rev-parse", f"{view}~1"))
+
+
+def view_elsewhere(world, remote, a, b, engine):
+    """The view of `design-notes` at a commit of another history."""
+    view = "refs/tessera/fetched/origin/design-notes"
+    tree = world.git(a, "rev-parse", f"{view}^{{tree}}")
+    world.git(a, "update-ref", view, world.git(a, "commit-tree", tree, "-m", "another history"))
+
+
+def refused_on_the_held_head(world, remote, a, b, engine):
+    """A file at the path of the number the held head would grant, which another clone's grant moves past."""
+    write_lf(a / "docs/dec/DEC-3.md", "# DEC-3 — written by hand\n")
+    b_mints(world, b, "b takes DEC-3")
+
+
+NOTES = '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n' \
+        '\n[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\n'
+
+
+@pytest.mark.parametrize("change", [storage_removed, registry_declared, act_landed, file_to_adopt, view_behind,
+                                    view_elsewhere, refused_on_the_held_head], ids=lambda change: change.__name__)
+def test_ac472_each_condition_alone_sends_the_mint_to_its_fetch(world, monkeypatch, tmp_path, change):
+    remote, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
+    change(world, remote, a, b, engine)
+    outcome, network = engine.attempt("after the change")
+    assert network[:1] == ["fetch"], f"{change.__doc__}: {network}"
+    assert isinstance(outcome, dict), f"{change.__doc__}: refused {outcome}"
+    if change is refused_on_the_held_head:
+        assert outcome["id"] == "DEC-4", "the refusal on the held head is never given: the fetch lifts it"
+
+
+def test_ac472_a_draft_a_plan_and_local_mode_run_what_they_ran(world, monkeypatch, tmp_path):
+    remote, a, _, engine, _ = owned(world, monkeypatch, tmp_path)
+    before = world.remote_refs(remote)
+    (draft,), network, _ = engine.serve(MintRequest("dec", "a draft", provisional=True))
+    assert network == ["fetch"] and draft["provisional"], (draft, network)
+    ran = len(engine.commands())
+    engine.service.begin_operation()
+    planned = engine.service.mint_plan(MintRequest("dec", "a plan", provisional=False, plan=True))
+    assert planned["id"] == "DEC-3" and "push" not in engine.commands()[ran:], planned
+    assert world.remote_refs(remote) == before
+    local = local_repo_with(world, {}, registries=EXAMPLE_REGISTRIES, name="local")
+    alone = Engine(local, monkeypatch, tmp_path / "local.trace")
+    for title in ("one", "two", "three"):
+        assert alone.mint(title)[1] == [], "in Local mode a mint runs no fetch and no push"
+
+
+def test_ac472_every_other_command_that_writes_a_ledger_fetches_first(world, monkeypatch, tmp_path):
+    _, a, _, engine, _ = owned(world, monkeypatch, tmp_path)
+    trace = tmp_path / "retire.trace"
+    for argv in (("retire", "--now", "DEC-1", "--force"), ("sync",)):
+        world.tessr(a, "system", "engine", "stop")
+        trace.unlink(missing_ok=True)
+        result = world.tessr(a, *argv, env={"GIT_TRACE2_EVENT": str(trace)})
+        assert result.code == 0, result.out + result.err
+        world.tessr(a, "system", "engine", "stop")
+        engine.trace = trace
+        network = [command for command in engine.commands() if command in ("fetch", "push")]
+        assert network[:1] == ["fetch"], f"tessr {' '.join(argv)}: {network}"
+
+
+# -- AC-473: a first push that loses costs one push and nothing else --------------------------------------------------
+
+def test_ac473_another_clones_grant_costs_one_push(world, monkeypatch, tmp_path):
+    remote, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
+    b_mints(world, b, "b moves the remote")
+    moved = world.remote_refs(remote)[REF]
+    entry, network, slept = engine.mint("after b")
+    assert network == ["push", "fetch", "push", "fetch"], network
+    assert (entry["number"], slept) == (4, []), (entry, slept)
+    assert entry == {"id": "DEC-4", "number": 4, "address": "DEC-4", "path": "docs/dec/DEC-4.md",
+                     "provisional": False}, entry
+    assert (a / "docs/dec/DEC-4.md").read_bytes() == entry_file(a, 4, "after b")
+    assert world.git(remote, "rev-parse", f"{world.remote_refs(remote)[REF]}^") == moved
+
+
+def forced_back(world, remote, held):
+    world.git(remote, "update-ref", REF, world.git(remote, "rev-parse", f"{held}^"), held)
+    return f"restore it with: git push origin {held}:{REF}"
+
+
+def deleted(world, remote, held):
+    world.git(remote, "update-ref", "-d", REF, held)
+    return f"restore it with: git push origin {held}:{REF}"
+
+
+def another_history(world, remote, held):
+    tree = world.git(remote, "rev-parse", f"{held}^{{tree}}")
+    world.git(remote, "update-ref", REF, world.git(remote, "commit-tree", tree, "-m", "another history"), held)
+    return "tessr ledger reset dec --plan"
+
+
+@pytest.mark.parametrize("change", [forced_back, deleted, another_history], ids=lambda change: change.__name__)
+def test_ac473_a_ledger_moved_back_or_away_keeps_its_value_and_is_refused(world, monkeypatch, tmp_path, change):
+    remote, a, _, engine, held = owned(world, monkeypatch, tmp_path)
+    then = change(world, remote, held)
+    left = world.remote_refs(remote)
+    outcome, network = engine.attempt("refused")
+    assert network == ["push", "fetch"], network
+    assert world.remote_refs(remote) == left, "the push changed the remote: a plain push would have put the head back"
+    error = outcome.diagnostics[0]
+    assert (error.code, error.location, error.next) == ("E-ALLOC-REGRESSION", REF, then), error
+    assert held in error.expected, error
+    assert not (a / "docs/dec/DEC-3.md").exists(), "a refused mint wrote its file"
+
+
+def as_a_fetch_first_ends(world, a: Path, engine: Engine, outcome) -> None:
+    """The mint after a lost first push ended as a mint that fetches first ends in the same state: the next one, its
+    view of `dec` set behind its mark where it holds one, so that it fetches first."""
+    if "refs/tessera/fetched/origin/dec" in world.git(a, "for-each-ref", "refs/tessera/fetched/"):
+        view_behind(world, None, a, None, engine)
+    again, fetched = engine.attempt("again")
+    assert fetched[:1] == ["fetch"], fetched
+    shown = [(diag.code, diag.location, diag.next) for diag in getattr(outcome, "diagnostics", [])]
+    assert shown == [(diag.code, diag.location, diag.next) for diag in getattr(again, "diagnostics", [])], \
+        f"after the first push: {outcome}\nfetching first: {again}"
+
+
+def test_ac473_a_remote_that_holds_no_ledger_takes_no_ref(world, monkeypatch, tmp_path):
+    remote, a, _, engine, held = owned(world, monkeypatch, tmp_path)
+    bare = world.root / "branches-only.git"
+    world.git(world.root, "clone", "-q", "--bare", str(remote), str(bare))
+    assert world.remote_refs(bare) == {}, "a bare clone holds no ref under refs/tessera/"
+    world.git(a, "remote", "set-url", "origin", str(bare))
+    outcome, network = engine.attempt("on another remote")
+    assert network[:2] == ["push", "fetch"] and world.remote_refs(bare) == {}, network
+    as_a_fetch_first_ends(world, a, engine, outcome)
+
+
+def test_ac473_an_unreachable_remote_is_refused_as_a_fetch_first_mint_is(world, monkeypatch, tmp_path):
+    _, a, _, engine, _ = owned(world, monkeypatch, tmp_path)
+    world.git(a, "remote", "set-url", "origin", str(world.root / "gone.git"))
+    outcome, network = engine.attempt("unreachable")
+    assert network == ["push", "fetch"], network
+    error = outcome.diagnostics[0]
+    assert (error.code, outcome.exit_code) == ("E-ALLOC-REMOTE", 2), outcome
+    assert not (a / "docs/dec/DEC-3.md").exists()
+    as_a_fetch_first_ends(world, a, engine, outcome)
+
+
+def test_ac473_the_retries_after_a_lost_first_push_share_one_budget_counted_from_it(world, monkeypatch, tmp_path):
+    _, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
+    engine.service.retry_seconds = 3.5 * CYCLE
+    engine.before_push = lambda: b_mints(world, b, "b always first")
+    outcome, network = engine.attempt("always beaten")
+    engine.before_push = None
+    error = outcome.diagnostics[0]
+    assert (error.code, outcome.exit_code, error.found) == ("E-ALLOC-CONTENTION", 2, "4 lost attempts"), outcome
+    assert network == ["push", "fetch"] * 4, f"one push no fetch precedes, then the retries: {network}"
+
+
+def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_mint_and_leaves_a_gap(
+        world, monkeypatch, tmp_path):
+    remote, a, b = two_clones(world)
+    engine = Engine(a, monkeypatch, tmp_path / "a.trace")
+    for title in ("one note", "two notes"):
+        outcome, _ = engine.attempt(title, "design-notes")
+        assert isinstance(outcome, dict), outcome
+    for title in ("a one", "a two"):
+        engine.mint(title)
+    engine.clock.now += CYCLE
+    notes = "refs/tessera/alloc/design-notes"
+    noted = world.remote_refs(remote)[notes]
+    world.git(remote, "update-ref", notes, world.git(remote, "rev-parse", f"{noted}^"), noted)
+    outcome, network = engine.attempt("lands, then refused")
+    assert network == ["push", "fetch"], network
+    error = outcome.diagnostics[0]
+    assert (error.code, error.location) == ("E-ALLOC-REGRESSION", notes), outcome
+    assert "design-notes (not among your arguments)" in error.message, error.message
+    assert world.ledger_file(remote, REF, "counter") == "3\n", "the push landed: DEC-3 is granted"
+    assert not (a / "docs/dec/DEC-3.md").exists(), "the refused mint wrote its file"
+    status = world.tessr(a, "status", "dec", "--json")
+    assert [entry["state"] for entry in status.json()["entries"] if entry["address"] == "DEC-3"] == ["pending"], \
+        status.out
+    again, network = engine.attempt("fetches first")
+    assert network == ["fetch"], f"the view of design-notes stands off its mark: {network}"
+    assert again.diagnostics[0].code == "E-ALLOC-REGRESSION", again
+
+
+@pytest.mark.parametrize("first", [True, False], ids=["pushing first", "fetching first"])
+def test_ac473_every_ledger_cleared_by_another_clone_takes_no_ref(world, monkeypatch, tmp_path, first):
+    """`b` clears every Ledger; `a`'s first push creates no ref, and its mint then ends as a mint that fetches first
+    ends in that state, run here too: on `a`'s configuration, which still declares the Registries, convergence
+    creates their Ledgers again, and the mint is granted the number after the files it adopts."""
+    remote, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
+    if not first:
+        engine.clock.now -= CYCLE
+    cleared(world, b, remote)
+    left = world.remote_refs(remote)
+    assert REF not in left, left
+    seen: list[dict[str, str]] = []
+    engine.before_push = lambda: seen.append(world.remote_refs(remote))
+    outcome, network = engine.attempt("after the clear")
+    engine.before_push = None
+    assert network[:2] == (["push", "fetch"] if first else ["fetch", "push"]), network
+    if first:
+        assert seen[1] == left, "the first push changed the remote"
+    assert outcome["id"] == "DEC-3", outcome
+    created = {f"refs/tessera/alloc/{key}" for key in ("acceptance", "dec", "design-notes", "roadmap", "rulings", "wip")}
+    assert set(world.remote_refs(remote)) == {*left, *created}, world.remote_refs(remote)

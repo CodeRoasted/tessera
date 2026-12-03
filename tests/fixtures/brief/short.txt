@@ -1,0 +1,25 @@
+stamp: worktree <HEAD> · default branch <HEAD> · ledgers <DIGEST>
+resolved: name "Ledger"
+node: Ledger · global (Names) · docs/lexicon.md:11-11 · bound
+
+== text ==
+| Term | Meaning |
+|---|---|
+| <a id="ledger"></a>**Ledger** | The per-registry allocation history; its layout is DEC-2.d4, its writer DEC-1. |
+
+== cites (2) ==
+  dec: 2
+
+== cited by (6) ==
+  dec: 3
+  design-notes: 2
+  not in a numbered document: 1
+
+== coverage ==
+beyond one hop: 0 addresses cited by neighbours, 2 citers of neighbours
+case variants (4)
+equal titles (1)
+excluded from citation scope: 1 file, 1 holds case variants
+list: tessr brief Ledger --list cites
+list: tessr brief Ledger --list cited-by
+list: tessr brief Ledger

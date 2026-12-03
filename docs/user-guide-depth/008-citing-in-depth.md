@@ -1,0 +1,1401 @@
+# UGD-8 — Citing: Addresses, the Citation grammar and the identity of cited sections
+
+In depth for UG-8, in three parts: how headings and list items become Addresses, under the Default form or a
+declared Document form (section 1); the exact token that reads as a Citation, and where citations are read
+(section 2); and how a cited section keeps its identity from commit to commit (section 3).
+
+## 1. The Default form and declared Document forms
+
+This part holds the exact rule that turns a heading or a list item into an Address under the Default form, with its
+edge cases A1 to A17, and every key, shape and refusal of a declared Document form.
+
+Read it when you need the exact slug of a heading, when your project sets `slugs`, when your documents open with front
+matter, when an Address is not the one you expected, or when your documents carry labels of their own and you cite by
+them.
+
+### 1.1. Which headings are sections
+
+The Default form applies whenever a Registry declares no Document form. Tessera reads markdown as CommonMark 0.31.2.
+
+Only the top-level headings of the document are sections. A heading inside a block quote, a list item or fenced code
+is not one. ATX and setext headings both count.
+
+If the document has exactly one level-1 heading and it is the first heading, that heading is the Entry's title, and
+its content is the Entry root. Otherwise every heading is a section, level 1 included.
+
+A section's parent is the nearest preceding heading of lower level. Skipped levels are allowed: an H4 under an H2 is
+the H2's child.
+
+### 1.2. The slug of a heading
+
+A heading's slug is its text in lowercase and without accents. Each run of characters other than `a` to `z` and `0` to
+`9` becomes one `-`, and a `-` at either end is dropped.
+
+| Heading | Slug |
+|---|---|
+| `## Decision` | `decision` |
+| `## 2. Options considered` | `2-options-considered` |
+| `## Pros & Cons` | `pros-cons` |
+| `## Décision finale` | `decision-finale` |
+| ``## `tessr adopt` flags`` | `tessr-adopt-flags` |
+| `## API v2.1` | `api-v2-1` |
+| `## 2026` | `h2026` |
+| `## ???` | `section` |
+| `## Notes` then `## Notes` | `notes`, `notes-2` |
+
+The exact rule is five steps, applied in this order:
+
+1. Take the heading's inline plain text, with its Anchor (UG-8.3) removed first. Text and the content of code spans
+   are kept. Emphasis markers are removed. A link contributes its text, and an image its alt text. Inline HTML is
+   dropped. Backslash escapes are resolved. A soft break becomes one space.
+2. Apply Unicode NFKD, drop the combining marks (category Mn), then apply full case folding.
+3. Replace every maximal run of characters outside `[a-z0-9]` by one `-`, and trim `-` at both ends.
+4. If the result is empty, use `section`. If it is all digits, prefix `h`.
+5. Among siblings, which are the headings of one parent, go in document order. Each heading takes its slug if no
+   earlier sibling's final slug equals it. Otherwise it takes the first of `<slug>-2`, `<slug>-3`, and so on, that
+   none equals.
+
+### 1.3. Addresses of sections and list items
+
+The Address of a section is the Entry id, then the slugs of its ancestors, then its own. The root is left out:
+`DEC-3.decision`, `DEC-3.options.option-a`.
+
+List items are addressed by position. A section's direct body runs from its heading to the next heading of any
+level. In it, the items of top-level lists are numbered 1, 2, and so on, across all such lists, in document order.
+Nested items extend the path: `DEC-3.decision.2`, `DEC-3.decision.2.1`.
+
+Positions count items. The printed marker of an ordered list, such as `5.`, is ignored. The lists of the Entry root
+are addressed from the id: `DEC-3.1`.
+
+Paragraphs, tables and code blocks are not addressable.
+
+An Address is an id, then any number of segments, each after a dot. The id is the prefix, `-`, and the number in
+decimal with no leading zero. A segment is one of four things:
+
+| Segment | Grammar |
+|---|---|
+| an Anchor | `[A-Za-z][A-Za-z0-9-]{0,31}`, declared in the document as `{#id}` (UG-8.3) |
+| a slug | `[a-z0-9]+ ( "-" [a-z0-9]+ )*`, not all digits; under `slugs = "unicode"`, runs of categories L, M and N, in NFC |
+| a position | `[1-9][0-9]*` |
+| a label part | one dot-separated part of a declared label (section 1.8) |
+
+The Default form resolves anchors, slugs and positions. A declared form resolves its labels, and nothing else.
+
+Addresses are case-sensitive. `DEC-1.Decision` does not resolve, and `E-RESOLVE-ADDRESS` names the existing Address,
+`DEC-1.decision`.
+
+### 1.4. What a reworded heading does
+
+A reworded heading changes the Address. `tessr check` refuses each Citation of the former Address with
+`E-CITE-STALE` and names the new one, and `tessr fix` rewrites them (UG-8.4). `tessr resolve` of the former Address
+refuses `E-RESOLVE-SECTION`.
+
+A heading or a list item inserted earlier shifts duplicate suffixes and positions the same way. An Anchor keeps an
+Address through all of these.
+
+The descendants of an anchored node are addressed from it: `DEC-3.d4.rationale`, `DEC-3.d4.2`. An anchored node has
+one Address, and its slug path stops resolving. A document holding an Anchor error addresses nothing until it is
+fixed.
+
+### 1.5. The `slugs` option
+
+`slugs` is declared once for the whole project, in the `[project]` table of `registries.toml` (UGD-15). It is never
+declared per Registry, and a declared form (section 1.8) does not use it.
+
+| Value | Effect on the slug rule of section 1.2 |
+|---|---|
+| `"ascii"`, the default | Step 3 keeps `[a-z0-9]`. |
+| `"unicode"` | Step 2 runs NFKD, drops a combining mark only when its base is an ASCII letter, applies full case folding, drops such a mark again, then applies NFC. The order and the meaning of "base" are those UGD-16.1 states for a title's slug. Step 3 keeps characters of categories L, M and N. In step 4, "all digits" means category Nd. |
+
+Tessera fixes the Unicode version (15.0.0), the duplicate suffix and the Anchor syntax. None of them is declared.
+
+### 1.6. Front matter
+
+A markdown file opens with front matter when its first line is `---` and a later line is `---` or `...`. The front
+matter runs from the first line through the first such later line. Each delimiter may be followed by spaces and
+tabs.
+
+A file opens with no front matter when its first line is anything else, such as a blank line, a byte order mark,
+`----` or `+++`, or when its `---` is never closed.
+
+Tessera sets the block aside because CommonMark would read its first line as a thematic break and its last as a
+setext underline, which turns the line above it into a heading.
+
+For addresses, front matter is not markdown:
+
+- Every Document form, the Default form and a declared one alike, reads its lines as blank lines. So do the rows of
+  a File registry (UGD-12). It holds no heading, list item, table or code, so the first heading after it may be the
+  Entry's title.
+- Lines and bytes keep their numbers in the file, and the front matter belongs to the root (A17).
+- No line of it is a field, a key or a `**<Name>:**` line, since an Entry's lead starts after its title heading
+  (UGD-14).
+
+For citations, front matter is read whole, as a YAML file is (UGD-8.2):
+
+- Every Address in it is a Citation, the Entry's own id included, since an Entry declares its id only on its title
+  heading line.
+- It holds no markdown link, so the link check C5 (UGD-7.1) judges none in it, and `tessr registry move` rewrites
+  none.
+
+#### 1.6.1. Front matter written for a site generator
+
+Docusaurus, Hugo and MkDocs read front matter fields that often hold paths. A path whose file name is an id followed
+by `.md`, such as `related: docs/spec/SPEC-1.md`, cites section `md` of `SPEC-1`. `check` refuses it
+`E-CITE-SECTION`.
+
+Write the Entry's Address instead, `related: SPEC-1`, and `check` passes. A path to the Entry's whole file name,
+`related: docs/spec/SPEC-1-wire-format.md`, passes too, since it cites `SPEC-1`.
+
+No setting leaves one field of the front matter out of the Citation scope: `citations.exclude` and
+`citations.history` (UGD-15) take whole files.
+
+### 1.7. The Default form's edge cases, A1 to A17
+
+- A1 Suffixes skip every earlier sibling's final slug. `Notes`, `Notes`, `Notes 2` give `notes`, `notes-2`,
+  `notes-2-2`, unique in one pass.
+- A2 An anchored heading still takes its slug among its siblings, and an anchored item its position slot. Anchoring
+  never moves a sibling's Address.
+- A3 An Anchor is a whitespace-delimited token. `## Decision{#d5}` is text, with the slug `decision-d5`.
+- A4 Anchors are recognised on the raw source, so `\{#d4}` is text: the escape writes a literal `{#x}`.
+- A5 A token that is exactly `{#…}` and breaks the Anchor's grammar (section 1.3) is refused `E-FORM-ANCHOR`. `{# d4}`
+  is text, as is any token that merely contains `{#…}` (A3).
+- A6 An Anchor inside inline markup (`*x {#d4}*`, a code span, link text) is not the last token, so it is text.
+- A7 Entity and numeric references are decoded as CommonMark does: `caf&eacute;` gives `cafe`. Inside a code span
+  they stay literal.
+- A8 A hard line break becomes one space, like a soft break.
+- A9 An Anchor on the title is refused: the title is the root, addressed by the id alone.
+- A10 Content before the title belongs to the root, and its items are numbered first.
+- A11 Anchors are unique. They are compared to each other and to slugs case-insensitively, while resolution stays
+  case-sensitive.
+- A12 An Anchor may not equal any top-level section's final slug, suffixed or anchored included. Deeper slugs are
+  not compared, since they have two segments or more. The anchored heading's own final slug is not compared either:
+  `## Decision {#decision}` names one node by one Address, so nothing is ambiguous, and it is what the first
+  migration of UGD-16.2 writes. Another heading's slug is still refused: `## Decision` then `## Other {#decision}`.
+- A13 Only a list that is a direct child of an item extends the path. A list in a block quote in an item is not
+  addressable.
+- A14 An item's Anchor is the first token of a first block that is a paragraph, followed by whitespace. Otherwise the
+  item has none.
+- A15 The Unicode version is 15.0.0, fixed by Tessera, which carries its own tables and never reads the runtime's.
+- A16 Two adjacent Anchor tokens on one node are refused.
+- A17 A range covers whole lines. A section runs from its heading's first line to its last non-blank line before the
+  next heading of the same or lower level, subsections included. An item runs from its marker line to its last
+  non-blank line. The root is the whole file. Bytes are 0-based and half-open, lines 1-based and inclusive.
+
+### 1.8. A declared form: label rules
+
+A declared form states how your team writes its labels, and those labels are the Entry's only addresses. It is a list
+of label rules, `registries.<key>.document.labels` (UGD-15). UG-16.3 gives the steps to declare one. Beyond
+those steps:
+
+- Your working tree is judged in the form it declares (UGD-7.1). So after the declaration, `tessr check` refuses each
+  Citation whose Address the change moves with `E-CITE-STALE` and its new Address, and `tessr fix` rewrites it.
+- To back out of a declaration once it landed, revert its commit: `git revert <commit>`, or `git revert -m 1
+  <commit>` for a merge commit. The former addresses resolve again, and a Citation of a label is refused until you
+  correct it back.
+
+This declaration reads a Registry `spec` whose headings are numbered `## 1 Frames` and `### 1.1 Header`, and whose
+items are written `- D1. The header is 8 bytes.`:
+
+```toml
+$ sed -n '/^\[registries\.spec\.document\]/,$p' .tessera/registries.toml
+[registries.spec.document]
+kind = "markdown"
+
+[[registries.spec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label} "
+required = true
+
+[[registries.spec.document.labels]]
+on = "item"
+shape = "code"
+syntax = "{label}. "
+scope = "parent"
+```
+
+Under it, this document:
+
+```markdown
+$ cat docs/spec/SPEC-1-wire-format.md
+# SPEC-1 — Wire format
+
+Every message is one frame.
+
+## 1 Frames
+
+### 1.1 Header
+
+- D1. The header is 8 bytes.
+- D2. The length is big-endian.
+
+### 1.2 Body
+
+## 2 Errors
+```
+
+has the addresses `SPEC-1` (the root, from the title to the end), `SPEC-1.1`, `SPEC-1.1.1`, `SPEC-1.1.1.D1`,
+`SPEC-1.1.1.D2`, `SPEC-1.1.2` and `SPEC-1.2`. Once the declaration is on the Default branch:
+
+```
+$ tessr resolve SPEC-1.1.1.D2
+SPEC-1.1.1.D2	docs/spec/SPEC-1-wire-format.md:10-10	bytes 113-145	bound
+stamp: default branch aa2c01f16026 · ledgers 234a6a4ff63d
+```
+
+Tessera checks that every Address is unique. It does not check that `1.1` sits under `1`.
+
+#### 1.8.1. The keys of a label rule
+
+| Key | Meaning |
+|---|---|
+| `on` | the node kind carrying the label: `"heading"` (every heading except the root title, section 1.1) or `"item"` (a list item at any depth) |
+| `shape` | what a label is: one of the four shapes below |
+| `syntax` | how the label is written: literals around exactly one `{label}` field, and at most one of each identity field of section 1.8.4; `{{` and `}}` are literal braces; any other brace is refused (`E-CONFIG-SCHEMA`, format `tessera-label-syntax`) |
+| `at` | `"start"` (default): the node's text begins with the syntax; `"end"`: it ends with it |
+| `scope` | `"entry"` (default): the Address is `<id>.<label>`; `"parent"`: the Address of the nearest labelled ancestor, then `.<label>` (with no labelled ancestor, `<id>.<label>`) |
+| `required` | `true` (headings only): every non-root heading carries this rule's label |
+
+#### 1.8.2. The four shapes
+
+| Shape | A label is | Examples |
+|---|---|---|
+| `"number"` | `[1-9][0-9]*(\.[1-9][0-9]*)*`, the author's own numbering | `4`, `4.1`, `4.1.2` |
+| `"section"` | `[1-9][0-9]*[a-z]?(\.[1-9][0-9]*[a-z]?)*`, a numbering with at most one lowercase letter after each part, read as written | `7a`, `7a.1`, `5.4a`, `14a` |
+| `"code"` | `[A-Za-z]+[1-9][0-9]*` | `D4`, `AC12`, `Q3` |
+| `"token"` | `[A-Za-z][A-Za-z0-9-]{0,31}`, for a delimited syntax such as `{#…}` | `d4`, `decision-x` |
+
+#### 1.8.3. How a rule matches a node
+
+A node's text is its raw source before inline parsing, so `\{#d4}` never matches (as A4).
+
+- For a heading, the text is the inline content without its ATX markers or setext underline, trimmed.
+- For an item, it is the item's first block if that block is a paragraph, from its first character.
+
+The syntax is matched anchored at the text's start (`at = "start"`) or end (`at = "end"`). Literals match exactly, and
+`{label}` matches by its shape, leftmost-greedy.
+
+The label is what `{label}` matched. It contributes one Address segment per dot-separated part: `4.1` gives `.4.1`.
+Ancestry follows section 1.1, and an item's parent is its enclosing item, else its section.
+
+| Team convention | Rule | Address |
+|---|---|---|
+| `### 4.1 Registry form` | heading, `number`, `"{label} "` | `DOC-2.4.1` |
+| `## 4. Forms` | heading, `number`, `"{label}. "` | `DOC-2.4` |
+| `- D4. Ledger is per registry.` | item, `code`, `"{label}. "` | `DEC-1.D4` |
+| `## Decision {#d4}` | heading, `token`, `" {{#{label}}}"`, `at = "end"` | `DEC-1.d4` |
+| `## DEC-6.D1 — Keep the index` | heading, `code`, `"{id}.{label} — "` | `DEC-6.D1` |
+| `## DEC-006.D1 — Keep the index` | heading, `code`, `"{PREFIX}-{n:03}.{label} — "` | `DEC-6.D1` |
+
+#### 1.8.4. Identity fields
+
+A syntax may also hold the Entry's own identity:
+
+| Field | Reads |
+|---|---|
+| `{PREFIX}` | the Entry's prefix, or a former one read as the declared one (UGD-15) |
+| `{n}` | its number, `[1-9][0-9]*` |
+| `{n:0W}` | its number rendered with at least W digits, as a file-name template renders it: `{n:03}` reads `006`, `119` and `1234`, never `0006` |
+| `{id}` | `{PREFIX}-{n}` |
+
+A syntax holds at most one number field and at most one prefix field, and `{id}` counts as one of each. A literal
+stands between every two fields.
+
+Only the label adds a segment: the identity fields add none. The text a rule reads as a node's label, its identity
+fields
+included, declares that node and cites nothing (UGD-8.2).
+
+#### 1.8.5. Unlabelled nodes
+
+An unlabelled node is not addressable: it has no slug and no position. Its bytes belong to the range of its nearest
+labelled ancestor, or of the root. Ranges follow A17. Content before the first labelled node belongs to the root.
+
+The `document` table takes `unlabelled`, whose default is `"none"`. With `unlabelled = "default"`, a node no rule
+labels keeps the Address the Default form gives it (sections 1.1 to 1.3), computed as with no declared form. A team that
+labels its decisions and leaves its other headings plain then keeps every Address. A labelled node has its label's
+Address alone.
+
+### 1.9. What `E-FORM-LABEL` refuses
+
+`E-FORM-LABEL` is located at `<path>:<line>:<col>`. It refuses:
+
+- two rules matching one node;
+- two nodes reaching one Address, compared case-insensitively as A11 compares anchors, while resolution stays
+  case-sensitive;
+- a non-root heading without the label of a `required` rule;
+- a heading rule matching the root title, since the root is addressed by the id alone (as A9);
+- a label whose identity fields name another Entry: its prefix is neither the Entry's nor a former one, or its
+  number is another. `## DEC-7.D1 — Copied` in `DEC-6` is refused at its line. Its `found` is `DEC-7.D1 in DEC-6`
+  and its `next:` is `write DEC-6 in this heading's label, or move the section to DEC-7`. The heading is never left
+  unlabelled;
+- under `unlabelled = "default"`, an unlabelled node whose default Address equals a label's Address, compared as A11
+  compares anchors. It is refused at the unlabelled node.
+
+A document holding a label error answers no `tessr resolve` or `tessr brief` of its sections until it is fixed. Each
+is refused with that error. Here a heading `## Notes` was added to `SPEC-1`:
+
+```
+$ tessr check --tree staged  # exits 1
+1 finding in 1 file
+tessr: error[E-FORM-LABEL]: docs/spec/SPEC-1-wire-format.md:16:4: a heading lacks a required label; expected every node at most one label, every address unique, every required label present, no label on the root title, every label naming its own entry, found Notes.
+  next: write the label as "<label> " (number) in this heading
+stamp: staged aa2c01f16026, 1 path differs (c68c62c0c8d1) · default branch aa2c01f16026 · ledgers 234a6a4ff63d
+```
+
+The label error hides no other finding. `check` still judges every Citation of a section of `SPEC-1` against the
+headings its form reads, each one labelled once and well.
+
+- A Citation of an Address none of them holds is `E-CITE-SECTION`. Its message ends `; the entry's form is refused
+  at docs/spec/SPEC-1-wire-format.md:16:4 (E-FORM-LABEL), and a heading its repair labels may hold it`. Its `next:`
+  is `repair the form at docs/spec/SPEC-1-wire-format.md:16:4, then check again: tessr check; if no heading is meant
+  to hold <segment>, correct the address`.
+- An Address two of its headings hold is refused the same way, saying `two of its headings hold <segment>`.
+
+#### 1.9.1. The `next:` line of `E-FORM-LABEL`
+
+The `next:` writes the syntax as a document holds it, with `{{` and `}}` as single braces and `{label}` as
+`<label>`. The rule `" {{#{label}}}"` reads `write the label as " {#<label>}" (token) in this heading`.
+
+When `check` judges a form change (UGD-7.1) that `tessr registry migrate` writes (UGD-16.2), and your working tree, its
+configuration valid, declares the Registry in the form being judged, the `next:` is one step of the order of commits
+that ends the change:
+
+- For a file whose bytes are those of `HEAD`, it is `tessr registry migrate <registry>`, which labels every heading.
+- For a file you changed, or a new one, it is `commit <path> in a commit that leaves out .tessera/registries.toml`.
+
+The migration never writes a file that holds an uncommitted change. So that file's own lines are committed first,
+judged by the form your Default branch declares, and the migration then labels them with the others (UG-16.3).
+
+### 1.10. Two declarations to copy
+
+#### 1.10.1. Anchors on every heading, required
+
+This declaration reads `{#id}` anchors as the Default form does, and refuses a heading without one:
+
+```toml
+[registries.decisions.document]
+kind = "markdown"
+
+[[registries.decisions.document.labels]]
+on = "heading"
+shape = "token"
+syntax = " {{#{label}}}"
+at = "end"
+required = true
+
+[[registries.decisions.document.labels]]
+on = "item"
+shape = "token"
+syntax = "{{#{label}}} "
+```
+
+Its anchored addresses equal the Default form's (`DEC-3.d4`). Unlike the Default form, it gives an unanchored item
+no Address. `tessr registry migrate` moves a Registry from the Default form to this one, and rewrites every
+Citation whose Address changes (the first migration of UGD-16.2).
+
+#### 1.10.2. Labels in HTML comments
+
+No renderer shows an HTML comment. When your documents are read on a site that shows a `{#id}` Anchor as text, write
+your labels as comments at the end of the line:
+
+```toml
+$ sed -n '/^\[\[registries\.note\.document\.labels\]\]/,$p' .tessera/registries.toml
+[[registries.note.document.labels]]
+on = "heading"
+shape = "token"
+syntax = " <!-- #{label} -->"
+at = "end"
+
+[[registries.note.document.labels]]
+on = "item"
+shape = "token"
+syntax = " <!-- #{label} -->"
+at = "end"
+scope = "parent"
+```
+
+```markdown
+$ cat docs/notes/NOTE-1-retention.md
+# NOTE-1 — Retention
+
+## Decision <!-- #decision -->
+
+- Keep logs 30 days. <!-- #logs -->
+- Drop traces after a week.
+
+## Context
+```
+
+```
+$ tessr resolve NOTE-1.decision
+NOTE-1.decision	docs/notes/NOTE-1-retention.md:3-6	bytes 24-120	bound
+stamp: default branch fbd4c3a2d439 · ledgers 245e4bdbc05d
+$ tessr resolve NOTE-1.decision.logs
+NOTE-1.decision.logs	docs/notes/NOTE-1-retention.md:5-5	bytes 56-92	bound
+stamp: default branch fbd4c3a2d439 · ledgers 245e4bdbc05d
+```
+
+Put an item's comment at the end, as here. A list item whose text starts with `<!--` begins an HTML block, which is
+no paragraph, so a label at its start is never read.
+
+This is a declared form, so an unlabelled node has no Address: `NOTE-1.context` and the second item resolve to
+nothing.
+
+### 1.11. When no migration covers the change
+
+`tessr registry migrate --plan` refuses the change `E-MIGRATE-FORM`. Go on with `tessr check`, then `tessr fix`, as
+steps 3 and 4 of UG-16.3 say.
+
+## 2. Citations: the grammar, and where they are read
+
+This part holds the exact token that reads as a Citation, what leading zeros mean, how a Citation of another
+repository is judged, which files and which parts of a file are read, and how history and debt files differ.
+
+Read it when a token is not read as you expected, when you cite another repository, when a link or an id should cite
+nothing, or when a file's citations are history or debt.
+
+### 2.1. The token
+
+A Citation is a declared prefix, a hyphen and a number, then any number of segments, each after a dot: `DEC-12`,
+`DEC-12.decision`, `DEC-12.options.2`. Exactly, it is a maximal match of
+
+```
+(?<![A-Za-z0-9_-]) PREFIX "-" [1-9][0-9]* ( "." segment )*
+```
+
+`PREFIX` is a declared prefix, a Registry's or the Global registry's (UG-12), matched case-sensitively. `segment`
+follows the grammar of an Address (UGD-8.1). A match that follows `::` belongs to a Citation of another repository
+(section 2.4).
+
+The rules at the token's edges:
+
+- The token starts where no letter, digit, `_` or `-` stands just before it, so neither `XDEC-12` nor `my-DEC-12`
+  cites anything.
+- The match is extended segment by segment only while the next `.` is followed by a character a segment can start
+  with. A final `.` followed by whitespace, a closing bracket or the end of the line is punctuation, never a
+  segment: `see DEC-3.` cites `DEC-3`.
+- The character after the match must not be `[A-Za-z0-9_]`, so `DEC-1x` and `DEC-11` never yield `DEC-1`. A `-` may
+  follow: `DEC-1-use-postgres.md` cites `DEC-1`.
+- A range cites its two ends. `DEC-5–DEC-13`, with an en or em dash, spaced or not, is two citations, `DEC-5` and
+  `DEC-13`, exactly as `DEC-5 to DEC-13` is. The entries between them are not cited, since an Address is never
+  inferred. Cite an Entry by its own Address when its citers matter. A hyphen is no range separator: `DEC-5-DEC-13`
+  reads `DEC-5` alone, because a token never starts right after `-`.
+
+#### 2.1.1. A segment that does not resolve
+
+A segment that does not resolve is still part of the token. `DEC-12.md` written in prose is a Citation of section
+`md` of `DEC-12`, and `check` refuses it `E-CITE-SECTION`. No segment is ever read as a file extension. The `next:`
+depends on where the token is written:
+
+| Where the token is written | Its `next:` |
+|---|---|
+| a markdown file's body | `correct the address`; where the token is the name of a file git tracks, such as `DEC-1.md` under a `{PREFIX}-{n}.md` template, ``correct the address; a file name in prose is written in a code span (`DEC-1.md`)`` |
+| a file other than markdown, or a markdown file's front matter, both read whole (section 2.5) | `correct the address; the text is read whole, so no markup exempts a token` |
+
+In a YAML file:
+
+```
+$ tessr check --tree HEAD 2>&1 | grep -A 1 E-CITE-SECTION
+tessr: error[E-CITE-SECTION]: deploy/db.yaml:1:9: DEC-1.md: DEC-1 resolves, its section does not, and did not where the line was written; expected an address under DEC-1 (decision), found DEC-1.md.
+  next: correct the address; the text is read whole, so no markup exempts a token
+```
+
+#### 2.1.2. A Former prefix
+
+A Registry's Former prefix is one its Ledger records and the configuration no longer declares (UGD-16.2). A token
+written in a Former prefix is scanned as a Citation is, in the same scope, an Entry's own id included. It is that
+Registry's Citation, refused `E-CITE-STALE` with its one rewrite, the declared prefix in its place. In a history
+file it is listed with that code and is never a finding. A zero-padded lookalike in a Former prefix is not read.
+
+### 2.2. Leading zeros: `cite_policy`
+
+The cite policy of the prefix's Registry says what leading zeros mean. Each Registry declares `cite_policy` for its
+own prefix, and the Global registry declares it in `[global]`.
+
+| `cite_policy` | A number written with leading zeros |
+|---|---|
+| `"relaxed"`, the default | is read as the number: `DEC-5`, `DEC-05` and `DEC-005` all cite `DEC-5`, and `DEC-005.2` cites `DEC-5.2`. The digits in the grammar above are `0*[1-9][0-9]*`. A segment is read as written, so `DEC-5.02` cites section `02`. Every reader reads it so: `check`, `brief`, `resolve` given `DEC-005`, the editor and the MCP door. A finding on it names the token as written, then the Address it reads |
+| `"strict"` | is no Citation: it is a zero-padded lookalike, reported (section 2.3) |
+
+Set `strict` when the tree holds another numbering of the prefix, such as a history of records numbered before
+Tessera. Under `relaxed`, a padded id written for that numbering cites today's Entry of the same number. `tessr init`
+writes `cite_policy = "strict"` for a Registry whose prefix the tree numbers a second time in documents, and says so
+(UGD-15).
+
+A token whose digits are all `0`, `DEC-000`, cites nothing under either policy. A rewrite keeps the digits as
+written: `tessr fix renumber` turns `DEC-005.2` into `DEC-005.3`.
+
+### 2.3. Zero-padded lookalikes
+
+A zero-padded lookalike exists under `cite_policy = "strict"` alone. It is a token that would be a Citation but for
+leading zeros in its number: `DEC-001.2`, `DEC-007`. Outside markdown code it is no Citation, and `check` reports it.
+
+The finding depends on the width its Registry's file-name template pads to. `{n:03}` pads to 3 digits.
+
+| The lookalike | Its finding | `tessr fix` |
+|---|---|---|
+| padded to the template's width, `DEC-007` where the template pads to 3 | `E-CITE-PADDED` | rewrites it, as section 2.3.3 says |
+| padded to another count of digits, `DEC-0015` or `DEC-05` where the template pads to 3, or any padded token where the template pads no number (a File registry's and the Global registry's included) | `E-CITE-WIDTH`: it may cite another numbering of the same prefix, such as a history written before Tessera | never rewrites it |
+
+In a history file (section 2.10) a lookalike is no finding. An ignore item accepts one by its code and its token as
+written (UGD-7.3).
+
+#### 2.3.1. `E-CITE-WIDTH`
+
+In a markdown file's body, the `next:` of `E-CITE-WIDTH` offers a code span, as the `notes.md` example of section 2.3.3
+shows. In a text read whole (YAML, front matter, source or plain text), no markup exempts a token, so it offers
+none. Under a `{n:03}` template and `cite_policy = "strict"`, in a YAML file:
+
+```
+$ tessr check --tree staged 2>&1 | grep -A 1 E-CITE-WIDTH
+tessr: error[E-CITE-WIDTH]: deploy/db.yaml:2:8: DEC-0001 reads as DEC-1 but for a padding of 4 digits, where registry decisions pads the numbers of its file names to 3 digits, never those of its ids, so it may cite another numbering of DEC; expected an address without leading zeros, found DEC-0001.
+  next: if it means DEC-1, write DEC-1; if it cites another numbering, list its file in citations.exclude: the text is read whole, so no markup exempts a token
+```
+
+#### 2.3.2. The two exemptions
+
+A `{n:03}` template renders file names that hold such a token, `DEC-001-declared-desired-state….md` or
+`SPEC-001-…/README.md`, and those names appear in links, paths and scripts. Two exemptions keep them silent, and no
+others:
+
+| Exemption | The token | Examples |
+|---|---|---|
+| E1, a path component | follows `/` | `docs/decisions/DEC-001-x.md`, `](docs/spec/SPEC-001-x/README.md)`, `/DEC-007.md` |
+| E2, a rendered title follows | its number is followed by `-` and a character a slug can begin with, under the project's slug policy | `DEC-001-declared-…`, `SPEC-001-minting-…` |
+
+An Address never continues with `-`, so the shape E2 exempts is a file name, never a mistyped Address.
+
+Every other lookalike is reported: `see DEC-001.2`, `(DEC-007)`, `DEC-007,`, `DEC-007` at the end of a line, and a
+padded file name written bare in prose with no title, `DEC-007.md`. Its `.md` reads as a segment, never an
+extension: `DEC-007.md` resembles `DEC-7.md`, Entry `DEC-7`, section `md`.
+
+#### 2.3.3. `E-CITE-PADDED` and its repairs
+
+The `next:` of an `E-CITE-PADDED` names the Address it resembles, segments included, with how that Address reads
+(`DEC-1.2`: Entry `DEC-1`, section `2`).
+
+Two cases name no plain rewrite:
+
+- The Ledger your clone holds never granted the Entry the token resembles. The finding says so and names no rewrite.
+  Its `next:` is to correct the number, and `tessr fix` leaves the token.
+- The number is above the counter of your clone's view of a remote's Ledger. The Entry may have been granted since
+  your last fetch, so the `next:` names the fetch, `tessr system fetch`, before `tessr fix`.
+
+The repairs that the `next:` and the finding's `rewrites` name:
+
+| The lookalike | Where | Its repairs |
+|---|---|---|
+| with segments, such as `DEC-001.2` or `DEC-007.md` | a markdown file's body | the Address it resembles (`DEC-1.2`), the Entry alone (`DEC-1`), or the file name in a code span |
+| with segments | a file other than markdown, or front matter | the Address it resembles, or the Entry alone; `next:` says the text is read whole, offers no code span, and ends `; if it is a fixture, list its file in citations.exclude` |
+| with no segment, such as `DEC-007` | a markdown file's body | the Address it resembles (`DEC-7`) alone: it is no file name, and `tessr fix` rewrites it, once the Ledger granted `DEC-7` |
+| with no segment | a file other than markdown, or front matter | the Address it resembles, or the exclusion of its file: it may be a deliberate fixture, so `next:` is `if it means DEC-7, write DEC-7; if it is a fixture, list its file in citations.exclude`, `--json`'s `fix_plan.rewrites` lists the rewrite, and `tessr fix` plans none |
+
+Under `file_name = "{PREFIX}-{n:03}-{title}.md"`, the same lookalike in a YAML file, then in a markdown file's body,
+beside `DEC-0001`, padded to 4 digits:
+
+```
+$ tessr check --tree staged 2>&1 | grep -A 1 'error\[E-CITE-'
+tessr: error[E-CITE-PADDED]: deploy/db.yaml:2:8: DEC-001.2 reads as DEC-1.2 but for the zeros of its number, so it cites nothing; expected an address without leading zeros, found DEC-001.2.
+  next: write the address DEC-1.2 (entry DEC-1, section 2.2) or the entry DEC-1 alone; the text is read whole, so no markup exempts a token; if it is a fixture, list its file in citations.exclude
+tessr: error[E-CITE-PADDED]: notes.md:3:5: DEC-001.2 reads as DEC-1.2 but for the zeros of its number, so it cites nothing; expected an address without leading zeros, or a file name in a code span, found DEC-001.2.
+  next: write the address DEC-1.2 (entry DEC-1, section 2.2) or the entry DEC-1 alone, or put a file name in a code span (`DEC-001.2`)
+tessr: error[E-CITE-WIDTH]: notes.md:3:19: DEC-0001 reads as DEC-1 but for a padding of 4 digits, where registry decisions pads the numbers of its file names to 3 digits, never those of its ids, so it may cite another numbering of DEC; expected an address without leading zeros, found DEC-0001.
+  next: if it means DEC-1, write DEC-1; if it cites another numbering, list its file in citations.exclude, or write it in a code span
+```
+
+### 2.4. Citing another repository
+
+A Citation of another repository is written `<scope>::<Address>`: a Scope, which follows the grammar of
+`project.scope` (UGD-15), two colons, then an Address of any prefix, as in `logcraft::DEC-10.2`.
+
+- It is one token. No Citation of this repository starts inside it, and no declared name is matched inside it, the
+  Scope word included. So `logcraft::DEC-10` never cites your own `DEC-10`.
+- It is read where a Citation is, a markdown link's destination included. In markdown code it cites nothing.
+- Written with your repository's own Scope, it cites your own Entry: `tessr::DEC-1`, in a repository whose Scope is
+  `tessr`, is a Citation of your `DEC-1`.
+
+A repository cites only the scopes its `[scopes]` tables declare (UGD-15). Any other is refused:
+
+```
+$ tessr check --tree staged 2>&1 | grep -A 1 E-CITE-SCOPE
+tessr: error[E-CITE-SCOPE]: docs/notes.md:3:23: other::DEC-2 cites scope other, which the configuration declares no table for, so this repository does not cite it; expected a scope a [scopes] table declares (logcraft), or tessr, this repository's own, found other::DEC-2.
+  next: to cite other, declare it in .tessera/registries.toml: [scopes.other] with its url; else correct the scope
+```
+
+#### 2.4.1. How such a Citation is judged
+
+`tessr sync` and `tessr system fetch` fetch each declared Scope: its Default branch tip at depth 1, and its ledgers
+whole. They fetch into a store of the Scope's own, `$GIT_DIR/tessera/scopes/<scope>.git`, and never into your clone's
+own objects, so your clone's shallow file never changes.
+
+A command-line `check`, `brief` or `resolve` fetches once when its first judgement holds a Citation of a Scope never
+fetched, or one refused at the fetched tip. The commit hook fetches only for a commit refused for nothing but numbers
+above the view (UGD-7.1). The doors and `check --fetched` never fetch.
+
+Each Citation of a declared Scope is then one of three things:
+
+- Verified, when its Address resolves at the Scope's fetched tip. It is read with the Scope's own configuration and
+  ledgers, as a local Address resolves. A retired Entry's Citation passes, as a local one does.
+- Refused, when it does not resolve, with the local codes (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`)
+  and the token written `logcraft::DEC-10`. Before this run fetched the Scope, the `next:` of such a refusal names
+  `tessr sync` first, since the Address may be newer than the fetch. A section the Scope's `.tessera/moves` records
+  as moved is `E-CITE-STALE`. Its `next:` names the rewrite with the Scope kept, then `tessr fix`, which writes it
+  in your text alone.
+- Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
+  There is no finding and one notice per Scope, and `check --json` lists each under `unverified`.
+
+The stamp names each Scope cited on a line of its own, `scope logcraft at <tip, 12 hex>, ledgers <digest>`, or `scope
+logcraft not fetched`. `check --json` holds a `scopes` object with each Scope's tip, its Ledger digest and the
+verdict of each of its citations.
+
+#### 2.4.2. A Scope that cannot be fetched
+
+A Scope that cannot be fetched is never an error.
+
+- `system fetch`, `sync` and `check` keep its last store and print `tessr: notice[scope]: logcraft: fetching failed
+  (<git's first line of error>)`, with the user and password of a URL removed. They exit as they would without it.
+- A fetch waits 5 s at most for the remote's first answer, then fails only when no byte arrives for 30 s. `tessr
+  system fetch` and `tessr sync` have no total bound, and wait for as long as bytes arrive (UGD-21).
+- The fetch a command-line `check`, `brief` or `resolve` makes by itself also stops after 60 s. It leaves the store
+  as it was, and prints
+  `tessr: notice[scope]: logcraft: the fetch takes longer than a check waits: run tessr system fetch`.
+- After a failure, that fetch skips the Scope for ten minutes, and its notice adds `not fetched again until <time>`.
+  `tessr system fetch` and `tessr sync` always try.
+- A tip whose configuration states a schema your build does not read is kept out. Its citations are judged at the
+  last readable tip, or stay unverified without one, and the notice names that schema. `tessr system fetch` says
+  `scope logcraft: kept at <tip>: its configuration at <new tip> is schema <n>, which this build does not read`.
+
+While a Scope is being fetched, a `mint` or a `sync` never waits for it, and a `check` judges at the store as it
+stands, which its stamp names. `tessr system fetch` deletes the store of a Scope your configuration no longer
+declares.
+
+#### 2.4.3. A name of another repository
+
+A name of another repository is written `<scope>::<name>` in markdown prose: `logcraft::Desired state`.
+
+- After a declared Scope's `::`, the token is the longest name or alias that Scope declares at its fetched tip, or a
+  retired or released name its Ledger records. It is compared case folded, and an exact-case match wins, so
+  `logcraft::desired   state` cites `Desired state`.
+- Before a fetch the token is the head alone, `logcraft::Desired`, unverified.
+- A local name is never matched inside it, and a Scope's names are never matched bare.
+- It is verified, or refused with one of three codes: `E-CITE-NAME-RETIRED` (its `next:` is the rewrite to the
+  successor's name with its Scope, else `write the words you mean`), `E-CITE-PENDING` (declared and not yet bound),
+  or `E-CITE-UNKNOWN` at its head, whose `did you mean:` lists the Scope's names within an edit distance of 2.
+- A name's number written with its Scope, `logcraft::TERM-3`, is refused `E-CITE-NAME-NUMBER`. Its `next:` is the
+  name with its Scope.
+- Written after your own Scope, a name is your own name, matched case folded the same way.
+- A bare `tessr brief <name>` that no name of yours holds names `tessr brief <scope>::<name>` for each fetched Scope
+  that declares it.
+
+#### 2.4.4. Reading another repository's node
+
+`tessr resolve logcraft::DEC-10.2` and `tessr brief logcraft::DEC-10` answer from the Scope's store at its fetched
+tip, with `"scope"` and the stamp's line for that Scope, `scope_stamp`.
+
+- The brief's cites are the Scope's, as it resolves them, each written with the Scope (`logcraft::DEC-3`, Registry
+  `logcraft::decisions`).
+- Its citers are your repository's citations of the node alone, never the Scope's own.
+- A node of yours lists its citations of another repository among its cites, written with the Scope, and never
+  among the citers of a node of yours.
+- `brief` and `resolve` take a name the same way: `tessr brief "logcraft::desired state"`.
+- A Scope never fetched is refused `E-SCOPE-UNFETCHED`, `next: tessr system fetch`, which a command-line read runs
+  once by itself.
+
+The MCP door answers the same, its `cites` and `citers` of `logcraft::DEC-10` included, and the Prompt hint lists a
+foreign Address it resolves.
+
+The language server colours a foreign token as one. It opens the node only where your git configuration names a
+clone of the Scope, `git config tessera.scope.logcraft.clone /path/to/logcraft`, which is never committed. Its
+definition then opens that clone's file at the node's heading. Without the setting, only a hover card is given.
+That clone judges nothing: a refused section the clone holds unlanded says so in its `found`, and its `next:` is to
+land it and fetch.
+
+### 2.5. Where citations are read
+
+The Citation scope is the set of files where citations are read: every tracked text file of the Judged tree, less
+what this section leaves out. The Judged tree is the tree a command judges: your working tree, your staged tree or a
+commit (UGD-7.1). A tracked text file is a file git does not consider binary, with no NUL in its first 8,000 bytes,
+which is git's own rule.
+
+In the working tree, a Registry's new files that you have not added yet are read too (section 2.9). The staged tree
+and a commit hold what git records, and no untracked file.
+
+| Text | Read as citations |
+|---|---|
+| a markdown file's prose, headings, tables and link text | yes |
+| a markdown file's code: code spans, fenced and indented code blocks, raw HTML blocks | no |
+| the destination of a markdown inline link or image, and of a reference definition | no: `check` judges the link itself, whether its target and anchor exist (UGD-7.1). A Citation of another repository, `<scope>::<Address>`, is the one token read there (section 2.4) |
+| a markdown file's front matter (UGD-8.1) | yes, read whole: it holds no markdown code and no link, and every token in it is a Citation |
+| every other text file: source code, YAML, plain text | yes, read whole: a test that names `DEC-12` cites it |
+| a file matched by `citations.exclude` (UGD-15) | no |
+| a file matched by `citations.history` | yes, as history: listed and resolved, never a finding, never rewritten (section 2.10) |
+| a file `citations.debt` lists | yes, as debt: judged, its Citation and link findings counted apart and never blocking a commit (section 2.10) |
+| `.tessera/` and the Ledger refs | no: they are not text of the tree |
+| a binary file | no |
+
+A markdown file is read with the GitHub table extension. A table's cells are split first, with `\|` read as `|`, so
+an Address in a cell is a Citation, and one in a cell's code span is code.
+
+So `[NOTE-11](notes/NOTE-11.md)` cites `NOTE-11` once, by its text, and no `E-CITE-SECTION` or `E-CITE-PADDED` arises
+from `notes/NOTE-11.md`.
+
+### 2.6. A link's destination cites nothing
+
+Only a link's text cites. A link written `[see](docs/decisions/DEC-1-use-postgres.md)` gives `DEC-1` no Citer, so
+`tessr brief DEC-1` never lists it. Here a `README.md` at the root of the repository holds a title and two links:
+
+```markdown
+$ cat README.md
+# acme
+
+The database choice: [see](docs/decisions/DEC-1-use-postgres.md).
+The cache: [DEC-2](docs/decisions/DEC-2-cache-reads.md).
+```
+
+`check` passes, and judges both destinations as links. Once you commit it, `README.md` is a Citer of `DEC-2`, by the
+second link's text, and no Citer of `DEC-1`:
+
+```
+$ git add README.md
+$ git commit -m "README: link the decisions"
+$ tessr brief DEC-2 | grep README
+  README.md:4 · not in a numbered document
+$ tessr brief DEC-1 | grep README  # exits 1
+```
+
+The last command prints nothing: `grep` finds no line, and the exit code 1 is `grep`'s.
+
+### 2.7. Writing an id that cites nothing
+
+- In a markdown file, write an example Address in a code span: `` `DEC-12` ``.
+- In markdown prose, write a short file name in a code span: `` `DEC-1.md` ``. A path to the Entry's whole file name,
+  `docs/decisions/DEC-1-use-postgres.md`, needs none: it cites `DEC-1`, the Entry it names.
+- A file name rendered by a `{n:03}` template, such as `DEC-007-cache.md` or `docs/decisions/DEC-001-x.md`, cites
+  its Entry under `cite_policy = "relaxed"`, the default: `DEC-007` reads as `DEC-7`. Under `cite_policy = "strict"`
+  it cites nothing and is never refused, as long as its title or its directory stays next to its number (section
+  3.2).
+- In a file other than markdown, and in a markdown file's front matter, no markup exempts a token. Write the Entry's
+  Address, or its whole file name, in place of a short file name. To leave a whole file unread, such as a script of
+  deliberate fixtures, list it in `citations.exclude` and land that change on your Default branch first (section
+  10.5, steps 1 and 2).
+
+`tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. An example
+is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under
+`relaxed`, `DEC-001` cites `DEC-1` and is no finding. Write each rewrite with `tessr fix`, or edit by hand.
+
+### 2.8. Prefixes and files that need care
+
+#### 2.8.1. A prefix that is also ordinary text
+
+A declared prefix is read in every tracked text file, source code, YAML and changelogs included. If your project
+declares the prefix `RFC`, every `RFC-2119` written outside markdown code is a Citation, and `check` refuses each one
+whose number was never minted.
+
+Before you declare a prefix, search your tree for it: `git grep -nE '(^|[^A-Za-z0-9_-])RFC-[1-9]'`. Each match is a
+Citation once the prefix lands. The remedies are a code span in markdown, `citations.exclude` or `citations.history`
+for a whole file, or another prefix.
+
+A Global registry's declared names are read in markdown files alone, outside code (UGD-12). A name written in source
+code or YAML cites nothing.
+
+#### 2.8.2. Vendored code, generated code and lockfiles
+
+Leave them unread from the start. Their text is not yours to correct, and an id in it, such as a version string or a
+hash, may read as a Citation. List them in `citations.exclude` when you first write the configuration, naming the
+directories your generators write to:
+
+```toml
+[citations]
+exclude = ["vendor/**", "**/generated/**", "**/package-lock.json", "**/*.lock"]
+```
+
+`**/*.lock` covers `Cargo.lock`, `poetry.lock` and `yarn.lock`, at the root and below. Once the configuration lands on
+your Default branch, a token in `vendor/lib/x.txt`, `src/generated/api.py`, `package-lock.json` or `Cargo.lock` is no
+Citation, and `tessr brief` ends with `excluded from citation scope: 4 files`.
+
+To read a file again, first correct its citations that lead nowhere, since each one is refused once the pattern is
+gone. Then remove its pattern, and land that change on your Default branch.
+
+### 2.9. The untracked files the working tree reads
+
+Two kinds of file are read beside the tracked ones, as `git add` would add them:
+
+- The untracked candidates of every declared Registry. One kind is a `.md` file under a directory Registry's storage
+  path, at any depth, that git does not ignore and its `storage.exclude` does not match (UG-15.4), a draft's file
+  included. The other is a File registry's file (UGD-12). So `tessr check` reads the file `tessr mint` just wrote,
+  before `git add`, and its verdict line counts these files (UGD-7.2). Any other untracked file is outside the scope,
+  a Global registry's Declaring file included: only `sync`'s rewrite of a Provisional id reaches it (UGD-3).
+- The unmerged paths of a merge in progress, read from the disk.
+
+The staged tree and a commit hold what git records, and `check --propose` judges what a commit would hold (UGD-14).
+An untracked file is none of it. So a link to an untracked candidate is accepted in the working tree, and is refused
+`E-LINK-TARGET` in the staged tree until the file is added.
+
+### 2.10. History and debt
+
+Three lists under `[citations]` give a file its outcome (UGD-15): excluded, history, debt, or normal when no list
+names it. UG-2.2 sets the four side by side.
+
+`exclude` and `history` hold git wildmatch patterns. `debt` holds the repository paths of files, each one file
+exactly. The lists are read in this order:
+
+1. A path `exclude` matches is excluded.
+2. Else a path `history` matches is history.
+3. Else a path `debt` lists is debt.
+4. A file no list names is normal: judged, and a finding blocks the commit.
+
+A `debt` item that `exclude` or `history` also covers holds no debt, and `check` refuses it `E-DEBT-STALE` (UGD-7.2).
+
+#### 2.10.1. A history file
+
+A file matched by `citations.history` is history, such as a changelog, a done log or a record of past decisions. Its
+citations are in the one table of citations (section 2.11), and are resolved. But:
+
+- they are never a finding, and never judged by a Cite-from policy (UG-14.4);
+- they are never rewritten: `sync`, `fix`, `fix renumber`, `registry migrate` and `registry move` leave a history
+  file byte-unchanged, and so do the language server's rename and `sync`'s rewrite of a Provisional id;
+- a history file's markdown links are not judged (C5, UGD-7.1);
+- a zero-padded lookalike in a history file is no finding either.
+
+`brief` lists a history Citer with `"history": true`, and its text form ends the line `· history`. A history Citer is
+never `"outside_policy": true`.
+
+#### 2.10.2. A debt file
+
+A file `citations.debt` lists is debt, such as an older journal whose citations you mean to pay down. Its citations
+are judged as a normal file's.
+
+- A finding of C4 or C5 located in it, `E-CITE-PROVISIONAL` aside, is a debt finding. `check` counts it and lists it
+  apart from the verdict (UGD-7.2), and it never blocks a commit.
+- Every other finding located in it, an Entry's (C2, C3) or a shape's (C6), is judged as in a normal file.
+- `sync`, `fix renumber`, `registry migrate` and `registry move` rewrite a debt file as a normal one. `registry
+  migrate` and `registry move` also rewrite a `debt` item naming a file they rename.
+- `tessr fix` rewrites inside a debt file only when a path names it: `tessr fix <path>`, the `next:` each debt
+  finding prints. A bare `tessr fix` leaves every debt file, so that a repair of one finding never rewrites the
+  documents you keep as debt.
+
+#### 2.10.3. Which commit may list a file as debt
+
+Debt is held per file. It is what the Default branch already holds, or what a declaration brings.
+
+A commit that lists a file in `citations.debt` passes in two cases: its tree differs from your Default branch by the
+three lists alone, or it declares the Registry whose findings the file holds (UGD-7.1). On a branch that holds other
+commits, land the lists first, on the Default branch, then merge them into the branch.
+
+Any other commit is judged with the Default branch's lists. A file it both adds and lists is no debt: its findings
+are errors, and its item is refused `E-DEBT-STALE`. A file you add later is fixed, recorded as history or excluded.
+
+A commit that adds findings to a debt file passes and says so (UGD-7.3).
+
+#### 2.10.4. A history written under an earlier numbering
+
+A history file's citations resolve against the numbers its Registry holds today. A folder of history may cite an
+earlier numbering of the same prefix, such as decision records renumbered since. Its `DEC-6` named another document
+than today's `DEC-6`, yet history resolves it to today's. List such a folder in `citations.exclude`, as `exclude =
+["docs/history/**"]`: its citations are then not read at all.
+
+#### 2.10.5. Keeping a changelog as history
+
+A changelog cites ids that may since have been retired, or never existed.
+
+1. Add the pattern to `.tessera/registries.toml`, and run `tessr setup validate --worktree` until it prints
+   `valid (worktree)`:
+
+   ```toml
+   [citations]
+   history = ["CHANGELOG.md"]
+   ```
+
+2. Commit the configuration alone, and land it on your Default branch. Until it lands, every command reads the former
+   configuration (UG-15.1), and `check` on your branch refuses each changelog Citation that leads nowhere. When your
+   Default branch is protected, land the commit through a pull request, then run `git fetch`.
+3. Write the changelog, and stage it. Here `CHANGELOG.md` reads:
+
+   ```markdown
+   $ cat CHANGELOG.md
+   # Changelog
+
+   ## 0.2
+   - DEC-1: jobs in Postgres.
+   - DEC-2: a read cache.
+   - DEC-9: dropped.
+   ```
+
+   `DEC-9` was never minted, yet `check` passes, and prints one line about the changelog after its verdict:
+
+   ```
+   $ git add CHANGELOG.md
+   $ tessr check --tree staged
+   ✓ 0 findings
+   history: 3 citations in 1 file, 1 does not resolve (tessr check --json lists them)
+   stamp: staged 4c7a50f27223, 1 path differs (04add65f966d) · default branch 4c7a50f27223 · ledgers 33a9cca6ecab
+   ```
+
+4. Commit it. `tessr brief` then lists the changelog among the citers, its line ending `· history`:
+
+   ```
+   $ git commit -m "Changelog"
+   $ tessr brief DEC-1 | grep history
+     CHANGELOG.md:4 · not in a numbered document · history
+   ```
+
+#### 2.10.6. The `history:` line and the `history` JSON
+
+`check` prints one line, `history: <n> citations in <m> files, <k> do not resolve (tessr check --json lists them)`.
+A count of 1 is in the singular: `1 citation in 1 file, 1 does not resolve`.
+
+Its `--json` lists each history Citation under `history`, in path, line and column order. The changelog above gives
+three, the last of them:
+
+```
+$ tessr check --json | grep -o '{"address":"DEC-9"[^}]*}'
+{"address":"DEC-9","code":"E-CITE-UNKNOWN","kind":"address","line":6,"path":"CHANGELOG.md","resolves":false}
+```
+
+| Field | Value |
+|---|---|
+| `path`, `line` | where the Citation is written |
+| `kind` | `address`, or `name` for a name Citation (UGD-12), which adds `span`, the text written |
+| `address` | the Address cited |
+| `resolves` | `true` unless its `code` says the Address names no node; `E-CITE-STALE` and `E-CITE-IDENTITY` name a node whose identity changed, so they resolve |
+| `code` | the code C4 would give it in a staged tree, or `null`; a Provisional id is `E-CITE-PROVISIONAL` in every tree |
+
+The line and `history` appear exactly when the configuration declares `citations.history`. They cover what the run
+covers: `--changed` lists the history citations it would judge.
+
+#### 2.10.7. Backing out of a history
+
+Revert the configuration commit that declared it, in two moves.
+
+1. Correct each history Citation that does not resolve (`tessr check --json` lists them under `history`), or put the
+   file in `citations.exclude` in the revert's commit. The revert's own pull request passes, since its checks read
+   the configuration of your Default branch, which still declares the history. Once it lands, each history Citation
+   that does not resolve turns your Default branch red, and your required checks refuse every pull request based on
+   it (UG-11).
+2. Revert: `git revert <commit>`, or `git revert -m 1 <commit>` for a merge commit, such as GitHub's default merge of
+   a pull request. When your Default branch is protected, land the revert through a pull request.
+
+### 2.11. One set of citations for every command
+
+Every command reads one Citation table (UGD-19), built with the definition of sections 2.1 to 2.10:
+
+- `check` (UG-7);
+- the rewriters of exact tokens: `registry migrate`, `fix`, `fix renumber`, and `sync`'s rewrite of a Provisional
+  id;
+- the identity judge (UGD-8.3);
+- `brief`'s cites and citers (UG-4);
+- the language server's references and diagnostics (UG-5), and the MCP door (UG-6).
+
+So a token `check` judges is exactly a token the rewriters read, and a Citer the language server lists is a Citer
+`brief` lists. Whether a rewriter rewrites a token depends on its finding: `tessr fix` never rewrites an
+`E-CITE-WIDTH`.
+
+The table holds two kinds of rows: address citations and, when the project declares a Global registry, name
+citations (UGD-12). `brief`, `check`'s records and a declaration's preview read the name citations, and no rewriter
+of addresses touches them.
+
+### 2.12. An Entry's own id is a declaration
+
+An Entry's own id, written where its Registry writes the id, declares what the Entry is. It is no edge, and it is
+absent from the Citation table.
+
+| The Entry | Its declaration |
+|---|---|
+| an Entry document | the first token on its root title heading line that reads the Entry's own id, with or without leading zeros: the `<id> — ` lead `mint` writes, that id anywhere on an adopted document's root heading line, or the id padded, whatever its width (`# DEC-029 — …` and `# DEC-0029 — …` in `029-x.md`, never a finding of itself) |
+| a heading row (UGD-12) | the first token on the row's heading line that is exactly the row's id |
+| a table row keyed by id (UGD-12) | its key cell's id |
+
+Exactly that one token is removed. Three things stay citations: another token on the same line, the own id with
+segments (`DEC-3.2`), and the own id anywhere else in the Entry. A padded token anywhere else stays a lookalike
+(section 2.3).
+
+Under a declared Document form, the text a label rule reads as a node's label, its identity fields included (UGD-8.1),
+declares that node too. Under `"{id}.{label} — "`, the heading `## DEC-6.D1 — Keep` of `DEC-6` declares `DEC-6.D1`
+and cites nothing.
+
+Which files declare their own id:
+
+| The file | Declares |
+|---|---|
+| a bound or followed Entry | yes: the id the Judged tree resolves it to |
+| a retired Entry whose recorded file or row the Judged tree still holds | yes: retiring leaves the file untouched (UG-9.4), so it still declares the id it carries |
+| an unregistered candidate of a Registry, a file its template numbers or a heading or id-keyed row of a File registry, whose own id position holds an id of that Registry | yes: a never-allocated row is one defect, `E-ENTRY-UNREGISTERED`, never also `E-CITE-UNKNOWN` |
+| a file that is not an Entry: unregistered, excluded, outside every Registry, or a retired Entry's file moved away from its recorded path | no: its tokens are citations |
+
+## 3. Identity of cited sections
+
+This part holds which citations of a section are judged, which commit gives a Citation its meaning, the rules R1
+to R3 that follow a section from commit to commit, the verdict of each case, and the exact git calls behind them.
+
+Read it when a verdict on a reworded or moved section surprises you, when you run Tessera in CI or on a large
+history, or when you must reproduce a verdict.
+
+### 3.1. Which citations are judged, and what is read
+
+- A Citation of a section is judged here: an Address with at least one segment, `DEC-3.decision`, in a tracked text
+  file. It is an exact token of the Address grammar for a declared prefix (UGD-8.1, UGD-8.2), and these are the tokens
+  the rewriter of `tessr registry migrate` matches.
+- A Citation of a whole Entry, `DEC-3`, is not judged here. An Entry's identity is the Ledger's (UG-17, UG-9).
+- The Derived index knows citers in both directions (UGD-19): the citations a file makes, and the citers of an
+  Address.
+- Only cited sections are judged. A section no Citation names can be renamed, renumbered, moved or rewritten in
+  silence. A cited section whose text changes while its title stays is silent too (rule R2, section 3.3).
+- Only a Citation that resolved where it was written is judged here. A Citation that named nothing when its line
+  was written is refused by `check` itself, `E-CITE-SECTION` (UGD-7.1).
+- A table row of a File registry is no section. A Citation of it is judged as an Entry's.
+
+What is read is the bytes git would commit:
+
+- Each file is read as its normalised blob, with its clean filter, `text`, `eol` and `core.autocrlf` applied. A
+  Windows checkout under `core.autocrlf=true`, with CR LF on the disk, judges exactly as its `HEAD` when nothing is
+  edited. Locations are lines and characters, the same in the disk's bytes and git's when the conversion is line
+  endings only.
+- A Citation's location is counted as the markdown reader splits lines (CR LF, LF or a bare CR), and every message
+  reports it. Blame counts lines on LF only, so the two differ in a file holding a bare CR alone.
+- A tracked symbolic link is a link, whatever the disk holds. With `core.symlinks=false` git checks it out as a
+  small file, and its kind is read from the index.
+
+### 3.2. What a Citation means
+
+A Citation's meaning is the title (section 3.3) of the node its Address resolved to, in the tree of the commit that
+introduced the Citation's line.
+
+#### 3.2.1. The commit that introduces a line
+
+- That commit is found by plain blame of the citing line: no `-M`, no `-C`, no `-w`, no `--first-parent`, no ignored
+  revisions, and every setting that changes blame's answer pinned (section 3.6). A line rewritten in a commit is
+  introduced by that commit, so rewriting a citing line re-affirms its Citation.
+- A line not yet committed means what its Address holds in the Judged tree: your working tree, your staged tree or a
+  commit (UGD-7.1). A Citation you write or rewrite now means what its Address holds now.
+- A line that `tessr fix renumber`, `tessr fix` or `tessr sync` rewrote along a move `.tessera/moves` records is the
+  exception. Each Citation the rewrite left as written keeps the meaning its line's commit gave it (section 3.8.5).
+- A line written on a merged branch is introduced by that branch's commit, never by the merge. That commit's tree is
+  the one its author was reading (section 3.3).
+- Blame follows a whole-file rename of the citing file, so a line keeps its original introducing commit across the
+  rename.
+
+#### 3.2.2. A tree judged during a merge
+
+A tree judged during a merge is judged as the merge commit it becomes.
+
+- While a merge is in progress, `MERGE_HEAD` names one commit, or several for an octopus merge. It is read at `git
+  rev-parse --git-path MERGE_HEAD`, which is a linked worktree's own. The staged tree and the working tree are
+  judged as the commit whose parents are `HEAD`, then those commits, in that order.
+- Blame may attribute a line to a commit I that is an ancestor of a `MERGE_HEAD` commit (I itself included), and not
+  of `HEAD`. That line was written on the merged branch. It means its Address's title at I, as on any merged branch.
+- A line attributed to a commit that is an ancestor of neither is answered `E-ENGINE-INTERNAL`, never a verdict.
+- A squash merge, a cherry-pick, a revert and a rebase write no `MERGE_HEAD`. The lines they bring are uncommitted,
+  and mean what their Address holds in the Judged tree, as they will at the commit they become.
+
+So the commit hook and the check of the committed merge give one verdict.
+
+#### 3.2.3. Where the cited document is read
+
+The Entry's document at the introducing commit is located by following the Ledger Locator back through the chain of
+exact moves (UGD-9). It is read in the Document form (UG-8) that the Desired state (UG-15) declares today. `tessr
+registry migrate` rewrites every Citation whose Address it changes, so the rewritten line carries a new
+introduction.
+
+If the Entry's document did not exist there, or the Address did not resolve there, the Citation is "unresolved at
+introduction" and outside this judgement.
+
+A cited section is followed back across a relocation of its Registry (UG-16.2), at the Entry's path under the
+declaration before it. A Citation introduced before the oldest step that chain reaches is judged against the node
+its Address held in its introducing commit: the same title resolves, and another is `E-CITE-IDENTITY`.
+
+A commit that moved the storage and changed the Document form together is refused by `check` (`E-CHECK-FORM`,
+UGD-7.1), but your history can hold one. It is read as a form change: a section it kept byte for byte, or changed by
+its label alone, is `E-CITE-STALE`, which `tessr fix` rewrites.
+
+#### 3.2.4. History this build cannot read
+
+A build reads the configuration of its own schema alone. A commit is history it
+cannot read when its `.tessera/registries.toml` does not parse, declares another schema, or holds a schema defect in
+a key `check` reads (UGD-15). A Citation whose line was introduced in such a commit, before the build's readable
+boundary, is refused `E-CITE-HISTORY`. The message names the boundary and the title the Address holds there. `tessr
+fix confirm <address>` re-affirms it, and so does rewriting the citing line.
+
+A commit with no `.tessera/registries.toml`, from before your repository adopted Tessera, is read in the
+configuration of the first commit after it, on the first-parent chain, that holds one.
+
+#### 3.2.5. The identity baseline
+
+A configuration that declares `[identity] baseline = "<commit>"` (UGD-7.1) reads no history
+behind that commit. A line the commit holds is introduced there, and means the title its Address holds there. The
+identity baseline advances by itself along the Default branch across the commits that touch no judged path. A line
+it covers is never `E-CITE-HISTORY`.
+
+#### 3.2.6. The adoption commit
+
+A Registry's sections are judged from its adoption on. A Registry's adoption commit is the
+commit of the Default branch's first-parent history whose configuration declares the Registry while the commit
+before it does not. When the Registry was no longer declared, then declared again, it is the latest such commit.
+
+- No history behind it is read for a Citation of that Registry's entries. A line the adoption commit holds is
+  introduced there, and means the title its Address holds there.
+- So a section renamed before you declared its Registry never refuses a Citation, and every rename after it is
+  judged.
+- Where an identity baseline is declared too, the later of the two commits counts.
+- The adoption commit never makes history readable that this build cannot read: `E-CITE-HISTORY` stays where it
+  was.
+
+#### 3.2.7. A shallow clone
+
+`check` refuses a shallow clone as a whole, `E-CHECK-SHALLOW`, before judging anything. One fetched down to the Horizon
+(UG-18.5) is judged as a full one. `tessr sync` refuses each Citation whose line was introduced beyond the clone's
+boundary, `E-RESOLVE-SHALLOW`. Fetch the full history: `git fetch --unshallow`, or in GitHub Actions `actions/checkout`
+with `fetch-depth: 0` (UG-11).
+
+### 3.3. How a cited section is followed from commit to commit
+
+Every node of an Entry document, a section or an item with an Address (UGD-8.1), has three parts. The root is never
+judged.
+
+| Part | What it is |
+|---|---|
+| title | the text of its first line: a heading's content (ATX markers and closing sequence removed, a setext underline excluded), or an item's text after its marker, with its label or Anchor removed and spaces and tabs trimmed. A setext heading's lines are joined by one space, so a title is one line. |
+| body | everything after the title line, its descendants included. Bodies compare with every line ending written as LF, so a body whose line endings alone changed is the same body. Its body hash is the git blob id of those bytes. A body is empty when it holds only whitespace. |
+| slot | what locates it whatever its title: its declared label, its Anchor or its list position; for a heading addressed by its slug, its position among the Entry's headings. |
+
+The node is followed along the Judged tree's first-parent history, as an Entry's file is (UGD-9). The nodes it is
+followed through, commit after commit, are its lineage. At each commit that changes the Entry's document, a node
+with Address a, slot s, title t and body b follows by the first rule that applies:
+
+| Rule | The commit after | The node is |
+|---|---|---|
+| R1 exact | the node at a has title t and body b; or exactly one node has title t and body b, and they are not both empty | unchanged, or moved to that node |
+| R2 body edit | the node at slot s has title t | followed: an edit in place, silent |
+| R3 renamed in place | the node at slot s has body b, b is not empty, and its title differs | renamed in place |
+| none of these | the title and the body changed in one commit, another node holds the slot, the node was removed, or two exact copies exist | broken at this commit |
+
+How the rules apply:
+
+- Link destinations are not compared. In R1 and R2, two titles are equal when they differ only in the destinations
+  of their inline links and images, read in the masked form that follows a moved file (UGD-9). `tessr registry
+  move` rewrites destinations (UG-16.2), and a cited title stays followed through it. The rewritten title becomes
+  the Citation's effective meaning.
+- Bytes compare counted from the Entry's root. Every comparison of bodies and heading lines reads each side with the
+  `#` run of each top-level ATX heading rewritten to its depth below the Entry's root: one `#` for a heading one
+  level below it. The root is level 1 in a directory Registry's document and the Row form's `level` in a File
+  registry. So a change of storage kind, which writes every heading of an Entry one level down, changes no
+  comparison, and a rename, an edit or a move made in the same commit is followed as in a commit of its own. A
+  setext heading and a heading in a list, a quote or a code block stay as written. The `<body>` of a `section` or
+  `confirm` line stays the body hash as written.
+- R3 needs a non-empty body. A cited one-line item, such as `- D4. Ledger is per registry.`, holds nothing but its
+  title. Rewriting it is a break, never a rename, and a typo fix in it costs one `tessr fix confirm`.
+- Your own change is a step too. For the staged tree and the working tree, the last steps are `HEAD` to the index,
+  and the index to the working tree. Messages call them "your change".
+- A Citation written on a merged branch enters the first-parent chain at the first commit of the chain that holds
+  its introducing commit. The two are compared as one step, as a squash would make them. During a merge, that step
+  ends at the Judged tree itself, and is labelled "your merge of `<12 hex>`", the commit being merged, where any
+  other step of the Judged tree is "your change". The committed merge judges the same step, from the same document
+  to the same bytes.
+
+### 3.4. The verdict for each case
+
+Take a Citation of Address A with meaning m, in a Judged tree T whose node at A, if any, has title t.
+
+| Case | Condition | Verdict |
+|---|---|---|
+| same title | t = m | resolves; nothing to judge, whatever happened to the body |
+| followed, Address kept | the lineage of the node m named is followed to T (R1 to R3, confirmations, section moves) and its Address in T is A | resolves; the new title is recorded in the Derived index as the Citation's effective meaning, silently (a declared label, an Anchor or a list position renamed in place) |
+| followed, Address changed | the lineage is followed and its Address in T is A′ ≠ A | red, `E-CITE-STALE`, with the exact fix: `tessr fix` rewrites A to A′ (a slug heading renamed in place; a node moved by renumbering; a node under a moved parent; a node whose Address a form change moves, each commit being read in the form it declares) |
+| followed to the Entry | a section move ends the lineage at the Entry E | red, `E-CITE-STALE`, with the exact fix: rewrite A to E |
+| dropped | a section move ends the lineage at `-` | red, `E-CITE-DROPPED`, naming the title the Citation meant; no rewrite is offered |
+| broken | the lineage breaks at a step and no confirmation or section move covers it | red, `E-CITE-IDENTITY`, with the named choice of UG-8.4 |
+
+A confirmation covers a break at a step when the Moves file of T holds the line `confirm` (A, title before the
+step, title after it, body before the step) for the Address A that holds the node after the step. The lineage then
+continues with the new title.
+
+A section move covers a break at a step when the Moves file of T, `.tessera/moves`, holds the line `section` (A,
+title before the step, A′, t′, body before the step) for the Address A that held the node before the step. The
+lineage continues at the node of A′ whose title is t′. When A′ is the Entry, the lineage ends at the Entry. When A′
+is `-`, it ends dropped.
+
+- A confirmation is tried first.
+- A move is keyed by its addresses, titles and body, never by a commit. It covers every step at which the node at A,
+  titled as recorded, breaks while A′ holds t′ after it, whichever commit makes that step. It changes nothing in a
+  tree that holds no such step.
+- Only T's own Moves file counts. A move on another branch covers nothing here until T merges it.
+- Titles chain. A Citation's meaning advances through every rename in place, every confirmation and every section
+  move from its introduction to T.
+- Only the first refusal of a lineage is reported. The judgement never guesses a successor.
+- A Citation written in a Registry's Former prefix (UGD-16.2, UGD-8.2) is refused `E-CITE-STALE` before any of these
+  cases. Its one rewrite is the same Address with the declared prefix, its number and segments kept.
+
+### 3.5. What the judgement does not follow
+
+- A swap that also rewrites is not followed. Two sections that exchange labels and are both edited in one commit break
+  both
+  lineages. Each cited one is refused, and you choose. A team that reorders and rewrites together anchors its
+  sections (UG-8.3), or declares a `token` label (UGD-8.1), so that its addresses stop depending on position.
+- A rewritten citing line is re-affirmed (section 3.2.1). Rewrapping a citing line in the commit that re-points its
+  Address is therefore silent. A line `tessr sync` rewrites is introduced again too: a Citation of a dropped section
+  on it reads `E-CITE-SECTION` where it read `E-CITE-DROPPED`. It stays refused, and only the dropped title is no
+  longer named.
+- The title is the meaning. Two nodes that held the same title at one Address over time are the same node.
+- Two git versions may disagree on an ambiguous line, such as one of two identical lines moved within a file.
+  Blame's settings are pinned (section 3.6), and this case remains.
+- The judgement needs git 2.34.1 or later. Below it, or when `git --version` cannot be read, every judgement of a
+  cited section exits 2 with `E-GIT-VERSION`, before any blame, and gives no verdict on an unmeasured git. A tree
+  with no Citation of a section runs no blame, and is not refused.
+
+### 3.6. Git settings that never change a verdict
+
+Each git input that changes blame's answer is fixed on the command line, so a verdict depends on the repository
+alone. A `.git-blame-ignore-revs` file that lists your formatting commits is not read, and there is nothing to do: a
+commit that rewraps a citing line re-affirms its Citation at that commit (section 3.2.1).
+
+| Your setting | What the judgement does | Pinned by |
+|---|---|---|
+| `blame.ignoreRevsFile`, at any level, and `.git-blame-ignore-revs` | not read | `--no-ignore-revs-file`: an empty `-c blame.ignoreRevsFile=` clears nothing, and `--ignore-revs-file=` (empty) leaves a configured file that does not exist fatal |
+| `diff.algorithm` | pinned to `myers` | `-c diff.algorithm=myers` |
+| `diff.indentHeuristic` | pinned to `true`, git's default | `-c diff.indentHeuristic=true` |
+| a `textconv` driver on the citing files | not applied | `--no-textconv` |
+| `blame.showRoot` | not applied | `--no-root`: `true` would attribute every shallow-boundary line to the cut commit |
+| replace refs, `git replace` | ignored by every git call that reads an object | `--no-replace-objects`, a git-level option |
+| `blame.blankBoundary`, `blame.showEmail`, `blame.date`, `blame.markUnblamableLines`, `blame.markIgnoredLines`, `diff.renames`, `diff.renameLimit`, `core.autocrlf` | no effect on an attribution | nothing |
+
+A shallow clone is refused (section 3.2.7). A repository holding a non-empty `$GIT_DIR/info/grafts` is not judged
+either. The judgement exits 2 with one `E-RESOLVE-SHALLOW` located at the grafts file, whose `next:` is `git replace
+--convert-graft-file`. That command turns the grafts into replace refs, which the judgement then ignores.
+
+### 3.7. What the judgement costs, and when
+
+The first judgement of every citing file at a commit blames each of them once, on as many workers as the Tessera
+engine's CPUs and descriptor budget allow (UGD-21). After that, each check blames only the files the new commits
+touched, and the commit hook only the files you changed.
+
+The full pass is paid once per clone. It is paid again after the history changes under it: a tip off the
+first-parent chain of the last one judged, a change of the index's keys, or a deepened clone.
+
+- In CI, a fresh clone pays the full pass on every run. Restoring the Derived index (UG-19.2),
+  `$GIT_DIR/tessera/index/`, from a CI cache is safe. A record naming a commit this checkout lacks, such as another
+  pull request's, is a miss: it is rebuilt,
+  and is never an error. A restore speeds up only what it matches. The records that match turn that run's build
+  into a range call (section 3.8.1).
+- A commit-graph with Bloom filters makes the full pass several times faster. Tessera never writes one. Write it
+  yourself, once, and git keeps it up to date during its own maintenance:
+  `git commit-graph write --reachable --changed-paths`.
+
+### 3.8. The exact attribution
+
+#### 3.8.1. The invocation
+
+Every blame the engine runs is exactly:
+
+```
+git --no-replace-objects -c diff.algorithm=myers -c diff.indentHeuristic=true \
+    blame --porcelain --no-ignore-revs-file --no-textconv --no-root \
+    -L <a>,<a> [-L <b>,<b> …] [^<floor>] <revision> -- <path>
+```
+
+`<revision>` is one of:
+
+| `<revision>` | The call |
+|---|---|
+| `<tip>` | the full call |
+| `<last-seen>..<tip>` | the range call |
+| `HEAD..` | the working tree against `HEAD` |
+| `--contents - HEAD..`, with the staged blob on standard input | the staged tree against `HEAD` |
+
+`^<floor>` is the commit no history behind which is read for the cited Registry (sections 3.2.5 and 3.2.6): the effective
+identity
+baseline or the Registry's adoption commit, whichever is later. It is given when there is one.
+
+There is one call per citing file, with all of the file's Citation lines as `-L n,n` ranges.
+
+Under an adoption commit, the call may credit a line to a commit that does not descend from the adoption commit, one
+that a branch forked before the adoption brought in. That line is blamed again by the same call with
+`--first-parent` added. It is introduced at the commit that call credits, which is where it entered the first-parent
+chain.
+
+Every git call of the engine that reads an object carries `--no-replace-objects`. That covers the calls that walk
+history and the others too: the walk that follows a moved file (UGD-9), the changed-set call, the meaning lookup
+(`cat-file --batch`) and rule 4's root test (`cat-file commit`). The files, the attributions and the meanings are
+judged on one history.
+
+#### 3.8.2. Reading a Citation line
+
+The porcelain output gives each Citation line a commit S, its original path and line, and the `boundary` flag. The
+first rule that applies decides:
+
+1. Not `boundary`: S introduced the line.
+2. `boundary`, range call, S is the last-seen tip L: the line is unchanged since L. It takes the attribution cached
+   at L for its original path and original line. If the cache holds none there, the fallback applies.
+3. `boundary`, S listed in the clone's shallow file (`git rev-parse --git-path shallow`; the file is absent in a
+   full clone): the introduction lies beyond the clone's history. The answer is `E-RESOLVE-SHALLOW`, exit 2, at the
+   Citation. This is checked before rule 4 because git reads a shallow cut as parentless.
+4. `boundary`, S's commit object has no `parent` line: S is a true root commit and introduced the line. Git marks it
+   `boundary` in a full clone too.
+5. `boundary`, any other S.
+   - In a range call, S is an ancestor of L reached through a branch merged after L. An example is a branch forked
+     before L that keeps a line its mainline changed before L, merged after L with the branch's version. The
+     fallback applies.
+   - In the `HEAD..` forms during a merge (section 3.2.2), S is an ancestor of `HEAD` reached through a `MERGE_HEAD`
+     commit: a line the merged branch keeps in the version `HEAD`'s side changed after the fork. The fallback
+     applies.
+   - In a full call this cannot occur (inferred: an unbounded blame stops only at roots and shallow cuts). If it
+     does, the engine answers `E-ENGINE-INTERNAL`, never a verdict.
+
+#### 3.8.3. The fallback
+
+The file is blamed again with the full call at the tip, and every Citation line of that file is taken from it, under
+rules 1, 3 and 4.
+
+For the staged tree and the working tree, the full call is the same blame with no revision: `--contents -` with the
+staged blob, or nothing for the working tree. Its parents are `HEAD` and, during a merge, `MERGE_HEAD`'s commits. A
+line it attributes to the zero id is the Judged tree's. It equals the full build.
+
+#### 3.8.4. The changed set
+
+A range call needs L on the tip's first-parent chain, the same condition as for following a moved file (UGD-9).
+Otherwise the full build runs. The files re-blamed are the files touched by any commit of the range, against any
+parent:
+
+```
+git --no-replace-objects log -m --name-only --no-renames --format= <last-seen>..<tip>
+```
+
+intersected with the files holding Citation lines at the tip. `-m` lists a merge's files against each of its
+parents, and `--no-renames` lists both sides of a rename. Every other citing file keeps its attributions at L,
+copied by path and line.
+
+The rule is "touched", never "blob changed". A file edited then reverted inside the range has the same blob at both
+tips and a new introducing commit.
+
+#### 3.8.5. The working tree and the staged tree
+
+- The changed set is `git diff-index --name-only --no-renames HEAD` (working tree) or the same with `--cached`
+  (staged), intersected with the files holding Citation lines in that tree.
+- `HEAD`'s attributions are first brought current from the last-seen tip, for the lines of `HEAD`'s Citation table
+  in the paths of the judged lines and no other. The judged lines are the judgement's own: for a `--changed` check,
+  the citations `--changed` selects (`tessr help check`).
+- The restriction changes which call answers a line, never its answer. A line on the boundary at `HEAD` takes the
+  fallback, as rule 2 says, when its original path is not a judged path (the judged file was renamed from it in the
+  Judged tree), or when `HEAD`'s record lacks its original line.
+- Nothing else of the judgement reads `HEAD`'s attributions. `HEAD`'s tree, its Entry states and each cited Entry's
+  lineage (the walk of UGD-9, then the steps `HEAD` to index to working tree) are read whole.
+- `HEAD`'s record keeps every line attributed there. A `--changed` check of the staged or working tree, which is the
+  commit hook's and the diagnostics of the editor door (UG-5), pays for its judged files alone. It runs two blames
+  for a file on a record at `HEAD` that holds none of its lines (`HEAD`'s full call, then the tree's `HEAD..` call),
+  and one on a record that holds them.
+- The call is the `HEAD..` form. A line whose commit is the zero id is not committed and is attributed to the Judged
+  tree. A line on the boundary at `HEAD` takes `HEAD`'s cached attribution (rule 2 with L = `HEAD`).
+- The rewrite of `tessr fix renumber` is recognised. It is a line attributed to the Judged tree that is a line of
+  `HEAD`'s version of its file with one Citation or more rewritten from the source of a `section` line of the Judged
+  tree's `.tessera/moves` to its target, every other character equal. Each Citation on it left as written takes that
+  `HEAD` line's attribution, and each one the rewrite wrote stays the Judged tree's. When two lines of `HEAD` or
+  more answer, as for a line written twice, every Citation of the line stays the Judged tree's.
+- During a merge, git gives the blamed contents `MERGE_HEAD`'s commits as further parents after `HEAD`, so `HEAD..`
+  reaches the merged branches' commits that `HEAD` lacks. A line brought by a merged branch, and not `HEAD`'s, is
+  attributed to the commit of that branch that introduced it (section 3.2.2), or falls back under rule 5. Each line
+  present in `HEAD`'s version is attributed through `HEAD`, its first parent.
+
+#### 3.8.6. Workers and determinism
+
+Every blame runs on the engine's one pool of worker processes, one blame per task (UGD-21). The results are merged
+in the Citation table's order (path, line, column), so the index bytes do not depend on the number of workers or the
+order of completion. The pool shares its workers among the requests' batches, so a commit hook's few blames are not
+queued behind another request's full build.

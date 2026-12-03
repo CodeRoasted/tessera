@@ -1,0 +1,53 @@
+[registries.design-notes]
+prefix = "DN"
+title = "Design notes"
+counter_start = 1
+
+[registries.design-notes.storage]
+kind = "directory"
+path = "docs/design-notes"
+
+[registries.adr]
+prefix = "ADR"
+title = "Architecture decision records"
+counter_start = 1
+
+[registries.adr.storage]
+kind = "directory"
+path = "docs/adr"
+
+[registries.rulings]
+prefix = "RUL"
+title = "Rulings"
+counter_start = 1
+
+[registries.rulings.storage]
+kind = "directory"
+path = "docs/rulings"
+
+[registries.roadmap]
+prefix = "RM"
+title = "Roadmap items"
+counter_start = 1
+
+[registries.roadmap.storage]
+kind = "directory"
+path = "docs/roadmap"
+
+[registries.wip]
+prefix = "WIP"
+title = "Work in progress"
+counter_start = 1
+
+[registries.wip.storage]
+kind = "directory"
+path = "docs/wip"
+
+[registries.acceptance]
+prefix = "AC"
+title = "Acceptance criteria"
+counter_start = 1
+
+[registries.acceptance.storage]
+kind = "directory"
+path = "docs/acceptance"

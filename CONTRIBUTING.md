@@ -1,0 +1,193 @@
+# Contributing to Tessera
+
+## Contributing from a fork
+
+A contributor outside the maintainers never mints: a number is granted only by a push to this repository's ledgers,
+which a fork cannot make. You write each new Entry as a Draft, under a Provisional id, and the maintainer grants its
+number when your change lands.
+
+1. **Clone this repository, not your fork.** A fork holds the branches and none of the ledgers, so `tessr check` and
+   the commit hook find no Ledger to read in a clone of it, and refuse `E-CHECK-LEDGER`. Clone this repository, where
+   `tessr` reads the ledgers, add your fork as a second remote, and push your branch there.
+2. **Draft every new Entry**: `tessr mint <registry> "<title>" --provisional` (UG-3). It writes the Entry under a
+   Provisional id, `<PREFIX>-draft-<clone6>-<k>`, writes nothing on any remote, and spends no number. Cite the
+   Provisional id while you write; on your branch the commit hook counts your drafts in one notice and lets the
+   commit through.
+3. **Open the pull request.** Its Tessera check refuses a Provisional id (`E-CITE-PROVISIONAL`, UG-3): that red
+   check is expected, and stays until the maintainer syncs.
+4. **The maintainer lands it.** When the change is accepted, the maintainer runs `tessr sync` on its branch: sync
+   grants each Draft the next number of its Registry, renames its file, and rewrites every Citation of its
+   Provisional id. The maintainer commits those rewrites, and the check passes.
+
+**The contributor licence agreement.** A pull request is accepted only once its author has signed the project's
+contributor licence agreement.
+
+## Where the code lives, and how to run the tests
+
+`src/tessr/` holds `__init__.py` (the version constants), `__main__.py` (`python -m tessr` runs the CLI) and nine
+domain packages (ADR-19). A domain's `__init__.py` is empty, so importing a domain imports nothing and every import
+names its module; a module's file name is unique across the package. A domain imports only the domains below it in
+this order: `engine`, `recovery`, `migrations`, `citations`, `registries`, `config`, then `documents` and
+`foundation`, which import no other domain; `doors` imports `foundation` only, because a door is a fresh process
+per call and must not pay for the engine (ADR-3). The console script is `tessr.doors.cli:main`, the engine starts
+as `python -m tessr.engine.engine`, and the configuration schema, the draft's head and the presets are resources of
+`config` (`config/schema/`, `config/draft.toml`, `config/presets/`). The build digest covers the whole package directory
+(UG-21.1).
+
+`tests/` mirrors the domains: one directory per domain, each test file named `test_<module>.py` or
+`test_<module>_<aspect>.py` after a module of its domain, plus `system/` (the product as a whole: the repository
+checking itself, installation, locality, the Action, the layout), `measure/` (the scorers of `tools/measure/`),
+`support/` (what test files share; no test file imports another) and `fixtures/`. `tests/system/test_layout.py`
+checks every rule of this section from the tree (AC-136 to AC-139).
+
+A developer's fast run needs `pytest-xdist` and leaves the `slow` criteria out:
+
+```
+pytest -n auto --dist worksteal -m "not slow" -p no:cacheprovider
+```
+
+Without `-m` the same command runs everything; the `slow` criteria alone run serially, `pytest -m slow -p no:cacheprovider`,
+so that their latency and fairness figures are not read under the load of other tests. On a parallel run the workers take
+the longest tests first, one each (`tests/support/order.py`); a serial run keeps the collection order, and both run the
+same tests. A test still running after 600 s, the `thread_stacks_seconds` bound, writes every thread's stack to the run's
+standard error, and again each 600 s more; a failing test's report carries every thread's stack at the failure
+(`tests/support/stacks.py`).
+
+| Domain | Subject | Modules |
+|---|---|---|
+| `engine/` | the engine process, its operations, its response bounds, its limits and its connections | `engine`, `service`, `bounds`, `limits`, `connections` |
+| `recovery/` | the red buttons (ADR-13) | `reset`, `purge` |
+| `migrations/` | form migrations and moves that keep every id | `migrate`, `move` |
+| `citations/` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `links`, `resolution`, `brief`, `suggestions`, `hints`, `navigation`, `ignore`, `naming`, `scopes`, `horizon`, `check` |
+| `registries/` | a Registry's state: judged trees, the Ledger, Entry states, convergence | `trees`, `history`, `index`, `ledger`, `granted`, `allocator`, `entries`, `names`, `adoption`, `converge`, `agents` |
+| `config/` | the declaration: parse, validate, name files, propose; its schema and presets | `config`, `wildmatch`, `template`, `detect` |
+| `documents/` | a document's bytes read into addressable text | `markdown`, `anchors`, `address`, `forms`, `rows`, `shapes` |
+| `foundation/` | what every process shares: errors, git, the locks, the log's stamp, per-clone state, the wire, the hint's note, and the pinned text functions every reader of a word applies: the one slug and case folding, over the Unicode 15.0 tables, and the edit distance | `errors`, `gitio`, `lock`, `logstamp`, `runtime`, `wire`, `notes`, `unicode15`, `slug`, `spelling` |
+| `doors/` | the thin clients (ADR-3) and the LSP and MCP doors' log | `cli`, `client`, `doorlog`, `hint`, `lsp`, `mcp` |
+
+Each module's docstring states its responsibility.
+
+A request flows `cli` → `client` → HTTP → `engine` → `service` → (`config`, `converge`,
+`allocator` → `ledger`, `gitio`). Reads (`status`, `setup validate`, `resolve`, `adopt --plan`,
+`registry migrate --plan`) run on the request thread;
+every side effect runs on the engine's single worker thread, one at a time; the mint requests
+waiting at the head of the queue when the worker reaches the first of them run as one operation.
+
+## The tests workflow
+
+`.github/workflows/tests.yml` runs Tessera's own test suite on a GitHub-hosted Linux runner. It installs its tools
+pinned: the Python ones from `.github/test-requirements.txt` under `--require-hashes`, and Claude Code as the native
+binary at the version `tests/fixtures/validated-claude-code-version.json` records, checked against its sha256 before
+it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails when
+the workflow installs another one.
+
+**The linter runs before the suite.** The workflow's first check is `ruff check src tests tools ci`, at the version
+`.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or
+variable, an undefined name, a redefinition, an f-string with no placeholder, an invisible character written
+unescaped, a `noqa` that silences nothing), never style. Any finding fails the job before the suite starts. The
+configuration names its ruff version (`required-version`), so a ruff of another version refuses it on a desk too.
+The same step, at the same pin, closes the job of Tessera's own gate, `.github/workflows/tessera.yml`, which runs on every pull request
+and every push to the Default branch: it runs whatever the check before it found, and any finding fails that job.
+
+**A landing runs the tests its change can break.** A landing runs the suite through
+`python3 tools/suite.py --base <the main it lands on>`, which reads the paths the change names
+(`git diff --name-only --no-renames`) and runs the parallel half, every test not marked `slow`, over what they select:
+
+- every test, when a path is under `src/`, `tests/support/` or `tests/fixtures/`, is a `conftest.py` or an
+  `__init__.py` under `tests/`, is pytest's configuration (`pyproject.toml`, and at the root `pytest.ini`, `tox.ini`,
+  `setup.cfg`, `conftest.py`), `.github/test-requirements.txt` or `tools/suite.py` itself: a change under `src/`
+  reaches about 96 % of the suite's time through the CLI and the engine (measured 2026-11-19), so no finer rule pays;
+- a changed `test_` file: that file;
+- any other file under `tests/`: every test file of its directory;
+- any other path, a document, the agent files, the editor extensions, the action, a workflow, a tool: the tests
+  marked `reads_repository`.
+
+The script prints the rule each path met. Its parallel half runs 8 workers with `--dist worksteal`, its scratch
+(`--basetemp`) a fresh directory on the memory filesystem `/dev/shm`, removed after the run; `--workers` and
+`--scratch disk` change either.
+
+**A test that reads the repository says so, or it fails.** A test that reads a file of the repository outside `src/`
+and `tests/` (a document, `tools/`, `ci/`, `editors/`, `action.yml`, the repository's history), or runs git or
+`tessr` in it, carries `@pytest.mark.reads_repository`, on the test itself. The audit in `tests/support/reads.py`,
+loaded by `tests/conftest.py`, fails at its teardown any test that does so unmarked, and names what it read: a
+file opened or a directory listed in the test process, a process started in the repository, or one whose arguments
+name such a file (`git clone <the repository>`, `bash ci/action.sh`). It charges a test with what its wider fixtures
+read when they were built (a module's clone of the repository) and with what its module imports of the repository
+(a scorer of `tools/measure/`). A process the test starts elsewhere reads unseen, which is why its arguments are
+read. So the selection of a documents-only landing cannot go stale silently: a new test that reads a document fails
+until it is marked.
+
+**The slow criteria run where they can change.** Four tests are marked `slow`, each because what it reports reads
+time or the CPUs, which the load of other tests would skew: the single-client latency, whose figure is its point; the
+fairness between two clones, whose verdict compares their mints over a fixed real time; AC-250's check during a cold
+full build, on an engine held to a few CPUs; and AC-323's warm graph against a warm check, a ratio of two times. So
+they run serially, never under pytest-xdist, after the parallel half. A test that only takes long runs in the parallel
+half, split where it can be: AC-43's round trip, pure computation, as one test per table template and slug policy;
+AC-8 and AC-9, which assert no time and keep under two cores busy; and AC-244's two-minute flood, which waits on the
+clock with 1 s of CPU (measured 2026-11-20). A change whose selection holds the tests marked
+`reads_repository` runs the slow ones so marked (AC-250's, which builds its corpus with a script of `tools/measure/`);
+every slow test runs when the change names a path that can change their outcome:
+
+- anything under `src/`, because the criteria start the CLI and the engine, which load the whole package;
+- `tests/support/` and `tests/fixtures/`, their harness and its fixtures;
+- every `conftest.py` and `__init__.py` under `tests/`, because pytest loads each conftest on a test's path and an
+  `__init__.py` changes how its directory's modules are imported;
+- every file other than a `test_` file in a directory holding a slow-marked file, because pytest puts that directory
+  first on `sys.path`, so a module there shadows what the criteria import, the standard library's included;
+- `pyproject.toml`, and at the repository's root `pytest.ini`, `tox.ini`, `setup.cfg` and `conftest.py`, pytest's
+  configuration (a `pytest.ini` replaces pyproject's whole table) and its root conftest; and
+  `.github/test-requirements.txt`, the tools' pins;
+- any file under `tests/` that holds a `slow` mark before or after the change.
+
+`.github/workflows/tests.yml` runs every test, both halves, on every dispatch by default and every night at 03:23 UTC,
+as `tools/suite.py --full` runs them.
+
+**The full suite runs every 20 commits or 4 hours, and a red one stops the landings.** The full run is both halves
+over every test, its scratch on disk, the filesystem users have. `tools/suite.py` records its verdict, by the commit
+it ran on, in `tessera-full-suite.json` in the clone's git directory, which every worktree of the clone shares. A
+`--base` run is that full run, instead of a selection, when it is due:
+
+- no full run is recorded on the main the change lands on or on the 19 commits before it (a landing carries one
+  commit or more, so this is 20 landings at most); a run on a commit that never reached main, a builder's or a
+  stopped landing's, is in no main's history and counts for nothing;
+- the nearest recorded run in that history was red: every landing then runs the full suite, so none lands until one
+  is green;
+- the main it lands on has a commit time 4 hours or more past that run's commit. The period is read on commit times,
+  never on a clock: a main that has not moved has nothing new to judge.
+
+So the periodic run lives in the landing itself, with no scheduler to keep alive: the landing that finds it due runs
+it, on the commit about to become main. `python3 tools/suite.py --full` runs and records one by hand, on the
+commit checked out; `--decide` with either form prints what would run and runs nothing. It is not a hosted
+workflow: while the repository is private, hosted minutes are scarce, and a hosted run could not stop a landing
+on the desk.
+
+**How long the suite takes.** Measured on 2026-11-19 (4 448 tests, 10 of them `slow`), on the
+8-core desk the landings run on, Python 3.12.3, pytest 9.1.1, pytest-xdist 3.8.0, each run under the suite lock and a
+10 GB memory cap, one at a time, the load average at its start between 1.2 and 4.0. Times are pytest's own, and in
+brackets the script's whole run:
+
+| Run | Its runs |
+|---|---|
+| A documents-only landing: the 386 tests marked `reads_repository` in parallel, then the one slow test so marked | 90.7 s, 88.3 s, 88.9 s; then 19.4 s, 19.5 s, 20.1 s (111 s, 109 s, 111 s) |
+| A landing under `src/`: the parallel half, 8 workers, `worksteal`, scratch in `/dev/shm` | 543.3 s, 484.6 s, 478.4 s (with the slow half: 975 s, 908 s, 904 s) |
+| The full run: the parallel half on disk, 8 workers, `worksteal`; then the slow half | 543.8 s; then 446.3 s |
+| The parallel half as landings ran it before: 4 workers, xdist's default `load`, on disk | 933.3 s |
+
+Two identical runs on this desk have differed by 92 s, so a single figure carries that much doubt.
+
+**A missing tool skips on a desk and fails in CI.** A test that needs a tool a developer may not have (`claude`, the
+`pre-commit` framework) skips, naming the tool, so a developer without it still runs the suite. The workflow sets
+`TESSERA_TESTS_REQUIRE` to the tools it installs (`claude pre-commit`), and there the same test fails instead: a tool
+the job lost never turns its tests into green skips. A name in that variable that no test requires fails as well.
+Only the workflow sets it; a developer who wants the CI rule on a desk sets it by hand.
+
+**A run tests the commit it runs on.** A test that needs this repository as a clone (the dogfood tests,
+the record cache's, the extension's install and preview) clones the checkout's `HEAD` and makes it the clone's
+Default branch, local and remote-tracking, so `--tree default` reads it too; the registries' ledgers are fetched into
+the clone's `refs/tessera/fetched/*` and never into its allocator refs. Where the local `main` points never matters:
+a run on a branch, or on a merge commit before `main` moves to it, judges that commit. Only committed bytes are
+cloned, so a change those tests read is judged once it is committed.
+
+**The Change Date is no date.** The `Change Date:` line of the root `LICENSE`, and of its two copies below
+`editors/`, reads four years from the date each version is first publicly distributed, so a release writes nothing
+in the licence; AC-239 keeps the three copies byte-identical.

@@ -1,0 +1,7 @@
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+/editors/vscode/node_modules/
+/editors/vscode/*.vsix

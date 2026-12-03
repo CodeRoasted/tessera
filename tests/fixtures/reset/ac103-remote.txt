@@ -1,0 +1,20 @@
+reset dec (remote origin): epoch 1
+parent <sha-1> counter 8 (remote head)
+witnesses:
+  W1 histories: 8 (<sha-1>)
+  W2 high-water mark: 8 (<sha-1>)
+  W3 reset refs: none
+  W4 branch tips: 5 (refs/heads/main:docs/dec)
+  W5 --floor: none
+floor 8 (set by W1)
+kept 4: DEC-1, DEC-2, DEC-4, DEC-5
+retired 1: DEC-3
+released 3:
+  DEC-6	docs/dec/notes-x.md	unnumbered
+  DEC-7	docs/dec/notes-y.md	unnumbered
+  DEC-8	docs/dec/notes-z.md	unnumbered
+citations of released ids on the default branch: 0
+digest <digest>
+configuration: default branch at <commit>
+next: tessr adopt docs/dec --plan
+next: tessr check --tree default

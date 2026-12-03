@@ -1,0 +1,8 @@
+schema = 14
+
+[project]
+name = "__PROJECT__"
+default_branch = "__BRANCH__"
+
+[allocator]
+remote = "__REMOTE__"

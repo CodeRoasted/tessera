@@ -1,0 +1,760 @@
+# ADR-3 — One engine per clone, thin doors
+
+## 1. Context
+
+Tessera is reached by many clients at once: a human at the command line, a commit hook, an editor,
+several agents. Each mint, adoption or migration is a side effect on shared state (the ledgers, the
+working tree), and each read must answer the same question the same way whichever client asks.
+
+## 2. Decision
+
+- **One engine per clone** (RUL-4). An OS file lock on `$GIT_DIR/tessera/engine.lock` makes it
+  exclusive: a second engine start exits without serving, and its client connects to the running
+  one. The engine is started on demand by any client when none answers, and exits after an idle
+  period (10 minutes by default, set per user, never per project).
+- **An engine serves one clone, and proves which** (from a usage audit of UG-4).
+  A copied clone, `cp -r` of its directory, carries the original's `engine.json`, its key included, and its
+  `clone-id`; a client that trusted them reached the original's engine, which minted on the original's remote and
+  wrote into the original's working tree.
+  - *The lock decides first.* A client trusts `engine.json` only while the OS lock on its own
+    `$GIT_DIR/tessera/engine.lock` is held. A copy's lock file is another file that no process holds, so in a copy
+    the client starts its own engine, which takes the lock and writes its own `engine.json`.
+  - *The proofs bind the clone, and the engine judges its identity.* The engine records at start its clone id and the
+    device and inode of its `$GIT_DIR`, the ones `clone-id`'s second line holds. Each request names the client's
+    `$GIT_DIR` as the client spells it, in `X-Tessera-Git-Dir`, its bytes percent-encoded, and both proofs carry that
+    header's value as sent, as they carry the request target: the client's is computed over `tessera client` LF
+    `<nonce>` LF `<clone id>` LF `<git dir>` LF `<method>` LF `<path>`, the engine's over `tessera engine` LF
+    `<nonce>` LF `<clone id>` LF `<git dir>`. The engine admits a request only when the directory the header names and
+    the `$GIT_DIR` path it recorded at start both have, at that request, the device and inode it recorded; finding its
+    own path no longer names its directory (the clone moved or deleted while it ran), it refuses the request and stops,
+    as an idle exit does, so the client starts the engine of the clone where it now stands. The identity is read on
+    the engine's side alone, by Python's `os.stat`, on every operating system the engine runs on: no door computes it,
+    so a door that cannot read a device or an inode, the Claude Code mod, sends the path git prints. An identity, not
+    a spelling: two spellings of one directory (a symbolic link, `/var` and `/private/var` on macOS, a short or long
+    name on Windows, a drive letter's case) name one identity, and no two producers of a path need agree. A copy has
+    another inode wherever it stands, at the path its original's running engine recorded included (the original
+    moved or deleted and a copy put in its place, before any command in the copy), the one place a path compared as
+    a string would let it through, since the mod draws no clone id and tests no lock. A door and an engine on two
+    operating systems sharing one clone's directory (WSL and Windows) name paths the other does not resolve to its
+    directory, so each reaches its own. An engine that receives another clone's proof refuses it as any unproven
+    request, and a client that receives another clone's proof counts the request as not sent, so even an engine that
+    holds the right key never serves a request meant for another clone. Not chosen: the device and inode in the
+    proofs, which every door must then read itself, and the mod's runtime gives no device or inode; a path compared
+    as a string, which two spellings of one directory break and a copy put at its original's path passes.
+  - *A copy gets its own identity.* `clone-id` records the clone id with the device and inode of the `$GIT_DIR` it
+    was drawn for, two lines, `<id>` then `<st_dev> <st_ino>`. The file is written under an OS lock on
+    `$GIT_DIR/tessera/clone-id.lock`, to a temporary file of the same directory then moved over `clone-id`, so a
+    reader never sees it torn. A `clone-id` that does not hold those two
+    lines, whoever wrote it, is drawn again under that lock: there is no earlier format to read
+    (ADR-1.2), so this repository's one-line files, written before the binding, are each drawn
+    again once, the original's and its copies' alike, and no two clones keep one id. A
+    clone whose `$GIT_DIR` has another device or inode, a copy, draws a new clone id at its first
+    command and rewrites the file; a clone moved within one file system keeps its inode, so its id. Its high-water
+    marks are kept: the copy saw the heads the original saw. A copy whose remote URL still names the original's
+    remote still writes there: that is the copy's configuration, which `git remote -v` shows, and no check of the
+    engine can change it.
+  - *The upgrade, before the first release.* Tessera has no release and no user but this repository, so this rule
+    keeps no earlier proof form (ADR-1.2): an engine of the build before it
+    answers a client of this rule with a proof the client does not take, and is stopped once by hand, `tessr
+    engine stop` run with the build that started it, or left to its idle exit, 10 minutes after its last request.
+  - **What breaks if this is wrong.** A copy, a common move when a user experiments, writes numbers into another
+    repository's Ledger and files into another working tree, in silence: the one failure a gate cannot see.
+- **One product version** (from a usage audit of UG-11.1). The version of Tessera is the
+  package's, `[project] version` in `pyproject.toml`, the number the package is built and installed under, and a release's once there is one.
+  `ENGINE_VERSION` is that number, read from the package's own metadata, never written a second time, and every
+  output that names a version prints it: the Action's install step, `tessr system engine status`, the engine's and the
+  doors' log lines, `engine.json`'s `engine_version`, the API's `engine_version` and the MCP `serverInfo`.
+  `API_VERSION` stays a separate number: it names the wire protocol, not the product.
+  - **Version skew is unchanged by it.** No comparison between a client and an engine reads the version number:
+    they compare the build digest and `API_VERSION`. The number now lives in the package's metadata (the
+    installed `dist-info`, outside the package directory the digest hashed), so the digest hashes it first: the
+    SHA-256 of `<version> NUL` then every file of the package as before (UG-21.1). A new product number is then a
+    new build, and an engine of the old one is replaced as any other build is. **What breaks without it:** a bump
+    of the version alone leaves the digest unchanged, and an engine of the old number keeps serving the new
+    package's clients until its idle exit, every output naming a version that is no longer installed.
+  - **A copy of the package that was never installed has no version, and is refused by name.** `import tessr`
+    reads no metadata, so it succeeds; the first command that needs the version, every command, since each sends
+    its build, refuses `E-INSTALL`, exit 2, located at the package directory, `expected` `an installed package`,
+    `found` `a copy of the package with no metadata`, `next` `install it: pip install <the project directory>, or
+    pip install -e <it> for a checkout`. No fallback number is kept: a second source of the version is what this
+    rule removes, and a copy run without installing is no supported way to run Tessera, a test rig that runs
+    a snapshot through `PYTHONPATH` included, which installs it instead. **What breaks with a raw import error:**
+    a door, an agent or the Action reads a Python traceback with no `next:`, against the rule that every refusal
+    says what to do.
+  - **What breaks if this is wrong.** Two numbers for one build: a bug report naming `0.4.0` matches no release,
+    and an agent's `serverInfo` names a version no one can install.
+- **Every side effect runs on one serial queue**, one at a time; reads do not wait behind side
+  effects longer than one operation.
+- **The engine defends its availability against connections that have not proved the key** *(decided on 2026-11-05, on the
+  connection-flood audit of that day; UG-21.1, AC-245)*, another account of the machine included. A
+  connection's whole head has one deadline, 5 s from its acceptance, and one size, 8 192 bytes, before its credential is
+  read; only a connection admitted by the proof holds the stop and the idle exit, and the stop closes the others; the
+  engine serves at most N connections at once, N its descriptor budget less its own needs, and a connection accepted
+  when N are open displaces the oldest unadmitted one. Why, measured on 2026-11-05 on Linux under one account with no
+  credential: one connection trickling a byte every 2 s held the stop 57 s, every door failing `E-ENGINE-UNREACHABLE`
+  meanwhile and a pre-commit check failing closed; 1 100 such connections spent a 1 024-descriptor limit and every door
+  waited for the flood to end; each held 6.2 MiB of headers and a thread of the user's account.
+  On a machine shared by accounts, that is one account stopping another's commits, and a bill that reaches the host
+  (memory, the OOM killer) and the account (its process limit). The concession that availability was not defended
+  was written before these costs were measured; it is withdrawn. Still not defended: a process of the engine's own
+  account, which can kill the engine, and a squatter on a dead engine's port (section 4).
+- **Thin doors, one implementation.** The CLI, the commit hook, the language server (RUL-5,
+  RUL-40) and the MCP door are thin clients of one versioned engine API: they parse, call and
+  print, and no client duplicates logic. Every response carries the coordinate it was computed
+  at (the default-branch commit the Desired state was read from).
+- **Transport** (RUL-7): HTTP on `127.0.0.1`, an ephemeral port, the port and a random key of 256
+  bits in `$GIT_DIR/tessera/engine.json`; the engine refuses a request without the key's proof
+  (compared in constant time) or with a `Host` header other than `127.0.0.1:<port>`.
+- **The key's boundary is the account** (2026-10-28, AC-193). The key guards the whole API,
+  every read of the repository and every side effect, a Ledger push under the user's git
+  credentials included, against every other local account and against the pages the user's
+  browser loads. It does not separate the processes of one account, and it guards nothing against
+  an account that can already write the clone. So, on every OS and from the file's creation,
+  `engine.json` is readable by the engine's account only: mode 0600 on Linux and macOS; on Windows,
+  where the mode is not enforced, a protected DACL holding one ACE, full control for the engine
+  process's user SID, given by `CreateFileW` before any byte is written and never inherited from
+  the directory. The listening socket admits no second bind of its address: `allow_reuse_address`
+  is off on every OS, and Windows sets `SO_EXCLUSIVEADDRUSE`.
+- **The client authenticates its engine** (2026-11-05, AC-241). `engine.json` names an
+  engine only while that engine lives: one that dies without its exit path leaves the file behind,
+  and a process that binds its port afterwards would receive the next client's request and answer
+  it. So the engine draws at each start a **key** of 256 bits, which `engine.json` holds and which no client and no engine ever sends. A client draws a
+  **nonce** of 128 bits for each connection and sends it with its **proof**, an HMAC-SHA256 of the
+  nonce, the method and the path under the key. The engine answers every
+  request that proof admits with its own proof, an HMAC-SHA256 of the nonce under the key, on its
+  go-ahead and on its final answer, and gives no proof to a request it refuses. A client sends no
+  request body before a go-ahead has proved the key: every request that carries a body but
+  `shutdown`, whose body is `{}`, waits for the go-ahead, a read as a side effect. A client takes no
+  go-ahead and no answer that does not carry the proof. A peer that does not prove the key is not
+  that file's engine: the client sends it nothing more, takes nothing from it and counts the request
+  as not sent, reading `engine.json` and the lock again within its start deadline, and starting no
+  engine while the lock is held; past the deadline, `E-ENGINE-UNREACHABLE`, its `found` naming the
+  port and how many answers did not prove the key. No token is drawn or admitted: an `engine.json` that
+  names no key, no answer bound or no build, is an earlier build's, which a client treats as a peer that does not prove the
+  key (ADR-1.2, nothing kept for compatibility before the first release). A client's wait for the lock after any
+  `shutdown`
+  it sent also ends when `engine.json` names another engine than the one it sent the stop to (the
+  file is there and its bytes are not those the client read before sending): that stop reached no
+  engine of the file's, and the client counts it as not sent, the time waited being the stop's, not
+  the start deadline's. The engine writes every connection without Nagle's delay (`TCP_NODELAY`), so a
+  request sent in two steps waits for no delayed acknowledgement.
+- **One build per engine** (RUL-68). The engine computes at start a build digest over its own
+  package files and writes it to `engine.json`; every client sends its own digest. A client of
+  another build stops the engine and starts its own instead of being refused; `shutdown` is
+  accepted from a client of any build. Only an engine that will not stop makes the client fail,
+  `E-ENGINE-VERSION`, its `next` the step that finds the lock's holder, never a pid (AC-242, section 3.6). The
+  digest is of the package's bytes as installed, so
+  tessr's own repository declares a `.gitattributes` that makes a checkout hold its commit's bytes on
+  every OS: `* text=auto eol=lf`, and `-text` on the test fixtures and the recorded evidence (the
+  baselines' corpora, raw outputs and runs, the measurements' JSON and JSON Lines records, the audits'
+  logs), whose bytes are what was recorded. One commit then has one build digest on every runner.
+  - **The same digest, taken without the cost of finding it.** Every command that sends a
+    request takes its build once, so the digest's cost is paid by every CLI process. The digest itself is unchanged:
+    its bytes, its order and its version are the definition above, so no engine of an earlier build is replaced by
+    this one for any other reason than its bytes. Its computation changes in two places:
+    - *The walk.* The package directory is walked by `os.scandir`, each entry's relative path built as bytes with
+      `/` between its components, a symbolic link and `__pycache__` skipped as the definition says, the files sorted
+      by those bytes and each read once. Measured on 2026-11-15 (Python 3.12.3, WSL2, 80 files, 2 448 869 bytes,
+      page cache warm, median of 15): 11.8 ms for the current walk, 2.4 ms for this one, the two digests equal. The
+      current walk's cost is `pathlib`'s per-path objects, not the reading (2.2 ms) nor the hashing (1.1 ms).
+    - *The version.* An installed package reads the `Version:` line of the `METADATA` file of the one
+      `tessr-<version>.dist-info` directory beside its package directory, the distribution the imported package was
+      installed from; none, or several, is the copy with no version, refused `E-INSTALL` as today. A package imported
+      from its source tree reads `pyproject.toml` with `tomllib`, as today. `importlib.metadata` is no longer read: on
+      the same desk, `metadata.version` of an installed distribution (`pytest`, 44 entries in its `site-packages`; no
+      wheel of tessr was installed to measure) costs 27 to 30 ms per process, its import and its search of every
+      path entry, and reading that distribution's `METADATA` beside its package 0.06 ms.
+    - **Not chosen.** (a) A cache of the digest keyed by each file's size and modification time: a file rewritten
+      with the same size and time keeps the old build, so a client of new code is served by an engine of the old,
+      the failure this rule exists to prevent; the build is the bytes. (b) A digest stamped into the package when it
+      is built: a checkout and an editable install change without a build, and the stamp is a second source of the
+      build, as a second source of the version was (above). (c) A hand reader of `pyproject.toml` in place of
+      `tomllib` in a checkout: it saves about 2.5 ms on the developer's path alone, and is a second TOML reader that
+      must agree with the build backend on the one number every output names.
+    - **What breaks if this is wrong.** A walk that orders or spells one path differently from the definition gives
+      another digest for the same bytes on some platform or file system: every client then replaces the engine its
+      peers started, one engine start per request. So the digest is proven against the definition computed
+      independently, on a package tree that holds each case the walk must skip or order.
+- **A start is bounded by one deadline** (2026-10-28). A request that has to start an engine waits at
+  most the start timeout, 15 s, counted from its first start and never moved by a later one; within
+  it the client starts at most one engine every 2 s; past it, `E-ENGINE-UNREACHABLE`, whose `found`
+  names how many engines it started and whose `next` names the engine log.
+- **A setting is checked before any engine starts** (2026-11-12). The engine's numeric settings,
+  `TESSR_ENGINE_IDLE_SECONDS` (a number of seconds greater than 0), `TESSR_MINT_RETRY_SECONDS` (a number of seconds,
+  0 or more) and `TESSR_RECORD_CACHE_BYTES` (a whole number of bytes, 0 or more), are read by the client before it
+  starts an engine, since the engine inherits its environment, and again by the engine before it takes its lock.
+  A value that is not one, `bogus`, `inf` and `nan` included, is refused `E-CONFIG-ENV`, exit 1, located at the
+  variable's name, `found` its value, `next` `set <variable> to <kind>, or unset it for the default (<default>)`:
+  the client starts no engine, and an engine started by an earlier client writes that refusal as one log line and
+  exits, so the client's `E-ENGINE-UNREACHABLE` names the log that holds it. **What breaks if this is wrong:** the
+  engine fails on its first statement that reads the value, every start dies, and the user waits out the 15 s start
+  deadline for an `E-ENGINE-UNREACHABLE` that names no variable (measured: section 3, one deadline).
+- **A client that cannot create its socket fails at once**. A client creates the socket it reaches
+  its engine with as a step of its own, before it connects and before it starts an engine. When the OS refuses that
+  step, the request fails `E-ENGINE-UNREACHABLE`, exit 2, located at `engine.json`, with no wait: its message is `this
+  process cannot create a socket`, its `expected` `a TCP socket to reach the engine at 127.0.0.1`, its `found` the
+  refusal as the OS words it, `<error type>: <error text>`. On Windows with no `SYSTEMROOT` in the environment, where
+  the socket provider is not found (`[WinError 10106]`), `found` ends `, with no SYSTEMROOT in this command's
+  environment` and `next` is `set SYSTEMROOT to the Windows directory (C:\Windows on most machines) in the environment
+  that runs this command, then run it again`. In every other case `next` is `let this command create a TCP socket, which
+  is how it reaches its engine at 127.0.0.1, then run it again`. The client starts no engine and sends nothing. The hook
+  door and the completion callback, which wait for no engine, start none either and answer as for an engine that does
+  not answer. A stop with no engine running needs no socket and answers as it does.
+  - **Why at once.** Creating a socket asks nothing of any engine. Its refusal is the caller's own, of its environment,
+    its sandbox or its open-file limit, and no engine start, no later attempt of the same request and no stop changes
+    it. The start deadline's 15 s, which a connection that could not be opened is granted, buy nothing here, and their
+    refusal, `no engine answers` after `0 engine starts`, sends the reader to an engine log that holds nothing about it
+    (the Windows run of 2026-12-02).
+  - **Told by the call, never by the error's number.** A connection the OS refuses, resets or times out says something
+    of the peer, an engine not listening yet or one just gone: it stays a request not sent, tried again within the start
+    deadline. The two are told apart by which call failed, the socket's creation or its connection. A list of error
+    numbers differs from one OS to the next and is wrong on the first number it leaves out.
+  - **Why before any start.** The client could not reach the engine it started, and that engine inherits the environment
+    that refused the socket.
+  - **Not closed.** A sandbox that lets a process create a socket and refuses its connection to `127.0.0.1` still waits
+    out the start deadline. Which error such a refusal raises, on each OS, is not measured, so it is not ruled.
+  - **What breaks if this is wrong.** Without it, every command in such an environment waits 15 s and names the engine,
+    which is sound, as the fault. With it, a refusal that would have passed within the request, a descriptor freed in a
+    long-lived door, fails one request that the next one serves.
+- **An internal failure says what completed.** An unexpected defect answers `E-ENGINE-INTERNAL`
+  naming the phase that failed and whether the side effect had completed, so no reader retries a
+  non-idempotent mint blind.
+- **Platforms** (RUL-116): Linux, macOS and Windows as a Python package, Windows by its own
+  track ahead of the signed binaries, which add signing and distribution on all three. A minimal VS Code extension is built with the language server and published
+  with distribution (RUL-48).
+- **The language is Python** (2026-10-28, RUL-119): the engine, the doors and the CLI are one Python package,
+  with no Rust port and no native extension (a PyO3 module, a C parser, a compiled JSON codec). Performance is
+  met by removing work, never by a faster language: the Derived index's records are written without `fsync`
+  (AC-194), the entries of a Judged tree are read in one batch (AC-195), every Entry's timeline comes from one
+  history pass per storage path and tip (AC-196), and the engine keeps decoded records in a bounded cache
+  (AC-197). The cache resists a scan (built on 2026-11-17; from the second dry run on a private documentation repository, where a 96 MiB identity
+  working set under the 64 MiB default budget, evicted least recently used first, was served nothing). A request may
+  evict, to admit a record it missed, only a record that neither it nor the request before it has read or stored,
+  least recently requested first; when no such record is left, the miss is not admitted. So a working set over the
+  budget keeps a budget's worth of it, the next identical request is served every record of that share it asks for,
+  whatever order it asks in, since its own misses can no longer evict what the request before it kept, and a record
+  no request asks for twice in a row leaves at the next miss that needs its room: the cache follows a changed working
+  set within two requests. The budget stays 64 MiB by default: sized from the working set, the engine's memory would follow the
+  repository with no bound. The question reopens only on one of the evidence thresholds of the performance audit of
+  2026-10-28, measured after those four fixes with the audit's generator and rows:
+  - **a native extension, for one routine**: a re-measured row that misses its budget and spends more than half
+    of the engine's time in one pure-Python routine (the candidates the audit names: the CommonMark parse of the
+    Citation scan, and the decoding of index records);
+  - **a rewrite**: a product requirement for one-shot CLI calls under 50 ms, or a row that misses its budget
+    with a Python-bound share above half of the engine's time after the audit's items 1 to 7 and a
+    commit-graph.
+- **The edit-time budget** (AC-77): `check --tree staged --changed` after a one-file change, warm Derived index,
+  under 2 s at the 95th percentile on this repository, on the reference machine. **At scale it is a target,
+  not a gate**: on the audit's generated corpora of 1 000 and 5 000 documents, the warm rows (staged W,
+  worktree V, after a commit P) are held to the same 2 s at the 95th percentile and published as measured
+  against it with each fix. One scale row is a gate, because it misses today for one reason a fix removes:
+  the staged row at 1 000 documents (2.2 s, AC-195). The cold rows (index deleted, I; full check, D) get no
+  budget at either size: they are bound by git's blame and history logs over the corpus's depth, CPU inside
+  git that no change to Tessera's own work removes, and at 5 000 commits they take minutes without a
+  commit-graph. The scale test on a large public repository confirms or restates each number.
+
+## 3. Why
+
+- Serialising side effects in one process is what makes concurrent agents in one clone safe
+  without locks in every client, and what gives group commit a queue to batch.
+- A thin client cannot disagree with another: the same question reaches the same code, so a
+  verdict in the editor is the verdict at commit time and in CI.
+- Localhost HTTP works the same on Linux, macOS and Windows, and the MCP door can speak it
+  directly; a Unix domain socket has no uniform Windows story in Python's asyncio.
+- Comparing only a version number let an engine started before an upgrade serve the new code's
+  clients for up to the idle period, and the old refusal's own advice (`tessr engine stop`) could
+  not work, since the client refused the endpoint before sending the shutdown. A digest of the
+  package's bytes covers every version number it contains.
+
+- **One deadline**: an engine that dies at start was otherwise restarted forever, each restart
+  moving the deadline 2 s on, so `E-ENGINE-UNREACHABLE` never fired. Measured on 2026-10-28 on Linux:
+  `TESSR_ENGINE_IDLE_SECONDS=bogus tessr status` was still waiting when killed at 30 s, after 15
+  engine starts; on Windows 11 on the same day, more than 5 minutes and 99 starts. Any
+  start failure became a hang, the worst failure a CI step or a hook can have.
+- **The checkout's bytes**: without `.gitattributes` a Windows checkout under the installer's
+  default `core.autocrlf=true` holds CR LF, so one commit had two build digests (measured on
+  Windows, and on Linux with `git -c core.autocrlf=true clone`: `8c490b50b7a5…` against
+  `a11d43ef12c3…` on 2026-10-28, equal once the attributes apply). A recorded artifact under `text=auto`
+  would have its CR LF rewritten on `git add`, altering evidence silently, hence `-text` there.
+
+- **The account as the boundary**: an account that can read the clone but not write it must
+  not gain the engine's verbs through the key, while one that can write the clone already holds
+  everything the key gives, through `.git/hooks`. Measured on Windows 11 on 2026-10-28: the 0600
+  mode reads back as 0666 and enforces nothing; `engine.json` inherits its directory's ACL, which in
+  a clone under the user's profile names only SYSTEM, the Administrators and the user, but in a
+  clone below `C:\` grants `BUILTIN\Users` read and Authenticated Users modify, so every account of
+  the machine read the file. A protected one-ACE DACL given at creation read back as the user
+  alone, and stayed so through `os.replace`. Linux at the same date: `engine.json` 0600 and
+  `engine.lock` 0600 under a 022 umask, the socket on `127.0.0.1` only.
+- **The socket**: Windows lets a second socket that sets `SO_REUSEADDR` bind the exact address and
+  port of a listening socket that did not set `SO_EXCLUSIVEADDRUSE` (measured on the same host,
+  as `http.server` ships: the bind succeeded, and it drew 0 of 200 connections while the engine
+  listened, which leaves it waiting for the engine's socket to close). With the option set, that
+  bind is refused `WSAEACCES`; a wildcard bind of the port still succeeds and draws no connection
+  to `127.0.0.1`. Linux refuses every such bind `EADDRINUSE`, with the option or without it;
+  macOS is BSD, where a second bind of the same address and port needs `SO_REUSEPORT` on both
+  sockets and the engine never sets it (read, not run: no macOS host).
+- **The engine proves itself** (measured 2026-11-05, Linux under WSL2, one account):
+  with a killed engine's `engine.json` left behind, the lock held and a foreign listener on the dead
+  port, `tessr check --tree HEAD` exited 0 on a forged answer for a tree the real engine refused with
+  exit 2; in the natural race, 6 of 50 trials sent the check to the listener, and each exited 0. The
+  listener read the check's body and, past an unauthenticated `100 Continue`, a mint's. A bearer
+  credential could not stop it: it proves the client to the engine, never the engine to the client, and a
+  client that sends it hands it to whoever listens. Another account can bind a free port of
+  `127.0.0.1` above 1023 and read every listening port's owner in `/proc/net/tcp` (inferred, not
+  reproduced: one account).
+- **A key no one sends, not a bearer credential**: a client sends a bearer credential in clear, so a squatter that
+  received a dead engine's credential from one client could prove it to every later client reading the same stale
+  file. The key is sent by no one, so a squatter never holds it.
+- **A proof bound to the nonce, once per connection, not a MAC over each answer**: a nonce fresh per
+  connection makes a proof given on another connection worthless, and the engine proves nothing to a
+  request it did not admit, so it is no oracle. Once a go-ahead or an answer's headers prove the key,
+  every byte of that connection comes from the process that proved it: on `127.0.0.1` no other
+  unprivileged account can write into a connection or read it, the premise the account boundary
+  rests on. A MAC over the answer's bytes would hash every answer, up to hundreds of kilobytes,
+  against a writer that premise excludes.
+- **The go-ahead for reads, and no Nagle**: a read carries the LSP door's open buffers, unsaved text
+  included, so a read's body waits for the proof as a side effect's does. Measured on 2026-11-05,
+  Linux under WSL2, through the client against a real engine, 200 timed requests per row
+  (load average 4.4 to 9.9): the same read, `POST /v1/list`, took 220.1 and 224.0 ms at the median
+  in two steps against 177.5 and 177.8 ms in one, the 42 to 46 ms of the client's delayed
+  acknowledgement that Nagle's algorithm makes the engine wait for, after a go-ahead, before its
+  answer's body; every side effect pays it today (inferred for a mint: the same path). With
+  `TCP_NODELAY` on the engine's connections, 178.5 and 179.5 ms against 179.6 and 178.4 ms: no
+  difference within the noise. A loopback pair standing in for the client and the engine, 500 timed
+  requests with a 199 KB body (the overlay of `docs/acceptance-criteria.md`): 0.91 ms at the median
+  in two steps with both proofs against 0.63 ms in one step, so about 0.3 ms per read against
+  AC-225's 25 ms median.
+- **Not sent, rather than failed**: the squatter is met while a new engine holds the lock and has not
+  yet written its file (the client polls every 50 ms), and reading the file again finds the
+  new engine's within that start; failing at once would fail every client in that instant.
+- **A stop's wait ends on another engine's file** (2026-11-05, found building AC-241): a client whose
+  stop reached no engine of the file's waited 15 s for a lock that a new engine held, an engine that had
+  written its own file meanwhile, and failed `E-ENGINE-VERSION` with `next: kill <pid>`, the pid of the
+  dead engine, which the OS may since have given to an unrelated process of the user. The file is the
+  evidence: an engine writes `engine.json` only once it holds the lock, so a file whose bytes differ
+  from those the stop was sent to names the engine that holds the lock now, and the stop was not that
+  engine's. For a stop the proof admitted the condition never fires, the proven engine holding the
+  lock until it exits; a file removed is not another engine (an engine removes its own at its exit,
+  before it releases the lock), so the wait for an engine that stops in order is unchanged.
+  What stays: a lock held 15 s by a process that writes no `engine.json` (a process of the user's own
+  account, an account that can write the clone, an engine stuck before its file) still fails
+  `E-ENGINE-VERSION`, the classes this record leaves undefended (section 4).
+- **The mod's own SHA-256** (2026-11-05, found building AC-241, Claude Code 2.1.318): the kit that
+  runs a mod's tests (`claude plugin test`) settles the mod's asynchronous work by its mock clock,
+  and `crypto.subtle.digest` completes outside it, on a pool the clock does not track (a chain of 2
+  digests finished within one `settle` in 4 of 5 runs, of 4 digests in 0 of 5), while the kit makes
+  `crypto.subtle.digest` read-only, so no test can replace it. The mod hashing by its runtime: 7 of
+  10 runs of its kit tests failed (answers out of order, late work reaching a closed environment);
+  the same mod over a synchronous SHA-256 of its own, FIPS 180-4 in TypeScript held to RFC 4231's
+  vectors: 0 of 10. A test whose verdict the clock does not decide proves nothing about the mod, and
+  AC-229's gate would be red at random. A SHA-256 written by hand is a risk of correctness, not of
+  secrecy: the key is in the mod's memory either way, and a wrong hash fails closed, every request
+  refused 403 and no link drawn, never a link drawn from an unproven peer. Its cost: four SHA-256
+  digests of at most three 64-byte blocks each per request (inferred, not measured).
+- **Python, measured** (2026-10-28, Linux under WSL2): on the commit hook's row the Python-bound share of
+  the engine's time is 35 % on this repository and 12 % at 5 000 documents, and 1 % to 20 % on cold rows; the rest is
+  git processes spawned per Entry (0.55 to 1.2 ms each, 5 010 of them on the 5 000-document staged row), history logs
+  run once per cited Entry, `fsync` per record and the network. A Rust engine would cut the hook's row by 11 % to 32 %
+  where batching the reads cuts it by 39 % to 90 %; what only a native binary buys, a one-shot call without an
+  interpreter (about 40 ms instead of 100 for `resolve`), the MCP and LSP doors already avoid by keeping one process (19
+  to 30 ms per `resolve`). Python keeps the package dependency-free and the code one implementation that every door,
+  test and measurement reads.
+- **The scale budget as a target**: after the four fixes the audit infers the 5 000-document staged row at
+  about 2 s and the row after a commit at about 2.5 s, so a gate there would be set on an inference; the
+  measurement each fix publishes is what turns a target into a gate or restates it.
+- **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one
+  process per engine start, and its output is in the machine's language (French on the host
+  measured).
+
+The reasons below stand behind the engine protocol and limits UG-20.1 states; each section names the rule, why, what
+was not chosen, and what breaks if it is wrong.
+
+### 3.1. A side effect's body waits for the engine's go-ahead
+
+A client sends a side effect's request line and headers with `Expect: 100-continue`, and its body only once the
+engine answers `100 Continue` with its proof; the engine gives that go-ahead only on a connection its stop will answer.
+- **Why.** A connection that reaches an engine in its last instant, after its stop's drain or in the queue of the
+  listening socket it closes, is closed unanswered or reset, and a client cannot tell that from an engine killed while
+  it served. A side effect sent then failed `E-ENGINE-LOST`: the pre-commit hook's `adopt` did, twice on 2026-11-04
+  (`the connection failed before any answer (ConnectionResetError)`), refusing two commits while other clients
+  replaced the engine. No order of the stop removes that instant, since the kernel completes a connection the process
+  has not accepted. The go-ahead makes it harmless: a body never sent is never served, whatever the timing.
+- **Not chosen.** Answering such a connection `the engine is stopping`: a write after the drain is one the process can
+  exit in the middle of (section 3.2), and the listening socket's queue is reset all the same. A record of each stop
+  that a client reads after a loss: tying a connection to it takes a per-connection identity written to disk and read
+  within a lock wait, to infer what the go-ahead makes structural, and one connection given up by its client spoils
+  a record kept for the whole stop. A retry in the hook: the hook has no logic of its own (section 2, thin doors), and
+  every side effect, a mint first, meets the same instant.
+- **What breaks if this is wrong.** A commit refused, or a mint reported lost, whenever its request meets an engine's
+  last instant, which every replacement of an engine of another build creates.
+
+### 3.2. A stop answers what it accepted
+
+The engine exits only once every connection it accepted before its stop has its answer written whole; from the stop
+on, every answer carries `Connection: close`. A connection holds the stop, and the idle exit, only while its peer
+moves: 5 s for each next byte of its request, and 5 s to write its answer.
+- **Why.** An answer counted only once its request's body was read let the process exit between a refusal's headers
+  and its body (`IncompleteRead(0 bytes read, 254 more expected)`, three failures under load on 2026-11-04).
+- **Why 5 s.** A client writes its request whole as soon as it connects, so no pause of its own comes near it, and a
+  stop held 5 s still ends within the 15 s a client replacing the engine waits for its lock.
+- **What breaks if this is wrong.** Without the drain, an answer is cut off in the instant of a stop; without the
+  per-byte bound, one connection that sends nothing holds every stop and the idle exit for ever.
+
+### 3.3. Only a read is sent again after a lost answer
+
+After a lost answer, a client sends its request again only when doing so cannot change the clone: when the
+connection was refused or failed to open, when the side effect's body was never sent (section 3.1), and when the
+request is a read, as the endpoint table declares it.
+- **Why.** An answer cut off after its status says it was served: a `200` on a mint granted a number, and the mint sent
+  again grants a second, so a number is wasted and the agent sees only the second.
+- **Not chosen.** Idempotence: an effect that is the same when applied twice still answers differently the second
+  time (`init --preset` answers `E-INIT-EXISTS`, `sync` no mapping, `hooks` `changed: false`), so the answer would
+  misreport the first sending. A request id the engine remembers: once a stop answers what it accepted (section 3.2), a served
+  request's answer is lost only when the engine dies, and the id dies with it; written into the Ledger, it would put a
+  transport value into every Ledger commit (AC-237).
+- **What breaks if this is wrong.** A side effect sent twice acts twice: a second number granted, beside an Entry the
+  agent never saw.
+
+### 3.4. The client's wait is bounded, and the engine names the bound
+
+Once connected, a client waits at most the engine's **answer bound** for each operation of its socket: twice the sum
+of the mint retry budget the engine was started with and 15 s, 90 s at the default budget, written to `engine.json`.
+- **Why twice.** A side effect waits on the serial queue for at most the operation running ahead of it, the mints that
+  arrive meanwhile being served together by the next one (UG-10.2), then for its own; a read waits behind at most one
+  operation too. Each operation is counted as one Ledger write that waits out the budget, plus 15 s for what the
+  budget does not count: the cycle that crosses it, the yield wait of at most one cycle, and the Entry's write, about
+  four cycles of the 3.3 s one takes on GitHub (ADR-2.4).
+- **Why the engine names it.** The budget is set per user and read when the engine starts, so a client whose
+  environment names another budget would misjudge it, and a user who raises the budget for a contended remote raises
+  every client's wait with it.
+- **Why a bound and not a liveness signal.** An engine whose `git push` hangs and one whose push is slow send the same
+  nothing, and a heartbeat sent before the outcome would commit the answer's status before it is known, so a `200`
+  cut off would no longer say the request was served.
+- **One exception, progress rather than liveness** (ADR-33.2.3). A request whose foreign scope
+  fetch has no total bound, `tessr system fetch` and `tessr sync`, receives an interim answer, `102 Processing`, each
+  time the fetch has received bytes since the last one, at most every 10 s, and each resets the client's wait. It
+  commits no final status, and a hang sends none.
+- **What it does not bound.** A side effect behind more than one long operation, or whose own operation holds several
+  Ledger writes that each wait out the budget (a group of mints to several registries, a `sync` of several drafts),
+  can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
+  the state read clear.
+- **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
+  queue's worst case, a client reports lost a side effect the engine is about to serve.
+
+### 3.5. A stale client fails, and its shutdown is not refused
+
+A client whose package on disk has changed under it, so that its own build is no longer the package's, starts and
+stops no engine and fails `E-CLIENT-STALE`.
+- **Why.** A client whose package changed under it stopped every engine it started as one of another build, and
+  started another, until its start deadline (`E-ENGINE-UNREACHABLE`, `after 8 engine starts`), on every request for
+  the rest of its life, stopping each time an engine of the current build that served other clients. Taking the
+  client's build afresh from disk instead would let old code be served by a new engine under the new build's name.
+- **Why an earlier client's `shutdown` is not refused.** The engine sees only the client's build, which it cannot tell
+  from the build of another install of tessr, whose alternation is correct (section 4). A refusal keyed on what it
+  sends refuses another install too; one keyed on a header that only clients of this build send refuses, for good,
+  every earlier client of another install the stop every build is promised, to guard a population that ends with
+  the clients started before the rule, after which it guards nothing.
+- **What breaks if this is wrong.** One long-lived door upgraded under it, an editor's `tessr system lsp`, stops the engine
+  of every other client of the clone on each of its requests.
+
+### 3.6. No refusal names a pid
+
+`E-ENGINE-VERSION` and `E-ENGINE-STOP` report a lock still held after a stop by the step that finds the lock's
+holder, `lsof <lock path>` on Linux and macOS and Resource Monitor's handle search on Windows, never a pid (AC-242).
+On Windows, `E-ENGINE-STOP` reports an engine that released its lock and whose process still runs by the step that
+finds the engine log's holder, the same search for `engine.log`, never a pid either (section 3.14).
+- **Why.** The pid `engine.json` names is the lock holder's only while the engine that wrote the file lives. An engine
+  that died without its exit path leaves its file, the OS may since have given its pid to an unrelated process of the
+  user, and the lock may meanwhile be held by a process that writes no file; and a client in a Linux container that
+  shares the host's loopback, or in another WSL2 distribution, reads a pid of another pid space. The lock's step lists
+  only processes that hold the clone's lock file, in the pid space where it runs, so it finds the right process in
+  each of these cases, and the one who ends the process sees it first. A `next:` is run by a person or an agent,
+  often verbatim, so it must be right every time.
+- **What it costs.** One reading step in a refusal that comes only after a 15 s wait on a stop, and on Windows a step
+  only a person takes, Windows having no command that names a file's holder.
+- **Not closed.** Between the reading and the end, the listed process can exit and the OS give its pid to another,
+  the gap of every pid a person types; the step puts the reading at the moment of the act, by the one who acts.
+- **Not chosen.** Naming the pid once a fresh `GET /v1/door` has proved the engine's key and an `engine.json` field
+  `pid_space` matches the client's: one step fewer, for a field and a probe every later build must keep, and the gap
+  from the proof to the act left open. The kernel's lock table, which only Linux has (section 5).
+- **What breaks if this is wrong.** A pid named from a stale file ends whatever process the OS gave that number, an
+  editor holding unsaved work or a running build, and an agent that runs the step unread shows the name to nobody.
+
+### 3.7. The descriptor budget is at most 1 024
+
+The engine's descriptor budget, from which N, the connections it serves at once, is derived, is the soft open-file
+limit or 1 024, whichever is less, and 1 024 on Windows and under an infinite limit (AC-251). It is the engine's own
+count, never a limit it sets: every git and hook it starts inherits the limit its user set.
+- **Why.** The count exists to bound what an unproven peer makes the engine hold, and a limit above 1 024 states
+  nothing about that. Many systems set one by default: 1 048 576, soft and hard, under WSL2 on the machine where N was
+  found to be 1 048 448 (8 CPUs); container runtimes commonly do the same (inferred). A flood would then be displaced
+  only past a million connections, each holding a descriptor, its socket's kernel memory and up to 8 192 bytes of
+  head. AC-245 verified the flood's bounds at a budget of 1 024 (896 connections, memory within 32 MiB), and no
+  larger N was ever measured: the ceiling keeps every engine inside the verified envelope, with one constant and one
+  reason for Windows, an infinite limit and a large finite one.
+- **Not chosen.** A ceiling on N alone, the workers still taking a large limit: it buys workers past 118 only on
+  machines with more than 118 CPUs, none measured, for a second constant, and puts hundreds of git processes against
+  the account's process limit, which no rule reads. No ceiling, there being no reason for one: the count bounds
+  nothing at N = 1 048 448.
+- **What breaks if this is wrong.** Without it, an engine under such a default holds a flood of up to N connections:
+  their heads alone can reach 8 GiB at N = 1 048 448, and AC-245's 32 MiB for 896 connections allows about 37 KiB each,
+  so up to about 37 GiB (inferred, the growth taken as linear, never measured past 896), the OOM killer then picking
+  any process. With it, a machine with more than 118 CPUs whose user raised the limit builds cold up to c / 118 times
+  slower than its limit would allow, if blame scales linearly (inferred).
+
+### 3.8. The attribution workers are capped by the budget
+
+The attribution pool has one worker per CPU, c, but no more than the budget leaves once N's floor of 16 is kept:
+w = min(c, max(1, ⌊(budget − 64 − 16) / 8⌋)) (AC-249). The pool is the engine's, not a request's.
+- **Why.** The engine's own `capacity()`, computed on 2026-11-05, shows that an engine at its platform's
+  default limit started below the floor: from 23 CPUs at macOS's 256, so every Mac with M2 or M3 Ultra, and from 119 at
+  Linux's 1 024 and Windows' budget. With a pool per request, k requests at once ran k × w blames and threads, so the
+  budget held for one request at a time.
+- **Not chosen.** Raising the soft limit toward the hard one at start: it cannot reach Windows, whose budget is the
+  engine's own constant, so a cap is needed regardless; macOS's hard limit is unlimited by default while `setrlimit`
+  refuses a soft limit above `kern.maxfilesperproc`, so the raise needs a ceiling of its own per platform; and every
+  git and hook the engine starts would inherit a limit its user never set. Refusing to start: every door of a Mac with
+  M2 or M3 Ultra at default settings would fail until its user raised `ulimit -n`.
+- **What it costs.** Only where it applies, and only on work with more files to blame than workers: a cold full build
+  or a long range call takes at most c / w as long if blame scales linearly, 1.45 times on a 32-CPU Mac at 256
+  (inferred, not measured).
+- **What breaks if this is wrong.** Uncapped, a default Mac with M2 or M3 Ultra keeps N's floor with no descriptor left
+  for it, and a door's request is answered `E-ENGINE-EXHAUSTED` on a machine whose user set nothing. Capped too tight,
+  a large machine's cold full build slows by c / w.
+
+### 3.9. The pool shares its workers in a line
+
+The batches with blames waiting stand in a line; a free worker takes the next blame of the batch with the fewest
+blames running, the first in the line among those, and that batch goes to the line's end (AC-250). The order decides
+only when a blame runs, never what it answers (AC-31).
+- **Why.** In submission order, a commit hook's batch sent during another request's cold full build waited for that
+  build's remaining blames. Measured on python/peps at `018ddd7` (589 citing files by a Citation proxy), 8
+  workers, git 2.43.0, a shared machine at load 3 to 10, in a throwaway prototype of the pool with UG-19.2's git
+  invocation, not the engine, 3 runs each order: the hook's batch (the range call `HEAD~10..HEAD`, 15 files, 50 to
+  54 ms serially alone), sent 0.3 s after the full build began, took 10.3 to 15.8 s in submission order and 37 to
+  61 ms in the line; the full build took 10.3 to 10.8 s in the line against 10.7 to 16.1 s, within the desk's noise.
+  With 2 workers the hook took 65 ms, with 1 worker 909 ms (one run each).
+- **Not chosen.** A priority by request class: it needs a class declared for every endpoint, while a batch's size is
+  not its class (a hook on a commit staging hundreds of citing files, a door's request on a whole tree), and it starves
+  the build under a steady stream of the higher class, so it needs aging besides. A reserved worker: it takes one of w
+  from every full build, adds a case where w is 1, still queues a second small batch behind the first, and needs the
+  same class. Full builds cut into chunks that yield: they already are, one blame per file, and a cut within a file
+  multiplies the calls, one per line costing 5 times one per file (UG-19.2).
+- **What breaks if this is wrong.** In submission order, the pre-commit hook waits out another request's full build,
+  10 s at python/peps' size on 8 workers and up to 56 s on 1 (inferred), while a person waits on `git commit`. With a
+  priority, a stream of small batches can hold a full build back for as long as it lasts. The line costs the full
+  build the share it gives the others, and nothing when it runs alone.
+
+### 3.10. The help is rendered from the table
+
+`tessr --help`, `tessr help --all` and the help of each command that takes an action are fixed texts rendered from
+the command table, no line longer than 79 characters, the same in a terminal of any width, in a pipe and on every supported Python.
+- **Why.** argparse's formatter wraps to the terminal's width, lists the commands in one brace (`{status,kinds,…}`)
+  twice, changed its option layout in Python 3.13 and can colour its help from Python 3.14: one help would read
+  differently on each machine, and no test could pin it.
+
+### 3.11. A missing or unknown argument is a refusal, not the help
+
+A command line with a missing or unknown argument is refused `E-CLI-USAGE` in Tessera's error shape, its `next:`
+`run tessr <command> --help` (AC-268), judged from the parser's own declarations, never from argparse's message text,
+which differs between Python versions.
+- **Why.** The refusal keeps one shape on standard error and one JSON object under `--json`, which an agent reads;
+  help text on either stream would break both. The help is one step away, in `next:`.
+
+### 3.12. `--json` anywhere answers in JSON
+
+A usage refusal is printed as JSON on standard output, standard error empty, when the word `--json` is written
+anywhere on the command line before a `--`, in its place or not.
+- **Why.** An agent that wrote `--json` reads standard output as JSON whatever else it got wrong; a refusal in text
+  there is one it cannot parse, for the one mistake it most needs told.
+
+### 3.13. The log's time stamp is on the streams
+
+Every line the engine writes through Python's `sys.stdout` and `sys.stderr` starts with the UTC time it was written;
+the stamp is installed on those streams, not on the file descriptors beneath them, and no child process inherits
+the descriptors, the engine capturing each child's output.
+- **Why.** A byte written straight to a descriptor, what the interpreter or a C library writes as the process dies
+  (`Fatal Python error`, a `faulthandler` dump), is then unstamped, and placed in time by the stamped lines around it.
+  Stamping the descriptors (a pipe the engine reads and stamps, or a stamping parent process) adds a thread or a
+  process to every engine to cover output written when it is already dying, and a pipe's reader dies with the
+  process whose fatal error it would stamp.
+
+### 3.14. A stop is reported once the engine holds nothing the next command needs
+
+`tessr system engine stop` prints `engine stopped` once the engine has released its lock and, on Windows, once the
+engine's process has also ended.
+- **Why the lock.** The lock is what the next engine takes: once it is released, the next command starts an engine
+  of its own, and the stop has nothing more to wait for on Linux and macOS, where a file a process holds open can
+  still be deleted and its directory moved.
+- **Why the process too, on Windows.** There a file a process holds open cannot be deleted, nor a directory it
+  stands in moved, until the process ends, and an engine holds its log as its standard streams and the working tree
+  as its working directory from the release of its lock to its exit. A stop reported at the release makes the acts
+  a stop is run for fail on a file the engine still holds (`WinError 32`): deleting or moving the clone, and `tessr
+  setup clear`, which then leaves `engine.log` behind.
+- **The engine is one process.** A virtual environment's `python.exe` on Windows is a launcher: it runs the base
+  interpreter as its child, holds the same log and working directory, and ends after it. The client starts the
+  engine as the base interpreter itself, told the environment by `__PYVENV_LAUNCHER__`, as the launcher tells it.
+  The process `engine.json` names is then the only one that holds the clone, and its end is the end of the wait.
+- **One bound for both.** The process is waited for within the 15 s the stop waits for the lock, counted from the
+  same instant: the stop's answer, its loss, or the answer bound passed with no answer. A process that still runs
+  at that bound fails the stop `E-ENGINE-STOP`, exit 2, located at the engine log,
+  its `found` ending `the engine released its lock and its process still runs 15 seconds later`, its `next` the
+  step that finds the log's holder: `Resource Monitor (resmon), CPU, Associated Handles, searching engine.log, lists
+  the processes that hold an engine log; end the one whose handle name is <log path>`. The log is what such a
+  process still holds once the lock is released, so the step lists it, as the lock's step lists the holder of a
+  lock still held.
+- **The pid is waited on, never named.** The client opens the process `engine.json` names before it sends the
+  stop, while the lock is held and the file names a key, and waits on that handle, which names its process whatever
+  pid the OS gives out afterwards. Section 3.6's doubt about that pid costs a wait and no more: where no process of
+  that number can be opened, the stop waits for the lock alone, as elsewhere; where the number is another process's,
+  the stop waits out the bound and fails `E-ENGINE-STOP` for an engine that has ended. In neither case does a
+  refusal name the pid, and in neither is a process ended.
+- **Only a stop waits for the process.** A client that replaces an engine of another build waits for the lock
+  alone: it needs the lock, and moves or deletes nothing the engine held.
+- **The process is waited for whatever else it runs.** The stop waits for the
+  process `engine.json` names, whoever asks and whatever that process is. Ten tests serve the engine on a thread of
+  their own process, to hold it at a named point, and stop it with `tessr system engine stop`: their process outlives
+  the engine, so on Windows each stop waits out the bound and fails (the Windows run of 2026-12-02). The contract stands and the tests
+  change.
+  - **The caller's pid decides nothing.** A stop that skipped the wait when `engine.json` names the caller's own pid
+    would skip it nowhere: the process that runs `tessr system engine stop` is never the one that serves. In use the
+    engine is a process of its own, and in these tests the command is a child of the test's process.
+  - **The client holds no other fact.** Only the engine could say that its process outlives it, in a field of
+    `engine.json`. No engine a client starts would set it, every later build would keep it, and it would let a process
+    answer for itself that it holds nothing of the clone, which is the one thing the stop waits to see.
+  - **Such a process is reported as what it is.** An engine served inside a process that keeps running is an engine
+    whose process still runs: its stop fails `E-ENGINE-STOP` at the bound, the lock released. That is the refusal's own
+    test, which the build lacked (AC-192).
+  - **The tests' side.** A test that serves the engine on a thread of its own process ends it as the suite's teardown
+    does, by the stop request and the release of the lock, and asserts the serving thread's end. None runs `tessr system
+    engine stop` against it for an exit 0 (AC-189).
+  - **What breaks if this is wrong.** The wait skipped on a pid, or on the engine's word: a stop reported for a process
+    that still holds the log, the failure this section exists to end, in exchange for ten tests whose subject is not the
+    stop. The tests left as they are: 15 s lost in each on Windows, and ten failures in every Windows run of the suite.
+- **What breaks if this is wrong.** Reported at the lock's release, a stop on Windows is followed by a deletion or
+  a move that fails on a file the caller cannot see is held: a script that stops the engine, then removes the
+  clone, fails whenever the removal comes before the process's end. Waited for with no bound, a process that never
+  ends holds the stop for ever.
+
+## 4. Consequences
+
+- **Every command works with no engine running**: the first call starts one.
+- **Two installs of tessr used on one clone restart each other** on every alternation: correct,
+  and costly only in engine starts, each logged.
+- **Not authentication against the user's own processes**: the owner-only `engine.json` protects the engine
+  from other users and from browsers, not from a program the same user runs.
+- **Not a repair of the clone's permissions**: a clone that other accounts can write (below `C:\`
+  by its default inheritance, or a group-writable `.git` on Linux) is theirs through its hooks,
+  and the owner-only `engine.json` does not change that.
+- **What a squatter gets**: a process that holds the port of an engine that died, by its own stop or
+  without its exit path, receives a request's line and headers, that is the
+  endpoint, a nonce, a proof under a key no engine holds any more, the build and a door's names, and
+  neither a body nor the key; no answer it gives is taken. What it costs: the clients
+  that meet it wait until a new engine writes its file, or fail `E-ENGINE-UNREACHABLE` at their
+  deadline when none does. The engine's availability against another account is defended (section 2).
+- **The proof is part of what every build keeps, from the first release on**: an engine of a later build is still
+  stopped by a released build's proof, so a change of the proof's form
+  after the first release is a change of this record, which keeps the old form admitted for `shutdown`. Before it, a
+  change of the form keeps none, and this repository's engines are stopped once by hand.
+- **A client of another implementation**: the Claude Code mod (`editors/claude-code`, TypeScript) is
+  one. It reads `engine.json` and keeps the same proof, computing HMAC-SHA256 by RFC 2104.
+  Its SHA-256 is its own, FIPS 180-4 in TypeScript, synchronous:
+  the mod calls no `crypto.subtle`, so each proof is computed in the turn that builds its request,
+  and every step of its kit tests is one the kit's clock settles (why: section 3, the mod's own
+  SHA-256). Its kit tests settle by that clock alone, and verify the mod's proofs with an HMAC of the
+  tests' own, held to RFC 4231's vectors and to Python's `hmac`. Its `fetch` sends a body with its headers and
+  shows it no go-ahead, so it sends a request without a body first and sends its body, on a new
+  connection, only once that answer proved the key; every answer it takes carries the proof. Its one
+  residue: a body sent in the instant between those two connections, should the engine die and its
+  port be bound in that instant; that answer is still not taken.
+- **Non-goal:** a shared engine across clones or machines.
+
+## 5. Alternatives rejected
+
+- **A library each client embeds.** Concurrent clients in one clone would race on the ledgers and
+  the index, and every client would carry its own copy of the logic.
+- **A Unix domain socket.** No port and file-permission access control, but no uniform Windows
+  story. *(Reconsidered 2026-11-05.)* A socket in `$GIT_DIR/tessera` would keep another
+  account from taking the endpoint on Linux and macOS through the directory's permissions, but
+  Windows still needs the named pipe below, its path is bounded (104 bytes on macOS, 108 on Linux)
+  where a clone's `$GIT_DIR` is not, and an `engine.json` that names no port leaves every client of
+  an earlier build unable to send the `shutdown` every build is promised. It would change RUL-7's
+  transport rather than prove the engine on it, and the proof closes the same gap on every OS.
+- **Defending availability by the bound alone, closing the newest connection when N are open** (2026-11-05). The
+  kernel's backlog then queues every client behind the flood, a slot freeing only at a deadline, so the denial
+  becomes a race the flood wins. Closing the oldest unadmitted connection lets a client, admitted
+  within a millisecond, displace the flood instead.
+- **Admitting by the peer's account** (2026-11-05): the uid of a loopback TCP peer is readable only through
+  `/proc/net/tcp` on Linux, `GetExtendedTcpTable` on Windows and `libproc` on macOS, three platform readings for a
+  check the key's proof already makes on every OS, and it would still leave the engine's own account unbounded.
+- **A named pipe on Windows.** The pipe's own DACL and the client's identity would come with it,
+  but it is a second transport beside the HTTP every door speaks, and the owner-only `engine.json`
+  already draws the boundary at the account.
+- **Checking the listener's account** (2026-11-05): the owner of the port read from `/proc/net/tcp`
+  on Linux, from `GetExtendedTcpTable` through `ctypes` on Windows, from `libproc` on macOS. Three
+  platform readings, two outside Python's standard library; it names an account, not the engine, so
+  a stale port of the same account still answers; and under WSL2's mirrored networking a listener of
+  the Windows host can hold a loopback port the Linux table does not list (inferred, not run).
+- **Tying the file to the lock's holder**: no OS but Linux (`/proc/locks`) names who holds an
+  `flock`, none names who holds a `msvcrt` byte lock, and a pid that holds the lock names no
+  listening socket.
+- **A challenge round trip, then a MAC over every answer.** The round trip duplicates
+  the go-ahead that side effects already wait for, and the MAC hashes every answer's bytes against a
+  writer the loopback premise excludes (why, above).
+- **Removing a stale `engine.json` once an engine takes the lock, or reading it again after
+  connecting**: each narrows the instant and neither closes it, since a squatter answers
+  before either check runs. The first would also make a client in that instant, finding no file,
+  start an engine that only loses the lock.
+- **The mod hashing by its runtime's `crypto.subtle`** (2026-11-05). Kept, its kit tests need
+  waits the clock does not decide: rounds that await a digest of the test's own behind the mod's
+  (the build's tests gave 8, and its 7 of 10 runs failed with them, inferred from its tests as
+  committed) cannot remove the failures, since how many rounds suffice is a property of the
+  host's pool, not of the test. A hash the tests substitute for the runtime's would test a mod that
+  is not the one shipped, and the kit forbids the substitution anyway. Its `sign` with an HMAC key is
+  asynchronous in the same way.
+- **A Rust rewrite of the engine** (profiled on 2026-10-28). It leaves the process spawns, blame, `fsync` and
+  the network as they are, which are most of every measured gap, and an engine that embedded a git implementation
+  instead of running git would re-open every attribution pinned against git's own blame (UG-19.2).
+- **A native extension now** (PyO3, `cmarkgfm`, `orjson`). The available gains (4.2x on the parse, 14x on
+  canonical JSON) fall on routines that are not dominant in any measured row once the four fixes land, and
+  each adds a compiled dependency to every platform the package runs on.
+- **The alternatives to each reason of sections 3.1 to 3.13** are stated beside it, under *Not chosen*.
+- **Refusing an engine of another build** (the former rule). It served stale code until the idle
+  timeout and its own fix could not run.
+
+## 6. Acceptance criteria
+
+- AC-14 — One engine
+- AC-14.a — Build handshake
+- AC-14.b — Internal failure phases
+- AC-16 — Install
+- AC-77 — Edit-time budget
+- AC-183 — An engine that cannot start ends the wait
+- AC-186 — A checkout holds its commit's bytes
+- AC-188 — The commands run on Windows and write true bytes
+- AC-189 — The test suite runs honestly on Windows
+- AC-190 — Concurrent readers and writers on Windows
+- AC-191 — Byte determinism across Linux and Windows
+- AC-192 — The package runs on Windows as on Linux
+- AC-193 — Only the engine's own account reads its key or takes its port
+- AC-194 — Derived-index records are written without fsync
+- AC-195 — Entry reads do not grow the process count
+- AC-196 — One history pass per storage path and tip
+- AC-263 — A commit off the first-parent chain is placed by one history walk per tip, and read in one batch
+- AC-197 — The engine's record cache
+- AC-233 — A check after an edit asks git once per tree and writes no object
+- AC-310 — Importing the CLI, and every command that ends before an engine request, loads only the CLI's own modules
+- AC-311 — The build digest is the package's bytes and version, taken without a search of the installed metadata
+- AC-234 — A client whose package changed on disk stops no engine and fails once
+- AC-236 — A refused engine start retries the lock before it reports another engine
+- AC-237 — A lost answer is sent again only for a read, and a silent connection holds the stop 5 s at most
+- AC-238 — A client waits for an engine's answer no longer than the bound its engine names, and a stop reports only a released lock
+- AC-240 — A side effect's body waits for the engine's go-ahead, and an engine's stop names its cause
+- AC-241 — A client sends no body to and takes no answer from a peer that does not prove its engine's key
+- AC-242 — No refusal names a pid; an engine that keeps its lock is reported by the step that finds the lock's holder
+- AC-244 — An engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a vanished peer in one line
+- AC-245 — An unproven connection neither holds the engine's stop nor denies its doors: one head deadline, one head size, a bounded count that evicts the oldest unproven
+- AC-249 — An engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
+- AC-250 — The attribution pool shares its workers among the requests waiting: a hook-sized request is not queued behind a full build
+- AC-251 — An open-file limit above 1 024 gives the engine a descriptor budget of 1 024

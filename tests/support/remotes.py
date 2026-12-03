@@ -1,0 +1,181 @@
+"""Remotes a foreign scope is fetched from over a network transport, on 127.0.0.1 (ADR-33.2.3's fetch bounds, AC-428):
+`git daemon` serving a directory of bare repositories over `git://`; `Throttle`, a TCP proxy in front of it that
+streams what the server sends a few bytes at a time, and can fall silent once; `Silent`, a listener that answers
+nothing. Each is ended by `close`, its threads and processes with it."""
+
+from __future__ import annotations
+
+import os
+import signal
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+ACCEPT_SECONDS = 0.1
+"""How often a listener's thread looks whether it was closed."""
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Daemon:
+    """`git daemon` exporting every repository under `root` at `git://127.0.0.1:<port>/<name>`: on POSIX in a session
+    of its own, which `close` ends whole; on Windows, where git starts `git-daemon.exe` as a child and a session does not
+    exist, as a process tree, which `close` ends whole by `taskkill /T`."""
+
+    def __init__(self, root: Path, env: dict[str, str]):
+        self.port = free_port()
+        self.proc = subprocess.Popen(["git", "daemon", "--reuseaddr", "--export-all", f"--base-path={root}",
+                                      f"--port={self.port}", "--listen=127.0.0.1", str(root)], env=env, cwd=root,
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True)
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=1).close()
+                return
+            except OSError:
+                if time.monotonic() > deadline or self.proc.poll() is not None:
+                    self.close()
+                    raise AssertionError(f"git daemon did not listen on port {self.port} within 30 s") from None
+                time.sleep(0.05)
+
+    def url(self, name: str, port: int | None = None) -> str:
+        return f"git://127.0.0.1:{port or self.port}/{name}"
+
+    def close(self) -> None:
+        """`git daemon` ended with the `git-daemon` it started and every connection it serves: on POSIX its session,
+        which it leads; on Windows its process tree, by `taskkill /T /F` while `git` lives (a `git-daemon.exe` whose
+        parent is gone is no longer found as its child, so a `git` that died leaves nothing `close` can name)."""
+        if os.name == "nt" and self.proc.poll() is None:
+            ended = subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], stdin=subprocess.DEVNULL,
+                                   capture_output=True, timeout=30)
+            assert ended.returncode == 0, f"taskkill could not end git daemon's tree {self.proc.pid}: {ended!r}"
+        elif os.name != "nt":
+            try:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.proc.wait(timeout=30)
+
+
+class _Listener:
+    """A TCP listener on 127.0.0.1 whose thread serves each connection with `serve` until `close`."""
+
+    def __init__(self, serve):
+        self.serve = serve
+        self.server = socket.socket()
+        self.server.bind(("127.0.0.1", 0))
+        self.server.listen(8)
+        self.server.settimeout(ACCEPT_SECONDS)
+        self.port = self.server.getsockname()[1]
+        self.connections = 0
+        self.stopped = threading.Event()
+        self.threads: list[threading.Thread] = []
+        self.sockets: list[socket.socket] = []
+        self._start(self._accept)
+
+    def _start(self, target, *args) -> None:
+        thread = threading.Thread(target=target, args=args, daemon=True)
+        self.threads.append(thread)
+        thread.start()
+
+    def _accept(self) -> None:
+        while not self.stopped.is_set():
+            try:
+                conn, _ = self.server.accept()
+            except socket.timeout:
+                continue
+            self.connections += 1
+            self.sockets.append(conn)
+            self.serve(conn)
+
+    def close(self) -> None:
+        self.stopped.set()
+        for thread in self.threads:
+            thread.join(timeout=30)
+        assert not any(thread.is_alive() for thread in self.threads), "a listener's thread did not end"
+        for conn in self.sockets:
+            conn.close()
+        self.server.close()
+
+
+class Silent(_Listener):
+    """A listener that holds each connection open and never sends a byte: a remote that does not answer."""
+
+    def __init__(self):
+        super().__init__(lambda conn: None)
+
+    def url(self, scheme: str = "git") -> str:
+        return f"{scheme}://127.0.0.1:{self.port}/pub.git"
+
+
+class Refusing(_Listener):
+    """A listener that closes each connection at once: a remote that refuses every fetch."""
+
+    def __init__(self):
+        super().__init__(lambda conn: conn.close())
+
+    def url(self, scheme: str = "git") -> str:
+        return f"{scheme}://127.0.0.1:{self.port}/pub.git"
+
+
+class Throttle(_Listener):
+    """A proxy in front of `upstream` (a port on 127.0.0.1): what the client sends goes up at once; what the server
+    sends comes down `chunk` bytes per `every` seconds, and, with `pause`, falls silent for `pause` seconds once
+    `pause_after` bytes of one connection have come down."""
+
+    def __init__(self, upstream: int, chunk: int, every: float, pause_after: int | None = None, pause: float = 0.0):
+        self.upstream, self.chunk, self.every = upstream, chunk, every
+        self.pause_after, self.pause = pause_after, pause
+        super().__init__(self._proxied)
+
+    def _proxied(self, conn: socket.socket) -> None:
+        up = socket.create_connection(("127.0.0.1", self.upstream))
+        self.sockets.append(up)
+        for sock in (conn, up):
+            sock.settimeout(ACCEPT_SECONDS)
+        self._start(self._up, conn, up)
+        self._start(self._down, up, conn)
+
+    def _received(self, sock: socket.socket, size: int) -> bytes | None:
+        """The next bytes `sock` gives, b"" at its end, None once the proxy is closed."""
+        while not self.stopped.is_set():
+            try:
+                return sock.recv(size)
+            except socket.timeout:
+                continue
+            except OSError:
+                return b""
+        return None
+
+    def _up(self, client: socket.socket, server: socket.socket) -> None:
+        while data := self._received(client, 65536):
+            try:
+                server.sendall(data)
+            except OSError:
+                return
+
+    def _down(self, server: socket.socket, client: socket.socket) -> None:
+        sent, paused = 0, False
+        while data := self._received(server, self.chunk):
+            if self.pause_after is not None and sent >= self.pause_after and not paused:
+                paused = True
+                if self.stopped.wait(self.pause):
+                    return
+            try:
+                client.sendall(data)
+            except OSError:
+                return
+            sent += len(data)
+            if self.stopped.wait(self.every):
+                return
+        try:
+            client.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass

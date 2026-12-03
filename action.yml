@@ -1,0 +1,57 @@
+# The CI entry point (UG-11.1): tessr check on the tree the checkout produced. Its documented use is in
+# README.md, section "CI". It never pushes, converges, adopts or mints: `contents: read` suffices.
+name: Tessera check
+description: Judge the registries and citations of the checked-out tree with tessr check.
+inputs:
+  remote:
+    description: The remote that .tessera/registries.toml declares as allocator.remote.
+    required: false
+    default: origin
+  tree:
+    description: The tree tessr check judges.
+    required: false
+    default: HEAD
+  on-findings:
+    description: What findings do to the job, fail (the default) or report; a run that cannot judge always fails.
+    required: false
+    default: fail
+runs:
+  using: composite
+  steps:
+    - name: inputs
+      shell: bash
+      env:
+        TESSERA_ACTION_PATH: ${{ github.action_path }}
+        TESSERA_ON_FINDINGS: ${{ inputs.on-findings }}
+      run: bash "$TESSERA_ACTION_PATH/ci/action.sh" inputs
+    - name: install
+      id: install
+      shell: bash
+      env:
+        TESSERA_ACTION_PATH: ${{ github.action_path }}
+      run: bash "$TESSERA_ACTION_PATH/ci/action.sh" install
+    - name: remote
+      shell: bash
+      env:
+        TESSERA_ACTION_PATH: ${{ github.action_path }}
+        TESSERA_REMOTE: ${{ inputs.remote }}
+      run: bash "$TESSERA_ACTION_PATH/ci/action.sh" remote
+    - name: ledgers
+      shell: bash
+      env:
+        TESSERA_ACTION_PATH: ${{ github.action_path }}
+        TESSERA_REMOTE: ${{ inputs.remote }}
+      run: bash "$TESSERA_ACTION_PATH/ci/action.sh" ledgers
+    - name: judge
+      shell: bash
+      env:
+        TESSERA_ACTION_PATH: ${{ github.action_path }}
+        TESSERA_TREE: ${{ inputs.tree }}
+        TESSERA_ON_FINDINGS: ${{ inputs.on-findings }}
+      run: bash "$TESSERA_ACTION_PATH/ci/action.sh" judge
+    - name: stop
+      if: always() && steps.install.outcome == 'success'
+      shell: bash
+      env:
+        TESSERA_ACTION_PATH: ${{ github.action_path }}
+      run: bash "$TESSERA_ACTION_PATH/ci/action.sh" stop

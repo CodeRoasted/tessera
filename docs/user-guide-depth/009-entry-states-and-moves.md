@@ -1,0 +1,270 @@
+# UGD-9 — Entry states and followed moves
+
+In depth for UG-9: every state of an Entry and the order in which they apply, what `tessr status <registry>` prints,
+the exact rule a move is judged by, and how a row of a File registry stays bound. How a Temporary registry ends its
+entries is UGD-13's.
+
+## 1. The nine states, and their order
+
+Tessera judges one tree at a time: a commit, the staged content (the git index), or your working tree. That tree is
+the Judged tree. The Ledger stores four states: `active`, `retired`, `released` and `removed`. Tessera derives every
+other state from the Judged tree, so one Entry can be bound on `main` and pending on your branch.
+
+`tessr status <registry>` prints each Entry with its state in your working tree. Here `DEC-1` was renamed in a commit
+of its own, `DEC-3`'s file was deleted, and `DEC-7` was minted on a branch not merged yet. The others are bound, each
+at the file its Ledger row records, whatever its name, or retired:
+
+```
+$ tessr status decisions
+decisions DEC "Decisions" · durable · directory docs/decisions · counter 7 · 5 active, 2 retired, 0 released, 0 removed · forms: id, default
+DEC-1 "Use Postgres" · followed · docs/decisions/DEC-1-postgres.md:1
+DEC-2 "Cache with Redis" · bound · docs/decisions/DEC-2-cache-reads.md:1
+DEC-3 · unbound
+DEC-4 "Queue jobs in Postgres" · retired · docs/decisions/queue-in-postgres.md:1
+DEC-5 "Queue jobs in Kafka" · retired · docs/decisions/DEC-5-queue-jobs-in-kafka.md:1
+DEC-6 "Queue jobs in Redis streams" · bound · docs/decisions/DEC-6-queue-jobs-in-redis-streams.md:1
+DEC-7 · pending
+stamp: worktree 34094a1b041c, 1 path differs (df5a85ec5263) · default branch 34094a1b041c · ledgers 2e6254aea3af
+```
+
+The first state that applies, in this order, is the Entry's: `retired`, `released`, `removed`, `bound`, `followed`,
+`relinked`, `bound, other kind`, `pending`, `unbound`.
+
+| State | When | What it means for you |
+|---|---|---|
+| retired | the Ledger says `retired` | Each Citation of it resolves, as retired, with its successor when one is recorded (UG-9.3). Its file stays tied to the id while it stays at its recorded path. |
+| released | the Ledger says `released`, after a reset (UGD-18) | It resolves to nothing. Each Citation of it is refused `E-CITE-RELEASED`. Its former file is an Unregistered file. |
+| removed | the Ledger says `removed`. Either a Temporary registry's Entry was deleted from the tree's history (UGD-13), or your folder's history held the number and no longer held it when the Registry's Ledger was created (UGD-2) | A Citation of it resolves from a place its Registry's Cite-from policy admits. Under a Temporary registry's default that place is another task. A Registry of any other kind that declares no policy admits no place (UG-14.4). In a record file (`citations.history`, UGD-15) the Citation is listed and is never a finding. From anywhere else it is refused `E-CITE-REMOVED`, naming the commit that removed the Entry. `tessr resolve` refuses it `E-RESOLVE-REMOVED`, and `tessr brief` prints its last text. |
+| bound | the file or row the Ledger records exists, whatever its content | It resolves. An edit in place keeps it bound. |
+| followed | the recorded file is gone, and git proves a move to a path in the tree (sections 3 and 4) | It resolves at the new path. |
+| relinked | the recorded file or row is not in the tree, and the tree's Moves file relinks the Entry to a file or row the tree holds (UG-9.2) | It resolves there. `tessr sync` records the new path once the line is on your Default branch. |
+| bound, other kind | the Registry changed its storage kind, and exactly one file or row states the Entry's number under the new declaration (UGD-16.2) | It resolves there, and `tessr sync` records the new place. A shallow clone cannot judge it until then (section 3.6). |
+| pending | the recorded file never existed in the tree's history | It was minted or adopted on a branch that has not landed here, or on the Default branch after your branch forked from it. It is not red, but a Citation of it is refused `E-CITE-PENDING` until it lands. When the Default branch holds it, run `git merge origin/main`. If its branch was abandoned, relink the Entry to its file in this tree (UG-9.2). |
+| unbound | no other state applies: the file is gone, or it was moved and edited in one step | Red until you decide. Restore the file, retire the Entry (UG-9.4), or tie the new file to it with `tessr relink` (UG-9.2), on any branch. |
+
+### 1.1. Files that are no Entry yet
+
+An Unregistered file is a file in a Registry's folder that no Ledger row resolves to. Your working tree may hold one:
+`tessr check --tree worktree` lets it pass while you write. The staged tree and every commit refuse it,
+`E-ENTRY-UNREGISTERED`, and so does the commit hook (UGD-7.3).
+
+Keep a document you are still writing outside every Registry's folder. There it is no candidate, no number is spent,
+and nothing is refused, on any branch. When it is ready, move it into the folder and adopt it. Inside the folder,
+`git commit --no-verify` skips the commit hook and leaves the check in place: CI (UG-11) refuses the file until it
+leaves the folder or is adopted. With `policy.adopt_on_commit` on, the commit hook adopts the file instead, and its
+number is spent for good (`tessr help adopt`).
+
+### 1.2. A file name never contradicts its id
+
+A bound file whose name states another number than its id's is refused `E-ENTRY-NAME`. Rename it so that its name
+states its id's number, or no number.
+
+## 2. What `tessr status <registry>` prints
+
+```
+tessr status <registry> [--tree default|worktree|staged|<rev>] [--offset <n>] [--verbose] [--json]
+```
+
+The first line is the Registry's: its key, prefix and title, its lifetime, its storage kind and path, its counter,
+the count of its numbers in each state, and its Address forms.
+
+Then comes every number the Registry's Ledger has allocated, ascending, one line each:
+`<id> "<title>" · <state> · <path>:<line>`, where `<line>` is the Entry's first line. An Entry the tree holds no file
+or row of prints `<id> · <state>`. A Registry with no number yet prints `no allocated number in registry <key>`.
+
+The Global registry's key lists its numbers too, each titled by its declaring row's primary name (UG-12). Its lines
+differ in two ways:
+
+- A retired name whose row a Declaring file still holds is printed with that row, as a retired Entry's file is:
+  `TERM-9 "Folder verdict" · retired · docs/lexicon.md:47`. A retired Global entry no row declares is printed with
+  the primary name its Ledger row records: `TERM-9 "Folder verdict" · retired`.
+- Under each Global entry comes one line per name of it that is not active, in the order of the names record, whether
+  a row still declares it or not (UG-12.4). A retired name prints `  "Withdrawn" · retired`, then
+  ` · succeeded by "<name>"` when its successor is recorded. A released name prints `  "Horizon" · released`. A name
+  returned while neither the tree you judge nor your Default branch declares it prints
+  `  "Horizon" · restored from released` (UG-9.6).
+
+The last line is the stamp, `stamp: <tree> · <configuration> · ledgers <12 hex>` (UGD-7.2). Two runs whose stamps are
+equal show the same counter and the same states. `tessr status` never fetches: after a mint in another clone, run
+`tessr system fetch` first.
+
+| Option | Effect |
+|---|---|
+| `--tree` | judges the tree it names. Without it, `tessr status <registry>` judges your working tree |
+| `--offset <n>` | starts the list at position `n`, counted from 0 |
+| `--verbose` | prints the stamp in full, as the block UGD-7.2 describes |
+| `--json` | prints the Tessera engine's answer (UGD-21) |
+
+In the JSON, `kind` holds the Registry's line, and `ledger_digest` the 12 hex digits. Each item of `entries` holds
+`address`, `title`, `state`, `path` and `line`, with `null` where the text line prints none. A Global entry also
+holds `names`, one `{"name", "state", "successor", "restored_from"}` for each line printed under it. `successor` is
+`null` when none is recorded. `restored_from` is the state a returned name is read in while its restore is not in
+effect, and `null` otherwise.
+
+Three uses are refused:
+
+- `--tree`, `--offset` or `--verbose` without a Registry: `E-CLI-USAGE`.
+- An undeclared key: `E-MINT-REGISTRY`, with
+  `next: declare the registry on the default branch, or use a declared key`.
+- A key your working tree declares and the Default branch does not yet. The refusal says so, and its `next:` names the
+  landing of the configuration, then `tessr status <key>`.
+
+## 3. Which moves Tessera follows
+
+### 3.1. A move in a commit of its own
+
+Rename or move an Entry's file with `git mv`, commit, and the Entry follows it. Its id, and every Citation of it, stay
+valid. `tessr status <registry>` and `tessr resolve` print `followed`. A move is still followed when the same step
+also does one of these:
+
+- changes the file's line endings, LF to CR LF, or back;
+- rewrites link destinations inside the file, and nothing else, as `tessr registry move` does (UG-16.2).
+
+### 3.2. A move, then an edit, landed by a merge commit or a squash
+
+A merge commit, GitHub's default way to merge a pull request, lands on your Default branch as one step, and so does a
+squash. A branch that moves a file, then edits it in a later commit, therefore lands as a move and an edit in one
+step, which is not followed. On the branch, `tessr check --tree staged` and the commit hook say so, one notice per
+Entry:
+
+```
+$ tessr check --tree staged | sed -n 2,3p
+tessr: notice[move]: branch cache moves and edits DEC-2: a merge or a squash will not follow it until tessr sync writes its relink line
+  next: tessr sync
+```
+
+Run `tessr sync` on the branch. It writes the line to `.tessera/moves`, and `tessr sync --plan` lists it first as
+`would relink <id> <path>`. Commit the line, and the branch lands followed, however it is merged. `tessr sync`'s
+output begins with its fetch lines (UGD-3):
+
+```
+$ tessr sync
+fetched from origin: default branch main unchanged
+  decisions  ledger unchanged
+configuration: default branch at ca53d13810e3
+relinked DEC-2 docs/decisions/DEC-2-cache-reads.md (line in .tessera/moves)
+next: git add .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
+$ git add .tessera/moves && git commit -m "Record what tessr sync wrote"
+```
+
+Until the line is on the branch, CI on `pull_request`, as the Action's documented workflow runs (UG-11), judges the
+merge commit GitHub computes, and refuses the Entry `E-ENTRY-UNBOUND`. A pull request that only moves files, or a
+branch landed by fast-forward, needs no line.
+
+### 3.3. Moves that are not followed
+
+Each of these leaves the Entry unbound and the new file unregistered:
+
+- a move and an edit in one step. A squash merge or a merge commit of a branch that moved a file, then edited it, with
+  no relink line, is such a step. Relink it (UG-9.2);
+- two new copies of the file in one step;
+- a move to a path outside the Registry;
+- a move of a retired Entry's file.
+
+### 3.4. After a squash landed a move and an edit with no line
+
+Your Default branch's check is red: the moved file is unregistered and its Entry unbound. Update your clone's Default
+branch, relink there, and land the line it writes, through a pull request if your Default branch requires one. Here a
+hosting service squashed a branch that renamed `DEC-1`'s file, then edited it:
+
+```
+$ git pull -q
+$ tessr check --tree default  # exits 1
+2 findings in 2 files
+tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/DEC-1-postgres.md: the file is a candidate of registry decisions and no ledger row resolves to it; expected every candidate an entry, found an unregistered file.
+  next: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md
+tessr: error[E-ENTRY-UNBOUND]: docs/decisions/DEC-1-use-postgres.md: DEC-1 is unbound in the default tree: its file is gone, or was moved and edited in one step; expected the file docs/decisions/DEC-1-use-postgres.md, or an exact move of it, found no file git proves to be it.
+  next: to restore it: put docs/decisions/DEC-1-use-postgres.md back; to bind it to another file: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md; to end it, drafted, if it is superseded: tessr retire DEC-1 --by <its successor>; if it is withdrawn for good: tessr retire DEC-1 --force
+by code:
+  1  E-ENTRY-UNBOUND
+  1  E-ENTRY-UNREGISTERED
+by folder:
+  2  docs/decisions
+stamp: commit 30243e71d1d4 · default branch 30243e71d1d4 · ledgers dce117d30434
+$ tessr relink DEC-1 docs/decisions/DEC-1-postgres.md
+DEC-1	docs/decisions/DEC-1-postgres.md	(was docs/decisions/DEC-1-use-postgres.md)
+relink line in .tessera/moves (not committed): stage it with the file
+$ git add .tessera/moves
+$ git commit -q -m "Relink DEC-1"
+$ git push -q origin main
+$ tessr check --tree default
+✓ 0 findings
+stamp: commit 10965fe49b5a · default branch 10965fe49b5a · ledgers dce117d30434
+```
+
+### 3.5. What `tessr sync` records
+
+Once a move is on your Default branch, `tessr sync` writes the Entry's new path in the Ledger, and the path of each
+relink line there. `tessr status <registry>` then prints `bound`, and no clone needs the history to find the file. A
+move on another branch is followed, and not recorded, until it lands. Here `tessr sync` records two moves that
+landed: the rename of `DEC-1`'s file, and an earlier rename of `DEC-3`'s file, from `api-versioning.md`:
+
+```
+$ tessr sync
+fetched from origin: default branch main unchanged
+  decisions  ledger unchanged
+configuration: default branch at 10965fe49b5a
+recorded move DEC-1 docs/decisions/DEC-1-use-postgres.md -> docs/decisions/DEC-1-postgres.md
+recorded move DEC-3 docs/decisions/api-versioning.md -> docs/decisions/DEC-3-api-versioning.md
+deleted relink line DEC-1 docs/decisions/DEC-1-postgres.md (recorded)
+next: git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main
+$ git add .tessera/moves && git commit -m "Record what tessr sync wrote" && git push origin main
+```
+
+The last line says that `tessr sync` changed your working tree: it deleted the relink line from `.tessera/moves`,
+since the Ledger now records that path. Commit the deletion, as above.
+
+### 3.6. A shallow clone cannot follow a move
+
+A shallow clone lacks the history. An Entry whose recorded path is gone is then "cannot judge": `E-RESOLVE-SHALLOW`,
+exit 2, `next: git fetch --unshallow`. Tessera never guesses a state. The same holds after a Registry changed its
+storage kind (UGD-16.2), with no `next:` naming `tessr relink`. Run `tessr sync` after your moves land: once the Ledger
+records the new path, a shallow clone resolves the Entry again.
+
+A repository holding `info/grafts` is not judged either, and its `next:` is `git replace --convert-graft-file`.
+
+In a shallow clone, the commit hook withholds each candidate of a Registry whose Entry needs that history, with
+`(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is refused anyway,
+`E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
+
+## 4. The rule a move is judged by
+
+Git proves a move on the Judged tree's first-parent history. Take the last first-parent commit that holds the recorded
+path, with blob b. The next first-parent step may remove that path and add a blob that is the same Entry as b, at
+exactly one new candidate path that is no other row's path. The Entry then follows there, and the rule repeats from
+that path. For the staged tree and the working tree, the last steps are from HEAD to the index and from the index to the
+working tree, by the
+same rule. Anything else ends the chain.
+
+Two blobs are the same Entry under the first of two forms that finds a copy among the step's added candidates.
+
+1. The canonical form is the bytes with every line terminator (CR LF, a bare CR) written as LF. It is the body hash's
+   form (UGD-8.3). Byte-identical blobs are equal under it. When it finds exactly one copy, the Entry follows it,
+   whatever the masked form would find. When it finds two or more, the chain ends, even when one is byte-identical.
+2. The masked form is read only when the canonical form finds no copy, and only for an Entry whose path before the
+   step ends in `.md`. It is the canonical form with every markdown link destination replaced by one NUL byte. These
+   are exactly the destinations `tessr registry move` rewrites (UG-16.2): each inline link's, image's and reference
+   definition's, outside code, as the file is read with the table extension. Each destination's whole written range is
+   replaced, angle brackets included, an empty destination too. A blob that is not valid UTF-8, or that holds a NUL
+   byte, has no masked form. Two new copies equal under the masked form end the chain.
+
+## 5. When a row of a File registry stays bound
+
+A row of a File registry, a Registry whose entries are the rows of one file (UG-12.5), is bound while its key is in
+the file, whatever the row now holds. Reordering the rows, or the tables, keeps every row bound. A row has no move
+inside its file: its key is its identity. Moving the whole file, by changing the Registry's `storage` path and
+running `git mv` in one commit, keeps every row bound.
+
+A row whose key changed, in its key cell or its heading, is unbound, and the new key is an unregistered row. Relink
+it as for a file, on any branch (UG-9.2), naming the row `<file>#<key>`, and stage the line `tessr relink` writes
+with the file. Once it lands, `tessr sync` records the new key.
+
+Adopting a file, or one of its rows, is refused while the file holds a row defect. Each defect is reported at its
+place: two rows with one key as `E-ADOPT-DUPLICATE`, the others as `E-FORM-ROWS`. Here, a table row with an empty key
+cell:
+
+```
+$ tessr adopt docs/risks.md  # exits 1
+tessr: error[E-FORM-ROWS]: docs/risks.md:7:2: the key cell is empty; expected a non-empty cell under column Risk, found an empty cell.
+  next: write the row's key in the cell, or remove the row
+```

@@ -1,0 +1,85 @@
+# Tessera's own gate (UG-11.1): the CI entry point at this commit (`uses: ./`), the release train's version gate,
+# then the two linters, ruff and shellcheck, on every pull request and on every push to the default branch.
+name: tessera
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tessera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The checkout leaves no credential on disk. The Action's remote and ledgers steps fetch from origin, which a
+      # private repository answers only with the job token: it reaches git through the environment of this one step,
+      # for this repository's URL alone, and only while the repository is private (GIT_CONFIG_COUNT 0 otherwise).
+      - uses: ./
+        env:
+          GIT_CONFIG_COUNT: ${{ github.event.repository.private && '1' || '0' }}
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/${{ github.repository }}
+      # The release train's gate (ADR-32.2.6, AC-402), on the default branch alone: a push to it, or a pull request into
+      # it, whose pyproject.toml states a release version that a tag v<version> already marks on another commit is
+      # refused. It is a step of this job, the check branch protection requires, so no commit lands past it; a commit
+      # hook would be skipped by any clone that lacks it. The full-history checkout above brings every tag it reads.
+      - name: release version
+        if: ${{ !cancelled() && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) }}
+        shell: bash
+        run: python3 ci/release_version.py
+      # The one linter (its rules in pyproject.toml) at the version and hash .github/test-requirements.txt pins, over
+      # src/, tests/, tools/ and ci/: any finding fails the job. It runs whatever the check above found, so a red run
+      # names both.
+      - name: ruff
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          grep '^ruff==' .github/test-requirements.txt > "$RUNNER_TEMP/ruff-requirement.txt"
+          python3 -m venv "$RUNNER_TEMP/ruff"
+          "$RUNNER_TEMP/ruff/bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r "$RUNNER_TEMP/ruff-requirement.txt"
+          "$RUNNER_TEMP/ruff/bin/python" -m ruff check --no-cache --output-format=github src tests tools ci
+      # shellcheck over every shell script that ships (UG-11.1): the Action's shell half, each `ci/*.sh` git tracks, and
+      # the hooks `tessr setup hooks` writes into a user's clone, linted as the build installed by the Action's step
+      # above writes them, in a scratch repository. Every default check at every severity, style included; `--norc`, so
+      # no `.shellcheckrc` on the runner changes the rules. A check a script disables carries its reason on the
+      # directive's line. The official release archive at the pinned version, checked against its sha256 before it
+      # runs: the same bytes as the release asset's digest GitHub records, the archive checksum shellcheck-py 0.11.0.1
+      # states in its setup.cfg, and a binary byte-identical to the one in that package's manylinux wheel
+      # (2026-11-23). GPL-3.0, run here and never redistributed.
+      - name: shellcheck
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SHELLCHECK_VERSION: "0.11.0"
+          SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+        run: |
+          bin="$RUNNER_TEMP/shellcheck"
+          mkdir -p "$bin"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$bin/shellcheck.tar.xz" \
+            "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  $bin/shellcheck.tar.xz" | sha256sum --check --strict -
+          tar -xJf "$bin/shellcheck.tar.xz" -C "$bin" --strip-components=1 "shellcheck-v$SHELLCHECK_VERSION/shellcheck"
+          test "$("$bin/shellcheck" --version | sed -n 's/^version: //p')" = "$SHELLCHECK_VERSION"
+          shipped="$(git ls-files -- 'ci/*.sh')"
+          test -n "$shipped"
+          readarray -t scripts <<< "$shipped"
+          clone="$RUNNER_TEMP/shellcheck-hooks"
+          git init -q "$clone"
+          code=0
+          wrote="$(cd "$clone" && tessr setup hooks)" || code=$?
+          (cd "$clone" && tessr system engine stop)
+          test "$code" -eq 0
+          while read -r verb path; do
+            test "$verb" = wrote
+            scripts+=("$clone/$path")
+          done <<< "$wrote"
+          printf 'shellcheck %s:' "$SHELLCHECK_VERSION"
+          printf ' %s' "${scripts[@]}"
+          printf '\n'
+          "$bin/shellcheck" --norc --severity=style "${scripts[@]}"

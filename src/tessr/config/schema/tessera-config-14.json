@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tessera-config-14.json",
+  "title": "Tessera configuration, schema 14",
+  "description": "One configuration file: $defs.registries validates .tessera/registries.toml, and $defs.storage each registry's storage table in it. The format names prefixed tessera- are defined in the user guide's configuration entry, docs/user-guide/015-configuration.md.",
+  "$defs": {
+    "citePolicy": {
+      "description": "a cite policy: relaxed, a Citation reads its number whatever its leading zeros, or strict",
+      "type": "string", "pattern": "^(relaxed|strict)$"
+    },
+    "scope": {
+      "description": "a scope: lowercase letters and digits, with inner -, 1 to 64 characters",
+      "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
+    },
+    "registryKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "labelRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on", "shape", "syntax"],
+      "properties": {
+        "on": {"type": "string", "pattern": "^(heading|item)$"},
+        "shape": {"type": "string", "pattern": "^(number|section|code|token)$"},
+        "syntax": {"type": "string", "format": "tessera-label-syntax"},
+        "at": {"type": "string", "pattern": "^(start|end)$"},
+        "scope": {"type": "string", "pattern": "^(entry|parent)$"},
+        "required": {"type": "boolean"}
+      }
+    },
+    "documentForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "labels"],
+      "properties": {
+        "kind": {"type": "string", "const": "markdown"},
+        "unlabelled": {"type": "string", "pattern": "^(none|default)$"},
+        "labels": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/labelRule"}}
+      }
+    },
+    "rowForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on"],
+      "properties": {
+        "on": {"type": "string", "pattern": "^(heading|table)$"},
+        "level": {"type": "integer", "minimum": 1, "maximum": 6},
+        "syntax": {"type": "string", "format": "tessera-row-syntax"},
+        "column": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\n\\r]*$"},
+        "key": {"type": "string", "pattern": "^(id|text)$"},
+        "title_column": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\n\\r]*$"}
+      }
+    },
+    "displayString": {
+      "description": "a display string: 1 to 80 characters, no control character, no space or U+FEFF at either end",
+      "type": "string", "minLength": 1, "maxLength": 80,
+      "pattern": "^(?:[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF](?:[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u0020\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF])?)?$"
+    },
+    "shapeSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"$ref": "#/$defs/displayString"},
+        "label": {"type": "string", "pattern": "^[0-9A-Za-z.-]{1,32}$"},
+        "required": {"type": "boolean"},
+        "max_lines": {"type": "integer", "minimum": 1, "maximum": 10000}
+      }
+    },
+    "shapeField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9 '-]{0,31}$"},
+        "value": {"type": "string", "pattern": "^(text|date|granted|enum|addresses)$"},
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^,\\n\\r]*$"}
+        },
+        "cites": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/registryKey"}},
+        "required": {"type": "boolean"}
+      }
+    },
+    "entryShape": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enforce": {"type": "string", "pattern": "^(all|new)$"},
+        "headings": {"type": "string", "pattern": "^(open|closed)$"},
+        "max_lines": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "max_entries": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "cited_from": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/registryKey"}},
+        "sections": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/shapeSection"}},
+        "fields": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/shapeField"}}
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": {"type": "string", "pattern": "^(directory|file)$"},
+        "path": {"type": "string", "format": "tessera-storage-path"},
+        "file_name": {"type": "string", "format": "tessera-name-template"},
+        "exclude": {"type": "array", "items": {"type": "string", "format": "tessera-exclude-pattern"}},
+        "candidates": {"type": "string", "pattern": "^(all|named)$"}
+      }
+    },
+    "registries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "project", "allocator", "registries"],
+      "properties": {
+        "schema": {"type": "integer", "const": 14},
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
+            "default_branch": {"type": "string", "format": "tessera-git-branch"},
+            "slugs": {"type": "string", "pattern": "^(ascii|unicode)$"},
+            "scope": {"$ref": "#/$defs/scope"}
+          }
+        },
+        "scopes": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/scope"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url"],
+            "properties": {
+              "url": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "allocator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["remote"],
+          "properties": {
+            "remote": {"type": "string", "format": "tessera-git-remote"}
+          }
+        },
+        "registries": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/registryKey"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["prefix", "title", "counter_start", "storage"],
+            "properties": {
+              "prefix": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,7}$"},
+              "title": {"$ref": "#/$defs/displayString"},
+              "names": {"type": "array", "uniqueItems": true,
+                        "items": {"$ref": "#/$defs/displayString"}},
+              "description": {"type": "string", "minLength": 1},
+              "counter_start": {"type": "integer", "minimum": 1},
+              "lifetime": {"type": "string", "pattern": "^(temporary|durable)$"},
+              "storage": {"$ref": "#/$defs/storage"},
+              "document": {"$ref": "#/$defs/documentForm"},
+              "rows": {"$ref": "#/$defs/rowForm"},
+              "max_age": {"type": "integer", "minimum": 1, "maximum": 3650},
+              "check_links": {"type": "boolean"},
+              "cite_policy": {"$ref": "#/$defs/citePolicy"},
+              "shape": {"$ref": "#/$defs/entryShape"}
+            }
+          }
+        },
+        "global": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["files", "rows"],
+          "properties": {
+            "key": {"$ref": "#/$defs/registryKey"},
+            "prefix": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,7}$"},
+            "title": {"$ref": "#/$defs/displayString"},
+            "cite_policy": {"$ref": "#/$defs/citePolicy"},
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {"type": "string", "format": "tessera-storage-path"}
+            },
+            "rows": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["on", "column"],
+              "properties": {
+                "on": {"type": "string", "pattern": "^table$"},
+                "column": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\n\\r]*$"},
+                "aliases": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\n\\r]*$"}
+              }
+            }
+          }
+        },
+        "citations": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "exclude": {"type": "array", "items": {"type": "string", "format": "tessera-citation-pattern"}},
+            "history": {"type": "array", "items": {"type": "string", "format": "tessera-citation-pattern"}},
+            "debt": {"type": "array", "items": {"type": "string", "format": "tessera-debt-path"}}
+          }
+        },
+        "links": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "untracked": {"type": "array", "items": {"type": "string", "format": "tessera-citation-pattern"}}
+          }
+        },
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adopt_on_commit": {"type": "boolean"},
+            "draft": {"type": "string", "pattern": "^(endings|all)$"}
+          }
+        },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "baseline": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+            "vouched": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\n\\r]*$"}
+          }
+        },
+        "horizon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start"],
+          "properties": {
+            "start": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"}
+          }
+        },
+        "mcp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clients"],
+          "properties": {
+            "clients": {
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9._-]*$"}
+            },
+            "max_results": {"type": "integer", "minimum": 1, "maximum": 1000},
+            "max_bytes": {"type": "integer", "minimum": 4096, "maximum": 1048576},
+            "max_calls_per_minute": {"type": "integer", "minimum": 1, "maximum": 6000}
+          }
+        }
+      }
+    }
+  }
+}

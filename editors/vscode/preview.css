@@ -1,0 +1,24 @@
+/* The Markdown preview's colours of Tessera's spans (UG-5.2, the Markdown preview): the editor's
+   defaults, a citation in the theme's link colour and underlined, the others one value in every theme and not
+   underlined. Each reads a variable first, which a user sets in a `markdown.styles` stylesheet. */
+.tessera-cite {
+  color: var(--tessera-cite, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+
+.tessera-declaration {
+  color: var(--tessera-declaration, #A05EE0);
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.tessera-refused {
+  color: var(--tessera-refused, #CC5867);
+  text-decoration: none;
+}
+
+.tessera-retired {
+  color: var(--tessera-retired, #7F7F7F);
+  font-style: italic;
+  text-decoration: none;
+}

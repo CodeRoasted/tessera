@@ -1,0 +1,114 @@
+"""Proof of support.stacks: a test that runs past the bound writes every thread's stack into the run's output while it
+still runs, the hung thread's frame among them, and a failing test's report carries every thread's stack at the
+failure. Each runs a pytest of its own over a file of deliberate tests, with the suite's hooks (`-p support.stacks`) and
+a bound of one second, serially and on one pytest-xdist worker, as the suite runs.
+
+Determinism: no assertion depends on how long anything takes. The deliberately hung thread waits on a connection this
+test holds, and is released only once its frame has been read from the run's standard error; the bound decides only
+when that happens. The inner test's own receive timeout ends a run whose stacks never come, so a broken instrument
+fails this test instead of hanging it. Every wait on the inner run (its connection, its next line, the end of its
+error stream) is bounded by one deadline, `COMMAND_SECONDS` after its start: each waits on the progress of a whole
+pytest run, its start, collection or end, which is a command's length and no event of `WAIT_SECONDS`."""
+
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from support import stacks
+from support.world import COMMAND_SECONDS, REPO, WAIT_SECONDS, WINDOWS_ENVIRONMENT, within, write_lf
+
+DELIBERATE = '''\
+import os
+import socket
+import threading
+
+import pytest
+
+
+def the_hung_frame(port):
+    with socket.create_connection(("127.0.0.1", port), timeout=60) as connection:
+        assert connection.recv(1) == b""
+
+
+def test_hangs_until_released():
+    hung = threading.Thread(target=the_hung_frame, args=(int(os.environ["RELEASE_PORT"]),))
+    hung.start()
+    hung.join()
+
+
+def the_blocked_frame(released):
+    released.wait()
+
+
+@pytest.fixture
+def blocked():
+    released = threading.Event()
+    thread = threading.Thread(target=the_blocked_frame, args=(released,))
+    thread.start()
+    yield
+    released.set()
+    thread.join()
+
+
+def test_fails_while_a_thread_waits(blocked):
+    assert False, "failed on purpose"
+'''
+
+HEADER = "=== test_deliberate.py::test_hangs_until_released has run "
+
+
+@pytest.mark.parametrize("workers", [[], ["-n", "1"]], ids=["serial", "xdist"])
+def test_a_test_past_the_bound_writes_the_hung_frame_and_a_failure_carries_every_stack(tmp_path: Path, workers):
+    write_lf(tmp_path / "pytest.ini", "[pytest]\n")
+    write_lf(tmp_path / "test_deliberate.py", DELIBERATE)
+    report = tmp_path / "report.txt"
+    deadline = time.monotonic() + COMMAND_SECONDS
+
+    def left() -> float:
+        """What remains of the inner run's bound: a bound on a defect, never a condition of a pass."""
+        return max(deadline - time.monotonic(), 0.0)
+
+    with socket.create_server(("127.0.0.1", 0)) as listener, report.open("wb") as out:
+        env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(REPO / "tests"), "LANG": "C.UTF-8", "PYTHONUTF8": "1",
+               "RELEASE_PORT": str(listener.getsockname()[1]),
+               **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+        proc = subprocess.Popen([sys.executable, "-m", "pytest", "-p", "support.stacks", "-p", "no:cacheprovider",
+                                 "-o", f"{stacks.BOUND_OPTION}=1", *workers, "test_deliberate.py"],
+                                cwd=tmp_path, env=env, stdout=out, stderr=subprocess.PIPE)
+        try:
+            listener.settimeout(left())
+            connection, _ = listener.accept()
+            written = [b""]
+            while b" in the_hung_frame" not in written[-1]:
+                written.append(within(proc.stderr.readline, "line of the run's error stream", left()))
+                assert written[-1], f"the run ended without the hung frame: {b''.join(written)!r}"
+            connection.close()
+            written.append(within(proc.stderr.read, "end of the run's error stream", left()))
+            assert proc.wait(timeout=WAIT_SECONDS) == 1
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=WAIT_SECONDS)
+            proc.stderr.close()
+    while_hung = b"".join(written).decode("utf-8")
+    assert f"\n{HEADER}1 s, past the 1 s bound; still running, every thread's stack:\n" in while_hung, while_hung
+    output = report.read_text("utf-8")
+    assert "1 failed, 1 passed" in output, output
+    section = output.partition(f" {stacks.FAILURE_SECTION.format(when='call')} ")[2]
+    assert " in the_blocked_frame\n" in section, output
+
+
+def test_the_suite_runs_these_hooks_under_the_stated_bound(pytestconfig):
+    """The suite's conftest registers the hooks the runs above load with `-p`, and nothing overrides the bound."""
+    hook = pytestconfig.pluginmanager.hook
+    for name, function in (("pytest_runtest_protocol", stacks.pytest_runtest_protocol),
+                           ("pytest_runtest_makereport", stacks.pytest_runtest_makereport)):
+        assert function in [impl.function for impl in getattr(hook, name).get_hookimpls()], name
+    assert pytestconfig.getini(stacks.BOUND_OPTION) == stacks.BOUND_SECONDS

@@ -1,0 +1,90 @@
+"""Per-clone runtime writes hold exactly their bytes on every OS (AC-188): no line-ending
+translation by a text-mode descriptor, so a CR LF already in the data is never doubled; and a write survives a
+reader holding the file (AC-190): retried for 2 s, then refused naming the path, the old bytes intact."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from contextlib import contextmanager
+
+import pytest
+
+from support.world import WAIT_SECONDS, joined
+from tessr.foundation import runtime
+from tessr.foundation.runtime import RETRY_INTERVAL_SECONDS, RETRY_SECONDS, write_atomic
+
+MIXED = b"one\ntwo\r\nthree\n"
+SECOND_NS = 1_000_000_000
+
+
+class Clock:
+    """The retry's clock, read by `write_atomic` in place of the `time` module: `monotonic()` reads `now_ns`, which
+    only `sleep` moves, by the whole nanoseconds asked. The retry's length is then a count of its sleeps, whatever the
+    machine's load."""
+
+    def __init__(self) -> None:
+        self.now_ns = 0
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now_ns / SECOND_NS
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now_ns += round(seconds * SECOND_NS)
+
+
+def test_write_atomic_stores_exactly_its_bytes(tmp_path):
+    path = tmp_path / "record"
+    write_atomic(path, MIXED)
+    assert path.read_bytes() == MIXED, f"wrote {MIXED!r}, stored {path.read_bytes()!r}"
+    write_atomic(path, path.read_bytes())
+    assert path.read_bytes() == MIXED, f"rewriting its own bytes stored {path.read_bytes()!r}"
+    assert [entry.name for entry in tmp_path.iterdir()] == ["record"], "a temporary file was left"
+
+
+@contextmanager
+def reading(path, seconds: float):
+    """A reader holding `path` open through Python's `open()` for `seconds`, in a thread."""
+    opened = threading.Event()
+
+    def hold() -> None:
+        with open(path, "rb"):
+            opened.set()
+            time.sleep(seconds)
+
+    reader = threading.Thread(target=hold)
+    reader.start()
+    try:
+        assert opened.wait(timeout=WAIT_SECONDS), f"the reader had not opened {path.name} {WAIT_SECONDS:g} s later"
+        yield
+    finally:
+        joined(reader, f"the reader holding {path.name} for {seconds:g} s", seconds + WAIT_SECONDS)
+
+
+def test_ac190_a_write_completes_while_a_reader_holds_the_file_briefly(tmp_path):
+    path = tmp_path / "engine.json"
+    write_atomic(path, b"old\n")
+    with reading(path, 0.2):
+        write_atomic(path, b"new\n")
+    assert path.read_bytes() == b"new\n", path.read_bytes()
+    assert [entry.name for entry in tmp_path.iterdir()] == ["engine.json"], "a temporary file was left"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="POSIX replaces a file a reader holds open")
+def test_ac190_a_write_held_off_for_5_s_fails_after_2_s_naming_the_path(tmp_path, monkeypatch):
+    path = tmp_path / "engine.json"
+    write_atomic(path, b"old\n")
+    clock = Clock()
+    monkeypatch.setattr(runtime, "time", clock)
+    with reading(path, 5.0):
+        with pytest.raises(PermissionError) as refused:
+            write_atomic(path, b"new\n")
+    assert clock.sleeps and set(clock.sleeps) == {RETRY_INTERVAL_SECONDS}, f"slept {sorted(set(clock.sleeps))} s"
+    waited = clock.now_ns / SECOND_NS
+    assert waited == RETRY_SECONDS, f"gave up {waited} s after the first refusal, expected {RETRY_SECONDS} s"
+    assert "engine.json" in str(refused.value), str(refused.value)
+    assert path.read_bytes() == b"old\n", path.read_bytes()
+    assert [entry.name for entry in tmp_path.iterdir()] == ["engine.json"], "a temporary file was left"

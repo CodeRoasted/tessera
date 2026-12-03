@@ -1,0 +1,489 @@
+# ADR-13 — Red buttons and reset
+
+## 1. Context
+
+Two human errors had no recovery that keeps "never twice": a bad adoption of unnumbered documents
+(adoption is never recomputed, and `retire` burns a number but keeps the file tied to it, so the
+document can never be adopted again), and a Ledger that lost its history (a deleted or force-pushed
+ref, which hosts cannot protect, while a fresh clone may meanwhile have minted on a new Ledger). The
+only remedy was a hand-made `git push`, which is exactly how numbers get granted twice.
+
+## 2. Decision
+
+- **The red-button contract.** A red button changes many Ledger rows at once or cannot be undone,
+  and has three properties, each tested:
+  - **explicit**: it runs only when a human names it; no verb, hook, policy, convergence step, door
+    or configuration invokes it, and the engine refuses it to the MCP door;
+  - **previewed**: `--plan` prints exactly what the apply would do, writes nothing, and ends with a
+    digest of the plan;
+  - **confirmed by typing the Registry's name**, at a prompt or as `--confirm <registry>` with the
+    plan's `--digest` (RUL-56); the engine checks both and recomputes the plan, so the plan confirmed
+    is the plan applied, or nothing is (`E-RESET-CONFIRM`, `E-RESET-MOVED`).
+- **Four red buttons**: `tessr ledger reset` and `tessr ledger purge` (RUL-103), `tessr setup clear`
+  (below), and `tessr ledger restore --now` (ADR-34.2.3). Drafted, a restore is no red button: the reviewed commit
+  that lands its line confirms it (ADR-34.2.9). Others wait for evidence.
+- **`tessr replace <registry>`, a quiet start-over** (RUL-153, decisions 1 and 8; the second step, not
+  built). It makes a branch's numbering of one Registry its whole history from `counter_start`, and is one more
+  red button.
+  - *The branch states the new numbering in its moves file*: the line `replace\t<registry>`, then, in the
+    order of the new numbers, one `keep\t<id>` per Entry of the old history it keeps, and the `draft` and
+    `adopt` lines of the entries it adds. Each other Entry has a `drop\t<id>` line. An Entry listed by
+    neither refuses the plan. `replace --plan --moves` prints the complete file, every Entry kept in its
+    current order, to edit from.
+  - *The plan* writes nothing and names its coordinate: the branch, the default branch's commit and the
+    Ledger head. It lists each old id and its new one; every Citation it rewrites, a section suffix kept
+    (`ADR-12.3` becomes `ADR-3.3`), and every link that follows a renamed file; each dropped Entry, with
+    every Citation it leaves without a target; for the Global registry, each name and its new number. It
+    scans the branches of the remote as last fetched, and lists each one holding a Citation of the Registry
+    that its merge-base with the default branch does not hold, with its count. It states what is given up
+    and the highest id granted again, and ends with its digest.
+  - *It refuses* a map that changes or drops an Address another Ledger names as a successor (`retire
+    --by`): a successor is never changed, and it would name another document.
+  - *The apply* needs `--confirm <registry>`, the plan's `--digest` and `--forget <the highest id granted
+    again>`, and the engine recomputes the plan. It writes one epoch of the Ledger, as `ledger reset` does, so no
+    clone reads it as a Ledger moving backwards. The epoch's rows are the new numbering; its `map` holds the
+    pairs of the drafts it numbers; it holds no confirmation of the old history; a Global registry's names
+    follow their numbers, and a dropped Entry's names are released. It records that the Registry is being
+    replaced from that branch. Then it writes the working tree: files renamed, id lines, citations and links
+    rewritten, the consumed lines and every `section` line of the Registry deleted from the moves file, since
+    they describe the old history.
+  - *Until the branch lands*, nothing is granted in that Registry anywhere, and every other Registry is
+    untouched. `tessr replace <registry> --abort`, confirmed by the Registry's name, writes an epoch that
+    restores the rows, counter, confirmations and names of the epoch before the replace. It is exact, since
+    nothing was granted in between. The working tree stays the user's to restore.
+  - *It lands* when convergence reads a default-branch commit that resolves every row of the replacing
+    epoch at its locator; that convergence writes the commit that ends the replace, and the Registry mints
+    again.
+  - *There are no generations.* `check` judges every Citation against the current history. A Citation the
+    scan listed and nobody fixed, or that a branch the scan could not see wrote (unpushed, on another
+    remote, rebased across the replace), resolves after the landing to the Entry that now holds its number,
+    in silence; one whose number no Entry holds is refused, as any Citation of an unknown id.
+  - **What breaks if this is wrong.** If the start-over is not quiet, an old Citation merged later names
+    another document and no verdict says so; the scan and the typed `--forget` are the only rails. If it
+    could not be aborted, a replace whose branch is rejected in review would block the Registry for good.
+- **`tessr ledger reset <registry>`** writes a new **epoch** of the
+  Ledger: one commit whose parents are every known history (the remote head, the clone's last-seen
+  head, each `--include` commit; RUL-54), pushed atomically with a create-only
+  `refs/tessera/reset/<registry>/<k>` ref, both or neither, judged by an `ls-remote` read-back, never
+  by the push's per-ref report.
+- **The rows rule** (RUL-53): across those histories, a retired number stays retired; an active
+  number whose locator **states the number** (a file the template numbers, an id-keyed row) is
+  kept; an active number whose locator does not state it (an unnumbered file, a slug-keyed row), or
+  two histories that disagree on the locator, is **released**. A released document is an
+  unregistered candidate again, adopted with `tessr adopt` under a number above the floor.
+- **A reset reaches the Global registry as a join by its names** (ADR-34.2.4; built on 2026-11-28). A Global
+  entry's row states no number (ADR-23.2.2), so the rows rule would release every active Entry of the Global registry
+  and unbind every name it declares: for that Registry the join of its histories by their names replaces it, and no
+  Entry is released for stating no number. A reset is no way to undo a name's retirement or its release: the join
+  keeps each in the most ended state a history records. Only `tessr ledger restore` undoes either (ADR-34.2.3): it
+  returns the name to the Entry it was always bound to, by one Ledger commit that records it. Drafted, the reviewed
+  commit that lands its line confirms it; with `--now` it is a red button, its plan printed, then applied with the
+  plan's digest and the Registry's key typed.
+- **The floor** is the greatest of every counter and recorded number in the histories, the clone's
+  high-water mark, every reset ref's history, the numbers the Registry's storage states at every
+  branch tip the clone holds, and a human's `--floor` (which can only raise it). A high-water mark
+  pointing at a history no parent holds refuses `E-RESET-HISTORY`, unless `--unknown released` burns
+  every unrecorded number up to the floor.
+- **A Citation of a released id is refused** `E-CITE-RELEASED` in every tree (RUL-55), naming the
+  reset and the document's last locator; `resolve` and `brief` refuse `E-RESOLVE-RELEASED`.
+- **Local mode**: the same verb, one `git update-ref --stdin` transaction in place of the atomic push.
+- **Publishing a reset made in Local mode.** When a remote is declared, `setup converge` publishes the
+  Ledger and its reset refs in one `git push --atomic` without force, judged by the read-back of the refs the push
+  changes, never by git's report. A reset name the remote holds at another commit is never pushed
+  over: the publish leaves it out and pushes the rest. A push that landed in part is
+  `E-ALLOC-REMOTE`, exit 2, naming what landed and what did not; a push that landed nothing while a
+  ref moved is `E-ALLOC-PUBLISH`; a refusal that moved nothing quotes the remote. A Ledger published
+  beside a reset name of another history, held before the push or met at the read-back, is
+  `E-ALLOC-REMOTE`, exit 2, and its `next` gives the reset plan that includes that history's
+  commits. `setup converge` never pushes a missing reset name on its own: the `next` gives the `git push`
+  that does. Reset refs are listed by epoch, as a number, and the plan's `--include` commits come
+  greatest ref first.
+- **`tessr ledger purge <registry>`** (RUL-103) cleans an **undeclared**
+  Registry's history so a human never edits refs by hand: it deletes `refs/tessera/alloc/<registry>`
+  and every `refs/tessera/reset/<registry>/*`, and, when the Ledger granted a number, writes a **floor**
+  per prefix the Ledger recorded, `refs/tessera/floor/<PREFIX>`, in one atomic push judged by the `ls-remote` read-back. A floor
+  commit's tree holds `prefix`, `counter` (the greatest of the purged Ledger's counter, every reset
+  ref's, the clone's high-water mark and an existing floor's) and one `purged` line per purge,
+  `<registry>\t<deleted head>\t<counter>\t<P>`, P the default-branch commit the purge read (ADR-6.2), carried by
+  every later floor commit; a line without P is a malformed floor, refused as one, since only a pre-release build
+  wrote it and no legacy reader is kept (ADR-1.2; built on 2026-11-19); a second purge of the
+  same prefix pushes a child of the existing floor, without force, so a floor only rises. It follows the
+  red-button contract (explicit, `--plan`, the Registry's name typed; `E-PURGE-CONFIRM`,
+  `E-PURGE-MOVED`), and refuses a declared Registry (`E-PURGE-DECLARED`: withdraw it first, or
+  `ledger reset` it). Its plan lists every row it forgets, active ones included (the undeclared Ledger that
+  still owns active numbers is exactly the case a human would otherwise repair by hand).
+- **A purge refuses a declared Global registry as it refuses any declared Registry** (decided and
+  built on 2026-11-27). The exact lines, for a Global registry of key `lexicon`:
+
+  ```
+  tessr: error[E-PURGE-DECLARED]: global: a purge deletes only an undeclared registry's history; expected the global registry lexicon no longer declared on the default branch, found the global registry lexicon declared.
+    next: remove [global] from the configuration on the default branch first
+  ```
+
+  The description of `tessr ledger purge -h` says `, the global registry's included`, after `a registry no
+  longer declared`.
+  - **The test.** With the Global registry declared on the Default branch, the purge and its
+    `--plan` print those lines and exit 1, and no ref moves; with its table removed and landed, the plan is
+    printed as for any undeclared Registry.
+  - **What breaks if this is wrong.** Applied, the purge deletes the record of every name the Ledger retired or
+    released while the rows that declare those names still stand. The next convergence would bind them all
+    again, and a name the Ledger held retired would cite again in every line that writes it, with no act
+    recorded.
+- **The numbers are freed by the horizon, never by the purge** (RUL-158; built on 2026-11-18).
+  `--forget-numbers`, `--floor`, `--forget` and `E-PURGE-FORGET` are gone. Every purge of a Ledger that granted
+  numbers writes its floor, and each `purged` line holds a fourth field, the default-branch commit P the purge read, so
+  that a horizon can tell a floor behind it. A Registry restarts its numbers by a move of the repository's horizon to P
+  or after it, which no floor behind it binds (ADR-6.2). The confirmed purge's `next:` names that move, then the
+  declaration, and the declaration that keeps the numbers taken.
+- **Clearing Tessera is one red button: `tessr setup clear`** (built on 2026-11-18; RUL-159.2). It removes what Tessera
+  installed, in the repository and on the remote, so that nobody uninstalls and reinstalls Tessera to reset its state.
+  It changes no document.
+  - **What it removes:**
+    - in the working tree and the git index: every tracked file under `.tessera/`, staged as deleted; the block `tessr
+      setup converge` writes in `.gitattributes` (`# tessera:begin` to `# tessera:end`); the block `tessr setup agents`
+      writes in `AGENTS.md`, `CLAUDE.md` and `llms.txt`, when its text is the one this build writes for the working
+      tree's or the default branch's configuration, a file it leaves holding white space alone, or in `llms.txt` only
+      the `# <project>` heading `setup agents` wrote above its block, being deleted; every file `tessr setup agents`
+      writes whole (`.claude/skills/tessera/`, `.claude/skills/tessera-map/`, the plugin's files under
+      `.claude/plugins/`) whose bytes are those this build writes; each change to a tracked file staged;
+    - in the clone: the `pre-commit` and `pre-merge-commit` hooks whose bytes are the fixed script `tessr setup hooks`
+      writes, every ref under `refs/tessera/` but, in Local mode, the witness, and `$GIT_DIR/tessera/` (the Derived
+      index, the runtime state, the high-water marks), the engine stopped first. That directory is listed only when it
+      holds more than the files any engine writes when it starts (its pid, lock and log files, the clone id and its
+      lock, the Derived index's prune mark): the plan's own engine writes those, so without that rule no second run
+      could plan `nothing to clear`;
+    - on the remote, in one atomic push read back by `ls-remote`: every `refs/tessera/alloc/*`, `refs/tessera/reset/*`
+      and `refs/tessera/floor/*` ref, and the creation of `refs/tessera/cleared`, or a child of it without force
+      after an earlier clear: a commit whose `cleared` file lists each deleted ref and its head, so that another clone
+      whose high-water mark names one drops it, as a floor's `purged` lines make it, instead of refusing
+      `E-ALLOC-REGRESSION`, and whose `start` file holds the horizon in force, present only when one is
+      declared: with none, the witness records the clear alone. The witness is written when the clear deletes a ref,
+      or when the horizon in force is not the one it already records: a repository that holds no Ledger, reset ref
+      or floor but declares a horizon still records it, so a branch carrying an older start is refused after the
+      clear as before it (built on 2026-11-19). In Local mode the witness is the clone's own `refs/tessera/cleared`,
+      written in the same transaction, and the clear keeps it. The gate reads that start as a source of the current
+      start (ADR-6.2), so a branch that carries `.tessera/` with an older start is refused from the moment the clear
+      lands, and a reinstall starts there. *Amended* (built on 2026-11-24; AC-354): a clone that has not fetched the
+      witness, the clearing clone among them, since the clear removes its refs, judges such a branch against the
+      newest start the default branch's history declares, the read a reinstall's draft makes (ADR-6.2); it learns
+      the witness itself at its next fetch, and the clear keeps no local copy.
+  - **What it keeps, and lists:** a hook or a file it did not write or whose bytes differ from those it writes, and a
+    block, of `.gitattributes` or of an agent file, that holds any text it does not write, kept whole and never in
+    part, each named on the plan as kept; the documents; the history, so a reinstall's first adoption reads it again
+    from the newest horizon ever declared (ADR-6.2): retirements, successors, names, draft grants and reset epochs
+    are not rebuilt, and the plan names each row whose state a reinstall cannot rebuild (a retired Entry whose file
+    stands is adopted active again). **A clear frees no number** (RUL-159.1): a reinstall reads the history again
+    from the start in force, or from the root with none, and records every number it holds. The plan's last line is
+    `to also free the numbers behind this commit: tessr setup horizon <commit>`, the default-branch commit it read
+    written in full, which runs as printed before the apply, while the configuration is there to hold the move; the
+    move is the one act that frees numbers (RUL-158), and the clear then records it.
+  - **The red-button contract.** `--plan` prints all of the above and a digest, and writes nothing; the apply needs
+    `--confirm <project.name>` and that `--digest` (`E-CLEAR-CONFIRM`, `E-CLEAR-MOVED`), a prompt on a terminal; the
+    MCP door refuses it `E-MCP-READONLY`. It never commits and never pushes a branch: its last line is `next: git
+    commit -m "Clear Tessera" && git push <remote> <branch>`, and in Local mode, which has no remote, `next: git
+    commit -m "Clear Tessera"`; the hooks it removed no longer judge that commit. In Local mode the remote part is one
+    `git update-ref --stdin` transaction. The key is the default branch's `project.name`, else the working tree's,
+    else, once no configuration remains anywhere, the name of the working tree's folder, the one name left; the plan's
+    first line and the prompt print it. A plan with nothing to clear is applied with no confirmation, since it writes
+    nothing.
+  - **Idempotent.** A second run plans `nothing to clear`, exit 0, and touches nothing, the witness ref included; a run
+    interrupted after the remote push and before the local part plans the local part alone.
+  - **A clear records each prefix's counter, and a reinstall grants above it** (built on 2026-11-28; AC-461). A clear
+    frees no number, but a number its Ledger granted that never reached the Default branch lives in that Ledger
+    alone, and a reinstall that reads the history alone grants it again: a colleague's `ADR-3`, minted and not
+    committed, was granted again after a clear and a reinstall.
+    - **The record.** The witness commit gains a file `counters`, one line per prefix in byte order,
+      `<PREFIX>\t<counter>\t<P>`. The counter is the greatest of: the counter of each Ledger the clear deletes whose
+      `prefixes` record the prefix, of each reset ref of those Ledgers, of the head the clone's High-water mark names
+      for each, of the floor of the prefix the clear deletes, and of the parent witness's line. P is the Default
+      branch commit the clear reads. A Ledger that granted no number, by the purge's test below, adds no line. Every
+      later witness commit carries each line; a clear that records a prefix again rewrites its line, with its own P
+      and a counter that never decreases. A `counters` line that is not a prefix, a decimal counter and a commit id,
+      tab-separated, makes the commit no witness, as a malformed `cleared` line does.
+    - **What reads it.** A Ledger created for the prefix starts at the greatest of `counter_start − 1`, the floor,
+      the line's counter and the numbers its history states (ADR-5.2), so the next mint is above every number the
+      cleared Ledger granted. A line whose P is at or behind the start in force is not read, as a floor whose purge
+      read such a commit is not (ADR-6.2): a horizon moved past the clear frees its numbers, the one act that does
+      (RUL-158). Unlike a floor, the line refuses no adoption: the reinstall's first adoption adopts the history's
+      documents under the numbers they state, and a file the cleared Ledger granted, landed after the reinstall, is
+      adopted under its own number. ADR-2.2's evidence reads the line as a record that explains every number up to
+      it.
+    - **What it prints.** The plan's witness line ends `recording the horizon <S> and the counter ADR 3`, or
+      `recording no horizon and the counters ADR 3, PLN 12`, one per line of the file in its order. Each row the
+      Ledger granted whose number no commit of the Default branch's history states is listed with the rows a
+      reinstall cannot rebuild: `ADR-3 pending, its file never on main: the number stays taken; once its file lands
+      after a reinstall: tessr adopt docs/adr/ADR-3.md`. The reinstall's `created ledger` line ends `, counter 3
+      from refs/tessera/cleared` when the line raised it.
+    - **What breaks if this is wrong.** Without the counter, the colleague's `ADR-3` lands beside another document
+      the reinstall granted `ADR-3`, and only a clone that had fetched the old Ledger notices, by
+      `E-ALLOC-REGRESSION`. Read as a floor, the counter refuses `E-ADOPT-FLOOR` on every document the history
+      holds, and a reinstall never converges. Read behind the horizon, it keeps a team that moved its horizon past
+      the clear from restarting its numbers.
+  - **The clear deletes the ledgers only once the Default branch declares no Registry** (built on 2026-11-28;
+    AC-462). Before, the confirmation deleted every Ledger on the remote while the Default branch still declared
+    each, until the clear's commit landed. In that window a fresh clone's convergence created each Ledger again from
+    the history and granted a colleague's uncommitted number again; and git refused the put-back of a mistaken clear
+    (ADR-34.2.6) once that Ledger stood. A purge already refuses a declared Registry (`E-PURGE-DECLARED`); the
+    clear takes the same order, in two runs of the same command:
+    1. **The tree part**, while the Default branch, as the plan's fetch reads it, declares a Registry or a Global
+       registry: what the clear removes in the working tree, the git index and the hooks, confirmed as before.
+       Nothing on the remote, no ref of the clone and no runtime state moves, and the engine is not stopped. The
+       plan lists the rest as waiting, outside its digest, one line per ref: `after main declares no registry:
+       delete refs/tessera/alloc/adr at <head> on origin`. The apply ends: `if this clear was a mistake: git
+       restore --staged --worktree . && tessr setup hooks`, then `next: git commit -m "Clear Tessera" && git push
+       origin main && tessr setup clear --plan`; in Local mode, `next: git commit -m "Clear Tessera" && tessr setup
+       clear --plan`.
+    2. **The ledger part**, in any clone, once the Default branch, as the plan's fetch reads it, declares none: the
+       one atomic push above, each deletion leased to the head the plan read and the witness written with its
+       counters, then the clone's `refs/tessera/` and `$GIT_DIR/tessera/`, the engine stopped first. It is the
+       clear of a clone left with refs after the clear landed (AC-354), the remote part added, confirmed as that one
+       is. The apply ends: `if this clear was a mistake: git push origin <head>:refs/tessera/alloc/adr … && git
+       revert --no-edit <K> && git push origin main`, K the commit that removed the configuration from the Default
+       branch, so the ledgers stand again before the configuration lands; then `to free these numbers when Tessera
+       is installed again, once tessr init has drafted its configuration: tessr setup horizon <P>`, P the commit
+       this run read.
+    - **Between the two runs** a plan prints `nothing to clear until main declares no registry: the commit that
+      removes .tessera/ has not landed`, exit 0, and writes nothing. A mint, an adoption or a sync meanwhile grants
+      on the Ledger that still stands; when one lands after the second run's plan read, that run's leases refuse
+      its push, which deletes nothing. If the configuration lands again first, no Ledger was deleted, and nothing
+      is left to put back.
+    - **The plan's line `to also free the numbers behind this commit: tessr setup horizon <C>` goes.** A move
+      written into the working tree before the first run is deleted with `.tessera/` by that run; the second run's
+      line names P, which frees the counters too.
+    - **AC-354** keeps every clause this bullet does not change; its clauses on the remote push at the first
+      confirmation, on the clone's refs and on the plan's last line are rewritten by AC-462.
+    - **Rejected: the ledgers deleted at once, and a Ledger created in the window above the witness's counter.**
+      With AC-461 built, no number is granted twice there, but the Ledger created in the window stops the put-back,
+      and every clone that mints in it writes on a Ledger the landing is about to leave undeclared.
+    - **What breaks if this is wrong.** Deleted at the first confirmation, the ledgers leave a window in which a
+      fresh clone grants a colleague's number again. Deleted after the landing without the lease, a mint landed
+      between the second run's read and its push is deleted with its Ledger, its number above the counter the
+      witness records, and the reinstall grants it again.
+  - **What breaks if this is wrong.** A team resets Tessera by deleting refs and files by hand, missing one, and the
+    reinstall refuses `E-ALLOC-REGRESSION` in every other clone, or reads its history from the first commit and gives
+    a restarted number its old identity back.
+- **A Ledger that granted no number purges with nothing to keep.** A Ledger has
+  granted no number when its head is a root commit holding no row, no `refs/tessera/reset/<registry>/*`
+  exists, and the clone's high-water mark for the Registry, if any, names that head: the test convergence
+  already applies to an undeclared Ledger that owns no number, plus the two witnesses a purge already
+  reads. Its purge writes no floor and raises none, whether or not its head records a prefix: a floor holds the
+  highest number granted under a prefix, and this Ledger granted none. A floor already held for a prefix it records
+  stays as it is. The plan says `no number granted: no floor written`, and its
+  JSON carries `"granted": false` (`true` for every other Ledger).
+- **A Ledger that granted numbers and records no prefix is refused** `E-PURGE-PREFIX` before any plan: without the
+  prefix, the floor cannot be named. Only a Ledger written before ledgers recorded their prefix, and withdrawn without converging
+  since, can be in this state; its way out is to restore the declaration and converge once, which stamps
+  the prefix, then withdraw and purge it.
+- **A floor binds every later declaration of its prefix**: convergence initialises the new Ledger at
+  the floor's counter (or `counter_start − 1`, whichever is greater), so the next mint is above it;
+  adoption refuses a file or row stating a number at or below the floor (`E-ADOPT-FLOOR`); a clone whose
+  high-water mark names a head the floor's `purged` lines record drops that mark instead of refusing
+  `E-ALLOC-REGRESSION`. The allocator fetches `refs/tessera/floor/*` beside the ledgers.
+- **A ref under `refs/tessera/floor/` whose name is no prefix is no floor, and is ignored.** Decided and built on
+  2026-11-26. A floor is read by its prefix, and
+  a prefix is an upper-case letter followed by at most seven upper-case letters or digits, the one shape a
+  Registry can declare. A ref `refs/tessera/floor/<suffix>` whose suffix has another shape (`pln`, `PLN/old`, a
+  ninth character) names the floor of no prefix: no purge, convergence, mint, adoption, check or horizon reads it,
+  whatever its commit holds, it is no input of a purge's plan or digest, and it is never refused. It is fetched
+  with the floors, and `setup clear` deletes it with them, since both take every ref under that name. A nested
+  name such as `refs/tessera/floor/PLN/old` is ignored the same way; git itself then refuses to create
+  `refs/tessera/floor/PLN` beside it, and a purge that writes that floor reports its push refused, as any push
+  git refuses.
+  - **A name that differs from a prefix only in case** (decided on 2026-12-02), `refs/tessera/floor/pln` beside the
+    prefix `PLN`, is ignored like any name that is no prefix wherever the ref store tells the two names apart:
+    every reader takes a floor by the exact name the store lists, and none folds case. Where the store keeps loose
+    refs on a disk that folds case, the two names are one file, and the name stands as a nested name does: a
+    purge that writes the floor of `PLN` prints its plan, which read no floor of that prefix, then reports its push
+    refused, git refusing to create `refs/tessera/floor/PLN` (`reference already exists`). A clone on such a disk
+    keeps one file for the two mirrors of a remote that holds both names, and which of the two commits it reads
+    as the floor of `PLN` is git's to say, not Tessera's. No ref Tessera writes is in this case (ADR-2.2):
+    only a ref pushed by hand is. AC-130's stray name therefore differs from every prefix of its fixture by more
+    than case, and the criterion holds on every disk.
+    - **What breaks if this is wrong.** Promised as ignored on every disk, the rule is false on Windows and macOS,
+      where git cannot hold the two names apart, and its criterion states a property no build can have there. Read
+      under case folding instead, `pln` would be taken for the floor of `PLN` on every disk, and the stray ref this
+      rule ignores would stop that prefix's purges, convergence and mints everywhere, for a ref the guide already
+      forbids writing by hand.
+    - **Not closed.** On a clone whose disk folds case, a hand-pushed ref that differs only in case from a floor on
+      a remote that holds both can leave that floor unread, and its numbers open to a Registry declared there under
+      the prefix. The guide's rule that no ref under `refs/tessera/` is written by hand is what covers it.
+  - **Why ignored, when a floor ref holding no floor commit is refused.** `refs/tessera/floor/PLN` is a claim
+    about a prefix a Registry can declare: a commit there that is no floor of `PLN` would drop a guarantee without
+    a word, so it is refused `E-ALLOC-REGRESSION`. A name no prefix can have claims nothing: no Registry can
+    declare it, so no number can be granted under it, and reading or refusing it protects no number.
+  - **What breaks if this is wrong.** Refused, one stray ref on the remote, pushed by hand or by a later build
+    whose prefixes are wider, stops every purge of every Registry, and this build has no command that removes
+    it but `setup clear`. Ignored, a floor pushed by hand under a misspelt name guards nothing, and nothing says
+    so: the guide's rule that no ref under `refs/tessera/` is written by hand is what covers it.
+- **A floor binds an existing Ledger too.** A declared Registry whose
+  Ledger already exists and takes a prefix its `prefixes` record lacks, while a floor holds that prefix,
+  is refused by convergence and every side effect (`E-CONVERGE-PREFIX`, naming
+  `refs/tessera/floor/<PREFIX>` and its counter), unless the Ledger has granted no number (its counter
+  is `counter_start − 1` and it has no row), in which case the commit that records the prefix also
+  raises its counter to the floor. Raising a Ledger that has granted numbers would not help: its own
+  numbers 1 to its counter would read `<PREFIX>-1` onwards, ids the purged Registry already granted.
+  The way out is another prefix, or a move of the horizon past the purge (ADR-6.2), which `E-CONVERGE-PREFIX`'s
+  `next:` names when the floor records the commit its purge read.
+
+## 3. Why
+
+- Releasing a number the document itself states is impossible without breaking never-twice: the
+  document would keep stating a number nothing may grant it, unadoptable and refused at every
+  commit. A number nothing in the document states can be released, because the document survives
+  under a new one. The rule is forced, not chosen.
+- Making every known history a parent keeps every old Ledger reachable and lets one operation both
+  repair a bad adoption and reconcile divergent histories.
+- The proof across clones: the reset records every number any history granted, the counter starts
+  at the floor, every later grant is above it, and a clone whose history the reset did not include
+  refuses `E-ALLOC-REGRESSION` and grants nothing until a reset includes it. In full, with H every
+  Ledger commit reachable from the reset commit E's parents, a number **granted** in a history when
+  some commit of it records a row for it, and s(K) the last-seen head of a clone K:
+  1. E records every number of H: the rows rule gives each number with a row anywhere in H exactly
+     one row in E, and `--unknown released` gives one to every number up to the floor without one.
+  2. No verb grants a recorded number to another binding: `mint` returns `counter + 1` and E's
+     counter is at least every number of H (W1); a numbered adoption claims n only when no row
+     records n; an unnumbered adoption receives `counter + 1`; `relink` refuses retired and released
+     rows, so a Released number never binds again; a kept row is the same binding, not a second grant.
+  3. Every later grant is above the floor: a Ledger chain's counter never decreases, and every chain
+     after E descends from E.
+  4. Every clone builds on E or refuses: when s(K) is in H, E descends from it and K's next fetch
+     accepts E; when it is not, K's next fetch refuses `E-ALLOC-REGRESSION` and K grants nothing
+     until a reset with `--include s(K)`; a clone that never fetched the Ledger grants only on a head
+     it fetches.
+  5. A concurrent writer that moves the head first makes E's push, without force, lose, and the reset
+     is refused, never rebased; two resets from one head compute one epoch, and the atomic push lets
+     exactly one create the reset ref and move the Ledger.
+- A refused push's words are quoted by stream, not by prefix: a list of prefixes (`remote:`,
+  `error:`, `fatal:`, `!`) drops the line that names the cause when it carries none (over SSH a host
+  can write `ERROR: ...` before git's `fatal:`), and quoting the whole output brings in the per-ref
+  report, which on GitHub can name a ref that did not land. On git 2.43.0 under `LC_ALL=C`, `git push
+  --porcelain` writes the `To` line, the per-ref lines and `Done` to standard output, and `error:`,
+  `fatal:` and `remote:` lines to standard error; a silent `pre-receive` hook's refusal gives its
+  reason only on its `!` line.
+- The plan's fetch is `git fetch --no-auto-maintenance --no-write-fetch-head --refmap= <remote> <ref>…`, so that
+  `--plan` writes nothing: a fetch otherwise ends with git's automatic maintenance, which in a clone over its threshold
+  packs refs and rewrites reflogs (26 writes outside `objects/`, measured with git 2.43.0 on 2026-10-26), and without
+  `--refmap=` a user who maps `refs/tessera/*` in `remote.<name>.fetch` would have the plan move a local ref. Both flags
+  exist in git 2.29, below Tessera's 2.34.1 floor.
+- The rows rule reads each parent head's table, while the number set and W1 range over every commit
+  of H: a head already holds every row its history wrote, since every Ledger commit holds its whole
+  table, and a later act on a row, a retirement or its restore (ADR-34.2.3), is a later commit of the same history;
+  but a counter is per commit.
+- Ties between witnesses go to the newest commit in rev-list order, then the first ref in sorted
+  order, so the witness a plan names is a function of the refs alone.
+- A terminal-only confirmation blocks scripted recovery and is bypassed by any program driving a
+  pseudo-terminal, so it buys no safety; the digest is what makes the applied plan the reviewed one.
+- Measured on GitHub: a failed atomic push's report lists the ref it did not refuse as updated, while
+  the read-back shows it unmoved, in 100 of 100 losing races; hence the read-back.
+- **Publishing a reset made in Local mode:**
+  - *A held name is left out of the push.* Git's client checks each ref of a push against the
+    remote's advertisement before it sends any command, and under `--atomic` one ref that is not a
+    fast-forward fails every ref, on every host. Pushed, the name would refuse the Ledger with it,
+    and every later convergence the same way, so every mint, which converges first.
+  - *One fetch, then the read-back.* A second fetch before the push narrows the window in which a
+    name can arrive and never closes it. A name that arrives during the push, or that only the
+    remote holds, is the same evidence as a name held before it, and the read-back decides every
+    case with one read.
+  - *Convergence never pushes a missing reset name on its own.* Once the remote Ledger descends from
+    the reset commit, the Ledger's own tree records the reset's epoch, so no number depends on the
+    name; and convergence, which every mint runs first, must not stop minting on a host that refuses
+    a name that protects nothing.
+  - *A name of another history is a failure, not a success.* A success would make a name held by
+    another history quieter than a name merely absent. The publishing clone is the first placed to
+    see that the remote holds two histories of the Registry, and when no live clone holds the other,
+    the only one. Its `next` names a step, since an exit-2 failure with no step teaches its reader to
+    ignore the code.
+  - *The publish goes ahead rather than refusing.* Refusing would leave the same remote state
+    published or unpublished by whether the name arrived before the fetch or during the push. The
+    Ledger is the authority and no number depends on the name; the two histories exist in the two
+    clones whether or not this one publishes; so refusing would stop every mint of the Registry until
+    a human resets, while the reset plan answers the open question either way.
+  - *The `next` runs the reset plan.* Only the plan says whether a number was granted twice. It
+    reads the other history only as far as the commits it includes, so a name only the remote holds
+    is included too: a plan of the names this clone shares would miss every number that history
+    granted after them. A left-out name that the remote deleted during the push still gets the plan,
+    since deleting a ref does not delete the history, and this clone may be the last placed to say
+    so. It also gets the `git push`, since no reset of another history stands under the name any
+    more, and a push without force is refused, never forced, if one arrives there first.
+  - *Reset refs are listed by epoch, as a number.* The epoch counts resets and is read as a number;
+    byte order would put `/10` before `/2`.
+  - *The `--include` commits come greatest ref first.* One history reset several times holds its
+    earlier resets in the history of its later one, and a reset leaves out a candidate parent that
+    is an ancestor of an earlier parent. Greatest first, the plan keeps one parent per history the
+    remote shows; ascending, it would keep every one. The order changes no number, since the commits
+    reachable from the parents are the same in any order.
+  - *Each failure says what moved.* A message that says the Ledger moved when it did not sends its
+    reader looking for a concurrent writer that does not exist.
+
+## 4. Consequences
+
+- **Released citations red the default branch** until rewritten; the plan lists them before the name
+  is typed.
+- **Numbered documents survive a reset**: a team expecting a reset to forget everything will find
+  them kept.
+- **A reset races a concurrent mint**: a mint that wins first makes the reset refuse
+  `E-RESET-MOVED`; it never retries a plan confirmed against another head.
+- **`--atomic` does not cover a refusal made before the ref transaction** (a hidden ref); a host
+  hiding `refs/tessera/` would break both-or-neither, and the read-back reports what landed.
+- **No server guards a Ledger ref's fast-forward rule**; never-twice rests on Tessera never forcing
+  and on the receive side's compare-and-swap.
+- **Stated limit**: a number granted in a history no parent contains, no live clone holds and no
+  branch tip states is known to no one.
+- **A move of the horizon past a purge breaks never-twice on purpose** (RUL-158): the next Registry of that prefix
+  starts at its `counter_start`, so an old id outside the repository now points at a different document (an old
+  branch, a ticket, another repository). It is the one act in Tessera that may grant a number twice, and only by a
+  reviewed commit whose notices name every id it frees.
+- **A purge deletes history for good**: the Ledger's rows, locators, confirmations and reset epochs
+  are unreachable from any ref once purged (git may still hold the objects until it collects them);
+  only the floor survives. A purged Registry's numbers are never granted again, unless the horizon moves past the
+  purge.
+- **Purging a Ledger that granted no number frees nothing and guards nothing**: it needs no prefix,
+  writes no floor, and leaves a floor an earlier purge wrote untouched.
+- **A floor ref deleted by hand** re-opens the purged numbers, as a deleted Ledger ref did before;
+  hosts cannot protect it, so it is a stated limit, as for every ref under `refs/tessera/`.
+- **Non-goals**: no other red button (a single-entry release, an undo of `fix confirm`) until evidence
+  shows the need; no undo of a reset or of a purge. A retirement, of an Entry or of a name, and a name's release
+  are undone only by `tessr ledger restore` (ADR-34.2.3): it returns the Entry or the name to the holder the Ledger
+  always recorded, never to another, by one Ledger commit that records it. Drafted, the reviewed commit that lands its
+  line confirms it; with `--now` it is a red button, its plan printed, then applied with the plan's digest and the
+  Registry's key typed. The way back from a purge while a clone holds
+  its head is decided in ADR-34.2.6 (built on 2026-11-27).
+
+## 5. Alternatives rejected
+
+- **A `--only <id>…` subset of the releasable rows.** A selection surface no evidence asks for yet.
+- **Release nothing** (reset as a reconciler only). A bad unnumbered adoption would stay permanent.
+- **Resolve a released id as a tombstone.** It hides that the document lives on under another id.
+- **Interactive confirmation only.**
+- **Reset handles only bad adoptions**, lost histories keeping the hand-made push.
+- **A purge that deletes everything, leaving no floor, by default.** A re-declared Registry of the same
+  prefix would start at 1, and every Citation of an old id kept anywhere (an old branch, a ticket,
+  another repository) would silently resolve to a different document: the one defect Tessera exists to
+  prevent. A restart from 1 is a move of the horizon past the purge instead (RUL-158).
+- **A floor for a Ledger that granted no number** (a floor at its counter, as for any Ledger). It guards
+  no granted number, refuses a later prefix switch of a Ledger that has granted numbers
+  (`E-CONVERGE-PREFIX`) for no reason.
+- **A prefix typed by the human (`--prefix <P>`) for a Ledger that granted numbers and records none.**
+  Nothing could check it, and a floor written under a wrong prefix guards nothing while the right one
+  re-opens. Reading the prefix from the declarations in the default branch's history was rejected too: it
+  is new machinery for a state that only a Ledger older than the `prefixes` record can be in.
+- **A purge of a declared Registry.** Its entries would lose their numbers while their files still
+  state them; `ledger reset` is the button for a declared Registry, a purge comes after a withdrawal.
+
+## 6. Acceptance criteria
+
+- AC-103 — The rows of a reset
+- AC-104 — Previewed: `--plan` writes nothing
+- AC-105 — Never twice, with a concurrent writer
+- AC-106 — Never twice across clones, after a lost history
+- AC-107 — The witnesses
+- AC-108 — Atomic refs
+- AC-109 — Local mode
+- AC-110 — Confirmed
+- AC-111 — Explicit
+- AC-130 — Purging a Registry's history
+- AC-132 — A prefix switch never reaches a granted number
+- AC-133 — A Ledger that granted no number purges with nothing to keep
+- AC-354 — tessr setup clear removes what Tessera installed, plan first and idempotent, and a reinstall starts from the newest horizon ever declared, reopening no number
+- AC-461 — A clear records each prefix's counter in its witness, and a reinstall grants above it
+- AC-462 — A clear deletes the ledgers only once the Default branch declares no Registry

@@ -1,0 +1,163 @@
+# UG-17 — The Ledger: where numbers live
+
+This chapter says where the numbers are kept, what leaves your machine, and what to do when the numbers on your
+remote are not what your clone expects.
+
+In depth: UGD-17 (`tessr status` line by line, which number an Entry gets, the Ledger commit, how `git pull` brings the
+ledgers).
+
+## 1. Where numbers live
+
+Each Registry's numbers live in its Ledger, a git ref on your remote: `refs/tessera/alloc/<registry>`. No branch
+points at it and no merge touches it, so every branch and every clone draws from one counter. A mint is a push to
+that ref.
+
+A `git clone` does not bring the ledgers. Once `tessr init` or `tessr setup hooks` has run in a clone, `git fetch`
+and `git pull` bring them with your branches. Every command that mints, converges or syncs fetches them into your
+clone's view. `tessr check`, `tessr brief` and `tessr resolve` read that view, and fetch once when they meet a number
+above it. The commit hook fetches once, only before it refuses a commit for numbers above the view. Your editor and
+the MCP door never fetch. `tessr system fetch` fetches them on demand.
+
+`tessr status` prints the view beside your configuration, and never touches the network:
+
+<!-- replay
+cat > build-acme.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+mkdir "$1" && cd "$1" && git init -q -b main
+mkdir -p .tessera docs
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
+SCRIPT
+cat > write-acme.sh <<'SCRIPT'
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n| Cache |  | The read cache that DEC-2 decides. |\n' > docs/glossary.md
+printf '# DEC-1 — Use Postgres\n\n## Decision\n\nStore jobs in Postgres.\n' > docs/decisions/DEC-1-use-postgres.md
+printf '# DEC-2 — Cache reads\n\n## Decision\n\nReads go through a Cache in front of the database DEC-1.decision chose.\n' > docs/decisions/DEC-2-cache-reads.md
+mkdir -p src && printf '# The read cache of DEC-2.\n# Cache entries expire after 30 seconds.\nCACHE_SECONDS = 30\n' > src/cache.py
+git add docs src && git commit -q -m "Cache reads" && git push -q origin main
+SCRIPT
+sh -e build-acme.sh acme
+cd acme
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+tessr mint lexicon "Cache" > /dev/null
+sh -e ../write-acme.sh
+-->
+<!-- replay: in acme -->
+
+```
+$ tessr status
+mode: remote (origin)
+configuration: default branch at 782b927a36e8
+drafting: off
+registries:
+  KEY        PREFIX  COUNTER  PATH              TITLE
+  decisions  DEC           2  docs/decisions    Decisions
+global registry:
+  lexicon    TERM          1  docs/glossary.md  Lexicon
+```
+
+`COUNTER` is the highest number the Ledger ever granted, as your clone last fetched it. In a fresh clone it reads
+`unknown` until you run `tessr system fetch`.
+
+## 2. Which number a document gets
+
+A mint always gives the next number. A number once given is never given again, even when its document is gone, and no
+command closes a gap or numbers a Registry from 1 again. You choose two things: where a new Registry starts counting
+(`counter_start`), and a file you name yourself with a number nobody holds, which `tessr adopt` then claims.
+
+Two clones that mint at the same moment get two different numbers: the one that loses the race retries at once. A
+clone that keeps losing retries for 30 seconds, then refuses `E-ALLOC-CONTENTION`.
+
+## 3. What leaves your machine
+
+Only git traffic to your own remote: the Ledger refs, which carry the Registry key, each number and title, the clone
+id and a nonce. There is no telemetry, no licence call and no vendor service.
+
+Titles are permanent remote data. A Ledger commit stays fetchable on the remote even after its ref is rewound, so a
+title must never carry a secret.
+
+## 4. Working with no remote
+
+A repository with no remote, or whose configuration sets `allocator.remote = ""`, runs in Local mode: its ledgers
+live in the local repository, and `tessr status` prints `mode: local`. Mints work the same, without the push.
+
+To share them later, add the remote, push your Default branch, run `git remote set-head <remote> --auto`, set
+`allocator.remote` to its name and remove `project.default_branch` in one commit, land it, then run `tessr setup
+converge`:
+
+<!-- replay: in . -->
+<!-- replay
+mkdir solo && cd solo && git init -q -b main
+mkdir -p docs/decisions && printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
+git add . && git commit -q -m "Decisions"
+tessr init --defaults > /dev/null
+git add . && git commit -q -m "Declare Tessera registries"
+tessr init > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+git add . && git commit -q -m "DEC-2: Cache reads"
+git init -q --bare -b main ../solo.git
+git remote add origin ../solo.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+sed -i -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml
+git add . && git commit -q -m "Share the ledgers" && git push -q origin main
+-->
+<!-- replay: in solo -->
+
+```
+$ tessr setup converge
+published ledger decisions refs/tessera/alloc/decisions
+```
+
+Each Ledger is pushed unchanged. When the remote already holds another history of the same Registry, the publish is
+refused `E-ALLOC-PUBLISH`, and its `next:` is the plan of a reset that joins both (UG-18).
+
+## 5. When the Ledger on the remote moves backwards
+
+The ledgers live outside every branch and tag, so a git operation that handles only those can lose them. `git push
+--mirror` from a clone deletes every Ledger on the remote, and a migration to another host may copy branches and tags
+only.
+
+Each clone remembers the last Ledger head it saw, its High-water mark. A remote head that is neither that commit nor a
+descendant of it is refused:
+
+<!-- replay: not run: a remote whose Ledger was rewound by hand, which the replay does not rewind -->
+
+```
+tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/decisions: the ledger regressed: it is not the last-seen head or a descendant of it; expected ffd21f687bf2ac80d6e941374cccac9a7c517aad or a descendant, found b6075608396216edf79bc5a74135ea8f7731e38e.
+  next: restore it with: git push origin ffd21f687bf2ac80d6e941374cccac9a7c517aad:refs/tessera/alloc/decisions
+```
+
+Do what `next:` says: the plain push it prints, which puts the Ledger back, or the plan of a reset when the remote now
+holds another history.
+
+Never push a ref under `refs/tessera/` with force, and never delete one. That is how a number gets given twice. The
+only push to make by hand is one a refusal prints.
+
+Before a risky act, you can keep a copy: the ledgers are ordinary git refs, and any clone can fetch them into a
+namespace of its own.
+
+## 6. When your clone seems confused
+
+Its own state can be started over, and it touches nobody else:
+
+<!-- replay: in acme -->
+
+```
+$ tessr system fetch && tessr system index rebuild && tessr system engine stop
+fetched from origin: default branch main unchanged
+  decisions  ledger unchanged
+  lexicon    ledger unchanged
+configuration: default branch at 782b927a36e8
+derived index deleted; answers are recomputed on demand
+engine stopped
+```
+
+When a command refuses `E-ALLOC-MARK`, the file of High-water marks no longer reads. Rebuild it with `tessr system
+fetch --rebuild-marks`, and never delete it by hand.
+
+More: `tessr help status`, `tessr help system fetch`, `tessr explain UC-6` (questions 10, 11, 24, 25, 27 and 30),
+`tessr explain UC-1.10`.
