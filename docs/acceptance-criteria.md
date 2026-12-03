@@ -10944,16 +10944,31 @@ On AC-469's repository, `cache` holding the line `drafting`, committed:
 
 As committed, with the build of AC-476 to AC-482:
 
-- the sentence `If you let an agent handle Tessera, you should probably draft` stands in the User guide's chapter on
-  the first hour, where it names `tessr setup agents`; in its chapter on the MCP door, in the section on what the door
-  protects; in its chapter on adoption, in the section on drafted endings; in the section that shows what `tessr
-  setup agents` writes; in the case of an agent working on a repository; and in the example of `tessr draft start`;
-- in each of those sections, the sentence is followed by the line `git switch -c agent-work && tessr draft start &&
-  git add .tessera && git commit -m "Draft every act"`, by `tessr draft stop --plan` and `tessr draft stop`, and by
-  `policy.draft = "all"`, named as what makes every branch draft;
-- the configuration chapter's row for `policy.draft` states that `"all"` refuses on every branch what a tree that
-  holds the line `drafting` refuses, that `tessr draft stop` alone then writes a Ledger, and that the policy is turned
-  off by a commit landed on the Default branch;
+- the User guide's chapter on drafts opens with the sentence `If you let an agent handle Tessera for you, you should
+  probably draft`; after it, its route of a drafting branch runs `git switch -c agent-work`, `tessr draft start`, `git
+  add .tessera` and `git commit -m "Draft every act"`, in that order, then `tessr draft stop --plan` and `tessr draft
+  stop`; its section on what drafting guarantees says that the instructions `tessr setup agents` writes tell an agent
+  to keep drafting and never to run `tessr draft stop` unless asked, and that this is a safeguard and no permission
+  system; its section on drafting for a whole team names `policy.draft = "all"` as what makes every branch of every
+  clone draft every act, with `tessr draft stop` alone taking numbers, and says that the policy is turned off by a
+  commit that sets it back to `"endings"`, landed on the Default branch;
+- the User guide's chapter on an agent shows `tessr setup agents` printing the line `an agent that handles Tessera
+  should draft: the block tells it to, and policy.draft = "all" on main makes every branch draft`, says that the
+  instructions tell an agent to draft unless told not to and never to validate, and says to put an agent that will
+  take numbers or end documents on a drafting branch first;
+- the User guide in depth's chapter on drafting, in its section on agents, the hook and `policy.draft`, says that the
+  block `tessr setup agents` writes tells an agent to draft unless told not to, to run `tessr draft stop --plan` and
+  report what it prints, and never to run `tessr draft stop` without `--plan`; and that under `policy.draft = "all"`
+  every tree of every clone drafts, `tessr draft stop` is the one writer, and the policy is turned off by a commit
+  landed on the Default branch;
+- the configuration chapter's row for `policy.draft` says that `"all"` makes every branch draft every act, and the
+  row for `policy.draft` among the configuration keys of the User guide in depth states that `"all"` refuses on every
+  branch what a tree that holds the line `drafting` refuses, that `tessr draft stop` alone then writes a Ledger, and
+  that the policy is turned off by a commit landed on the Default branch;
+- the case of an agent working on a repository, and the example of `tessr draft start` in its section on an agent's
+  branch, hold the sentence `If you let an agent handle Tessera, you should probably draft`, followed by the line `git
+  switch -c agent-work && tessr draft start && git add .tessera && git commit -m "Draft every act"`, by `tessr draft
+  stop --plan` and `tessr draft stop`, and by `policy.draft = "all"`, named as what makes every branch draft;
 - the case of a newcomer afraid of breaking things and the case of an agent working on a repository hold AC-457's
   shape, each `sh` line `git switch -c <branch> && tessr draft start && git add .tessera && git commit -m "Draft every
   act"` with its branch; the cases of an editor or an agent hold the question `My agent switched branch, or I have

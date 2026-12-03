@@ -707,6 +707,7 @@ guessing which file a vanished one became.
 - AC-200 — A move with a line-ending flip is followed
 - AC-212 — A move that rewrites its entries' links keeps every id
 - AC-213 — Detect's rename lines run as printed and withhold what could be false
+- AC-239 — Every licence copy is the licence it names
 - AC-305 — tessr retire fetches the default branch first and refuses a bare retire of an entry it binds unless given --force, and no next line offers a bare retire of an entry the default branch binds
 - AC-338 — A first adoption records each number its folder's history removed, and a Citation of one outside history is refused as removed
 - AC-351 — On a repository shaped as a real documentation repository, the next lines from tessr init adopt its decision records and design notes in place, with no document modified
