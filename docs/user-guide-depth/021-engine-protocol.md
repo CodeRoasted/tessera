@@ -1130,6 +1130,8 @@ a flood of connections adds at most three lines to the log in any 60 s.
 
 From a start to a stop asked by a client of another build:
 
+<!-- replay: not run: an engine's log, whose times and pid are its run's, stopped by a client of another build, which the replay's one build is not -->
+
 ```
 2026-11-18T11:54:02.259Z tessr engine 2184901: serving at most 896 connections (descriptor budget 1024, 8 workers for 8 CPUs)
 2026-11-18T11:54:02.290Z tessr engine 2184901: stopping, asked by a client of build 9103550b252dc7de86fbe32d6a062e7bb98549416950e92c90e16669854e53bb; this engine is of build 4a87c0ec6766cbecdf566a5068345ca45ac06cfdecde6cb9e804fbea0c048e10, the package on disk of build 4a87c0ec6766cbecdf566a5068345ca45ac06cfdecde6cb9e804fbea0c048e10
