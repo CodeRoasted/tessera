@@ -13,7 +13,7 @@ import time
 import pytest
 
 from support.serving import SelfShutdownUnreported
-from support.world import WAIT_SECONDS
+from support.world import WAIT_SECONDS, within
 from tessr.engine import connections
 
 
@@ -91,7 +91,7 @@ def test_a_connection_the_serving_thread_watches_closed_by_the_engine_is_ended_a
     assert watched.watcher is pair.readers
     with pair.connections._lock:
         pair.connections._close(watched, connections.DEADLINE)
-    pair.readers.wait()
+    within(pair.readers.wait, "the serving thread's wake")
     assert len(pair.connections) == 0 and watched.watcher is None, "its place among the N is still held"
     assert watched.sock.fileno() == -1, "the connection is still open"
 
