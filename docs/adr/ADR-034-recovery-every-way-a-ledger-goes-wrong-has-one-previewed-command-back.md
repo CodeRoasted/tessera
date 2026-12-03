@@ -1139,16 +1139,17 @@ they are written in plain English, outside the house wording rule (ADR-23.2.5.1)
 - **`tessr setup agents` tells its reader**, on a line after the plugin's load lines and before its `next:`: `an agent
   that handles Tessera should draft: the block tells it to, and policy.draft = "all" on <branch> makes every branch
   draft`, `<branch>` the Default branch.
-- **The User guide.** Each of these says, in these words, **If you let an agent handle Tessera, you should probably
-  draft**, then gives the line `git switch -c agent-work && tessr draft start && git add .tessera && git commit -m
-  "Draft every act"`, the owner's `tessr draft stop --plan` and `tessr draft stop`, and `policy.draft = "all"` on the
-  Default branch as the stronger option, which makes every branch draft:
-  - UG-1.1, in its closing paragraph on the next hour, where it names `tessr setup agents`;
-  - UG-3.2, whose bullet "What drafting protects" is rewritten to sections 2.11.3 and 2.11.4: what a line protects,
-    what the policy adds, and what neither is, a permission;
-  - UG-3.1, which also states the four states of section 2.11.3, the policy as section 2.11.4 rules it, and how it
-    is turned off;
-  - UG-6, beside the block and the skill it shows, and UG-15.3's row for `policy.draft`.
+- **The User guide.** UG-3 opens with, in these words, **If you let an agent handle Tessera for you, you should
+  probably draft**, then:
+  - UG-3.1 runs the route of a drafting branch: `git switch -c agent-work`, `tessr draft start`, `git add .tessera`
+    and `git commit -m "Draft every act"`, then the owner's `tessr draft stop --plan` and `tessr draft stop`;
+  - UG-3.2 states what a line protects and what it is not, a permission (sections 2.11.3 and 2.11.4);
+  - UG-3.4 gives `policy.draft = "all"` on the Default branch as the stronger option, which makes every branch draft,
+    as section 2.11.4 rules it, and how it is turned off;
+  - UGD-3.9 states the four states of section 2.11.3, and UGD-3.9.3 what the block tells an agent and the policy in
+    full;
+  - UG-6.1 says what the instructions tell an agent and to put it on a drafting branch first; UG-15.3's row for
+    `policy.draft` names the policy, and UGD-15's row states what `"all"` refuses and how it is turned off.
 - **The cases.** UC-1.20, "I don't know Tessera well and I'm afraid of breaking things", and UC-5.17, "My agent works
   on my repository: how do I make sure it breaks nothing?", are rewritten, and UC-5 gains a question:
   - UC-1.20: Work on a branch in drafting mode. While you draft, nothing you run takes a number, binds a name or ends a
