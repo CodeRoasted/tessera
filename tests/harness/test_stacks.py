@@ -1,7 +1,8 @@
 """Proof of support.stacks: a test that runs past the bound writes every thread's stack into the run's output while it
 still runs, the hung thread's frame among them, and a failing test's report carries every thread's stack at the
 failure. Each runs a pytest of its own over a file of deliberate tests, with the suite's hooks (`-p support.stacks`) and
-a bound of one second, serially and on one pytest-xdist worker, as the suite runs.
+a bound of one second, serially, on one pytest-xdist worker, as the suite runs, and serially with standard error moved
+off descriptor 2, as an xdist worker on Windows has it.
 
 Determinism: no assertion depends on how long anything takes. The deliberately hung thread waits on a connection this
 test holds, and is released only once its frame has been read from the run's standard error; the bound decides only
@@ -63,9 +64,27 @@ def test_fails_while_a_thread_waits(blocked):
 
 HEADER = "=== test_deliberate.py::test_hangs_until_released has run "
 
+STDERR_OFF_DESCRIPTOR_2 = """\
+import os
+import sys
 
-@pytest.mark.parametrize("workers", [[], ["-n", "1"]], ids=["serial", "xdist"])
-def test_a_test_past_the_bound_writes_the_hung_frame_and_a_failure_carries_every_stack(tmp_path: Path, workers):
+import pytest
+
+sys.stderr = os.fdopen(os.dup(2), "w", 1)
+null = os.open(os.devnull, os.O_WRONLY)
+os.dup2(null, 2)
+os.close(null)
+sys.exit(pytest.main(sys.argv[1:]))
+"""
+"""A pytest run whose standard error is `sys.stderr` alone, its descriptor 2 the null device: how execnet starts an
+xdist worker on Windows (`init_popen_io`), here on any OS."""
+
+
+@pytest.mark.parametrize("launch, workers", [(["-m", "pytest"], []), (["-m", "pytest"], ["-n", "1"]),
+                                             (["-c", STDERR_OFF_DESCRIPTOR_2], [])],
+                         ids=["serial", "xdist", "stderr-off-descriptor-2"])
+def test_a_test_past_the_bound_writes_the_hung_frame_and_a_failure_carries_every_stack(tmp_path: Path, launch,
+                                                                                         workers):
     write_lf(tmp_path / "pytest.ini", "[pytest]\n")
     write_lf(tmp_path / "test_deliberate.py", DELIBERATE)
     report = tmp_path / "report.txt"
@@ -79,7 +98,7 @@ def test_a_test_past_the_bound_writes_the_hung_frame_and_a_failure_carries_every
         env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(REPO / "tests"), "LANG": "C.UTF-8", "PYTHONUTF8": "1",
                "RELEASE_PORT": str(listener.getsockname()[1]),
                **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
-        proc = subprocess.Popen([sys.executable, "-m", "pytest", "-p", "support.stacks", "-p", "no:cacheprovider",
+        proc = subprocess.Popen([sys.executable, *launch, "-p", "support.stacks", "-p", "no:cacheprovider",
                                  "-o", f"{stacks.BOUND_OPTION}=1", *workers, "test_deliberate.py"],
                                 cwd=tmp_path, env=env, stdout=out, stderr=subprocess.PIPE)
         try:
