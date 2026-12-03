@@ -29,12 +29,57 @@ A merge that stops on a conflict leaves its markers in the file. `check` refuses
 during the merge, the staged tree once you `git add` the file, and a commit that holds them. The output ends with the
 stamp, which says what was judged:
 
+<!-- replay
+cat > build.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+mkdir "$1" && cd "$1" && git init -q -b main
+mkdir -p .tessera && cp "../$1.toml" .tessera/registries.toml
+if [ -d "../$1.files" ]; then cp -R "../$1.files/." .; fi
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+if [ -n "$(git status --porcelain)" ]; then git add . && git commit -q -m "Converge" && git push -q origin main; fi
+SCRIPT
+cat > acme.toml <<'TOML'
+schema = 14
+
+[project]
+name = "acme"
+
+[allocator]
+remote = "origin"
+
+[registries.decisions]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+file_name = "{PREFIX}-{n}-{title}.md"
+TOML
+cp acme.toml merge.toml
+sh -e build.sh merge
+cd merge
+mkdir -p docs && printf '# Notes\n\nOne.\n' > docs/notes.md
+git add docs && git commit -q -m "Notes" && git push -q origin main
+git checkout -q -b other
+printf '# Notes\n\nTwo.\n' > docs/notes.md
+git commit -q -a -m "Two"
+git checkout -q main
+printf '# Notes\n\nThree.\n' > docs/notes.md
+git commit -q -a -m "Three" && git push -q origin main
+git merge -q other > /dev/null 2>&1 || true
+-->
+<!-- replay: in merge -->
+
 ```
 $ tessr check  # exits 1
 1 finding in 1 file
 tessr: error[E-CHECK-CONFLICT]: docs/notes.md:3:1: the file holds an unresolved merge conflict; expected no conflict marker, found <<<<<<< at line 3, ======= at line 5, >>>>>>> at line 7.
   next: keep what each side means between the markers, delete the marker lines, then stage the file: git add docs/notes.md
-stamp: worktree a6d117c838b2, 1 path differs (35c89ad39935) · default branch 44a3ac531475 · ledgers 78d4b0f523aa
+stamp: worktree 15c8d034a811, 1 path differs (7da8ed37d555) · default branch 15c8d034a811 · ledgers 78d4b0f523aa
 ```
 
 A conflict is three lines in order:
@@ -93,6 +138,8 @@ On any other text file, `#L<n>` and `#L<n>-L<m>` must name lines the file has. A
 A link to a file your build writes and git does not track, such as a generated site, a coverage report or a built
 PDF, is judged unless you list where those files live in `links.untracked` (UGD-15):
 
+<!-- replay: not run: an excerpt of the configuration the reader writes -->
+
 ```toml
 [links]
 untracked = ["site/**", "coverage/**"]
@@ -116,6 +163,17 @@ carries a tightening, which rides in any commit and is read from the tree (secti
 A dead link may resolve to a path that a `.gitignore` file of the Judged tree excludes, whether the path is on disk or
 not. A sibling checkout beside the repository is the usual case. The link stays `E-LINK-TARGET`, and the finding says
 so:
+
+<!-- replay
+cd ..
+cp acme.toml links.toml
+sh -e build.sh links
+cd links
+printf 'sibling/\n' > .gitignore
+printf '# Acme\n\nSee [sibling](sibling/README.md).\n' > README.md
+git add .gitignore README.md
+-->
+<!-- replay: in links -->
 
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 E-LINK-TARGET
@@ -159,10 +217,19 @@ that declares it, in the advisory class of the age notice (UG-13.4). To count, C
 Default branch's commit, as if the key were absent, and gives the number of links it would refuse. Here `notes` declares
 the key, and one of its files links a missing `runbook.md`:
 
+<!-- replay
+cd ..
+sed -e 's/decisions/notes/g; s/DEC/NOTE/; s/Decisions/Notes/; s/{PREFIX}-{n}-{title}.md/{PREFIX}-{n}.md/' -e '/^title = "Notes"/a check_links = false' acme.toml > notice.toml
+mkdir -p notice.files/docs/notes
+printf '# NOTE-1 — Runbook\n\nSee [the runbook](runbook.md).\n' > notice.files/docs/notes/NOTE-1.md
+sh -e build.sh notice
+-->
+<!-- replay: in notice -->
+
 ```
 $ tessr status
 mode: remote (origin)
-configuration: default branch at a2925242f2b6
+configuration: default branch at 8d8bfc40e6b3
 drafting: off
 registries:
   KEY    PREFIX  COUNTER  PATH        TITLE
@@ -259,6 +326,18 @@ When `HEAD` is a branch other than the Default branch, `--tree staged` reports t
 provisional ids and its `adopt` lines, as one notice. The notice comes after the errors and before the stamp, and the
 run exits as it would without them:
 
+<!-- replay
+cd ..
+cp acme.toml cache.toml
+sh -e build.sh cache
+cd cache
+git checkout -q -b cache
+tessr mint decisions "Cache reads" --provisional > /dev/null
+tessr mint decisions "Cache writes" --provisional > /dev/null
+git add docs
+-->
+<!-- replay: in cache -->
+
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 'notice\[draft\]'
 tessr: notice[draft]: branch cache holds 2 drafts; a draft lands only through tessr sync
@@ -280,6 +359,21 @@ A staged shape that both tightens and loosens is read from the Default branch un
 branch cannot show what it will refuse. On a branch other than the Default branch, `--tree staged` then prints one
 line per such Registry. The line comes after the errors and before the stamp, and the run exits as it would without
 it:
+
+<!-- replay
+cd ..
+sed -e 's/decisions/notes/g; s/DEC/NOTE/; s/Decisions/Notes/; s/{PREFIX}-{n}-{title}.md/{PREFIX}-{n}.md/' acme.toml > shape.toml
+printf '\n[[registries.notes.shape.fields]]\nname = "Owner"\n' >> shape.toml
+mkdir -p shape.files/docs/notes
+printf '# NOTE-1 — Expiry\n\n**Owner:** Ada\n\nNotes on expiry.\n' > shape.files/docs/notes/NOTE-1.md
+sh -e build.sh shape
+cd shape
+git checkout -q -b shape
+sed -i 's/^name = "Owner"$/name = "Owner"\nrequired = false/' .tessera/registries.toml
+printf '\n[[registries.notes.shape.fields]]\nname = "Status"\n' >> .tessera/registries.toml
+git add .tessera
+-->
+<!-- replay: in shape -->
 
 ```
 $ tessr check --tree staged 2>&1 | grep 'notice\[shape\]'
@@ -423,6 +517,15 @@ cited by a wrong id. Whatever the counter, the `next:` of its `E-CITE-UNKNOWN` a
 `<folder>` is filled when the discovery of `tessr init` finds exactly one folder recognised as the Registry's key
 (`tessr help init`), and left as `<folder>` otherwise:
 
+<!-- replay
+cd ..
+cp acme.toml empty.toml
+mkdir -p empty.files/technical_docs/decisions
+printf '# Use Postgres\n' > empty.files/technical_docs/decisions/0001-use-postgres.md
+sh -e build.sh empty
+-->
+<!-- replay: in empty -->
+
 ```
 $ tessr resolve DEC-6  # exits 1
 tessr: error[E-RESOLVE-UNKNOWN]: DEC-6: the id was never allocated in registry decisions; expected an allocated id of decisions (counter 0), found DEC-6.
@@ -438,6 +541,25 @@ landed and leaves the Ledger view as it was (UG-17.1, `tessr explain UC-4.7`). A
 the Judged tree with no row in this clone, and C3 finds an unregistered candidate. A stale clone is never told to
 adopt it. The verdict stays `E-ENTRY-UNREGISTERED`, exit 1. What changes is what the finding says it found and what it
 says to do. Here the remote does not answer, so the staged tree's one fetch fails:
+
+<!-- replay
+cd ..
+cp acme.toml view.toml
+sh -e build.sh view
+cd view
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+git add docs && git commit -q -m "Two decisions" && git push -q origin main
+cd ..
+git clone -q view.git colleague
+cd colleague
+tessr mint decisions "Queue jobs" > /dev/null
+git add docs && git commit -q -m "Queue jobs" && git push -q origin main
+cd ../view
+git pull -q origin main
+git remote set-url origin ../gone.git
+-->
+<!-- replay: in view -->
 
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 E-ENTRY-UNREGISTERED
@@ -477,12 +599,30 @@ stand on (`tessr explain UC-4.7`).
 Here the tree is judged on the Default branch from a `main` behind it, where `DEC-3` was written by hand and never
 granted. The run fetches the ledgers, the number is still above, and the `next:` takes its after-fetch form:
 
+<!-- replay
+cd ..
+cp acme.toml behind.toml
+sh -e build.sh behind
+cd behind
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+git add docs && git commit -q -m "Two decisions" && git push -q origin main
+cd ..
+git clone -q behind.git hand
+cd hand
+printf '# DEC-3 — Queue jobs\n' > docs/decisions/DEC-3-queue-jobs.md
+git add docs && git commit -q -m "Queue jobs" && git push -q origin main
+cd ../behind
+git fetch -q
+-->
+<!-- replay: in behind -->
+
 ```
 $ tessr check --tree default  # exits 1
 1 finding in 1 file
 tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/DEC-3-queue-jobs.md: the file is a candidate of registry decisions and no ledger row resolves to it; still above after the fetch, it was never allocated: claim it with git merge --ff-only origin/main && tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan, or rename it; expected every candidate an entry, found DEC-3 above this clone's ledger view at counter 2.
   next: DEC-3 was never allocated, though the ledgers were just fetched: claim it: git merge --ff-only origin/main && tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan
-stamp: commit 09db64d39180 · default branch 09db64d39180 · ledgers 04ec800162a1 (fetched by this run)
+stamp: commit b0aa442a5f98 · default branch b0aa442a5f98 · ledgers 759e76f2bfad (fetched by this run)
 ```
 
 #### 1.9.5. A number written by hand stays distinguishable
@@ -544,10 +684,21 @@ A declaration that adds a Registry may carry the items it adds to the three outc
 findings of the registries it adds alone, so the declaration silences nothing the Default branch already holds. Here
 a declaration of `notes` adds a pattern to `citations.exclude`, and passes:
 
+<!-- replay
+cd ..
+cp acme.toml declare.toml
+sh -e build.sh declare
+cd declare
+mkdir -p docs/notes
+printf '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\nfile_name = "{PREFIX}-{n}.md"\n' >> .tessera/registries.toml
+printf '\n[citations]\nexclude = ["docs/fixtures/**"]\n' >> .tessera/registries.toml
+-->
+<!-- replay: in declare -->
+
 ```
 $ tessr check
 ✓ 0 findings
-stamp: worktree 44a3ac531475, 1 path differs (de13945b646f) · worktree (declares notes) · ledgers a603d105ad6f
+stamp: worktree 532f1e9b0607, 1 path differs (41e33bc99c0b) · worktree (declares notes) · ledgers a603d105ad6f
 ```
 
 Any other change mixed with one of the four is refused before C2. The refusal's `next:` names the parts in an order
@@ -562,13 +713,17 @@ that passes:
 
 The same declaration with a pattern added to `links.untracked` is refused:
 
+<!-- replay
+printf '\n[links]\nuntracked = ["site/**"]\n' >> .tessera/registries.toml
+-->
+
 ```
 $ tessr check  # exits 1
 1 finding in 1 file
 tessr: error[E-CHECK-DECLARE]: .tessera/registries.toml: the judged tree declares notes and also changes links.untracked; expected a declaration alone, found a declaration that also changes links.untracked.
   next: commit the declaration of notes alone and push it to origin main, then commit the change to links.untracked and push it
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (a declaration changes more than the registries it adds)
-stamp: worktree 44a3ac531475, 1 path differs (ec70b9974e74) · ledgers none read
+stamp: worktree 532f1e9b0607, 1 path differs (fb1e173ee185) · ledgers none read
 ```
 
 #### 1.10.3. What "land" means in a `next:`
@@ -1010,12 +1165,27 @@ convergence will write.
 Here a Registry is declared in the commit itself, over a folder whose history removed `SPEC-3`, with a note citing
 it:
 
+<!-- replay
+cd ..
+cp acme.toml spec.toml
+sh -e build.sh spec
+cd spec
+mkdir -p docs/spec
+for n in 1 2 3; do printf '# SPEC-%s — Part %s\n' $n $n > docs/spec/SPEC-$n.md; done
+git add docs && git commit -q -m "Three specifications"
+git rm -q docs/spec/SPEC-3.md && git commit -q -m "Drop SPEC-3" && git push -q origin main
+printf '\n[registries.spec]\nprefix = "SPEC"\ntitle = "Specifications"\ncounter_start = 1\n\n[registries.spec.storage]\nkind = "directory"\npath = "docs/spec"\nfile_name = "{PREFIX}-{n}.md"\n' >> .tessera/registries.toml
+printf '# Notes\n\nThe old format SPEC-3 is gone.\n' > notes.md
+git add .tessera notes.md
+-->
+<!-- replay: in spec -->
+
 ```
 $ tessr check --tree staged --verbose  # exits 1
 1 finding in 1 file
-tessr: error[E-CITE-REMOVED]: notes.md:3:16: SPEC-3 was removed from registry spec by commit 2040b2be0276; expected an id that resolves, found SPEC-3 removed by 2040b2be0276.
+tessr: error[E-CITE-REMOVED]: notes.md:3:16: SPEC-3 was removed from registry spec by commit f045d87b2a2b; expected an id that resolves, found SPEC-3 removed by f045d87b2a2b.
   next: cite what SPEC-3 produced, remove the citation, or, if notes.md records history, list it in citations.history
-coordinate: staged at 2040b2be0276472b687b50a19ee27c6d4f813235, 2 paths differ (digest af1285cd143f)
+coordinate: staged at f045d87b2a2bce683c3daf1cf0aeb7fc2939e6dd, 2 paths differ (digest 9e492018e202)
 configuration: staged (declares spec)
 ledgers:
   decisions 30a41e9d84f05671ec4899c8664bf1e9535ecc9b
@@ -1096,7 +1266,7 @@ The verdict is written before any finding reaches standard error, so a terminal 
 - An ignored finding is no finding (UGD-7.3). A run whose findings are all ignored prints `✓ 0 findings`, then its
   `ignored[…]` lines.
 
-On a terminal the verdict, with its clauses, is green on exit 0 and red otherwise (UG-19.4). `--json` prints no verdict:
+On a terminal the verdict, with its clauses, is green on exit 0 and red otherwise (UG-5.4). `--json` prints no verdict:
 its `exit` and `errors` state it. `tessr fix --plan` prints its `fix:` line and no verdict.
 
 #### 2.2.1. The unfinished clause: what a commit would refuse
@@ -1119,6 +1289,64 @@ is 1.
 
 So `✓ 0 findings` and exit 0 mean a commit of those bytes passes:
 
+<!-- replay
+cd ..
+cat > rulings.toml <<'TOML'
+schema = 14
+
+[project]
+name = "rulings"
+
+[allocator]
+remote = "origin"
+
+[registries.rulings]
+prefix = "RL"
+title = "Rulings"
+counter_start = 1
+
+[registries.rulings.storage]
+kind = "file"
+path = "docs/rulings.md"
+
+[registries.rulings.rows]
+on = "heading"
+level = 2
+syntax = "{id} — {title}"
+
+[[registries.rulings.shape.fields]]
+name = "Date"
+value = "date"
+
+[registries.tasks]
+prefix = "TK"
+title = "Tasks"
+counter_start = 1
+lifetime = "temporary"
+
+[registries.tasks.storage]
+kind = "file"
+path = "docs/tasks.md"
+
+[registries.tasks.rows]
+on = "heading"
+level = 2
+syntax = "{id} — {title}"
+TOML
+mkdir -p rulings.files/docs
+printf '# Rulings\n' > rulings.files/docs/rulings.md
+printf '# Tasks\n' > rulings.files/docs/tasks.md
+sh -e build.sh rulings
+cd rulings
+tessr mint rulings "Postgres" > /dev/null
+tessr mint rulings "Cache reads" > /dev/null
+tessr mint tasks "Write the cache" > /dev/null
+printf '# Rulings\n\n## RL-1 — Postgres\n\n**Date:** 2026-01-01\n\nJobs live in Postgres.\n\n## RL-2 — Cache reads\n\n**Date:** 2026-01-02\n' > docs/rulings.md
+git add docs && git commit -q -m "Two rulings and a task" && git push -q origin main
+printf '# Rulings\n\n## RL-1 — Postgres\n\n**Date:** 2026-01-01\n\nJobs live in Postgres.\n\n## RL-2 — Cache reads\n\nClose TK-1 and TK-1.\n' > docs/rulings.md
+-->
+<!-- replay: in rulings -->
+
 ```
 $ tessr check  # exits 1
 3 unfinished findings in 1 file, which a commit refuses
@@ -1128,7 +1356,7 @@ tessr: notice[unfinished]: E-CITE-FROM: docs/rulings.md:11:7: RL-2 cites TK-1, a
   next: cite the durable record of what TK-1 produced, or move the citation into a temporary entry
 tessr: notice[unfinished]: E-CITE-FROM: docs/rulings.md:11:16: RL-2 cites TK-1, an entry of the temporary registry tasks, which only a temporary entry may cite: RL-2 would lose its meaning when TK-1 is closed; expected TK-1 cited from a temporary entry, found it cited from RL-2.
   next: cite the durable record of what TK-1 produced, or move the citation into a temporary entry
-stamp: worktree 288862b4a7e1, 1 path differs (ae079407dc28) · default branch 288862b4a7e1 · ledgers 390f249978b8
+stamp: worktree 9e07a487f050, 1 path differs (c66ff306ad7c) · default branch 9e07a487f050 · ledgers 05c27ac017b0
 ```
 
 `tessr check --tree staged` on those bytes exits 1 with the same three findings as errors.
@@ -1139,6 +1367,8 @@ When the run judged untracked candidates of the working tree (UGD-8.2), the verd
 `<u> untracked files judged`. It comes after the unfinished clause and `; `, as in
 `1 finding in 1 file (3 unfinished findings a commit refuses; 1 untracked file judged)`. Three forms of the verdict line, each
 from a different run:
+
+<!-- replay: not run: three verdict lines, each from a different run -->
 
 ```
 ✓ 0 findings (1 untracked file judged)
@@ -1180,6 +1410,24 @@ Two uses are refused `E-CLI-USAGE`, exit 1:
 
 On the committed tree of three unknown ids in `docs/a/x.md`, one in `README.md` and two unnumbered notes in `docs/b`:
 
+<!-- replay
+cd ..
+cp acme.toml codes.toml
+printf '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n[registries.notes.storage]\nkind = "directory"\npath = "docs/b"\nfile_name = "{PREFIX}-{n}.md"\n' >> codes.toml
+sh -e build.sh codes
+cd codes
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+git add docs && git commit -q -m "Two decisions" && git push -q origin main
+mkdir -p docs/a docs/b
+printf '# X\n\nSee DEC-7, DEC-8 and DEC-9.\n' > docs/a/x.md
+printf '# Acme\n\nSee DEC-9.\n' > README.md
+printf '# P\n' > docs/b/p.md
+printf '# Q\n' > docs/b/q.md
+git add . && git commit -q -m "Notes"
+-->
+<!-- replay: in codes -->
+
 ```
 $ tessr check --tree HEAD --code E-ENTRY-UNREGISTERED  # exits 1
 6 findings in 4 files, 2 shown
@@ -1194,7 +1442,7 @@ by folder:
   3  docs/a
   2  docs/b
   1  .
-stamp: commit b90f6c04da72 · default branch 3db63a63d48f · ledgers f2fa0b29f3d7 (fetched by this run)
+stamp: commit c788d339966d · default branch e7765aa9f82f · ledgers 8701f90ac104 (fetched by this run)
 ```
 
 ### 2.4. Debt, apart from the verdict
@@ -1206,11 +1454,23 @@ Whenever `citations.debt` lists a file, the full check prints one `debt:` line a
 before the summary and the stamp. Here a repository in Local mode has a `journal.md`, listed in `citations.debt`, that
 cites `NOTE-9`, never allocated, and links `plan.md`, which no commit holds:
 
+<!-- replay
+cd ..
+mkdir journal && cd journal && git init -q -b main
+mkdir -p .tessera docs/notes
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "journal"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{PREFIX}-{n}.md"' '' '[citations]' 'debt = ["journal.md"]' > .tessera/registries.toml
+printf '# NOTE-1 — Kickoff\n\nWhat we start with.\n' > docs/notes/NOTE-1.md
+printf '# Journal\n\nThe kickoff of NOTE-9 set the scope.\nSee [the plan](plan.md).\n' > journal.md
+git add . && git commit -q -m "Declare Tessera registries"
+tessr setup converge > /dev/null
+-->
+<!-- replay: in journal -->
+
 ```
 $ tessr check
 ✓ 0 findings
 debt: 2 findings in 1 file, not counted in the verdict (tessr check --debt lists them)
-stamp: worktree f731ca05ae89 · default branch f731ca05ae89 · ledgers ea7f3960267e
+stamp: worktree 4c13919ac563 · default branch 4c13919ac563 · ledgers ac2acf54f010
 ```
 
 With none left the line reads `debt: 0 findings, not counted in the verdict (tessr check --debt lists them)`.
@@ -1252,7 +1512,7 @@ tessr: debt[E-CITE-UNKNOWN]: journal.md:3:16: NOTE-9 was never allocated in regi
 tessr: debt[E-LINK-TARGET]: journal.md:4:5: the link to plan.md resolves to plan.md, no tracked path of the worktree tree; expected a tracked path, or a directory holding one, found plan.md.
   next: correct the link's path, or add the file it names
 debt: 2 findings in 1 file, not counted in the verdict
-stamp: worktree f731ca05ae89 · default branch f731ca05ae89 · ledgers ea7f3960267e
+stamp: worktree 4c13919ac563 · default branch 4c13919ac563 · ledgers ac2acf54f010
 ```
 
 No `next:` says to list a file in `citations.debt`: a finding a change brings cannot be debt in that change's own
@@ -1296,6 +1556,8 @@ unjudged.
 ### 2.6. The stamp line
 
 Standard output ends with the stamp, one line whose parts are separated by ` · `:
+
+<!-- replay: not run: the shape of a line, written with placeholders -->
 
 ```
 stamp: <tree> · <configuration> · ledgers <12 hex>
@@ -1396,15 +1658,36 @@ For example, a branch declares a Registry `notes` over two notes your Default br
 `docs/notes/NOTE-1.md` and `docs/notes/NOTE-3.md`. The Default branch holds an ignore list and
 `docs/history/2019-notes.md`. The run prints the stamp line, and under `--verbose` the block stands in its place:
 
+<!-- replay
+cd ..
+cp acme.toml acme.toml.keep
+sh -e build.sh acme
+cd acme
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+mkdir -p docs/history docs/notes
+printf '# Notes of 2019\n\nIn the former project, see DEC-41 for the queue.\n' > docs/history/2019-notes.md
+printf '# NOTE-1 — Expiry\n' > docs/notes/NOTE-1.md
+printf '# NOTE-3 — Retries\n' > docs/notes/NOTE-3.md
+git add docs && git commit -q -m "Two decisions, the notes and the history" && git push -q origin main
+printf '%s\n' 'schema = 1' '' '[[ignore]]' 'code = "E-CITE-UNKNOWN"' 'path = "docs/history/2019-notes.md"' 'address = "DEC-41"' 'count = 1' "reason = \"A quotation of a former project's numbering, kept verbatim.\"" > .tessera/ignore.toml
+git add .tessera/ignore.toml && git commit -q -m "Ignore the quotation of DEC-41" && git push -q origin main
+tessr setup hooks > /dev/null
+git checkout -q -b notes
+printf '\n[registries.notes]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n[registries.notes.storage]\nkind = "directory"\npath = "docs/notes"\nfile_name = "{PREFIX}-{n}.md"\n' >> .tessera/registries.toml
+git add .tessera
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr check --tree staged
 ✓ 0 findings
 ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 4a885fd14468; reason: A quotation of a former project's numbering, kept verbatim.
-stamp: staged 37948b1d2e40, 1 path differs (f152cd75fcc2) · staged (declares notes) · ledgers 10ce5a06dcc1
+stamp: staged 7f01898f6fa4, 1 path differs (c1304b668f6d) · staged (declares notes) · ledgers adf4d755e7fb
 $ tessr check --tree staged --verbose
 ✓ 0 findings
 ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 4a885fd14468; reason: A quotation of a former project's numbering, kept verbatim.
-coordinate: staged at 37948b1d2e40e146b9372fea76acb5c9e8928283, 1 path differs (digest f152cd75fcc2)
+coordinate: staged at 7f01898f6fa49418eee8a26eaded87054093cbab, 1 path differs (digest c1304b668f6d)
 configuration: staged (declares notes)
 ledgers:
   decisions 8d5ec9506f80b89aec51f73e31abe170e5f731e1
@@ -1413,10 +1696,45 @@ ledgers:
 
 `brief` prints the same block. Here `README.md` is staged:
 
+<!-- replay
+git reset -q --hard
+git checkout -q main
+git branch -q -D notes
+cd ..
+cat > build-brief.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+mkdir "$1" && cd "$1" && git init -q -b main
+mkdir -p .tessera docs
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' > .tessera/registries.toml
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n' > docs/glossary.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
+SCRIPT
+sh -e build-brief.sh brief
+cd brief
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+tessr mint lexicon "Cache" > /dev/null
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n| Cache |  | The read cache that DEC-2 decides. |\n' > docs/glossary.md
+printf '# DEC-1 — Use Postgres\n\n## Decision\n\nStore jobs in Postgres.\n' > docs/decisions/DEC-1-use-postgres.md
+printf '# DEC-2 — Cache reads\n\n## Decision\n\nReads go through a Cache in front of the database DEC-1.decision chose.\n' > docs/decisions/DEC-2-cache-reads.md
+mkdir -p src && printf '# The read cache of DEC-2.\n# Cache entries expire after 30 seconds.\nCACHE_SECONDS = 30\n' > src/cache.py
+git add docs src && git commit -q -m "Cache reads" && git push -q origin main
+tessr retire DEC-1 --force --now > /dev/null
+git rm -q docs/decisions/DEC-1-use-postgres.md
+git add -A && git commit -q -m "Retire DEC-1" && git push -q origin main
+echo "Reads are cached for 30 seconds, see DEC-2." > README.md
+git add README.md
+-->
+<!-- replay: in brief -->
+
 ```
 $ tessr brief DEC-2 --tree staged --list cites --verbose
-coordinate: staged at 474ce90318948b78d38016c4a14c07699e347989, 1 path differs (digest 8791d5d9d95d)
-configuration: default branch at 474ce9031894
+coordinate: staged at 1e40d6969aca0c7c33aca0d42fcf89fbfe57ce8b, 1 path differs (digest 8791d5d9d95d)
+configuration: default branch at 1e40d6969aca
 ledgers: 1d1eab8a3b5a
 node: DEC-2 "Cache reads" · decisions (Decisions) · docs/decisions/DEC-2-cache-reads.md:1-5 · bound
 == cites (2) ==
@@ -1455,10 +1773,15 @@ reads, of its untracked files, those of `.tessera/` alone.
 included, and the files of `.tessera/`. A new file you have not run `git add` on is no Citer, and the stamp does not
 count it either. Here `--list cited-by` prints that block alone:
 
+<!-- replay
+git rm -q --cached README.md
+rm README.md
+-->
+
 ```
 $ echo "Reads are cached for 30 seconds, see DEC-2." > README.md
 $ tessr brief DEC-2 --list cited-by
-stamp: worktree 474ce9031894 · default branch 474ce9031894 · ledgers 1d1eab8a3b5a
+stamp: worktree 1e40d6969aca · default branch 1e40d6969aca · ledgers 1d1eab8a3b5a
 node: DEC-2 "Cache reads" · decisions (Decisions) · docs/decisions/DEC-2-cache-reads.md:1-5 · bound
 == cited by (2) ==
 DEC-2
@@ -1466,7 +1789,7 @@ DEC-2
   src/cache.py:1 · not in a numbered document
 $ git add README.md
 $ tessr brief DEC-2 --list cited-by
-stamp: worktree 474ce9031894, 1 path differs (8791d5d9d95d) · default branch 474ce9031894 · ledgers 1d1eab8a3b5a
+stamp: worktree 1e40d6969aca, 1 path differs (8791d5d9d95d) · default branch 1e40d6969aca · ledgers 1d1eab8a3b5a
 node: DEC-2 "Cache reads" · decisions (Decisions) · docs/decisions/DEC-2-cache-reads.md:1-5 · bound
 == cited by (3) ==
 DEC-2
@@ -1536,13 +1859,19 @@ The stamp's Ledger lines, under `--verbose`, then say `<key> absent` for every a
 
 A fresh CI clone that skips the fetch of the ledgers and states it with `--fetched` is refused, exit 2:
 
+<!-- replay
+cd ..
+git clone -q acme.git fresh
+-->
+<!-- replay: in fresh -->
+
 ```
 $ tessr check --tree HEAD --fetched  # exits 2
 cannot judge: 1 finding
 tessr: error[E-CHECK-LEDGER]: refs/tessera/alloc/decisions: the ledger of registry decisions is not in this clone; expected a fetched ledger, found no ref.
   next: tessr system fetch
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
-stamp: commit 37948b1d2e40 · default branch 37948b1d2e40 · ledgers df6bd596521b (stated fetched)
+stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers df6bd596521b (stated fetched)
 ```
 
 #### 2.11.3. An absent Ledger judged as its initialisation
@@ -1558,8 +1887,7 @@ When that projection cannot decide everything, nothing is judged: exit 2, `E-CHE
 ### 2.12. What the output depends on
 
 `check` prints byte-identical output for the same tree, ledger heads and configuration on two machines, at two absolute
-paths, and after the Derived index is deleted (UGD-19), when no colour is applied. A coloured run strips to those bytes
-(UG-19.4).
+paths, and after the Derived index is deleted (UGD-19), when no colour is applied. A coloured run strips to those bytes.
 
 A brief depends only on the Judged tree, the ledger heads, the configuration and the tool's version. It holds no clock
 time, no absolute path and no locale-dependent order. Two clones at the same commit, with the same changes, print the
@@ -1575,6 +1903,8 @@ notices a passing commit prints, the pre-commit framework's hook, and every rule
 Run `tessr setup hooks` once in each clone. From then on every commit, and every merge git completes on its own, is
 checked before it is made. A pass prints no finding, only the notices it has. A refusal prints `check`'s output, and the
 commit is not made.
+
+<!-- replay: not run: a synopsis -->
 
 ```
 tessr setup hooks
@@ -1593,6 +1923,9 @@ holding its result would.
 
 Each script is fixed by the tool version, and is the same whatever the policy. On this build they read:
 
+<!-- replay: in acme -->
+<!-- replay: shows cat ../acme/.git/hooks/pre-commit -->
+
 ```sh
 $ cat ../acme/.git/hooks/pre-commit
 #!/bin/sh
@@ -1600,6 +1933,8 @@ $ cat ../acme/.git/hooks/pre-commit
 command -v tessr >/dev/null 2>&1 || { printf '%s\n' 'tessr: error[E-HOOK-TESSR]: pre-commit: this hook runs tessr, which is not on the PATH git gave it, so the commit is not checked and is refused; expected tessr on PATH, or no Tessera hook in this clone, found the hook and no tessr.' '  next: uv tool install git+https://github.com/CodeRoasted/tessera' >&2; exit 1; }
 exec tessr system pre-commit
 ```
+
+<!-- replay: shows cat ../acme/.git/hooks/pre-merge-commit -->
 
 ```sh
 $ cat ../acme/.git/hooks/pre-merge-commit
@@ -1629,6 +1964,14 @@ Each hook is recognised by its own marker, its second line, which begins `# Tess
 Husky, lefthook and similar tools write their own pre-commit hook. An existing hook without Tessera's marker line is
 never overwritten and never refused. `tessr setup hooks` keeps it, writes the other hook, and exits 0:
 
+<!-- replay: in fresh -->
+<!-- replay
+git config core.hooksPath .husky
+mkdir .husky
+printf '#!/bin/sh\nnpx lint-staged\n' > .husky/pre-commit
+chmod +x .husky/pre-commit
+-->
+
 ```
 $ tessr setup hooks
 wrote .husky/pre-merge-commit
@@ -1642,6 +1985,10 @@ Make the line that hook's first command, right after its `#!` line. A hook that 
 lefthook, the pre-commit framework) is rewritten by that tool, so its gate goes in the tool's configuration. A hook
 manager adds the line to its `pre-merge-commit` list too. Once the hook git runs starts with the line,
 `tessr setup hooks` recognises it and prints no notice:
+
+<!-- replay
+printf '#!/bin/sh\ntessr system pre-commit || exit $?\nnpx lint-staged\n' > .husky/pre-commit
+-->
 
 ```
 $ tessr setup hooks
@@ -1695,21 +2042,36 @@ What it prints:
 - On a pass, it prints no finding, only the lines of each `notice[draft]`, `notice[move]`, `notice[shape]`,
   `notice[sync]`, `notice[config]`, `notice[name]` and `notice[debt]`. Git then prints its own summary of the commit.
 
-On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-19.4).
+On a terminal it colours that output as `check` does, and in a pipe it prints the plain bytes (UG-5.4).
 
 `tessr check --tree staged --changed`, run by hand, prints what a passing commit was judged on, with the stamp and each
-notice the hook prints. Here a passing commit holds a draft:
+notice the hook prints. Here a passing commit holds a draft. Its stamp is left out, because the draft's file name differs
+from clone to clone:
+
+<!-- replay: in acme -->
+<!-- replay
+git checkout -q -b draft
+tessr mint decisions "Retries" --provisional > /dev/null
+git add docs
+-->
 
 ```
-$ tessr check --tree staged --changed
+$ tessr check --tree staged --changed 2>&1 | grep -v '^stamp:'
 ✓ 0 findings
 tessr: notice[draft]: branch draft holds 1 draft; a draft lands only through tessr sync
   next: tessr sync --plan
-stamp: staged 37948b1d2e40, 1 path differs (3b234ed2577c) · default branch 37948b1d2e40 · ledgers 70e0cd8abf7c
 $ git commit -m "Draft DEC on retries"
 ```
 
 Here a commit moves and edits an Entry's file on a branch:
+
+<!-- replay
+git checkout -q main
+git checkout -q -b mv
+git mv docs/decisions/DEC-2-cache-reads.md docs/decisions/DEC-2-read-cache.md
+git commit -q -m "Move DEC-2"
+printf '\nReads expire after 30 seconds.\n' >> docs/decisions/DEC-2-read-cache.md
+-->
 
 ```
 $ git add -u
@@ -1717,7 +2079,7 @@ $ tessr check --tree staged --changed
 ✓ 0 findings
 tessr: notice[move]: branch mv moves and edits DEC-2: a merge or a squash will not follow it until tessr sync writes its relink line
   next: tessr sync
-stamp: staged 8013b6dd22e7, 1 path differs (c414cb113a6e) · default branch 37948b1d2e40 · ledgers 70e0cd8abf7c
+stamp: staged 20a088afca5d, 1 path differs (04a2520e7249) · default branch 7f01898f6fa4 · ledgers 14a69ac4fd40
 $ git commit -m "edit DEC-2"
 ```
 
@@ -1801,6 +2163,13 @@ number is given for good.
 Keep a document you are still writing outside every Registry's folder. Here `docs/decisions/expiry.md` holds notes on a
 decision not taken yet, and the commit that stages it is refused. You move it out, and the commit is made:
 
+<!-- replay
+git checkout -q main
+git checkout -q -b expiry
+printf '# Expiry\n\nNotes on a decision not taken yet.\n' > docs/decisions/expiry.md
+git add docs
+-->
+
 ```
 $ git commit -m "Notes on expiry"  # exits 1
 $ git mv docs/decisions/expiry.md docs/notes/expiry.md
@@ -1812,13 +2181,56 @@ $ git commit -m "Notes on expiry"
 Here two branches each set the `Owner` cell of `RISK-1`, a row of a File registry of table rows that merges by union, so
 the merge keeps both rows:
 
+<!-- replay
+git checkout -q main
+cd ..
+cat > risks.toml <<'TOML'
+schema = 14
+
+[project]
+name = "risks"
+
+[allocator]
+remote = "origin"
+
+[registries.risks]
+prefix = "RISK"
+title = "Risks"
+counter_start = 1
+
+[registries.risks.storage]
+kind = "file"
+path = "docs/risks.md"
+
+[registries.risks.rows]
+on = "table"
+column = "Id"
+key = "id"
+title_column = "Risk"
+TOML
+mkdir -p risks.files/docs
+printf '# Risks\n\n| Id | Risk | Owner |\n|---|---|---|\n' > risks.files/docs/risks.md
+sh -e build.sh risks
+cd risks
+tessr setup hooks > /dev/null
+tessr mint risks "Outage" > /dev/null
+git add docs && git commit -q -m "RISK-1" && git push -q origin main
+git checkout -q -b feature
+sed -i 's/| RISK-1 | Outage | *|/| RISK-1 | Outage | Bob |/' docs/risks.md
+git commit -q -a -m "Bob owns RISK-1"
+git checkout -q main
+sed -i 's/| RISK-1 | Outage | *|/| RISK-1 | Outage | Ada |/' docs/risks.md
+git commit -q -a -m "Ada owns RISK-1"
+-->
+<!-- replay: in risks -->
+
 ```
 $ git merge feature  # exits 1
 $ tessr check --tree staged  # exits 1
 1 finding in 1 file
 tessr: error[E-FORM-ROWS]: docs/risks.md:6:3: two rows have one key; expected a key unique in the file, found key RISK-1, also the row at line 5.
   next: change one of the two rows so that every key is unique
-stamp: staged 9caa93169b6c, 1 path differs (1bf7c0b76012) · default branch c19e6b2eae4a · ledgers 1baf5f03b887
+stamp: staged d1160a751292, 1 path differs (110fbc23aab1) · default branch 9b7d7268eb59 · ledgers 7a2060973ad8
 ```
 
 The merge exits 1 and stays in progress: `MERGE_HEAD` is kept and the merge's result is staged. Delete the row you do
@@ -1841,10 +2253,19 @@ A clone does not get its hooks from the remote, so a teammate's fresh clone comm
   `adopt`, `relink`, `fix` and its subcommands, `setup agents`, `registry move` and `registry migrate`;
 - after `status`, `check` other than `--tree staged`, `brief`, `resolve`, and any `--plan`, on a terminal only.
 
+<!-- replay
+git merge --abort
+cd ..
+git clone -q acme.git teammate
+-->
+<!-- replay: in teammate -->
+
+<!-- replay: at a terminal -->
+
 ```
 $ tessr status
 mode: remote (origin)
-configuration: default branch at 37948b1d2e40
+configuration: default branch at 7f01898f6fa4
 drafting: off
 registries:
   KEY        PREFIX  COUNTER  PATH            TITLE
@@ -1866,6 +2287,18 @@ elsewhere. Every side effect, `mint` among them, then refuses with
 
 `check` on the staged tree, the working tree or a commit, the commit hook and CI all judge a tree whose own
 configuration validates by that configuration, and print:
+
+<!-- replay
+cd ..
+cp acme.toml repair.toml
+sh -e build.sh repair
+cd repair
+sed -i 's/^title = "Decisions"$/title = 5/' .tessera/registries.toml
+git commit -q -a -m "Retitle the decisions" && git push -q origin main
+sed -i 's/^title = 5$/title = "Decisions"/' .tessera/registries.toml
+git add .tessera
+-->
+<!-- replay: in repair -->
 
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 'notice\[config\]'
@@ -1899,13 +2332,18 @@ lines adds nothing, and a file moved whole is compared with its old path.
 Where a debt file adds at least one finding, `check` and the hook print one line per file, in path order, on standard
 error after the findings. On the same commit, `tessr check --tree <commit>` names it:
 
+<!-- replay: in journal -->
+<!-- replay
+printf 'The budget of NOTE-8 is in [the budget](budget.md).\n' >> journal.md
+-->
+
 ```
 $ git commit -q -a -m "journal grows"
 $ tessr check --tree HEAD
 ✓ 0 findings
-tessr: notice[debt]: commit d0a349ed230f adds 2 findings to the debt of journal.md (2 → 4)
+tessr: notice[debt]: commit 7129714e022d adds 2 findings to the debt of journal.md (2 → 4)
 debt: 4 findings in 1 file, not counted in the verdict (tessr check --debt lists them)
-stamp: commit d0a349ed230f · default branch d0a349ed230f · ledgers ea7f3960267e
+stamp: commit 7129714e022d · default branch 7129714e022d · ledgers ac2acf54f010
 ```
 
 On the working tree the line reads `the working tree adds`. A commit that only pays debt down, or trades nothing, prints
@@ -1974,12 +2412,35 @@ Here a pull that named its refspec, which brings no Ledger, brought `DEC-4` and 
 passes. The hook's own check, run by hand, prints the
 notice:
 
+<!-- replay
+cd ..
+cp acme.toml sync.toml
+sh -e build.sh sync
+cd sync
+tessr setup hooks > /dev/null
+tessr mint decisions "One" > /dev/null
+tessr mint decisions "Two" > /dev/null
+tessr mint decisions "Three" > /dev/null
+git add docs && git commit -q -m "Three decisions" && git push -q origin main
+cd ..
+git clone -q sync.git peer
+cd peer
+tessr mint decisions "Four" > /dev/null
+tessr mint decisions "Five" > /dev/null
+git add docs && git commit -q -m "DEC-4 and DEC-5" && git push -q origin main
+cd ../sync
+git pull -q origin main
+printf '# Notes\n' > notes.md
+git add notes.md
+-->
+<!-- replay: in sync -->
+
 ```
 $ tessr check --tree staged --changed
 ✓ 0 findings
 tessr: notice[sync]: 2 numbers on the default branch are above this clone's ledger view (tessr status lists them)
   next: fetch the ledgers: tessr system fetch; if this notice stays, see each number and its claim: tessr status
-stamp: staged f3f303184b69, 1 path differs (bff70e5f8aa2) · default branch f3f303184b69 · ledgers 70e0cd8abf7c
+stamp: staged 3af2c04ae114, 1 path differs (47fa877bfeef) · default branch 3af2c04ae114 · ledgers 18ed433d2978
 $ git commit -m "Add notes"
 ```
 
@@ -1995,6 +2456,8 @@ $ git commit -m "Add notes"
 A repository that manages its hooks with [pre-commit](https://pre-commit.com) does not run `tessr setup hooks`. It names
 Tessera's source repository and the hook id `tessr-check` in its `.pre-commit-config.yaml`. The `.pre-commit-hooks.yaml`
 of Tessera's source repository declares that hook:
+
+<!-- replay: not run: a configuration the reader writes -->
 
 ```yaml
 repos:
@@ -2048,6 +2511,9 @@ path or a pattern.
 For example, `docs/history/2019-notes.md`, on the Default branch, quotes a former project's `DEC-41`, and
 `tessr check --tree default` refuses it `E-CITE-UNKNOWN`. The list that ignores it:
 
+<!-- replay: in acme -->
+<!-- replay: shows cat ../acme/.tessera/ignore.toml -->
+
 ```toml
 $ cat ../acme/.tessera/ignore.toml
 schema = 1
@@ -2066,7 +2532,7 @@ Once that list has landed, alone, `tessr check --tree default` passes, with its 
 $ tessr check --tree default
 ✓ 0 findings
 ignored[E-CITE-UNKNOWN]: docs/history/2019-notes.md:3:28: DEC-41 is above this clone's view of the decisions ledger, last fetched at head 4a885fd14468; reason: A quotation of a former project's numbering, kept verbatim.
-stamp: commit 37948b1d2e40 · default branch 37948b1d2e40 · ledgers 70e0cd8abf7c
+stamp: commit 7f01898f6fa4 · default branch 7f01898f6fa4 · ledgers 14a69ac4fd40
 ```
 
 The line reads `is above this clone's view` because an ignored finding starts no fetch (UGD-7.1): this run did not ask the

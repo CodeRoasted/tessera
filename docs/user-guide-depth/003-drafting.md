@@ -74,7 +74,7 @@ You can cite a Provisional id while you draft, and commit your drafts on any bra
 `tessr check --tree worktree` resolves a Provisional id while a draft of your working tree states it.
 
 On a branch other than the default, `tessr check --tree staged` and the commit hook count your drafts in one notice
-and let the commit through:
+and let the commit through. The stamp is left out, because the draft's file name differs from clone to clone:
 
 <!-- replay
 draft=$(basename docs/decisions/DEC-draft-*.md .md)
@@ -83,7 +83,7 @@ git add .
 -->
 
 ```
-$ tessr check --tree staged 2>&1 | head -3
+$ tessr check --tree staged 2>&1 | grep -v '^stamp:'
 ✓ 0 findings
 tessr: notice[draft]: branch cache holds 1 draft; a draft lands only through tessr sync
   next: tessr sync --plan
