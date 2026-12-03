@@ -29,7 +29,7 @@ from tessr.doors.client import Client, Lost, NotSent
 from tessr.engine import connections as connections_module
 from tessr.foundation.wire import ENDPOINTS
 from tessr.engine import service as service_module
-from tessr.engine.connections import HEAD_BYTES, Capacity
+from tessr.engine.connections import HEAD_BYTES, Capacity, Connection
 
 linux = pytest.mark.skipif(sys.platform != "linux", reason="the open-file limit and /proc are Linux's here (AC-245)")
 
@@ -357,13 +357,34 @@ def _engine_closed(connection: socket.socket, within: float) -> bool:
         return True
 
 
+class _SelfShutdownUnreported(connections_module.WATCHING):
+    """The engine's selector as Windows' `select` behaves: a socket its own side shut down is never reported ready,
+    where Linux's `poll` reports it readable at once (measured 2026-12-03 on the AC-192 machine, Windows 11 build
+    26300, CPython 3.12.10: a `select` over a socket another thread shut down returned at its 3 s timeout with nothing
+    ready; on Linux, 0.30 s after the shutdown, the socket ready). So the engine learns of a connection it closed only
+    by telling the selector watching it. A wait that finds only such sockets ready pauses 10 ms instead of spinning."""
+
+    def select(self, timeout=None):
+        ready = super().select(timeout)
+        reported = [(key, events) for key, events in ready
+                    if not (isinstance(key.data, Connection) and key.data.closed is not None)]
+        if ready and not reported:
+            time.sleep(0.01)
+        return reported
+
+
+@pytest.mark.parametrize("selector", [connections_module.WATCHING, _SelfShutdownUnreported],
+                         ids=["native", "self-shutdown-unreported"])
 def test_ac245_past_what_one_selector_watches_head_readers_of_their_own_read_heads_give_way_and_close_at_the_deadline(
-        world, monkeypatch):
+        world, monkeypatch, selector):
     """Where `select` caps the sockets one selector watches (Windows), the unadmitted connections past `WATCHED` are
     watched by head readers of their own: here the cap is made 4 and N 16, so three head readers watch twelve. A head
     sent in two parts through one of them is answered; the oldest unadmitted connection, held by one of them, gives way
-    to a new connection when N are open; and every one of them is closed unanswered at its head deadline."""
+    to a new connection when N are open; and every one of them is closed unanswered at its head deadline. Each case
+    runs with the OS's own selector and with one that, as Windows' `select`, never reports a socket the engine shut
+    down."""
     monkeypatch.setattr(connections_module, "WATCHED", 4)
+    monkeypatch.setattr(connections_module, "WATCHING", selector)
     monkeypatch.setattr(service_module, "capacity", lambda: Capacity(16, 1024, 1, 1))
     repo = local_clone(world)
     engine = serve_in_thread(world, monkeypatch, repo).engine
