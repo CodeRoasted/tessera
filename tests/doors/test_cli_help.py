@@ -1,5 +1,4 @@
-"""AC-283: `tessr help` prints the short help, and `help --all` every command and subcommand (ADR-26.2.2, UG-19.4, "The
-help").
+"""AC-283: `tessr help` prints the short help, and `help --all` every command and subcommand (ADR-26.2.2).
 
 The help is the command line's own output, rendered in the CLI process from its table of commands, so it is proved
 here, through real processes: no engine is involved, and none may start. Each run's environment is the world's,
@@ -8,10 +7,11 @@ width and the colour a run sees are the ones the test sets: `COLUMNS=40` and `CO
 pseudo-terminal of 40 columns with `TERM=xterm-256color`, `COLUMNS` and `NO_COLOR` unset, where argparse reads the
 width from the terminal and Python 3.14 would colour its help.
 
-"Every Python a test job runs prints that one text" is proved by `GOLDEN`: the short help the User guide gives (UG-19.4,
-"The help"), read from its code block, each line ending in LF, against which every test job compares what the command
-printed, naming no Python version. The guide is the second producer: the code cannot drift from it, nor it from the
-code. The subcommands are written out here from AC-283, a third producer beside the table and the guide."""
+"Every Python a test job runs prints that one text" is proved by `GOLDEN`: the short help as ADR-26.2.2 fixes it,
+held byte for byte in `tests/fixtures/short-help.txt`, each line ending in LF, against which every test job compares
+what the command printed, naming no Python version. The fixture is the second producer, written out of the code: the
+code cannot drift from it unseen. The subcommands are written out here from AC-283, a third producer beside the table
+and the fixture."""
 
 from __future__ import annotations
 
@@ -25,8 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from support.guide_replay import block_after
-from support.world import COMMAND_SECONDS, FORMS_REGISTRIES, REPO, WAIT_SECONDS, World, run_bounded
+from support.world import COMMAND_SECONDS, FIXTURES, FORMS_REGISTRIES, REPO, WAIT_SECONDS, World, run_bounded
 from tessr.doors.cli import _parser
 from tessr.foundation.lock import held
 
@@ -69,13 +68,8 @@ SHORT = ((), ("-h",), ("--help",), ("help",))
 WIDTHS = (("COLUMNS=40", {"COLUMNS": "40"}), ("COLUMNS=200", {"COLUMNS": "200"}), ("a pipe", {}))
 """The pipe runs: each width argparse's formatter would wrap to, and none."""
 TERMINAL_COLUMNS = 40
-GUIDE = REPO / "docs/user-guide/020-errors.md"
-GUIDE_LEAD = "It is this text, each line ending in LF:"
-"""The line of UG-19.4 that introduces the short help, the code block after it."""
-
-
-GOLDEN = block_after(GUIDE, GUIDE_LEAD)
-"""The short help, byte for byte, as UG-19.4 gives it."""
+GOLDEN = (FIXTURES / "short-help.txt").read_bytes()
+"""The short help, byte for byte, as ADR-26.2.2 fixes it."""
 
 
 @pytest.fixture
@@ -192,7 +186,6 @@ def all_rows(text: str) -> dict[tuple[str, ...], str]:
 
 # -- the short help ---------------------------------------------------------------------------------------------
 
-@pytest.mark.reads_repository
 def test_ac283_tessr_h_help_and_help_print_the_same_bytes_on_standard_output_alone_and_start_no_engine(world, repo):
     runs = {" ".join(("tessr", *argv)): piped(world, repo, *argv) for argv in SHORT}
     for line, (code, out, err) in runs.items():
@@ -201,15 +194,13 @@ def test_ac283_tessr_h_help_and_help_print_the_same_bytes_on_standard_output_alo
     no_engine(repo)
 
 
-@pytest.mark.reads_repository
-def test_ac283_the_short_help_is_the_user_guides_fixed_text(world, repo):
-    """The same bytes on every Python a test job runs: each job compares against the one text UG-19.4 gives."""
+def test_ac283_the_short_help_is_its_fixed_text(world, repo):
+    """The same bytes on every Python a test job runs: each job compares against the one text ADR-26.2.2 fixes."""
     code, out, err = piped(world, repo)
     assert (code, err) == (0, b""), (code, err)
     assert out == GOLDEN, f"Python {sys.version.split()[0]}: tessr printed:\n{out.decode()}"
 
 
-@pytest.mark.reads_repository
 def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_headings_in_order(world, repo):
     text = root_help(world, repo)
     assert text.endswith("\n"), repr(text[-80:])
@@ -230,7 +221,6 @@ def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_heading
     assert [line for line in lines if len(line) > 79] == [], text
 
 
-@pytest.mark.reads_repository
 @pytest.mark.parametrize("argv", [(), ("help", "--all")], ids=["tessr", "tessr help --all"])
 def test_ac283_the_short_help_and_help_all_are_the_same_bytes_at_any_width_and_on_a_terminal(world, repo, argv):
     """The same bytes at `COLUMNS=40`, `COLUMNS=200`, through a pipe and on a terminal of 40 columns (POSIX), its
@@ -249,7 +239,6 @@ def test_ac283_the_short_help_and_help_all_are_the_same_bytes_at_any_width_and_o
 
 # -- help --all -------------------------------------------------------------------------------------------------
 
-@pytest.mark.reads_repository
 def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(world, repo):
     short = root_help(world, repo).split("\n")
     every = root_help(world, repo, "help", "--all").split("\n")
@@ -275,7 +264,6 @@ ACTIONS = {("system", "mcp"): ("close", "open", "status"), ("system", "engine"):
 """The actions of each subcommand that takes one, in its help's order."""
 
 
-@pytest.mark.reads_repository
 def test_help_all_lists_each_action_under_its_subcommand_so_every_manual_entry_is_a_line_of_it(world, repo):
     """ADR-26.2.24.11: `tessr help --all` lists every command, its actions included: each action on a line of its
     own under its subcommand, two spaces further in, with the one line its subcommand's `-h` prints under
@@ -308,7 +296,6 @@ def test_help_all_lists_each_action_under_its_subcommand_so_every_manual_entry_i
     no_engine(repo)
 
 
-@pytest.mark.reads_repository
 def test_ac283_every_command_and_subcommand_runs_its_help_whose_description_is_the_line_help_all_lists(world, repo):
     rows = all_rows(root_help(world, repo, "help", "--all"))
     assert set(rows) == set(EVERY), sorted(set(rows) ^ set(EVERY))
@@ -321,7 +308,6 @@ def test_ac283_every_command_and_subcommand_runs_its_help_whose_description_is_t
     no_engine(repo)
 
 
-@pytest.mark.reads_repository
 def test_ac283_the_names_listed_are_exactly_the_parsers_commands_and_subcommands(world, repo):
     root = _parser()
     assert tuple(root.commands) == COMMANDS, tuple(root.commands)
@@ -334,7 +320,6 @@ def test_ac283_the_names_listed_are_exactly_the_parsers_commands_and_subcommands
     no_engine(repo)
 
 
-@pytest.mark.reads_repository
 def test_ac283_every_other_help_does_not_change_with_the_width_or_on_a_terminal(world, repo):
     """Each command's and subcommand's `-h`, argparse's or the table's: the same bytes at any width and on a
     terminal, its colour removed, and no escape byte through a pipe."""
@@ -352,7 +337,6 @@ def test_ac283_every_other_help_does_not_change_with_the_width_or_on_a_terminal(
 
 # -- a word that holds subcommands, given alone; tessr help <words> ---------------------------------------------
 
-@pytest.mark.reads_repository
 @pytest.mark.parametrize("words", GROUPS, ids=[" ".join(("tessr", *words)) for words in GROUPS])
 def test_ac283_a_word_that_holds_subcommands_alone_prints_its_help_listing_them_under_actions(world, repo, words):
     alone = piped(world, repo, *words)
@@ -366,7 +350,6 @@ def test_ac283_a_word_that_holds_subcommands_alone_prints_its_help_listing_them_
     no_engine(repo)
 
 
-@pytest.mark.reads_repository
 def test_ac283_help_words_prints_what_words_h_prints_and_help_frob_is_refused_as_frob(world, repo):
     wrong = {}
     for words in (*EVERY, *GROUPS[4:]):
@@ -383,7 +366,6 @@ def test_ac283_help_words_prints_what_words_h_prints_and_help_frob_is_refused_as
 
 # -- the doors' helps -------------------------------------------------------------------------------------------
 
-@pytest.mark.reads_repository
 def test_ac283_fix_h_lists_its_subcommands_and_acts_alone(world, repo):
     """`tessr fix -h` lists renumber, confirm and name under `actions:`, and gives `tessr fix` alone a usage line of
     its own: it acts (ADR-26.2.2, ADR-26.2.5)."""
@@ -398,7 +380,6 @@ def test_ac283_fix_h_lists_its_subcommands_and_acts_alone(world, repo):
         "citations.debt lists" in above, text
 
 
-@pytest.mark.reads_repository
 def test_system_mcp_h_gives_serving_its_usage_line_and_the_actions_theirs(world, repo):
     code, out, err = piped(world, repo, "system", "mcp", "-h")
     assert (code, err) == (0, b""), (code, err)
@@ -408,7 +389,6 @@ def test_system_mcp_h_gives_serving_its_usage_line_and_the_actions_theirs(world,
     assert tuple(listed(text)) == ("(none)", "close", "open", "status"), text
 
 
-@pytest.mark.reads_repository
 def test_system_lsp_h_names_no_option(world, repo):
     code, out, err = piped(world, repo, "system", "lsp", "-h")
     assert (code, err) == (0, b""), (code, err)
@@ -417,7 +397,6 @@ def test_system_lsp_h_names_no_option(world, repo):
     assert "options:" not in text and "--json" not in text and "--color" not in text, text
 
 
-@pytest.mark.reads_repository
 @pytest.mark.parametrize("name", sorted(SERVED))
 def test_the_help_of_a_door_says_what_it_speaks_to_whom_how_to_stop_it_and_where_it_logs(world, repo, name):
     """What the help of a command that serves a protocol says (UG-19.4), each read in its text, its lines joined: the
@@ -433,7 +412,6 @@ def test_the_help_of_a_door_says_what_it_speaks_to_whom_how_to_stop_it_and_where
     assert [phrase for phrase in said if phrase not in text] == [], text
 
 
-@pytest.mark.reads_repository
 def test_ac290_no_help_names_apply_or_digest_but_the_red_buttons_which_alone_name_confirm(world, repo):
     """Two preview shapes (ADR-26.2.9): `--plan` previews and no command keeps `--apply`; a typed key confirms the red
     buttons alone, so `tessr ledger reset -h`, `tessr ledger purge -h`, `tessr ledger restore -h` (ADR-34.2.3) and
