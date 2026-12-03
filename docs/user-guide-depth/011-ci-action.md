@@ -92,6 +92,8 @@ A finding's annotation is `::error file=<path>,line=<line>,col=<col>,title=<code
 - A finding located in no file, such as `E-CHECK-LEDGER`, names its location as the `file`. A shallow checkout,
   located at `.git/shallow`, prints:
 
+  <!-- replay: not run: the log of a GitHub job, which the replay does not run -->
+
   ```
   ::error file=.git/shallow,title=E-CHECK-SHALLOW::this clone is shallow, so the identity of cited sections cannot be judged
   ```
