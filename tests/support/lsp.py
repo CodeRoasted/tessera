@@ -39,7 +39,8 @@ class Session:
         folder; the world stops at teardown any engine a folder's clone runs. `started` is called with the process
         before the door is sent its first message. `env` is laid over the world's environment. `workspace` is the
         client's `capabilities.workspace` (none by default); `text_document` its `capabilities.textDocument`. The
-        door's standard error is read as it is written (`errors`), so the door never blocks on it."""
+        door's standard error is read as it is written (`errors`), so the door never blocks on it; the world ends
+        the door at teardown if the test leaves it running (`World.doors`)."""
         self.repo = repo
         folders = [repo] if folders is None else folders
         for folder in folders:
@@ -48,6 +49,7 @@ class Session:
         self.proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "lsp"], cwd=repo,
                                      env={**world.env, **INTERPRETER_ENV, **(env or {})},
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        world.doors.append(self.proc)
         self.errors = Drained(self.proc.stderr, "the error stream of tessr system lsp")
         self.incoming: queue.Queue = queue.Queue()
         self.transcript: list[bytes] = []

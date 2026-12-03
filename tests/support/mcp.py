@@ -54,6 +54,7 @@ class Mcp:
         self.proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "mcp", *launch], cwd=repo,
                                      env={**world.env, **INTERPRETER_ENV, **(env or {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE)
+        world.doors.append(self.proc)
         self.errors = Drained(self.proc.stderr, "the error stream of tessr system mcp")
         self.incoming: queue.Queue = queue.Queue()
         self.transcript: list[bytes] = []

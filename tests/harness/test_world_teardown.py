@@ -1,6 +1,6 @@
 """Proof of support.world's teardown, `World.stop_all`, and of the `world` fixture that calls it: teardown ends only once
-every engine has stopped, each given the bounds `tessr system engine stop` gives it; a template build that fails
-(`World.from_template`) stops its engines all the same. Determinism: no assertion depends on how fast anything runs;
+every engine has stopped, each given the bounds `tessr system engine stop` gives it, and every door a session left
+running has exited; a template build that fails (`World.from_template`) stops its engines all the same. Determinism: no assertion depends on how fast anything runs;
 the one sleep-hook releases the fake engine from inside stop_all's own wait, and the engine that answers late holds its
 answer past a shortened deadline, which a slower machine only lengthens."""
 
@@ -16,6 +16,8 @@ from pathlib import Path
 import pytest
 
 import support.world as support_world
+from support.brief import brief_repo
+from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
 from support.world import SRC, WAIT_SECONDS, World, engines_left, within
 from tessr.doors.client import SHUTDOWN_PATH
@@ -212,3 +214,13 @@ def test_every_sitecustomize_the_tests_write_records_engine_starts():
     naming = sorted(path.relative_to(tests).as_posix() for path in tests.rglob("*.py")
                     if '"sitecustomize.py"' in path.read_text("utf-8") and path != Path(__file__).resolve())
     assert naming == ["support/world.py"], naming
+
+
+def test_a_door_its_test_left_running_is_ended_at_teardown(world):
+    """A session its test never closed, as a test that fails before its `close` leaves it: `stop_all` ends the door as
+    an editor does, by closing its input (UGD-5), and the door has exited when it returns."""
+    session = Session(world, brief_repo(world))
+    assert session.proc.poll() is None
+    world.stop_all()
+    assert session.proc.poll() is not None, "the door outlived its world's teardown"
+    assert session.errors.whole() == b"", "a door whose input ends exits with nothing on its standard error"

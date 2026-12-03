@@ -777,6 +777,9 @@ class World:
             **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
         }
         self.clones: list[Path] = []
+        # The door processes (`tessr system lsp`, `tessr system mcp`) this world's sessions started, each ended at
+        # teardown if its test left it running (`_end_doors`).
+        self.doors: list[subprocess.Popen] = []
         self.starts = root / "engine-starts"
         self.starts.mkdir()
         write_sitecustomize(root / "engine-starts-shim")
@@ -902,7 +905,9 @@ class World:
         started is still starting (`engine_starts`): one started while another held the lock tries it again for a
         bounded while (UG-21.1) and serves when it frees, so an engine stopped here can be followed by one whose start
         was in flight; each such engine is stopped in turn (`_stop_engines`), within `START_TIMEOUT_SECONDS` of
-        teardown's beginning."""
+        teardown's beginning. Every door process still running is ended first (`_end_doors`): a door is a client of
+        those engines."""
+        self._end_doors()
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
         while True:
             starting = self.engine_starts()  # read before the sweep: one that takes its lock during it is swept next
@@ -913,6 +918,28 @@ class World:
                 f"engine processes {starting} still running {START_TIMEOUT_SECONDS:g} s after teardown began, holding "
                 "no engine lock of this world's clones")
             time.sleep(0.01)
+
+    def _end_doors(self) -> None:
+        """Every door process this world's sessions started that its test left running, a test that failed before its
+        session's `close` among them, ended as an editor ends one: its input closed, at whose end a door exits (UGD-5).
+        One still running `WAIT_SECONDS` later is killed, and fails the test: a door that outlives its input is a
+        defect. Left running, a door would hold its session's reader threads alive to the session's end, and, on
+        Windows, outlive the run."""
+        running = [door for door in self.doors if door.poll() is None]
+        for door in running:
+            try:
+                door.stdin.close()
+            except OSError:
+                pass  # its end of the pipe gone with it: the door has exited meanwhile
+        outlived = []
+        for door in running:
+            try:
+                door.wait(timeout=WAIT_SECONDS)
+            except subprocess.TimeoutExpired:
+                door.kill()
+                door.wait(timeout=WAIT_SECONDS)
+                outlived.append(door.args)
+        assert not outlived, f"door processes still running {WAIT_SECONDS:g} s after their input ended: {outlived}"
 
     def engine_starts(self) -> list[int]:
         """The pids of the engine processes this world's environment started that are still starting
