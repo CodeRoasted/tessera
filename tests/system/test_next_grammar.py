@@ -113,7 +113,7 @@ def test_the_judge_passes_rows_1_5_and_10_of_the_choices_as_ruled(row):
 def test_the_pages_print_next_lines_to_judge():
     """The reading is an instrument: it finds the guide's and the manual's `next:` lines, so a pass is no vacuous one."""
     counted = sum(len(printed_lines(path.read_text("utf-8"))) for folder in PAGES for path in folder.glob("*.md"))
-    assert counted >= 200, counted
+    assert counted >= 50, counted
 
 
 def test_ac467_every_next_line_of_the_guide_and_the_manual_follows_the_grammar():

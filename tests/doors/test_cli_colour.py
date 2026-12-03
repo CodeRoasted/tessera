@@ -28,11 +28,10 @@ from pathlib import Path
 
 import pytest
 
-from support.guide_replay import block_after
 from support.hint import unhurried_hint
 from support.mcp import CLIENT, declare_mcp
 from support.status import ok
-from support.world import COMMAND_SECONDS, REPO, WAIT_SECONDS, World, local_repo_with, run_bounded, write_lf
+from support.world import COMMAND_SECONDS, FIXTURES, WAIT_SECONDS, World, local_repo_with, run_bounded, write_lf
 from tessr.doors.cli import _parser
 
 YELLOW, RED, GREEN, CYAN, BOLD, RESET = b"\x1b[33m", b"\x1b[31m", b"\x1b[32m", b"\x1b[36m", b"\x1b[1m", b"\x1b[0m"
@@ -387,7 +386,6 @@ def test_ac300_status_prints_its_header_bold_and_each_registry_key_cyan(world):
 
 # -- the help ---------------------------------------------------------------------------------------------------
 
-@pytest.mark.reads_repository
 @POSIX_ONLY
 @pytest.mark.parametrize("argv, names", [
     pytest.param(("help",), COMMAND_NAMES, id="help"),
@@ -400,8 +398,7 @@ def test_ac300_the_help_prints_its_headings_bold_and_each_command_name_cyan(worl
     assert (printed.code, printed.err, piped.code, piped.err) == (0, b"", 0, b""), (printed, piped)
     assert ESC not in piped.out, piped.out
     if argv == ("help",):
-        assert piped.out == block_after(REPO / "docs/user-guide/020-errors.md",
-                                         "It is this text, each line ending in LF:"), piped.out
+        assert piped.out == (FIXTURES / "short-help.txt").read_bytes(), piped.out
     for heading in HEADINGS:
         assert BOLD + heading + RESET + b"\n" in printed.out, (heading, printed.out)
     assert b"\n  " + CYAN + b"init" + RESET + b"       set up" in printed.out, printed.out

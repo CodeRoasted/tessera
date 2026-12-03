@@ -1,0 +1,32 @@
+usage: tessr <command> [<arguments>]
+
+Tessera keeps numbered, cross-referenced documents coherent, for people and
+agents: no two branches get the same id, and tessr check refuses a citation
+that leads nowhere. It reads its configuration, .tessera/registries.toml,
+from the default branch: a change to it takes effect once it lands there.
+
+Start a repository:
+  init       set up this repository: configuration, ledgers, commit hook
+  setup      declare, detect, validate, converge, hooks, agents, horizon, clear
+
+Every day:
+  status     the registries and their counters, or one registry's entries
+  sync       fetch, give drafts their numbers, rewrite citations that moved
+  mint       take the next number and write the entry's file, or declare a name
+  retire     end an entry; its number is never given to another
+  adopt      give existing files a number, in place, without changing them
+  relink     tie a file moved and edited in one step back to its number
+  check      find what is broken: files with no number, citations to nowhere
+  brief      everything the repository declares about an address or a name
+  resolve    the file and the lines one address points to
+  explain    what a word or an error code in tessr's output means
+  fix        repair what check finds, or: renumber, confirm, name
+
+Now and then:
+  draft      draft every act of a branch, shared only once validated
+  registry   move a registry's files, or migrate them to a new form
+  ledger     red buttons, applied once you type its key: reset, purge, restore
+  system     what editors, agents, shells, the commit hook and CI run
+
+tessr help --all lists every command; tessr <command> -h describes one.
+tessr explain cases answers "I did this, what do I do?".

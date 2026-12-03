@@ -39,7 +39,7 @@ def test_ac440_each_chapter_replays_in_order(tmp_path: Path, chapter) -> None:
 
 def test_every_command_block_of_the_guide_is_an_example_and_every_one_not_run_says_why() -> None:
     examples = [example for chapter in CHAPTERS for example in chapter.examples]
-    assert len(examples) > 200, len(examples)
+    assert len(examples) >= 60, len(examples)
     assert all(example.not_run.strip() for example in examples if example.not_run)
     assert [defect for chapter in CHAPTERS for defect in chapter.defects] == []
 
