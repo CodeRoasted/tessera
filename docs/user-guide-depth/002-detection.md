@@ -251,6 +251,8 @@ migrate or move`.
 
 The configuration line ends the output:
 
+<!-- replay: not run: the shape of a line, written with a placeholder -->
+
 ```
 configuration: working tree (detect proposes against it); declared set from default branch at <12 hex>
 ```
@@ -267,8 +269,31 @@ then lists only the withheld files.
 Here are the lines of three registries: `decisions` under the default template `{PREFIX}-{n}.md`, `notes` under
 `{n:04}-{title}.md` and `rfc` under `{PREFIX}-{n}/README.md`.
 
+<!-- replay
+git init -q --bare -b main three.git
+mkdir three && cd three && git init -q -b main
+mkdir -p .tessera docs/decisions docs/notes docs/rfc/RFC-1 docs/rfc/RFC-2
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "three"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{n:04}-{title}.md"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}/README.md"' > .tessera/registries.toml
+for n in 1 2 3 4 5; do printf '# DEC-%s — Decision %s\n' $n $n > docs/decisions/DEC-$n.md; done
+printf '# First note\n' > docs/notes/0001-first.md
+printf '# Second note\n' > docs/notes/0002-second.md
+printf '# RFC-1 — One\n' > docs/rfc/RFC-1/README.md
+printf '# RFC-2 — Two\n' > docs/rfc/RFC-2/README.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../three.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+printf '# DEC-7 — Seven\n' > docs/decisions/DEC-7.md
+printf '# DEC-7 — Replay order\n' > docs/decisions/DEC-07-replay-order.md
+printf '# DEC-12 — Twelve\n' > docs/decisions/DEC-012.md
+printf "# NOTE-9 — O'Brien\n" > "docs/notes/NOTE-9-o'brien.md"
+printf '# RFC-3 — Three\n' > docs/rfc/RFC-3.md
+git add docs && git commit -q -m "More documents"
+printf '# DEC-6 — Auth flow\n' > docs/decisions/DEC-0006-auth-flow.md
+-->
+<!-- replay: in three -->
+
 ```
-$ cd ../three && tessr setup detect --plan | grep '^  rename:'
+$ tessr setup detect --plan | grep '^  rename:'
   rename: mv -- docs/decisions/DEC-0006-auth-flow.md docs/decisions/DEC-6.md
   rename: git mv -- docs/decisions/DEC-012.md docs/decisions/DEC-12.md
   rename: docs/decisions/DEC-07-replay-order.md: states 7; duplicate
@@ -368,6 +393,21 @@ It keeps every byte of `.tessera/registries.toml` outside the proposed keys, com
 An inline storage table stays on its one line. A key it already holds keeps its place, with its new value. A new key
 is added before the closing brace, after `, `. Here are the two lines of the diff:
 
+<!-- replay
+cd ..
+git init -q --bare -b main inline.git
+mkdir inline && cd inline && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "inline"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' 'storage = { kind = "directory", file_name = "{n:04}-{title}.md", path = "docs/decisions" }' > .tessera/registries.toml
+printf '# Decisions\n' > docs/decisions/README.md
+printf '# Use Postgres\n' > docs/decisions/01-use-postgres.md
+printf '# Cache reads\n' > docs/decisions/02-cache-reads.md
+printf '# Queue jobs\n' > docs/decisions/03-queue-jobs.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../inline.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+-->
+<!-- replay: in inline -->
+
 ```
 $ tessr setup detect --plan | grep '^[-+]storage'
 -storage = { kind = "directory", file_name = "{n:04}-{title}.md", path = "docs/decisions" }
@@ -413,6 +453,19 @@ that question to record the file as history instead.
 Three refusals stop the creation, and nothing is written:
 
 - two files that state one number:
+
+  <!-- replay
+  cd ..
+  git init -q --bare -b main rfcs.git
+  mkdir rfcs && cd rfcs && git init -q -b main
+  mkdir -p .tessera docs/rfc
+  printf '%s\n' 'schema = 14' '' '[project]' 'name = "rfcs"' '' '[allocator]' 'remote = "origin"' '' '[registries.rfc]' 'prefix = "RFC"' 'title = "Requests for comments"' 'counter_start = 1' '' '[registries.rfc.storage]' 'kind = "directory"' 'path = "docs/rfc"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+  printf '# RFC-1 — A\n' > docs/rfc/RFC-1-a.md
+  printf '# RFC-1 — B\n' > docs/rfc/RFC-1-b.md
+  git add . && git commit -q -m "Declare Tessera registries"
+  git remote add origin ../rfcs.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+  -->
+  <!-- replay: in rfcs -->
 
   ```
   $ tessr setup converge  # exits 1

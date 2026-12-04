@@ -26,12 +26,32 @@ your CI needs no `sync` step. A branch that still holds the row, or brings it ba
 whose number is taken, so merging that branch cannot bring a finished Entry back. The refusal's `next:` gives the two
 ways out:
 
+<!-- replay
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+mkdir -p .tessera docs
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
+printf '# Tasks\n\nDelete a task once it is done.\n' > docs/tasks.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup hooks > /dev/null
+tessr mint tasks "Cache reads" > /dev/null
+printf '\nReads go through a cache.\n' >> docs/tasks.md
+git add docs/tasks.md && git commit -q -m "Add TK-1" && git push -q origin main
+cp docs/tasks.md ../tasks-with-tk-1.md
+printf '# Tasks\n\nDelete a task once it is done.\n' > docs/tasks.md
+git add docs/tasks.md && git commit -q -m "Close TK-1" && git push -q origin main
+cp ../tasks-with-tk-1.md docs/tasks.md
+git add docs/tasks.md
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr check --tree staged  # exits 1
 1 finding in 1 file
-tessr: error[E-ENTRY-UNREGISTERED]: docs/tasks.md:5:4: the row TK-1 of registry tasks is not registered: no ledger row resolves to it; expected every row of the file an entry, found the row of TK-1, removed by commit 8c329f8a8354.
+tessr: error[E-ENTRY-UNREGISTERED]: docs/tasks.md:5:4: the row TK-1 of registry tasks is not registered: no ledger row resolves to it; expected every row of the file an entry, found the row of TK-1, removed by commit 92c254763942.
   next: if its work is done: delete this row; if it goes on, reopen it under a new number, move its text there and delete this row: tessr mint tasks "<title>"
-stamp: staged 8c329f8a8354, 1 path differs (08497772ce58) · default branch 8c329f8a8354 · ledgers 088b0cae4277
+stamp: staged 92c254763942, 1 path differs (67cc2fc2f528) · default branch 92c254763942 · ledgers d34935bc2eb4
 ```
 
 A deletion on a branch that has not landed is a removal in that branch's trees only: restore the row there and the

@@ -197,6 +197,27 @@ ends `nothing to reset: applying this plan is refused`, and the apply refuses `E
 
 The refusal's first line says that a reset that changes nothing is not written:
 
+<!-- replay
+cat > land.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+cd "$1" && git init -q -b main
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+tessr setup hooks > /dev/null
+SCRIPT
+mkdir -p acme/.tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > acme/.tessera/registries.toml
+sh -e land.sh acme
+cd acme
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+tessr mint decisions "Queue jobs" > /dev/null
+tessr mint decisions "Shard by tenant" > /dev/null
+git add . && git commit -q -m "Four decisions" && git push -q origin main
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr ledger reset decisions --confirm decisions --digest "$(tessr ledger reset decisions --plan --json | sed -n 's/.*"digest":"\([0-9a-f]*\)".*/\1/p')" 2>&1 | sed -n 1p
 tessr: error[E-RESET-CONFIRM]: decisions: the reset would change nothing, and a reset that changes nothing is not written; expected a reset that releases a number, joins histories or raises the counter, found nothing to reset.
@@ -223,6 +244,16 @@ witnesses. A Reset witness is a source of evidence about the numbers the Registr
 W4 reads the branch tips your clone holds. Here a colleague pushed a branch `draft` that holds a file
 `docs/decisions/DEC-9-sharding.md`. Before the fetch, the plan read `W4 branch tips: 4
 (refs/heads/main:docs/decisions)` and `floor 4 (set by W1)`. After it:
+
+<!-- replay
+cd ..
+git clone -q acme.git colleague
+cd colleague
+git checkout -q -b draft
+printf '# DEC-9 — Sharding\n' > docs/decisions/DEC-9-sharding.md
+git add . && git commit -q -m "Sharding" && git push -q origin draft
+-->
+<!-- replay: in acme -->
 
 ```
 $ git fetch
@@ -274,12 +305,30 @@ Every branch that cites a Released number is red once the reset lands, in every 
 lists the citations on your Default branch only. A branch's citations show up at its next `check`. Here the branch
 `feature` cites `DEC-2`:
 
+<!-- replay
+cd ..
+mkdir -p rel/.tessera rel/docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "rel"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > rel/.tessera/registries.toml
+printf '# API versioning\n' > rel/docs/decisions/api-versioning.md
+printf '# Cache reads\n' > rel/docs/decisions/cache-reads.md
+sh -e land.sh rel
+cd rel
+tessr adopt docs/decisions > /dev/null
+git checkout -q -b feature
+printf 'Cache: read DEC-2.\n' > notes.md
+git add . && git commit -q -m "Cite DEC-2" && git push -q origin feature
+git checkout -q main
+tessr ledger reset decisions --confirm decisions --digest "$(tessr ledger reset decisions --plan --json | sed -n 's/.*"digest":"\([0-9a-f]*\)".*/\1/p')" > /dev/null
+tessr adopt docs/decisions > /dev/null
+-->
+<!-- replay: in rel -->
+
 ```
 $ tessr check --tree origin/feature  # exits 1
 1 finding in 1 file
 tessr: error[E-CITE-RELEASED]: notes.md:1:13: DEC-2 was released by reset 1 of registry decisions (its document was docs/decisions/cache-reads.md); expected an id that resolves, found a released id.
   next: cite the document's new id, which its adoption printed, or remove the citation
-stamp: commit da61fe855998 · default branch ef2d61c1585c · ledgers 1a91117488e7
+stamp: commit d1f6a82981a0 · default branch 8b6dab82264f · ledgers c7db60cc023e
 ```
 
 `E-CITE-RELEASED` names the reset's epoch and the document's former file. Its `next:` is to cite the document's new
@@ -398,6 +447,29 @@ name. Tessera never pushes over such a name. The publish leaves it out, publishe
 In this example, two repositories each adopted an unnumbered file as `DEC-1` and reset `decisions`. The second pushed
 its reset ref to the remote first, then the first published:
 
+<!-- replay
+cd ..
+cat > local-reset.sh <<'SCRIPT'
+mkdir -p "$1/.tessera" "$1/docs/decisions" && cd "$1" && git init -q -b main
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare Tessera registries"
+tessr setup converge > /dev/null
+printf '# First\n' > "docs/decisions/$2.md"
+git add . && git commit -q -m "First"
+tessr adopt "docs/decisions/$2.md" > /dev/null
+tessr ledger reset decisions --confirm decisions --digest "$(tessr ledger reset decisions --plan --json | sed -n 's/.*"digest":"\([0-9a-f]*\)".*/\1/p')" > /dev/null
+SCRIPT
+git init -q --bare -b main shared.git
+sh -e local-reset.sh one first-of-a
+sh -e local-reset.sh two first-of-b
+git -C two push -q ../shared.git refs/tessera/reset/decisions/1
+cd one
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
+git commit -q -a -m "Declare the remote"
+git remote add origin ../shared.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+-->
+<!-- replay: in one -->
+
 ```
 $ tessr setup converge  # exits 2
 tessr: error[E-ALLOC-REMOTE]: refs/tessera/alloc/decisions: the publish left out the reset refs the remote holds at another commit: refs/tessera/reset/decisions/1; expected no reset ref of another history of this registry on the remote, before or after the push, found refs/tessera/alloc/decisions at 7971bea4cbc741dade3d9c1cb20ae39f334cc4ff; refs/tessera/reset/decisions/1 at 2e87df704233f5efd94f6f364ff7ed8da5dc64ae.
@@ -408,14 +480,26 @@ Run the plan it names when you read the report. It writes nothing, and lists eac
 documents:
 
 ```
-$ tessr ledger reset decisions --plan --include 2e87df704233f5efd94f6f364ff7ed8da5dc64ae
+$ tessr ledger reset decisions --plan --include "$(git ls-remote origin refs/tessera/reset/decisions/1 | cut -f1)"
 reset decisions (remote origin): epoch 2
 parent 7971bea4cbc741dade3d9c1cb20ae39f334cc4ff counter 1 (remote head)
 parent 2e87df704233f5efd94f6f364ff7ed8da5dc64ae counter 1 (--include)
-...
+witnesses:
+  W1 histories: 1 (7971bea4cbc741dade3d9c1cb20ae39f334cc4ff)
+  W2 high-water mark: 1 (7971bea4cbc741dade3d9c1cb20ae39f334cc4ff)
+  W3 reset refs: 1 (origin:refs/tessera/reset/decisions/1)
+  W4 branch tips: none
+  W5 --floor: none
+floor 1 (set by W1)
+kept 0
+retired 0
 released 1:
   DEC-1	docs/decisions/first-of-a.md	granted twice before this reset
-...
+citations of released ids on the default branch: 0
+digest 5a3c231b6b44255b
+configuration: default branch at 0775faefefaa
+next: tessr adopt docs/decisions --plan
+next: tessr check --tree default
 ```
 
 Run it soon. Nothing in your clone keeps the other history's commit past git's pruning of unreachable objects

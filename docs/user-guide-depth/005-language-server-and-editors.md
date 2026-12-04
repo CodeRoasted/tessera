@@ -22,6 +22,8 @@ An editor starts the server:
 
 When its standard input is a terminal, it writes three lines to standard error before it reads its first message:
 
+<!-- replay: not run: the lines a terminal shows while the server waits for an editor, which the replay's terminal never ends -->
+
 ```
 tessr system lsp: the language server an editor starts. It is waiting for an editor's
 LSP messages on standard input: there is nothing to type. Ctrl-C stops it.
@@ -135,6 +137,8 @@ An editor that quits without waiting for its server to exit, such as Neovim by d
 
 This is the log of one session of a scripted client, `lsp-probe`, in a window of two folders of which one is a
 Tessera clone. It opened `DEC-005-cache.md`, read its citations, and was refused one rename:
+
+<!-- replay: not run: the log of a scripted client's session, whose times, pids and durations are its own -->
 
 ```
 2026-11-18T11:54:41.883Z tessr lsp 2189538: start tessr 0.1.0, build 4a87c0ec6766, stdin a pipe, cwd /home/me/src/notes
@@ -313,6 +317,8 @@ To change a style, add a rule to `editor.semanticTokenColorCustomizations` in yo
 its own kind of text, and keeps the rest of its default style. This makes citations blue, definitions green and
 broken citations bright red:
 
+<!-- replay: not run: a setting the reader writes in VS Code -->
+
 ```json
 "editor.semanticTokenColorCustomizations": {"rules": {
   "enumMember:markdown": {"foreground": "#0000FF"},
@@ -359,6 +365,8 @@ VS Code's own Markdown preview shows the editor's colours. A Citation that opens
 In a VS Code terminal, an Address that any program prints opens at its definition on Ctrl-click. The gesture is
 Cmd-click on macOS, and Alt-click when `editor.multiCursorModifier` is `ctrlCmd`. The tooltip is one line: the
 Address, its title, its Registry's key, its path and line, and its state. For `DEC-4`, the server answers:
+
+<!-- replay: not run: a tooltip VS Code draws, which no command of the replay prints -->
 
 ```
 DEC-4 · Storage · decisions · docs/decisions/DEC-004-storage.md:1 · bound
@@ -413,6 +421,8 @@ In a VS Code terminal, the mod works beside the extension's terminal links:
 ### 5.3. Neovim
 
 UG-5.2 gives the configuration for Neovim 0.11.5 or later. For Neovim 0.10.4 or later:
+
+<!-- replay: not run: a configuration the reader writes in Neovim -->
 
 ```lua
 vim.api.nvim_create_autocmd('FileType', {

@@ -196,6 +196,20 @@ those steps:
 This declaration reads a Registry `spec` whose headings are numbered `## 1 Frames` and `### 1.1 Header`, and whose
 items are written `- D1. The header is 8 bytes.`:
 
+<!-- replay
+git init -q --bare -b main spec.git
+mkdir spec && cd spec && git init -q -b main
+mkdir -p .tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "spec"' '' '[allocator]' 'remote = "origin"' '' '[registries.spec]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.spec.storage]' 'kind = "directory"' 'path = "docs/spec"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[registries.spec.document]' 'kind = "markdown"' '' '[[registries.spec.document.labels]]' 'on = "heading"' 'shape = "number"' 'syntax = "{label} "' 'required = true' '' '[[registries.spec.document.labels]]' 'on = "item"' 'shape = "code"' 'syntax = "{label}. "' 'scope = "parent"' > .tessera/registries.toml
+mkdir -p docs/spec
+printf '%s\n' '# SPEC-1 — Wire format' '' 'Every message is one frame.' '' '## 1 Frames' '' '### 1.1 Header' '' '- D1. The header is 8 bytes.' '- D2. The length is big-endian.' '' '### 1.2 Body' '' '## 2 Errors' > docs/spec/SPEC-1-wire-format.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../spec.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+-->
+<!-- replay: in spec -->
+<!-- replay: shows sed -n '/^\[registries\.spec\.document\]/,$p' .tessera/registries.toml -->
+
 ```toml
 $ sed -n '/^\[registries\.spec\.document\]/,$p' .tessera/registries.toml
 [registries.spec.document]
@@ -215,6 +229,8 @@ scope = "parent"
 ```
 
 Under it, this document:
+
+<!-- replay: shows cat docs/spec/SPEC-1-wire-format.md -->
 
 ```markdown
 $ cat docs/spec/SPEC-1-wire-format.md
@@ -240,7 +256,7 @@ has the addresses `SPEC-1` (the root, from the title to the end), `SPEC-1.1`, `S
 ```
 $ tessr resolve SPEC-1.1.1.D2
 SPEC-1.1.1.D2	docs/spec/SPEC-1-wire-format.md:10-10	bytes 113-145	bound
-stamp: default branch aa2c01f16026 · ledgers 234a6a4ff63d
+stamp: default branch 17caa6e9a971 · ledgers 5f776a4723fc
 ```
 
 Tessera checks that every Address is unique. It does not check that `1.1` sits under `1`.
@@ -334,12 +350,17 @@ Address alone.
 A document holding a label error answers no `tessr resolve` or `tessr brief` of its sections until it is fixed. Each
 is refused with that error. Here a heading `## Notes` was added to `SPEC-1`:
 
+<!-- replay
+printf '\n## Notes\n' >> docs/spec/SPEC-1-wire-format.md
+git add docs/spec
+-->
+
 ```
 $ tessr check --tree staged  # exits 1
 1 finding in 1 file
 tessr: error[E-FORM-LABEL]: docs/spec/SPEC-1-wire-format.md:16:4: a heading lacks a required label; expected every node at most one label, every address unique, every required label present, no label on the root title, every label naming its own entry, found Notes.
   next: write the label as "<label> " (number) in this heading
-stamp: staged aa2c01f16026, 1 path differs (c68c62c0c8d1) · default branch aa2c01f16026 · ledgers 234a6a4ff63d
+stamp: staged 17caa6e9a971, 1 path differs (c68c62c0c8d1) · default branch 17caa6e9a971 · ledgers 5f776a4723fc
 ```
 
 The label error hides no other finding. `check` still judges every Citation of a section of `SPEC-1` against the
@@ -372,6 +393,8 @@ judged by the form your Default branch declares, and the migration then labels t
 
 This declaration reads `{#id}` anchors as the Default form does, and refuses a heading without one:
 
+<!-- replay: not run: a configuration the reader writes -->
+
 ```toml
 [registries.decisions.document]
 kind = "markdown"
@@ -398,6 +421,22 @@ Citation whose Address changes (the first migration of UGD-16.2).
 No renderer shows an HTML comment. When your documents are read on a site that shows a `{#id}` Anchor as text, write
 your labels as comments at the end of the line:
 
+<!-- replay
+cd ..
+git init -q --bare -b main note.git
+mkdir note && cd note && git init -q -b main
+mkdir -p .tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "note"' '' '[allocator]' 'remote = "origin"' '' '[registries.note]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.note.storage]' 'kind = "directory"' 'path = "docs/notes"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[registries.note.document]' 'kind = "markdown"' > .tessera/registries.toml
+printf '%s\n' '' '[[registries.note.document.labels]]' 'on = "heading"' 'shape = "token"' 'syntax = " \074!-- #{label} --\076"' 'at = "end"' '' '[[registries.note.document.labels]]' 'on = "item"' 'shape = "token"' 'syntax = " \074!-- #{label} --\076"' 'at = "end"' 'scope = "parent"' | sed 's/\\074/</; s/\\076/>/' >> .tessera/registries.toml
+mkdir -p docs/notes
+printf '# NOTE-1 — Retention\n\n## Decision \074!-- #decision --\076\n\n- Keep logs 30 days. \074!-- #logs --\076\n- Drop traces after a week.\n\n## Context\n' > docs/notes/NOTE-1-retention.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../note.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+-->
+<!-- replay: in note -->
+<!-- replay: shows sed -n '/^\[\[registries\.note\.document\.labels\]\]/,$p' .tessera/registries.toml -->
+
 ```toml
 $ sed -n '/^\[\[registries\.note\.document\.labels\]\]/,$p' .tessera/registries.toml
 [[registries.note.document.labels]]
@@ -414,6 +453,8 @@ at = "end"
 scope = "parent"
 ```
 
+<!-- replay: shows cat docs/notes/NOTE-1-retention.md -->
+
 ```markdown
 $ cat docs/notes/NOTE-1-retention.md
 # NOTE-1 — Retention
@@ -429,10 +470,10 @@ $ cat docs/notes/NOTE-1-retention.md
 ```
 $ tessr resolve NOTE-1.decision
 NOTE-1.decision	docs/notes/NOTE-1-retention.md:3-6	bytes 24-120	bound
-stamp: default branch fbd4c3a2d439 · ledgers 245e4bdbc05d
+stamp: default branch d4f0dd5be4d5 · ledgers 01c6c280f771
 $ tessr resolve NOTE-1.decision.logs
 NOTE-1.decision.logs	docs/notes/NOTE-1-retention.md:5-5	bytes 56-92	bound
-stamp: default branch fbd4c3a2d439 · ledgers 245e4bdbc05d
+stamp: default branch d4f0dd5be4d5 · ledgers 01c6c280f771
 ```
 
 Put an item's comment at the end, as here. A list item whose text starts with `<!--` begins an HTML block, which is
@@ -458,6 +499,8 @@ nothing, or when a file's citations are history or debt.
 
 A Citation is a declared prefix, a hyphen and a number, then any number of segments, each after a dot: `DEC-12`,
 `DEC-12.decision`, `DEC-12.options.2`. Exactly, it is a maximal match of
+
+<!-- replay: not run: the grammar of a Citation, which no command prints -->
 
 ```
 (?<![A-Za-z0-9_-]) PREFIX "-" [1-9][0-9]* ( "." segment )*
@@ -493,6 +536,23 @@ depends on where the token is written:
 | a file other than markdown, or a markdown file's front matter, both read whole (section 2.5) | `correct the address; the text is read whole, so no markup exempts a token` |
 
 In a YAML file:
+
+<!-- replay
+cd ..
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+mkdir -p .tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+mkdir -p docs/decisions
+printf '%s\n' '# DEC-1 — Use Postgres' '' '## Decision' '' 'Store jobs in Postgres.' > docs/decisions/DEC-1-use-postgres.md
+printf '%s\n' '# DEC-2 — Cache reads' '' '## Decision' '' 'Reads go through a cache.' > docs/decisions/DEC-2-cache-reads.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+mkdir deploy && printf 'source: DEC-1.md\n' > deploy/db.yaml
+git add deploy && git commit -q -m "Deploy the database"
+-->
+<!-- replay: in acme -->
 
 ```
 $ tessr check --tree HEAD 2>&1 | grep -A 1 E-CITE-SECTION
@@ -546,6 +606,22 @@ In a markdown file's body, the `next:` of `E-CITE-WIDTH` offers a code span, as 
 shows. In a text read whole (YAML, front matter, source or plain text), no markup exempts a token, so it offers
 none. Under a `{n:03}` template and `cite_policy = "strict"`, in a YAML file:
 
+<!-- replay
+cd ..
+git init -q --bare -b main padded.git
+mkdir padded && cd padded && git init -q -b main
+mkdir -p .tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "padded"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' 'cite_policy = "strict"' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' > .tessera/registries.toml
+mkdir -p docs/decisions
+printf '%s\n' '# DEC-001 — Use Postgres' '' '## Decision' '' '- Store jobs in Postgres.' '- Keep one database.' > docs/decisions/DEC-001-use-postgres.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../padded.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+mkdir deploy && printf 'name: jobs\n  ref: DEC-0001\n' > deploy/db.yaml
+git add deploy
+-->
+<!-- replay: in padded -->
+
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 E-CITE-WIDTH
 tessr: error[E-CITE-WIDTH]: deploy/db.yaml:2:8: DEC-0001 reads as DEC-1 but for a padding of 4 digits, where registry decisions pads the numbers of its file names to 3 digits, never those of its ids, so it may cite another numbering of DEC; expected an address without leading zeros, found DEC-0001.
@@ -593,12 +669,18 @@ The repairs that the `next:` and the finding's `rewrites` name:
 Under `file_name = "{PREFIX}-{n:03}-{title}.md"`, the same lookalike in a YAML file, then in a markdown file's body,
 beside `DEC-0001`, padded to 4 digits:
 
+<!-- replay
+printf 'name: jobs\n  ref: DEC-001.2\n' > deploy/db.yaml
+printf '# Notes\n\nsee DEC-001.2 and DEC-0001\n' > notes.md
+git add deploy notes.md
+-->
+
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 'error\[E-CITE-'
 tessr: error[E-CITE-PADDED]: deploy/db.yaml:2:8: DEC-001.2 reads as DEC-1.2 but for the zeros of its number, so it cites nothing; expected an address without leading zeros, found DEC-001.2.
-  next: write the address DEC-1.2 (entry DEC-1, section 2.2) or the entry DEC-1 alone; the text is read whole, so no markup exempts a token; if it is a fixture, list its file in citations.exclude
+  next: write the address DEC-1.2 (entry DEC-1, section 2) or the entry DEC-1 alone; the text is read whole, so no markup exempts a token; if it is a fixture, list its file in citations.exclude
 tessr: error[E-CITE-PADDED]: notes.md:3:5: DEC-001.2 reads as DEC-1.2 but for the zeros of its number, so it cites nothing; expected an address without leading zeros, or a file name in a code span, found DEC-001.2.
-  next: write the address DEC-1.2 (entry DEC-1, section 2.2) or the entry DEC-1 alone, or put a file name in a code span (`DEC-001.2`)
+  next: write the address DEC-1.2 (entry DEC-1, section 2) or the entry DEC-1 alone, or put a file name in a code span (`DEC-001.2`)
 tessr: error[E-CITE-WIDTH]: notes.md:3:19: DEC-0001 reads as DEC-1 but for a padding of 4 digits, where registry decisions pads the numbers of its file names to 3 digits, never those of its ids, so it may cite another numbering of DEC; expected an address without leading zeros, found DEC-0001.
   next: if it means DEC-1, write DEC-1; if it cites another numbering, list its file in citations.exclude, or write it in a code span
 ```
@@ -615,6 +697,22 @@ A Citation of another repository is written `<scope>::<Address>`: a Scope, which
   `tessr`, is a Citation of your `DEC-1`.
 
 A repository cites only the scopes its `[scopes]` tables declare (UGD-15). Any other is refused:
+
+<!-- replay
+cd ..
+git init -q --bare -b main tessr.git
+mkdir tessr && cd tessr && git init -q -b main
+mkdir -p .tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "tessr"' 'scope = "tessr"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[scopes.logcraft]' 'url = "../logcraft.git"' > .tessera/registries.toml
+mkdir -p docs/decisions
+printf '%s\n' '# DEC-1 — Use Postgres' > docs/decisions/DEC-1-use-postgres.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../tessr.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+printf '# Notes\n\nSee logcraft::DEC-10, other::DEC-2.\n' > docs/notes.md
+git add docs/notes.md
+-->
+<!-- replay: in tessr -->
 
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 E-CITE-SCOPE
@@ -744,6 +842,14 @@ from `notes/NOTE-11.md`.
 Only a link's text cites. A link written `[see](docs/decisions/DEC-1-use-postgres.md)` gives `DEC-1` no Citer, so
 `tessr brief DEC-1` never lists it. Here a `README.md` at the root of the repository holds a title and two links:
 
+<!-- replay
+cd ../acme
+git rm -q deploy/db.yaml && git commit -q -m "Drop the deploy file"
+printf '%s\n' '# acme' '' 'The database choice: [see](docs/decisions/DEC-1-use-postgres.md).' 'The cache: [DEC-2](docs/decisions/DEC-2-cache-reads.md).' > README.md
+-->
+<!-- replay: in acme -->
+<!-- replay: shows cat README.md -->
+
 ```markdown
 $ cat README.md
 # acme
@@ -803,6 +909,8 @@ code or YAML cites nothing.
 Leave them unread from the start. Their text is not yours to correct, and an id in it, such as a version string or a
 hash, may read as a Citation. List them in `citations.exclude` when you first write the configuration, naming the
 directories your generators write to:
+
+<!-- replay: not run: a configuration the reader writes -->
 
 ```toml
 [citations]
@@ -901,6 +1009,8 @@ A changelog cites ids that may since have been retired, or never existed.
 1. Add the pattern to `.tessera/registries.toml`, and run `tessr setup validate --worktree` until it prints
    `valid (worktree)`:
 
+   <!-- replay: not run: a configuration the reader writes; a step below writes the same -->
+
    ```toml
    [citations]
    history = ["CHANGELOG.md"]
@@ -910,6 +1020,14 @@ A changelog cites ids that may since have been retired, or never existed.
    configuration (UG-15.1), and `check` on your branch refuses each changelog Citation that leads nowhere. When your
    Default branch is protected, land the commit through a pull request, then run `git fetch`.
 3. Write the changelog, and stage it. Here `CHANGELOG.md` reads:
+
+   <!-- replay
+   printf '%s\n' '' '[citations]' 'history = ["CHANGELOG.md"]' >> .tessera/registries.toml
+   tessr setup validate --worktree > /dev/null
+   git add .tessera && git commit -q -m "Keep the changelog as history" && git push -q origin main
+   printf '%s\n' '# Changelog' '' '## 0.2' '- DEC-1: jobs in Postgres.' '- DEC-2: a read cache.' '- DEC-9: dropped.' > CHANGELOG.md
+   -->
+   <!-- replay: shows cat CHANGELOG.md -->
 
    ```markdown
    $ cat CHANGELOG.md
@@ -928,7 +1046,7 @@ A changelog cites ids that may since have been retired, or never existed.
    $ tessr check --tree staged
    ✓ 0 findings
    history: 3 citations in 1 file, 1 does not resolve (tessr check --json lists them)
-   stamp: staged 4c7a50f27223, 1 path differs (04add65f966d) · default branch 4c7a50f27223 · ledgers 33a9cca6ecab
+   stamp: staged 100d63fa72b9, 1 path differs (04add65f966d) · default branch 100d63fa72b9 · ledgers 79504d19552a
    ```
 
 4. Commit it. `tessr brief` then lists the changelog among the citers, its line ending `· history`:
@@ -1285,6 +1403,8 @@ first-parent chain of the last one judged, a change of the index's keys, or a de
 
 Every blame the engine runs is exactly:
 
+<!-- replay: not run: the git command the engine runs, written with placeholders -->
+
 ```
 git --no-replace-objects -c diff.algorithm=myers -c diff.indentHeuristic=true \
     blame --porcelain --no-ignore-revs-file --no-textconv --no-root \
@@ -1353,6 +1473,8 @@ line it attributes to the zero id is the Judged tree's. It equals the full build
 A range call needs L on the tip's first-parent chain, the same condition as for following a moved file (UGD-9).
 Otherwise the full build runs. The files re-blamed are the files touched by any commit of the range, against any
 parent:
+
+<!-- replay: not run: the git command the engine runs, written with placeholders -->
 
 ```
 git --no-replace-objects log -m --name-only --no-renames --format= <last-seen>..<tip>

@@ -1,11 +1,12 @@
-"""RUL-176 applied to the User guide: every chapter of `docs/user-guide/registries/` replays against the build under
-test, as a person typing it from the top would: from an empty folder, its hidden steps and its examples in page order,
-on one state, each example's commands exiting as stated, and each command of Tessera's printing what its block shows,
-byte for byte once `<root>`, `<version>` and `<build>` are written in place of their values and a Ledger value is held
-to its shape (tests/support/guide_replay.py). Under a command of another tool, git or cat, the block shows nothing:
-that tool's wording is its own and changes with its version, so the guide never holds it. An example the replay cannot run is marked so with its reason, never left out
-silently. tools/guide_replay.py run to write rewrites every block from the run, and run again to check, passes with
-no file changed."""
+"""RUL-176 applied to the User guide: every chapter of `docs/user-guide/`, and of the User guide in depth,
+`docs/user-guide-depth/`, replays against the build under test, as a person typing it from the top would: from an empty
+folder, its hidden steps and its examples in page order, on one state, each example's commands exiting as stated, and
+each command of Tessera's printing what its block shows, byte for byte once `<root>`, `<version>` and `<build>` are
+written in place of their values and a Ledger value is held to its shape (tests/support/guide_replay.py). Under a
+command of another tool, git or cat, the block shows nothing: that tool's wording is its own and changes with its
+version, so the guide never holds it. An example the replay cannot run is marked so with its reason, never left out
+silently. tools/guide_replay.py run to write rewrites every block from the run, and run again to check, passes with no
+file changed."""
 
 from __future__ import annotations
 
@@ -23,6 +24,10 @@ pytestmark = pytest.mark.reads_repository
 
 CHAPTERS = chapters()
 """Every chapter of the guide."""
+DEPTH = chapters(REPO / "docs/user-guide-depth")
+"""Every chapter of the User guide in depth."""
+EXAMPLES_IN_DEPTH = 100
+"""Fewer examples than the guide in depth holds (111): a reading that finds fewer read the folder wrong."""
 NO_TERMINAL = pytest.mark.skipif(os.name == "nt", reason="Windows has no pseudo-terminal, which a terminal example needs")
 
 
@@ -53,6 +58,29 @@ def test_ac440_every_block_holding_no_command_is_shown_by_a_command_or_says_why_
     quotes = [quote for chapter in CHAPTERS for quote in chapter.quotes]
     assert shown and any(quote.not_run for quote in quotes), (len(shown), len(quotes))
     assert [f"{chapter.file}:{quote.start + 1}: {quote.first}" for chapter in CHAPTERS
+            for quote in chapter.unmarked] == []
+
+
+@pytest.mark.parametrize("chapter", [pytest.param(chapter, id=f"depth/{chapter.file}", marks=marks(chapter))
+                                     for chapter in DEPTH])
+def test_each_chapter_of_the_guide_in_depth_replays_in_order(tmp_path: Path, chapter) -> None:
+    """The guide in depth is held as the guide is (AC-440's replay, its other folder): each chapter replays from an
+    empty folder with no difference."""
+    found = differences(replay(chapter, tmp_path))
+    assert found == [], "\n\n".join(found)
+
+
+def test_every_block_of_the_guide_in_depth_is_an_example_a_shown_block_or_says_why_it_is_not_run() -> None:
+    """The guide in depth reads with no defect, every example not run says why, and no block holding no command is
+    left unmarked, as `tools/guide_replay.py --directory docs/user-guide-depth --unmarked` lists. It holds examples,
+    shown blocks and blocks not run, so the reading that finds none unmarked does read them."""
+    examples = [example for chapter in DEPTH for example in chapter.examples]
+    quotes = [quote for chapter in DEPTH for quote in chapter.quotes]
+    assert len(DEPTH) >= 19 and len(examples) >= EXAMPLES_IN_DEPTH, (len(DEPTH), len(examples))
+    assert any(example.marker >= 0 for example in examples) and any(quote.not_run for quote in quotes)
+    assert all(example.not_run.strip() for example in examples if example.not_run)
+    assert [defect for chapter in DEPTH for defect in chapter.defects] == []
+    assert [f"{chapter.file}:{quote.start + 1}: {quote.first}" for chapter in DEPTH
             for quote in chapter.unmarked] == []
 
 

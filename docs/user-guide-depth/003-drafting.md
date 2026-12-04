@@ -9,6 +9,23 @@ A draft is an Entry written under a Provisional id, before its number is granted
 
 Offline, you must draft. When the declared remote is unreachable, `tessr mint` refuses:
 
+<!-- replay
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+mkdir -p .tessera docs/decisions docs/tasks
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+printf '# DEC-1 — Use Postgres\n\nStore jobs in Postgres.\n' > docs/decisions/DEC-001-use-postgres.md
+git add . && git commit -q -m "Use Postgres" && git push -q origin main
+git switch -q -c cache
+git remote set-url origin /srv/git/acme.git
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr mint decisions "Cache with Redis"  # exits 2
 tessr: error[E-ALLOC-REMOTE]: origin: fetching the counter refs failed; expected a reachable remote that accepts refs/tessera/*, found fatal: '/srv/git/acme.git' does not appear to be a git repository fatal: Could not read from remote repository. Please make sure you have the correct access rights and the repository exists.
@@ -34,6 +51,10 @@ of each Registry is its `counter_start`.
 
 ## 2. A Provisional id
 
+<!-- replay
+git remote set-url origin ../acme.git
+-->
+
 ```
 $ tessr mint decisions "Cache with Redis" --provisional
 DEC-draft-2b3cca-1	docs/decisions/DEC-draft-2b3cca-1.md	(provisional)
@@ -53,14 +74,19 @@ You can cite a Provisional id while you draft, and commit your drafts on any bra
 `tessr check --tree worktree` resolves a Provisional id while a draft of your working tree states it.
 
 On a branch other than the default, `tessr check --tree staged` and the commit hook count your drafts in one notice
-and let the commit through:
+and let the commit through. The stamp is left out, because the draft's file name differs from clone to clone:
+
+<!-- replay
+draft=$(basename docs/decisions/DEC-draft-*.md .md)
+printf '# DEC-1 — Use Postgres\n\nSee %s for the read cache.\n' "$draft" > docs/decisions/DEC-001-use-postgres.md
+git add .
+-->
 
 ```
-$ tessr check --tree staged
+$ tessr check --tree staged 2>&1 | grep -v '^stamp:'
 ✓ 0 findings
 tessr: notice[draft]: branch cache holds 1 draft; a draft lands only through tessr sync
   next: tessr sync --plan
-stamp: staged afcad9cbd438, 2 paths differ (4076fcf679fd) · default branch afcad9cbd438 · ledgers 6533953d6d6d
 $ git commit -m "Draft the cache decision"
 ```
 
@@ -85,12 +111,19 @@ tessr: error[E-CITE-PROVISIONAL]: docs/decisions/DEC-001-use-postgres.md:3:5: DE
 
 Here another clone landed `TK-1` meanwhile:
 
+<!-- replay
+git clone -q ../acme.git ../other
+cd ../other
+tessr mint tasks "Load test" > /dev/null
+git add . && git commit -q -m "Load test" && git push -q origin main
+-->
+
 ```
 $ tessr sync
-fetched from origin: default branch main afcad9cbd438..d47b852637ef
+fetched from origin: default branch main b0e0fbd35400..8b39aa85ac22
   decisions  ledger unchanged
   tasks      ledger b8f7dbadadb1..25a05b83aed3
-configuration: default branch at d47b852637ef
+configuration: default branch at 8b39aa85ac22
 granted DEC-draft-2b3cca-1 -> DEC-2 docs/decisions/DEC-002-cache-with-redis.md
   rewritten in docs/decisions/DEC-001-use-postgres.md
 next: git add docs/decisions/DEC-001-use-postgres.md docs/decisions/DEC-002-cache-with-redis.md docs/decisions/DEC-draft-2b3cca-1.md && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
@@ -139,12 +172,33 @@ The plan also adds the numbers the Default branch states above the ledgers with 
 claims them (`tessr explain UC-4.7`). A Ledger head on the remote behind your clone's High-water mark is refused as
 `tessr sync` refuses it.
 
+<!-- replay
+cd ..
+git init -q --bare -b main fresh.git
+mkdir fresh && cd fresh && git init -q -b main
+mkdir -p .tessera docs/decisions docs/tasks
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "fresh"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "directory"' 'path = "docs/tasks"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../fresh.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+git switch -q -c foundations
+tessr mint decisions "Scratch" --provisional > /dev/null
+rm docs/decisions/DEC-draft-*.md
+tessr mint decisions "Foundations" --provisional > /dev/null
+draft=$(basename docs/decisions/DEC-draft-*.md .md)
+printf '# Use Postgres\n\nStore jobs in Postgres.\n\n## Context\n\nSee [Foundations](%s.md).\n' "$draft" > docs/decisions/use-postgres.md
+printf '# DEC-9 — Caching\n\nCache reads.\n' > docs/decisions/DEC-009-caching.md
+printf '# Plan\n\nSee %s first.\n' "$draft" > docs/plan.md
+printf 'draft\t%s\nadopt\tdocs/decisions/use-postgres.md\nadopt\tdocs/decisions/DEC-009-caching.md\n' "$draft" > .tessera/moves
+-->
+<!-- replay: in fresh -->
+
 ```
 $ tessr sync --plan
 read from origin (not fetched): default branch main unchanged
   decisions  ledger unchanged
   tasks      ledger unchanged
-configuration: default branch at 619c93aa985c
+configuration: default branch at 87a8d8d3d640
 would grant DEC-draft-d92d8a-2 -> DEC-1 docs/decisions/DEC-001-foundations.md
 would grant adopt docs/decisions/use-postgres.md -> DEC-2 docs/decisions/use-postgres.md
 would grant adopt docs/decisions/DEC-009-caching.md -> DEC-9 docs/decisions/DEC-009-caching.md
@@ -190,6 +244,8 @@ grants first what its lines list, in their order.
 
 The drafts no line lists come after, by their clone part, then by `k`. Sync handles registries in the order of their
 keys. Sync deletes the lines it consumes, and the file when no byte of it is left.
+
+<!-- replay: shows cat .tessera/moves -->
 
 ```
 $ cat .tessera/moves
@@ -271,6 +327,12 @@ the Ledger at once, as a name's binding does.
 
 Here a branch withdraws `DEC-1`. The line is read as made in the tree that holds it, and the commit hook passes:
 
+<!-- replay: in acme -->
+<!-- replay
+git add -A && git commit -q -m "Record what tessr sync wrote"
+git switch -q main && git pull -q origin main && git switch -q -c withdraw
+-->
+
 ```
 $ tessr retire DEC-1 --force
 DEC-1	retired
@@ -280,7 +342,7 @@ $ tessr check --tree staged
 ✓ 0 findings
 tessr: notice[draft]: branch withdraw holds 1 drafted act, read as made here; tessr sync records it once the branch lands
   next: land the branch, then record it: tessr sync
-stamp: staged 21ec469a1bb5, 1 path differs (31f9f43a4f9f) · default branch 21ec469a1bb5 · ledgers f2c14f1f2807
+stamp: staged 8b39aa85ac22, 2 paths differ (ad7e981c2924) · default branch 8b39aa85ac22 · ledgers 12caa40c5fa2
 ```
 
 - A drafted act is read as made. In every tree that holds the line, the working tree, the staged tree and a commit,
