@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import tomllib
 from collections import Counter
 from dataclasses import dataclass
@@ -201,8 +202,12 @@ def run_once(world: World, env: dict[str, str]) -> Run:
     clone = base / "docs-repo"
     world.git(base, "clone", "-q", str(remote), str(clone))
     world.clones.append(clone)
+    tessr = shutil.which("tessr", path=env["PATH"])
+    assert tessr is not None, f"no tessr on the shim's PATH {env['PATH']}"
+
     def read(*argv: str) -> shape.Step:
-        ran = run_bounded(["tessr", *argv], cwd=clone, env=env, capture_output=True, encoding="utf-8")
+        # The shim's path: a bare name is looked up on this process's PATH, and on Windows as a `.exe` alone.
+        ran = run_bounded([tessr, *argv], cwd=clone, env=env, capture_output=True, encoding="utf-8")
         return shape.Step(f"tessr {' '.join(argv)}", ran.returncode, ran.stdout, ran.stderr)
 
     try:

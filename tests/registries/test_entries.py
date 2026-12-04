@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -181,12 +182,26 @@ def test_ac24_recorded_never_recomputed(world):
     assert entries(world, remote)[:3] == first, "earlier rows must never be recomputed"
 
 
+def colliding_pair(directory: Path) -> tuple[str, str]:
+    """Two file names that differ on a case-sensitive filesystem and are one under case folding or NFC normalisation,
+    both held by the disk under `directory`: `Upper.md` and `upper.md`, or on a case-folding disk (NTFS, by default
+    APFS), which holds one of them, `Café.md` written composed and decomposed, which NTFS holds as two."""
+    for pair in (("Upper.md", "upper.md"), ("Caf\u00e9.md", "Cafe\u0301.md")):
+        with tempfile.TemporaryDirectory(dir=directory) as probe:
+            for name in pair:
+                (Path(probe) / name).write_text(name, "utf-8")
+            if sorted(os.listdir(probe)) == sorted(pair):
+                return pair
+    raise AssertionError(f"this disk holds neither pair of colliding names under {directory}")
+
+
 def test_ac25_adoption_refusals(world):
     remote, clone = dec_clone(world)
     write(clone, {"docs/dec/0005-e.md": "# e\n", "docs/dec/intro.md": "intro\n"})
     assert world.tessr(clone, "adopt", "docs/dec").code == 0
+    first, second = colliding_pair(world.root)
     write(clone, {"docs/dec/0005-again.md": "x\n", "docs/dec/0008-a.md": "x\n", "docs/dec/0008-b.md": "y\n",
-                  "docs/dec/Upper.md": "u\n", "docs/dec/upper.md": "l\n", "docs/dec/README.md": "index\n",
+                  f"docs/dec/{first}": "u\n", f"docs/dec/{second}": "l\n", "docs/dec/README.md": "index\n",
                   "docs/dec/03-x.md": "x\n", "docs/dec/picture.png": "png\n", "notes.md": "outside\n"})
     try:
         os.symlink("intro.md", clone / "docs/dec/link.md")
@@ -199,7 +214,7 @@ def test_ac25_adoption_refusals(world):
         (["docs/dec/0005-again.md"], [("E-ADOPT-NUMBER-TAKEN", "docs/dec/0005-again.md")]),
         (["docs/dec/0008-a.md", "docs/dec/0008-b.md"], [("E-ADOPT-DUPLICATE", "docs/dec/0008-a.md"),
                                                         ("E-ADOPT-DUPLICATE", "docs/dec/0008-b.md")]),
-        (["docs/dec/Upper.md"], [("E-ADOPT-CASE", "docs/dec/Upper.md")]),
+        ([f"docs/dec/{first}"], [("E-ADOPT-CASE", f"docs/dec/{first}")]),
         (["docs/dec/README.md"], [("E-ADOPT-OUTSIDE", "docs/dec/README.md")]),
         (["docs/dec/03-x.md"], [("E-FORM-NAME", "docs/dec/03-x.md")]),
         (["docs/dec/picture.png"], [("E-ADOPT-OUTSIDE", "docs/dec/picture.png")]),

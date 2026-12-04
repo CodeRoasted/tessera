@@ -156,22 +156,27 @@ class Digests:
 
 def environment(root: Path) -> dict[str, str]:
     """ADR-32.2.4's fixed environment: a home of its own, no system git configuration, fixed identities and dates,
-    UTC, a UTF-8 locale, and a `PATH` naming the build's `tessr` and the system's `git` alone; on Windows, what a
-    process needs from its parent too (`WINDOWS_ENVIRONMENT`): without `SYSTEMROOT` no socket opens, so a `tessr` run
-    directly, not through Git's `sh`, which passes it on, could reach no engine."""
+    UTC, a UTF-8 locale, and a `PATH` naming the build's `tessr`, the suite's interpreter as `python3`, which a page's
+    step runs, and the system's `git` alone; on Windows, what a process needs from its parent too
+    (`WINDOWS_ENVIRONMENT`): without `SYSTEMROOT` no socket opens, so a `tessr` run directly, not through Git's `sh`,
+    which passes it on, could reach no engine. Git's `sh` on Windows rewrites an argument that looks like a POSIX path
+    before it starts a native program (`/srv/git/acme.git` handed to `git` as `C:/Program Files/Git/srv/git/acme.git`);
+    `MSYS_NO_PATHCONV` keeps each argument as the page writes it."""
     bin_ = root / "bin"
     bin_.mkdir()
-    shim = bin_ / "tessr"
-    write_lf(shim, f'#!/bin/sh\nPYTHONPATH={shlex.quote(SRC.as_posix())} exec {shlex.quote(Path(sys.executable).as_posix())} '
-                   '-m tessr "$@"\n')  # quoted, and with `/`: the shell would read a Windows path's `\\` as an escape
-    shim.chmod(0o755)
+    interpreter = shlex.quote(Path(sys.executable).as_posix())  # quoted, and with `/`: the shell reads `\\` as an escape
+    for name, command in (("tessr", f'PYTHONPATH={shlex.quote(SRC.as_posix())} exec {interpreter} -m tessr "$@"'),
+                          ("python3", f'exec {interpreter} "$@"')):
+        write_lf(bin_ / name, f"#!/bin/sh\n{command}\n")
+        (bin_ / name).chmod(0o755)
     (root / "home").mkdir()
     return {"HOME": str(root / "home"), "GIT_CONFIG_NOSYSTEM": "1", "TZ": "UTC", "LC_ALL": "C.UTF-8",
             "GIT_AUTHOR_NAME": "Ada", "GIT_AUTHOR_EMAIL": "ada@example.com", "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
             "GIT_COMMITTER_NAME": "Ada", "GIT_COMMITTER_EMAIL": "ada@example.com",
             "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z", "PATH": os.pathsep.join([str(bin_), str(Path(GIT).parent),
                                                                                     "/usr/bin", "/bin"]),
-            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
+            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
+            **({"MSYS_NO_PATHCONV": "1"} if os.name == "nt" else {})}
 
 
 def shell(root: Path, script: str, *, strict: bool) -> list[str]:
