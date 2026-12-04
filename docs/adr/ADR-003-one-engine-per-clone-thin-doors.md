@@ -177,7 +177,8 @@ working tree), and each read must answer the same question the same way whicheve
       independently, on a package tree that holds each case the walk must skip or order.
 - **A start is bounded by one deadline** (2026-10-28). A request that has to start an engine waits at
   most the start timeout, 15 s, counted from its first start and never moved by a later one; within
-  it the client starts at most one engine every 2 s; past it, `E-ENGINE-UNREACHABLE`, whose `found`
+  it the client starts at most one engine every 2 s, and only while that whole interval fits before the deadline,
+  so no start is cut short by it (2026-12-04); past it, `E-ENGINE-UNREACHABLE`, whose `found`
   names how many engines it started and whose `next` names the engine log.
 - **A setting is checked before any engine starts** (2026-11-12). The engine's numeric settings,
   `TESSR_ENGINE_IDLE_SECONDS` (a number of seconds greater than 0), `TESSR_MINT_RETRY_SECONDS` (a number of seconds,

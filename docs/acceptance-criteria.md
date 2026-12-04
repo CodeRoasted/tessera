@@ -2786,7 +2786,7 @@ with a path under `.git` or outside the working tree, or with standard input tha
 In a repository whose engine dies at every start (its start replaced by one that exits before it takes the lock),
 `tessr status` exits 2 with `E-ENGINE-UNREACHABLE`
 located at `.git/tessera/engine.json`, no sooner than 15 s and no later than 18 s after it started; its `found`
-reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 8, or `after 1 engine start`,
+reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 7, or `after 1 engine start`,
 `engine.log` holds exactly k
 start failures, and its `next` names `.git/tessera/engine.log`; 2 s after it exits no engine process of the clone
 runs. A client whose engines each start, take the lock and die within 1 s fails at the same deadline, the first
