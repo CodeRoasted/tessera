@@ -2711,6 +2711,17 @@ FOR_GOOD = "; adopting it gives it a number for good"
 """What the message of an `E-ENTRY-UNREGISTERED` ends with when its `next:` names `tessr adopt`, alone or in the
 named choice (ADR-26.2.24.7, AC-30): what a reader must know of the command before pasting it, stated in the line
 read first, since a `next:` says nothing after its command."""
+FOR_GOOD_DRAFTED = "; adopting it here drafts it, its number granted at tessr draft stop"
+"""`FOR_GOOD` on a tree that drafts every act (ADR-34.2.9), where `tessr adopt` writes a line of `.tessera/moves` and
+grants nothing (`drafted_adoption_said`)."""
+
+
+def drafted_adoption_said(error: Diagnostic) -> Diagnostic:
+    """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act; any
+    other finding as it is."""
+    if error.code != "E-ENTRY-UNREGISTERED" or not error.message.endswith(FOR_GOOD):
+        return error
+    return replace(error, message=error.message.removesuffix(FOR_GOOD) + FOR_GOOD_DRAFTED)
 
 
 def adoption_said(error: Diagnostic) -> Diagnostic:
@@ -4517,6 +4528,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += landing_drafting(git, state, tree, branch if tree.kind == "index" and proposed is None
                                else checked_out_branch(git, state) if tree.kind in ("worktree", "index") else None,
                                ungranted)
+    if tree.kind in ("worktree", "index") and (state.draft_all or moving.read(tree, state.as_declared).drafting):
+        errors = [drafted_adoption_said(error) for error in errors]
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  not changed_only and proposed is None)
     lineage = None if changed is not None else any(error.code in LINEAGE_CODES

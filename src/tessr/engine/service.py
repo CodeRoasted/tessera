@@ -3779,7 +3779,8 @@ class Service:
                 path, data = reg.entry_path(number, request.title), reg.entry_bytes(number, request.title, day)
             return {"plan": True, "id": reg.entry_id(number), "number": number, "path": path,
                     "bytes": data.decode("utf-8", "surrogateescape"), "fetch": fetch,
-                    "configuration": self._configuration(state)}
+                    "configuration": self._configuration(state),
+                    **({"drafting": True} if self._drafts_every_act(state) else {})}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
         """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]` (UG-12.1): refuse every name the
@@ -5436,6 +5437,9 @@ class Service:
                                                heads, [(state.registries[report["registry"]], row["id"], row["path"])
                                                        for report in reports for row in report["adopted"]
                                                        if "at" not in row])
+        if self._drafts_every_act(state):
+            return {"plan": True, "registries": reports, "removed": removals, "configuration": self._configuration(state),
+                    "leave": leave, "drafting": True}
         return {"plan": True, "registries": reports, "removed": removals, "configuration": self._configuration(state),
                 "leave": leave,
                 **({"next": ABOVE_VIEW_PLAN_NEXT} if above else {}),
@@ -6106,7 +6110,8 @@ class Service:
         if plan_only:
             titles = self._default_titles(state, heads, [identifier, successor, replaced])
             result.update({"plan": True, "retiring": viewed.row(number).state == ledger.ACTIVE, "title": titles[0],
-                           "by_title": titles[1], "replaces_title": titles[2]})
+                           "by_title": titles[1], "replaces_title": titles[2],
+                           **({"drafting": True} if not now and self._drafts_every_act(state) else {})})
             form = reading.form if reading is not None else None
             return _with_refusal({**result, "configuration": checking.selected_configuration(self.git, state, form)},
                                  guards[0] if guards else None)

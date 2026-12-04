@@ -53,7 +53,8 @@ tessr init > /dev/null
    ```
 
    The Provisional id can be cited like any id. An adoption, a declared name and a retirement are drafted the same
-   way, each as a line of `.tessera/moves`:
+   way, each as a line of `.tessera/moves`. While you draft, the plan of each act, `--plan`, ends with a `drafted:`
+   line saying it is granted at `tessr draft stop`, never now:
 
    ```
    $ tessr retire DEC-2 --force --reason "Replaced by a queue"

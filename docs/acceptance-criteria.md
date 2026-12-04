@@ -10503,6 +10503,11 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
   - at `--digest`: `tessr sync --digest <digest>`;
 - in Local mode, the same commands are refused alike and leave every ref of the clone byte-identical;
 - the plan of each refused command prints as in a tree that does not draft;
+- on `cache`, `tessr check` ends the message of an `E-ENTRY-UNREGISTERED` whose `next:` adopts with `adopting it here
+  drafts it, its number granted at tessr draft stop`; `tessr adopt <file> --plan` and `tessr retire <id> --plan`
+  print `drafted: written to .tessera/moves, granted at tessr draft stop`, and `tessr mint <registry> "<title>"
+  --plan` prints `drafted: written under a provisional id, granted at tessr draft stop`, each with one `next:` at
+  most, the adoption's its apply; on `main` neither line prints;
 - `tessr sync`, `tessr sync --plan` and `tessr draft stop --plan` each print `tessr sync --plan`'s lines, with the line
   `drafting: nothing above is written until the draft is validated, which also deletes the line drafting at
   .tessera/moves:1` before the digest and `next: once its owner has reviewed the draft: tessr draft stop --digest

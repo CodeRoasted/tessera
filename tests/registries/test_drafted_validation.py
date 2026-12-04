@@ -240,6 +240,31 @@ def test_ac469_the_hook_with_adopt_on_commit_writes_no_ref_and_names_the_owner(w
     assert untouched(world, remote, a)[:2] == before
 
 
+DRAFTED_PLAN = "drafted: written to .tessera/moves, granted at tessr draft stop"
+DRAFTED_MINT_PLAN = "drafted: written under a provisional id, granted at tessr draft stop"
+
+
+def test_ac469_on_a_drafting_tree_each_act_plan_and_the_unregistered_finding_say_the_act_is_drafted(world):
+    """A drafting tree grants nothing before `tessr draft stop`: `E-ENTRY-UNREGISTERED` says adopting drafts, and the
+    plans of `adopt`, `mint` and `retire` each print the drafted line, then one `next:` at most."""
+    _, a = cache(world)
+    write_lf(a / "docs/decisions/new.md", "# New\n\nBody.\n")
+    unregistered = [error for error in world.tessr(a, "check", "--json").json()["unfinished"]
+                    if error["code"] == "E-ENTRY-UNREGISTERED"]
+    assert [error["message"].rsplit("; ", 1)[1] for error in unregistered] == [
+        "adopting it here drafts it, its number granted at tessr draft stop"], unregistered
+    adopted = ok(world.tessr(a, "adopt", "docs/decisions/new.md", "--plan"), "adopt --plan").out.splitlines()
+    assert adopted[-2:] == [DRAFTED_PLAN, "next: tessr adopt docs/decisions/new.md"], adopted
+    assert sum(line.startswith("next: ") for line in adopted) == 1, adopted
+    minted = ok(world.tessr(a, "mint", "decisions", "Use caches", "--plan"), "mint --plan").out.splitlines()
+    assert minted[-1] == DRAFTED_MINT_PLAN and not any(line.startswith("next: ") for line in minted), minted
+    retired = world.tessr(a, "retire", "DEC-3", "--reason", "obsolete", "--force", "--plan").out.splitlines()
+    assert DRAFTED_PLAN in retired and sum(line.startswith("next: ") for line in retired) <= 1, retired
+    world.git(a, "checkout", "-q", "main")
+    on_main = ok(world.tessr(a, "adopt", "docs/decisions/new.md", "--plan"), "adopt --plan on main").out
+    assert DRAFTED_PLAN not in on_main, on_main
+
+
 def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):
     """The backstop: the allocator's push and its write of a Ledger ref, and the remote writes of reset, purge and
     clear, refuse `E-DRAFT-SHARED` in a drafting tree, whatever calls them, and move no ref."""

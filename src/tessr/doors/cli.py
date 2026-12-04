@@ -2192,6 +2192,8 @@ def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool =
         text = f"{text}\nconfiguration: {_configured(payload)}"
     if command == "setup detect" and payload.get("next") is not None:
         text = f"{text}\n{paint.next(payload['next'])}"
+    if payload.get("plan") and payload.get("drafting"):
+        text = f"{text}\n{wire.DRAFTED_MINT_PLAN if command == 'mint' else wire.DRAFTED_PLAN}"
     if command == "adopt" and "apply" in payload:
         text = f"{text}\n{paint.next(payload['apply'])}"
     if command == "ledger reset" and payload.get("plan"):
