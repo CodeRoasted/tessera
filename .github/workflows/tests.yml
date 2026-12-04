@@ -41,11 +41,11 @@
 # becomes one like `linux` after several green runs.
 # Measured on windows-2025, 4 vCPUs, Python 3.12.10, the parallel half in 10 slices (run 47404904292, 2026-12-04):
 # the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
-# 37 and 38 min, holding the run's longest tests (AC-9's one engine and many clients, 485 s; AC-31's derived index,
-# 384 s); the other eight 16 to 21 min. The slice count stays 10 until the slicer's cut is weighed against Windows
-# times; each part's `timeout-minutes` is 60, the longest job measured and a half again, so a hung part fails within
-# the hour (the first run of this leg, 47389098253, on Python 3.11, ran parts for up to 41 min, and run
-# 47398722702's part 1 hung past 90 min).
+# 37 and 38 min, each holding one of the two longest tests, AC-8's two clones on two branches (2110 s) and AC-473's
+# two clones each pushing on its own head (1612 s): no slice ends before its longest test, so more slices would not
+# shorten the run, and the count stays 10 (the other eight end in 16 to 21 min). Each part's `timeout-minutes` is
+# 60, the longest job measured and a half again, so a hung part fails within the hour (the first run of this leg,
+# 47389098253, on Python 3.11, ran parts for up to 41 min, and run 47398722702's part 1 hung past 90 min).
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 name: tests
 on:
