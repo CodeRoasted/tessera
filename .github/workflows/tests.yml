@@ -37,8 +37,15 @@
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
 # The Windows leg (`windows-part`, `windows`) runs the same parts, the same selection by event and the same pytest
 # step on hosted Windows runners, with no `continue-on-error`; its verdict `windows` reads its parts as `linux` reads
-# the Linux ones (tools/tests_ran.py). It is not a required check (the Founder, 2026-12-04: "not blocking first"), and
+# the Linux ones (tools/tests_ran.py). It is not a required check, by the Founder's decision of 2026-12-04, and
 # becomes one like `linux` after several green runs.
+# Measured on windows-2025, 4 vCPUs, Python 3.12.10, the parallel half in 10 slices (run 47404904292, 2026-12-04):
+# the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
+# 37 and 38 min, holding the run's longest tests (AC-9's one engine and many clients, 485 s; AC-31's derived index,
+# 384 s); the other eight 16 to 21 min. The slice count stays 10 until the slicer's cut is weighed against Windows
+# times; each part's `timeout-minutes` is 60, the longest job measured and a half again, so a hung part fails within
+# the hour (the first run of this leg, 47389098253, on Python 3.11, ran parts for up to 41 min, and run
+# 47398722702's part 1 hung past 90 min).
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 name: tests
 on:
@@ -312,7 +319,7 @@ jobs:
     name: windows part ${{ matrix.part }}
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
