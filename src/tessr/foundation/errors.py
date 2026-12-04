@@ -175,19 +175,19 @@ CATALOG: dict[str, Code] = {
         (
          "tessr init --preset runs in a repository whose working tree already holds "
          ".tessera/registries.toml."),
-        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-INIT-EMPTY": Code(
         EXIT_REFUSED,
         (
          "tessr init without --preset found folders of documents and recognises none of them, and none was"
          " declared. Nothing is written."),
-        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-INIT-ASK": Code(
         EXIT_REFUSED,
         (
          "tessr init has a question to ask and no terminal to ask it on, or its input ended before the last "
          "answer. Nothing is written."),
-        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
+        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-AGENTS-ASK": Code(
         EXIT_REFUSED,
         (
