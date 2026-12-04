@@ -482,7 +482,11 @@ def test_ac218_a_node_below_22_is_refused_naming_the_version(world, tmp_path):
 
 LINKS_HARNESS = r"""
 const Module = require("module");
-const [extension] = process.argv.slice(2);
+const fs = require("fs");
+const path = require("path");
+const [extension, bin, planted, scratch] = process.argv.slice(2);
+// The PATH the extension looks `tessr` up in: one absolute directory holding it.
+process.env.PATH = bin;
 
 class Uri {
   constructor(scheme, path) { this.scheme = scheme; this.path = path; }
@@ -503,7 +507,7 @@ function load(world) {
     RelativePattern,
     ViewColumn: { Beside: -2 },
     workspace: {
-      getConfiguration: () => ({ get: (key, fallback) => fallback }),
+      getConfiguration: () => ({ get: (key, fallback) => world.command ?? fallback }),
       workspaceFolders: [{ uri: Uri.file("/work/clone") }],
       findFiles: async (pattern) => [Uri.joinPath(pattern.base.uri, ".tessera/registries.toml")],
       onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
@@ -513,6 +517,7 @@ function load(world) {
     commands: { registerCommand: () => ({ dispose() {} }) },
     TextEditorRevealType: { Default: 0, InCenter: 1, InCenterIfOutsideViewport: 2, AtTop: 3 },
     window: {
+      showErrorMessage: (message) => { world.errors.push(message); },
       registerTerminalLinkProvider: (provider) => { world.provider = provider; return { dispose() {} }; },
       // A document already open in a tab keeps that tab's scroll: `selection` moves the cursor, not the view.
       showTextDocument: async (uri, options) => {
@@ -534,7 +539,8 @@ function load(world) {
     },
   };
   class LanguageClient {
-    constructor() {
+    constructor(id, name, server) {
+      world.server = server;
       this.code2ProtocolConverter = { asUri: (uri) => uri.toString() };
       this.protocol2CodeConverter = { asLocation: (location) => ({ uri: new Uri("file", location.uri.slice(7)), range: location.range }) };
       this.outputChannel = { appendLine: (line) => world.logged.push(line) };
@@ -585,9 +591,9 @@ const LINKS = {
   ],
 };
 
-async function activated(start, answer) {
-  const world = { requests: [], opened: [], logged: [], revealed: [], editors: [], views: {},
-                  token: { isCancellationRequested: false }, start, answer };
+async function activated(start, answer, command) {
+  const world = { requests: [], opened: [], logged: [], revealed: [], editors: [], views: {}, errors: [],
+                  token: { isCancellationRequested: false }, start, answer, command };
   const env = collection();
   const extension = load(world);
   const context = { subscriptions: [], environmentVariableCollection: env.api,
@@ -608,6 +614,38 @@ async function provided(terminal, answer = async () => LINKS) {
   const report = {};
   const started = await activated(async () => undefined, async () => LINKS);
   report.started = { outcome: started.outcome, variables: started.env.variables, described: typeof started.env.description === "string", plugin: started.plugin };
+  report.server = started.world.server;
+  // A `tessr` in the working directory and in a relative PATH entry, and no absolute directory holding one.
+  const home = process.cwd();
+  process.chdir(planted);
+  process.env.PATH = ["", ".", "relative"].join(path.delimiter);
+  const unfound = await activated(async () => undefined, async () => LINKS);
+  process.chdir(home);
+  process.env.PATH = bin;
+  report.unfound = { server: unfound.world.server === undefined ? null : unfound.world.server, errors: unfound.world.errors,
+                     variables: unfound.env.variables, provider: unfound.world.provider !== undefined };
+  // A relative command, which a PATH directory would hold if it were joined to one.
+  const relative = await activated(async () => undefined, async () => LINKS, "sub/tessr");
+  report.relative = { server: relative.world.server === undefined ? null : relative.world.server, errors: relative.world.errors };
+  // Earlier PATH directories holding a `tessr` that is not executable, then one that is a directory.
+  process.env.PATH = [path.join(scratch, "noexec"), path.join(scratch, "directory"), bin].join(path.delimiter);
+  report.skipped = (await activated(async () => undefined, async () => LINKS)).world.server;
+  process.env.PATH = bin;
+  // On Windows: which PATH entries are looked in, and the `.exe` taken. The file system answers for `C:\Tools` alone.
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const { accessSync, statSync } = fs;
+  const probed = [];
+  Object.defineProperty(process, "platform", { value: "win32" });
+  fs.accessSync = (file) => { probed.push(file); if (file !== "C:\\Tools\\tessr.exe") throw new Error(`ENOENT ${file}`); };
+  fs.statSync = () => ({ isFile: () => true });
+  process.env.PATH = ["C:bin", "\\rooted", "\\rooted\\bin", ".", "", "\\\\host\\share\\bin", "C:\\Tools", "C:\\Later"].join(";");
+  try {
+    report.windows = { server: (await activated(async () => undefined, async () => LINKS)).world.server, probed };
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+    Object.assign(fs, { accessSync, statSync });
+    process.env.PATH = bin;
+  }
   const failed = await activated(async () => { throw new Error("no tessr"); }, async () => LINKS);
   report.failed = { outcome: failed.outcome, variables: failed.env.variables, cleared: failed.env.cleared, plugin: failed.plugin };
   report.shell = await provided({ shellIntegration: { cwd: Uri.file("/work/clone/sub") }, creationOptions: { cwd: "/elsewhere" } });
@@ -649,16 +687,77 @@ def links_report(tmp_path_factory) -> dict:
     node = shutil.which("node")
     if node is None:
         pytest.skip("the extension's terminal link provider runs under Node, and none is on the PATH")
-    harness = tmp_path_factory.mktemp("extension") / "harness.js"
+    scratch = tmp_path_factory.mktemp("extension")
+    harness = scratch / "harness.js"
     write_lf(harness, LINKS_HARNESS)
-    run = subprocess.run([node, str(harness), str(REPO / EXTENSION / "extension.js")], capture_output=True,
-                         encoding="utf-8", timeout=120)
+    for directory in (scratch / "bin", scratch / "bin" / "sub", scratch / "planted", scratch / "planted" / "relative",
+                      scratch / "noexec"):
+        _tessr_program(directory)
+    executable(scratch / "noexec", "tessr").chmod(0o644)
+    executable(scratch / "directory", "tessr").mkdir(parents=True)
+    run = subprocess.run([node, str(harness), str(REPO / EXTENSION / "extension.js"), str(scratch / "bin"),
+                          str(scratch / "planted"), str(scratch)], capture_output=True, encoding="utf-8", timeout=120)
     assert run.returncode == 0, f"the harness exited {run.returncode}:\n{run.stdout}\n{run.stderr}"
-    return json.loads(run.stdout)
+    return {**json.loads(run.stdout), "bin": str(scratch / "bin")}
+
+
+def _tessr_program(directory: Path) -> Path:
+    """An executable file named as the extension looks `tessr` up on this OS (`tessr.exe` on Windows); never run."""
+    directory.mkdir(parents=True, exist_ok=True)
+    program = executable(directory, "tessr")
+    write_lf(program, "#!/bin/sh\nexit 1\n")
+    program.chmod(0o755)
+    return program
 
 
 def links_sent(cwd: str) -> list[dict]:
     return [{"method": "tessr/terminalLinks", "params": {"text": "see ADR-3 now", "cwd": cwd}, "tokenPassed": True}]
+
+
+@pytest.mark.reads_repository
+def test_the_extension_starts_tessr_by_the_absolute_path_path_names(links_report):
+    """The server is started by the file an absolute directory of PATH holds, never by its name, which Node looks up
+    in the server's working directory, the workspace's folder, first on Windows."""
+    expected = str(executable(Path(links_report["bin"]), "tessr"))
+    assert links_report["server"] == {"command": expected, "args": ["system", "lsp"]}, links_report["server"]
+
+
+@pytest.mark.reads_repository
+def test_the_extension_never_starts_a_tessr_of_the_working_directory_or_a_relative_path_entry(links_report):
+    unfound = links_report["unfound"]
+    assert unfound["server"] is None and unfound["provider"] is False and unfound["variables"] == {}, unfound
+    assert len(unfound["errors"]) == 1 and "names no tessr" in unfound["errors"][0], unfound["errors"]
+
+
+@pytest.mark.reads_repository
+def test_the_extension_never_looks_a_relative_command_up_in_path(links_report):
+    relative = links_report["relative"]
+    assert relative["server"] is None and len(relative["errors"]) == 1, relative
+
+
+@pytest.mark.reads_repository
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no execute bit: any tessr.exe file is a program")
+def test_the_extension_passes_over_a_tessr_that_is_not_executable_or_not_a_file(links_report):
+    expected = str(executable(Path(links_report["bin"]), "tessr"))
+    assert links_report["skipped"] == {"command": expected, "args": ["system", "lsp"]}, links_report["skipped"]
+
+
+@pytest.mark.reads_repository
+def test_on_windows_the_extension_looks_only_in_drive_or_unc_rooted_path_entries_for_tessr_exe(links_report):
+    """`C:bin` hangs on the drive's current directory, `\\rooted` on the current drive, `.` and an empty entry on the
+    current directory: none is looked in."""
+    windows = links_report["windows"]
+    assert windows["probed"] == ["\\\\host\\share\\bin\\tessr.exe", "C:\\Tools\\tessr.exe"], windows["probed"]
+    assert windows["server"] == {"command": "C:\\Tools\\tessr.exe", "args": ["system", "lsp"]}, windows["server"]
+
+
+@pytest.mark.reads_repository
+def test_the_extension_s_command_is_a_machine_setting_and_it_does_not_run_in_an_untrusted_workspace():
+    """A workspace's own settings cannot name the program, and Restricted Mode runs none of the extension."""
+    manifest = json.loads((REPO / EXTENSION / "package.json").read_text("utf-8"))
+    command = manifest["contributes"]["configuration"]["properties"]["tessera.command"]
+    assert (command["scope"], command["default"]) == ("machine", "tessr"), command
+    assert manifest["capabilities"] == {"untrustedWorkspaces": {"supported": False}}, manifest.get("capabilities")
 
 
 @pytest.mark.reads_repository
@@ -1118,7 +1217,10 @@ def test_ac232_the_stylesheet_reads_each_kind_s_variable_then_its_default_colour
 
 RULE = r"""
 const Module = require("module");
-const [extension] = process.argv.slice(2);
+const path = require("path");
+const [extension, bin] = process.argv.slice(2);
+// The PATH the extension looks `tessr` up in: one absolute directory holding it.
+process.env.PATH = bin;
 
 class Uri {
   constructor(scheme, path) { this.scheme = scheme; this.path = path; }
@@ -1432,7 +1534,9 @@ async function up(options) {
 
 @pytest.fixture(scope="module")
 def rule(tmp_path_factory) -> dict:
-    return run_harness(tmp_path_factory.mktemp("rule"), RULE, str(VSCODE / "extension.js"))
+    scratch = tmp_path_factory.mktemp("rule")
+    bin = _tessr_program(scratch / "bin").parent
+    return run_harness(scratch, RULE, str(VSCODE / "extension.js"), str(bin))
 
 
 A = {"uri": "file:///work/clone/docs/a.md", "cancelled": False}

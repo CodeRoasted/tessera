@@ -160,6 +160,8 @@ let colourOnly = false
 let markRetired = true
 /** The glyph Claude Code draws before a reply's first line on this host. */
 let bullet = BULLET
+/** Whether the engine runs on Windows, where a program is `<name>.exe` and PATH's separator `;`. */
+let windows = false
 /** Lines answered since the last batch of tool calls ended or turn started, by key. */
 const fresh = new Set<string>()
 /** Lines asked and not yet answered, by key. */
@@ -183,6 +185,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     colourOnly = (await $.env.get('TESSERA_TERMINAL_LINKS')) === EDITOR_LINKS
+    windows = (await $.session.info()).platform === 'windows'
     clone = await cloneAt($, e.cwd)
     if (clone !== null && openWith !== '' && !colourOnly) bullet = await bulletOf($)
     fresh.clear()
@@ -278,12 +281,7 @@ export const register: Register = (on, options) => {
         onLinkPress={(link) => {
           const pressed = linkAt(link.href)
           if (pressed === null) return
-          void $.process.run([...argv, `${pressed.file}:${pressed.line}`]).then(
-            (result) => {
-              if (result.exitCode !== 0) $.ui.toast(`tessera: ${argv[0]} exited ${result.exitCode}: ${result.stderr.slice(0, 200)}`)
-            },
-            (error: unknown) => $.ui.toast(`tessera: could not run ${argv[0]}: ${error instanceof Error ? error.message : String(error)}`),
-          )
+          void opened($, argv, `${pressed.file}:${pressed.line}`)
         }}
       />
     )
@@ -303,23 +301,66 @@ export const register: Register = (on, options) => {
   })
 }
 
-/** The Tessera clone the session runs in, or null outside one. */
+/**
+ * Whether a PATH entry, or a command, names a place no working directory can move: on Windows a drive or UNC root
+ * with a root path (`C:bin` and `\\bin` hang on the current directory or drive), elsewhere a path from `/`.
+ */
+function absolute(entry: string): boolean {
+  return windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/]+[^\\/])/.test(entry) : entry.startsWith('/')
+}
+
+/**
+ * The file a command names, as an absolute path: an absolute command as written; a bare name looked up in the
+ * absolute directories of PATH alone, as `<name>.exe` on Windows, never a `.bat` or `.cmd`; a relative path, or a
+ * name no such directory holds, null. A command run by its bare name can be looked up in its working directory, the
+ * session's, which is the project's folder.
+ */
+async function programOf($: EngineInterface, command: string): Promise<string | null> {
+  if (absolute(command)) return command
+  if (/[\\/]/.test(command)) return null
+  const separator = windows ? '\\' : '/'
+  for (const entry of ((await $.env.get('PATH')) ?? '').split(windows ? ';' : ':')) {
+    if (!absolute(entry)) continue
+    const candidate = `${entry.replace(/[\\/]+$/, '')}${separator}${command}${windows ? '.exe' : ''}`
+    try {
+      if ((await $.fs.stat(candidate)).kind === 'file') return candidate
+    } catch {
+      // Not in this directory: the next one.
+    }
+  }
+  return null
+}
+
+/** `openWith` run on a clicked citation's `<path>:<line>`, its program found by `programOf`; a failure is a toast. */
+async function opened($: EngineInterface, argv: string[], at: string): Promise<void> {
+  const [command = '', ...rest] = argv
+  const program = await programOf($, command)
+  if (program === null) {
+    $.ui.toast(`tessera: openWith names ${command}, which is neither an absolute path nor in an absolute directory of PATH`)
+    return
+  }
+  try {
+    const result = await $.process.run([program, ...rest, at])
+    if (result.exitCode !== 0) $.ui.toast(`tessera: ${command} exited ${result.exitCode}: ${result.stderr.slice(0, 200)}`)
+  } catch (error) {
+    $.ui.toast(`tessera: could not run ${command}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** The Tessera clone the session runs in, or null outside one, and outside one when no git is found. */
 async function cloneAt($: EngineInterface, cwd: string): Promise<Clone | null> {
-  const git = await $.process.run(['git', 'rev-parse', '--show-toplevel', '--absolute-git-dir'], { cwd })
+  const program = await programOf($, 'git')
+  if (program === null) return null
+  const git = await $.process.run([program, 'rev-parse', '--show-toplevel', '--absolute-git-dir'], { cwd })
   if (git.exitCode !== 0) return null
   const [root = '', gitdir = ''] = git.stdout.trim().split('\n')
   if (root === '' || gitdir === '') return null
   return (await $.fs.exists(`${root}/.tessera/registries.toml`)) ? { root, gitdir } : null
 }
 
-/** The bullet Claude Code draws on this host: its macOS glyph where `uname` says Darwin, else its other one. */
+/** The bullet Claude Code draws on this host: its macOS glyph on macOS, else its other one. */
 async function bulletOf($: EngineInterface): Promise<string> {
-  try {
-    const uname = await $.process.run(['uname', '-s'])
-    return uname.exitCode === 0 && uname.stdout.trim() === 'Darwin' ? BULLET_MACOS : BULLET
-  } catch {
-    return BULLET
-  }
+  return (await $.session.info()).platform === 'macos' ? BULLET_MACOS : BULLET
 }
 
 /**
