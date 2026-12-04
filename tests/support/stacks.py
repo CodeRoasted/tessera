@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import faulthandler
 import os
+import sys
 import tempfile
 import threading
 from collections.abc import Generator
@@ -40,8 +41,11 @@ FAILURE_SECTION = "every thread's stack at the {when} failure"
 """The report section a failing phase carries, `when` its phase (setup, call or teardown)."""
 
 OUTPUT = pytest.StashKey[int]()
-"""The run's standard error, a duplicate of file descriptor 2 taken at configuration, before any test: while a test
-runs, pytest's capture holds descriptor 2 itself. Under xdist it is the worker's, which the controller's inherits."""
+"""The run's standard error, a duplicate of `sys.stderr`'s descriptor taken at configuration, before any test, while
+pytest's capture is suspended and `sys.stderr` is the stream the process was given: while a test runs, pytest's
+capture holds descriptor 2 itself. Under xdist it is the worker's, which the controller's inherits. It is read from
+`sys.stderr`, not taken as descriptor 2: on Windows an xdist worker's descriptor 2 is the null device, execnet having
+moved the inherited stream to a descriptor of its own, which only `sys.stderr` names (execnet's `init_popen_io`)."""
 
 
 def every_stack() -> str:
@@ -66,7 +70,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    config.stash[OUTPUT] = os.dup(2)
+    config.stash[OUTPUT] = os.dup(sys.stderr.fileno())
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:

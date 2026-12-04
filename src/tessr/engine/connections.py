@@ -107,6 +107,10 @@ class Connection:
     kept: bool = False
     """The connection a stop was answered on: closed only once the engine has let its lock go (`_Server.let_go`), so
     the client that asked learns of the release from the connection's end, not from a poll."""
+    watcher: Any = None
+    """The selector reading its head (`HeadReaders` or a `_Reader`) while one does, told when the engine closes the
+    connection (`Connections._close`): Windows' `select` never reports a socket its own side shut down, so the watcher
+    learns of the close from this call, on every OS, and ends the connection, its place freed."""
 
 
 GIVE_WAY_SECONDS = 1.0
@@ -231,13 +235,17 @@ class Connections:
 
     def _close(self, connection: Connection, reason: str) -> None:
         """Close `connection` unanswered, counted under `reason`: its socket is shut down, so its thread's next read or
-        write ends at once, and frees its place (`release`)."""
+        write ends at once, and the selector reading its head, if one does, is told (`Connection.watcher`); either
+        ends it and frees its place (`release`)."""
         connection.closed = reason
         self._closed[reason] += 1
         try:
             connection.sock.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
+        watcher = connection.watcher
+        if watcher is not None:
+            watcher.closed(connection)
 
 
 if hasattr(selectors, "PollSelector"):
@@ -291,6 +299,8 @@ class HeadReaders:
         self._wake_lock = threading.Lock()
         self._closed = False
         self._watched = 0
+        # The connections the engine closed while this selector watched them, ended at the next wake (`closed`).
+        self._closing: deque[Connection] = deque()
         beyond = 0 if WATCHED is None else max(0, connections.limit.connections - WATCHED)
         self._readers = [_Reader(self) for _ in range(-(-beyond // WATCHED) if beyond else 0)]
         for reader in self._readers:
@@ -309,11 +319,31 @@ class HeadReaders:
                 accepting = True
             elif key.data is WAKE:
                 _drain(self._woken)
-            elif (state := self.received(key.data)) not in (WAITING, MORE):
-                self._selector.unregister(key.fileobj)
-                self._watched -= 1
+                self._end_closed()
+            elif key.data.watcher is self and (state := self.received(key.data)) not in (WAITING, MORE):
+                self._unwatch(key.data)
                 self.settle(key.data, state)
         return accepting
+
+    def closed(self, connection: Connection) -> None:
+        """From any thread, the engine having closed `connection` while this selector watched it: it is ended at the
+        serving thread's next wake (`_end_closed`)."""
+        self._closing.append(connection)
+        self.wake()
+
+    def _end_closed(self) -> None:
+        """On the serving thread: every connection the engine closed while this selector watched it, ended, its place
+        freed; one this selector no longer watches was ended already, or handed to its thread."""
+        while self._closing:
+            connection = self._closing.popleft()
+            if connection.watcher is self:
+                self._unwatch(connection)
+                self.end(connection)
+
+    def _unwatch(self, connection: Connection) -> None:
+        self._selector.unregister(connection.sock)
+        self._watched -= 1
+        connection.watcher = None
 
     def wake(self) -> None:
         """From any thread: the serving thread's `wait` returns at once, or as soon as it is next called; nothing once
@@ -334,20 +364,18 @@ class HeadReaders:
         elif WATCHED is None or self._watched < WATCHED:
             self._selector.register(connection.sock, selectors.EVENT_READ, connection)
             self._watched += 1
+            if _watched_by(self, connection):
+                self._unwatch(connection)
+                self.end(connection)
         else:
             min(self._readers, key=len).add(connection)
 
     def end_here(self, connection: Connection) -> bool:
         """On the serving thread: `connection`, watched by it, ended at once, its place freed (`Connections.make_room`);
         False when another thread holds it."""
-        try:
-            key = self._selector.get_key(connection.sock)
-        except KeyError:
+        if connection.watcher is not self:
             return False
-        if key.data is not connection:
-            return False
-        self._selector.unregister(connection.sock)
-        self._watched -= 1
+        self._unwatch(connection)
         self.end(connection)
         return True
 
@@ -401,6 +429,14 @@ class HeadReaders:
             self._wake.close()
 
 
+def _watched_by(watcher: Any, connection: Connection) -> bool:
+    """On the thread of `watcher`, once it has registered `connection`: the connection marked as watched by it, and
+    whether the engine closed it before the mark, when no watcher was there to be told (`Connections._close`): it is
+    then to be ended at once. A close after the mark tells the watcher."""
+    connection.watcher = watcher
+    return connection.closed is not None
+
+
 def _wake(wake: socket.socket) -> None:
     """One byte on a wake socket; when its buffer is full, its reader has wakes pending already."""
     try:
@@ -431,6 +467,8 @@ class _Reader:
         self._wake.setblocking(False)
         self._selector.register(self._woken, selectors.EVENT_READ)
         self._added: deque[Connection] = deque()
+        # The connections the engine closed while this reader watched them, ended at its next wake (`closed`).
+        self._closed: deque[Connection] = deque()
         self._lock = threading.Lock()
         self._watched = 0
         self._closing = False
@@ -445,9 +483,18 @@ class _Reader:
         self._added.append(connection)
         _wake(self._wake)
 
+    def closed(self, connection: Connection) -> None:
+        """From any thread, the engine having closed `connection` while this reader watched it: it is ended at the
+        reader's next wake (`_woke`); nothing once the reader has ended, which ended every connection it watched."""
+        self._closed.append(connection)
+        with self._lock:
+            if not self._closing:
+                _wake(self._wake)
+
     def close(self) -> None:
-        self._closing = True
-        _wake(self._wake)
+        with self._lock:
+            self._closing = True
+            _wake(self._wake)
         self.thread.join()
         self._selector.close()
         self._woken.close()
@@ -462,25 +509,39 @@ class _Reader:
             for key, _ in self._selector.select():
                 if key.data is None:
                     self._woke()
-                elif (state := self._readers.received(key.data)) not in (WAITING, MORE):
-                    self._selector.unregister(key.fileobj)
-                    self._count(-1)
+                elif key.data.watcher is self and (state := self._readers.received(key.data)) not in (WAITING, MORE):
+                    self._unwatch(key.data)
                     self._readers.settle(key.data, state)
             if self._closing:
                 while self._added:
                     self._ended(self._added.popleft())
                 for key in list(self._selector.get_map().values()):
                     if key.data is not None:
-                        self._selector.unregister(key.fileobj)
-                        self._ended(key.data)
+                        self._unwatch(key.data)
+                        self._readers.end(key.data)
                 return
 
     def _woke(self) -> None:
-        """The wake socket drained, and every connection added since watched."""
+        """The wake socket drained, every connection added since watched, then every one the engine closed while this
+        reader watched it ended, its place freed; one it no longer watches was ended already, or handed to its
+        thread."""
         _drain(self._woken)
         while self._added:
             connection = self._added.popleft()
             self._selector.register(connection.sock, selectors.EVENT_READ, connection)
+            if _watched_by(self, connection):
+                self._unwatch(connection)
+                self._readers.end(connection)
+        while self._closed:
+            connection = self._closed.popleft()
+            if connection.watcher is self:
+                self._unwatch(connection)
+                self._readers.end(connection)
+
+    def _unwatch(self, connection: Connection) -> None:
+        self._selector.unregister(connection.sock)
+        self._count(-1)
+        connection.watcher = None
 
     def _ended(self, connection: Connection) -> None:
         self._count(-1)

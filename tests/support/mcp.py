@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from support.serving import credential, serving_endpoint
-from support.world import INTERPRETER, INTERPRETER_ENV, clone_of, within, write_lf
+from support.world import INTERPRETER, INTERPRETER_ENV, Drained, clone_of, write_lf
 
 
 TIMEOUT = 60
@@ -54,6 +54,8 @@ class Mcp:
         self.proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "mcp", *launch], cwd=repo,
                                      env={**world.env, **INTERPRETER_ENV, **(env or {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE)
+        world.doors.append(self.proc)
+        self.errors = Drained(self.proc.stderr, "the error stream of tessr system mcp")
         self.incoming: queue.Queue = queue.Queue()
         self.transcript: list[bytes] = []
         self.next_id = 0
@@ -115,7 +117,7 @@ class Mcp:
         if message is None:
             code = self.proc.wait(timeout=TIMEOUT)
             raise AssertionError(f"tessr system mcp exited ({code}), awaited: {awaited}: "
-                                 f"{within(self.proc.stderr.read, 'error stream of tessr system mcp').decode()}")
+                                 f"{self.errors.whole().decode()}")
         return message
 
     def tool(self, name: str, arguments: dict) -> dict:
@@ -133,6 +135,7 @@ class Mcp:
     def close(self) -> int:
         self.proc.stdin.close()
         code = self.proc.wait(timeout=TIMEOUT)
+        self.errors.whole()
         self.proc.stdout.close()
         self.proc.stderr.close()
         return code

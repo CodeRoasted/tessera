@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from support.limited import (limited_engine, log_lines, proc_resident_kib, proc_sockets, proc_threads)
-from support.serving import STUB_CLONE, credential, local_clone, serve_in_thread
+from support.serving import STUB_CLONE, SelfShutdownUnreported, credential, local_clone, serve_in_thread
 from support.world import COMMAND_SECONDS, finished
 from tessr.doors.client import Client, Lost, NotSent
 from tessr.engine import connections as connections_module
@@ -357,13 +357,19 @@ def _engine_closed(connection: socket.socket, within: float) -> bool:
         return True
 
 
+@pytest.mark.parametrize("selector", [connections_module.WATCHING, SelfShutdownUnreported],
+                         ids=["native", "self-shutdown-unreported"])
 def test_ac245_past_what_one_selector_watches_head_readers_of_their_own_read_heads_give_way_and_close_at_the_deadline(
-        world, monkeypatch):
+        world, monkeypatch, selector):
     """Where `select` caps the sockets one selector watches (Windows), the unadmitted connections past `WATCHED` are
     watched by head readers of their own: here the cap is made 4 and N 16, so three head readers watch twelve. A head
     sent in two parts through one of them is answered; the oldest unadmitted connection, held by one of them, gives way
-    to a new connection when N are open; and every one of them is closed unanswered at its head deadline."""
+    to a new connection when N are open; and every one of them is closed unanswered at its head deadline, its place
+    among the N freed, whether the serving thread or a head reader watched it. Each case
+    runs with the OS's own selector and with one that, as Windows' `select`, never reports a socket the engine shut
+    down."""
     monkeypatch.setattr(connections_module, "WATCHED", 4)
+    monkeypatch.setattr(connections_module, "WATCHING", selector)
     monkeypatch.setattr(service_module, "capacity", lambda: Capacity(16, 1024, 1, 1))
     repo = local_clone(world)
     engine = serve_in_thread(world, monkeypatch, repo).engine
@@ -400,9 +406,15 @@ def test_ac245_past_what_one_selector_watches_head_readers_of_their_own_read_hea
     rest = held[1:] + newer
     late = [index for index, connection in enumerate(rest)
             if not _engine_closed(connection, max(began + HEAD_DEADLINE + MARGIN - time.monotonic(), 0.01))]
+    places = engine.server.RequestHandlerClass.connections
+    freed_by = time.monotonic() + MARGIN
+    while len(places) and time.monotonic() < freed_by:
+        time.sleep(0.02)
+    open_places = len(places)
     for connection in held + newer:
         connection.close()
     assert not late, f"connections still open {HEAD_DEADLINE + MARGIN:.1f} s after the oldest gave way: {late}"
+    assert open_places == 0, f"{open_places} places among the N still held once every connection was closed unanswered"
 
 
 DOORS = {

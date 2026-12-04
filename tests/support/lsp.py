@@ -12,7 +12,7 @@ from typing import Callable
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from support.world import INTERPRETER, INTERPRETER_ENV, within
+from support.world import INTERPRETER, INTERPRETER_ENV, Drained
 
 
 TIMEOUT = 60
@@ -38,7 +38,9 @@ class Session:
         """`repo` is the working directory and, unless `folders` names the window's folders in order, its one
         folder; the world stops at teardown any engine a folder's clone runs. `started` is called with the process
         before the door is sent its first message. `env` is laid over the world's environment. `workspace` is the
-        client's `capabilities.workspace` (none by default); `text_document` its `capabilities.textDocument`."""
+        client's `capabilities.workspace` (none by default); `text_document` its `capabilities.textDocument`. The
+        door's standard error is read as it is written (`errors`), so the door never blocks on it; the world ends
+        the door at teardown if the test leaves it running (`World.doors`)."""
         self.repo = repo
         folders = [repo] if folders is None else folders
         for folder in folders:
@@ -47,6 +49,8 @@ class Session:
         self.proc = subprocess.Popen([INTERPRETER, "-m", "tessr", "system", "lsp"], cwd=repo,
                                      env={**world.env, **INTERPRETER_ENV, **(env or {})},
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        world.doors.append(self.proc)
+        self.errors = Drained(self.proc.stderr, "the error stream of tessr system lsp")
         self.incoming: queue.Queue = queue.Queue()
         self.transcript: list[bytes] = []
         self.next_id = 0
@@ -103,7 +107,7 @@ class Session:
         if message is None:
             code = self.proc.wait(timeout=TIMEOUT)
             raise AssertionError(f"tessr system lsp exited ({code}), awaited: {awaited}: "
-                                 f"{within(self.proc.stderr.read, 'error stream of tessr system lsp').decode()}")
+                                 f"{self.errors.whole().decode()}")
         return message
 
     def request(self, method: str, params: dict):
@@ -143,6 +147,7 @@ class Session:
         assert self.request("shutdown", None) is None
         self.notify("exit", {})
         assert self.proc.wait(timeout=TIMEOUT) == 0
+        self.errors.whole()
         self.proc.stdin.close()
         self.proc.stdout.close()
         self.proc.stderr.close()
