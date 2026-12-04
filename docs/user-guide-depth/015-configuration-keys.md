@@ -8,8 +8,18 @@ an error points, what `tessr setup converge` creates from the file, and what a c
 `tessr init --preset decisions` writes this file, here in a repository named `acme` whose remote is `origin` and whose
 Default branch is `main`:
 
+<!-- replay
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+git commit -q --allow-empty -m "Start"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr init --preset decisions --defaults > /dev/null
+-->
+<!-- replay: in acme -->
+<!-- replay: shows cat .tessera/registries.toml -->
+
 ```toml
-$ cat ../acme/.tessera/registries.toml
+$ cat .tessera/registries.toml
 schema = 14
 
 [project]
@@ -48,6 +58,8 @@ minimum file.
 
 The file below declares a directory Registry with a Document form, a Temporary registry kept in one file, a File
 registry of table rows, a Global registry, the Citation scope and the MCP door. Each comment says what its table does.
+
+<!-- replay: not run: a configuration the reader writes -->
 
 ```toml
 # .tessera/registries.toml
@@ -337,6 +349,8 @@ The published schema uses eight formats of Tessera's own:
 declares. It creates what is missing and never deletes (UGD-16.2). `tessr init` runs it for you, once your configuration
 is on your Default branch (UG-2.1).
 
+<!-- replay: not run: a synopsis -->
+
 ```
 tessr setup converge [--plan] [--new-ledger <key>]… [--json]
 ```
@@ -385,6 +399,24 @@ Take a configuration that declares the file registries `risk` (`docs/risks.md`) 
 table rows, `tasks` (`docs/tasks.md`) of heading rows, and a Global registry `lexicon` declaring `docs/names.md`. The
 ledgers are already created. The first converge on `main` prints:
 
+<!-- replay
+cd ..
+git init -q --bare -b main rows.git
+mkdir rows && cd rows && git init -q -b main
+mkdir -p .tessera docs
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "rows"' '' '[allocator]' 'remote = "origin"' '' '[registries.lex]' 'prefix = "LEX"' 'title = "Glossary"' 'counter_start = 1' '' '[registries.lex.storage]' 'kind = "file"' 'path = "docs/glossary.md"' '' '[registries.lex.rows]' 'on = "table"' 'column = "Term"' 'key = "text"' '' '[registries.risk]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risk.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risk.rows]' 'on = "table"' 'column = "Risk"' 'key = "text"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Names"' 'files = ["docs/names.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' > .tessera/registries.toml
+printf '# Glossary\n\n| Term | Meaning |\n|---|---|\n' > docs/glossary.md
+printf '# Risks\n\n| Risk | Owner |\n|---|---|\n' > docs/risks.md
+printf '# Tasks\n' > docs/tasks.md
+printf '# Names\n\n| Name | Meaning |\n|---|---|\n' > docs/names.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../rows.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup hooks > /dev/null
+tessr mint tasks "Cache reads" > /dev/null
+git add docs/tasks.md && git commit -q -m "Add TK-1" && git push -q origin main
+-->
+<!-- replay: in rows -->
+
 ```
 $ tessr setup converge
 wrote union merge lex docs/glossary.md
@@ -395,6 +427,8 @@ next: git add .gitattributes && git commit -m "Merge registry rows by union" && 
 
 It writes the block at the end of `.gitattributes`, after one empty line when the file does not end with one. It
 creates the file when it is absent.
+
+<!-- replay: shows cat .gitattributes -->
 
 ```
 $ cat .gitattributes
@@ -444,6 +478,19 @@ names. In two cases it refuses with `E-CONFIG-SOURCE`, located at `refs/remotes/
 `--plan` refuses the same way.
 
 - The remote's HEAD names another branch than your clone records:
+
+  <!-- replay
+  cd ..
+  git init -q --bare -b main moved.git
+  mkdir moved && cd moved && git init -q -b main
+  mkdir -p .tessera
+  printf '%s\n' 'schema = 14' '' '[project]' 'name = "moved"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > .tessera/registries.toml
+  git add . && git commit -q -m "Declare Tessera registries"
+  git remote add origin ../moved.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+  git push -q origin main:trunk
+  git -C ../moved.git symbolic-ref HEAD refs/heads/trunk
+  -->
+  <!-- replay: in moved -->
 
   ```
   $ tessr setup converge  # exits 1

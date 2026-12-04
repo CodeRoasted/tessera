@@ -10,6 +10,8 @@ number, the name `tessr mint` writes, how a title becomes a slug, and which name
 
 ### 1.1. The grammar of a template, and its rules T1 to T7
 
+<!-- replay: not run: the grammar of a template, which no command prints -->
+
 ```
 template := part+
 part     := literal | field
@@ -37,6 +39,25 @@ A template follows seven rules:
 
 A template that breaks a rule is refused with `E-CONFIG-SCHEMA` at `registries.<key>.storage.file_name`. The message
 names the rule:
+
+<!-- replay
+cat > land.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+cd "$1" && git init -q -b main
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+SCRIPT
+mkdir -p acme/.tessera acme/docs/decisions
+cd acme
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "dec-{n:03}-{title}.md"' 'candidates = "named"' > .tessera/registries.toml
+printf '# DEC-1 — Use Postgres\n' > docs/decisions/dec-001-use-postgres.md
+cd ..
+sh -e land.sh acme
+cd acme
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{n}{title}.md"' 'candidates = "named"' > .tessera/registries.toml
+-->
+<!-- replay: in acme -->
 
 ```
 $ tessr setup validate --worktree  # exits 1
@@ -78,9 +99,18 @@ Under `candidates = "named"` the file is no candidate. Two kinds of name still g
   `tessr status` print a notice,
   since such a file may be a page that only starts with a number:
 
+  <!-- replay
+  git checkout -q .tessera
+  printf '# Use Redis\n' > docs/decisions/0019-use-redis.md
+  git add docs
+  -->
+
   ```
-  tessr: notice[name]: 0019-use-redis.md starts with a number but dec-{n:03}-{title}.md does not name it; if it is a record
-    next: git mv 0019-use-redis.md dec-019-use-redis.md && tessr adopt dec-019-use-redis.md --plan
+  $ tessr check
+  ✓ 0 findings
+  tessr: notice[name]: docs/decisions/0019-use-redis.md starts with a number but dec-{n:03}-{title}.md does not name it; if it is a record
+    next: git mv docs/decisions/0019-use-redis.md docs/decisions/dec-019-use-redis.md && tessr adopt docs/decisions/dec-019-use-redis.md --plan
+  stamp: worktree fb1fe9f74efe, 1 path differs (34a2db9b7edd) · default branch fb1fe9f74efe · ledgers a94386881e9d
   ```
 
 The notice is printed in two cases: when that rename may take the number, as for the refusal above, and when the
@@ -88,13 +118,22 @@ number is held. A
 held number's notice names its holder, `<id> is <path>`, or `<id> is <state>` when the tree holds no file for it. Its
 `next:` renames the file to a path you choose:
 
+<!-- replay
+git rm -q -f docs/decisions/0019-use-redis.md
+printf '# Intro\n' > docs/decisions/01-intro.md
+git add docs
+-->
+
 ```
-tessr: notice[name]: 01-intro.md starts with a number but dec-{n:03}-{title}.md does not name it, and DEC-1 is dec-001-use-postgres.md, so adopting it takes another number; if it is a record
-  next: rename it as dec-{n:03}-{title}.md names a record, then adopt it: git mv 01-intro.md <new path> && tessr adopt <new path> --plan
+$ tessr check
+✓ 0 findings
+tessr: notice[name]: docs/decisions/01-intro.md starts with a number but dec-{n:03}-{title}.md does not name it, and DEC-1 is docs/decisions/dec-001-use-postgres.md, so adopting it takes another number; if it is a record
+  next: rename it as dec-{n:03}-{title}.md names a record, then adopt it: git mv docs/decisions/01-intro.md <new path> && tessr adopt <new path> --plan
+stamp: worktree fb1fe9f74efe, 1 path differs (6ba8fad06674) · default branch fb1fe9f74efe · ledgers a94386881e9d
 ```
 
 A page that is no record, such as `01-intro.md` here, stops the notice once `storage.exclude` names it. A year,
-`2024-notes.md`, gets none. `tessr adopt 0019-use-redis.md` is refused `E-ADOPT-OUTSIDE` with the same rename.
+`2024-notes.md`, gets none. `tessr adopt docs/decisions/0019-use-redis.md` is refused `E-ADOPT-OUTSIDE` with the same rename.
 
 #### 1.2.4. Step 4: a match
 
@@ -275,6 +314,24 @@ Ledger stays on your remote, at `refs/tessera/alloc/<key>`. What happens next de
 The refusal is located at the Ledger's ref. Its `found` lists the active ids, and its `next:` names the first of them.
 Here a mint in `wip` stops on `decisions`, which the configuration no longer declares:
 
+<!-- replay
+cd ..
+mkdir -p rm/.tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' > rm-declared.toml
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' > rm-removed.toml
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "rm"' '' '[allocator]' 'remote = "origin"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "directory"' 'path = "docs/wip"' '' '[registries.records]' 'prefix = "DEC"' 'title = "Records"' 'counter_start = 1' '' '[registries.records.storage]' 'kind = "directory"' 'path = "docs/records"' > rm-records.toml
+cp rm-declared.toml rm/.tessera/registries.toml
+sh -e land.sh rm
+cd rm
+tessr mint decisions "Use Postgres" > /dev/null 2>&1
+tessr mint decisions "Cache reads" > /dev/null 2>&1
+tessr mint decisions "Queue jobs" > /dev/null 2>&1
+git add docs && git commit -q -m "Three decisions" && git push -q origin main
+cp ../rm-removed.toml .tessera/registries.toml
+git commit -q -a -m "Stop declaring decisions" && git push -q origin main
+-->
+<!-- replay: in rm -->
+
 ```
 $ tessr mint wip "Plan"  # exits 1
 tessr: error[E-CONVERGE-REMOVED]: refs/tessera/alloc/decisions: while converging registry decisions (not among your arguments): an undeclared registry still holds an active row; expected [registries.decisions] declared, or every row retired, found DEC-1, DEC-2, DEC-3 active.
@@ -303,6 +360,12 @@ A retirement drafted in the commit that removes the tables is refused: `E-MOVES-
 `tessr retire` takes one id, so a short loop over `tessr status` retires every Entry not yet retired, one Ledger
 commit each:
 
+<!-- replay
+cp ../rm-declared.toml .tessera/registries.toml
+git commit -q -a -m "Declare decisions again" && git push -q origin main
+tessr retire DEC-3 --reason "superseded" --force --now > /dev/null
+-->
+
 ```
 $ tessr status decisions | grep -v ' · retired · ' | grep -o '^DEC-[0-9]*' | xargs -I {} tessr retire {} --reason "registry no longer declared" --force --now
 DEC-1	retired	registry no longer declared
@@ -324,6 +387,14 @@ your whole repository, since any file may cite them.
 
 Its prefix stays taken. Declaring it under another key, or switching another Registry to it, is refused by convergence
 and by every command that converges:
+
+<!-- replay
+cp ../rm-removed.toml .tessera/registries.toml
+git commit -q -a -m "Stop declaring decisions" && git push -q origin main
+tessr setup converge > /dev/null
+cp ../rm-records.toml .tessera/registries.toml
+git commit -q -a -m "Declare records" && git push -q origin main
+-->
 
 ```
 $ tessr setup converge  # exits 1
@@ -350,6 +421,27 @@ Where two ledgers own one prefix, the Registry that declares it is refused, and 
 in it is
 refused `E-CITE-STALE` with one rewrite per owner for you to choose, and `tessr fix --plan` plans none:
 
+<!-- replay
+cd ..
+mkdir -p old/.tessera two/.tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "old"' '' '[allocator]' 'remote = "origin"' '' '[registries.idle]' 'prefix = "IDL"' 'title = "Idle"' 'counter_start = 1' '' '[registries.idle.storage]' 'kind = "directory"' 'path = "docs/idle"' > old/.tessera/registries.toml
+sh -e land.sh old
+cd old
+tessr mint idle "One" > /dev/null 2>&1
+tessr mint idle "Two" > /dev/null 2>&1
+tessr retire IDL-1 --reason "gone" --force --now > /dev/null
+tessr retire IDL-2 --reason "gone" --force --now > /dev/null
+cd ..
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "two"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "IDL"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' > two/.tessera/registries.toml
+sh -e land.sh two
+cd two
+tessr mint decisions "One" > /dev/null 2>&1
+git -C ../old.git push -q ../two.git refs/tessera/alloc/idle
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "two"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "IDL"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.idle]' 'prefix = "IDX"' 'title = "Idle"' 'counter_start = 1' '' '[registries.idle.storage]' 'kind = "directory"' 'path = "docs/idle"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare idle" && git push -q origin main
+-->
+<!-- replay: in two -->
+
 ```
 $ tessr setup converge  # exits 1
 tessr: error[E-CONVERGE-PREFIX]: registries.decisions.prefix: the prefix IDL names numbers granted by two ledgers, refs/tessera/alloc/decisions and refs/tessera/alloc/idle; expected a prefix one ledger granted numbers under, found prefix = "IDL" under registries.decisions.
@@ -363,13 +455,21 @@ Ledger. Suppose you rename `[registries.decisions]` to `[registries.records]` un
 prefix the `decisions` Ledger records. `tessr check` refuses the rename before it asks for any Ledger, and convergence
 refuses it once landed:
 
+<!-- replay: in acme -->
+<!-- replay
+git rm -q -f docs/decisions/01-intro.md
+sed 's/registries[.]decisions/registries.records/' .tessera/registries.toml > registries.toml
+mv registries.toml .tessera/registries.toml
+git add .tessera
+-->
+
 ```
 $ tessr check --tree staged  # exits 1
 1 finding in 1 file
 tessr: error[E-CONVERGE-PREFIX]: registries.records.prefix: a registry's key is permanent: decisions names the ledger refs/tessera/alloc/decisions that granted its numbers; expected a prefix no other ledger records, found prefix = "DEC" under registries.records.
   next: keep [registries.decisions], and change its prefix, title, storage or forms under that key
 not run: C2 entries, C3 unregistered, C4 citations, C5 links, C6 shapes (the configuration cannot be read, or a ledger is absent)
-stamp: staged 94e8e22ff7aa, 1 path differs (b5dd858920f1) · ledgers none read
+stamp: staged fb1fe9f74efe, 1 path differs (263bcff46f53) · ledgers none read
 ```
 
 ### 2.6. Changing a prefix, and former prefixes
@@ -447,6 +547,8 @@ section `## Steps`, and `SPEC-2.md`. `README.md` cites `SPEC-1.steps`.
 
 1. In `.tessera/registries.toml`, make the Registry a File registry with heading rows (UG-12.5):
 
+   <!-- replay: not run: an excerpt of the configuration the reader edits; the steps below make the same edit -->
+
    ```toml
    [registries.specs.storage]
    kind = "file"
@@ -460,6 +562,19 @@ section `## Steps`, and `SPEC-2.md`. `README.md` cites `SPEC-1.steps`.
 
 2. Run `tessr registry migrate specs --plan`. It shows the new file and the deletion of the Entry files, and writes
    nothing:
+
+   <!-- replay
+   cd ..
+   mkdir -p specs/.tessera specs/docs/specs
+   printf '%s\n' 'schema = 14' '' '[project]' 'name = "specs"' '' '[allocator]' 'remote = "origin"' '' '[registries.specs]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.specs.storage]' 'kind = "directory"' 'path = "docs/specs"' 'file_name = "{PREFIX}-{n}.md"' > specs/.tessera/registries.toml
+   printf '# SPEC-1 — Mint is atomic\n\nTwo clones never get one number.\n\n## Steps\n\n1. Mint in two clones at once.\n' > specs/docs/specs/SPEC-1.md
+   printf '# SPEC-2 — Check is fast\n\nUnder a second.\n' > specs/docs/specs/SPEC-2.md
+   printf '# Specs\n\nSee SPEC-1.steps.\n' > specs/README.md
+   sh -e land.sh specs
+   cd specs
+   printf '%s\n' 'schema = 14' '' '[project]' 'name = "specs"' '' '[allocator]' 'remote = "origin"' '' '[registries.specs]' 'prefix = "SPEC"' 'title = "Specifications"' 'counter_start = 1' '' '[registries.specs.storage]' 'kind = "file"' 'path = "docs/specifications.md"' '' '[registries.specs.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
+   -->
+   <!-- replay: in specs -->
 
    ```
    $ tessr registry migrate specs --plan
@@ -495,7 +610,7 @@ section `## Steps`, and `SPEC-2.md`. `README.md` cites `SPEC-1.steps`.
    -# SPEC-2 — Check is fast
    -
    -Under a second.
-   configuration: default branch at 1d46b9f87e4f, target working tree; your working tree's .tessera/registries.toml differs, and takes effect once it lands on origin/main
+   configuration: default branch at cdc05905a247, target working tree; your working tree's .tessera/registries.toml differs, and takes effect once it lands on origin/main
    ```
 
    No Address changes: `SPEC-1.steps` resolves as before.
@@ -503,10 +618,15 @@ section `## Steps`, and `SPEC-2.md`. `README.md` cites `SPEC-1.steps`.
    --tree staged`. The configuration part of its stamp reads `staged (relocates specs)`. Commit, and land it.
 4. Until you run `tessr sync`, each Entry reads `other-kind`, recorded at its old file:
 
+   <!-- replay
+   tessr registry migrate specs > /dev/null 2>&1
+   git add -A && git commit -q -m "Merge the specs into one file" && git push -q origin main
+   -->
+
    ```
    $ tessr resolve SPEC-1.steps
    SPEC-1.steps	docs/specifications.md:7-9	bytes 82-124	other-kind	(recorded as SPEC-1.md, until tessr sync)
-   stamp: default branch 1e3018c33562 · ledgers 1e4fc476d05b
+   stamp: default branch 82fa376ab404 · ledgers 98ca7e2eac06
    ```
 
    Run `tessr sync` once the commit is on your Default branch. It records each Entry at its row, and `tessr resolve`

@@ -14,6 +14,37 @@ other state from the Judged tree, so one Entry can be bound on `main` and pendin
 of its own, `DEC-3`'s file was deleted, and `DEC-7` was minted on a branch not merged yet. The others are bound, each
 at the file its Ledger row records, whatever its name, or retired:
 
+<!-- replay
+git init -q --bare -b main states.git
+mkdir states && cd states && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "states"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../states.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+git branch -q --set-upstream-to=origin/main
+tessr setup converge > /dev/null
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+printf '# DEC-2 — Cache with Redis\n' > docs/decisions/DEC-2-cache-reads.md
+tessr adopt docs/decisions/DEC-2-cache-reads.md > /dev/null
+tessr mint decisions "API versioning" > /dev/null
+printf '# Queue jobs in Postgres\n' > docs/decisions/queue-in-postgres.md
+tessr adopt docs/decisions/queue-in-postgres.md > /dev/null
+tessr mint decisions "Queue jobs in Kafka" > /dev/null
+tessr mint decisions "Queue jobs in Redis streams" > /dev/null
+git add docs && git commit -q -m "Decisions" && git push -q origin main
+tessr retire DEC-4 --by DEC-5 --reason "Kafka replaces the Postgres queue" --now > /dev/null
+tessr retire DEC-5 --by DEC-6 --reason "Redis streams replace Kafka" --now > /dev/null
+git mv docs/decisions/DEC-1-use-postgres.md docs/decisions/DEC-1-postgres.md
+git commit -q -m "Rename DEC-1" && git push -q origin main
+git switch -q -c queue
+tessr mint decisions "Retry failed jobs" > /dev/null
+git add docs && git commit -q -m "Retry failed jobs"
+git switch -q main
+rm docs/decisions/DEC-3-api-versioning.md
+-->
+<!-- replay: in states -->
+
 ```
 $ tessr status decisions
 decisions DEC "Decisions" · durable · directory docs/decisions · counter 7 · 5 active, 2 retired, 0 released, 0 removed · forms: id, default
@@ -24,7 +55,7 @@ DEC-4 "Queue jobs in Postgres" · retired · docs/decisions/queue-in-postgres.md
 DEC-5 "Queue jobs in Kafka" · retired · docs/decisions/DEC-5-queue-jobs-in-kafka.md:1
 DEC-6 "Queue jobs in Redis streams" · bound · docs/decisions/DEC-6-queue-jobs-in-redis-streams.md:1
 DEC-7 · pending
-stamp: worktree 34094a1b041c, 1 path differs (df5a85ec5263) · default branch 34094a1b041c · ledgers 2e6254aea3af
+stamp: worktree 73e797944f36, 1 path differs (df5a85ec5263) · default branch 73e797944f36 · ledgers a81aee41e4ac
 ```
 
 The first state that applies, in this order, is the Entry's: `retired`, `released`, `removed`, `bound`, `followed`,
@@ -60,6 +91,8 @@ A bound file whose name states another number than its id's is refused `E-ENTRY-
 states its id's number, or no number.
 
 ## 2. What `tessr status <registry>` prints
+
+<!-- replay: not run: a synopsis -->
 
 ```
 tessr status <registry> [--tree default|worktree|staged|<rev>] [--offset <n>] [--verbose] [--json]
@@ -127,6 +160,30 @@ squash. A branch that moves a file, then edits it in a later commit, therefore l
 step, which is not followed. On the branch, `tessr check --tree staged` and the commit hook say so, one notice per
 Entry:
 
+<!-- replay
+cd ..
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+git branch -q --set-upstream-to=origin/main
+tessr setup converge > /dev/null
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache with Redis" > /dev/null
+printf '# API versioning\n' > docs/decisions/api-versioning.md
+tessr adopt docs/decisions/api-versioning.md > /dev/null
+git add docs && git commit -q -m "Decisions" && git push -q origin main
+git switch -q -c cache
+git mv docs/decisions/DEC-2-cache-with-redis.md docs/decisions/DEC-2-cache-reads.md
+git commit -q -m "Rename DEC-2"
+printf '\nCache reads for 30 seconds.\n' >> docs/decisions/DEC-2-cache-reads.md
+git add docs
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr check --tree staged | sed -n 2,3p
 tessr: notice[move]: branch cache moves and edits DEC-2: a merge or a squash will not follow it until tessr sync writes its relink line
@@ -141,10 +198,10 @@ output begins with its fetch lines (UGD-3):
 $ tessr sync
 fetched from origin: default branch main unchanged
   decisions  ledger unchanged
-configuration: default branch at ca53d13810e3
+configuration: default branch at bddcdc90a195
 relinked DEC-2 docs/decisions/DEC-2-cache-reads.md (line in .tessera/moves)
-next: git add .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
-$ git add .tessera/moves && git commit -m "Record what tessr sync wrote"
+next: git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote"; land that commit on main (merge or pull request)
+$ git add .tessera/.gitattributes .tessera/moves && git commit -m "Record what tessr sync wrote"
 ```
 
 Until the line is on the branch, CI on `pull_request`, as the Action's documented workflow runs (UG-11), judges the
@@ -167,6 +224,17 @@ Your Default branch's check is red: the moved file is unregistered and its Entry
 branch, relink there, and land the line it writes, through a pull request if your Default branch requires one. Here a
 hosting service squashed a branch that renamed `DEC-1`'s file, then edited it:
 
+<!-- replay
+git switch -q main
+git mv docs/decisions/api-versioning.md docs/decisions/DEC-3-api-versioning.md
+git commit -q -m "Rename DEC-3" && git push -q origin main
+git clone -q ../acme.git ../squash
+cd ../squash
+git mv docs/decisions/DEC-1-use-postgres.md docs/decisions/DEC-1-postgres.md
+printf '\nUse Postgres 17.\n' >> docs/decisions/DEC-1-postgres.md
+git add docs && git commit -q -m "Postgres 17 (#4)" && git push -q origin main
+-->
+
 ```
 $ git pull -q
 $ tessr check --tree default  # exits 1
@@ -180,16 +248,16 @@ by code:
   1  E-ENTRY-UNREGISTERED
 by folder:
   2  docs/decisions
-stamp: commit 30243e71d1d4 · default branch 30243e71d1d4 · ledgers dce117d30434
+stamp: commit cc3fb4d4d463 · default branch cc3fb4d4d463 · ledgers 5cd758e9ec84
 $ tessr relink DEC-1 docs/decisions/DEC-1-postgres.md
 DEC-1	docs/decisions/DEC-1-postgres.md	(was docs/decisions/DEC-1-use-postgres.md)
 relink line in .tessera/moves (not committed): stage it with the file
-$ git add .tessera/moves
+$ git add .tessera/.gitattributes .tessera/moves
 $ git commit -q -m "Relink DEC-1"
 $ git push -q origin main
 $ tessr check --tree default
 ✓ 0 findings
-stamp: commit 10965fe49b5a · default branch 10965fe49b5a · ledgers dce117d30434
+stamp: commit a14d8f132675 · default branch a14d8f132675 · ledgers 5cd758e9ec84
 ```
 
 ### 3.5. What `tessr sync` records
@@ -203,7 +271,7 @@ landed: the rename of `DEC-1`'s file, and an earlier rename of `DEC-3`'s file, f
 $ tessr sync
 fetched from origin: default branch main unchanged
   decisions  ledger unchanged
-configuration: default branch at 10965fe49b5a
+configuration: default branch at a14d8f132675
 recorded move DEC-1 docs/decisions/DEC-1-use-postgres.md -> docs/decisions/DEC-1-postgres.md
 recorded move DEC-3 docs/decisions/api-versioning.md -> docs/decisions/DEC-3-api-versioning.md
 deleted relink line DEC-1 docs/decisions/DEC-1-postgres.md (recorded)
@@ -262,6 +330,21 @@ with the file. Once it lands, `tessr sync` records the new key.
 Adopting a file, or one of its rows, is refused while the file holds a row defect. Each defect is reported at its
 place: two rows with one key as `E-ADOPT-DUPLICATE`, the others as `E-FORM-ROWS`. Here, a table row with an empty key
 cell:
+
+<!-- replay
+cd ..
+git init -q --bare -b main risks.git
+mkdir risks && cd risks && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "risks"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[registries.risks]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risks.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risks.rows]' 'on = "table"' 'column = "Risk"' 'key = "text"' > .tessera/registries.toml
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../risks.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+git branch -q --set-upstream-to=origin/main
+tessr setup converge > /dev/null
+tessr setup hooks > /dev/null
+printf '# Risks\n\n| Risk | Owner |\n|---|---|\n| Disk full | ops |\n| Slow queries | dba |\n|  | dev |\n' > docs/risks.md
+-->
+<!-- replay: in risks -->
 
 ```
 $ tessr adopt docs/risks.md  # exits 1

@@ -59,8 +59,30 @@ Three columns join after `COUNTER` only when one row needs them. Every row then 
 
 With one Provisional id pending:
 
+<!-- replay
+cat > land.sh <<'SCRIPT'
+git init -q --bare -b main "$1.git"
+cd "$1" && git init -q -b main
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin "../$1.git" && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+SCRIPT
+mkdir -p alice/.tessera alice/docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > alice/.tessera/registries.toml
+printf '# Tasks\n' > alice/docs/tasks.md
+sh -e land.sh alice
+cd alice
+tessr setup hooks > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+tessr mint decisions "Cache reads" > /dev/null
+tessr mint tasks "Ship it" > /dev/null
+git add . && git commit -q -m "Two decisions and a task" && git push -q origin main
+tessr mint decisions "Queue jobs" --provisional > /dev/null
+-->
+<!-- replay: in alice -->
+
 ```
-$ cd ../alice && tessr status | sed -n 4,6p
+$ tessr status | sed -n 5,7p
   KEY        PREFIX  COUNTER  PENDING  PATH            TITLE
   decisions  DEC           2        1  docs/decisions  Decisions
   tasks      TK            1        0  docs/tasks.md   Tasks
@@ -95,10 +117,27 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
 
 In Local mode, after a commit that added two findings to the one debt file, `journal.md`:
 
+<!-- replay
+cd ..
+mkdir -p notes/.tessera notes/docs/notes
+cd notes
+git init -q -b main
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "notes"' 'default_branch = "main"' '' '[allocator]' 'remote = ""' '' '[registries.notes]' 'prefix = "NOTE"' 'title = "Notes"' 'counter_start = 1' '' '[registries.notes.storage]' 'kind = "directory"' 'path = "docs/notes"' > .tessera/registries.toml
+printf '# NOTE-1 — First\n' > docs/notes/NOTE-1.md
+printf '# Journal\n\nSee NOTE-7 and NOTE-8.\n' > journal.md
+git add . && git commit -q -m "Declare Tessera registries"
+tessr setup converge > /dev/null
+printf '\n[citations]\ndebt = ["journal.md"]\n' >> .tessera/registries.toml
+git commit -q -a -m "Record the journal as debt"
+printf '# Journal\n\nSee NOTE-7 and NOTE-8.\n\nAlso NOTE-9 and NOTE-12.\n' > journal.md
+git commit -q -a -m "Extend the journal"
+-->
+<!-- replay: in notes -->
+
 ```
 $ tessr status
 mode: local
-configuration: default branch at 56e7a6716cad
+configuration: default branch at dbe3771f0ade
 drafting: off
 registries:
   KEY    PREFIX  COUNTER  PATH        TITLE
@@ -198,6 +237,23 @@ Read this section when a number is not the one you expected.
 
 With a counter at 2:
 
+<!-- replay
+cd ..
+mkdir -p jump/.tessera
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "jump"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' > jump/.tessera/registries.toml
+sh -e land.sh jump
+cd jump
+tessr setup hooks > /dev/null
+tessr mint decisions "Cache with Redis" > /dev/null
+tessr mint decisions "Use Postgres" > /dev/null
+git add . && git commit -q -m "Two decisions" && git push -q origin main
+printf '# Legacy\n' > docs/decisions/DEC-020-legacy.md
+printf '# Older\n' > docs/decisions/DEC-010-older.md
+printf '# Duplicate\n' > docs/decisions/DEC-002-dup.md
+printf '# Notes\n' > docs/decisions/notes.md
+-->
+<!-- replay: in jump -->
+
 ```
 $ tessr adopt docs/decisions/DEC-020-legacy.md
 adopted DEC-20	docs/decisions/DEC-020-legacy.md
@@ -292,6 +348,12 @@ empty file while the Registry holds no row. `tessr status`'s age notice reads it
 After three mints, one retirement and three adoptions, `tessr status decisions` lists the Entry of each row the
 `entries` file holds, the retired `DEC-22` included:
 
+<!-- replay
+rm docs/decisions/DEC-002-dup.md
+git add . && git commit -q -m "Adopt three decisions" && git push -q origin main
+tessr retire DEC-22 --reason "folded into DEC-21" --force --now > /dev/null
+-->
+
 ```
 $ tessr status decisions
 decisions DEC "Decisions" · durable · directory docs/decisions · counter 22 · 5 active, 1 retired, 0 released, 0 removed · forms: id, default
@@ -301,7 +363,7 @@ DEC-10 "Older" · bound · docs/decisions/DEC-010-older.md:1
 DEC-20 "Legacy" · bound · docs/decisions/DEC-020-legacy.md:1
 DEC-21 "After the jump" · bound · docs/decisions/DEC-021-after-the-jump.md:1
 DEC-22 "Notes" · retired · docs/decisions/notes.md:1
-stamp: worktree d6ef5714e87c · default branch d6ef5714e87c · ledgers 4b18631e79b4
+stamp: worktree 6e6f39ec4478 · default branch 6e6f39ec4478 · ledgers 77c67787b086
 ```
 
 ## 10. Commit messages
@@ -327,7 +389,10 @@ is the one its preview read.
 configuration, `<R>` the remote your configuration's `allocator.remote` names, after the values it already holds. They
 are the refspecs `tessr system fetch` passes, in this order:
 
+<!-- replay: shows git config --get-all remote.origin.fetch | grep refs/tessera -->
+
 ```
+$ git config --get-all remote.origin.fetch | grep refs/tessera
 +refs/tessera/alloc/*:refs/tessera/fetched/origin/*
 +refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*
 +refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*

@@ -114,6 +114,24 @@ either. A field of any other kind reads so whatever follows, and the message add
 Here a task list's shape declares one `enum` field, `Size`, `S` or `M`. `tessr mint` writes the row `TK-1` with an
 empty `**Size:**` line, and the line below it holds `Half a day.`:
 
+<!-- replay
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[[registries.decisions.shape.fields]]' 'name = "Status"' 'value = "enum"' 'values = ["proposed", "accepted", "superseded"]' '' '[registries.tasks]' 'prefix = "TK"' 'title = "Tasks"' 'counter_start = 1' 'lifetime = "temporary"' '' '[registries.tasks.storage]' 'kind = "file"' 'path = "docs/tasks.md"' '' '[registries.tasks.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' '' '[[registries.tasks.shape.fields]]' 'name = "Size"' 'value = "enum"' 'values = ["S", "M"]' > .tessera/registries.toml
+printf '# DEC-1 — Use Postgres\n\n**Status:** accepted\n' > docs/decisions/DEC-1-use-postgres.md
+printf '# DEC-2 — Cache reads\n\n**Status:** accepted\n' > docs/decisions/DEC-2-cache-reads.md
+printf '# DEC-3 — Queue jobs\n\n**Status:** proposed\n' > docs/decisions/DEC-3-queue-jobs.md
+printf '# Tasks\n' > docs/tasks.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup hooks > /dev/null
+tessr mint tasks "Cache reads" > /dev/null
+printf 'Half a day.\n' >> docs/tasks.md
+git add docs/tasks.md
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr check --tree staged 2>&1 | grep -A1 'error\[E-SHAPE-FIELD\]'
 tessr: error[E-SHAPE-FIELD]: docs/tasks.md:5:1: TK-1's field Size holds no value; expected one of S, M, found no value; the lines below are read only for a text field.
@@ -232,6 +250,8 @@ when no Registry declares `"new"`. `tessr status --json` names the baseline in i
 
 ## 6. Judging a file before it is written: `check --propose`
 
+<!-- replay: not run: a synopsis -->
+
 ```
 tessr check --propose <path> [--json] < proposed-bytes
 ```
@@ -242,12 +262,20 @@ tree's
 allowances are off, so a shape finding and `E-CITE-FROM` are refused. It writes nothing. A tool about to write a
 file, such as an agent, asks it whether the commit would take the file:
 
+<!-- replay
+printf '# Tasks\n\n## TK-1 — Cache reads\n\n**Size:** S\n\nHalf a day.\n' > docs/tasks.md
+git add docs/tasks.md && git commit -q -m "Add TK-1" && git push -q origin main
+tessr mint decisions "Retry jobs" > /dev/null
+printf '# DEC-4 — Retry jobs\n\n**Status:** draft\n' > proposed.md
+echo proposed.md >> .git/info/exclude
+-->
+
 ```
 $ tessr check --propose docs/decisions/DEC-4-retry-jobs.md < proposed.md  # exits 1
 1 finding in 1 file
 tessr: error[E-SHAPE-FIELD]: docs/decisions/DEC-4-retry-jobs.md:3:1: the field Status of DEC-4 does not fit its shape; expected one of proposed, accepted, superseded, found "draft".
   next: write the value of **Status:** as one of proposed, accepted, superseded
-stamp: worktree 93087e3cae7a, 1 path differs (9110a0d618fd), proposed docs/decisions/DEC-4-retry-jobs.md cad2bc663119 · default branch 93087e3cae7a · ledgers 511883b3d004
+stamp: worktree 9ef6872b7531, 1 path differs (9a28393a95c9), proposed docs/decisions/DEC-4-retry-jobs.md 5fd035b55ae5 · default branch 9ef6872b7531 · ledgers 5a278ada93f6
 ```
 
 - Its output and its exit are `check`'s: 0, 1 or 2.
@@ -269,6 +297,8 @@ The language server judges your unsaved buffers the same way (UGD-5). UGD-21 giv
 
 This shape fits a File registry of heading rows. Each row holds four fields, a date, the words recorded, the decision
 and the entries it informs, and no heading of its own:
+
+<!-- replay: not run: a configuration the reader writes -->
 
 ```toml
 [registries.rulings.shape]
@@ -296,6 +326,8 @@ choice.
 
 Every task carries `Done when`, and some carry `After`, whose values cite other tasks:
 
+<!-- replay: not run: a configuration the reader writes -->
+
 ```toml
 [registries.tasks.shape]
 headings = "closed"
@@ -311,6 +343,8 @@ name = "Done when"
 
 Its owner might tighten it with a `Size` that every new task must carry. `Size` is added to the shape above, and the
 tasks written before it are grandfathered (UG-14.3). Tessera's source repository keeps its task list under this shape:
+
+<!-- replay: not run: a configuration the reader writes -->
 
 ```toml
 [registries.tasks.shape]

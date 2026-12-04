@@ -33,6 +33,8 @@ It follows the language server's rules for a terminal, for Ctrl-C and for its lo
 
 On a terminal, its three lines on standard error are:
 
+<!-- replay: not run: the lines a terminal shows while the door waits for an agent, which the replay's terminal never ends -->
+
 ```
 tessr system mcp: the MCP door an agent starts. It is waiting for an agent's MCP
 messages on standard input: there is nothing to type. Ctrl-C stops it.
@@ -49,25 +51,48 @@ is opened before the launch name is checked, so an `E-MCP-LAUNCH` refusal is log
 
 Any program can speak MCP to the door, one JSON line per message.
 
+<!-- replay
+git init -q --bare -b main notes.git
+mkdir notes && cd notes && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "notes"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n:03}-{title}.md"' '' '[global]' 'key = "lexicon"' 'prefix = "TERM"' 'title = "Lexicon"' 'files = ["docs/glossary.md"]' '' '[global.rows]' 'on = "table"' 'column = "Name"' 'aliases = "Aliases"' '' '[mcp]' 'clients = ["claude-code"]' > .tessera/registries.toml
+printf '# Glossary\n\n| Name | Aliases | Meaning |\n|---|---|---|\n| Runbook |  | The steps an operator follows. |\n' > docs/glossary.md
+printf '# DEC-1 — Use Postgres\n\nStore jobs in Postgres, as the Runbook says.\n' > docs/decisions/DEC-001-use-postgres.md
+printf '# DEC-2 — Queue jobs\n\nQueue jobs; the Runbook restarts them.\n' > docs/decisions/DEC-002-queue-jobs.md
+printf '# DEC-3 — Keep backups\n\nKeep nightly backups, as the RUNBOOK says.\n' > docs/decisions/DEC-003-keep-backups.md
+printf '# DEC-4 — Storage\n\nFiles live in object storage; the RunBook says where.\n' > docs/decisions/DEC-004-storage.md
+printf '# DEC-5 — Cache\n\nCache reads in front of DEC-1, DEC-2 and DEC-3, as the runBook says.\n\n## Retention {#keep}\n\nKeep entries for 30 seconds.\n' > docs/decisions/DEC-005-cache.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../notes.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+tessr setup hooks > /dev/null
+git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
+cat > ../door.sh <<'SCRIPT'
+# One tools/call to the MCP door, in the modern era: the tool, then its arguments as JSON. Prints the text of the result.
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s,"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}\n' "$1" "$2" |
+  tessr system mcp --client claude-code |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["result"]["content"][0]["text"])'
+SCRIPT
+-->
+<!-- replay: in notes -->
+
 1. In the clone, send one modern request on standard input. A modern request carries its protocol version in each
-   request. A legacy one opens a session with `initialize` (section 6).
+   request. A legacy one opens a session with `initialize` (section 6). The door prints one line, the result, and
+   exits 0 when its input ends:
 
    ```
-   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"resolve","arguments":{"address":"DEC-4"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' | tessr system mcp --client claude-code
+   $ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"resolve","arguments":{"address":"DEC-4"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}' | tessr system mcp --client claude-code
+   {"id":1,"jsonrpc":"2.0","result":{"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"tessera","version":"<version>"}},"content":[{"text":"{\"address\":\"DEC-4\",\"bounds\":{\"max_bytes\":48000,\"max_results\":100,\"truncated\":[]},\"bytes\":[0,75],\"configuration\":{\"branch\":\"origin/main\",\"commit\":\"bec8ad2d23103496a0dcafe67f4b0ff35aaed846\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"bec8ad2d23103496a0dcafe67f4b0ff35aaed846\",\"engine_version\":\"<version>\",\"fetched\":null,\"id\":\"DEC-4\",\"kind\":\"root\",\"ledger_digest\":\"6c1fb28c0f64\",\"lines\":[1,3],\"path\":\"docs/decisions/DEC-004-storage.md\",\"registry\":\"decisions\",\"state\":\"bound\",\"tree\":\"worktree\"}","type":"text"}],"resultType":"complete"}}
    ```
 
-2. The door prints one line, the result, and exits 0 when its input ends:
-
-   ```
-   {"id":1,"jsonrpc":"2.0","result":{"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"tessera","version":"<version>"}},"content":[{"text":"{\"address\":\"DEC-4\",\"bounds\":{\"max_bytes\":48000,\"max_results\":100,\"truncated\":[]},\"bytes\":[0,75],\"configuration\":{\"branch\":\"origin/main\",\"commit\":\"de6f7d5e1428f6bb980fb4e36ba589ea523ce673\",\"source\":\"default\",\"worktree_differs\":[]},\"coordinate\":\"de6f7d5e1428f6bb980fb4e36ba589ea523ce673\",\"engine_version\":\"<version>\",\"fetched\":null,\"id\":\"DEC-4\",\"kind\":\"root\",\"ledger_digest\":\"1056d672dde7\",\"lines\":[1,3],\"path\":\"docs/decisions/DEC-004-storage.md\",\"registry\":\"decisions\",\"state\":\"bound\",\"tree\":\"worktree\"}","type":"text"}],"resultType":"complete"}}
-   ```
-
-3. The door writes nothing, so there is nothing to back out. Its log records the session.
+2. The door writes nothing, so there is nothing to back out. Its log records the session.
 
 ## 2. The door's log
 
 The log, `.git/tessera/mcp.log`, records each session, and stays quiet while all is well. Here a session's `resolve`
 of `DEC-40`, a number never allocated, was refused:
+
+<!-- replay: not run: the log of a session, whose times, pids and durations are its own -->
 
 ```
 2026-11-18T11:54:53.764Z tessr mcp 2192697: start tessr 0.1.0, build 4a87c0ec6766, stdin a pipe, clone /home/me/src/notes
@@ -164,9 +189,24 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - An unknown tool is JSON-RPC error `-32602`.
 - Messages are written as canonical JSON, so a session replayed against the same tree writes the same bytes.
 
+The examples below send each call through `../door.sh`, a script beside the clone that sends one modern `tools/call`
+and prints the text of its result:
+
+<!-- replay: shows cat ../door.sh -->
+
+```sh
+$ cat ../door.sh
+# One tools/call to the MCP door, in the modern era: the tool, then its arguments as JSON. Prints the text of the result.
+printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s,"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}\n' "$1" "$2" |
+  tessr system mcp --client claude-code |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["result"]["content"][0]["text"])'
+```
+
 An agent calls `resolve` with `{"address": "DEC-5.retention"}`. It guessed the heading's slug, where the heading
 declares the Anchor `keep`. The answer is a tool result marked `isError: true`, whose text is the refusal
 `tessr resolve` prints:
+
+<!-- replay: shows sh ../door.sh resolve '{"address": "DEC-5.retention"}' -->
 
 ```
 $ sh ../door.sh resolve '{"address": "DEC-5.retention"}'
@@ -241,6 +281,14 @@ unbounded answer has. `offset` is an integer ≥ 0, default 0.
 With `max_results = 1`, a declared name written in another case in three files answers its first case variant, with
 this record, after the one of its citers:
 
+<!-- replay
+printf 'max_results = 1\n' >> .tessera/registries.toml
+git commit -q -a -m "Bound the door's answers at one item"
+git push -q origin main
+-->
+
+<!-- replay: shows sh ../door.sh brief '{"address": "Runbook"}' | sed 's/.*\("bounds":{[^]]*\]}\).*/\1/' -->
+
 ```json
 $ sh ../door.sh brief '{"address": "Runbook"}' | sed 's/.*\("bounds":{[^]]*\]}\).*/\1/'
 "bounds":{"max_bytes":48000,"max_results":1,"truncated":[{"field":"cited_by","next_offset":1,"offset":0,"returned":1,"total":2},{"field":"coverage.case_variants","next_offset":1,"offset":0,"returned":1,"total":3}]}
@@ -248,6 +296,8 @@ $ sh ../door.sh brief '{"address": "Runbook"}' | sed 's/.*\("bounds":{[^]]*\]}\)
 
 `brief` with `"list": "coverage.case_variants", "offset": 1` answers the next one, its record ending
 `"next_offset":2,"offset":1,"returned":1,"total":3}]`. `offset` alone is refused:
+
+<!-- replay: shows sh ../door.sh brief '{"address": "Runbook", "offset": 1}' -->
 
 ```
 $ sh ../door.sh brief '{"address": "Runbook", "offset": 1}'
@@ -279,6 +329,8 @@ not counted.
 ### 4.4. The Truncation record
 
 Every bounded response carries one. With `max_results = 1`, `cites` of `DEC-5`, which cites three entries, answers:
+
+<!-- replay: shows sh ../door.sh cites '{"address": "DEC-5"}' | sed 's/.*\("bounds":{[^]]*\]}\).*/\1/' -->
 
 ```json
 $ sh ../door.sh cites '{"address": "DEC-5"}' | sed 's/.*\("bounds":{[^]]*\]}\).*/\1/'
@@ -333,6 +385,8 @@ An agent exploring a large graph can reach the limit.
 
 With `max_calls_per_minute = 2`, the third call reads as below. `found` counts the calls already served in the
 window, which reached the limit:
+
+<!-- replay: not run: the limit reads a clock, so the seconds to wait are the run's own -->
 
 ```
 tessr: error[E-MCP-RATE]: mcp.max_calls_per_minute: the door has served its limit of tool calls; expected at most 2 tool calls in any 60 s, found 2 tool calls in the last 60 s.
@@ -422,7 +476,7 @@ admission's bounds.
 
 UG-6.5 gives `tessr system mcp close` and `tessr system mcp open`. A third command, `tessr system mcp status`, reads
 the switch. Each of the three prints the state, `open` or `closed`, and exits 0. `tessr system mcp status --json` prints
-`{"coordinate":"<commit>","engine_version":"0.1.0","mcp":"open"}`.
+`{"coordinate":"<commit>","engine_version":"<version>","mcp":"open"}`.
 
 - The state lives in the clone's runtime state, `$GIT_DIR/tessera/doors.json` (UGD-15). A closed door stays closed
   across Tessera engine restarts, upgrades and reboots, until `tessr system mcp open`. With no file, the door is open.

@@ -5892,8 +5892,8 @@ Two clones holding one tree, one set of Ledger heads and one configuration print
 
 In a repository with no engine running, on whichever Python version runs the test:
 - `tessr`, `tessr -h`, `tessr --help` and `tessr help` print identical bytes on standard output, nothing on standard
-  error, exit 0, and leave no engine running and no `engine.json` written; those bytes are, byte for byte, the fixed
-  text the User guide gives for the short help, each line ending in LF;
+  error, exit 0, and leave no engine running and no `engine.json` written; those bytes equal
+  `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
   status, sync, mint, retire, adopt, relink, check, brief, resolve, fix; draft, registry, ledger, system; each command line

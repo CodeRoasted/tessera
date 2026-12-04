@@ -32,6 +32,23 @@ prefixes, is refused `E-FORM-ROWS`: `## DEC-1 follow-up` would read as a row of 
 word, `## Follow-up of DEC-1`. It is then an unnumbered row, and `DEC-1` in it is a Citation (UG-8.1). Here is the
 adoption once the heading is reworded:
 
+<!-- replay
+git init -q --bare -b main acme.git
+mkdir acme && cd acme && git init -q -b main
+mkdir -p .tessera docs/decisions
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "acme"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' '' '[registries.risk]' 'prefix = "RISK"' 'title = "Risks"' 'counter_start = 1' '' '[registries.risk.storage]' 'kind = "file"' 'path = "docs/risks.md"' '' '[registries.risk.rows]' 'on = "table"' 'column = "Id"' 'key = "id"' 'title_column = "Risk"' '' '[registries.wip]' 'prefix = "WIP"' 'title = "Work in progress"' 'counter_start = 1' '' '[registries.wip.storage]' 'kind = "file"' 'path = "docs/wip.md"' '' '[registries.wip.rows]' 'on = "heading"' 'level = 2' 'syntax = "{id} — {title}"' > .tessera/registries.toml
+printf '# DEC-1 — Use Postgres\n' > docs/decisions/DEC-1.md
+printf '# Work in progress\n\n## WIP-1 — Cache reads\n\nStarted.\n' > docs/wip.md
+printf '# Risks\n\n| Id | Risk | Owner |\n|---|---|---|\n' > docs/risks.md
+git add . && git commit -q -m "Declare Tessera registries"
+git remote add origin ../acme.git && git push -q origin main && git remote set-head origin --auto > /dev/null
+tessr setup converge > /dev/null
+git add .gitattributes && git commit -q -m "Merge registry rows by union" && git push -q origin main
+tessr setup hooks > /dev/null
+printf '\n## Follow-up of DEC-1\n\nRetry on failure.\n' >> docs/wip.md
+-->
+<!-- replay: in acme -->
+
 ```
 $ tessr adopt docs/wip.md
 adopted WIP-2	docs/wip.md#follow-up-of-dec-1
@@ -56,7 +73,7 @@ $ tessr mint risk "Vendor lock-in"
 RISK-1	docs/risks.md
 $ tessr resolve RISK-1
 RISK-1	docs/risks.md:5-5	bytes 45-76	bound
-stamp: default branch 29820dff1ae1 · ledgers fb9aba24ab16
+stamp: default branch d6929c83331b · ledgers cb5a18410cb2
 ```
 
 Rewording the `Risk` cell to `Cloud vendor lock-in` leaves `RISK-1` bound, and `tessr check --tree staged` passes.
@@ -130,6 +147,8 @@ Where a project declares a Global registry, a Registry is one of its entries whe
 (UGD-15) are its names, and the first is its primary name. Its `description` is its meaning. Its `title` is a display
 string, and a name only when `names` lists it. The Global registry's own `title` is no name either. A Registry's
 prefix is no name unless `names` lists it, where rule N1 keeps `AC-12` an Address.
+
+<!-- replay: not run: a configuration the reader writes -->
 
 ```toml
 [registries.dec]
