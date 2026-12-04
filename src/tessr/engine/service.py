@@ -7409,7 +7409,7 @@ class Service:
             fallback = answered_yes(answers.ask(declaring.fallback_question(len(folders)),
                                                 "n" if folders else "y", yes_no))
             beside = bool(folders) and not fallback
-            declined = declined or (not fallback and not folders)
+            declined = declined or not fallback
         return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
                         answers.given is not None, horizon, tuple(roots), frozenset(judged), beside)
 
