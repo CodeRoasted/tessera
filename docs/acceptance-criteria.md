@@ -1235,7 +1235,8 @@ citations that hold an AC-217 token. References list their locations by path (UT
 after the node's own line when `includeDeclaration` asks for it.
 
 `workspace/executeCommand` `tessr.brief` with the arguments `[{"address": <a>}]`, `<a>` an Address or a declared
-name, answers, as text, the brief of `<a>` in the first served clone, `null` where no clone is served; with `[<uri>,
+name, answers, as text, the brief of `<a>` in the first folder's own served clone, in the folders' order; `null` where
+no folder's own clone is served; with `[<uri>,
 <position>]` it answers the brief of the Address or name at that position, `null` where no served clone holds the
 document, and at a position with no Address and no name the `E-BRIEF-TERM` refusal as an error response (`-32803`);
 any other arguments, `[{"term": <a>}]` among them, are refused InvalidRequest (`-32600`), and any other command
@@ -3563,9 +3564,9 @@ first lines are `---`, `status: accepted`, `see: <id of another entry>` and `---
 
 `editors/vscode/package.json` declares `activationEvents` `["workspaceContains:**/.tessera/registries.toml"]` and no
 other. `extension.js` reads that event's glob from its manifest and starts its server only where a folder of the
-window holds a file it matches, at the folder's root or below it, searched for one match with the workspace's default
-excludes, at activation or when such a folder is added, and holds neither a path of Tessera's own nor
-`window/showMessage`. The extension contributes a markdown-it plugin, and VS Code's Markdown extension activates
+window holds a file it matches, at the folder's root or below it, asked of `workspace.findFiles` for one match, with no
+exclude argument, so that `files.exclude` applies and no other exclusion, and with no time bound, at activation or
+when such a folder is added, and holds neither a path of Tessera's own nor `window/showMessage`. The extension contributes a markdown-it plugin, and VS Code's Markdown extension activates
 every such contributor in any window when it first parses a document, whatever `activationEvents` says, so the
 manifest's event alone does not keep the server out of a window holding no clone; AC-232 states the extension's half
 under Node. A scripted LSP session over stdio,
@@ -3580,10 +3581,15 @@ repository, a Tessera clone A, and a Tessera clone B whose working tree holds a 
   for it; the first folder's `.git/` gains no file;
 - a document of A and a document of B are each answered from their own clone, with that clone's entries,
   diagnostics and overlay: an Address minted in A alone resolves from A's documents and not from B's;
-- in a window of one folder that is no git repository and holds a Tessera clone one level below it, another two
-  levels below it and a git repository with no `.tessera/`, a document of each clone is answered from its own clone
-  and diagnosed, and the repository's documents and a Tessera clone outside the folder are silent; the extension, under
-  Node, starts its server for that folder, and for a folder holding no `.tessera/registries.toml` starts none;
+- in a window of one folder that is no git repository and holds a Tessera clone A one level below it, a Tessera
+  clone B two levels below it and a git repository with no `.tessera/`: a document of A and a document of B are each
+  answered from their own clone and diagnosed, an Address minted in A alone resolving from A's documents and not from
+  B's; the repository's documents and a Tessera clone outside the folder are silent;
+- a Tessera clone nested in a served clone's working tree, as a submodule or as a repository of its own, is answered
+  from its own engine, and the outer clone's diagnostics hold no finding in its files;
+- a folder below a clone's root serves that whole clone, and no clone beside it;
+- under Node, the extension asks `findFiles` for its manifest's glob in each folder, for one match and with no
+  exclude argument, starts its server once where a file is found, and starts none where none is;
 - a Tessera clone added by `workspace/didChangeWorkspaceFolders` is served from the next request, and a removed
   one is no longer; a `.tessera/registries.toml` created in a served folder's clone during the session is read at
   the next request;
@@ -3597,10 +3603,13 @@ repository, a Tessera clone A, and a Tessera clone B whose working tree holds a 
   more; rename and `tessr.brief` answer the failure as an error response; the server process does not exit;
 - a replayed session answers the same bytes.
 
-In VS Code, checked by eye at landing and not automated: a window whose folders hold no `.tessera/registries.toml`
-starts no Tessera server when a markdown file opens or its preview renders, and shows no Tessera message; a window of
-several folders, one of them a Tessera clone, colours, hovers and diagnoses that clone's markdown and shows nothing for
-the others; a window opened on a directory holding several clones, one of them a Tessera clone, does the same.
+In VS Code, checked by eye at landing and not automated: a window whose folders hold no `.tessera/registries.toml`,
+at their root or below, starts no Tessera server when a markdown file opens or its preview renders, and shows no
+Tessera message; a window of several folders, one of them a Tessera clone, colours, hovers and diagnoses that clone's
+markdown and shows nothing for the others; a window opened on a directory that is no repository and holds two Tessera
+clones and a repository with no `.tessera/` starts the server at window open, before any markdown file is opened,
+colours, hovers and diagnoses each clone's markdown with that clone's own entries, and shows nothing for the other
+repository.
 
 ## AC-223 — Broken citations read red, retired ones grey
 
@@ -3854,8 +3863,9 @@ Through the engine's `POST /v1/text-links` `{"text", "tree": "worktree", "units"
 
 Through `tessr system lsp` over stdio:
 
-- `tessr/terminalLinks` with `cwd` absent or `null` reads the line in the window's served clone when the window serves
-  exactly one Tessera clone; when it serves none, or two or more, it answers `{"links": []}` and makes no engine call;
+- `tessr/terminalLinks` with `cwd` absent or `null` reads the line in the window's served clone when the clones the
+  window shows are exactly one Tessera clone and it is a folder's own; when they are none, two or more, or a clone
+  below a folder, it answers `{"links": []}` and makes no engine call;
 - a request whose `text` is not a string, or whose `cwd` is present and neither a string nor `null`, is refused
   InvalidRequest (`-32600`) with the message `tessr/terminalLinks takes {"text": string, "cwd"?: string}`, and makes
   no engine call;
