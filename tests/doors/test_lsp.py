@@ -1617,7 +1617,7 @@ def test_ac222_a_changed_path_is_its_own_clone_s_never_an_outer_clone_s(tmp_path
     """A working-tree change (`workspace/didChangeWatchedFiles`) judges the changed path's own clone again: a write in
     the git directory, or the working tree, of a Tessera clone nested in the folder's own clone and not shown judges
     neither clone; once that nested clone is shown, a write in its working tree judges it and not the outer one; a
-    write in the outer clone's working tree judges the outer one."""
+    write in the outer clone's working tree judges the outer one, and a change of its git directory itself does not."""
     root = tmp_path.resolve()
     outer = tessera_repo(root / "outer")
     nested = tessera_repo(outer / "vendor/nested")
@@ -1633,6 +1633,7 @@ def test_ac222_a_changed_path_is_its_own_clone_s_never_an_outer_clone_s(tmp_path
         return sorted(server.dirty)
 
     assert judged(nested / ".git/tessera/door.log") == [], "the nested clone's git directory is no clone's change"
+    assert judged(outer / ".git") == [], "nor is the outer clone's git directory itself, though its clone is the outer"
     assert judged(nested / "docs/x.md") == [], "the nested clone is not shown, and is not the outer clone's"
     assert judged(outer / "README.md") == [outer]
     show(server, nested, "docs/y.md")
