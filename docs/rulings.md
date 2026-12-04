@@ -1817,7 +1817,7 @@ section "Two towers".
 
 **Informs:** RUL-190; RUL-179.
 
-## RUL-draft-0a6daa-1 — The Founder validates the registries and every tool, and Tessera goes public
+## RUL-192 — The Founder validates the registries and every tool, and Tessera goes public
 
 **Date:** 2026-12-04.
 
