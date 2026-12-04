@@ -1827,3 +1827,20 @@ section "Two towers".
 2. **Tessera goes public** as `CodeRoasted/tessera`, a pre-alpha, its code and public registries living there alone.
 
 **Informs:** RUL-190; RUL-191.
+
+## RUL-193 — Mint headroom: the 2.5 s budget holds at any number of registries, one push for several ledgers, batch mint with --also, and the read-back stays
+
+**Date:** 2026-12-04.
+
+**Decision:**
+
+1. **The floor is accepted.** A single mint against GitHub stays at about 2.25 to 2.45 s at the median with stock git, since about 1.1 s of it is the host's own write. RUL-188's 2.5 s budget stands and is not tightened, and the engine does not speak git's network protocol itself.
+2. **The budget holds at any number of registries,** not at one alone: a criterion measures it with several registries declared. The first slice reads every Ledger of `refs/tessera/` in one listing per ref state, the whole namespace and never a list of prefixes.
+3. **One operation that writes several ledgers pushes them in one push,** each ref with its own lease, without an all-or-nothing atomic push, then reads them back once and judges each ref from the read-back, never from git's exit status. This amends ADR-2.2 and RUL-67's order of landing.
+4. **Batch mint:** `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers in one Registry, in the order typed, whole or not at all.
+5. **A draft mint makes no fetch,** since it grants nothing until the draft is validated.
+6. **The read-back after every push stays on every path.** Dropping it would save about 0.6 s and let two clones own one number.
+
+None of these changes what grants a number. They are built after the engineering tasks open on 2026-12-04, at the Founder's pace.
+
+**Informs:** RUL-188; RUL-67; ADR-2.2; AC-475.
