@@ -133,6 +133,49 @@ def test_ac434_before_a_fetch_the_head_alone_is_claimed_and_after_it_the_whole_n
     assert "scope pub not fetched" not in stamp and any(line.startswith("scope pub at ") for line in stamp), stamp
 
 
+QUOTED = "pub::Ledger, pub::Ledgr, priv::State and pub::@-1"
+"""A name of `pub`, a head no name of `pub` matches, `priv`'s own name after its scope, and an Address of `pub`."""
+
+OUT_OF_SCOPE = {
+    "a block quote": "# Names\n\n> {quoted}\n",
+    "a nested block quote": "# Names\n\n> > {quoted}\n",
+    "a block quote's lazy line": "# Names\n\n> First words,\n{quoted}\n",
+    "a block quote in a list item": "# Names\n\n- An item\n\n  > {quoted}\n",
+    "a list in a block quote": "# Names\n\n> - An item\n>   1. {quoted}\n",
+    "the front matter": "---\ntitle: {quoted}\n---",
+}
+"""Each document, the control line appended after a blank line; after the front matter, on the first body line."""
+
+
+@pytest.mark.parametrize("fetch", [True, False], ids=["fetched", "not fetched"])
+@pytest.mark.parametrize("where", sorted(OUT_OF_SCOPE))
+def test_ac434_out_of_the_name_scope_a_scoped_name_is_plain_words_and_an_address_still_cites(world, scopes, where,
+                                                                                            fetch):
+    """ADR-33.2.11 reads a foreign name, and a local name after the own scope, where a local name is read: never in a
+    block quote, however nested or held in a list, nor in the front matter (ADR-23.2.1). An Address is read there as
+    anywhere in markdown prose (ADR-33.2.2). The last line, outside, is the control that a name of `pub` still cites,
+    at its own location. The fixture's own `docs/notes.md` refuses `pub::@-9`, so the exit is 1 by design: the answer
+    holding its findings, none in this file, is what says the engine judged the tree."""
+    if fetch:
+        fetched(world, scopes)
+    text = spelled(OUT_OF_SCOPE[where].format(quoted=QUOTED) + "\nOutside: pub::Ledger.\n")
+    control = f"{NOTES}:{len(text.splitlines())}:10"
+    written(world, scopes.priv, text)
+    answer = judged(world, scopes.priv)
+    shown = f"{where}, {'fetched' if fetch else 'not fetched'}, the file:\n{text}\n"
+    assert "errors" in answer and located(answer) == [], shown + f"the answer: {answer}"
+    cited = sorted((item["token"], item["verdict"], item["location"]) for scope in answer["scopes"].values()
+                   for item in scope["citations"] if item["location"].startswith(NOTES + ":"))
+    verdict = "verified" if fetch else "unverified"
+    assert [(token, judged_as) for token, judged_as, _ in cited] == sorted(
+        [("pub::Ledger", verdict), (spelled("pub::@-1"), verdict)]), shown + f"cited: {cited}"
+    assert dict((token, at) for token, _, at in cited)["pub::Ledger"] == control, \
+        shown + f"pub::Ledger is not cited at the control's {control} alone: {cited}"
+    assert sorted(unverified(answer)) == ([] if fetch else sorted(["pub::Ledger", spelled("pub::@-1")])), \
+        shown + f"unverified: {answer['unverified']}"
+    assert local_names(world, scopes.priv) == [], shown + "priv::State is out of the name scope too"
+
+
 # -- AC-435 -----------------------------------------------------------------------------------------------------------
 
 def test_ac435_a_retired_name_is_refused_with_its_rewrite_which_fix_writes_in_priv_alone(world, scopes):
