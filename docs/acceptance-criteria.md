@@ -166,7 +166,7 @@ configured remote (verified by a connection trace).
 
 ## AC-16 — Install
 
-On a machine with `uv` and Python 3.11+, `uv tool install` from the
+On a machine with `uv` and Python 3.12+, `uv tool install` from the
 repository yields a working `tessr` whose `status` succeeds in a configured repository.
 
 ## AC-17 — Dogfooding
@@ -1621,7 +1621,7 @@ Action's ref; the engine is stopped at the end of the job whether the check pass
 
 ## AC-117 — Platforms
 
-With a Python older than 3.11 the Action fails before installing, naming the version found. The Action runs on Windows
+With a Python older than 3.12 the Action fails before installing, naming the version found. The Action runs on Windows
 runners (AC-192).
 
 ## AC-119 — Judging a schema bump
@@ -2870,7 +2870,7 @@ heading `## Con` keeps its slug Address `con`. Every outcome is the same on macO
 
 ## AC-188 — The commands run on Windows and write true bytes
 
-On a Windows machine (Python 3.11 and 3.12, Git for Windows 2.34.1 or later with the installer's defaults, so
+On a Windows machine (Python 3.12, Git for Windows 2.34.1 or later with the installer's defaults, so
 `core.autocrlf=true`), at a named commit, in a fresh repository and with tessr installed by `pip`: `tessr --help`
 exits 0; `init`, `setup converge`, `mint adr "Use → Postgres 中"`, `setup hooks` run twice (the second replaces
 its own hook and exits 0), a commit through the hook, `check --tree worktree`, `status --json` piped to a file, and
@@ -7134,7 +7134,7 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 
 - `tessr-kb export public` run twice, in two directories, under two locales (`C.UTF-8`, `fr_FR.UTF-8`), with
   `PYTHONHASHSEED` 0 and 1, and at two clock times, writes two files of the same bytes;
-- run under each Python release from 3.11 to 3.14 the CI provides, writes files whose `manifest.json` bytes are equal;
+- run under each Python release from 3.12 to 3.14 the CI provides, writes files whose `manifest.json` bytes are equal;
 - the zip's members are, in order, `manifest.json`, `nodes.jsonl`, `citations.jsonl`, `text.md`, each deflated, dated
   1980-01-01 00:00, with no extra field, no data descriptor and no archive comment;
 - changing one byte of one root's text in the graph, its length and its lines kept, changes that root's bytes in

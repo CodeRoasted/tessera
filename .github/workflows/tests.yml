@@ -5,7 +5,7 @@
 # AC-426 and AC-428); a test that only takes long, AC-8, AC-9, AC-43 and AC-244 among them, is in the parallel half.
 #
 # What runs, by event:
-# - a pull request, and a push to the default branch: `-m "not slow"`, the parallel half, on Python 3.11, the floor.
+# - a pull request, and a push to the default branch: `-m "not slow"`, the parallel half, on Python 3.12, the floor.
 #   While the repository is private these two events start no job (each job's `if:`): hosted minutes are scarce, a run
 #   costs as many minutes as it lasts, and a push already runs tessera.yml, the check and the linter. Once the
 #   repository is public, both run with no edit here.
@@ -55,15 +55,15 @@ on:
       python:
         description: The Python version.
         type: choice
-        options: ["3.11", "3.12", "3.13", "3.14"]
-        default: "3.11"
+        options: ["3.12", "3.13", "3.14"]
+        default: "3.12"
   schedule:
     - cron: "23 3 * * *"
 permissions:
   contents: read
 env:
   MARKS: ${{ github.event_name == 'schedule' && 'all' || inputs.marks || 'not slow' }}
-  PYTHON: ${{ inputs.python || '3.11' }}
+  PYTHON: ${{ inputs.python || '3.12' }}
   SHARDS: "6"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
@@ -277,7 +277,8 @@ jobs:
         shell: bash
         run: python tools/tests_ran.py verify "$RUNNER_TEMP/ran"
   # The two tests whose second producer is CPython's own Unicode 15.0.0 tables run on Python 3.12, the one version
-  # that ships them (3.11 ships 14.0.0, 3.13 15.1.0): on the floor above they skip, by design. A skip here fails.
+  # that ships them (3.13 ships 15.1.0, 3.14 16.0.0). The parts run them too on the floor, 3.12, and skip them by
+  # design on a dispatch of 3.13 or 3.14; this job runs them on 3.12 whatever the event's Python. A skip here fails.
   unicode-15:
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: ubuntu-24.04

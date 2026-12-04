@@ -30,7 +30,7 @@ Each step fails the job on a non-zero exit, except the last.
    Python: `python3` on Linux and macOS, `python` on Windows.
    - A missing command, or one that runs no Python, fails naming the command and its exit code. A Store alias exits
      9009, which bash reads as 49.
-   - A Python older than 3.11 fails naming the version found.
+   - A Python older than 3.12 fails naming the version found.
    - The build that judges is the Action's pinned ref. The step prints `tessr <version>, build <digest>` (UGD-21).
 3. Remote. When `remote` is not `origin`, the Action first adds it as a second name for the checkout's remote URL,
    since `allocator.remote` must name a configured remote (UGD-15). Then, for every name, `origin` included:

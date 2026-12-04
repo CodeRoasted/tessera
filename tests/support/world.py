@@ -420,10 +420,7 @@ def remove_tree(path: Path) -> None:
         function(name)
 
     if path.exists():
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=writable)
-        else:
-            shutil.rmtree(path, onerror=writable)
+        shutil.rmtree(path, onexc=writable)
 
 
 def clone_under_test(path: Path, source: Path = REPO) -> str:

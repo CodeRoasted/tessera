@@ -7,8 +7,8 @@
 # pre-commit runs AC-65's hook file through the framework (UG-7.5); it and its dependencies are pinned at the
 # newest versions uploaded before 2026-10-28, a week before they were pinned, so no release younger than a week
 # reaches the job. Same two sources, all agreeing (2026-11-04). pyyaml is the one compiled wheel: one hash per
-# CPython 3.11 to 3.14 on manylinux x86_64 and on win_amd64, the tests workflow's two legs (the win_amd64 ones of 3.11,
-# 3.13 and 3.14 added 2026-12-04, same two sources agreeing); packaging is pinned above. uv carries its
+# CPython 3.12 to 3.14 on manylinux x86_64 and on win_amd64, the tests workflow's two legs (the win_amd64 ones of 3.13
+# and 3.14 added 2026-12-04, same two sources agreeing; the 3.11 ones dropped with the floor, 2026-12-04); packaging is pinned above. uv carries its
 # manylinux x86_64 and win_amd64 wheels.
 # ruff is the one linter (its rules in pyproject.toml, whose `required-version` names this same version):
 # 0.17.3, the newest uploaded before 2026-10-29, a week before it was pinned. A compiled wheel with no dependency,
@@ -27,7 +27,7 @@ pre-commit==4.7.0 --hash=sha256:2e229038ad3656081b70c27913157e4b636ef306f643f024
 cfgv==3.5.0 --hash=sha256:a8dc6b26ad22ff227d2634a65cb388215ce6cc96bbcc5cfde7641ae87e8dacc0
 identify==2.6.20 --hash=sha256:6a16b69b93187244e0548cbfd25b3e4a6f9a7a2ad784625c3bec2b8d27b81aaa
 nodeenv==1.11.0 --hash=sha256:edaa16e6c14d7cf395d75d4bbd5a26390f4dc06501a33b4e76282b02cc688a25
-pyyaml==6.0.3 --hash=sha256:b8bb0864c5a28024fac8a632c443c87c5aa6f215c0b126c449ae1a150412f31d --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc --hash=sha256:0f29edc409a6392443abf94b9cf89ce99889a1dd5376d94316ae5145dfedd5d6 --hash=sha256:c458b6d084f9b935061bc36216e8a69a7e293a2f1e68bf956dcd9e6cbcd143f5 --hash=sha256:5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b --hash=sha256:9f3bfb4965eb874431221a3ff3fdcddc7e74e3b07799e0e84ca4a0f867d449bf --hash=sha256:79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c --hash=sha256:4a2e8cebe2ff6ab7d1050ecd59c25d4c8bd7e6f400f5f82b96557ac0abafd0ac
+pyyaml==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc --hash=sha256:0f29edc409a6392443abf94b9cf89ce99889a1dd5376d94316ae5145dfedd5d6 --hash=sha256:c458b6d084f9b935061bc36216e8a69a7e293a2f1e68bf956dcd9e6cbcd143f5 --hash=sha256:5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b --hash=sha256:79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c --hash=sha256:4a2e8cebe2ff6ab7d1050ecd59c25d4c8bd7e6f400f5f82b96557ac0abafd0ac
 virtualenv==21.15.0 --hash=sha256:013eb9c340466186ac8923ce920ae05becfa1390fdf3565b7eae0d191a2f4a2e
 distlib==0.4.4 --hash=sha256:cf09d55b1e85a89576b036aeb71550bfd68320f3f21761ca329eadadad918638
 filelock==4.2.4 --hash=sha256:301241438c57936ef93f4243a94f2559022268bfcf9b375a9a72eb0f8db8358e
