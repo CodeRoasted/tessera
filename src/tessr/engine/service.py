@@ -7315,7 +7315,7 @@ class Service:
                                  lambda value: None if value in remotes
                                  else f"{value} is no remote of this clone: {', '.join(remotes)}")
         derived_scope = self._derived_scope(remote)
-        scope = answers.ask(f"Scope [{derived_scope}]", derived_scope, declaring.scope_problem) \
+        scope = answers.ask(f"Scope [{derived_scope}] (from {remote}'s URL)", derived_scope, declaring.scope_problem) \
             if derived_scope is not None else None
         header, branch, checked_out, horizon = self._draft_header(name, remote, scope)
         if preset is not None:

@@ -8225,7 +8225,7 @@ terminal:
   --preset planning --defaults` and `tessr init --preset planning --plan`;
 - `tessr init --plan` exits 0, writes nothing, asks nothing, and prints `init would ask, and this plan takes each
   default in brackets:`, then every question of the criterion whose title begins "tessr init asks on a terminal", in
-  its order and words, each indented by two spaces, from `  Project name [acme]` and `  Scope [acme]` to `  pattern
+  its order and words, each indented by two spaces, from `  Project name [acme]` and `  Scope [acme] (from origin's URL)` to `  pattern
   [technical_docs/history/adr-v1/**]`, then the `not declared:` lines, then `would write
   .tessera/registries.toml:` and the bytes `tessr init --defaults` writes, with no `drafted` line and no `next:`; `--plan --json` carries them as `"draft"`, and the questions as `"questions"`;
   on a repository whose only folder of documents is one `init` does not recognise, `tessr init --plan` exits 0, never

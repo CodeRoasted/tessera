@@ -1814,7 +1814,7 @@ mechanics anyone may run.
     quickstart run: an agent showing the plan to its owner never showed the project's name, its scope, nor where the
     Registry would live, `Create docs/adr?`). Its first line is `init would ask, and this plan takes each default in
     brackets:`, then each question of the list below the terminal would ask, in its order and words, its default in
-    brackets, indented by two spaces: `  Project name [acme]`, `  Scope [acme]`, `  docs/adr: 2 files. Declare it as a
+    brackets, indented by two spaces: `  Project name [acme]`, `  Scope [acme] (from origin's URL)` (the source named since 2026-12-04), `  docs/adr: 2 files. Declare it as a
     registry? [Y/n]`, then that folder's key, prefix and title. The debt line and its questions follow, after the `not
     declared:` lines, as section 2.25.4 says. `--json` carries the questions as `"questions"`, each its words.
 - **The questions, in this order, each showing its default in brackets; Enter keeps it.**

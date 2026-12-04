@@ -481,7 +481,7 @@ def test_ac299_beside_folders_of_prose_the_plan_asks_for_docs_adr_and_says_it_wo
     plan = world.tessr(repo, "init", "--plan")
     assert (plan.code, plan.err) == (0, ""), shown(plan)
     assert lines(plan) == ["init would ask, and this plan takes each default in brackets:", "  Project name [acme]",
-                           "  Scope [acme]", f"  {PROSE_QUESTION}", "would write nothing: no registry declared",
+                           "  Scope [acme] (from origin's URL)", f"  {PROSE_QUESTION}", "would write nothing: no registry declared",
                            f"next: {UNREPORTED_NEXT}"], shown(plan)
     assert state(world, repo, remote) == before, f"a plan wrote:\n{shown(plan)}"
     defaults = world.tessr(repo, "init", "--defaults")

@@ -88,7 +88,7 @@ def test_ac366_init_asks_which_file_is_the_record(world):
     a candidate and excludes the other; Enter elsewhere keeps every default."""
     clone = clone_of(world, TEXT, "asked")
     terminal = Asked(world, clone, "init")
-    for prompt, answer in (("Project name [asked]", ""), ("Scope [asked]", ""),
+    for prompt, answer in (("Project name [asked]", ""), ("Scope [asked] (from origin's URL)", ""),
                            ("Declare it, exclude it, or judge it as it stands? [judge]", "declare"),
                            ("  key [text]", ""), ("  prefix", "RFC")):
         terminal.answer(prompt, answer)

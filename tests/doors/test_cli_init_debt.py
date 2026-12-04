@@ -30,7 +30,7 @@ FIXTURE = {
 
 def declaring(name: str = "acme", files: int = 2) -> tuple[tuple[str, str], ...]:
     """The declaration questions before the debt's in a clone named `name`, each answered by Enter."""
-    return ((f"Project name [{name}]", ""), (f"Scope [{name}]", ""),
+    return ((f"Project name [{name}]", ""), (f"Scope [{name}] (from origin's URL)", ""),
             (f"docs/adr: {files} file{'s' if files != 1 else ''}. Declare it as a registry? [Y/n]", ""),
             ("  key [adr]", ""), ("  prefix [ADR]", ""), ("  title [Architecture decision records]", ""))
 

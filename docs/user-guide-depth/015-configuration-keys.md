@@ -205,7 +205,8 @@ These are the keys every configuration holds, and the ones each Registry needs:
 
 `project.scope` has a default, and `tessr init` asks for it:
 
-- On a terminal, `tessr init` asks it as `Scope [<default>]`. Press Enter to keep the default.
+- On a terminal, `tessr init` asks it as `Scope [<default>] (from <remote>'s URL)`, naming where the default comes
+  from. Press Enter to keep the default.
 - The default is the repository's name on its remote, the name others already know it by, and never your clone's
   folder name. It is the last path segment of the remote's URL, `.git` dropped, lowercased, each run of other
   characters made one `-`. A clone of `git@host:Org/My_Repo.git` gets `scope = "my-repo"`.

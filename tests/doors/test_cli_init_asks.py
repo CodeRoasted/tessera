@@ -41,7 +41,7 @@ FIXTURE = {
 """AC-366's repository: a recognised folder, `docs/roadmap`; `technical_docs/adr`, recognised by its last component; a
 numbered folder recognised by no name, `change_requests`; and a history titled under `ADR`, the prefix of `adr`."""
 PROJECT = "Project name [acme]"
-SCOPE = "Scope [acme]"
+SCOPE = "Scope [acme] (from origin's URL)"
 """The scope `init` derives from the remote's URL, `acme.git` (ADR-33.2.1), asked after the project's name."""
 ROADMAP = "docs/roadmap: 1 file. Declare it as a registry? [Y/n]"
 ADR = "technical_docs/adr: 1 file. Declare it as a registry? [Y/n]"

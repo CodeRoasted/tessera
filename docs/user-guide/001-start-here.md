@@ -58,7 +58,7 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    ```
    $ tessr init
    Project name [acme]
-   Scope [acme]
+   Scope [acme] (from origin's URL)
    docs/decisions: 0 files. Declare it as a registry? [Y/n]
      key [decisions]
      prefix [DEC]
