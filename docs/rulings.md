@@ -1828,7 +1828,7 @@ section "Two towers".
 
 **Informs:** RUL-190; RUL-191.
 
-## RUL-draft-7185c1-1 — Mint headroom: the 2.5 s budget holds at any number of registries, one push for several ledgers, batch mint with --also, and the read-back stays
+## RUL-193 — Mint headroom: the 2.5 s budget holds at any number of registries, one push for several ledgers, batch mint with --also, and the read-back stays
 
 **Date:** 2026-12-04.
 
