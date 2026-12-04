@@ -503,6 +503,10 @@ Built on 2026-11-18.
   registries first, then the Global registry: tessr init, then tessr setup declare <file> --global`, the second
   command repeating the options given. Once `init`'s draft is in the working tree, that command adds the Global
   registry to it, as a second declaration adds to a draft (ADR-26.2.23).
+  *Amended* on 2026-12-04, from a newcomer's run: `tessr init`, in a repository of prose folders, declared nothing
+  and sent the reader back here. The `next:` is now `declare a registry first: tessr setup declare <folder> --prefix
+  <PREFIX>; then the global registry: tessr setup declare <file> --global`, the declaration that writes `[project]`
+  and `[allocator]` where no configuration exists (ADR-26.2.21), whichever folders the repository holds.
   - **Why no draft around it.** A configuration declares at least one Registry (UG-15.3): names cite the entries of
     a project's registries and the documents that define them. A draft holding the Global registry alone is a
     configuration the schema refuses, and opening it would be a change of shape for a project of names alone, a use

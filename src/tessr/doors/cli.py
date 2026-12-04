@@ -1104,7 +1104,8 @@ def _parser() -> _Parser:
                                        "the current directory", kind=FOLDERS)
     declared.add_argument("--global", dest="declares_global", action="store_true",
                           help="declare the global registry, whose names the file's table declares; the file is "
-                               "created when absent")
+                               "created when absent; it joins a configuration that declares a registry, and the file "
+                               "lies outside every registry's folder")
     declared.add_argument("--key", metavar="key", help="the registry's key; default: tessr's for a folder init "
                                                        "recognises, else the folder's name; lexicon with --global", kind=NONE)
     declared.add_argument("--prefix", metavar="PREFIX", help="the registry's prefix, taken for good once its ledger exists; "

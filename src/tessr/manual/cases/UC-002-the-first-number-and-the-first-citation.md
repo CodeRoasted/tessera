@@ -88,7 +88,7 @@ See: [the prefix and the file-name template](../../../../docs/user-guide/016-cha
 
 ## 11. I want a glossary whose terms are checked
 
-Declare your glossary file as a Global registry, once, with `tessr setup declare <file> --global`. Each name is then minted like a document, in that Registry. From then on, writing a declared name in its exact case cites it, `tessr brief "<name>"` prints what it means, and a name you retire is refused wherever it is still written.
+Declare your glossary file as a Global registry, once, with `tessr setup declare <file> --global`, after a first Registry and outside its folder. Each name is then minted like a document, in that Registry. From then on, writing a declared name in its exact case cites it, `tessr brief "<name>"` prints what it means, and a name you retire is refused wherever it is still written.
 
 See: [declared names: the Global registry](../../../../docs/user-guide/012-names-and-glossaries.md#1-declaring-a-glossary), [seeing the Global registry a glossary file would declare](../examples/EX-002-tessr-setup-declare.md#3-see-the-global-registry-a-glossary-file-would-declare-writing-nothing).
 

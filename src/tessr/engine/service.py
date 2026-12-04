@@ -8301,8 +8301,9 @@ class Service:
             if commit is None or not checking.plain_config(self.git, commit)[REGISTRIES_FILE]:
                 raise fail("E-CONFIG-SOURCE", path, "a Global registry is declared into a configuration that declares "
                            "a Registry, and none exists here", f"{REGISTRIES_FILE} declaring a Registry, on the default "
-                           "branch or in your working tree", "none", "declare your registries first: tessr init; then the global "
-                           f"registry: {declaring.global_command(path, key, prefix, title, column)}",
+                           "branch or in your working tree", "none", "declare a registry first: tessr setup declare <folder> "
+                           "--prefix <PREFIX>; then the global registry: "
+                           f"{declaring.global_command(path, key, prefix, title, column)}",
                            path=path)
             base, branch, _, _ = self._draft_header(name, remote)
             state = DesiredState(None, tomllib.loads(base)["project"]["name"], branch, remote, {})

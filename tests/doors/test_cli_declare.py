@@ -843,21 +843,23 @@ def test_adr26_2_25_3_global_refuses_a_debt_option_before_writing_anything(world
 NO_CONFIGURATION = ("tessr: error[E-CONFIG-SOURCE]: docs/lexicon.md: a Global registry is declared into a "
                     "configuration that declares a Registry, and none exists here; expected .tessera/registries.toml "
                     "declaring a Registry, on the default branch or in your working tree, found none.\n"
-                    "  next: declare your registries first: tessr init; then the global registry: tessr setup "
-                    "declare docs/lexicon.md --global --key names\n")
+                    "  next: declare a registry first: tessr setup declare <folder> --prefix <PREFIX>; then the "
+                    "global registry: tessr setup declare docs/lexicon.md --global --key names\n")
 """AC-416's refusal of `--global` in a clone whose default branch and working tree hold no configuration."""
 
 
 @pytest.mark.parametrize("plan", [False, True], ids=["act", "plan"])
-def test_ac416_global_with_no_configuration_is_refused_and_its_next_declares_adr_then_names(world, tmp_path, plan):
+def test_ac416_global_with_no_configuration_is_refused_and_its_next_declares_a_folder_then_names(world, tmp_path,
+                                                                                               plan):
     """AC-416: in a clone of a remote whose default branch and working tree hold no configuration, `setup declare
     docs/lexicon.md --global --key names`, `--plan` included, exits 1 with `E-CONFIG-SOURCE` at the file and the
-    `next:` that runs `init` first, writing nothing; that `next:` run as printed, `tessr init --defaults` in place of
-    its first command, leaves a configuration declaring `adr` and the Global registry `names`."""
+    `next:` that declares a folder first, writing nothing; that `next:` run as printed, its placeholders filled, on a
+    repository whose one folder of documents `init` neither recognises nor finds numbered, leaves a configuration
+    declaring `notes` and the Global registry `names`."""
     remote = world.bare("acme.git")
     seed = world.repo("acme-seed")
-    (seed / "docs/adr").mkdir(parents=True)
-    write_lf(seed / "docs/adr/0001-a.md", "# A\n")
+    (seed / "notes").mkdir(parents=True)
+    write_lf(seed / "notes/weekly.md", "# Weekly\n")
     world.commit_all(seed, "a decision")
     world.git(seed, "remote", "add", "origin", str(remote))
     world.git(seed, "push", "-q", "origin", "main")
@@ -867,12 +869,12 @@ def test_ac416_global_with_no_configuration_is_refused_and_its_next_declares_adr
     result = declare(world, repo, tmp_path, LEXICON, "--global", "--key", "names", *(["--plan"] if plan else []))
     assert (result.code, result.out, result.err) == (1, "", NO_CONFIGURATION), shown(result)
     assert tree_state(world, repo) == before, "a refused declaration wrote"
-    first, second = NO_CONFIGURATION.splitlines()[1].split(": tessr init; then the global registry: ")
-    assert first == "  next: declare your registries first", first
-    run_next(world, repo, tmp_path, "tessr init --defaults")
+    first, second = NO_CONFIGURATION.splitlines()[1].removeprefix("  next: declare a registry first: ").split(
+        "; then the global registry: ")
+    run_next(world, repo, tmp_path, first.replace("<folder>", "notes").replace("<PREFIX>", "NOTE"))
     run_next(world, repo, tmp_path, second)
     declared = tomllib.loads((repo / CONFIG).read_text("utf-8"))
-    assert "adr" in declared["registries"] and declared["global"]["key"] == "names", declared
+    assert "notes" in declared["registries"] and declared["global"]["key"] == "names", declared
 
 
 def test_ac417_a_name_with_no_global_registry_names_its_declaration_which_runs(world, tmp_path):

@@ -9140,11 +9140,11 @@ In a clone of a remote whose configuration declares no Global registry:
   declare docs/lexicon.md --global --key names`, and the same with `--plan`, exit 1 with `tessr:
   error[E-CONFIG-SOURCE]: docs/lexicon.md: a Global registry is declared into a configuration
   that declares a Registry, and none exists here; expected .tessera/registries.toml declaring a Registry, on the
-  default branch or in your working tree, found none.` and `  next: declare your registries first: tessr init;
-  then the global registry: tessr setup declare docs/lexicon.md --global --key names`, never
-  `E-ENGINE-INTERNAL` or `E-CONFIG-SCHEMA`; on a fixture holding `docs/adr/0001-a.md`, that `next:` run as printed,
-  `tessr init --defaults` in place of the first command, leaves a working tree whose configuration declares `adr`
-  and the Global registry `names`;
+  default branch or in your working tree, found none.` and `  next: declare a registry first: tessr setup declare
+  <folder> --prefix <PREFIX>; then the global registry: tessr setup declare docs/lexicon.md --global --key names`,
+  never `E-ENGINE-INTERNAL` or `E-CONFIG-SCHEMA`; on a fixture holding `notes/weekly.md`, a folder `init` neither
+  recognises nor finds numbered, that `next:` run as printed, `notes` and `NOTE` in place of its placeholders, leaves
+  a working tree whose configuration declares `notes` and the Global registry `names`;
 - in each case, no file is written or created.
 
 ## AC-417 — A command that needs a global registry the project lacks names setup declare --global as its next line
