@@ -1102,10 +1102,10 @@ class Server:
         Windows); the clone is the working tree that directory is in. Another scheme, a directory in no git working
         tree, or a clone the server does not serve (`serves`, UG-5.1) answers no link and contacts no engine. Without
         `cwd` (a terminal whose directory the editor does not know: no shell integration, no creation directory), the
-        clone is the window's served clone when it has met exactly one (`served`), else there is no link and no engine is
-        contacted. A failure answers no link and is shown once, as for the five reads. Only an address that opens is
-        a link: the engine's `refused` and `retired` ones (the editor's red and grey) have no location to open, and a
-        terminal's only hover is a link's tooltip."""
+        clone is the window's served clone when it has met exactly one (`served`), else there is no link and no
+        engine is contacted. A failure answers no link and is shown once, as for the five reads. Only an address that
+        opens is a link: the engine's `refused` and `retired` ones (the editor's red and grey) have no location to
+        open, and a terminal's only hover is a link's tooltip."""
         text, cwd = params.get("text"), params.get("cwd")
         if not isinstance(text, str) or not isinstance(cwd, (str, type(None))):
             raise ResponseError(INVALID_REQUEST, f'{TERMINAL_LINKS} takes {{"text": string, "cwd"?: string}}')

@@ -1527,6 +1527,25 @@ def test_ac222_a_clone_below_a_folder_is_served_while_the_window_shows_something
         "a": ["/v1/text-links"] * 2, "b": [], "outside": []}, "only the lines read in A reached an engine"
 
 
+def test_ac222_a_folder_below_a_clone_s_root_serves_that_whole_clone_and_no_clone_beside_it(tmp_path):
+    """A folder opened below a Tessera clone's root, its `docs/`: the folder's own clone is served, its documents
+    outside the folder included, and listed among the served clones; a Tessera clone beside it, outside the folder, is
+    not."""
+    root = tmp_path.resolve()
+    clone, beside = root / "clone", root / "beside"
+    for repo in (clone, beside):
+        (repo / ".tessera").mkdir(parents=True)
+        write_lf(repo / ".tessera/registries.toml", "")
+        run_bounded(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    (clone / "docs").mkdir()
+    server = Server(BytesIO(), BytesIO(), clone / "docs")
+    server._request("initialize", {"processId": None, "capabilities": {},
+                                   "workspaceFolders": [{"uri": (clone / "docs").as_uri(), "name": "docs"}]})
+    assert server.served() == [clone], server.served()
+    assert server.path_of((clone / "README.md").as_uri()) == (clone, "README.md"), "outside the folder, in its clone"
+    assert server.path_of((beside / "README.md").as_uri()) is None, "a clone beside the folder's own"
+
+
 def test_ac222_a_configuration_error_is_shown_preceded_by_its_clone_and_the_reads_answer_as_ac83_says(world):
     """A window of two served clones in Local mode, A's working tree naming a default branch A lacks: `E-CONFIG-SOURCE`,
     located in no file of A, is shown once with A's path and a line break before it; A's reads answer with the default

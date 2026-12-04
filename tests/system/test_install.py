@@ -325,7 +325,8 @@ def test_ac222_the_extension_starts_only_in_a_window_holding_a_tessera_clone_and
     below it, and the glue searches that line's glob, read from its manifest, in each folder of the window; which
     documents the server answers for stays the server's (ADR-25.2.1), so the glue names no Tessera path."""
     manifest = json.loads((REPO / EXTENSION / "package.json").read_text("utf-8"))
-    assert manifest["activationEvents"] == ["workspaceContains:**/.tessera/registries.toml"], manifest["activationEvents"]
+    assert manifest["activationEvents"] == ["workspaceContains:**/.tessera/registries.toml"], \
+        manifest["activationEvents"]
     glue = (REPO / EXTENSION / "extension.js").read_text("utf-8").lower()
     assert not [word for word in ("registries.toml", ".tessera", "showmessage") if word in glue], glue
     assert "packagejson" in glue and "activationevents" in glue, glue
