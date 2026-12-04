@@ -1235,8 +1235,8 @@ citations that hold an AC-217 token. References list their locations by path (UT
 after the node's own line when `includeDeclaration` asks for it.
 
 `workspace/executeCommand` `tessr.brief` with the arguments `[{"address": <a>}]`, `<a>` an Address or a declared
-name, answers, as text, the brief of `<a>` in the first folder's own served clone, in the folders' order; `null` where
-no folder's own clone is served; with `[<uri>,
+name, answers, as text, the brief of `<a>` in the window's one candidate clone, as `tessr/terminalLinks` without a
+`cwd` reads a line (AC-228); `null` otherwise; with `[<uri>,
 <position>]` it answers the brief of the Address or name at that position, `null` where no served clone holds the
 document, and at a position with no Address and no name the `E-BRIEF-TERM` refusal as an error response (`-32803`);
 any other arguments, `[{"term": <a>}]` among them, are refused InvalidRequest (`-32600`), and any other command
@@ -3863,9 +3863,9 @@ Through the engine's `POST /v1/text-links` `{"text", "tree": "worktree", "units"
 
 Through `tessr system lsp` over stdio:
 
-- `tessr/terminalLinks` with `cwd` absent or `null` reads the line in the window's served clone when the clones the
-  window shows are exactly one Tessera clone and it is a folder's own; when they are none, two or more, or a clone
-  below a folder, it answers `{"links": []}` and makes no engine call;
+- `tessr/terminalLinks` with `cwd` absent or `null` reads the line in the window's one candidate clone, the
+  candidates being the folders' own served clones and the shown clones below a folder, when there is exactly one
+  candidate and it is a folder's own; otherwise it answers `{"links": []}` and makes no engine call;
 - a request whose `text` is not a string, or whose `cwd` is present and neither a string nor `null`, is refused
   InvalidRequest (`-32600`) with the message `tessr/terminalLinks takes {"text": string, "cwd"?: string}`, and makes
   no engine call;

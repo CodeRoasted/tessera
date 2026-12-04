@@ -751,6 +751,14 @@ class Server:
         published = sorted((clone for clone, paths in list(self.published.items()) if paths), key=str)
         return self._serving([*documents, *published])
 
+    def sole_clone(self) -> Path | None:
+        """The clone a read that names no clone is read in (ADR-25.2.1): the window's one candidate, when the
+        candidates, the folders' own served clones and the shown clones below a folder, are exactly one and it is a
+        folder's own; else None, since the server never guesses among clones."""
+        own = self.folder_clones()
+        candidates = [*own, *(clone for clone in self.shown_clones() if clone not in own)]
+        return candidates[0] if len(candidates) == 1 and candidates[0] in own else None
+
     def _serving(self, clones: Iterable[Path]) -> list[Path]:
         """Each distinct clone of `clones` that the server `serves`, in their order."""
         out: list[Path] = []
@@ -1111,8 +1119,8 @@ class Server:
         Windows); the clone is the working tree that directory is in. Another scheme, a directory in no git working
         tree, or a clone the server does not serve (`serves`, UG-5.1) answers no link and contacts no engine. Without
         `cwd` (a terminal whose directory the editor does not know: no shell integration, no creation directory), the
-        clone is the one the window shows when it shows exactly one (`shown_clones`) and that one is a folder's own
-        (`folder_clones`); else there is no link and no engine is contacted (ADR-25.2.1). A failure answers no link
+        clone is the window's one candidate (`sole_clone`); without one there is no link and no engine is contacted
+        (ADR-25.2.1). A failure answers no link
         and is shown once, as for the five reads. Only an address that opens is a link: the engine's `refused` and
         `retired` ones (the editor's red and grey) have no location to open, and a terminal's only hover is a link's
         tooltip."""
@@ -1120,8 +1128,7 @@ class Server:
         if not isinstance(text, str) or not isinstance(cwd, (str, type(None))):
             raise ResponseError(INVALID_REQUEST, f'{TERMINAL_LINKS} takes {{"text": string, "cwd"?: string}}')
         if cwd is None:
-            shown = self.shown_clones()
-            clone = shown[0] if len(shown) == 1 and shown[0] in self.folder_clones() else None
+            clone = self.sole_clone()
         else:
             parsed = urlparse(cwd)
             directory = file_path(parsed.path) if parsed.scheme == "file" else None
@@ -1136,8 +1143,8 @@ class Server:
                           if link["kind"] == OPENS]}
 
     def _brief(self, params: Any) -> Any:
-        """`tessr.brief`: of an address or a name, read in the first folder's own clone (`folder_clones`); of a
-        position, in its document's clone. Silent (`null`) where no folder's own clone, or no clone of the position, is
+        """`tessr.brief`: of an address or a name, read in the window's one candidate clone (`sole_clone`); of a
+        position, in its document's clone. Silent (`null`) without a candidate, or where no clone of the position is
         served. Its arguments are `[{"address": string}]` or `[uri string, {"line": int, "character": int}]`, each
         checked before it is read: any other shape is refused InvalidRequest, and the server serves on."""
         if not isinstance(params, dict):
@@ -1146,10 +1153,9 @@ class Server:
             raise ResponseError(METHOD_NOT_FOUND, f"tessr system lsp has no command {params.get('command')}")
         arguments = params.get("arguments") or []
         if _is_address(arguments):
-            own = self.folder_clones()
-            if not own:
+            clone = self.sole_clone()
+            if clone is None:
                 return None
-            clone = own[0]
             payload = self.engine(clone, "/v1/brief", {"term": arguments[0]["address"], "tree": "worktree",
                                                        "named": True})
         elif _is_position(arguments):

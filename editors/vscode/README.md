@@ -74,8 +74,8 @@ address: VS Code hands it the line under the pointer, it sends the line and the 
 (`tessr/terminalLinks`), and the server answers the spans, tooltips and locations from the engine (UG-5.2, terminal
 links). The terminal's directory is the one shell integration reports, else the one the terminal was created in.
 A terminal with neither (shell integration not active, a default profile) sends its lines without a directory, and
-the server reads them in the one clone the window shows, by an open document or a diagnostic, when that clone is a
-folder's own. When the window shows no clone, two or more, or a clone below a folder, such a terminal has no links:
+the server reads them in the window's only Tessera clone that is a folder's own, when no other folder's clone is
+served and no clone below a folder holds an open document or a diagnostic. Otherwise such a terminal has no links:
 the server never guesses which clone a line was printed in. The directory judges every line of the terminal, scrollback included: a line
 printed before a `cd` into another clone is read in the clone the shell is in now. A request that fails (not one
 VS Code cancels because the pointer moved on) is written to the Tessera output channel (`Output` panel, `Tessera`).

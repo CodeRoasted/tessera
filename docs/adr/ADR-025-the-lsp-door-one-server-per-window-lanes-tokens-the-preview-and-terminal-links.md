@@ -27,8 +27,9 @@ record states why the door is built as it is, where a choice was made between de
   engine until its idle exit.
 - **The server never searches a folder for its clones.** A clone below a folder is known by a document or a directory
   of its own. Listing the clones would cost a walk of the tree with no bound, and a list that ages. So a read that
-  names no clone (a terminal line with no directory, or `tessr.brief` of an Address) is read in a folder's own clone
-  and never in a clone below a folder: the server cannot know that such a clone is the only one (section 2.6).
+  names no clone (a terminal line with no directory, or `tessr.brief` of an Address) is read in the window's one
+  candidate, the candidates being the folders' own served clones and the shown clones below a folder, and only when
+  that one is a folder's own: the server cannot know that a clone below a folder is the only one (section 2.6).
 - **The extension starts the server where its manifest's glob, `**/.tessera/registries.toml`, finds a file in a
   folder**; which documents are answered stays the server's. The start is wider than the serving: a file found at no
   clone's root starts a server that answers nothing.

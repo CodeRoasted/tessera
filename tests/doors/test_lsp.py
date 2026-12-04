@@ -164,9 +164,10 @@ def test_ac83_references_are_by_path_bytes_line_and_column_after_the_node_s_own_
     session.close()
 
 
-def test_ac83_tessr_brief_of_an_address_or_name_reads_the_first_served_clone(world):
-    """`[{"address": "Ledger"}]` answers, as text, the brief `tessr brief Ledger` prints in the window's first served
-    clone, whichever folder holds the editor's working directory; the second clone's row reads otherwise."""
+def test_ac83_tessr_brief_of_an_address_or_name_reads_the_window_s_one_candidate_clone(world):
+    """`[{"address": "Ledger"}]` answers, as text, the brief `tessr brief Ledger` prints in the window's one candidate
+    clone, whichever folder holds the editor's working directory, the second clone's row reading otherwise; in a
+    window of both clones it answers `null`: the server never guesses between them (ADR-25.2.1)."""
     first, second = brief_repo(world, "first"), brief_repo(world, "second")
     lexicon = second / "docs/lexicon.md"
     write_lf(lexicon, lexicon.read_text("utf-8").replace("allocation history", "allocation record"))
@@ -176,11 +177,12 @@ def test_ac83_tessr_brief_of_an_address_or_name_reads_the_first_served_clone(wor
         assert shown.code == 0, shown.out + shown.err
         printed[clone] = shown.out
     assert printed[first] != printed[second], "the two clones' briefs must differ for the order to show"
-    for folders in ([first, second], [second, first]):
+    for folders in ([first], [second], [first, second]):
         session = Session(world, second, folders=folders)
         answer = session.request("workspace/executeCommand", {"command": "tessr.brief", "arguments": [{"address": "Ledger"}]})
         session.close()
-        assert answer + "\n" == printed[folders[0]], (folders, answer)
+        expected = printed[folders[0]].removesuffix("\n") if len(folders) == 1 else None
+        assert answer == expected, (folders, answer)
 
 
 def test_ac83_tessr_brief_at_a_position_is_the_brief_of_the_address_or_name_there(world, tmp_path):
@@ -959,15 +961,12 @@ def show(server: Server, clone: Path, name: str = "x.md") -> None:
 
 
 @pytest.mark.parametrize("no_cwd", NO_CWD)
-def test_ac228_a_line_without_cwd_is_read_in_the_one_clone_the_window_shows_when_it_is_a_folder_s_own(
-        tmp_path, no_cwd):
-    """The window's folder's own clone, before it shows anything, has no link: the server never guesses which clone
-    a line without a directory was printed in (ADR-25.2.1); once a buffer of it is open, the line is read there."""
+def test_ac228_a_line_without_cwd_is_read_in_the_window_s_one_candidate_clone_with_nothing_open(tmp_path, no_cwd):
+    """A window whose one folder is a Tessera clone, nothing open: that clone is the window's one candidate, a
+    folder's own, and the line is read there (ADR-25.2.1)."""
     server, engines = window(tmp_path, ["only"])
     clone = (tmp_path / "only").resolve()
-    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}, \
-        "a folder's own clone the window does not show"
-    show(server, clone)
+    assert server.shown_clones() == [], server.shown_clones()
     answer = server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd})
     tooltip = "DEC-1 · \u200bFirst · \u200bdec · \u200bdocs/\u2060dec/\u2060DEC-\u20601.md:1 · \u200bbound"
     assert answer == {"links": [{"start": 4, "end": 9, "tooltip": tooltip,
@@ -979,12 +978,13 @@ def test_ac228_a_line_without_cwd_is_read_in_the_one_clone_the_window_shows_when
 
 @pytest.mark.parametrize("no_cwd", NO_CWD)
 def test_ac228_a_line_without_cwd_in_a_window_of_two_served_clones_has_no_link_and_contacts_no_engine(tmp_path, no_cwd):
+    """Two folders, each a Tessera clone: two candidates, whatever the window shows, nothing open or one of them
+    shown; the server never guesses which one the line was printed in."""
     server, engines = window(tmp_path, ["left", "right"])
-    for name in ("left", "right"):
-        show(server, (tmp_path / name).resolve())
-    shown = server.shown_clones()
-    assert shown == [(tmp_path / "left").resolve(), (tmp_path / "right").resolve()], shown
-    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}
+    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}, "nothing open"
+    show(server, (tmp_path / "left").resolve())
+    assert server.shown_clones() == [(tmp_path / "left").resolve()], server.shown_clones()
+    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}, "one of two shown"
     assert {name: engine.requests for name, engine in engines.items()} == {"left": [], "right": []}
 
 
@@ -1608,7 +1608,9 @@ def test_ac83_brief_of_an_address_reads_the_first_folder_s_own_clone_never_a_clo
     assert brief() is None, "the clone the window shows lies below a folder: the server does not guess it"
     server._notification("workspace/didChangeWorkspaceFolders", {"event": {
         "added": [{"uri": own.as_uri(), "name": "own"}], "removed": []}})
-    assert brief() == "brief read in own"
+    assert brief() is None, "two candidates, the folder's own clone and the one shown below a folder"
+    server._notification("textDocument/didClose", {"textDocument": {"uri": (below / "x.md").as_uri()}})
+    assert brief() == "brief read in own", "the one candidate, a folder's own"
     assert ([path for _, path, _ in engines[below].requests], [path for _, path, _ in engines[own].requests]) == (
         [], ["/v1/brief"]), "the brief is read in the folder's own clone alone"
 

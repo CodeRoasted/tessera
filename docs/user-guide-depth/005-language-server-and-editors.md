@@ -383,9 +383,9 @@ DEC-4 · Storage · decisions · docs/decisions/DEC-004-storage.md:1 · bound
 - The terminal's current directory decides the clone, for every line, scrollback included. A line printed before a
   `cd` is read in the clone the shell is in now.
 - The current directory is the one shell integration reports, else the one the terminal was created in. With neither,
-  the line is read in the one clone the window shows, by an open document or a diagnostic, when that clone is a
-  folder's own. When the window shows no clone, two or more, or a clone below a folder, no line links: the server
-  never guesses which clone the line was printed in.
+  the line is read in the window's only Tessera clone that is a folder's own, when no other folder's clone is served
+  and no clone below a folder holds an open document or a diagnostic. Otherwise no line links: the server never
+  guesses which clone the line was printed in.
 - Only an Address that opens gets a link. A line longer than 2,000 UTF-16 code units gets none.
 - `terminal.integrated.enableFileLinks` does not turn the links off.
 - In a remote window (WSL, SSH, a container), the location opens on the remote side, with no setting.
