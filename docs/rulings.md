@@ -1816,3 +1816,14 @@ section "Two towers".
 5. **The Founder's words on a published ruling are kept nowhere but this repository's history**: no file and no second registry holds them.
 
 **Informs:** RUL-190; RUL-179.
+
+## RUL-draft-0a6daa-1 — The Founder validates the registries and every tool, and Tessera goes public
+
+**Date:** 2026-12-04.
+
+**Decision:**
+
+1. **The Founder validates the registries and every tool** on the stabilized state: the User guide and its depth, the command examples, the user cases, the decision records, criteria and rulings, the README, the command line, the editor, the agent plugin, the commit hook and the Action.
+2. **Tessera goes public** as `CodeRoasted/tessera`, a pre-alpha, its code and public registries living there alone.
+
+**Informs:** RUL-190; RUL-191.
