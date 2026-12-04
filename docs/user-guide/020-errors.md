@@ -10,7 +10,7 @@ view, the number may have been granted in another clone since the last fetch,
 so fetch before anything else, and never mint to make it resolve: a mint grants
 the next number, never the one cited. An id written as an example goes in a
 code span, and a file of fixtures in citations.exclude.
-see: docs/user-guide/001-start-here.md#2-the-first-minutes in Tessera's source repository
+see: docs/user-guide-depth/020-errors-by-code.md#37-citations-and-links in Tessera's source repository
 ```
 
 It answers with no repository, for every code `tessr` can print.
