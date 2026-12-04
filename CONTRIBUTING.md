@@ -75,10 +75,11 @@ waiting at the head of the queue when the worker reaches the first of them run a
 
 ## The tests workflow
 
-`.github/workflows/tests.yml` runs Tessera's own test suite on a GitHub-hosted Linux runner. It installs its tools
-pinned: the Python ones from `.github/test-requirements.txt` under `--require-hashes`, and Claude Code as the native
-binary at the version `tests/fixtures/validated-claude-code-version.json` records, checked against its sha256 before
-it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails when
+`.github/workflows/tests.yml` runs Tessera's own test suite on GitHub-hosted runners, a Linux leg and a Windows leg
+in parallel; the Linux leg's verdict `linux` is a required check, the Windows leg's `windows` is not yet. It installs
+its tools pinned: the Python ones from `.github/test-requirements.txt` under `--require-hashes`, and Claude Code as the
+native binary at the version `tests/fixtures/validated-claude-code-version.json` records, checked against its sha256
+before it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails when
 the workflow installs another one.
 
 **The linter runs before the suite.** The workflow's first check is `ruff check src tests tools ci`, at the version
