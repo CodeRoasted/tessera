@@ -189,7 +189,7 @@ def colliding_pair(directory: Path) -> tuple[str, str]:
     for pair in (("Upper.md", "upper.md"), ("Caf\u00e9.md", "Cafe\u0301.md")):
         with tempfile.TemporaryDirectory(dir=directory) as probe:
             for name in pair:
-                (Path(probe) / name).write_text(name, "utf-8")
+                write_lf(Path(probe) / name, name)
             if sorted(os.listdir(probe)) == sorted(pair):
                 return pair
     raise AssertionError(f"this disk holds neither pair of colliding names under {directory}")
