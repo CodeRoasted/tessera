@@ -417,8 +417,10 @@ class Scan:
     conflicts: list[tuple[int, int, int]] = field(default_factory=list)
     foreign: list[ForeignCitation] = field(default_factory=list)
     heads: list[tuple[int, int, int, str]] = field(default_factory=list)
-    """In a markdown file's prose, each foreign head, `(line, start, end, scope)`: the span from a scope to the end of
-    the first word after its `::` (`HEAD`), whatever the scope; the name scan claims those of a declared scope."""
+    """In a markdown file's prose of the name scope, each foreign head, `(line, start, end, scope)`: the span from a
+    scope to the end of the first word after its `::` (`HEAD`), whatever the scope; the name scan claims those of a
+    declared scope. A name after a scope is read where a local name is (ADR-33.2.11), so a block quote's line or the
+    front matter's, which the name scope blanks, holds no head."""
 
 
 def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None, slugs: str) -> Scan:
@@ -441,6 +443,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     destinations: dict[int, set[tuple[int, int]]] = {}
     for link in written:
         destinations.setdefault(link.destination_line, set()).add((link.destination_start, link.destination_end))
+    unscoped = {number for first, last in scope["out"] for number in range(first, last + 1)} if scope else set()
     for source in split_lines(data):
         if source.number in code_lines:
             continue
@@ -450,7 +453,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
         tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held])
         foreign.extend(foreign_cited(path, source.number, start, end, scope, token)
                        for start, end, scope, token in tokens)
-        if scope is not None:
+        if scope is not None and source.number >= scope["body"] and source.number not in unscoped:
             outside = spans.get(source.number, [])
             heads.extend((source.number, match.start(), match.end(), match.group(1))
                          for match in HEAD.finditer(source.text)

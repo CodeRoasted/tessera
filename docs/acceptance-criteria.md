@@ -9559,6 +9559,9 @@ In `priv`, with `pub` fetched:
   the folded match;
 - `pub::Ledger-2` is no name Citation; `pub::ADR-1` is a foreign Address, never a name;
 - in `src/x.rs`, a file read whole, `pub::Ledger` cites nothing; in markdown code it cites nothing;
+- in a block quote, nested or not, held in a list item or holding a list, and in the front matter, `pub::Ledger`,
+  `pub::Ledgr` and `priv::State` cite nothing, with no finding, and `pub::ADR-1` there is a foreign Address; the same
+  with `pub` not fetched, where nothing but `pub::ADR-1` is listed under `unverified`;
 - `std::fmt` and `tesera::Ledger` in markdown prose cite nothing, with no finding and no notice;
 - `priv::State`, the repository's own scope written, cites `priv`'s own `State`, and so does `priv::state`;
 - the language server gives `pub::Desired State` one semantic token covering the scope, `::` and the name.
