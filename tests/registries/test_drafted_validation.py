@@ -264,6 +264,9 @@ def test_ac469_on_a_drafting_tree_each_act_plan_and_the_unregistered_finding_say
     world.git(a, "checkout", "-q", "main")
     on_main = ok(world.tessr(a, "adopt", "docs/decisions/new.md", "--plan"), "adopt --plan on main").out
     assert DRAFTED_PLAN not in on_main, on_main
+    granted = [error["message"].rsplit("; ", 1)[1] for error in world.tessr(a, "check", "--json").json()["unfinished"]
+               if error["code"] == "E-ENTRY-UNREGISTERED"]
+    assert granted == ["adopting it gives it a number for good"], granted
 
 
 def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):

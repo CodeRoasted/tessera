@@ -6117,7 +6117,7 @@ class Service:
             titles = self._default_titles(state, heads, [identifier, successor, replaced])
             result.update({"plan": True, "retiring": viewed.row(number).state == ledger.ACTIVE, "title": titles[0],
                            "by_title": titles[1], "replaces_title": titles[2],
-                           **({"drafting": True} if not now and self._drafts_every_act(state) else {})})
+                           **({"drafting": True} if self._drafts_every_act(state) else {})})
             form = reading.form if reading is not None else None
             return _with_refusal({**result, "configuration": checking.selected_configuration(self.git, state, form)},
                                  guards[0] if guards else None)
