@@ -414,6 +414,10 @@ INIT_EMPTY_NEXT = ("if your documents are in a folder, as a not declared: line a
                    "<folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
 """The `next:` of `E-INIT-EMPTY` (ADR-26.2.21): the declaration a `not declared:` line names, or the conventional
 folder created and declared, which `tessr setup declare` runs on a working tree holding no configuration."""
+INIT_UNREPORTED_NEXT = ("if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you have "
+                        "none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
+"""`INIT_EMPTY_NEXT` when no `not declared:` line prints above it: folders of documents, none numbered and none
+recognised (ADR-26.2.21)."""
 INIT_UNCOMMENT_NEXT = ("uncomment the table of each folder to declare in .tessera/registries.toml, then run again: "
                        "tessr init")
 """The `next:` of `E-INIT-EMPTY` for a configuration declaring nothing, as `init --plan` writes one (ADR-26.2.24.2)."""
@@ -432,7 +436,7 @@ def _init_empty_next(proposals: list[dict[str, Any]]) -> str:
         return "; ".join(commands)
     if len(reported) == 1 and reported[0]["path"] == ROOT:
         return f"{ROOT_CHOICE}: {commands[0]}"
-    return INIT_EMPTY_NEXT
+    return INIT_EMPTY_NEXT if reported else INIT_UNREPORTED_NEXT
 
 
 ROOT_CHOICE = "choose the key and the prefix of these records"
@@ -607,6 +611,10 @@ class _Decided:
     prefix their names state: none when it holds none, or when their one prefix's Registry is drafted there."""
     judged: frozenset[str] = frozenset()
     """The numbered folders a terminal answered `judge`, judged as they stand (ADR-26.2.23)."""
+    beside: bool = False
+    """Whether the default registry was offered beside folders of documents, none numbered and none recognised, and
+    declined (ADR-26.2.21): the draft then declares nothing, and `init` refuses `E-INIT-EMPTY`, which its plan
+    states as writing nothing."""
 
 
 def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = None,
@@ -7192,6 +7200,9 @@ class Service:
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
                 **({"debt": debt} if debt is not None else {})}
+        if text is None and plan:
+            return {"drafted": False, "plan": True, **told, "questions": questions, "draft": None,
+                    "next": _init_empty_next(proposals)}
         if text is None:
             return {"drafted": False, **told, "nothing_declared": True,
                     "next": "; ".join(root["command"] for root in decided.roots) if decided.roots
@@ -7340,10 +7351,12 @@ class Service:
 
         chosen: list[_Chosen] = [drafted_root] if drafted_root is not None else []
         declined = False
+        offered = any(found.reported for found in folders)
         for found in folders:
             files = self._markdown_files(found.path) if found.recognised is not None else []
             if not files:
                 continue
+            offered = True
             owner = next((key for key, held in declared.items() if held.path == found.path), None)
             if owner is not None:
                 chosen.append(_Chosen(found.path, OWNED, owner))
@@ -7380,14 +7393,14 @@ class Service:
                                                    lambda value: declaring.pattern_problem(value, tracked))
             elif answers.given is not None:
                 judged.add(found.path)
-        fallback = False
-        if preset is None and not folders and drafted_root is None and not roots:
-            fallback = answered_yes(answers.ask(
-                "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]", "y",
-                yes_no))
-            declined = declined or not fallback
+        fallback = beside = False
+        if preset is None and not offered and drafted_root is None and not roots:
+            fallback = answered_yes(answers.ask(declaring.fallback_question(len(folders)),
+                                                "n" if folders else "y", yes_no))
+            beside = bool(folders) and not fallback
+            declined = declined or (not fallback and not folders)
         return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
-                        answers.given is not None, horizon, tuple(roots), frozenset(judged))
+                        answers.given is not None, horizon, tuple(roots), frozenset(judged), beside)
 
     def _root_reports(self, paths: list[str], held_key: Callable[[str], str | None] = lambda key: None,
                       held_prefix: Callable[[str, str | None], str | None] = lambda prefix, moving: None
@@ -7775,6 +7788,14 @@ class Service:
                 folder, (key, prefix, title) = declaring.FALLBACK_FOLDER
                 texts = {REGISTRIES_FILE: self._links_rule(detect.append_registry(texts[REGISTRIES_FILE], key, prefix,
                                                                                   title, folder), [key])}
+            elif decided.beside and plan:
+                return None, proposals
+            elif decided.beside:
+                raise _Undrafted(fail(
+                    "E-INIT-EMPTY", REGISTRIES_FILE, "init recognises none of your folders of documents, and creates "
+                    "docs/adr beside them only on a yes", "a folder it recognises, or yes to docs/adr",
+                    f"{quantity(len(decided.folders), 'folder of documents', 'folders of documents')}, none numbered "
+                    "or recognised", _init_empty_next(proposals)).diagnostics[0], proposals)
             elif decided.declined or decided.asked:
                 return None, proposals
             elif not plan and decided.roots and not decided.folders:

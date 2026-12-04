@@ -66,7 +66,8 @@ ENDED_REFUSAL = ("tessr: error[E-INIT-ASK]: .tessera/registries.toml: the input 
 """An end of input at AC-366's last question (ADR-26.2.24.2): its own message, the `next:` unchanged."""
 LANDING_NEXT = ('git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && '
                 "tessr init")
-NOTHING_NEXT = "next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>"
+NOTHING_NEXT = ("next: to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix "
+                "<PREFIX>")
 WIDENED = "technical_docs/history/**"
 
 
@@ -303,6 +304,28 @@ def test_ac366_with_no_folder_of_documents_it_asks_for_docs_adr_and_n_declares_n
     (repo / "docs/adr").mkdir(parents=True)
     declared = world.tessr(repo, "setup", "declare", "docs/adr")
     assert declared.code == 0, declared.out + declared.err
+
+
+PROSE = {"handbook/onboarding/welcome.md": "# Welcome\n", "notes/weekly.md": "# Weekly\n", **NO_FOLDER}
+PROSE_FALLBACK = ("2 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision "
+                  "records? [y/N]")
+PROSE_REFUSAL = ("tessr: error[E-INIT-EMPTY]: .tessera/registries.toml: init recognises none of your folders of "
+                 "documents, and creates docs/adr beside them only on a yes; expected a folder it recognises, or yes to "
+                 "docs/adr, found 2 folders of documents, none numbered or recognised.\n"
+                 "  next: if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you "
+                 "have none yet: mkdir -p docs/adr && tessr setup declare docs/adr\n")
+
+
+def test_ac366_beside_folders_of_prose_it_asks_for_docs_adr_enter_refuses_init_empty_and_y_declares_it(world):
+    repo = acme(world, files=PROSE)
+    done = asked(world, repo, ((PROJECT, ""), (SCOPE, ""), (PROSE_FALLBACK, ""))).finish()
+    assert (done.code, done.err.decode("utf-8")) == (1, PROSE_REFUSAL), done.shown()
+    assert not (repo / ".tessera").exists(), done.shown()
+    again = asked(world, repo, ((PROJECT, ""), (SCOPE, ""), (PROSE_FALLBACK, "y"))).finish()
+    assert again.code == 0, again.shown()
+    assert tomllib.loads(written(repo).decode("utf-8"))["registries"]["adr"]["storage"]["path"] == "docs/adr", \
+        again.shown()
+    assert (repo / ".git/hooks/pre-commit").is_file(), again.shown()
 
 
 def test_ac366_with_a_configuration_present_init_asks_nothing_and_runs_its_other_steps(world):

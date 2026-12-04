@@ -6493,6 +6493,13 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   `[registries.adr]`, prefix `ADR`, title `Architecture decision records`, path `docs/adr`, with no `check_links` line.
   The same repository with `technical_docs/adr/001-x.md` added drafts `adr` there, prints the `studies` line, exits 0,
   and drafts nothing at `docs/adr`.
+- In a repository holding `handbook/onboarding/welcome.md`, `notes/weekly.md`, `specs/payments.md` and `README.md`,
+  no folder numbered or recognised, `tessr init --plan` exits 0, writes nothing, and prints its questions, the last
+  `3 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`,
+  then `would write nothing: no registry declared` and `next: if your documents are in a folder: tessr setup declare
+  <folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr`; `tessr init
+  --defaults` writes nothing and exits 1 with `E-INIT-EMPTY`, that same `next:`, whose last command, run as one shell
+  command, exits 0 and declares `adr` at `docs/adr`.
 - Following that refusal's last command, with a remote `origin` and `main` checked out, in a clone with no hook, the
   declaration's `next:` reads `git add
   .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr
@@ -8186,7 +8193,10 @@ under a pseudo-terminal for standard input and output:
 - an end of input before the last answer writes nothing and refuses `E-INIT-ASK`;
 - in a repository holding no folder of documents, it asks `No folder of documents. Create docs/adr as a registry of
   decision records? [Y/n]`; `n` writes no file, prints `nothing declared`, and exits 0 with `next: to run it again:
-  tessr init; to declare a folder: tessr setup declare <folder>`, each command ending its clause;
+  tessr init; to declare a folder: tessr setup declare <folder> --prefix <PREFIX>`, each command ending its clause;
+- in a repository whose two folders of documents hold prose, neither numbered nor recognised, it asks `2 folders of
+  documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`; Enter writes no
+  file and exits 1 with `E-INIT-EMPTY`; `y` drafts `adr` at `docs/adr` and writes the hooks;
 - with `.tessera/registries.toml` present, `tessr init` asks nothing and runs its other steps as before;
 - two runs given the same answers write byte-identical files;
 - each recognised folder's question counts the files its `drafted` line counts, a `README.md` the proposed `exclude`

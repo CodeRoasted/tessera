@@ -1491,6 +1491,14 @@ marked decided, not built.
       the conventional one: mkdir -p docs/adr && tessr setup declare docs/adr`. `tessr setup declare` then writes the
       configuration's `[project]` and `[allocator]` tables as the draft writes them when no
       `.tessera/registries.toml` exists;
+    - a repository whose folders of documents are none numbered and none recognised, its documents prose, is
+      asked the default Registry with no as its default, `<n> folders of documents, none numbered or recognised.
+      Create docs/adr as a registry of decision records? [y/N]` (amended on 2026-12-04, from a newcomer's run on
+      such a repository, which ended `nothing declared` with a `next:` that dropped `--prefix`, and whose `--plan`
+      said it would write a configuration declaring nothing). A yes drafts `adr` at `docs/adr`; a no, Enter and
+      `--defaults` refuse `E-INIT-EMPTY` as above, its `next:` the same less `as a not declared: line above names
+      it`, since no such line prints; `--plan` prints the question, then `would write nothing: no registry
+      declared` and that `next:`, exit 0;
     - a repository holding a recognised folder gets a Registry for each, and a `not declared:` line for every other
       numbered folder.
 
@@ -1820,7 +1828,9 @@ mechanics anyone may run.
      prefix, and `judge` otherwise (RUL-165.2), the outcome a folder had before this section: declaring makes a prefix permanent,
      and excluding hides real findings, so neither is taken without the user.
   4. Only when the repository holds no folder of documents: `No folder of documents. Create docs/adr as a registry
-     of decision records? [Y/n]`.
+     of decision records? [Y/n]`. When it holds folders of documents, none numbered and none recognised: `<n> folders of
+     documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`, whose no
+     refuses `E-INIT-EMPTY` (section 2.21).
   The detected template, `exclude` list and Document form of each declared folder are shown as `detect` proposes
   them, and not asked: `tessr setup detect` changes them later.
 - *Amended* (RUL-168): a fifth question follows the fourth, once the declarations are answered:
@@ -1836,7 +1846,8 @@ mechanics anyone may run.
   a declined default Registry write nothing. One writer renders the answers, so the same answers, given at a terminal,
   by `--defaults` or by Enter on every question, give byte-identical files, and a `--plan` text edited by hand to the
   same decisions gives the same configuration. When every answer declines, `init` writes no file, prints `nothing
-  declared`, and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>`.
+  declared`, and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>
+  --prefix <PREFIX>`.
 - **The route after it is unchanged in kind.** The draft's `next:` commits, lands and runs `tessr init` again, which
   converges and installs the hooks; every later step is a `next:`. AC-351's replay writes its answers: it saves `tessr
   init --plan --json`'s `"draft"` with the second numbering's pattern widened to `technical_docs/history/**`, the one

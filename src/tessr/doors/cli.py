@@ -2683,7 +2683,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                  for line in _naming_lines(proposal)),
                                *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
-                               f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")])
+                               *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
+                                 if payload["draft"] is not None
+                                 else [PLAN_NOTHING, paint.next(payload["next"])])])
         if not payload["drafted"]:
             return f"unchanged {payload['path']}"
         lines = [*(f"drafted {path}" for path in payload["files"]), f"default branch: {payload['default_branch']}",
@@ -3939,6 +3941,9 @@ MCP_LINES = {
 """What `tessr setup agents` says of its `[mcp]` answer after the plugin's load lines (ADR-26.2.12), `{branch}` the
 default branch; nothing for `declared`."""
 PLAN_QUESTIONS = "init would ask, and this plan takes each default in brackets:"
+PLAN_NOTHING = "would write nothing: no registry declared"
+"""What `init --plan` prints in place of the bytes when the run taking its defaults would write nothing and refuse
+`E-INIT-EMPTY` (ADR-26.2.21), before that refusal's `next:`."""
 """The line before the questions `init --plan` lists (ADR-26.2.24.3): the project's name, its scope, where each
 Registry lives, each indented as the terminal's own lines are not, so the plan shows its owner every choice."""
 AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plugin"

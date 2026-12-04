@@ -75,7 +75,8 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
 
    A Registry is a numbered collection of documents, such as your decision records. `init` proposes one for each
    folder of documents it finds; a `README.md` is never a document. In a repository with no such folder, it offers
-   `docs/adr` instead. When your folders already hold documents, UG-2 covers that case.
+   `docs/adr` instead. When your folders hold only prose it neither recognises nor finds numbered, it asks the same,
+   with no as its default. When your folders already hold documents, UG-2 covers that case.
 
    `init` drafts the configuration and writes the commit and merge hooks, which run `tessr check` on every commit and
    merge from now on. It also sets your clone's git so that `git fetch` and `git pull` bring the numbers along with
