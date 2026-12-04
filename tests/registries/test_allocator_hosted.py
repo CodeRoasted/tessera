@@ -3,11 +3,15 @@ Ledger's head, measured with the setup the User guide recommends, the plain-HTTP
 
 It runs only where `TESSR_HOSTED_REMOTE` names the HTTPS URL of an empty repository on a hosted git service, made for
 the test, that this machine's git pushes to through its credential helper: every git and `tessr` process runs with
-this user's own environment, never the suite's world, so the credential helper is the user's. It skips, saying why,
-when the variable is unset, when the remote does not answer `git ls-remote` within 10 s, when the median of five TCP
+the environment that launched the suite (`launcher_environment`), never the suite's sandbox of this process, so the
+credential helper is the user's. It skips, saying why, when the variable is unset, when `git ls-remote` of the remote
+does not answer within 10 s or exits non-zero (naming the exit and git's last line), when the median of five TCP
 connections to the remote's host exceeds 50 ms, and when git is older than 2.46, which `http.proactiveAuth` needs. It
 deletes nothing on the hosted service. A run that skipped measured nothing: the figure of record is the lines a run
-printed."""
+printed.
+
+A healthy run takes about 11 minutes, 80 pauses of 5 s and 82 mints, past the suite's bound for writing every thread's
+stack (`support.stacks`): the test states its own bound, `STACKS_SECONDS`."""
 
 from __future__ import annotations
 
@@ -33,6 +37,11 @@ NEAR_MS = 50.0
 ANSWER_SECONDS = 10.0
 PROACTIVE = (2, 46)
 """The first git that reads `http.proactiveAuth`."""
+MINT_HEALTHY_SECONDS = 10
+"""Four times the budget: a mint that runs longer is a defect, worth every thread's stack."""
+STACKS_SECONDS = (2 + 2 * SERIES) * (int(PAUSE_SECONDS) + MINT_HEALTHY_SECONDS)
+"""Past the longest healthy run, 82 mints each after its pause, so a passing run writes no stacks, while a hung one
+still writes them (`support.stacks`)."""
 
 
 def nearest_rank(ordered: list[float], fraction: float) -> float:
@@ -52,18 +61,21 @@ def git_version(env: dict[str, str], cwd: Path) -> tuple[str, tuple[int, int]]:
     return text, (major, minor)
 
 
-def test_ac475_a_mint_against_a_hosted_remote_takes_at_most_2_5_s_at_the_median(tmp_path):
+@pytest.mark.thread_stacks_seconds(STACKS_SECONDS)
+def test_ac475_a_mint_against_a_hosted_remote_takes_at_most_2_5_s_at_the_median(tmp_path, launcher_environment):
     url = os.environ.get(HOSTED)
     if not url:
         pytest.skip(f"{HOSTED} is unset: there is no hosted remote to measure against")
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(SRC), *filter(None, [os.environ.get("PYTHONPATH")])])}
+    env = {**launcher_environment,
+           "PYTHONPATH": os.pathsep.join([str(SRC), *filter(None, [launcher_environment.get("PYTHONPATH")])])}
     try:
-        answered = subprocess.run(["git", "ls-remote", url], cwd=tmp_path, env=env, capture_output=True,
-                                  timeout=ANSWER_SECONDS).returncode == 0
+        listed = subprocess.run(["git", "ls-remote", url], cwd=tmp_path, env=env, capture_output=True,
+                                encoding="utf-8", errors="replace", timeout=ANSWER_SECONDS)
     except subprocess.TimeoutExpired:
-        answered = False
-    if not answered:
         pytest.skip(f"{url} does not answer git ls-remote within {ANSWER_SECONDS:g} s")
+    if listed.returncode:
+        told = listed.stderr.strip().splitlines()
+        pytest.skip(f"git ls-remote {url} exited {listed.returncode}" + (f": {told[-1]}" if told else ""))
     parts = urlsplit(url)
     assert parts.scheme == "https" and parts.hostname, f"{HOSTED} names an HTTPS URL, found {url}"
     tcp = statistics.median(connect_ms(parts.hostname, parts.port or 443) for _ in range(5))

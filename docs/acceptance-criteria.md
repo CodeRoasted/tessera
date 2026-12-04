@@ -10667,10 +10667,12 @@ the test, that the machine's git pushes to through its credential helper, a test
 - prints, for each series, the count, the median, the 90th percentile, the smallest and the largest, in
   milliseconds, the git version, and the median time of five TCP connections to the remote's host.
 
-The test skips, saying which, when the variable is unset, when the remote does not answer `git ls-remote` within
-10 s, when the median of the five TCP connections exceeds 50 ms, since the budget is stated for a host at that
-distance or nearer, and when git is older than 2.46, which `http.proactiveAuth` needs. It deletes nothing on the
-hosted service. A run that skipped measured nothing: the figure of record is the lines a run printed.
+The test's git and `tessr` processes run in the environment that launched the suite, whose credential helper is the
+user's, never in the suite's sandbox. The test skips, saying which, when the variable is unset, when `git ls-remote` of
+the remote does not answer within 10 s or exits non-zero, naming the exit and git's last line, when the median of the
+five TCP connections exceeds 50 ms, since the budget is stated for a host at that distance or nearer, and when git is
+older than 2.46, which `http.proactiveAuth` needs. It deletes nothing on the hosted service. A run that skipped
+measured nothing: the figure of record is the lines a run printed.
 
 ## AC-476 — A Citation of a draft is judged as its final id's will be, and a validation grants nothing to a tree its own commit would be refused in
 
