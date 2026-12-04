@@ -213,6 +213,21 @@ def test_ac393_an_outcome_only_change_and_a_clean_mixed_change_print_no_outcome_
     assert checked.code == 0 and "notice[config]" not in checked.out, checked.out + checked.err
 
 
+def test_ac393_a_debt_entry_removed_beside_another_file_is_a_tightening_and_prints_no_outcome_notice(world, tmp_path):
+    """Removing a debt entry tightens: the tree's own list judges it at once, so the finding it uncovers is refused
+    with no outcome notice, whatever else the commit changes."""
+    registries = REGISTRIES.replace(LISTS, '[citations]\nhistory = []\ndebt = ["old.md"]\n')
+    clone = outcomes_clone(world, tmp_path, "debt-tightened", registries)
+    text = (clone / CONFIG).read_text("utf-8")
+    assert text.count('debt = ["old.md"]\n') == 1, text
+    write_lf(clone / CONFIG, text.replace('debt = ["old.md"]\n', ""))
+    write_lf(clone / "clean.md", "Still nothing cited.\n")
+    world.git(clone, "add", "-A")
+    code, payload = staged(world, clone)
+    assert (code, located(payload["errors"]), "outcome_held" in payload) == (
+        1, [("E-CITE-UNKNOWN", "old.md")], False), payload
+
+
 def test_ac393_a_declaration_passes_once_the_old_finding_is_debt_already(world, tmp_path):
     registries = REGISTRIES.replace(LISTS, '[citations]\nhistory = []\ndebt = ["old.md"]\n')
     clone = outcomes_clone(world, tmp_path, "landed", registries, {"other.md": "Nothing.\n"})
