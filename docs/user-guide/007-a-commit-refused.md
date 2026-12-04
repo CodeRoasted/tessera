@@ -176,5 +176,5 @@ change altered a section those files cite, or a merge brought a move or a number
 To remove the hooks from a clone: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commit`. Your
 commits are then unchecked there, and CI still judges your pull requests (UG-11).
 
-More: `tessr explain UC-3` answers twenty-five refusals one by one. `tessr explain <CODE>`, `tessr help check`,
+More: `tessr explain UC-3` answers twenty-seven refusals one by one. `tessr explain <CODE>`, `tessr help check`,
 `tessr help fix`.
