@@ -1,16 +1,19 @@
 # Tessera for VS Code (not published)
 
-A minimal extension that starts `tessr system lsp` for markdown files in a window holding a Tessera clone (UG-5.2). It
+A minimal extension that starts `tessr system lsp` for markdown files in a window holding a Tessera clone (UG-5.2), opened
+at its root or from a folder above it. It
 holds no Tessera logic: hover, go to definition, references, rename, completion, the semantic tokens of citations and
 definitions, and diagnostics are the language server's answers, and the server is a thin client of the clone's engine. It is not
 published to a marketplace before distribution (RUL-48).
 
-It starts when a folder of the window holds `.tessera/registries.toml` at its root, when the window opens or the
-folder is added; a window of other projects starts no server, whatever Markdown it opens. A folder opened below a
-clone's root (its `docs/`, say) does not start it on its own, and a `.tessera/registries.toml` created in an open
-window (`tessr init`) starts it at the next reload of the window. One server serves the whole window: it answers for
-each folder whose clone holds `.tessera/registries.toml`, from that clone's own engine, and stays silent for every
-other folder, with no diagnostic and no message (UG-5.1).
+It starts when a folder of the window holds `.tessera/registries.toml`, at its root or below it, when the window opens
+or the folder is added; a window of other projects starts no server, whatever Markdown it opens. So a window opened
+on a directory of several repositories serves each of them that is a Tessera clone. A folder opened below a clone's
+root (its `docs/`, say) does not start it on its own, and a `.tessera/registries.toml` created in an open window
+(`tessr init`) starts it at the next reload of the window. One server serves the whole window: it answers for each
+document whose clone holds `.tessera/registries.toml` and is a folder's own clone or lies below a folder, from that
+clone's own engine, started at its first document and reused for every other one, and stays silent for every other
+document, with no diagnostic and no message (UG-5.1).
 
 ## In the editor
 
@@ -57,8 +60,9 @@ of a text holding a character of the Private Use Area that the plugin uses as it
 to U+E4FF). The plugin does not reach VS Code's separate WYSIWYG Markdown editor.
 
 The Markdown extension activates every extension that contributes a markdown-it plugin, in any window: the extension
-starts its server only where a folder's root holds the path of its `workspaceContains:` event, at activation or when
-such a folder is added, and elsewhere renders the preview unchanged.
+starts its server only where a folder holds a file its `workspaceContains:` glob matches, searched with the
+workspace's `files.exclude`, at activation or when such a folder is added, and elsewhere renders the preview
+unchanged.
 
 ## Terminal links
 
@@ -70,8 +74,9 @@ address: VS Code hands it the line under the pointer, it sends the line and the 
 (`tessr/terminalLinks`), and the server answers the spans, tooltips and locations from the engine (UG-5.2, terminal
 links). The terminal's directory is the one shell integration reports, else the one the terminal was created in.
 A terminal with neither (shell integration not active, a default profile) sends its lines without a directory, and
-the server reads them in the window's Tessera clone when the window serves exactly one; in a window serving two or
-more, such a terminal has no links. The directory judges every line of the terminal, scrollback included: a line
+the server reads them in the window's Tessera clone when the window serves exactly one: a folder's own clone, or a
+clone below a folder that holds an open document or a diagnostic. In a window serving two or more, such a terminal has
+no links. The directory judges every line of the terminal, scrollback included: a line
 printed before a `cd` into another clone is read in the clone the shell is in now. A request that fails (not one
 VS Code cancels because the pointer moved on) is written to the Tessera output channel (`Output` panel, `Tessera`).
 

@@ -13,6 +13,12 @@ record states why the door is built as it is, where a choice was made between de
 - **One `tessr system lsp` process serves a window**, whatever its folders. The protocol carries the folders, and the
   server already maps a path to its clone. A server per folder would need `extension.js` to list the folders, test
   each one and start a client per folder: the same decision made twice, in two languages, and logic in the client.
+- **A clone is served when it is a folder's own clone or lies below a folder**, and holds `.tessera/registries.toml`.
+  A window opened on a directory of several repositories is a common layout, and each Tessera clone in it is served
+  through its own engine. The extension starts the server where its manifest's glob, `**/.tessera/registries.toml`,
+  finds a file in a folder; which documents are answered stays the server's. A client per clone was rejected: the
+  extension would find the clones, route each document to its client and keep one terminal link provider per
+  client, the same decision made in the client again.
 
 ### 2.2. Lanes: a gesture never waits behind other work
 
@@ -543,7 +549,7 @@ Decided and built on 2026-11-26.
 
 Each is stated beside the decision it lost to:
 
-- a server per folder (section 2.1);
+- a server per folder, and a client per clone below a folder (section 2.1);
 - one lane in priority order, a thread per request, interrupting a running read, and a cap on a terminal line's wait
   (section 2.2);
 - comparing a preview request's path rather than its URI, reading the buffers when a request starts, and an absolute

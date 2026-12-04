@@ -53,7 +53,9 @@ as code, or in a file Tessera does not read, is never marked.
 
 ## 2. Setting it up
 
-In every editor, open the root of your clone as the folder, and make sure the editor finds `tessr` on its `PATH`.
+In every editor, open the root of your clone as the folder, and make sure the editor finds `tessr` on its `PATH`. In
+VS Code, a folder above your clones works too, such as a directory that holds several repositories: each Tessera clone
+below it is served from its own engine, and the other repositories get nothing.
 
 ### 2.1. VS Code
 
@@ -118,8 +120,8 @@ a client that draws semantic tokens.
 
 ## 3. When the editor shows nothing
 
-Check that the folder you opened is the root of your clone, that the editor finds `tessr`, and that `tessr status`
-runs there. After an upgrade of `tessr`, restart the editor: a server of the old build answers `E-CLIENT-STALE` until
+Check that the folder you opened is the root of your clone, or in VS Code a folder above it, that the editor finds
+`tessr`, and that `tessr status` runs in your clone. After an upgrade of `tessr`, restart the editor: a server of the old build answers `E-CLIENT-STALE` until
 it restarts.
 
 ## 4. Colour in the terminal

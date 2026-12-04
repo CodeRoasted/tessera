@@ -3561,9 +3561,10 @@ first lines are `---`, `status: accepted`, `see: <id of another entry>` and `---
 
 ## AC-222 — The editor stays silent outside a Tessera clone
 
-`editors/vscode/package.json` declares `activationEvents` `["workspaceContains:.tessera/registries.toml"]` and no other.
-`extension.js` reads that event's path from its manifest and starts its server only where a folder root of the window
-holds it, at activation or when such a folder is added, and holds neither a path of Tessera's own nor
+`editors/vscode/package.json` declares `activationEvents` `["workspaceContains:**/.tessera/registries.toml"]` and no
+other. `extension.js` reads that event's glob from its manifest and starts its server only where a folder of the
+window holds a file it matches, at the folder's root or below it, searched for one match with the workspace's default
+excludes, at activation or when such a folder is added, and holds neither a path of Tessera's own nor
 `window/showMessage`. The extension contributes a markdown-it plugin, and VS Code's Markdown extension activates
 every such contributor in any window when it first parses a document, whatever `activationEvents` says, so the
 manifest's event alone does not keep the server out of a window holding no clone; AC-232 states the extension's half
@@ -3579,6 +3580,10 @@ repository, a Tessera clone A, and a Tessera clone B whose working tree holds a 
   for it; the first folder's `.git/` gains no file;
 - a document of A and a document of B are each answered from their own clone, with that clone's entries,
   diagnostics and overlay: an Address minted in A alone resolves from A's documents and not from B's;
+- in a window of one folder that is no git repository and holds a Tessera clone one level below it, another two
+  levels below it and a git repository with no `.tessera/`, a document of each clone is answered from its own clone
+  and diagnosed, and the repository's documents and a Tessera clone outside the folder are silent; the extension, under
+  Node, starts its server for that folder, and for a folder holding no `.tessera/registries.toml` starts none;
 - a Tessera clone added by `workspace/didChangeWorkspaceFolders` is served from the next request, and a removed
   one is no longer; a `.tessera/registries.toml` created in a served folder's clone during the session is read at
   the next request;
@@ -3595,7 +3600,7 @@ repository, a Tessera clone A, and a Tessera clone B whose working tree holds a 
 In VS Code, checked by eye at landing and not automated: a window whose folders hold no `.tessera/registries.toml`
 starts no Tessera server when a markdown file opens or its preview renders, and shows no Tessera message; a window of
 several folders, one of them a Tessera clone, colours, hovers and diagnoses that clone's markdown and shows nothing for
-the others.
+the others; a window opened on a directory holding several clones, one of them a Tessera clone, does the same.
 
 ## AC-223 — Broken citations read red, retired ones grey
 
