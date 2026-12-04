@@ -35,12 +35,17 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.world import SRC, WINDOWS_ENVIRONMENT, run_bounded, write_lf
+from support.world import SRC, WINDOWS_ENVIRONMENT, run_bounded, write_lf, write_sitecustomize
 from tessr import product_version
 from tessr.doors.manual import EXITS, SECTION, SETUP, Entry
 from tessr.foundation.wire import build_digest
 
 GIT = shutil.which("git")
+GIT_FOR_WINDOWS = (Path(run_bounded(["git", "--exec-path"], capture_output=True, encoding="utf-8", check=True)
+                        .stdout.strip()).parents[2].as_posix() if os.name == "nt" else None)
+"""Where Git for Windows is installed, `/` written: a page's absolute POSIX path that names nothing on the host
+(`git remote set-url origin /srv/git/acme.git`) reaches git under it (`C:/Program Files/Git/srv/git/acme.git`), as
+Git's `sh` hands a native program a path of its own root, so a line naming it reads it back as the page's `/srv/…`."""
 PROJECT = "acme"
 """The folder every entry runs in, under `<root>`: a project's name, as a reader's own folder would be, since an
 answer that names the project's folder (`tessr init`'s `name`, an engine's working tree) shows it."""
@@ -157,16 +162,17 @@ class Digests:
 def environment(root: Path) -> dict[str, str]:
     """ADR-32.2.4's fixed environment: a home of its own, no system git configuration, fixed identities and dates,
     UTC, a UTF-8 locale, and a `PATH` naming the build's `tessr`, the suite's interpreter as `python3`, which a page's
-    step runs, and the system's `git` alone; on Windows, what a process needs from its parent too
+    step runs, writing LF on its standard streams as a POSIX `python3` does (`sitecustomize` beside it; on Windows a
+    text stream writes CR LF), and the system's `git` alone; on Windows, what a process needs from its parent too
     (`WINDOWS_ENVIRONMENT`): without `SYSTEMROOT` no socket opens, so a `tessr` run directly, not through Git's `sh`,
-    which passes it on, could reach no engine. Git's `sh` on Windows rewrites an argument that looks like a POSIX path
-    before it starts a native program (`/srv/git/acme.git` handed to `git` as `C:/Program Files/Git/srv/git/acme.git`);
-    `MSYS_NO_PATHCONV` keeps each argument as the page writes it."""
+    which passes it on, could reach no engine."""
     bin_ = root / "bin"
     bin_.mkdir()
     interpreter = shlex.quote(Path(sys.executable).as_posix())  # quoted, and with `/`: the shell reads `\\` as an escape
+    site = root / "python3-site"
+    write_sitecustomize(site, 'for _stream in (_sys.stdout, _sys.stderr):\n    _stream.reconfigure(newline="\\n")\n')
     for name, command in (("tessr", f'PYTHONPATH={shlex.quote(SRC.as_posix())} exec {interpreter} -m tessr "$@"'),
-                          ("python3", f'exec {interpreter} "$@"')):
+                          ("python3", f'PYTHONPATH={shlex.quote(site.as_posix())} exec {interpreter} "$@"')):
         write_lf(bin_ / name, f"#!/bin/sh\n{command}\n")
         (bin_ / name).chmod(0o755)
     (root / "home").mkdir()
@@ -175,8 +181,7 @@ def environment(root: Path) -> dict[str, str]:
             "GIT_COMMITTER_NAME": "Ada", "GIT_COMMITTER_EMAIL": "ada@example.com",
             "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z", "PATH": os.pathsep.join([str(bin_), str(Path(GIT).parent),
                                                                                     "/usr/bin", "/bin"]),
-            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
-            **({"MSYS_NO_PATHCONV": "1"} if os.name == "nt" else {})}
+            **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ}}
 
 
 def shell(root: Path, script: str, *, strict: bool) -> list[str]:
@@ -196,6 +201,8 @@ def lines(data: bytes, root: Path) -> tuple[str, ...]:
     build digest whole (a `--json` answer's) as its 12 digits are, and a running engine's pid and start time as
     `<pid>` and `<started>` (`marked`)."""
     text = data.decode("utf-8").replace(str(root), "<root>").replace(root.as_posix(), "<root>")  # `/` on Windows too
+    if GIT_FOR_WINDOWS is not None:
+        text = text.replace(GIT_FOR_WINDOWS, "")
     text = text.replace(build_digest(), "<build>")
     text = text.replace(build_digest()[:12], "<build>")
     text = text.replace(product_version(), "<version>")
