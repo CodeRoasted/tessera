@@ -68,27 +68,32 @@ Every other word in a command's place is refused as an unknown word is (section 
     setup      declare, detect, validate, converge, hooks, agents, horizon, clear
 
   Every day:
-    status     the registries and their counters, or one registry's entries
-    sync       fetch, give drafts their numbers, rewrite citations that moved
     mint       take the next number and write the entry's file, or declare a name
+    check      find what is broken: files with no number, citations to nowhere
+    fix        repair what check finds, or: renumber, confirm, name
+    brief      everything the repository declares about an address or a name
+    status     the registries and their counters, or one registry's entries
+    explain    what a word or an error code in tessr's output means
+
+  Now and then:
+    sync       fetch, give drafts their numbers, rewrite citations that moved
     retire     end an entry; its number is never given to another
     adopt      give existing files a number, in place, without changing them
     relink     tie a file moved and edited in one step back to its number
-    check      find what is broken: files with no number, citations to nowhere
-    brief      everything the repository declares about an address or a name
     resolve    the file and the lines one address points to
-    explain    what a word or an error code in tessr's output means
-    fix        repair what check finds, or: renumber, confirm, name
-
-  Now and then:
     draft      draft every act of a branch, shared only once validated
     registry   move a registry's files, or migrate them to a new form
     ledger     red buttons, applied once you type its key: reset, purge, restore
     system     what editors, agents, shells, the commit hook and CI run
 
   tessr help --all lists every command; tessr <command> -h describes one.
-  tessr explain cases answers "I did this, what do I do?".
+  tessr explain cases lists the questions users ask, by situation;
+  tessr explain UC-3.3 prints one answer.
   ```
+
+  *Amended* on 2026-12-04, from a newcomer's run (ADR-32.2.7): "Every day" listed eleven commands; it lists the six a
+  day uses, `mint`, `check`, `fix`, `brief`, `status` and `explain`, and `sync`, `retire`, `adopt`, `relink` and
+  `resolve` lead "Now and then".
 
 - **`tessr help --all`** prints the same text with, under each word that holds subcommands, one line per
   subcommand, indented four spaces, its name padded to 10 characters, then two spaces and the description its own

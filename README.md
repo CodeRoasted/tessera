@@ -53,7 +53,8 @@ fourth. An agent with no terminal runs `tessr init --defaults` when the reposito
 `tessr init --plan` to show the owner the proposal first.
 
 `tessr explain UC-1` covers the rest of installing: without `uv`, with a protected `main`, over documents you
-already have. `tessr explain cases` answers "I did this, what do I do?".
+already have. `tessr explain cases` lists the questions users ask, by situation; `tessr explain UC-3.3` prints one
+answer.
 
 ## How it works
 

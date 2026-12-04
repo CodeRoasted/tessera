@@ -239,8 +239,7 @@ The chapters go from what every user needs to what few will read. Each one stand
 The manual ships with `tessr`, so it always matches the version you run:
 
 - `tessr help` lists the commands, and `tessr help <command>` describes one and ends with examples;
-- `tessr explain cases` lists the questions people ask ("I did this, what do I do?"), and `tessr explain UC-3` prints
-  one case;
+- `tessr explain cases` lists the questions users ask, by situation, and `tessr explain UC-3.3` prints one answer;
 - `tessr explain <word>` defines a word `tessr` prints, such as pending or stamp.
 
 ## 6. Upgrading and uninstalling

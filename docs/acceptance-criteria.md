@@ -5898,10 +5898,10 @@ In a repository with no engine running, on whichever Python version runs the tes
   `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
-  status, sync, mint, retire, adopt, relink, check, brief, resolve, fix; draft, registry, ledger, system; each command line
-  is two spaces, the name padded to 9 characters, two spaces and one line of text; the last line is `tessr help
-  --all lists every command; tessr <command> -h describes one.`; no line holds `{` or the words `positional
-  arguments`;
+  mint, check, fix, brief, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, system; each
+  command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after them comes
+  `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no line holds
+  `{` or the words `positional arguments`;
 - no line is longer than 79 characters, and the bytes are the same under `COLUMNS=40`, under `COLUMNS=200`, with
   standard output a pipe, and under a pseudo-terminal with `TERM=xterm-256color` and `NO_COLOR` unset once every
   escape sequence is removed (AC-300 colours the headings and the names there);
@@ -10189,7 +10189,8 @@ the Address of the question that writes it.
 - each of these reads the package alone, with no repository, no engine and no connection, and prints the same
   bytes for one build: in a repository that declares a prefix `UC` of its own, the answer does not change;
 - no name or alias of the shipped words file has the slug `cases`;
-- the short help ends with the line `tessr explain cases answers "I did this, what do I do?".`, and `tessr explain`
+- the short help ends with the lines `tessr explain cases lists the questions users ask, by situation;` and `tessr
+  explain UC-3.3 prints one answer.`, and `tessr explain`
   completes the word `cases` and each case Entry's id.
 
 ## AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft

@@ -35,9 +35,8 @@ ESCAPE = re.compile(rb"\x1b\[[0-9;]*m")
 removed."""
 SECTIONS = (
     ("Start a repository:", ("init", "setup")),
-    ("Every day:", ("status", "sync", "mint", "retire", "adopt", "relink", "check", "brief", "resolve", "explain",
-                    "fix")),
-    ("Now and then:", ("draft", "registry", "ledger", "system")),
+    ("Every day:", ("mint", "check", "fix", "brief", "status", "explain")),
+    ("Now and then:", ("sync", "retire", "adopt", "relink", "resolve", "draft", "registry", "ledger", "system")),
 )
 """AC-283's three headings and the commands under each, in the help's order, written out from the criterion."""
 COMMANDS = tuple(name for _, names in SECTIONS for name in names)
@@ -61,8 +60,8 @@ NOT_COMMANDS = ("frob", "start", "stat", "st", "Status", "engine-status", "STATU
 options, and some versions sub-commands), a command in another case, and a subcommand written without its word."""
 FIRST_LINE = "usage: tessr <command> [<arguments>]"
 LAST_LINE = "tessr help --all lists every command; tessr <command> -h describes one."
-CASES_LINE = 'tessr explain cases answers "I did this, what do I do?".'
-"""The short help's last line, under `LAST_LINE`, which `help --all` does not print (ADR-32.2.7, AC-459)."""
+CASES_LINES = ("tessr explain cases lists the questions users ask, by situation;", "tessr explain UC-3.3 prints one answer.")
+"""The short help's last two lines, under `LAST_LINE`, which `help --all` does not print (ADR-32.2.7, AC-459)."""
 SHORT = ((), ("-h",), ("--help",), ("help",))
 """The four command lines that print the short help."""
 WIDTHS = (("COLUMNS=40", {"COLUMNS": "40"}), ("COLUMNS=200", {"COLUMNS": "200"}), ("a pipe", {}))
@@ -205,7 +204,7 @@ def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_heading
     text = root_help(world, repo)
     assert text.endswith("\n"), repr(text[-80:])
     lines = text[:-1].split("\n")
-    assert (lines[0], lines[-2], lines[-1]) == (FIRST_LINE, LAST_LINE, CASES_LINE), (lines[0], lines[-2:])
+    assert (lines[0], *lines[-3:]) == (FIRST_LINE, LAST_LINE, *CASES_LINES), (lines[0], lines[-3:])
     assert "{" not in text and "positional arguments" not in text, text
     headings = [line for line in lines if line in {heading for heading, _ in SECTIONS}]
     assert headings == [heading for heading, _ in SECTIONS], headings
@@ -242,9 +241,9 @@ def test_ac283_the_short_help_and_help_all_are_the_same_bytes_at_any_width_and_o
 def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(world, repo):
     short = root_help(world, repo).split("\n")
     every = root_help(world, repo, "help", "--all").split("\n")
-    assert short[-2] == CASES_LINE, short[-3:]
-    assert [line for line in every if not line.startswith("    ")] == [*short[:-2], ""], \
-        "the short help's lines, in their order, but its last"
+    assert tuple(short[-3:-1]) == CASES_LINES, short[-4:]
+    assert [line for line in every if not line.startswith("    ")] == [*short[:-3], ""], \
+        "the short help's lines, in their order, but its last two"
     for name, subs in SUBCOMMANDS.items():
         at = every.index(next(line for line in every if line.startswith(f"  {name} ")))
         end = next(index for index in range(at + 1, len(every) + 1)
