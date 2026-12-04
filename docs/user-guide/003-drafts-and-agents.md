@@ -112,7 +112,7 @@ tessr init > /dev/null
    endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after the landing
    drafting: validated; this branch drafts every act until the commit below
    wrote .tessera/moves (not committed)
-   next: git add .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md && git commit -m "Validate the draft"; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
+   next: git add .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md && git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
    ```
 
    Run the `next:` line. If the validation is refused halfway, by a remote out of reach for instance, the line stays

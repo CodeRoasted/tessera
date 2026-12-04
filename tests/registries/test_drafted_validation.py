@@ -42,8 +42,8 @@ def test_ac468_draft_stop_deletes_the_line_alone_and_a_second_stop_writes_nothin
         "endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after "
         "the landing", STOPPED, "wrote .tessera/moves (not committed)"], stopped.out
     assert lines[-1].startswith("next: git add .tessera/moves") and lines[-1].endswith(
-        '&& git commit -m "Validate the draft"; land that commit on main (merge or pull request), then record its '
-        "drafted act there: tessr sync"), stopped.out
+        '&& git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that '
+        "commit on main (merge or pull request), then record its drafted act there: tessr sync"), stopped.out
     assert (a / ".tessera/moves").read_bytes() == before, "every other line stays, byte for byte and in its order"
     again = ok(world.tessr(a, "draft", "stop"), "draft stop again")
     assert again.out.splitlines() == [NO_LINE] and (a / ".tessera/moves").read_bytes() == before

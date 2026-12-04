@@ -55,7 +55,7 @@ granted DEC-draft-f32ef8-1 -> DEC-2 docs/decisions/DEC-2.md
 endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after the landing
 drafting: validated; this branch drafts every act until the commit below
 wrote .tessera/moves (not committed)
-next: git add .tessera/moves docs/decisions/DEC-2.md docs/decisions/DEC-draft-f32ef8-1.md && git commit -m "Validate the draft"; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
+next: git add .tessera/moves docs/decisions/DEC-2.md docs/decisions/DEC-draft-f32ef8-1.md && git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
 ```
 
 ## 4. Run again: there is nothing left to validate

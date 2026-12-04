@@ -10461,7 +10461,8 @@ Default branch:
   stop with no act between leave the file as it was before the start, or absent if the start created it; `tessr
   draft stop` prints sync's lines, its `next:` aside, then `drafting: stopped; this tree drafts its endings alone from
   now on`, then `wrote .tessera/moves (not committed)`, or `deleted .tessera/moves (not committed)` when no other line
-  is left, then the `next:` that commits `.tessera/moves` with `-m "Validate the draft"`, followed, where the tree
+  is left, then the `next:` that commits `.tessera/moves` with `-m "Validate the draft"`, then says `until this commit,
+  the branch still drafts and cannot land`, followed, where the tree
   holds a drafted ending, by the `tessr sync` after the landing that records it (AC-482), and exits 0; run again, it
   prints `drafting: .tessera/moves holds no line drafting`, writes nothing and exits 0. With drafts, it grants them
   before it deletes the line, as AC-469 states. Where `HEAD`'s tree holds the line, it prints `drafting: validated;

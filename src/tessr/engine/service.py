@@ -110,6 +110,9 @@ AGENTS_COMMIT = "Set up Tessera for agents"
 SYNC_COMMIT = "Record what tessr sync wrote"
 """The message of the commit a sync's `next` names when it wrote files (`_synced_next`, UG-3)."""
 VALIDATE_COMMIT = "Validate the draft"
+VALIDATE_WHY = "until this commit, the branch still drafts and cannot land"
+"""Why the validation's commit is due (ADR-34.2.11.3), the clause its `next:` gives after the commit: the line
+`drafting` is deleted in the working tree alone, and the hook and CI refuse a tree that lands it."""
 """The message of the commit the validation's `next` names (`tessr draft stop`, ADR-34.2.9)."""
 STOP = "tessr draft stop"
 START_COMMIT = "Draft every act"
@@ -4644,7 +4647,8 @@ class Service:
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
                 **({"endings": endings} if endings else {}),
                 "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
-                                          _endings_then(len(endings), state.draft_all)),
+                                          _endings_then(len(endings), state.draft_all),
+                                          VALIDATE_WHY if validate and not state.draft_all else ""),
                 **reach}
 
     def _validation_plan(self, drafting: movesfile.Drafting, location: str) -> dict[str, Any]:
@@ -4717,7 +4721,7 @@ class Service:
                 state = self.desired()
                 return {"written": [], "deleted": [], "drafting": False, "already": False, "policy": policy,
                         "validated": True, "next": None if policy else self._synced_next(
-                            state, set(self._changed_paths()), set(), VALIDATE_COMMIT)}
+                            state, set(self._changed_paths()), set(), VALIDATE_COMMIT, why=VALIDATE_WHY)}
             synced = self.sync(digest=digest, validate=True)
         finally:
             movesfile.VALIDATING.reset(token)
@@ -4753,21 +4757,23 @@ class Service:
         return paths
 
     def _synced_next(self, state: DesiredState, written: set[str], follows: set[str],
-                     message: str = SYNC_COMMIT, then: str = "") -> str | None:
+                     message: str = SYNC_COMMIT, then: str = "", why: str = "") -> str | None:
         """The `next` of a sync that wrote files (UG-3), as `tessr fix`'s names every file it wrote: the commit of
         each path of `written`, and of `follows`, the paths whose change its rewrites follow (`Rewrite.follows`) not
         staged yet, git reports untracked, staged or changed, in path order, a draft file renamed by both its paths and the Moves file
         with `.tessera/.gitattributes` while git reports it untracked or changed, then the commit's landing
         (`_named_next`), `then` after the landing; None when git reports none of them, as for a sync that wrote nothing
         or deleted whole a file it never tracked. A rewrite committed without the change it follows would commit a Citation the commit's own
-        tree cannot resolve, which the commit hook refuses."""
+        tree cannot resolve, which the commit hook refuses. `why`, a clause after the commit saying why it is due, the
+        validation's (`VALIDATE_WHY`)."""
         written = written | follows
         if movesfile.MOVES_FILE in written:
             written = written | {movesfile.ATTRIBUTES_FILE}
         dirty = self._dirty(sorted(written)) if written else set()
         pending = sorted((path for path in written if path in dirty),
                          key=lambda path: path.encode("utf-8", "surrogateescape"))
-        return self._named_next(state, pending, message, landed=False, held="it", then=then) if pending else None
+        return self._named_next(state, pending, message, landed=False, held="it", then=then, why=why) if pending \
+            else None
 
     def _sync_drafted_names(self, state: DesiredState) -> list[dict[str, Any]]:
         """The drafted names sync binds once the drafts and the drafted adoptions are granted (`_sync_drafts`,
@@ -9200,21 +9206,22 @@ class Service:
         return self._named_next(state, [], AGENTS_COMMIT, landed=landed.returncode == 0, held="them")
 
     def _named_next(self, state: DesiredState, pending: list[str], message: str, landed: bool,
-                    held: str, then: str = "") -> str | None:
+                    held: str, then: str = "", why: str = "") -> str | None:
         """A `next` naming the commit a setup step's files need, in the shapes of the draft's (ADR-26.2.3), shared by
         `setup agents` and `setup converge`: with `pending` files, their commit under `message`, then, on the default
         branch, its push when there is a remote; on another branch or a detached `HEAD`, its landing on the default
         branch. With none, while the default branch does not hold what `HEAD` does (not `landed`), the push or the
         landing of the commit that holds `held`; else None. `then`, what follows the landing on the default branch, ends
-        the landing's clause."""
+        the landing's clause; `why`, a clause of words after the commit's, saying why it is due."""
         branch, remote = state.default_branch, state.remote
         on_default = self._checked_out() == branch
         how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
         if pending:
             commit = f"git add {' '.join(operand(path) for path in pending)} && git commit -m {operand(message)}"
             if on_default:
-                return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "")
-            return f"{commit}; land that commit on {branch} {how}{then}"
+                return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "") \
+                    + (f"; {why}" if why else "")
+            return f"{commit}; {why + '; ' if why else ''}land that commit on {branch} {how}{then}"
         if landed:
             return None
         if on_default:
