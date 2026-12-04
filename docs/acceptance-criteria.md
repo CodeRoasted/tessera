@@ -2601,7 +2601,9 @@ before the stamp, and `--json` lists both under `untracked_links` in location or
 "docs/guide.md", "line": <l>, "column": <c>, "destination": "../site/api/index.html#intro", "resolved":
 "site/api/index.html", "pattern": "site/**"}`; with no such link the line is absent and the list empty; a tracked `site/kept.md` linked as `../site/kept.md#nowhere` is `E-LINK-ANCHOR`; the same pattern
 added only in a staged commit leaves both links `E-LINK-TARGET` until it lands, and removing it in a staged commit
-judges them at once. A link resolving above the repository root stays `E-LINK-TARGET` whatever the patterns, and
+judges them at once. A link resolving above the repository root stays `E-LINK-TARGET` whatever the patterns, its
+`next:` `the target lies outside this repository: link to it by URL`, where a dead link below the root keeps `correct
+the link's path, or add the file it names`, and the same target linked by URL gives no finding; and
 `tessr status`'s links notice does not count a link a pattern leaves unjudged. A staged relocation of a Registry that also adds
 a pattern to `links.untracked` exits 1 with `E-CHECK-RELOCATE`; one that also removes a pattern is judged as the
 relocation, the removal read from the tree as a tightening.
@@ -5896,10 +5898,10 @@ In a repository with no engine running, on whichever Python version runs the tes
   `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
-  status, sync, mint, retire, adopt, relink, check, brief, resolve, fix; draft, registry, ledger, system; each command line
-  is two spaces, the name padded to 9 characters, two spaces and one line of text; the last line is `tessr help
-  --all lists every command; tessr <command> -h describes one.`; no line holds `{` or the words `positional
-  arguments`;
+  mint, check, fix, brief, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, system; each
+  command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after them comes
+  `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no line holds
+  `{` or the words `positional arguments`;
 - no line is longer than 79 characters, and the bytes are the same under `COLUMNS=40`, under `COLUMNS=200`, with
   standard output a pipe, and under a pseudo-terminal with `TERM=xterm-256color` and `NO_COLOR` unset once every
   escape sequence is removed (AC-300 colours the headings and the names there);
@@ -6493,6 +6495,13 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   `[registries.adr]`, prefix `ADR`, title `Architecture decision records`, path `docs/adr`, with no `check_links` line.
   The same repository with `technical_docs/adr/001-x.md` added drafts `adr` there, prints the `studies` line, exits 0,
   and drafts nothing at `docs/adr`.
+- In a repository holding `handbook/onboarding/welcome.md`, `notes/weekly.md`, `specs/payments.md` and `README.md`,
+  no folder numbered or recognised, `tessr init --plan` exits 0, writes nothing, and prints its questions, the last
+  `3 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`,
+  then `would write nothing: no registry declared` and `next: if your documents are in a folder: tessr setup declare
+  <folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr`; `tessr init
+  --defaults` writes nothing and exits 1 with `E-INIT-EMPTY`, that same `next:`, whose last command, run as one shell
+  command, exits 0 and declares `adr` at `docs/adr`.
 - Following that refusal's last command, with a remote `origin` and `main` checked out, in a clone with no hook, the
   declaration's `next:` reads `git add
   .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr
@@ -8186,7 +8195,10 @@ under a pseudo-terminal for standard input and output:
 - an end of input before the last answer writes nothing and refuses `E-INIT-ASK`;
 - in a repository holding no folder of documents, it asks `No folder of documents. Create docs/adr as a registry of
   decision records? [Y/n]`; `n` writes no file, prints `nothing declared`, and exits 0 with `next: to run it again:
-  tessr init; to declare a folder: tessr setup declare <folder>`, each command ending its clause;
+  tessr init; to declare a folder: tessr setup declare <folder> --prefix <PREFIX>`, each command ending its clause;
+- in a repository whose two folders of documents hold prose, neither numbered nor recognised, it asks `2 folders of
+  documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`; Enter writes no
+  file and exits 1 with `E-INIT-EMPTY`; `y` drafts `adr` at `docs/adr` and writes the hooks;
 - with `.tessera/registries.toml` present, `tessr init` asks nothing and runs its other steps as before;
 - two runs given the same answers write byte-identical files;
 - each recognised folder's question counts the files its `drafted` line counts, a `README.md` the proposed `exclude`
@@ -8213,7 +8225,7 @@ terminal:
   --preset planning --defaults` and `tessr init --preset planning --plan`;
 - `tessr init --plan` exits 0, writes nothing, asks nothing, and prints `init would ask, and this plan takes each
   default in brackets:`, then every question of the criterion whose title begins "tessr init asks on a terminal", in
-  its order and words, each indented by two spaces, from `  Project name [acme]` and `  Scope [acme]` to `  pattern
+  its order and words, each indented by two spaces, from `  Project name [acme]` and `  Scope [acme] (from origin's URL)` to `  pattern
   [technical_docs/history/adr-v1/**]`, then the `not declared:` lines, then `would write
   .tessera/registries.toml:` and the bytes `tessr init --defaults` writes, with no `drafted` line and no `next:`; `--plan --json` carries them as `"draft"`, and the questions as `"questions"`;
   on a repository whose only folder of documents is one `init` does not recognise, `tessr init --plan` exits 0, never
@@ -8737,6 +8749,11 @@ citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1:
 - a staged commit adding `"old.md"` to `citations.debt` beside an edit of another file, and the same entry committed
   alone on a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
   `E-DEBT-STALE`;
+- the commit hook, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before the
+  findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists
+  judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push it
+  to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
+  each of its commits passes; an outcome-only change, and a mixed one that refuses nothing, print no such notice;
 - a staged commit that relocates `notes` and adds a debt entry is refused `E-CHECK-RELOCATE`, its `next:` landing the
   change to `citations.debt` first.
 
@@ -9130,11 +9147,11 @@ In a clone of a remote whose configuration declares no Global registry:
   declare docs/lexicon.md --global --key names`, and the same with `--plan`, exit 1 with `tessr:
   error[E-CONFIG-SOURCE]: docs/lexicon.md: a Global registry is declared into a configuration
   that declares a Registry, and none exists here; expected .tessera/registries.toml declaring a Registry, on the
-  default branch or in your working tree, found none.` and `  next: declare your registries first: tessr init;
-  then the global registry: tessr setup declare docs/lexicon.md --global --key names`, never
-  `E-ENGINE-INTERNAL` or `E-CONFIG-SCHEMA`; on a fixture holding `docs/adr/0001-a.md`, that `next:` run as printed,
-  `tessr init --defaults` in place of the first command, leaves a working tree whose configuration declares `adr`
-  and the Global registry `names`;
+  default branch or in your working tree, found none.` and `  next: declare a registry first: tessr setup declare
+  <folder> --prefix <PREFIX>; then the global registry: tessr setup declare docs/lexicon.md --global --key names`,
+  never `E-ENGINE-INTERNAL` or `E-CONFIG-SCHEMA`; on a fixture holding `notes/weekly.md`, a folder `init` neither
+  recognises nor finds numbered, that `next:` run as printed, `notes` and `NOTE` in place of its placeholders, leaves
+  a working tree whose configuration declares `notes` and the Global registry `names`;
 - in each case, no file is written or created.
 
 ## AC-417 — A command that needs a global registry the project lacks names setup declare --global as its next line
@@ -10172,7 +10189,8 @@ the Address of the question that writes it.
 - each of these reads the package alone, with no repository, no engine and no connection, and prints the same
   bytes for one build: in a repository that declares a prefix `UC` of its own, the answer does not change;
 - no name or alias of the shipped words file has the slug `cases`;
-- the short help ends with the line `tessr explain cases answers "I did this, what do I do?".`, and `tessr explain`
+- the short help ends with the lines `tessr explain cases lists the questions users ask, by situation;` and `tessr
+  explain UC-3.3 prints one answer.`, and `tessr explain`
   completes the word `cases` and each case Entry's id.
 
 ## AC-460 — A clone that finds no Ledger for a Registry whose history shows it granted numbers refuses before it grants, and names the draft
@@ -10444,7 +10462,8 @@ Default branch:
   stop with no act between leave the file as it was before the start, or absent if the start created it; `tessr
   draft stop` prints sync's lines, its `next:` aside, then `drafting: stopped; this tree drafts its endings alone from
   now on`, then `wrote .tessera/moves (not committed)`, or `deleted .tessera/moves (not committed)` when no other line
-  is left, then the `next:` that commits `.tessera/moves` with `-m "Validate the draft"`, followed, where the tree
+  is left, then the `next:` that commits `.tessera/moves` with `-m "Validate the draft"`, then says `until this commit,
+  the branch still drafts and cannot land`, followed, where the tree
   holds a drafted ending, by the `tessr sync` after the landing that records it (AC-482), and exits 0; run again, it
   prints `drafting: .tessera/moves holds no line drafting`, writes nothing and exits 0. With drafts, it grants them
   before it deletes the line, as AC-469 states. Where `HEAD`'s tree holds the line, it prints `drafting: validated;
@@ -10486,6 +10505,11 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
   - at `--digest`: `tessr sync --digest <digest>`;
 - in Local mode, the same commands are refused alike and leave every ref of the clone byte-identical;
 - the plan of each refused command prints as in a tree that does not draft;
+- on `cache`, `tessr check` ends the message of an `E-ENTRY-UNREGISTERED` whose `next:` adopts with `adopting it here
+  drafts it, its number granted at tessr draft stop`; `tessr adopt <file> --plan` and `tessr retire <id> --plan`
+  print `drafted: written to .tessera/moves, granted at tessr draft stop`, and `tessr mint <registry> "<title>"
+  --plan` prints `drafted: written under a provisional id, granted at tessr draft stop`, each with one `next:` at
+  most, the adoption's its apply; on `main` neither line prints;
 - `tessr sync`, `tessr sync --plan` and `tessr draft stop --plan` each print `tessr sync --plan`'s lines, with the line
   `drafting: nothing above is written until the draft is validated, which also deletes the line drafting at
   .tessera/moves:1` before the digest and `next: once its owner has reviewed the draft: tessr draft stop --digest
@@ -10493,7 +10517,8 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
 - the drafted rename binds nothing: `tessr check` reads `"<new>"` as its Entry's name on `cache`; once another clone
   bound `"<new>"`, the rename's line is refused `E-DRAFT-CONFLICT` at its line;
 - the commit hook on `cache`, with `policy.adopt_on_commit` on, writes no ref, and its `notice[draft]`'s `next:` is
-  `when the work is done, report the draft's plan to the human: tessr draft stop --plan`;
+  `when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing
+  is granted until the draft is validated`;
 - a table of the test holds one command line for each command `tessr help --all` lists, its `--now` where it takes
   one and its apply where it has a plan; run on `cache`, each line moves no ref of the remote and no ref of the clone
   under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and a command `tessr help --all` lists
@@ -10895,8 +10920,8 @@ a code span is a command the parser holds, with only options that command takes.
     `tessr init` while a declared Registry has no Ledger, have `next: stop here, and tell the human what you meant this
     command to do`;
   - `tessr ledger restore <id> --plan` ends `next: tessr ledger restore <id>`, and names no `--now`;
-  - the commit hook's `notice[draft]` has `next: when the work is done, report the draft's plan to the human: tessr
-    draft stop --plan`;
+  - the commit hook's `notice[draft]` has `next: when the work is done, review the draft's plan (an agent shows it to
+    its human): tessr draft stop --plan; nothing is granted until the draft is validated`;
   - no line any of these commands prints holds, after `next: `, `--now` or a command AC-469 refuses in that tree.
 - On `cache`, `tessr check --tree HEAD` reports `E-MOVES-DRAFTING` at `.tessera/moves:1` with `next: stop here, and
   tell the human the draft is ready for review`.

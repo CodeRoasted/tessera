@@ -58,7 +58,7 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
    ```
    $ tessr init
    Project name [acme]
-   Scope [acme]
+   Scope [acme] (from origin's URL)
    docs/decisions: 0 files. Declare it as a registry? [Y/n]
      key [decisions]
      prefix [DEC]
@@ -75,7 +75,8 @@ Here it holds a folder `docs/decisions` with only a `README.md` in it, where you
 
    A Registry is a numbered collection of documents, such as your decision records. `init` proposes one for each
    folder of documents it finds; a `README.md` is never a document. In a repository with no such folder, it offers
-   `docs/adr` instead. When your folders already hold documents, UG-2 covers that case.
+   `docs/adr` instead. When your folders hold only prose it neither recognises nor finds numbered, it asks the same,
+   with no as its default. When your folders already hold documents, UG-2 covers that case.
 
    `init` drafts the configuration and writes the commit and merge hooks, which run `tessr check` on every commit and
    merge from now on. It also sets your clone's git so that `git fetch` and `git pull` bring the numbers along with
@@ -238,8 +239,7 @@ The chapters go from what every user needs to what few will read. Each one stand
 The manual ships with `tessr`, so it always matches the version you run:
 
 - `tessr help` lists the commands, and `tessr help <command>` describes one and ends with examples;
-- `tessr explain cases` lists the questions people ask ("I did this, what do I do?"), and `tessr explain UC-3` prints
-  one case;
+- `tessr explain cases` lists the questions users ask, by situation, and `tessr explain UC-3.3` prints one answer;
 - `tessr explain <word>` defines a word `tessr` prints, such as pending or stamp.
 
 ## 6. Upgrading and uninstalling

@@ -276,36 +276,21 @@ LSP = Command("lsp", "serve the language server to the editor that starts it",
               prints=False, serves=True)
 COMMANDS = _sections((
     ("Start a repository", (
-        Command("init", "set up this repository: configuration, ledgers, commit hook", ('Sets up this repository for Tessera: drafts .tessera/registries.toml from the', 'folders it finds, asking what to do with the files of each, then creates each', "registry's ledger and installs the commit hook. On a terminal it asks each", 'question; --plan prints the draft and writes nothing. The configuration it', 'writes takes effect once it lands on the default branch.')),
+        Command("init", "set up this repository: configuration, ledgers, commit hook", ('Sets up this repository for Tessera: drafts .tessera/registries.toml from the', 'folders it finds, asking what to do with the files of each, then creates each', "registry's ledger and installs the commit hook. On a terminal it asks each", 'question; --plan prints the draft and writes nothing. The configuration it', 'writes takes effect once it lands on the default branch. A hook it did not', 'write is never overwritten: it is kept, and init names the line to add.')),
         Command("setup", "declare, detect, validate, converge, hooks, agents, horizon, clear", subcommands=(
             Command("declare", "declare a registry over a folder of documents already there", ("Adds one registry to the working tree's .tessera/registries.toml, over a folder", 'of documents already there, or with --global the global registry, over the file', "whose table declares its names. It reads the default branch's configuration and", "writes the working tree's: the change takes effect once it lands on the default", 'branch. It never moves, renames or numbers a file; --plan prints the', 'declaration and writes nothing.')),
             Command("detect", "propose a configuration that fits the files already there", ('Reads the files already in the folders the registries declare, and writes into', "the working tree's configuration the forms and file-name templates that fit", 'them; --plan prints the proposal and writes nothing. It reads the default', "branch's configuration, and the change it writes takes effect once it lands", 'there. It never renames or edits a document.')),
             Command("validate", "check the configuration: the default branch's, or --worktree", ('Checks the configuration against its schema and its rules across keys: the', "default branch's, which every command reads, or with --worktree the one in your", 'working tree, before you commit it. It writes nothing.')),
             Command("converge", "create each declared registry's ledger and storage folder", ("Creates what the default branch's configuration declares and this clone lacks:", "each registry's ledger and its storage folder. A command that needs them", 'converges first on its own, so it is rarely run by hand; --plan prints the', 'actions and performs none. It never removes a ledger, a folder or a file.')),
-            Command("hooks", "install the hooks: tessr check on what you commit or merge", ("Installs this clone's git hooks, which run tessr check on what a commit or a", 'merge commits, so that no commit lands a citation that leads nowhere, and the', "fetch lines that make git pull bring the ledgers. It writes in this clone's", "git directory alone.")),
+            Command("hooks", "install the hooks: tessr check on what you commit or merge", ("Installs this clone's git hooks, which run tessr check on what a commit or a", 'merge commits, so that no commit lands a citation that leads nowhere, and the', "fetch lines that make git pull bring the ledgers. It writes in this clone's", "git directory alone. A hook it did not write, such as husky's or lefthook's,", 'is never overwritten: it is kept, and the notice names the line to add.')),
             Command("agents", "write the instructions, skills and plugin for coding agents", ('Writes what coding agents read to use Tessera: the instruction block, llms.txt,', 'the Claude Code skills, and the tessera plugin with its marketplace, each from', "the working tree's configuration. A file the project already holds is edited", 'once you agree, or as --edit and --leave say; --plan prints each file and diff', 'and writes nothing. What it writes takes effect once it lands.')),
             Command("horizon", "move the horizon forward: the commit no read looks behind", ('Moves the horizon, the commit behind which no read of Tessera looks, forward to', "a commit of the default branch's first-parent history, and says each number", "the move leaves behind. It writes the new horizon into the working tree's", 'configuration, which takes effect once it lands on the default branch, alone;', '--plan prints what the move frees and writes nothing.')),
             Command("clear", "remove what Tessera installed, once you type the project", ('Removes what Tessera installed, in this repository and on the remote: the', 'configuration, the agent files, the hooks and every ledger. It changes no', 'document and frees no number: a reinstall reads the history again. --plan lists', 'what it would remove and its digest; it applies only with --confirm, the', "project's name typed, and that digest.")),
         ), prints=False),
     )),
     ("Every day", (
-        Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
-        Command("sync", "fetch, give drafts their numbers, rewrite citations that moved", ("Fetches the remote's ledgers and default branch, grants each draft of the", 'working tree its final number, renaming its file, rewrites the citations of', 'what moved, as .tessera/moves records it, and records the retirements,', "releases and restores the default branch's .tessera/moves drafts. It reads the", "default branch's configuration; --plan lists each grant, rewrite and act, and", 'ends with a digest that --digest applies.')),
         Command("mint", "take the next number and write the entry's file, or declare a name", ("Takes the next number of a registry from its ledger and writes the new entry's", "file; given the global registry's key, it declares a name, with its aliases, in", 'a declaring file instead. A number it grants is never granted again. It reads', "the default branch's configuration; --plan prints the id and the bytes it would", 'write, and writes nothing.')),
-        Command("retire", "end an entry; its number is never given to another", ('Ends an entry: its number is never given to another document, and every', 'citation of it reads it as retired; only tessr ledger restore returns it. It', 'writes a line of .tessera/moves, read as made in every tree that holds it,', 'which tessr sync records in the ledger once it lands; --now writes the ledger', 'at once. Name its successor with --by; with no successor, --force ends an', 'entry the default branch still binds. With --name it ends one name of a global', "entry. It reads the default branch's configuration; --plan prints what it", 'would record and writes nothing.')),
-        Command("adopt", "give existing files a number, in place, without changing them", ("Gives files already in a registry's folder a number, in place: each file whose", 'name states a number is recorded under it in the ledger, and no file is renamed', "or edited. It reads the default branch's configuration; --plan prints the ids", 'it would record, and --provisional leaves each grant to tessr sync.')),
-        Command("relink", "tie a file moved and edited in one step back to its number", ("Ties an entry's number to its file again when the file was moved and edited in", 'one commit, so that git cannot follow the move: it records the new path in', ".tessera/moves. It reads the default branch's configuration and edits no", 'document.')),
         Command("check", "find what is broken: files with no number, citations to nowhere", ('Judges a tree: every file with no number, every citation that leads nowhere,', 'every link and every shape the configuration declares. It reads the default', "branch's configuration and writes nothing. Each finding prints with its next:", 'line, then a summary by code and by folder; --code and --path select the', 'findings printed, never the verdict or the exit. The commit hook runs it on', 'the staged tree.')),
-        Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
-        Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.')),
-        Command("explain", "what a word or an error code in tessr's output means",
-                ("Prints what a word or an error code of tessr's output means, read from this",
-                 "build alone: no repository, no engine, no network. A word prints its names,",
-                 "its meaning, the commands that use it and where to read more; a code prints",
-                 "its exit and its meaning. tessr explain cases lists the questions a user meets,",
-                 "and UC-<n>.<k> prints one answer. Alone, it lists every word and code it",
-                 "explains, then the cases."),
-                prints=False),
         Command("fix", "repair what check finds, or: renumber, confirm, name",
                 ("With no action, tessr fix writes every rewrite a finding's next: line names",
                  "alone, outside the files citations.debt lists, and prints each file it wrote;",
@@ -317,8 +302,23 @@ COMMANDS = _sections((
             Command("confirm", "record that a renamed section is the one its citers meant", ('Records in .tessera/moves that each section renamed since its citers wrote', 'them is still the section they meant, so that their citations resolve again. It', "reads the default branch's configuration and rewrites no citation; --plan", 'prints the lines and writes nothing.')),
             Command("name", "rewrite citations of a retired name to its successor", ('Rewrites every refused citation of a retired name, <old>, to its successor,', "<new>. It reads the default branch's configuration; --plan prints the diff and", 'writes nothing.')),
         ), acts=True),
+        Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
+        Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
+        Command("explain", "what a word or an error code in tessr's output means",
+                ("Prints what a word or an error code of tessr's output means, read from this",
+                 "build alone: no repository, no engine, no network. A word prints its names,",
+                 "its meaning, the commands that use it and where to read more; a code prints",
+                 "its exit and its meaning. tessr explain cases lists the questions a user meets,",
+                 "and UC-<n>.<k> prints one answer. Alone, it lists every word and code it",
+                 "explains, then the cases."),
+                prints=False),
     )),
     ("Now and then", (
+        Command("sync", "fetch, give drafts their numbers, rewrite citations that moved", ("Fetches the remote's ledgers and default branch, grants each draft of the", 'working tree its final number, renaming its file, rewrites the citations of', 'what moved, as .tessera/moves records it, and records the retirements,', "releases and restores the default branch's .tessera/moves drafts. It reads the", "default branch's configuration; --plan lists each grant, rewrite and act, and", 'ends with a digest that --digest applies.')),
+        Command("retire", "end an entry; its number is never given to another", ('Ends an entry: its number is never given to another document, and every', 'citation of it reads it as retired; only tessr ledger restore returns it. It', 'writes a line of .tessera/moves, read as made in every tree that holds it,', 'which tessr sync records in the ledger once it lands; --now writes the ledger', 'at once. Name its successor with --by; with no successor, --force ends an', 'entry the default branch still binds. With --name it ends one name of a global', "entry. It reads the default branch's configuration; --plan prints what it", 'would record and writes nothing.')),
+        Command("adopt", "give existing files a number, in place, without changing them", ("Gives files already in a registry's folder a number, in place: each file whose", 'name states a number is recorded under it in the ledger, and no file is renamed', "or edited. It reads the default branch's configuration; --plan prints the ids", 'it would record, and --provisional leaves each grant to tessr sync.')),
+        Command("relink", "tie a file moved and edited in one step back to its number", ("Ties an entry's number to its file again when the file was moved and edited in", 'one commit, so that git cannot follow the move: it records the new path in', ".tessera/moves. It reads the default branch's configuration and edits no", 'document.')),
+        Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.')),
         Command("draft", "draft every act of a branch, shared only once validated", subcommands=(
             Command("start", "draft every act of this tree from now on", ('Writes the line drafting at the head of .tessera/moves: from then on every act', 'of this tree is drafted, a number as a Provisional id, an adoption as its', 'adopt line, a name as its declaring row alone, an ending as its line, and', 'nothing the tree runs writes a ledger or the remote. tessr draft stop, the', 'validation, grants the drafts and ends it.')),
             Command("stop", "validate the draft: sync, then stop drafting", ('Validates the draft of this tree: runs tessr sync, which grants its drafts and', 'binds its names, then deletes the line drafting from .tessera/moves. Until then', 'nothing this tree runs writes a ledger or the remote. --plan prints what it', 'would write and a digest that --digest applies.')),
@@ -356,7 +356,8 @@ ROOT_ABOUT = ("Tessera keeps numbered, cross-referenced documents coherent, for 
               "that leads nowhere. It reads its configuration, .tessera/registries.toml,\n"
               "from the default branch: a change to it takes effect once it lands there.")
 ROOT_LAST = "tessr help --all lists every command; tessr <command> -h describes one."
-ROOT_CASES = 'tessr explain cases answers "I did this, what do I do?".'
+ROOT_CASES = ("tessr explain cases lists the questions users ask, by situation;\n"
+              "tessr explain UC-3.3 prints one answer.")
 """The short help's last line (ADR-32.2.7): where a reader who is lost looks first, and the one place that tells an
 agent the User cases exist."""
 
@@ -1104,7 +1105,8 @@ def _parser() -> _Parser:
                                        "the current directory", kind=FOLDERS)
     declared.add_argument("--global", dest="declares_global", action="store_true",
                           help="declare the global registry, whose names the file's table declares; the file is "
-                               "created when absent")
+                               "created when absent; it joins a configuration that declares a registry, and the file "
+                               "lies outside every registry's folder")
     declared.add_argument("--key", metavar="key", help="the registry's key; default: tessr's for a folder init "
                                                        "recognises, else the folder's name; lexicon with --global", kind=NONE)
     declared.add_argument("--prefix", metavar="PREFIX", help="the registry's prefix, taken for good once its ledger exists; "
@@ -2191,6 +2193,8 @@ def _human(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool =
         text = f"{text}\nconfiguration: {_configured(payload)}"
     if command == "setup detect" and payload.get("next") is not None:
         text = f"{text}\n{paint.next(payload['next'])}"
+    if payload.get("plan") and payload.get("drafting"):
+        text = f"{text}\n{wire.DRAFTED_MINT_PLAN if command == 'mint' else wire.DRAFTED_PLAN}"
     if command == "adopt" and "apply" in payload:
         text = f"{text}\n{paint.next(payload['apply'])}"
     if command == "ledger reset" and payload.get("plan"):
@@ -2683,7 +2687,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                  for line in _naming_lines(proposal)),
                                *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
-                               f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")])
+                               *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
+                                 if payload["draft"] is not None
+                                 else [PLAN_NOTHING, paint.next(payload["next"])])])
         if not payload["drafted"]:
             return f"unchanged {payload['path']}"
         lines = [*(f"drafted {path}" for path in payload["files"]), f"default branch: {payload['default_branch']}",
@@ -3485,6 +3491,15 @@ def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
             f"{repair['key']}), and this tree repairs it: land it\n{paint.next(repair['next'], '  ')}")
 
 
+def outcome_notice(held: dict[str, Any], paint: _Paint) -> str:
+    """The outcome notice of `check` and of the commit hook (UGD-7.1.10.1), printed before the findings it explains: the
+    judged tree changes the outcome lists `held` names beside other files, so the Default branch's lists judge it, and
+    each finding they leave stands, until the configuration lands alone; its `next:` that landing."""
+    return (f"tessr: {paint.notice('config')}: this change edits {' and '.join(held['lists'])} beside other files, "
+            f"so the default branch's lists judge it until {REGISTRIES_FILE} lands alone\n"
+            f"{paint.next(held['next'], '  ')}")
+
+
 def offline_notice(remote: str, paint: _Paint) -> str:
     """The configuration notice of the commit hook on a remote it read as cloned, empty, since it does not answer and
     the clone holds no ref of it (ADR-26.2.3): printed on every such commit, whatever its verdict."""
@@ -3939,6 +3954,9 @@ MCP_LINES = {
 """What `tessr setup agents` says of its `[mcp]` answer after the plugin's load lines (ADR-26.2.12), `{branch}` the
 default branch; nothing for `declared`."""
 PLAN_QUESTIONS = "init would ask, and this plan takes each default in brackets:"
+PLAN_NOTHING = "would write nothing: no registry declared"
+"""What `init --plan` prints in place of the bytes when the run taking its defaults would write nothing and refuse
+`E-INIT-EMPTY` (ADR-26.2.21), before that refusal's `next:`."""
 """The line before the questions `init --plan` lists (ADR-26.2.24.3): the project's name, its scope, where each
 Registry lives, each indented as the terminal's own lines are not, so the plan shows its owner every choice."""
 AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plugin"
@@ -4125,6 +4143,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if command == "check":
                 print(colour.out.span(GREEN if payload["exit"] == EXIT_OK else RED,
                                       _verdict(payload, None if selection is None else len(shown))), flush=True)
+            if shown and "outcome_held" in payload:
+                print(outcome_notice(payload["outcome_held"], colour.out), flush=True)
             if shown:
                 print(colour.errors(rendered(shown, CHECK_SUGGESTS)), file=sys.stderr)
             if command == "check" and payload.get("unfinished"):

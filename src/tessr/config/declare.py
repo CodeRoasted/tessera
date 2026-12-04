@@ -54,8 +54,19 @@ PROJECT_NAME = re.compile(r"[a-z][a-z0-9-]{0,63}\Z")
 """A project name, as the configuration's schema takes it."""
 PREFIX = re.compile(r"[A-Z][A-Z0-9]{0,%d}\Z" % (PREFIX_LENGTH - 1))
 """A registry prefix, as the configuration's schema takes it."""
-NOTHING_NEXT = "to run it again: tessr init; to declare a folder: tessr setup declare <folder>"
-"""The `next:` of an `init` whose every answer declined (ADR-26.2.23)."""
+NOTHING_NEXT = "to run it again: tessr init; to declare a folder: tessr setup declare <folder> --prefix <PREFIX>"
+"""The `next:` of an `init` whose every answer declined (ADR-26.2.23): a folder `init` does not recognise takes its
+prefix from `--prefix`, so the command names it."""
+
+
+def fallback_question(folders: int) -> str:
+    """The draft's question on the default registry (ADR-26.2.21, ADR-26.2.23), asked when no folder of documents is
+    recognised or numbered: with none, `[Y/n]`, there is nothing a guessed folder could hide; beside `folders` folders
+    of documents, none numbered or recognised, `[y/N]`, so no default invents a Registry beside documents (RUL-156)."""
+    if not folders:
+        return "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]"
+    held = f"{folders} folder of documents" if folders == 1 else f"{folders} folders of documents"
+    return f"{held}, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]"
 DECLARE, EXCLUDE, JUDGE = "declare", "exclude", "judge"
 CHOICES = (DECLARE, EXCLUDE, JUDGE)
 """The words the question on a numbered folder `init` does not recognise takes (ADR-26.2.23, RUL-165.2)."""

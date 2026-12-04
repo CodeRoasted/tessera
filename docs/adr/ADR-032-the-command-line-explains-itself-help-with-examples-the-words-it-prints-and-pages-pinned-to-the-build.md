@@ -339,13 +339,17 @@ Everything `tessr` prints to explain itself is in the installed package (RUL-169
 - **`brief` hands over to `explain`.** `E-BRIEF-TERM` for an argument that is an error code, or a word `tessr
   explain` defines and the repository's Global registry does not, has the `next:` `tessr explain <argument>`, never
   the declaration of the argument as a name.
-- **The surface**: a top-level word of ADR-26.2.1, listed in the short help under "Every day", after `resolve`:
+- **The surface**: a top-level word of ADR-26.2.1, listed in the short help under "Every day", after `status`:
   `explain    what a word or an error code in tessr's output means`. Its operand completes from the same shipped
   words and codes, read with no engine (ADR-31), and from the word `cases` and each case
   Entry's id.
 - **The short help names the cases**. Its last line, `tessr help --all lists every command;
-  tessr <command> -h describes one.`, is followed by one more: `tessr explain cases answers "I did this, what do I
-  do?".` It is where a reader who is lost looks first, and the one place that tells an agent the cases exist.
+  tessr <command> -h describes one.`, is followed by two more: `tessr explain cases lists the questions users ask, by
+  situation;` and `tessr explain UC-3.3 prints one answer.` It is where a reader who is lost looks first, and the one
+  place that tells an agent the cases exist. *Amended* on 2026-12-04, from a newcomer's run: the line read `tessr
+  explain cases answers "I did this, what do I do?".`, which was read as a command that takes the reader's situation;
+  and "Every day" listed eleven commands, now the six a day uses, `mint`, `check`, `fix`, `brief`, `status` and
+  `explain`, the rest under "Now and then".
 
 ### 2.8. Where each word the newcomer met is defined
 
@@ -503,6 +507,10 @@ Built on 2026-11-18.
   registries first, then the Global registry: tessr init, then tessr setup declare <file> --global`, the second
   command repeating the options given. Once `init`'s draft is in the working tree, that command adds the Global
   registry to it, as a second declaration adds to a draft (ADR-26.2.23).
+  *Amended* on 2026-12-04, from a newcomer's run: `tessr init`, in a repository of prose folders, declared nothing
+  and sent the reader back here. The `next:` is now `declare a registry first: tessr setup declare <folder> --prefix
+  <PREFIX>; then the global registry: tessr setup declare <file> --global`, the declaration that writes `[project]`
+  and `[allocator]` where no configuration exists (ADR-26.2.21), whichever folders the repository holds.
   - **Why no draft around it.** A configuration declares at least one Registry (UG-15.3): names cite the entries of
     a project's registries and the documents that define them. A draft holding the Global registry alone is a
     configuration the schema refuses, and opening it would be a change of shape for a project of names alone, a use

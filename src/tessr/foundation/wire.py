@@ -219,7 +219,8 @@ def is_read(method: str, path: str, body: dict[str, Any] | None) -> bool:
 VALIDATION_NEXT = "once its owner has reviewed the draft: tessr draft stop --digest {}"
 """The last line of the validation's plan, its digest formatted in (ADR-34.2.9): the one `next:` that names the
 validation, which its owner reads; an agent's instructions name it as the `next:` it never follows (ADR-34.2.11.6)."""
-DRAFT_PLAN_NEXT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+DRAFT_PLAN_NEXT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop "
+                   "--plan; nothing is granted until the draft is validated")
 """The `next:` of the commit hook's notice on a tree that drafts every act (ADR-34.2.11.6): the plan, which writes
 nothing, for the human to review."""
 HOOK_RUN = "tessr system pre-commit"
@@ -372,6 +373,11 @@ def agents_ask_refusal(at: str, ended: bool = False) -> TesseraError:
                 "is here to ask", "a terminal, or an answer for each such file", "neither", route)
 
 
+DRAFTED_PLAN = "drafted: written to .tessera/moves, granted at tessr draft stop"
+"""The line an act's plan prints on a tree that drafts every act (ADR-34.2.9), before its one `next:`: the act it
+plans is drafted, never granted now, and the number it shows is the one the validation would grant today."""
+DRAFTED_MINT_PLAN = "drafted: written under a provisional id, granted at tessr draft stop"
+"""`DRAFTED_PLAN` for a mint, which writes its Entry under a Provisional id and no line of `.tessera/moves`."""
 ABOVE_VIEW_PLAN_AFTER = "still above after the fetch, tessr adopt claims it"
 """What the text of an adoption plan holding an assignment above the ledger view says, on the line before its
 `next:`, the fetch alone (UG-2.1): a number still above after the fetch is claimed by `tessr adopt`."""

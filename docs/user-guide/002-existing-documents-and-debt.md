@@ -30,7 +30,7 @@ git remote add origin ../acme.git && git push -q origin main && git remote set-h
 ```
 $ tessr init
 Project name [acme]
-Scope [acme]
+Scope [acme] (from origin's URL)
 docs/decisions: 2 files. Declare it as a registry? [Y/n]
   key [decisions]
   prefix [DEC]

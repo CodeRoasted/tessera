@@ -150,7 +150,8 @@ tracked is judged as every link is. A line before the stamp counts the links lef
 lists them under `untracked_links` (UGD-7.2). The links notice of `tessr status` leaves them out.
 
 The patterns are git wildmatch patterns relative to the repository root, as the patterns of `citations.exclude` are. A
-destination that resolves above the repository root matches none and stays `E-LINK-TARGET`.
+destination that resolves above the repository root matches none and stays `E-LINK-TARGET`, whose `next:` sends you
+to a URL: no file added to this repository can be its target.
 
 A pattern takes effect once it lands on the Default branch. Removing one is read from your tree at once.
 
@@ -674,6 +675,10 @@ A commit that changes the three outcome lists, `citations.exclude`, `citations.h
 (UGD-8.2), and nothing else is judged with its own lists, since it brings no finding of its own. "Nothing else" is
 measured against your Default branch, and the commit before yours does not count. On a branch that holds other
 commits, the lists wait until those commits land.
+
+When a refused commit stages a change to these lists beside any other file, `check` and the hook print one notice
+before the findings, `notice[config]: this change edits citations.debt beside other files`, whose `next:` lands
+`.tessera/registries.toml` alone first, where you stand.
 
 #### 1.10.2. A mixed change, and the order that passes
 

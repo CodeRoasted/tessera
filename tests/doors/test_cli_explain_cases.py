@@ -321,10 +321,11 @@ def test_ac459_no_shipped_name_has_the_slug_cases() -> None:
 
 def test_ac459_the_short_help_ends_naming_the_cases_and_explain_completes_them(world: World, tmp_path: Path) -> None:
     code, out, _ = run(world, tmp_path, "help")
-    assert code == 0 and out.splitlines()[-2:] == [
+    assert code == 0 and out.splitlines()[-3:] == [
         "tessr help --all lists every command; tessr <command> -h describes one.",
-        'tessr explain cases answers "I did this, what do I do?".'], out
+        "tessr explain cases lists the questions users ask, by situation;", "tessr explain UC-3.3 prints one answer."], out
     assert cli.ROOT_CASES not in run(world, tmp_path, "help", "--all")[1]
+    assert run(world, tmp_path, "explain", "UC-3.3")[0] == 0, "the answer the short help names exists"
     proc = run_bounded([sys.executable, "-m", "tessr", "system", "complete", "--", "explain", "uc-"], cwd=tmp_path,
                        env=world.env, capture_output=True, encoding="utf-8")
     assert proc.stdout.splitlines()[1:] == [f"{case.id}\tword\t{case.title}" for case in cases()], proc.stdout

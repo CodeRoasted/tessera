@@ -463,6 +463,36 @@ def test_ac299_folders_of_documents_none_recognised_refuse_init_empty_and_write_
     assert "check_links" not in (repo / CONFIG).read_text("utf-8"), (repo / CONFIG).read_text("utf-8")
 
 
+PROSE = ("handbook/onboarding/welcome.md", "notes/weekly.md", "specs/payments.md", "README.md")
+"""A repository whose documents are prose in folders `init` neither recognises nor finds numbered."""
+PROSE_QUESTION = ("3 folders of documents, none numbered or recognised. Create docs/adr as a registry of decision "
+                  "records? [y/N]")
+UNREPORTED_NEXT = ("if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you have "
+                   "none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
+PROSE_REFUSAL = ("tessr: error[E-INIT-EMPTY]: .tessera/registries.toml: init recognises none of your folders of "
+                 "documents, and creates docs/adr beside them only on a yes; expected a folder it recognises, or yes to "
+                 "docs/adr, found 3 folders of documents, none numbered or recognised.\n"
+                 f"  next: {UNREPORTED_NEXT}\n")
+
+
+def test_ac299_beside_folders_of_prose_the_plan_asks_for_docs_adr_and_says_it_would_write_nothing(world, tmp_path):
+    repo, remote = clone(world, files=PROSE)
+    before = state(world, repo, remote)
+    plan = world.tessr(repo, "init", "--plan")
+    assert (plan.code, plan.err) == (0, ""), shown(plan)
+    assert lines(plan) == ["init would ask, and this plan takes each default in brackets:", "  Project name [acme]",
+                           "  Scope [acme] (from origin's URL)", f"  {PROSE_QUESTION}", "would write nothing: no registry declared",
+                           f"next: {UNREPORTED_NEXT}"], shown(plan)
+    assert state(world, repo, remote) == before, f"a plan wrote:\n{shown(plan)}"
+    defaults = world.tessr(repo, "init", "--defaults")
+    assert (defaults.code, defaults.out, defaults.err) == (1, "", PROSE_REFUSAL), shown(defaults)
+    assert state(world, repo, remote) == before, f"a refused init wrote:\n{shown(defaults)}"
+    ran = run_bounded(["sh", "-c", CONVENTIONAL], cwd=repo, env={**world.env, **shim(tmp_path)}, capture_output=True,
+                      encoding="utf-8")
+    assert ran.returncode == 0, f"{CONVENTIONAL}: exit {ran.returncode}\n{ran.stdout}\n{ran.stderr}"
+    assert sorted(configuration(repo)["registries"]) == ["adr"], (repo / CONFIG).read_text("utf-8")
+
+
 def test_ac299_the_same_repository_with_a_folder_it_recognises_drafts_there_and_nothing_at_docs_adr(world):
     repo, _ = clone(world, files=("guide/intro.md", "technical_docs/studies/001-a.md",
                                   "technical_docs/studies/002-b.md", "technical_docs/adr/001-x.md"))

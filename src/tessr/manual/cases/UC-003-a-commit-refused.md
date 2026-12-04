@@ -191,3 +191,15 @@ See: [the commit hook, and a clone with no hook](../../../../docs/user-guide/007
 The hook already judges only what your commit can affect. A clone pays once, at its first check, for reading your history: the guide names the git setting that makes that pass faster.
 
 See: [git settings, history and speed](../../../../docs/user-guide/019-engine-and-command-line.md#2-the-cache), [judging only what a change can affect](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
+
+## 26. I added a file to `citations.debt`, and the commit is still refused for it
+
+Your commit changes the outcome lists beside other files, so your Default branch's lists still judge it. Commit `.tessera/registries.toml` alone and land it first, then commit the rest: the notice printed before the findings says how, where you stand. The same holds for `citations.exclude` and `citations.history`.
+
+See: [a loosening lands first, alone](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#1101-a-loosening-lands-first-alone), [the changes judged by the tree's own configuration](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#112-the-changes-judged-by-the-trees-own-configuration).
+
+## 27. A link to a file in a sibling repository is refused
+
+A relative link that climbs above your repository's root, such as `../other-repo/notes.md`, names a file no clone of your repository holds, and no file you add here can be its target. Link to it by its URL: a URL is never judged.
+
+See: [how a link is judged](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#131-how-a-link-is-judged).

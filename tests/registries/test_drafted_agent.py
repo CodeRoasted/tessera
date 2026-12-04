@@ -772,7 +772,8 @@ def test_ac479_in_local_mode_the_policy_refuses_alike_and_moves_no_ref(world):
 
 REVIEW = "stop here, and tell the human the draft is ready for review"
 MEANT = "stop here, and tell the human what you meant this command to do"
-PLAN_REPORT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+PLAN_REPORT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
+               "nothing is granted until the draft is validated")
 REFUSED_ON_A_DRAFTING_TREE = ("--now", "tessr sync --digest", "tessr ledger reset", "tessr ledger purge",
                               "tessr setup clear", "tessr setup converge", "tessr init")
 

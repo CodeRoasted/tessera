@@ -15,7 +15,7 @@ A Coordinate stamp is the `stamp:` line of an answer, which says what the
 answer describes: its coordinate, the Default branch's commit, and the digest
 of each Ledger head it read. `resolve`'s names no tree: only the configuration
 and the ledger heads. Guide: which tree a brief describes.
-used by: tessr status, tessr check, tessr brief, tessr resolve, tessr explain,
+used by: tessr check, tessr brief, tessr status, tessr explain, tessr resolve,
   tessr system graph, tessr system pre-commit
 see also: Default branch, Ledger head
 see: docs/user-guide/004-brief.md#3-briefing-what-you-are-about-to-commit in Tessera's source repository

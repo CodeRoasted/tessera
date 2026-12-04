@@ -68,27 +68,32 @@ Every other word in a command's place is refused as an unknown word is (section 
     setup      declare, detect, validate, converge, hooks, agents, horizon, clear
 
   Every day:
-    status     the registries and their counters, or one registry's entries
-    sync       fetch, give drafts their numbers, rewrite citations that moved
     mint       take the next number and write the entry's file, or declare a name
+    check      find what is broken: files with no number, citations to nowhere
+    fix        repair what check finds, or: renumber, confirm, name
+    brief      everything the repository declares about an address or a name
+    status     the registries and their counters, or one registry's entries
+    explain    what a word or an error code in tessr's output means
+
+  Now and then:
+    sync       fetch, give drafts their numbers, rewrite citations that moved
     retire     end an entry; its number is never given to another
     adopt      give existing files a number, in place, without changing them
     relink     tie a file moved and edited in one step back to its number
-    check      find what is broken: files with no number, citations to nowhere
-    brief      everything the repository declares about an address or a name
     resolve    the file and the lines one address points to
-    explain    what a word or an error code in tessr's output means
-    fix        repair what check finds, or: renumber, confirm, name
-
-  Now and then:
     draft      draft every act of a branch, shared only once validated
     registry   move a registry's files, or migrate them to a new form
     ledger     red buttons, applied once you type its key: reset, purge, restore
     system     what editors, agents, shells, the commit hook and CI run
 
   tessr help --all lists every command; tessr <command> -h describes one.
-  tessr explain cases answers "I did this, what do I do?".
+  tessr explain cases lists the questions users ask, by situation;
+  tessr explain UC-3.3 prints one answer.
   ```
+
+  *Amended* on 2026-12-04, from a newcomer's run (ADR-32.2.7): "Every day" listed eleven commands; it lists the six a
+  day uses, `mint`, `check`, `fix`, `brief`, `status` and `explain`, and `sync`, `retire`, `adopt`, `relink` and
+  `resolve` lead "Now and then".
 
 - **`tessr help --all`** prints the same text with, under each word that holds subcommands, one line per
   subcommand, indented four spaces, its name padded to 10 characters, then two spaces and the description its own
@@ -1491,6 +1496,14 @@ marked decided, not built.
       the conventional one: mkdir -p docs/adr && tessr setup declare docs/adr`. `tessr setup declare` then writes the
       configuration's `[project]` and `[allocator]` tables as the draft writes them when no
       `.tessera/registries.toml` exists;
+    - a repository whose folders of documents are none numbered and none recognised, its documents prose, is
+      asked the default Registry with no as its default, `<n> folders of documents, none numbered or recognised.
+      Create docs/adr as a registry of decision records? [y/N]` (amended on 2026-12-04, from a newcomer's run on
+      such a repository, which ended `nothing declared` with a `next:` that dropped `--prefix`, and whose `--plan`
+      said it would write a configuration declaring nothing). A yes drafts `adr` at `docs/adr`; a no, Enter and
+      `--defaults` refuse `E-INIT-EMPTY` as above, its `next:` the same less `as a not declared: line above names
+      it`, since no such line prints; `--plan` prints the question, then `would write nothing: no registry
+      declared` and that `next:`, exit 0;
     - a repository holding a recognised folder gets a Registry for each, and a `not declared:` line for every other
       numbered folder.
 
@@ -1801,7 +1814,7 @@ mechanics anyone may run.
     quickstart run: an agent showing the plan to its owner never showed the project's name, its scope, nor where the
     Registry would live, `Create docs/adr?`). Its first line is `init would ask, and this plan takes each default in
     brackets:`, then each question of the list below the terminal would ask, in its order and words, its default in
-    brackets, indented by two spaces: `  Project name [acme]`, `  Scope [acme]`, `  docs/adr: 2 files. Declare it as a
+    brackets, indented by two spaces: `  Project name [acme]`, `  Scope [acme] (from origin's URL)` (the source named since 2026-12-04), `  docs/adr: 2 files. Declare it as a
     registry? [Y/n]`, then that folder's key, prefix and title. The debt line and its questions follow, after the `not
     declared:` lines, as section 2.25.4 says. `--json` carries the questions as `"questions"`, each its words.
 - **The questions, in this order, each showing its default in brackets; Enter keeps it.**
@@ -1820,7 +1833,9 @@ mechanics anyone may run.
      prefix, and `judge` otherwise (RUL-165.2), the outcome a folder had before this section: declaring makes a prefix permanent,
      and excluding hides real findings, so neither is taken without the user.
   4. Only when the repository holds no folder of documents: `No folder of documents. Create docs/adr as a registry
-     of decision records? [Y/n]`.
+     of decision records? [Y/n]`. When it holds folders of documents, none numbered and none recognised: `<n> folders of
+     documents, none numbered or recognised. Create docs/adr as a registry of decision records? [y/N]`, whose no
+     refuses `E-INIT-EMPTY` (section 2.21).
   The detected template, `exclude` list and Document form of each declared folder are shown as `detect` proposes
   them, and not asked: `tessr setup detect` changes them later.
 - *Amended* (RUL-168): a fifth question follows the fourth, once the declarations are answered:
@@ -1836,7 +1851,8 @@ mechanics anyone may run.
   a declined default Registry write nothing. One writer renders the answers, so the same answers, given at a terminal,
   by `--defaults` or by Enter on every question, give byte-identical files, and a `--plan` text edited by hand to the
   same decisions gives the same configuration. When every answer declines, `init` writes no file, prints `nothing
-  declared`, and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>`.
+  declared`, and exits 0 with `next: to run it again: tessr init; to declare a folder: tessr setup declare <folder>
+  --prefix <PREFIX>`.
 - **The route after it is unchanged in kind.** The draft's `next:` commits, lands and runs `tessr init` again, which
   converges and installs the hooks; every later step is a `next:`. AC-351's replay writes its answers: it saves `tessr
   init --plan --json`'s `"draft"` with the second numbering's pattern widened to `technical_docs/history/**`, the one

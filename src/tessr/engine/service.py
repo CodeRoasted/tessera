@@ -110,6 +110,9 @@ AGENTS_COMMIT = "Set up Tessera for agents"
 SYNC_COMMIT = "Record what tessr sync wrote"
 """The message of the commit a sync's `next` names when it wrote files (`_synced_next`, UG-3)."""
 VALIDATE_COMMIT = "Validate the draft"
+VALIDATE_WHY = "until this commit, the branch still drafts and cannot land"
+"""Why the validation's commit is due (ADR-34.2.11.3), the clause its `next:` gives after the commit: the line
+`drafting` is deleted in the working tree alone, and the hook and CI refuse a tree that lands it."""
 """The message of the commit the validation's `next` names (`tessr draft stop`, ADR-34.2.9)."""
 STOP = "tessr draft stop"
 START_COMMIT = "Draft every act"
@@ -414,6 +417,10 @@ INIT_EMPTY_NEXT = ("if your documents are in a folder, as a not declared: line a
                    "<folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
 """The `next:` of `E-INIT-EMPTY` (ADR-26.2.21): the declaration a `not declared:` line names, or the conventional
 folder created and declared, which `tessr setup declare` runs on a working tree holding no configuration."""
+INIT_UNREPORTED_NEXT = ("if your documents are in a folder: tessr setup declare <folder> --prefix <PREFIX>; if you have "
+                        "none yet: mkdir -p docs/adr && tessr setup declare docs/adr")
+"""`INIT_EMPTY_NEXT` when no `not declared:` line prints above it: folders of documents, none numbered and none
+recognised (ADR-26.2.21)."""
 INIT_UNCOMMENT_NEXT = ("uncomment the table of each folder to declare in .tessera/registries.toml, then run again: "
                        "tessr init")
 """The `next:` of `E-INIT-EMPTY` for a configuration declaring nothing, as `init --plan` writes one (ADR-26.2.24.2)."""
@@ -432,7 +439,7 @@ def _init_empty_next(proposals: list[dict[str, Any]]) -> str:
         return "; ".join(commands)
     if len(reported) == 1 and reported[0]["path"] == ROOT:
         return f"{ROOT_CHOICE}: {commands[0]}"
-    return INIT_EMPTY_NEXT
+    return INIT_EMPTY_NEXT if reported else INIT_UNREPORTED_NEXT
 
 
 ROOT_CHOICE = "choose the key and the prefix of these records"
@@ -607,6 +614,10 @@ class _Decided:
     prefix their names state: none when it holds none, or when their one prefix's Registry is drafted there."""
     judged: frozenset[str] = frozenset()
     """The numbered folders a terminal answered `judge`, judged as they stand (ADR-26.2.23)."""
+    beside: bool = False
+    """Whether the default registry was offered beside folders of documents, none numbered and none recognised, and
+    declined (ADR-26.2.21): the draft then declares nothing, and `init` refuses `E-INIT-EMPTY`, which its plan
+    states as writing nothing."""
 
 
 def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = None,
@@ -3771,7 +3782,8 @@ class Service:
                 path, data = reg.entry_path(number, request.title), reg.entry_bytes(number, request.title, day)
             return {"plan": True, "id": reg.entry_id(number), "number": number, "path": path,
                     "bytes": data.decode("utf-8", "surrogateescape"), "fetch": fetch,
-                    "configuration": self._configuration(state)}
+                    "configuration": self._configuration(state),
+                    **({"drafting": True} if self._drafts_every_act(state) else {})}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
         """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]` (UG-12.1): refuse every name the
@@ -4635,7 +4647,8 @@ class Service:
                 "deleted_lines": deleted, **({"stopped": stopped} if stopped is not None else {}),
                 **({"endings": endings} if endings else {}),
                 "next": self._synced_next(state, written, follows, VALIDATE_COMMIT if validate else SYNC_COMMIT,
-                                          _endings_then(len(endings), state.draft_all)),
+                                          _endings_then(len(endings), state.draft_all),
+                                          VALIDATE_WHY if validate and not state.draft_all else ""),
                 **reach}
 
     def _validation_plan(self, drafting: movesfile.Drafting, location: str) -> dict[str, Any]:
@@ -4708,7 +4721,7 @@ class Service:
                 state = self.desired()
                 return {"written": [], "deleted": [], "drafting": False, "already": False, "policy": policy,
                         "validated": True, "next": None if policy else self._synced_next(
-                            state, set(self._changed_paths()), set(), VALIDATE_COMMIT)}
+                            state, set(self._changed_paths()), set(), VALIDATE_COMMIT, why=VALIDATE_WHY)}
             synced = self.sync(digest=digest, validate=True)
         finally:
             movesfile.VALIDATING.reset(token)
@@ -4744,21 +4757,23 @@ class Service:
         return paths
 
     def _synced_next(self, state: DesiredState, written: set[str], follows: set[str],
-                     message: str = SYNC_COMMIT, then: str = "") -> str | None:
+                     message: str = SYNC_COMMIT, then: str = "", why: str = "") -> str | None:
         """The `next` of a sync that wrote files (UG-3), as `tessr fix`'s names every file it wrote: the commit of
         each path of `written`, and of `follows`, the paths whose change its rewrites follow (`Rewrite.follows`) not
         staged yet, git reports untracked, staged or changed, in path order, a draft file renamed by both its paths and the Moves file
         with `.tessera/.gitattributes` while git reports it untracked or changed, then the commit's landing
         (`_named_next`), `then` after the landing; None when git reports none of them, as for a sync that wrote nothing
         or deleted whole a file it never tracked. A rewrite committed without the change it follows would commit a Citation the commit's own
-        tree cannot resolve, which the commit hook refuses."""
+        tree cannot resolve, which the commit hook refuses. `why`, a clause after the commit saying why it is due, the
+        validation's (`VALIDATE_WHY`)."""
         written = written | follows
         if movesfile.MOVES_FILE in written:
             written = written | {movesfile.ATTRIBUTES_FILE}
         dirty = self._dirty(sorted(written)) if written else set()
         pending = sorted((path for path in written if path in dirty),
                          key=lambda path: path.encode("utf-8", "surrogateescape"))
-        return self._named_next(state, pending, message, landed=False, held="it", then=then) if pending else None
+        return self._named_next(state, pending, message, landed=False, held="it", then=then, why=why) if pending \
+            else None
 
     def _sync_drafted_names(self, state: DesiredState) -> list[dict[str, Any]]:
         """The drafted names sync binds once the drafts and the drafted adoptions are granted (`_sync_drafts`,
@@ -5428,6 +5443,9 @@ class Service:
                                                heads, [(state.registries[report["registry"]], row["id"], row["path"])
                                                        for report in reports for row in report["adopted"]
                                                        if "at" not in row])
+        if self._drafts_every_act(state):
+            return {"plan": True, "registries": reports, "removed": removals, "configuration": self._configuration(state),
+                    "leave": leave, "drafting": True}
         return {"plan": True, "registries": reports, "removed": removals, "configuration": self._configuration(state),
                 "leave": leave,
                 **({"next": ABOVE_VIEW_PLAN_NEXT} if above else {}),
@@ -6098,7 +6116,8 @@ class Service:
         if plan_only:
             titles = self._default_titles(state, heads, [identifier, successor, replaced])
             result.update({"plan": True, "retiring": viewed.row(number).state == ledger.ACTIVE, "title": titles[0],
-                           "by_title": titles[1], "replaces_title": titles[2]})
+                           "by_title": titles[1], "replaces_title": titles[2],
+                           **({"drafting": True} if self._drafts_every_act(state) else {})})
             form = reading.form if reading is not None else None
             return _with_refusal({**result, "configuration": checking.selected_configuration(self.git, state, form)},
                                  guards[0] if guards else None)
@@ -7192,6 +7211,9 @@ class Service:
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
                 **({"debt": debt} if debt is not None else {})}
+        if text is None and plan:
+            return {"drafted": False, "plan": True, **told, "questions": questions, "draft": None,
+                    "next": _init_empty_next(proposals)}
         if text is None:
             return {"drafted": False, **told, "nothing_declared": True,
                     "next": "; ".join(root["command"] for root in decided.roots) if decided.roots
@@ -7293,7 +7315,7 @@ class Service:
                                  lambda value: None if value in remotes
                                  else f"{value} is no remote of this clone: {', '.join(remotes)}")
         derived_scope = self._derived_scope(remote)
-        scope = answers.ask(f"Scope [{derived_scope}]", derived_scope, declaring.scope_problem) \
+        scope = answers.ask(f"Scope [{derived_scope}] (from {remote}'s URL)", derived_scope, declaring.scope_problem) \
             if derived_scope is not None else None
         header, branch, checked_out, horizon = self._draft_header(name, remote, scope)
         if preset is not None:
@@ -7340,10 +7362,12 @@ class Service:
 
         chosen: list[_Chosen] = [drafted_root] if drafted_root is not None else []
         declined = False
+        offered = any(found.reported for found in folders)
         for found in folders:
             files = self._markdown_files(found.path) if found.recognised is not None else []
             if not files:
                 continue
+            offered = True
             owner = next((key for key, held in declared.items() if held.path == found.path), None)
             if owner is not None:
                 chosen.append(_Chosen(found.path, OWNED, owner))
@@ -7380,14 +7404,14 @@ class Service:
                                                    lambda value: declaring.pattern_problem(value, tracked))
             elif answers.given is not None:
                 judged.add(found.path)
-        fallback = False
-        if preset is None and not folders and drafted_root is None and not roots:
-            fallback = answered_yes(answers.ask(
-                "No folder of documents. Create docs/adr as a registry of decision records? [Y/n]", "y",
-                yes_no))
+        fallback = beside = False
+        if preset is None and not offered and drafted_root is None and not roots:
+            fallback = answered_yes(answers.ask(declaring.fallback_question(len(folders)),
+                                                "n" if folders else "y", yes_no))
+            beside = bool(folders) and not fallback
             declined = declined or not fallback
         return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
-                        answers.given is not None, horizon, tuple(roots), frozenset(judged))
+                        answers.given is not None, horizon, tuple(roots), frozenset(judged), beside)
 
     def _root_reports(self, paths: list[str], held_key: Callable[[str], str | None] = lambda key: None,
                       held_prefix: Callable[[str, str | None], str | None] = lambda prefix, moving: None
@@ -7775,6 +7799,14 @@ class Service:
                 folder, (key, prefix, title) = declaring.FALLBACK_FOLDER
                 texts = {REGISTRIES_FILE: self._links_rule(detect.append_registry(texts[REGISTRIES_FILE], key, prefix,
                                                                                   title, folder), [key])}
+            elif decided.beside and plan:
+                return None, proposals
+            elif decided.beside:
+                raise _Undrafted(fail(
+                    "E-INIT-EMPTY", REGISTRIES_FILE, "init recognises none of your folders of documents, and creates "
+                    "docs/adr beside them only on a yes", "a folder it recognises, or yes to docs/adr",
+                    f"{quantity(len(decided.folders), 'folder of documents', 'folders of documents')}, none numbered "
+                    "or recognised", _init_empty_next(proposals)).diagnostics[0], proposals)
             elif decided.declined or decided.asked:
                 return None, proposals
             elif not plan and decided.roots and not decided.folders:
@@ -8280,8 +8312,9 @@ class Service:
             if commit is None or not checking.plain_config(self.git, commit)[REGISTRIES_FILE]:
                 raise fail("E-CONFIG-SOURCE", path, "a Global registry is declared into a configuration that declares "
                            "a Registry, and none exists here", f"{REGISTRIES_FILE} declaring a Registry, on the default "
-                           "branch or in your working tree", "none", "declare your registries first: tessr init; then the global "
-                           f"registry: {declaring.global_command(path, key, prefix, title, column)}",
+                           "branch or in your working tree", "none", "declare a registry first: tessr setup declare <folder> "
+                           "--prefix <PREFIX>; then the global registry: "
+                           f"{declaring.global_command(path, key, prefix, title, column)}",
                            path=path)
             base, branch, _, _ = self._draft_header(name, remote)
             state = DesiredState(None, tomllib.loads(base)["project"]["name"], branch, remote, {})
@@ -9173,21 +9206,22 @@ class Service:
         return self._named_next(state, [], AGENTS_COMMIT, landed=landed.returncode == 0, held="them")
 
     def _named_next(self, state: DesiredState, pending: list[str], message: str, landed: bool,
-                    held: str, then: str = "") -> str | None:
+                    held: str, then: str = "", why: str = "") -> str | None:
         """A `next` naming the commit a setup step's files need, in the shapes of the draft's (ADR-26.2.3), shared by
         `setup agents` and `setup converge`: with `pending` files, their commit under `message`, then, on the default
         branch, its push when there is a remote; on another branch or a detached `HEAD`, its landing on the default
         branch. With none, while the default branch does not hold what `HEAD` does (not `landed`), the push or the
         landing of the commit that holds `held`; else None. `then`, what follows the landing on the default branch, ends
-        the landing's clause."""
+        the landing's clause; `why`, a clause of words after the commit's, saying why it is due."""
         branch, remote = state.default_branch, state.remote
         on_default = self._checked_out() == branch
         how = "(merge or pull request)" if remote else "(merge or cherry-pick)"
         if pending:
             commit = f"git add {' '.join(operand(path) for path in pending)} && git commit -m {operand(message)}"
             if on_default:
-                return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "")
-            return f"{commit}; land that commit on {branch} {how}{then}"
+                return commit + (f" && git push {operand(remote)} {operand(branch)}" if remote else "") \
+                    + (f"; {why}" if why else "")
+            return f"{commit}; {why + '; ' if why else ''}land that commit on {branch} {how}{then}"
         if landed:
             return None
         if on_default:

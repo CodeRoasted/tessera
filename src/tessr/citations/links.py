@@ -153,11 +153,18 @@ def _target_error(link: Link, resolved: Resolved, tree: Tree, ignored: bool = Fa
                           "it beside the repository: list its pattern in links.untracked; if neither: link a tracked "
                           "file", path=link.path)
     if resolved.above_root:
-        message = f"the link to {link.destination} resolves to {resolved.path}, above the repository root"
-    else:
-        message = f"the link to {link.destination} resolves to {resolved.path or '/'}, no tracked path of the {tree.label} tree"
-    return Diagnostic("E-LINK-TARGET", link.location, message, "a tracked path, or a directory holding one",
-                      resolved.path or "/", "correct the link's path, or add the file it names", path=link.path)
+        return Diagnostic("E-LINK-TARGET", link.location,
+                          f"the link to {link.destination} resolves to {resolved.path}, above the repository root",
+                          "a tracked path, or a directory holding one", resolved.path, ABOVE_ROOT_NEXT, path=link.path)
+    return Diagnostic("E-LINK-TARGET", link.location,
+                      f"the link to {link.destination} resolves to {resolved.path or '/'}, no tracked path of the "
+                      f"{tree.label} tree", "a tracked path, or a directory holding one", resolved.path or "/",
+                      "correct the link's path, or add the file it names", path=link.path)
+
+
+ABOVE_ROOT_NEXT = "the target lies outside this repository: link to it by URL"
+"""The `next:` of `E-LINK-TARGET` for a link that climbs above the repository root (`../sibling/file.md`): no file
+added to this repository is its target, so the route is a URL, which C5 never judges."""
 
 
 def ignored_targets(tree: Tree, tracked: TrackedPaths, dead: list[tuple[Link, Resolved]]) -> set[str]:

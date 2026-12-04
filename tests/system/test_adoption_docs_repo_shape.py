@@ -294,7 +294,7 @@ def test_ac351_the_plan_prints_the_drafts_lines_then_the_bytes_with_the_history_
     assert tomllib.loads(run.draft)["registries"]["adr"]["cite_policy"] == "strict", run.draft
     questions = [line for line in shown.splitlines() if line.startswith(("init would ask", "  "))]
     assert questions[:3] == ["init would ask, and this plan takes each default in brackets:",
-                             "  Project name [docs-repo]", "  Scope [docs-repo]"], step.shown()
+                             "  Project name [docs-repo]", "  Scope [docs-repo] (from origin's URL)"], step.shown()
     lines = [line for line in shown.splitlines() if line not in questions]
     stake = next((index for index, line in enumerate(lines) if line.startswith(DEBT_STAKE)), len(lines))
     assert all(line.startswith(REPORTED) for line in lines[:stake]), \

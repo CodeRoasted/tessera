@@ -21,7 +21,8 @@ SHARED_MESSAGE = ("this tree drafts, and this command writes what others share, 
                   "is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1.")
 OWNER_NEXT = "once its owner has reviewed the draft: tessr draft stop"
 """The opening of the validation's plan's last line, the one `next:` that names the validation (AC-481)."""
-REPORT_NEXT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+REPORT_NEXT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
+               "nothing is granted until the draft is validated")
 REVIEW_NEXT = "stop here, and tell the human the draft is ready for review"
 PLAN_LINE = ("drafting: nothing above is written until the draft is validated, which also deletes the line drafting at "
              ".tessera/moves:1")
@@ -42,8 +43,8 @@ def test_ac468_draft_stop_deletes_the_line_alone_and_a_second_stop_writes_nothin
         "endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after "
         "the landing", STOPPED, "wrote .tessera/moves (not committed)"], stopped.out
     assert lines[-1].startswith("next: git add .tessera/moves") and lines[-1].endswith(
-        '&& git commit -m "Validate the draft"; land that commit on main (merge or pull request), then record its '
-        "drafted act there: tessr sync"), stopped.out
+        '&& git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that '
+        "commit on main (merge or pull request), then record its drafted act there: tessr sync"), stopped.out
     assert (a / ".tessera/moves").read_bytes() == before, "every other line stays, byte for byte and in its order"
     again = ok(world.tessr(a, "draft", "stop"), "draft stop again")
     assert again.out.splitlines() == [NO_LINE] and (a / ".tessera/moves").read_bytes() == before
@@ -238,6 +239,34 @@ def test_ac469_the_hook_with_adopt_on_commit_writes_no_ref_and_names_the_owner(w
     assert hooked.code == 0 and f"  next: {REPORT_NEXT}" in (hooked.out + hooked.err).splitlines(), \
         hooked.out + hooked.err
     assert untouched(world, remote, a)[:2] == before
+
+
+DRAFTED_PLAN = "drafted: written to .tessera/moves, granted at tessr draft stop"
+DRAFTED_MINT_PLAN = "drafted: written under a provisional id, granted at tessr draft stop"
+
+
+def test_ac469_on_a_drafting_tree_each_act_plan_and_the_unregistered_finding_say_the_act_is_drafted(world):
+    """A drafting tree grants nothing before `tessr draft stop`: `E-ENTRY-UNREGISTERED` says adopting drafts, and the
+    plans of `adopt`, `mint` and `retire` each print the drafted line, then one `next:` at most."""
+    _, a = cache(world)
+    write_lf(a / "docs/decisions/new.md", "# New\n\nBody.\n")
+    unregistered = [error for error in world.tessr(a, "check", "--json").json()["unfinished"]
+                    if error["code"] == "E-ENTRY-UNREGISTERED"]
+    assert [error["message"].rsplit("; ", 1)[1] for error in unregistered] == [
+        "adopting it here drafts it, its number granted at tessr draft stop"], unregistered
+    adopted = ok(world.tessr(a, "adopt", "docs/decisions/new.md", "--plan"), "adopt --plan").out.splitlines()
+    assert adopted[-2:] == [DRAFTED_PLAN, "next: tessr adopt docs/decisions/new.md"], adopted
+    assert sum(line.startswith("next: ") for line in adopted) == 1, adopted
+    minted = ok(world.tessr(a, "mint", "decisions", "Use caches", "--plan"), "mint --plan").out.splitlines()
+    assert minted[-1] == DRAFTED_MINT_PLAN and not any(line.startswith("next: ") for line in minted), minted
+    retired = world.tessr(a, "retire", "DEC-3", "--reason", "obsolete", "--force", "--plan").out.splitlines()
+    assert DRAFTED_PLAN in retired and sum(line.startswith("next: ") for line in retired) <= 1, retired
+    world.git(a, "checkout", "-q", "main")
+    on_main = ok(world.tessr(a, "adopt", "docs/decisions/new.md", "--plan"), "adopt --plan on main").out
+    assert DRAFTED_PLAN not in on_main, on_main
+    granted = [error["message"].rsplit("; ", 1)[1] for error in world.tessr(a, "check", "--json").json()["unfinished"]
+               if error["code"] == "E-ENTRY-UNREGISTERED"]
+    assert granted == ["adopting it gives it a number for good"], granted
 
 
 def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):

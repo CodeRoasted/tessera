@@ -53,7 +53,8 @@ tessr init > /dev/null
    ```
 
    The Provisional id can be cited like any id. An adoption, a declared name and a retirement are drafted the same
-   way, each as a line of `.tessera/moves`:
+   way, each as a line of `.tessera/moves`. While you draft, the plan of each act, `--plan`, ends with a `drafted:`
+   line saying it is granted at `tessr draft stop`, never now:
 
    ```
    $ tessr retire DEC-2 --force --reason "Replaced by a queue"
@@ -74,7 +75,7 @@ tessr init > /dev/null
    ```
    $ git commit -q -m "Cache reads" 2>&1 | grep -A1 notice
    tessr: notice[draft]: branch agent-work drafts every act and holds 1 draft and 1 drafted act
-     next: when the work is done, report the draft's plan to the human: tessr draft stop --plan
+     next: when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing is granted until the draft is validated
    ```
 
 3. Push the branch and open a pull request. Its check refuses the line `drafting` and each Provisional id, so the
@@ -111,7 +112,7 @@ tessr init > /dev/null
    endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after the landing
    drafting: validated; this branch drafts every act until the commit below
    wrote .tessera/moves (not committed)
-   next: git add .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md && git commit -m "Validate the draft"; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
+   next: git add .tessera/moves docs/decisions/DEC-1.md docs/decisions/DEC-3.md docs/decisions/DEC-draft-7f36d2-1.md && git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request), then record its drafted act there: tessr sync
    ```
 
    Run the `next:` line. If the validation is refused halfway, by a remote out of reach for instance, the line stays

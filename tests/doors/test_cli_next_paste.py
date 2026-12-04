@@ -831,7 +831,8 @@ def test_ac481_the_judge_of_the_validation_refuses_a_bare_stop_and_a_digest_and_
     `--digest`, and two that pass, one naming `tessr draft stop --plan` and the plan's last line."""
     refused = ["once its owner has reviewed the draft: tessr draft stop",
                "apply it: tessr draft stop --digest 0123456789abcdef"]
-    passed = ["when the work is done, report the draft's plan to the human: tessr draft stop --plan", VALIDATION]
+    passed = [("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
+               "nothing is granted until the draft is validated"), VALIDATION]
     assert validation_defects(refused + passed) == refused
 
 

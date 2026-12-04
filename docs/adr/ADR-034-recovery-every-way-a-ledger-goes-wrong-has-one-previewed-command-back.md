@@ -579,8 +579,9 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     line, so the tree still drafts, and the same command run again resumes, what it granted then inert. Its lines are
     sync's, its `next:` aside, then its `drafting:` line and the file it wrote, `deleted .tessera/moves (not
     committed)` where no line is left, then sync's `next:`, which commits `.tessera/moves` with the rest under the
-    message `Validate the draft`. Section 2.11.3 states the `drafting:` line, and section 2.11.7 what the plan and the
-    `next:` add for a drafted ending:
+    message `Validate the draft`, then says why, `until this commit, the branch still drafts and cannot land`
+    (amended on 2026-12-04: a newcomer stopped before the commit, the `next:` giving no reason). Section 2.11.3 states
+    the `drafting:` line, and section 2.11.7 what the plan and the `next:` add for a drafted ending:
 
     ```
     $ tessr draft stop
@@ -590,7 +591,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     granted DEC-draft-a5bb76-1 -> DEC-3 docs/decisions/DEC-3.md
     drafting: validated; this branch drafts every act until the commit below
     wrote .tessera/moves (not committed)
-    next: git add .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md && git commit -m "Validate the draft"; land that commit on main (merge or pull request)
+    next: git add .tessera/moves docs/decisions/DEC-3.md docs/decisions/DEC-draft-a5bb76-1.md && git commit -m "Validate the draft"; until this commit, the branch still drafts and cannot land; land that commit on main (merge or pull request)
     ```
 
     `tessr draft stop --plan` writes nothing and prints `tessr sync --plan`'s lines, then, before its digest,
@@ -1006,7 +1007,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   | `E-MOVES-DRAFTING` at `.tessera/moves`, the line deleted with drafts left (section 2.11.3) | `tessr draft start` |
   | `E-MOVES-DRAFTING` at `tessr draft start` on the Default branch | `to draft on a branch of your own: git switch -c <branch> && tessr draft start`, as built |
   | `E-DRAFT-FINDINGS` (section 2.11.1) | `tessr check` |
-  | the hook's `notice[draft]` in a tree that drafts | `when the work is done, report the draft's plan to the human: tessr draft stop --plan` |
+  | the hook's `notice[draft]` in a tree that drafts | `when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing is granted until the draft is validated` (amended on 2026-12-04: `report the draft's plan to the human` read as an order to a human reader too) |
   | `tessr ledger restore <id> --plan` in a tree that drafts | `tessr ledger restore <id>`, the one route: `to restore it at once` leaves |
   | the last line of `tessr draft stop --plan`, `tessr sync` and `tessr sync --plan` in a tree that drafts | `once its owner has reviewed the draft: tessr draft stop --digest <digest>`, as built |
 
