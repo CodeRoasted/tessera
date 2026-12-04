@@ -218,7 +218,7 @@ CATALOG: dict[str, Code] = {
          "declares no Global registry. A prefix or a key in another case gets the whole command under the "
          "right key as its next line. When tessr setup detect is given a folder of documents, declare it "
          "first with tessr setup declare."),
-        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
+        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
     "E-MINT-NUMBERING": Code(
         EXIT_REFUSED,
         (
@@ -227,7 +227,7 @@ CATALOG: dict[str, Code] = {
          "would start a second numbering beside them, for good. Run the next: line, which numbers those files in the "
          "Registry under the numbers their names state; or, if they are another numbering you keep apart, add them to "
          "citations.history, or to citations.exclude, then mint again."),
-        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
+        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
     "E-MINT-TITLE": Code(
         EXIT_REFUSED,
         (
@@ -240,7 +240,7 @@ CATALOG: dict[str, Code] = {
          "The file a mint would write already exists, or a tracked path equals it once case is folded. "
          "Found before the grant, nothing is granted; found after, the number is granted and that file is "
          "its document."),
-        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
+        "docs/user-guide-depth/020-errors-by-code.md#2-the-general-codes"),
     "E-NAME-SHAPE": Code(
         EXIT_REFUSED,
         (
@@ -740,13 +740,13 @@ CATALOG: dict[str, Code] = {
          "have been granted in another clone since the last fetch, so fetch before anything else, and never mint "
          "to make it resolve: a mint grants the next number, never the one cited. An id written as an example "
          "goes in a code span, and a file of fixtures in citations.exclude."),
-        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
+        "docs/user-guide-depth/020-errors-by-code.md#37-citations-and-links"),
     "E-CITE-SECTION": Code(
         EXIT_REFUSED,
         (
          "A Citation's Entry resolves, but its section did not resolve when the line was written and does "
          "not now."),
-        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
+        "docs/user-guide-depth/020-errors-by-code.md#37-citations-and-links"),
     "E-CITE-PADDED": Code(
         EXIT_REFUSED,
         (
@@ -764,7 +764,7 @@ CATALOG: dict[str, Code] = {
         (
          "A Citation names an Entry whose recorded file this tree never held: it was minted on a branch "
          "that has not landed here. Merge that branch first."),
-        "docs/user-guide/001-start-here.md#2-the-first-minutes"),
+        "docs/user-guide-depth/020-errors-by-code.md#37-citations-and-links"),
     "E-CITE-PROVISIONAL": Code(
         EXIT_REFUSED,
         (
