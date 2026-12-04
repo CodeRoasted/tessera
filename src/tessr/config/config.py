@@ -1327,6 +1327,9 @@ class DesiredState:
     outcome_lists: str | None = None
     """The tree whose own outcome lists judge it, `worktree`, `staged` or `commit`, on an outcome-only change (ADR-8.2,
     AC-141); None on every other state, whose lists are its configuration's."""
+    outcome_held: tuple[tuple[str, ...], str] | None = None
+    """The outcome lists the judged tree changes beside other files, and the landing that lands them alone (the outcome
+    notice, `check.Outcome.outcome_held`); None on every other state."""
     repair: Repair | None = None
     """The default branch's refused configuration this state, the judged tree's own, repairs (ADR-8.2); None for every
     other state."""

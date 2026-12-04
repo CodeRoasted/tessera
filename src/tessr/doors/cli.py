@@ -3488,6 +3488,15 @@ def config_notice(repair: dict[str, Any], paint: _Paint) -> str:
             f"{repair['key']}), and this tree repairs it: land it\n{paint.next(repair['next'], '  ')}")
 
 
+def outcome_notice(held: dict[str, Any], paint: _Paint) -> str:
+    """The outcome notice of `check` and of the commit hook (UGD-7.1.10.1), printed before the findings it explains: the
+    judged tree changes the outcome lists `held` names beside other files, so the Default branch's lists judge it, and
+    each finding they leave stands, until the configuration lands alone; its `next:` that landing."""
+    return (f"tessr: {paint.notice('config')}: this change edits {' and '.join(held['lists'])} beside other files, "
+            f"so the default branch's lists judge it until {REGISTRIES_FILE} lands alone\n"
+            f"{paint.next(held['next'], '  ')}")
+
+
 def offline_notice(remote: str, paint: _Paint) -> str:
     """The configuration notice of the commit hook on a remote it read as cloned, empty, since it does not answer and
     the clone holds no ref of it (ADR-26.2.3): printed on every such commit, whatever its verdict."""
@@ -4131,6 +4140,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             if command == "check":
                 print(colour.out.span(GREEN if payload["exit"] == EXIT_OK else RED,
                                       _verdict(payload, None if selection is None else len(shown))), flush=True)
+            if shown and "outcome_held" in payload:
+                print(outcome_notice(payload["outcome_held"], colour.out), flush=True)
             if shown:
                 print(colour.errors(rendered(shown, CHECK_SUGGESTS)), file=sys.stderr)
             if command == "check" and payload.get("unfinished"):

@@ -8747,6 +8747,11 @@ citing a never-allocated `NOTE-9`, so `tessr check --tree default` exits 1:
 - a staged commit adding `"old.md"` to `citations.debt` beside an edit of another file, and the same entry committed
   alone on a branch one commit ahead of the default branch, are each refused for `old.md`'s finding alone, with no
   `E-DEBT-STALE`;
+- the commit hook, refusing `"old.md"` added to `citations.debt` beside an edit of `clean.md`, prints before the
+  findings `tessr: notice[config]: this change edits citations.debt beside other files, so the default branch's lists
+  judge it until .tessera/registries.toml lands alone` and `  next: commit .tessera/registries.toml alone and push it
+  to origin main, then commit the other files and push it`, and `--json` carries it as `"outcome_held"`; followed,
+  each of its commits passes; an outcome-only change, and a mixed one that refuses nothing, print no such notice;
 - a staged commit that relocates `notes` and adds a debt entry is refused `E-CHECK-RELOCATE`, its `next:` landing the
   change to `citations.debt` first.
 

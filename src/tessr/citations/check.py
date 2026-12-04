@@ -330,6 +330,10 @@ class Outcome:
     outcome_lists: str | None = None
     """The tree whose own outcome lists judged it, on an outcome-only change (ADR-8.2, AC-141): `worktree`, `staged` or
     `commit`; None, and absent from the wire, on every other judgement."""
+    outcome_held: dict[str, Any] | None = None
+    """The outcome notice (UGD-7.1.10.1): `{"lists", "next"}`, the outcome lists the judged tree changes beside other
+    files, which the Default branch's lists judge until the configuration lands alone, and the landing that does it;
+    None, and absent from the wire, on every other judgement."""
     foreign: foreign_scopes.Judged | None = None
     """The foreign Citations C4 judged (ADR-33.2.4), by scope: their verdicts and each scope's coordinate; None when C4
     did not run. On the wire as `scopes` and `unverified` only when a declared scope is cited, so an answer citing none
@@ -429,6 +433,8 @@ class Outcome:
             out["debt_grown"] = self.debt_grown
         if self.outcome_lists is not None:
             out["outcome_lists"] = self.outcome_lists
+        if self.outcome_held is not None:
+            out["outcome_held"] = self.outcome_held
         return out
 
 
@@ -1134,16 +1140,20 @@ Registry carries the entries it adds to each of them, never split from it (AC-34
 redeclares a Registry brings no finding of its own, so its entries land first, as any other key's (AC-345)."""
 
 
-def outcome_keys(git: Git, tree: Tree, state: DesiredState, desired: dict[str, dict[str, Any]],
-                 judged: dict[str, dict[str, Any]]) -> list[str]:
-    """The outcome lists an outcome-only change changes (ADR-8.2): when `tree` differs from the default branch's commit
-    only in `.tessera/registries.toml` (`only_file_differs`), and the two configurations, read as plain TOML, only in
-    `OUTCOME_LISTS`, those of them that differ; else none."""
+def outcome_differs(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
+    """The outcome lists the configuration `judged` changes from `desired`, the two read as plain TOML, when it changes
+    nothing else (ADR-8.2): those of `OUTCOME_LISTS` that differ, in order; else none."""
     was, now = _flat(desired[REGISTRIES_FILE]), _flat(judged[REGISTRIES_FILE])
     differ = sorted(".".join(path) for path in set(was) | set(now) if was.get(path) != now.get(path))
-    if not differ or any(key not in OUTCOME_LISTS for key in differ):
-        return []
-    return differ if only_file_differs(git, tree, state, REGISTRIES_FILE) else []
+    return differ if differ and all(key in OUTCOME_LISTS for key in differ) else []
+
+
+def _outcome_held(listed: list[str], where: Landing) -> tuple[tuple[str, ...], str]:
+    """The outcome notice (UGD-7.1.10.1): the outcome lists of `listed`, which a tree changes beside other files and
+    so judges with the Default branch's lists until the configuration lands alone, and the `next:` that lands it alone
+    where the user stands (`split_next`), the other files after it."""
+    return tuple(listed), split_next(where, [(REGISTRIES_FILE, frozenset()), ("the other files", frozenset())],
+                                     {REGISTRIES_FILE: {}})
 
 
 TREE_NAMES = {"index": "staged", "worktree": "worktree", "commit": "commit"}
@@ -1562,10 +1572,13 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
         if refused is not None:
             return tree, None, [refused], False, None
         held = held_shapes(desired, documents, tight) if documents and not errors else ()
-        outcomes = [key for key in outcome_keys(git, tree, state, desired, documents)
-                    if tuple(key.split(".")) not in tight] if documents and not errors else []
+        listed = [key for key in outcome_differs(desired, documents)
+                  if tuple(key.split(".")) not in tight] if documents and not errors else []
+        alone = bool(listed) and only_file_differs(git, tree, state, REGISTRIES_FILE)
+        outcomes = listed if alone else []
         judging = replace(outcome_change(tightened(state, documents, tight, kind), documents, outcomes),
-                          held_shapes=held, outcome_lists=TREE_NAMES.get(tree.kind, tree.kind) if outcomes else None)
+                          held_shapes=held, outcome_lists=TREE_NAMES.get(tree.kind, tree.kind) if outcomes else None,
+                          outcome_held=_outcome_held(listed, where()) if listed and not alone else None)
         return tree, verified(judging, documents) if gate and documents else judging, errors, True, None
     if errors:
         return tree, None, errors, False, None
@@ -4544,7 +4557,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    name_notices=named_numbers,
                    baseline_candidate=candidate(git, state, tree, lineage), lineage=lineage, fetched=said,
                    snapshot=taken, untracked_judged=table.untracked_judged(), unfinished=allowed, debt=debt,
-                   debt_grown=grown, outcome_lists=state.outcome_lists, foreign=foreign, adopts=adopts,
+                   debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None
+                   else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
+                   foreign=foreign, adopts=adopts,
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)

@@ -165,6 +165,54 @@ def test_ac393_a_debt_entry_beside_another_change_is_refused_for_the_finding_nev
     assert (code, located(payload["errors"])) == (1, [("E-CITE-UNKNOWN", "old.md")]), payload["errors"]
 
 
+OUTCOME_NOTICE = ("tessr: notice[config]: this change edits citations.debt beside other files, so the default "
+                  "branch's lists judge it until .tessera/registries.toml lands alone")
+OUTCOME_NEXT = ("  next: commit .tessera/registries.toml alone and push it to origin main, then commit the other files "
+                "and push it")
+
+
+def test_ac393_a_debt_entry_beside_another_file_prints_the_outcome_notice_before_the_findings(world, tmp_path):
+    """UGD-7.1.10.1: the commit hook, refusing a debt entry staged beside another file, prints one notice, before the
+    findings, that the configuration lands alone first, with the landing as its `next:`; that `next:` followed, the
+    configuration committed alone and pushed, then the other file, each commit passes."""
+    clone = outcomes_clone(world, tmp_path, "debt-notice")
+    listed(clone, '[citations]\nhistory = []\ndebt = ["old.md"]\n')
+    write_lf(clone / "clean.md", "Still nothing cited.\n")
+    world.git(clone, "add", "-A")
+    code, payload = staged(world, clone)
+    assert (code, payload["outcome_held"]) == (1, {"lists": ["citations.debt"], "next": OUTCOME_NEXT.split(": ", 1)[1]}), \
+        payload
+    refused = run_bounded(["sh", "-c", "git commit -q -m mixed 2>&1"], cwd=clone, env={**world.env, **shim(tmp_path)},
+                          capture_output=True, encoding="utf-8")
+    printed = refused.stdout.splitlines()
+    assert refused.returncode != 0 and printed[1:3] == [OUTCOME_NOTICE, OUTCOME_NEXT], refused.stdout
+    assert printed[3].startswith("tessr: error[E-CITE-UNKNOWN]: old.md:"), refused.stdout
+    alone = run_bounded(["git", "commit", "-q", "-m", "old.md accepted as debt", CONFIG], cwd=clone,
+                        env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
+    assert alone.returncode == 0, alone.stdout + alone.stderr
+    world.git(clone, "push", "-q", "origin", "main")
+    rest = commit(world, clone, tmp_path, "clean.md edited")
+    assert rest.returncode == 0, rest.stdout + rest.stderr
+
+
+def test_ac393_an_outcome_only_change_and_a_clean_mixed_change_print_no_outcome_notice(world, tmp_path):
+    """The outcome notice explains findings: an outcome-only change, judged with its own lists, holds none, and neither
+    does a mixed change that refuses nothing."""
+    clone = outcomes_clone(world, tmp_path, "debt-quiet")
+    listed(clone, '[citations]\nhistory = []\ndebt = ["old.md"]\n')
+    world.git(clone, "add", CONFIG)
+    code, payload = staged(world, clone)
+    assert (code, "outcome_held" in payload) == (0, False), payload
+    world.git(clone, "commit", "-q", "-m", "debt")
+    world.git(clone, "push", "-q", "origin", "main")
+    listed_too = (clone / CONFIG).read_text("utf-8").replace("history = []", 'history = ["clean.md"]')
+    write_lf(clone / CONFIG, listed_too)
+    write_lf(clone / "other.md", "Nothing.\n")
+    world.git(clone, "add", "-A")
+    checked = world.tessr(clone, "check", "--tree", "staged")
+    assert checked.code == 0 and "notice[config]" not in checked.out, checked.out + checked.err
+
+
 def test_ac393_a_declaration_passes_once_the_old_finding_is_debt_already(world, tmp_path):
     registries = REGISTRIES.replace(LISTS, '[citations]\nhistory = []\ndebt = ["old.md"]\n')
     clone = outcomes_clone(world, tmp_path, "landed", registries, {"other.md": "Nothing.\n"})

@@ -675,6 +675,10 @@ A commit that changes the three outcome lists, `citations.exclude`, `citations.h
 measured against your Default branch, and the commit before yours does not count. On a branch that holds other
 commits, the lists wait until those commits land.
 
+When a refused commit stages a change to these lists beside any other file, `check` and the hook print one notice
+before the findings, `notice[config]: this change edits citations.debt beside other files`, whose `next:` lands
+`.tessera/registries.toml` alone first, where you stand.
+
 #### 1.10.2. A mixed change, and the order that passes
 
 Four changes are judged by their own configuration, and each lands alone: a declaration, a relocation, a form change
