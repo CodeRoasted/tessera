@@ -75,7 +75,7 @@ tessr init > /dev/null
    ```
    $ git commit -q -m "Cache reads" 2>&1 | grep -A1 notice
    tessr: notice[draft]: branch agent-work drafts every act and holds 1 draft and 1 drafted act
-     next: when the work is done, report the draft's plan to the human: tessr draft stop --plan
+     next: when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing is granted until the draft is validated
    ```
 
 3. Push the branch and open a pull request. Its check refuses the line `drafting` and each Provisional id, so the

@@ -21,7 +21,8 @@ SHARED_MESSAGE = ("this tree drafts, and this command writes what others share, 
                   "is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1.")
 OWNER_NEXT = "once its owner has reviewed the draft: tessr draft stop"
 """The opening of the validation's plan's last line, the one `next:` that names the validation (AC-481)."""
-REPORT_NEXT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+REPORT_NEXT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
+               "nothing is granted until the draft is validated")
 REVIEW_NEXT = "stop here, and tell the human the draft is ready for review"
 PLAN_LINE = ("drafting: nothing above is written until the draft is validated, which also deletes the line drafting at "
              ".tessera/moves:1")

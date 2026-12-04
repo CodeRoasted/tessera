@@ -219,7 +219,8 @@ def is_read(method: str, path: str, body: dict[str, Any] | None) -> bool:
 VALIDATION_NEXT = "once its owner has reviewed the draft: tessr draft stop --digest {}"
 """The last line of the validation's plan, its digest formatted in (ADR-34.2.9): the one `next:` that names the
 validation, which its owner reads; an agent's instructions name it as the `next:` it never follows (ADR-34.2.11.6)."""
-DRAFT_PLAN_NEXT = "when the work is done, report the draft's plan to the human: tessr draft stop --plan"
+DRAFT_PLAN_NEXT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop "
+                   "--plan; nothing is granted until the draft is validated")
 """The `next:` of the commit hook's notice on a tree that drafts every act (ADR-34.2.11.6): the plan, which writes
 nothing, for the human to review."""
 HOOK_RUN = "tessr system pre-commit"

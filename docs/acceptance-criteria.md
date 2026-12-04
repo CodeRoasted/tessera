@@ -10516,7 +10516,8 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
 - the drafted rename binds nothing: `tessr check` reads `"<new>"` as its Entry's name on `cache`; once another clone
   bound `"<new>"`, the rename's line is refused `E-DRAFT-CONFLICT` at its line;
 - the commit hook on `cache`, with `policy.adopt_on_commit` on, writes no ref, and its `notice[draft]`'s `next:` is
-  `when the work is done, report the draft's plan to the human: tessr draft stop --plan`;
+  `when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing
+  is granted until the draft is validated`;
 - a table of the test holds one command line for each command `tessr help --all` lists, its `--now` where it takes
   one and its apply where it has a plan; run on `cache`, each line moves no ref of the remote and no ref of the clone
   under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and a command `tessr help --all` lists
@@ -10918,8 +10919,8 @@ a code span is a command the parser holds, with only options that command takes.
     `tessr init` while a declared Registry has no Ledger, have `next: stop here, and tell the human what you meant this
     command to do`;
   - `tessr ledger restore <id> --plan` ends `next: tessr ledger restore <id>`, and names no `--now`;
-  - the commit hook's `notice[draft]` has `next: when the work is done, report the draft's plan to the human: tessr
-    draft stop --plan`;
+  - the commit hook's `notice[draft]` has `next: when the work is done, review the draft's plan (an agent shows it to
+    its human): tessr draft stop --plan; nothing is granted until the draft is validated`;
   - no line any of these commands prints holds, after `next: `, `--now` or a command AC-469 refuses in that tree.
 - On `cache`, `tessr check --tree HEAD` reports `E-MOVES-DRAFTING` at `.tessera/moves:1` with `next: stop here, and
   tell the human the draft is ready for review`.

@@ -1007,7 +1007,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   | `E-MOVES-DRAFTING` at `.tessera/moves`, the line deleted with drafts left (section 2.11.3) | `tessr draft start` |
   | `E-MOVES-DRAFTING` at `tessr draft start` on the Default branch | `to draft on a branch of your own: git switch -c <branch> && tessr draft start`, as built |
   | `E-DRAFT-FINDINGS` (section 2.11.1) | `tessr check` |
-  | the hook's `notice[draft]` in a tree that drafts | `when the work is done, report the draft's plan to the human: tessr draft stop --plan` |
+  | the hook's `notice[draft]` in a tree that drafts | `when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; nothing is granted until the draft is validated` (amended on 2026-12-04: `report the draft's plan to the human` read as an order to a human reader too) |
   | `tessr ledger restore <id> --plan` in a tree that drafts | `tessr ledger restore <id>`, the one route: `to restore it at once` leaves |
   | the last line of `tessr draft stop --plan`, `tessr sync` and `tessr sync --plan` in a tree that drafts | `once its owner has reviewed the draft: tessr draft stop --digest <digest>`, as built |
 
