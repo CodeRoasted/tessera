@@ -165,3 +165,9 @@ git switch -c my-work && tessr draft start && git add .tessera && git commit -m 
 ```
 
 See: [drafting every act of a branch](../../../../docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch), [a branch from start to landing](../examples/EX-040-tessr-draft-start.md).
+
+## 21. Will init overwrite my existing commit hook?
+
+No. `tessr init` and `tessr setup hooks` never overwrite a hook they did not write, whether husky, lefthook or a `core.hooksPath` folder holds it: they keep it, write the other hook, and name the one line to add to it, or to the tool's configuration when the tool generates the hook. Until that line is there, commits in this clone are not checked.
+
+See: [a hook Tessera did not write](../../../../docs/user-guide-depth/007-check-and-the-commit-hook.md#312-a-hook-tessera-did-not-write), [the hooks](../../../../docs/user-guide/007-a-commit-refused.md#5-the-hooks).
