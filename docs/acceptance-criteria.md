@@ -2601,7 +2601,9 @@ before the stamp, and `--json` lists both under `untracked_links` in location or
 "docs/guide.md", "line": <l>, "column": <c>, "destination": "../site/api/index.html#intro", "resolved":
 "site/api/index.html", "pattern": "site/**"}`; with no such link the line is absent and the list empty; a tracked `site/kept.md` linked as `../site/kept.md#nowhere` is `E-LINK-ANCHOR`; the same pattern
 added only in a staged commit leaves both links `E-LINK-TARGET` until it lands, and removing it in a staged commit
-judges them at once. A link resolving above the repository root stays `E-LINK-TARGET` whatever the patterns, and
+judges them at once. A link resolving above the repository root stays `E-LINK-TARGET` whatever the patterns, its
+`next:` `the target lies outside this repository: link to it by URL`, where a dead link below the root keeps `correct
+the link's path, or add the file it names`, and the same target linked by URL gives no finding; and
 `tessr status`'s links notice does not count a link a pattern leaves unjudged. A staged relocation of a Registry that also adds
 a pattern to `links.untracked` exits 1 with `E-CHECK-RELOCATE`; one that also removes a pattern is judged as the
 relocation, the removal read from the tree as a tightening.

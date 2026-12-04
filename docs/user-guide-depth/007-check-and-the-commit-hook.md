@@ -150,7 +150,8 @@ tracked is judged as every link is. A line before the stamp counts the links lef
 lists them under `untracked_links` (UGD-7.2). The links notice of `tessr status` leaves them out.
 
 The patterns are git wildmatch patterns relative to the repository root, as the patterns of `citations.exclude` are. A
-destination that resolves above the repository root matches none and stays `E-LINK-TARGET`.
+destination that resolves above the repository root matches none and stays `E-LINK-TARGET`, whose `next:` sends you
+to a URL: no file added to this repository can be its target.
 
 A pattern takes effect once it lands on the Default branch. Removing one is read from your tree at once.
 

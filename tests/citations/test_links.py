@@ -369,6 +369,22 @@ def test_ac171_a_destination_above_the_root_stays_refused_whatever_the_patterns(
     assert answer.json()["untracked_links"] == [], "declared, and C5 left no link unjudged: present and empty"
 
 
+def test_ac171_a_link_above_the_root_names_the_url_as_its_route_and_a_url_is_never_judged(world):
+    """A link to a sibling repository's file, `../../sibling-repo/...`, cannot be mended by adding the file to this
+    repository: its `next:` names the URL, and the same target linked by URL gives no finding. A dead link below the
+    root keeps the two routes."""
+    files = {"notes/NOTE-11.md": NOTE_11,
+             "docs/up.md": "# Up\n\n[sibling](../../sibling-repo/notes/plan.md)\n\n[gone](gone.md)\n"}
+    repo = built_repo(world, None, files, name="sibling")
+    errors = world.tessr(repo, "check", "--json").json()["errors"]
+    assert [(error["code"], error["found"], error["next"]) for error in errors] == [
+        ("E-LINK-TARGET", "../sibling-repo/notes/plan.md", "the target lies outside this repository: link to it by URL"),
+        ("E-LINK-TARGET", "docs/gone.md", "correct the link's path, or add the file it names")], errors
+    write_lf(repo / "docs/up.md", "# Up\n\n[sibling](https://example.com/sibling-repo/notes/plan.md)\n")
+    answer = world.tessr(repo, "check", "--json")
+    assert (answer.code, findings(answer)) == (0, []), answer.out
+
+
 def test_ac171_a_pattern_added_takes_effect_once_it_lands_and_one_removed_is_judged_at_once(world):
     repo = built_repo(world, untracked=None)
     unlisted = link_targets(world, repo)
