@@ -137,6 +137,13 @@ const PROGRAMS = ['/usr/bin/git', '/usr/bin/opener', `${ROOT}/git`, `${ROOT}/ope
 /** Directories named as programs, in a PATH directory before the one holding the program. */
 const DIRECTORIES = ['/usr/local/bin/git', '/usr/local/bin/opener']
 
+/** The world's POSIX path that `path` names when the kit hands it as a Windows host reads it, on the current drive
+ * with backslashes (`/usr/bin/git` as `C:\\usr\\bin\\git`), as it does every path of the `fs` hooks there; null for
+ * any other path. */
+function onWindowsDrive(path: string): string | null {
+  return /^[A-Za-z]:\\/.test(path) ? path.slice(2).replaceAll('\\', '/') : null
+}
+
 /** The host beneath the plugin: git, the files, the engine's HTTP API, and the engine drawing the reply's text. */
 function world(on: On, w: World): void {
   mock.env(on, { PATH: HOST_PATH, ...w.env })
@@ -144,11 +151,14 @@ function world(on: On, w: World): void {
   on('session.info', () => ({ value: { transcriptPath: '/t', platform: w.platform ?? 'linux', isHosted: false } }))
   on('classic.PostToolBatch', () => ({}))
   on('fs.stat', (_, e) => {
-    // The kit hands a path it does not read as absolute (a relative one, a Windows one on this host) joined to the
-    // plugin's folder: such a file is held at any folder's end.
+    // The kit hands a path it does not read as absolute (a relative one, a Windows one on a POSIX host) joined to the
+    // plugin's folder: such a file is held at any folder's end. On a Windows host it hands a POSIX one on the current
+    // drive (`onWindowsDrive`), which is the world's file it names.
     const files = w.files ?? PROGRAMS
+    const named = [e.path, onWindowsDrive(e.path)].filter((path) => path !== null)
     const joined = files.some((file) => !file.startsWith('/') && e.path.endsWith(`/${file}`))
-    const kind = files.includes(e.path) ? 'file' : DIRECTORIES.includes(e.path) ? 'dir' : joined ? 'file' : null
+    const kind = named.some((path) => files.includes(path)) ? 'file'
+      : named.some((path) => DIRECTORIES.includes(path)) ? 'dir' : joined ? 'file' : null
     if (kind === null) throw new Error(`ENOENT: ${e.path}`)
     return { value: { kind, size: 1, mtimeMs: 0, isLink: false } }
   })
@@ -164,11 +174,13 @@ function world(on: On, w: World): void {
     w.gits?.push(e.argv[0] ?? '')
     return { value: w.isClone ? { ...DONE, exitCode: 0, stdout: `${ROOT}\n${GITDIR}\n` } : { ...DONE, exitCode: 128, stdout: '' } }
   })
-  on('fs.exists', (_, e) => ({
-    value: e.path === `${ROOT}/.tessera/registries.toml` || ((e.path === ENGINE_JSON || e.path === CLONE_ID_FILE) && w.engine),
-  }))
+  on('fs.exists', (_, e) => {
+    const path = onWindowsDrive(e.path) ?? e.path
+    return { value: path === `${ROOT}/.tessera/registries.toml` || ((path === ENGINE_JSON || path === CLONE_ID_FILE) && w.engine) }
+  })
   on('fs.read', (_, e) => ({
-    value: e.path === CLONE_ID_FILE ? `${CLONE_ID}\n2049 131\n` : JSON.stringify({ port: PORT, key: KEY, build: 'b', api: 1 }),
+    value: (onWindowsDrive(e.path) ?? e.path) === CLONE_ID_FILE ? `${CLONE_ID}\n2049 131\n`
+      : JSON.stringify({ port: PORT, key: KEY, build: 'b', api: 1 }),
   }))
   on('http.fetch', async (_, e) => {
     const path = e.url.slice(`http://127.0.0.1:${PORT}`.length)
