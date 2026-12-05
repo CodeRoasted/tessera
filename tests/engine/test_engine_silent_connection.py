@@ -12,10 +12,12 @@ come before that deadline, so it cannot have waited for it.
 
 A peer that sends a whole request and reads none of its answer holds the stop no longer than the engine's 5 s bound on
 writing the answer (UG-21.1, the client's waits; AC-238): the answer is larger than the connection's buffers hold, so
-the write blocks, and the engine releases its lock no sooner than 5 s after the request began to be sent (the write's
-bound begins after the request is read, so after that instant) and no later than 5 s plus a stated margin after it. Were
-the answer absorbed by the buffers, the lock would be released at once and the lower bound would fail: the case cannot
-pass vacuously. The release instant is the engine's own call that releases the lock, recorded on both sides."""
+the write blocks, and the engine releases its lock no sooner than 5 s after it began to answer that request and no
+later than 5 s plus a stated margin after that instant. The instant is taken at the entry of the engine's `_reply`, the
+request then received whole and before the write's bound starts, so the lower bound refuses a write bound shorter than
+5 s, and the margin holds no time spent reading the request, which grows with its body and the machine. Were the answer
+absorbed by the buffers, the lock would be released at once and the lower bound would fail: the case cannot pass
+vacuously. The release instant is the engine's own call that releases the lock, recorded on both sides."""
 
 from __future__ import annotations
 
@@ -165,13 +167,15 @@ value's `repr`): a 16 MiB answer, far above what a loopback connection buffers (
 the peer's receive buffer set to 4 KiB)."""
 
 
-def _replying(replying: threading.Event, path: str):
-    """The engine's handler, telling `replying` when it begins to write the answer to a request for `path`."""
+def _replying(replying: threading.Event, began: list[float], path: str):
+    """The engine's handler, telling `replying` when it begins to answer a request for `path`, the instant appended to
+    `began`."""
 
     def handler(base: type, engine: Engine) -> type:
         class Replying(base):
             def _reply(self, status, payload):
                 if self.path == path:
+                    began.append(time.monotonic())
                     replying.set()
                 super()._reply(status, payload)
 
@@ -194,6 +198,10 @@ def _read_all(peer: socket.socket) -> bytes:
 
 
 def test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s_write_bound(world, monkeypatch):
+    """Both bounds count from the instant the engine begins to answer, the request then received whole: the engine
+    reads and parses the request's 16 MiB body first, outside the write bound (measured on 2026-12-05 on a Windows 11
+    desk, 16 CPUs, 8 runs: 1.39 to 1.69 s from the peer's send to the answer's start, then the lock released 5.06 to
+    5.09 s later), and on a busy runner that read alone took the margin."""
     repo = local_clone(world)
     released: list[tuple[float, float]] = []
     unlock = engine_module.unlock
@@ -204,8 +212,8 @@ def test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s
         released.append((before, time.monotonic()))
 
     monkeypatch.setattr(engine_module, "unlock", recorded)
-    replying = threading.Event()
-    served = serve_in_thread(world, monkeypatch, repo, handler=_replying(replying, "/v1/door/admit"))
+    replying, began = threading.Event(), []
+    served = serve_in_thread(world, monkeypatch, repo, handler=_replying(replying, began, "/v1/door/admit"))
     engine = served.engine
     body = json.dumps({"door": "x" * ANSWER_FIELD_BYTES}).encode("utf-8")
     proof = "".join(f"{name}: {value}\r\n" for name, value in credential(engine.key, engine.clone, "POST", "/v1/door/admit").items())
@@ -217,7 +225,6 @@ def test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s
     peer.settimeout(LOCK_WAIT_SECONDS)
     try:
         peer.connect(("127.0.0.1", engine.port))
-        sending = time.monotonic()
         peer.sendall(request)
         assert replying.wait(timeout=LOCK_WAIT_SECONDS), "the engine never began to answer the peer's request"
         stop = http.client.HTTPConnection("127.0.0.1", engine.port, timeout=LOCK_WAIT_SECONDS)
@@ -229,19 +236,21 @@ def test_ac238_a_peer_that_reads_no_answer_holds_the_stop_no_longer_than_the_5_s
         payload = json.loads(answer.read())
         stop.close()
         assert answer.status == 200, (answer.status, payload)
-        served.thread.join(timeout=max(sending + WRITE_BOUND_SECONDS + MARGIN_SECONDS - time.monotonic(), 0.01))
-        assert released, (f"the engine still holds its lock {time.monotonic() - sending:.1f} s after a peer that reads "
-                          f"nothing sent its request; it writes an answer for {WRITE_BOUND_SECONDS:.0f} s at most")
+        answering = began[0]
+        served.thread.join(timeout=max(answering + WRITE_BOUND_SECONDS + MARGIN_SECONDS - time.monotonic(), 0.01))
+        assert released, (f"the engine still holds its lock {time.monotonic() - answering:.1f} s after it began to "
+                          f"answer a peer that reads nothing; it writes an answer for {WRITE_BOUND_SECONDS:.0f} s at "
+                          "most")
         received = _read_all(peer)
     finally:
         peer.close()
     before, after = released[0]
-    assert before - sending >= WRITE_BOUND_SECONDS, (
-        f"the engine released its lock {before - sending:.3f} s after the request began to be sent, before its "
+    assert before - answering >= WRITE_BOUND_SECONDS, (
+        f"the engine released its lock {before - answering:.3f} s after it began to answer, before its "
         f"{WRITE_BOUND_SECONDS:.0f} s write bound: the engine's bound is shorter, or the write did not block, the answer "
         "fitting the buffers, and the case proves nothing")
-    assert after - sending <= WRITE_BOUND_SECONDS + MARGIN_SECONDS, (
-        f"the engine released its lock {after - sending:.3f} s after the request began to be sent")
+    assert after - answering <= WRITE_BOUND_SECONDS + MARGIN_SECONDS, (
+        f"the engine released its lock {after - answering:.3f} s after it began to answer")
     assert served.returned == [0], f"serve returned {served.returned}"
     head, _, written = received.partition(b"\r\n\r\n")
     length = next(int(line.split(b":")[1]) for line in head.split(b"\r\n") if line.lower().startswith(b"content-length:"))
