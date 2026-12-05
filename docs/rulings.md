@@ -1563,7 +1563,7 @@ section "Two towers".
 4. **My citations, my checks.** A repository judges its own citations of foreign addresses: verified when the foreign scope answers, at the coordinate it was read; refused when the foreign scope holds no such address; unverified, the default, when the foreign scope cannot be read. It never judges the foreign repository's own documents and never proposes a fix to them.
 5. **A foreign scope is reached through the configuration**, shared by the whole team; a local setting, never committed, may say where a clone of it already is, so that editors, the language server and plugins open its files.
 6. **Public Tessera holds no Measurements, Audits or Baselines registry**: they are the private half of Tessera's Knowledge base, which cites the public half and is never cited by it. The Lexicon's name of the private predecessor tool leaves it.
-7. Exporting a Knowledge base (the second floor, RUL-155) chooses which scopes it exports, in the configuration; merging the knowledge of n repositories at once follows the two-repository case.
+7. Exporting a Knowledge base (the second floor, RUL-155) exports one scope, the repository's own, under that repository's view policy; the Knowledge base of n repositories is the merge of their files, which judges each file's citations of another scope by the three verdicts of point 4.
 
 **Informs:** RUL-170.
 
