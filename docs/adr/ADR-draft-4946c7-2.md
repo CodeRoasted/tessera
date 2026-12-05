@@ -68,8 +68,8 @@ words `tessr` ships.
 - **Nothing the review writes enters a Registry.** Its outputs are a comment, a check and a report.
 - **The check's conclusion is `neutral` on every path**: findings, none found, review not run, budget reached. The
   workflow shows no red cross, and a repository that requires the check by mistake is still never blocked by a model
-  (that a neutral conclusion satisfies a required check is inferred, and section 4 lists it among what the workflow
-  proves first).
+  (that a neutral conclusion satisfies a required check is inferred, and section 4 lists it among what the
+  workflow's criterion proves first).
 - **Tessera's own test suite and its `tessera` check never call a model.** The packet and the render have ordinary
   tests. The model's quality is a measurement, run with a budget.
 - **The packet uses no embedding and no index a model built.** It ranks by the declared names and the addresses a
@@ -323,11 +323,13 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 - **The model is measured before the review is enabled**: on planted pairs and on real merged changes, the pairs
   found, the pairs reported on clean changes, and the cost and time of a run, for both models of section 2.6. The
   measurement is run with a budget and is no test of the suite.
-- **Four facts of the host are read in its documentation and run nowhere yet** (2026-12-05), and the workflow's
+- **Five facts of the host are read in its documentation and run nowhere yet** (2026-12-05), and the workflow's
   criterion proves each before the review is enabled: that a called workflow's job under `pull_request_target` may
   create a check run concluded `neutral`; that a neutral conclusion satisfies a required check; that the base action
-  resolves and runs at a pinned commit and reports a run's cost; and that a called job gets no more than the
-  permissions its caller states.
+  resolves and runs at a pinned commit and reports a run's cost; that a called job gets no more than the
+  permissions its caller states; and that the author's association reads `MEMBER` for a member whose membership is
+  private. Should the last one read otherwise, such a member's pull request gets no review, and no job that holds
+  the secret starts for it.
 - **The budget cap is an estimate of the client**, which a run can pass; the spend limit on the key is the bound.
 
 ## 5. Alternatives rejected

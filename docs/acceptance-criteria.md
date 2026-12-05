@@ -11187,7 +11187,8 @@ A repository calls `.github/workflows/consistency-review.yml`, pinned by commit,
 - a run cut by its budget, by its three turns or by its 10 minutes ends `neutral`, its comment saying "not run" and
   why, and a run whose model answers no valid JSON ends the same way;
 - two pushes in a row leave one run: the older is cancelled;
-- the answers to the host's four questions are published, each with the request sent and the answer received: a
+- the answers to the host's five questions are published, each with the request sent and the answer received: a
   called job creates a check run concluded `neutral` under `pull_request_target`; a neutral conclusion satisfies a
   required check; the base action resolves and runs at the pinned commit and reports the run's cost; a called job
-  holds no more than the permissions its caller states.
+  holds no more than the permissions its caller states; the author's association reads `MEMBER` for a member whose
+  membership is private.
