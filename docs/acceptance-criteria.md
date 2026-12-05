@@ -9652,7 +9652,7 @@ created by the first convergence:
 
 ## AC-440 — The User guide's examples and the output blocks it shows replay against the build
 
-For every chapter of `docs/user-guide/registries/`, run against the build under test as a person typing it from the
+For every chapter of `docs/user-guide/`, run against the build under test as a person typing it from the
 top would, from a new empty folder `<root>/work` under AC-400's fixed environment, its hidden steps (`<!-- replay`
 blocks, run by `sh -e`) and its examples in page order, on one state:
 - **A `$` block**: each line starting `$ ` is a command, run in the current folder (`<!-- replay: in <folder> -->`
