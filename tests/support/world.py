@@ -785,12 +785,21 @@ class World:
         """This process's environment, as git reads it, made this world's until the test ends (`monkeypatch`): for a
         `Git` or an engine served in this process, whose git inherits it. Git's configuration comes from the world's
         `HOME` and global file alone, as for a process this world spawns; no `GIT_` variable and no `XDG_CONFIG_HOME`
-        of the developer's reaches it."""
+        of the developer's reaches it.
+
+        An engine an in-process client starts (`Client._start`, which gives it this process's environment) records its
+        start in this world's `engine-starts`, as an engine this world spawns does (`ENGINE_STARTS_SHIM`, first on
+        `PYTHONPATH`), so `stop_all` waits for it too. Unrecorded, a second engine whose start was in flight, started
+        beside the first by a concurrent request or once the start interval passed (UG-21.1), takes the lock once
+        `stop_all` has stopped the first and serves past the test (measured 2026-12-05: AC-230's buffer-change tests,
+        under 12 busy processes on 8 CPUs, left one in 14 runs of 30)."""
         for name in list(os.environ):
             if name.startswith("GIT_") or name == "XDG_CONFIG_HOME":
                 monkeypatch.delenv(name)
         for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
             monkeypatch.setenv(name, self.env[name])
+        monkeypatch.setenv(ENGINE_STARTS_ENV, str(self.starts))
+        monkeypatch.setenv("PYTHONPATH", path_first(self.root / "engine-starts-shim", os.environ["PYTHONPATH"]))
 
     def from_template(self, name: str, key: str, build: Callable[[World, str], Path]) -> Path:
         """The repository `build(world, name)` makes, at `self.root / name`: built once per session (per pytest-xdist

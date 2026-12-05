@@ -20,7 +20,7 @@ from support.brief import brief_repo
 from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
 from support.world import SRC, WAIT_SECONDS, World, engines_left, within
-from tessr.doors.client import SHUTDOWN_PATH
+from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.lock import held
 
 # Takes the clone's engine lock, says so, and holds it until its standard input closes. No endpoint: it answers nothing.
@@ -205,6 +205,20 @@ def test_an_engine_whose_start_was_in_flight_when_its_clone_was_stopped_is_stopp
         if late.poll() is None:
             world.stop_all()
         late.wait(timeout=WAIT_SECONDS)
+
+
+def test_an_engine_an_in_process_client_starts_records_its_start_in_the_world(world):
+    """Hosted runs 47358572219 and 47498295781's leak: AC-230's in-process door started two engines of one clone, the
+    second still starting when `stop_all` stopped the first, then serving past the session. An engine started with this
+    process's environment (`Client._start`), under the `world` fixture, records its start where `stop_all` reads it
+    (`World.sandbox_this_process`), so the in-flight wait above covers it as it covers one the world spawns."""
+    clone = world.clone(world.seeded_remote(), "clone")
+    world.clones.append(clone)
+    client = Client(clone)
+    client._start()
+    waited_for(lambda: client.engine_running() and client.endpoint() is not None, "engine serving the clone")
+    records = sorted(int(record.stem) for record in world.starts.glob("*.lock"))
+    assert records == [client.endpoint()["pid"]], f"start records {records} under {world.starts}"
 
 
 def test_every_sitecustomize_the_tests_write_records_engine_starts():
