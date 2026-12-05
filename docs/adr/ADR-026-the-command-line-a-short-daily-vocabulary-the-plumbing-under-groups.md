@@ -834,9 +834,9 @@ Built on 2026-11-14.
   declared Registry, or the Global registry, has it as its prefix or as its key under case folding, the
   `E-MINT-REGISTRY` refusal's `next:` is the whole command with that key: `<argument> is the prefix of registry
   <key>: tessr mint <key> "<title>"`, or `<argument> is registry <key> written in another case: tessr mint <key>
-  "<title>"`, followed by the request's other options in the order `--alias <name>`…, `--in <path>`,
-  `--provisional`, `--plan`, each operand written as a suggested command writes it (UG-20.1). Otherwise the `next:`
-  is today's. A prefix is not accepted in a key's place: a word with two meanings would be an alias (section 2.11).
+  "<title>"`, followed by the request's other options in the order `--also "<title>"`…, `--alias <name>`…,
+  `--in <path>`, `--provisional`, `--plan`, each operand written as a suggested command writes it (UG-20.1). Otherwise
+  the `next:` is today's. A prefix is not accepted in a key's place: a word with two meanings would be an alias (section 2.11).
 - **A clone with no commit hook is told.** `status`, `check` other than `--tree staged`, `mint`, `sync`, `brief` and
   `resolve`, when standard error is a terminal, not under `--json`, and when the command did not refuse, print two
   lines on standard error after their output when `git rev-parse --git-path hooks/pre-commit` names no file:
