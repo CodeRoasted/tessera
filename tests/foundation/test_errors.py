@@ -133,15 +133,19 @@ CATALOGUE = "foundation/errors.py"
 as it does in the guide (ADR-23.2.5.1)."""
 
 
-def capitals(path: Path) -> list[tuple[int, str]]:
-    """Each string of `path` that is no docstring and writes "Address" or "Citation" with a capital, with its line: a
-    string that is a statement of its own is a docstring, a module's, a function's or a constant's."""
+def strings(path: Path) -> list[tuple[int, str]]:
+    """Each string of `path` that is no docstring, with its line: a string that is a statement of its own is a
+    docstring, a module's, a function's or a constant's."""
     tree = ast.parse(path.read_text("utf-8"))
     docstrings = {id(node.value) for node in ast.walk(tree)
                   if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)}
     return [(node.lineno, node.value) for node in ast.walk(tree)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
-            and CAPITAL.search(node.value)]
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings]
+
+
+def capitals(path: Path) -> list[tuple[int, str]]:
+    """Each string of `path` that is no docstring and writes "Address" or "Citation" with a capital, with its line."""
+    return [(line, text) for line, text in strings(path) if CAPITAL.search(text)]
 
 
 def test_no_message_writes_address_or_citation_with_a_capital():
@@ -152,6 +156,21 @@ def test_no_message_writes_address_or_citation_with_a_capital():
     assert len(found) > 60 and found[CATALOGUE], f"the scan read {len(found)} files and {CATALOGUE} holds no capital"
     assert [f"tessr/{file}:{line}: {text!r}" for file, places in found.items() if file != CATALOGUE
             for line, text in places] == []
+
+
+UNQUOTED_LINE = re.compile(r"\bline drafting\b")
+"""The Moves file's line `drafting` named with no quotes: on a terminal, where no code span marks it, "the line drafting"
+reads as a noun phrase."""
+
+
+def test_every_message_quotes_the_line_drafting():
+    """A message names the Moves file's line as it quotes any value it read, between double quotes (UG-20.1): `the line
+    "drafting"` (ADR-34.2.11.3). The scan reads every string of the package that is no docstring, the catalogue's
+    explanations and the commands' helps included, and must find the quoted form: it reads them."""
+    texts = [(path.relative_to(SOURCE).as_posix(), line, text) for path in sorted(SOURCE.rglob("*.py"))
+             for line, text in strings(path)]
+    assert any('line "drafting"' in text for _, _, text in texts), f"the scan read {len(texts)} strings of {SOURCE}"
+    assert [f"tessr/{file}:{line}: {text!r}" for file, line, text in texts if UNQUOTED_LINE.search(text)] == []
 
 
 GIT_SAID = "git: 'remote-nosuch' is not a git command. See 'git --help'."
