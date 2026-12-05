@@ -1,0 +1,14 @@
+# The knowledge of this repository: its registries' files and its configuration. A pull request that changes any of
+# them needs the owner's approving review before it merges (TASK-271 in the private registries; the ruleset of main
+# requires a code owner's review). Derived from .tessera/registries.toml: a registry added or moved there is added here.
+/.tessera/                      @coderoast-dev
+/docs/adr/                      @coderoast-dev
+/docs/acceptance-criteria.md    @coderoast-dev
+/docs/rulings.md                @coderoast-dev
+/docs/user-guide/               @coderoast-dev
+/docs/user-guide-depth/         @coderoast-dev
+/docs/lexicon.md                @coderoast-dev
+/src/tessr/manual/cases/        @coderoast-dev
+/src/tessr/manual/examples/     @coderoast-dev
+/src/tessr/manual/words.md      @coderoast-dev
+/.github/CODEOWNERS             @coderoast-dev
