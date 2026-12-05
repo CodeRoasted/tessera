@@ -72,7 +72,7 @@ def test_ac43a_every_fixture_slug_is_nfc_and_a_fixed_point(policy):
 
 
 def test_slug_never_reads_the_runtime_tables():
-    """Rendering must not depend on the Python runtime's Unicode version (3.11 ships 14.0.0, 3.13 15.1.0)."""
+    """Rendering must not depend on the Python runtime's Unicode version (3.12 ships 15.0.0, 3.13 15.1.0, 3.14 16.0.0)."""
     for module in (slug_module, template_module, unicode15):
         source = Path(module.__file__).read_text("utf-8")
         assert "import unicodedata" not in source and "from unicodedata" not in source, (
@@ -116,8 +116,8 @@ def test_carried_tables_equal_a_15_0_0_runtime_on_every_code_point():
 
 def test_tables_are_exactly_15_0_0():
     """U+1E030 (MODIFIER LETTER CYRILLIC SMALL A) entered Unicode in 15.0 with a <super> mapping to U+0430;
-    U+2EBF0 (a CJK Extension I ideograph) entered in 15.1, so 15.0.0 tables leave it unassigned. Python 3.11
-    reads the first as unassigned and 3.13 reads the second as a letter; the carried tables do neither."""
+    U+2EBF0 (a CJK Extension I ideograph) entered in 15.1, so 15.0.0 tables leave it unassigned. A runtime of Unicode
+    14.0 reads the first as unassigned and 3.13 reads the second as a letter; the carried tables do neither."""
     assert slug("x\U0001E030y", "unicode") == "xаy"
     assert slug("x\U0001E030y", "ascii") == "x-y"
     assert slug("x\U0002EBF0y", "unicode") == "x-y"

@@ -107,10 +107,12 @@ def wait_for(event, engine: subprocess.Popen, what: str, clone: Path) -> None:
 
 
 def endpoint_pid(clone: Path) -> int | None:
+    """The pid `engine.json` names; None while there is none, or it cannot be read, as the client reads it: on Windows a
+    reader is refused while the engine renames the file into place (`PermissionError`)."""
     path = Runtime(clone / ".git").endpoint_path
     try:
         return json.loads(path.read_text("utf-8")).get("pid")
-    except (FileNotFoundError, json.JSONDecodeError):
+    except (FileNotFoundError, PermissionError, json.JSONDecodeError):
         return None
 
 
