@@ -254,3 +254,4 @@ commit: `cd "$(git rev-parse --git-path hooks)" && rm pre-commit pre-merge-commi
 your clone's git, so that `git fetch` stops asking for the Ledger: `git config --unset-all remote.origin.fetch
 '^\+refs/tessera/'`. Then `uv tool uninstall tessr`.
 To remove Tessera from the repository itself, see UG-18.
+
