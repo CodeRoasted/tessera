@@ -3457,6 +3457,18 @@ class Drafts:
     stating: dict[str, str] = field(default_factory=dict)
     """The final id each drafted adoption's file name or row states, to its Provisional id: the number the validation
     grants it, which a Citation of that id is judged as (ADR-34.2.11.1)."""
+    validating: bool = False
+    """The validation's own judgement (`run`'s `validating`, ADR-34.2.11.1): a draft the tree states whose Provisional
+    id a `map` already grants is one the validation finishes, another clone having recorded its grant (ADR-2.2): it
+    renames the draft under its recorded number and rewrites its Citations, so they are judged as a stated draft's are,
+    as its final id's will be, never `E-CITE-STALE`; a Citation of a granted id whose draft the tree does not state is
+    then `E-CITE-PROVISIONAL`, a refusal still."""
+
+    def stale(self, head: str) -> bool:
+        """Whether a Citation of the Provisional id `head` is `E-CITE-STALE` (`entry_verdict`): a `map` grants it, outside
+        the validation's judgement (`validating`), where it is judged as a draft's Citation, refused when the tree states
+        no such draft."""
+        return head in self.granted and not self.validating
 
 
 @dataclass(frozen=True)
@@ -3475,8 +3487,8 @@ class DraftDocument:
 
 
 def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree,
-                index: DerivedIndex) -> Drafts:
-    """The `Drafts` of `tree` judged against `heads`."""
+                index: DerivedIndex, validating: bool = False) -> Drafts:
+    """The `Drafts` of `tree` judged against `heads`; `validating`, the validation's own judgement (`Drafts`)."""
     granted = granted_drafts(state, heads)
     found = stated_drafts(state, tree, index.rows)
     by_id = {draft.entry_id: draft for draft in found}
@@ -3502,7 +3514,7 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                             if draft.member is None), document,
                   frozenset(draft.entry_id for draft in found if draft.member is not None),
                   {draft.registry.entry_id(number): draft.entry_id for draft in found if draft.member is not None
-                   for number in [stated_number(draft)] if number is not None})
+                   for number in [stated_number(draft)] if number is not None}, validating)
 
 
 def stated_number(draft: Draft) -> int | None:
@@ -3662,9 +3674,10 @@ def entry_verdict(citation: Citation, prefixes: dict[str, Registry], judgements:
                   admits: Callable[[Registry], bool], outside: bool = False) -> str | None:
     """C4's verdict on one citation from its entry's state (UG-1.2), the first row that applies, as a code: `check`
     builds each refusal's diagnostic from it, and the LSP door's semantic tokens read it (UG-5.1), so the two never
-    disagree. A Provisional id the ledger's map records is `E-CITE-STALE` in every tree (`drafted().granted`, read
-    only for a Provisional id); any other is `E-CITE-PROVISIONAL`, unless `provisional_refused` is false (the working tree) and
-    the tree states it (`drafted().stated`). None when no row refuses it: an allowed Provisional id, a
+    disagree. A Provisional id the ledger's map records is `E-CITE-STALE` in every tree (`drafted().stale`, read
+    only for a Provisional id), but in the validation's judgement; any other is
+    `E-CITE-PROVISIONAL`, unless `provisional_refused` is false (the working tree) and the tree states it
+    (`drafted().stated`). None when no row refuses it: an allowed Provisional id, a
     citation of a retired, unbound or shallow entry, and a citation of a resolving entry with no segments. A section
     of an entry whose form is refused (`unaddressable`) is judged against the nodes the form still reads
     (`section_verdict`). `ROUTED` for a section address of a resolving entry, which the identity of cited sections judges
@@ -3678,7 +3691,7 @@ def entry_verdict(citation: Citation, prefixes: dict[str, Registry], judgements:
     head = citation.address.split(".", 1)[0]
     if grammar.provisional_prefix(head) is not None:
         facts = drafted()
-        if head in facts.granted:
+        if facts.stale(head):
             return "E-CITE-STALE"
         if provisional_refused or head not in facts.stated:
             return "E-CITE-PROVISIONAL"
@@ -4251,7 +4264,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         refreshed: bool = False, validating: bool = False) -> Outcome:
     """`check` over one judged tree; `validating`, the validation's own judgement of the working tree
     (ADR-34.2.11.1): its drafts read as a branch's are, on the Default branch's checkout and with `HEAD` detached
-    too, since the validation grants every one of them; `first`, `check`'s own request, judges the first configuration by its own while the
+    too, since the validation grants every one of them, a draft another clone's validation already recorded included
+    (`Drafts.validating`); `first`, `check`'s own request, judges the first configuration by its own while the
     default branch holds none (`configuration`, ADR-8.2); `refreshed`, this run follows the request's own fetch, so a
     Ledger still absent is absent on the remote, and its `E-CHECK-LEDGER` names `E-ALLOC-ABSENT`'s way out where the
     history shows a Ledger granted its numbers (ADR-2.2), never a fetch that cannot bring it. With `proposed` (`check --propose`, UG-14.4), the working tree with that path's
@@ -4383,7 +4397,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
 
     def drafted() -> Drafts:
         if not facts:
-            facts.append(draft_facts(state, heads, tree, index))
+            facts.append(draft_facts(state, heads, tree, index, validating))
         return facts[0]
 
     moves = moving.read(tree, state.as_declared).through(lambda: drafted().granted)

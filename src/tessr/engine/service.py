@@ -4938,7 +4938,8 @@ class Service:
     def _sync_layout(self, state: DesiredState, tree: WorktreeTree,
                      heads: dict[str, ledger.LedgerHead | None]) -> _Layout:
         """What a sync of `tree` grants, against `heads` (each declared registry's, a projected initial head where it
-        has no ledger): the grants of each registry in grant order (`_grants`), every refusal found before any grant
+        has no ledger, and the Global registry's, which judges the targets of the stale Citations it rewrites,
+        `_stale_rewrites`): the grants of each registry in grant order (`_grants`), every refusal found before any grant
         raised (a draft file whose first line lost its id, `E-SYNC-CONFLICT`; a candidate an `adopt` line names that
         `adopt` would refuse; a file to rewrite whose git conversion changes more than its line endings,
         `E-REWRITE-FILTER`), and the ids, paths and rewrites they would get at those heads."""
@@ -5040,7 +5041,7 @@ class Service:
                    if action.kind == "init-ledger"]
         heads = self._heads(state, fetched)
         judged = {key: head if head is not None else self._simulated_initial(state, state.registries[key])
-                  for key, head in heads.items()}
+                  for key, head in self._act_heads(state, fetched).items()}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout = self._sync_layout(state, tree, judged)
         grants = []
@@ -5135,7 +5136,7 @@ class Service:
         ids, every Citation of its drafts and every link to a renamed file rewritten, and the moves file's lines it
         consumed deleted. A write that fails then keeps every number of that commit granted, and the next sync
         renames each draft to its recorded number. The mappings, and every path it wrote, removed or created."""
-        heads = self._heads(state, fetched)
+        heads = self._act_heads(state, fetched)
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         layout = self._sync_layout(state, tree, heads)
         allocator = self.allocator(state)

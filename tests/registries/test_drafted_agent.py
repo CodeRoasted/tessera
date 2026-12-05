@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from support.drafted import EVERY_COMMAND, cache, moves_lines, untouched
+from support.drafted import EVERY_COMMAND, cache, moves_lines, second, untouched
 from support.mcp import Mcp, declare_mcp, engine_post
 from support.restore import SCHEMA_VERSION, land
 from support.view import ok
@@ -1249,3 +1249,42 @@ def test_ac476_a_citation_of_a_bound_entry_is_never_read_as_a_drafted_file_s_tha
     write_lf(a / ".tessera/moves", (a / ".tessera/moves").read_text("utf-8") + "draft\tUGD-draft-abcdef-9\td/002-z.md\n")
     cite(world, a, "See UGD-2.1.", "README.md")
     assert check_codes(world, a) == (0, [], []), world.tessr(a, "check").err
+
+
+# -- A validation finished from another clone (ADR-34.2.9, ADR-34.2.11.1) ----------------------------------------------
+# A validator that fails after its Ledger write and before its push leaves the grant in the Ledger and the branch at the
+# commit before its validation. Run again in any clone at that commit, the validation grants nothing more, writes the
+# rewrite, and leaves the tree the first validation left, byte for byte.
+
+@pytest.mark.parametrize("by", ["policy", "line"])
+def test_ac476_a_validation_recorded_from_one_clone_is_finished_from_another_with_no_second_grant(world, by):
+    remote, a = policy_repo(world) if by == "policy" else cache(world, start=False)
+    world.git(a, "checkout", "-q", "cache")
+    if by == "line":
+        ok(world.tessr(a, "draft", "start"), "draft start")
+        world.commit_all(a, "Draft every act")
+    minted = ok(world.tessr(a, "mint", "decisions", "Cache reads", "--json"), "mint").json()
+    assert minted["provisional"] is True, minted
+    cite(world, a, f"The cache follows {minted['id']}.", "README.md")
+    ok(world.tessr(a, "mint", "lexicon", "Portal"), "a drafted name")
+    drafted = world.commit_all(a, "Draft a decision and a name")
+    world.git(a, "push", "-q", "origin", "cache")
+    stopped = ok(world.tessr(a, "draft", "stop", "--json"), "the first validation, in clone A").json()
+    (granted,) = [mapping["id"] for mapping in stopped["sync"]["mappings"] if mapping["provisional"] == minted["id"]]
+    validated = world.git(a, "rev-parse", world.commit_all(a, "Validate the draft") + "^{tree}")
+    ledgers = world.remote_refs(remote)
+    b = second(world, remote)
+    world.git(b, "checkout", "-q", "cache")
+    assert world.git(b, "rev-parse", "HEAD") == drafted
+    planned = world.tessr(b, "draft", "stop", "--plan", "--json")
+    assert planned.code == 0, (f"the plan of the validation finished in clone B is refused:\n{planned.out}"
+                               f"{planned.err}\nits findings: {check_codes(world, b)}")
+    plan = planned.json()["sync"]
+    assert [(grant["draft"], grant["id"]) for grant in plan["grants"]] == [(minted["id"], granted)], plan
+    finished = world.tessr(b, "draft", "stop", "--digest", plan["digest"], "--json")
+    assert finished.code == 0, f"the validation finished in clone B is refused:\n{finished.out}{finished.err}"
+    assert world.remote_refs(remote) == ledgers, "the validation finished in clone B wrote a Ledger"
+    committed_as_named(world, b, "next: " + finished.json()["sync"]["next"])
+    assert world.git(b, "rev-parse", "HEAD^{tree}") == validated, \
+        world.git(b, "diff", "--stat", validated, "HEAD^{tree}")
+    assert check_codes(world, b, "--tree", "HEAD")[:2] == (0, []), world.tessr(b, "check", "--tree", "HEAD").err
