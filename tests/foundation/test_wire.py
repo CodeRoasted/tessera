@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO, package_copy, run_bounded, write_lf
+from support.world import LONG_PATHS, REPO, package_copy, run_bounded, write_lf
 
 PROBE = "from tessr.foundation.wire import build_digest; print(build_digest())"
 
@@ -44,12 +44,12 @@ def git(cwd: Path, *args: str, autocrlf: str = "false", stdin: bytes = b"") -> b
 @pytest.fixture(scope="module")
 def checkouts(tmp_path_factory) -> dict[str, Path]:
     """Two clones of this repository's HEAD, one checked out with `core.autocrlf=true` (the Windows installer's
-    default), one with `core.autocrlf=false`."""
+    default), one with `core.autocrlf=false`; each with `core.longpaths` (`LONG_PATHS`)."""
     root = tmp_path_factory.mktemp("checkouts")
     clones = {}
     for autocrlf in ("true", "false"):
         path = root / f"autocrlf-{autocrlf}"
-        git(root, "clone", "-q", "--no-local", str(REPO), str(path), autocrlf=autocrlf)
+        git(root, "clone", "-q", "--no-local", *LONG_PATHS, str(REPO), str(path), autocrlf=autocrlf)
         clones[autocrlf] = path
     return clones
 
