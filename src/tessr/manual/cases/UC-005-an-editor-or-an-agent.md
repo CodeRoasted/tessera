@@ -70,7 +70,7 @@ See: [closing the door at once](../../../../docs/user-guide/006-your-agent.md#5-
 
 ## 10. What is the Prompt hint, and how do I turn it off?
 
-With Claude Code, it reads each prompt you send and points the agent at the documents your prompt names. It gives pointers, never answers, and never blocks. It has no switch of its own: you turn it off by disabling the plugin, or Claude Code's hooks.
+The Prompt hint is a hook of Claude Code. It reads each prompt you send and points the agent at the documents it names, each by its address and title; the agent decides whether to read them. It never blocks a prompt. It has no switch of its own: to turn it off, disable the plugin, or Claude Code's hooks.
 
 See: [what the hint shows you, and what the agent reads](../../../../docs/user-guide/006-your-agent.md#3-the-prompt-hint), [what it never does](../../../../docs/user-guide/006-your-agent.md#3-the-prompt-hint).
 
@@ -120,7 +120,7 @@ See: [writing the Knowledge graph as JSON](../examples/EX-031-tessr-system-graph
 
 ## 17. My agent works on my repository: how do I make sure it breaks nothing?
 
-If you let an agent handle Tessera, you should probably draft. Before it starts, switch to a branch for it, start drafting there and commit the line. Its instructions, from `tessr setup agents`, tell it to draft and never to validate. Nothing it runs then writes what others share until you review `tessr draft stop --plan` and run `tessr draft stop`. This is a safeguard, not a permission. To make every branch draft, land `policy.draft = "all"`.
+If you let an agent handle Tessera, you should probably draft. Before it starts, give it a branch, start drafting there and commit the line. Its instructions, from `tessr setup agents`, tell it to draft and never to validate. Nothing it runs then writes what others share until you review `tessr draft stop --plan` and run `tessr draft stop`. Your agent host's permissions can forbid it `tessr draft stop`. To make every branch draft, land `policy.draft = "all"`.
 
 ```sh
 git switch -c agent-work && tessr draft start && git add .tessera && git commit -m "Draft every act"
