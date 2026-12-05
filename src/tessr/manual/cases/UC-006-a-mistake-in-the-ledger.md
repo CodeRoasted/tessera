@@ -163,7 +163,7 @@ See: [drafting with provisional ids, and their order](../../../../docs/user-guid
 
 ## 19. Can I undo the last command?
 
-No: `tessr` has no undo. Each act has its own way back, or none. A number taken is retired. A retirement and a release are returned by a restore; a purge and a clear are put back while a clone holds what they deleted; a reset is final. What a command wrote into your files, git undoes before you commit. The habit that saves you is `--plan`, which most writing commands take.
+No: `tessr` has no undo, and each act has its own way back, or none. A number taken by mistake is never given back: retire it. A restore returns a retirement or a release; a purge and a clear are put back while a clone holds what they deleted; a reset is final. Git undoes what a command wrote into your files, before you commit. Most commands that write take `--plan`, which prints what they would do and writes nothing.
 
 See: [plan before you change many files](../../../../docs/user-guide/001-start-here.md#4-the-rule-behind-most-surprises), [retiring an Entry](../../../../docs/user-guide/009-moving-replacing-ending.md#3-replacing-a-document), [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks).
 
@@ -235,7 +235,13 @@ See: [what setup agents writes, and what an agent asks first](../../../../docs/u
 
 ## 29. What has no way back?
 
-A name given to the wrong Global entry. A reset once applied, and a purge or a clear once no clone holds what it deleted. A Horizon once it has landed. A number or a name once given: it is never given to another holder. A retirement and a release are returned to the same holder by a restore.
+A restore returns a retirement or a release to the same holder. These five have no way back:
+
+- a name given to the wrong Global entry;
+- a reset, once applied;
+- a purge or a clear, once no clone holds what it deleted;
+- a Horizon, once it has landed;
+- a number or a name, once given: it is never given to another holder.
 
 See: [returning a retired Entry or name](../../../../docs/user-guide/009-moving-replacing-ending.md#6-undoing), [declared names](../../../../docs/user-guide/012-names-and-glossaries.md#1-declaring-a-glossary), [what every red button asks of you](../../../../docs/user-guide/018-recovery-and-leaving.md#1-what-every-red-button-asks), [moving the Horizon](../../../../docs/user-guide/018-recovery-and-leaving.md#5-the-horizon).
 

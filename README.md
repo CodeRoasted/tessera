@@ -2,6 +2,11 @@
 
 **Tessera is not a requirements tool, a wiki, a memory an agent writes for itself, or a RAG index.** Tessera is a ledger and a gate for your repository's documents: it leaves your Markdown as it is and makes three things certain. A number is granted once, across every clone. A citation is the id as you already write it, in prose; a cited section keeps its identity across a move or a retitle, and a commit that cites nothing real is refused, in the commit hook and in CI. An agent reads the documents' own text, bounded and stamped with the tree it came from, and while it drafts it writes nothing shared until a person validates it. Every answer derives from the repository, the same bytes on every machine, with no model in the gate. Everything runs on your own machines, and Tessera sends nothing anywhere but your own git remote.
 
+Read it as referential integrity for your documents: an allocated id is a primary key, a Citation a foreign key,
+`tessr check` the integrity check and `tessr fix` the migration. It works beside the tools that write decision records
+(MADR, adr-tools, Log4brains) and adds the integrity layer they lack, so you keep the one you use. A repository cites
+another's documents by its Scope, as in `tessera::ADR-3`, and each repository keeps its own numbers.
+
 ## See it in action
 
 ![tessr brief prints a decision record, what it cites and what cites it; a heading renamed in place makes the commit hook refuse two citations E-CITE-STALE; tessr fix rewrites them and the commit passes](docs/readme/tessera-cast.svg)
