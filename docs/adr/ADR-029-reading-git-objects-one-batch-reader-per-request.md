@@ -139,8 +139,9 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     the user's rights, at the first `tessr` command in a clone of it.
 - **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-draft-2f09e2-1;
   decided, not built). Git for Windows puts a launcher first on `PATH`, `<root>\cmd\git.exe` or
-  `<root>\bin\git.exe`. The launcher sets `MSYSTEM`, `PLINK_PROTOCOL` and `HOME` when they are unset, prepends three
-  directories to `PATH`, starts the real binary and waits for it, so every git started through it is two processes.
+  `<root>\bin\git.exe`. The launcher sets `MSYSTEM`, sets `PLINK_PROTOCOL` and `HOME` when they are unset, prepends
+  three directories to `PATH`, starts the real binary and waits for it, so every git started through it is two
+  processes.
   Measured on 2026-12-04 (Windows 11, 16 logical CPUs, Python 3.12.10, Git for Windows 2.55.0), one `git rev-parse`
   started with its output piped and read to the end, 100 calls on one thread: 17.3 ms at the median through either
   launcher, 9.0 ms by the real binary. Under two doors a refused `resolve` took 359 to 406 ms at the median through
@@ -162,6 +163,15 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   - **Nothing in the rule names `mingw64`**, so an ARM64 or a UCRT64 build, whose binary sits in another directory,
     is found by the same four conditions. A Cygwin or an MSYS2 git has no launcher and answers a POSIX path, which
     condition 1 leaves alone.
+  - **The engine starts R with `MSYSTEM` removed from its environment.** The launcher sets `MSYSTEM` and prepends
+    its directories whatever the environment holds. The real binary does both only when `MSYSTEM` is unset or empty
+    (read in both sources). An engine started from a session that exports `MSYSTEM`, Git Bash among them, hands it
+    on to every git. Measured on 2026-12-05 on the same machine, two runs: started with `MSYSTEM` set and a `PATH`
+    that names none of Git's folders, the real binary cannot run a shell (`cannot spawn`, exit 128, where both
+    launchers succeed), so a filter, a hook or a `textconv` fails there; started with `MSYSTEM` removed, under that
+    `PATH` and under a Git Bash session's, it gives its children the launcher's environment but for the order of
+    `PATH`. The engine removes the one variable whose presence stops the real binary from setting itself up, and
+    writes none of what Git for Windows computes.
 - **Every git subcommand the engine runs is declared with its reach** (RUL-draft-2f09e2-1; decided, not built). The
   catalog stands where git is started (`Git`), one line per subcommand. The reach is `remote` for `fetch`, `push`,
   `ls-remote`, `remote`, and any subcommand one of whose forms contacts a remote or runs a credential helper; it is
@@ -295,7 +305,10 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
   user reads, `E-ALLOC-REMOTE`, points away from the cause.
 - **Setting the launcher's environment in the engine** (`MSYSTEM`, `PATH`, `MSYS`), so that both process trees are
   equal today. It is a second producer of an environment Git for Windows owns, and it drifts silently at the
-  launcher's next change.
+  launcher's next change. Removing `MSYSTEM` for the real binary (section 2.3) computes none of those values.
+- **The launcher whenever the engine's environment holds `MSYSTEM`.** It is correct, and it gives up the gain in
+  every session started from Git Bash. Which process tree serves a request would then depend on the terminal that
+  happened to start the engine.
 
 ## 6. Acceptance criteria
 

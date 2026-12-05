@@ -11044,7 +11044,11 @@ directory, one engine serves one `tessr resolve` and one `tessr system fetch` ag
 - every traced git of a `remote` subcommand names `git.exe` first in its `cmd_ancestry`: the launcher started it;
 - no traced git runs a subcommand the catalog does not declare;
 - the engine's log names L and R;
-- in a clone whose root holds a `git.exe` that writes a marker file, `tessr status` exits 0 and no marker exists.
+- in a clone whose root holds a `git.exe` that writes a marker file, `tessr status` exits 0 and no marker exists;
+- with the engine started from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
+  and none of Git for Windows' other folders, AC-184's scenario of a clean filter passes, and a clean filter that
+  records its `MSYSTEM` and its `PATH` records the `MSYSTEM`, and the same entries of `PATH`, that it records when
+  `git` runs it from that environment outside the engine.
 
 On every platform, the resolution is given a fabricated installation: its files, their identities, and what each
 answers to `--exec-path`. It answers L, so that the engine starts every subcommand by L, when:
