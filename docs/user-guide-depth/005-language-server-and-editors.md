@@ -303,7 +303,9 @@ later, Node 22 or later and `code` on the `PATH`.
 
 - An older Node is refused by `npm ci` with `EBADENGINE`.
 - The install steps leave `git status` empty.
-- `tessr` must be on VS Code's `PATH`, or the setting `tessera.command` must name it.
+- `tessr` must be in an absolute directory of VS Code's `PATH` (`tessr.exe` on Windows), or the user setting
+  `tessera.command` must name its absolute path. A workspace cannot set it.
+- The extension does not run in Restricted Mode, the window of a workspace VS Code does not trust.
 
 ### 4.1. Styles, and completion while you type
 

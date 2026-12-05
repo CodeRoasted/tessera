@@ -3,6 +3,8 @@
 // requests, each terminal line VS Code asks links for, and each document version's preview spans;
 // every answer, diagnostics, a terminal line's links and the preview's spans included, is the engine's.
 // No Tessera logic lives here: it finds no address.
+const fs = require("fs");
+const path = require("path");
 const vscode = require("vscode");
 const { LanguageClient, LSPErrorCodes } = require("vscode-languageclient/node");
 const { previewPlugin, spansOf, linkOf, carried } = require("./preview");
@@ -66,13 +68,57 @@ function activate(context) {
   return { extendMarkdownIt: (md) => md.use(previewPlugin({ spansFor, rendered })) };
 }
 
+// Whether a PATH entry, or a command, names a place no working directory can move: on Windows a drive or UNC root
+// with a root path (`C:bin` and `\\bin` hang on the current directory or drive), elsewhere a path from `/`.
+function absolute(entry, windows) {
+  return windows ? /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/]+[^\\/])/.test(entry) : entry.startsWith("/");
+}
+
+// The file `tessera.command` names, as an absolute path: an absolute command as written; a bare name looked up in
+// the absolute directories of `PATH` alone, as `<name>.exe` on Windows, never a `.bat` or `.cmd`; anything else, a
+// relative path, none. Started by a bare name, the server would be looked up by Node in its working directory first
+// on Windows, which is the workspace's folder.
+function program(command) {
+  const windows = process.platform === "win32";
+  if (absolute(command, windows)) {
+    return command;
+  }
+  if (/[\\/]/.test(command)) {
+    return undefined;
+  }
+  const paths = windows ? path.win32 : path.posix;
+  for (const entry of (process.env.PATH || "").split(windows ? ";" : ":")) {
+    if (!absolute(entry, windows)) {
+      continue;
+    }
+    const candidate = paths.join(entry, windows ? `${command}.exe` : command);
+    try {
+      fs.accessSync(candidate, windows ? fs.constants.F_OK : fs.constants.X_OK);
+      if (fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch {
+      // Not in this directory, or not executable: the next one.
+    }
+  }
+  return undefined;
+}
+
 // Starts the server once; a server that fails to start leaves the terminals undeclared, its failure shown by the
-// language client itself.
+// language client itself, and one whose command names no file is not started, the reason shown.
 function start(context) {
   if (client !== undefined) {
     return;
   }
-  const command = vscode.workspace.getConfiguration("tessera").get("command", "tessr");
+  const setting = vscode.workspace.getConfiguration("tessera").get("command", "tessr");
+  const command = program(setting);
+  if (command === undefined) {
+    vscode.window.showErrorMessage(
+      `Tessera: tessera.command "${setting}" names no tessr: set it to an absolute path, or put tessr in an ` +
+        "absolute directory of PATH."
+    );
+    return;
+  }
   client = new LanguageClient(
     "tessera",
     "Tessera",

@@ -109,7 +109,8 @@ An older Node is refused by `npm ci` (`EBADENGINE`, naming the required version)
 on one. These steps leave `git status` empty. `npm run package` writes `tessera.vsix` beside `package.json`; the
 last step installs it into the VS Code whose `code` is on the `PATH`, the user's own to run, and the window is then
 reloaded (`Developer: Reload Window`). The version VS Code lists for the extension is `package.json`'s. `tessr` must
-be on the `PATH` of VS Code, or set `tessera.command` to its path.
+be in an absolute directory of VS Code's `PATH` (`tessr.exe` on Windows), or the user setting `tessera.command` must
+name its absolute path; a workspace cannot set it. The extension does not run in Restricted Mode.
 
 ## Dependencies
 
