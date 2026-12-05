@@ -128,6 +128,77 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   git under a deadline does, and is ended with its tree by `taskkill /T /F`. Its standard error goes to a file the
   engine does not hold open, read when the reader fails or ends. A reader holds the pack files it opened for its
   request's duration alone, as a process per read call does.
+- **One file is git, on every platform** (RUL-195; built on 2026-12-05). Each Tessera process starts git
+  by an absolute path: the first `git`, on Windows the first `git.exe`, among the absolute directories that the
+  `PATH` of the git view's environment names, in the order `PATH` gives them. It is found once per process and `PATH`
+  value. A relative or an empty entry of `PATH` is skipped, so the current directory, which is the clone's root for
+  the engine, is never searched; on Windows a `git.bat` or a `git.cmd` is never git. No git found is `E-GIT`, and so
+  is a file that no longer starts, and each is looked up again at the next git call.
+  - **What breaks if this is wrong.** Started by its bare name, `git` on Windows is looked up in the current
+    directory before `PATH`. A repository that carries a `git.exe` at its root then has it run by the engine, with
+    the user's rights, at the first `tessr` command in a clone of it.
+- **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-195;
+  decided, not built). Git for Windows puts a launcher first on `PATH`, `<root>\cmd\git.exe` or
+  `<root>\bin\git.exe`. The launcher sets `MSYSTEM`, sets `PLINK_PROTOCOL` and `HOME` when they are unset, prepends
+  three directories to `PATH`, starts the real binary and waits for it, so every git started through it is two
+  processes.
+  Measured on 2026-12-04 (Windows 11, 16 logical CPUs, Python 3.12.10, Git for Windows 2.55.0), one `git rev-parse`
+  started with its output piped and read to the end, 100 calls on one thread: 17.3 ms at the median through either
+  launcher, 9.0 ms by the real binary. Under two doors a refused `resolve` took 359 to 406 ms at the median through
+  the launcher and 187 ms by the real binary.
+  - **Found by asking, never by naming a layout.** Call L the file the rule above finds. Once for each L, before it
+    starts a git by it, the engine asks L for `--exec-path`; call the answer E. The real binary is
+    `R = E\..\..\bin\git.exe` when all four of these hold, and R is L otherwise:
+    1. E is an absolute path with a drive or a UNC root;
+    2. R is a file, and is not L;
+    3. L is the same file as `<root>\cmd\git.exe` or `<root>\bin\git.exe`, `<root>` being `E\..\..\..`, compared
+       by file identity, never by spelling;
+    4. R, asked `--exec-path`, answers E byte for byte.
+  - **Condition 3 keeps a launcher Tessera does not recognise in the path of every call**: a package manager's
+    shim, a company's wrapper that sets a proxy or a `GIT_SSH`. Such an install costs a process more per call and
+    behaves as it did; a Scoop install, a shim before the launcher, stays at three processes a call (read in
+    Scoop's manifest, not measured).
+  - **Condition 4 is a second producer.** The launcher and the candidate each say where the installation is, and
+    they must agree before the engine trusts the candidate.
+  - **Nothing in the rule names `mingw64`**, so an ARM64 or a UCRT64 build, whose binary sits in another directory,
+    is found by the same four conditions. A Cygwin or an MSYS2 git has no launcher and answers a POSIX path, which
+    condition 1 leaves alone.
+  - **The engine starts R with `MSYSTEM` removed from its environment.** The launcher sets `MSYSTEM` and prepends
+    its directories whatever the environment holds. The real binary does both only when `MSYSTEM` is unset or empty
+    (read in both sources). An engine started from a session that exports `MSYSTEM`, Git Bash among them, hands it
+    on to every git. Measured on 2026-12-05 on the same machine, two runs: started with `MSYSTEM` set and a `PATH`
+    that names none of Git's folders, the real binary cannot run a shell (`cannot spawn`, exit 128, where both
+    launchers succeed), so a filter, a hook or a `textconv` fails there; started with `MSYSTEM` removed, under that
+    `PATH` and under a Git Bash session's, it gives its children the launcher's environment but for the order of
+    `PATH`. The engine removes the one variable whose presence stops the real binary from setting itself up, and
+    writes none of what Git for Windows computes.
+- **Every git subcommand the engine runs is declared with its reach** (RUL-195; decided, not built). The
+  catalog stands where git is started (`Git`), one line per subcommand. The reach is `remote` for `fetch`, `push`,
+  `ls-remote`, `remote`, and any subcommand one of whose forms contacts a remote or runs a credential helper; it is
+  `clone` for every other. A subcommand the catalog does not declare is refused `E-ENGINE-INTERNAL` before any
+  process starts, on every platform, so the Linux suite fails on a subcommand added without its reach. On Windows the
+  engine starts a `clone` subcommand by R and a `remote` subcommand by L. How a fetch or a push finds `ssh`, a
+  credential helper, a proxy or a company's wrapper is then how a user's own `git` finds them, since it is the same
+  process tree.
+- **L and R are facts of the engine process**, as its build is. The engine's log names both when it resolves them.
+  When the file of L or of R no longer starts, the request answers `E-GIT` naming that path, the engine forgets both,
+  and its next git call resolves them again.
+- **Only the engine looks behind the launcher.** A door or a command that runs a handful of gits would pay the two
+  questions to save fewer process starts. The first rule above holds for every process, since it starts none.
+- **What the reach does not cover.** A transport that git starts by itself inside a `clone` subcommand: in a
+  partial clone, a `cat-file` or a `blame` fetches a missing object from the promisor remote, and that fetch is a
+  child of R (the engine sets no `GIT_NO_LAZY_FETCH`). There the guarantee is Git for Windows' own design. Its real
+  binary, started with `MSYSTEM` unset, sets the same three variables and prepends the same directories as the
+  launcher (read in its sources from 2.26.0 to 2.48.1; measured on 2.55.0, where one of the 32 variables a child
+  receives differs, `PATH`). Two differences remain: `%HOME%\bin` stands before the bundled tools in the `PATH` the
+  real binary builds and after them under the launcher, and the launcher alone reads the `MSYS=` lines of
+  `<root>\etc\git-bash.config`.
+- **What breaks if this is wrong.** A local read behaves differently by R than by L: a filter, a `textconv` or a
+  reference-transaction hook found in `%HOME%\bin` first. A Windows user then sees a `check` verdict or a hook's
+  outcome differ from what their own `git` gives. No push, no fetch and no credential is in that set outside a
+  partial clone.
+- **Fewer gits per request is the larger lever, on every platform**, and another decision (section 5, deferred).
+  This rule halves what each git costs on Windows and leaves their number as it is.
 
 ## 3. Why
 
@@ -170,6 +241,27 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 | `resolve ADR-24.2` | 19 | 15 |
 | `status` | 48 | 38 |
 
+- **On Windows a git is not always one process.** Through Git for Windows' launcher each git is two processes; by
+  section 2.3, a `clone` subcommand is one process and a `remote` subcommand two. The gits below were counted on
+  2026-12-05 from git's own trace, on a Linux desk (WSL2, 8 CPUs, git 2.56.1), with a warm engine on this repository
+  and its Ledgers fetched: one run each after a warm-up, and four of the requests twice more with the same counts.
+  The two Windows columns are computed from those counts and were not counted on Windows:
+
+  | Request | Gits | Of reach `remote` | Processes on Windows, each git through the launcher | Processes on Windows, by section 2.3 |
+  |---|---|---|---|---|
+  | `check --tree worktree` | 27 | 1 | 54 | 28 |
+  | `check --tree worktree --changed` | 20 | 1 | 40 | 21 |
+  | `check --tree staged` | 31 | 1 | 62 | 32 |
+  | `check --tree staged --changed` | 24 | 1 | 48 | 25 |
+  | `brief ADR-24.2` | 15 | 1 | 30 | 16 |
+  | `resolve ADR-24.2` | 13 | 1 | 26 | 14 |
+  | `status` | 32 | 1 | 64 | 33 |
+  | `resolve` of an Address never allocated, refused | 31 | 3 | 62 | 34 |
+
+  The one `remote` git of a read is `git remote`, a listing that contacts nothing; it stays behind the launcher
+  because the subcommand has forms that do. A refused `resolve` fetches once before it refuses, which adds a `fetch`
+  and a second `git remote`. The counts are lower than the first table's: this repository's history after its
+  identity baseline is short, and the build is not that of 2026-11-14.
 - **What is left is refs, history work and the working tree.** A full `check` keeps 18 reads of refs and repository
   facts, 22 `rev-list`, 9 `merge-base`, 8 `diff-tree` and its index and working-tree reads.
 - **A cold first request still blames every file.** The cold full `check` on this repository started 925 processes,
@@ -209,6 +301,21 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
   each, inferred). Its risk is a wrong answer: a write the guard does not count, an invocation filed as a read, would
   leave a stale ref in a request. It is deferred until a measurement shows git processes are the bottleneck again.
 
+- **The `git` that PATH names for every call on Windows.** Nothing breaks, and every Windows user pays two
+  processes for each git, on every command, for as long as the product lives. The Windows leg of the tests workflow
+  pays it on every run.
+- **Git's own binary for every call on Windows**, a fetch and a push included. Git for Windows designs its real
+  binary to find `ssh` and the credential helpers as its launcher does, and the two agreed where they were measured
+  (section 2.3), but a fetch would no longer run in the process tree of the user's own `git`. If the equality
+  fails, a mint's push fails in the engine while the same command works in the user's terminal, and the refusal the
+  user reads, `E-ALLOC-REMOTE`, points away from the cause.
+- **Setting the launcher's environment in the engine** (`MSYSTEM`, `PATH`, `MSYS`), so that both process trees are
+  equal today. It is a second producer of an environment Git for Windows owns, and it drifts silently at the
+  launcher's next change. Removing `MSYSTEM` for the real binary (section 2.3) computes none of those values.
+- **The launcher whenever the engine's environment holds `MSYSTEM`.** It is correct, and it gives up the gain in
+  every session started from Git Bash. Which process tree serves a request would then depend on the terminal that
+  happened to start the engine.
+
 ## 6. Acceptance criteria
 
 - AC-306 — A request reads git objects through at most one git cat-file --batch per replace view, started at its first read and ended with it
@@ -216,3 +323,4 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
 - AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
+- AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
