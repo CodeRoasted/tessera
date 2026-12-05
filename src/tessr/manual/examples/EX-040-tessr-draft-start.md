@@ -35,7 +35,7 @@ next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft eve
 
 ```console
 $ tessr draft start
-drafting: .tessera/moves already holds the line drafting
+drafting: .tessera/moves already holds the line "drafting"
 next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act"
 ```
 

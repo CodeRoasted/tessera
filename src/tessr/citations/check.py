@@ -277,7 +277,7 @@ class Outcome:
     """The draft notice (UG-1.2, RUL-153, ADR-34.2.9): `{"branch", "count", "acts"}`, the branch other than the
     default that `HEAD` names while the staged tree is judged, the drafts that tree holds, counted rather than refused,
     and the drafted acts it reads as made that the Default branch's tree does not hold (`branch_acts`); `"ends"`, the
-    `next:` of the commit that deletes the line drafting `HEAD`'s tree holds with no draft left to grant
+    `next:` of the commit that deletes the line `drafting` `HEAD`'s tree holds with no draft left to grant
     (ADR-34.2.11.3); None when it holds none of them, and for every other tree."""
     moves: dict[str, Any] | None = None
     """The move notice (UG-9.2, ADR-5.2): `{"branch", "unfollowed"}`, the branch other than the default that `HEAD`
@@ -4979,15 +4979,16 @@ def landing_drafting(git: Git, state: DesiredState, tree: Tree, branch: str | No
         if not count:
             return []
         drafts = quantity(count, "draft", "drafts")
-        return [Diagnostic("E-MOVES-DRAFTING", moving.MOVES_FILE, f"this commit deletes the line drafting while its "
-                           f"tree holds {drafts} no validation granted", "the line drafting, or no draft left to grant",
-                           f"no line and {drafts}", "tessr draft start", path=moving.MOVES_FILE)]
+        return [Diagnostic("E-MOVES-DRAFTING", moving.MOVES_FILE,
+                           f'this commit deletes the line "drafting" while its tree holds {drafts} no validation '
+                           "granted", 'the line "drafting", or no draft left to grant', f"no line and {drafts}",
+                           "tessr draft start", path=moving.MOVES_FILE)]
     at = moving.read(tree, state.as_declared).drafting_at
     if at is None:
         return []
-    return [Diagnostic("E-MOVES-DRAFTING", moving.located(at), "the line drafting stands in a tree that lands, and a "
+    return [Diagnostic("E-MOVES-DRAFTING", moving.located(at), 'the line "drafting" stands in a tree that lands, and a '
                        "drafting branch leaves the mode by its validation before it lands",
-                       "no line drafting in a tree that lands", f"the line drafting at {moving.MOVES_FILE}:{at}",
+                       'no line "drafting" in a tree that lands', f'the line "drafting" at {moving.MOVES_FILE}:{at}',
                        moving.REVIEW_NEXT, path=moving.MOVES_FILE)]
 
 

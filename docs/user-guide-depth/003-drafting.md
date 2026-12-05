@@ -410,7 +410,7 @@ reach or a conflict, leaves the line, so the tree still drafts, and the same com
 
 `tessr draft stop --digest <digest>` applies the plan of that digest alone, or is refused `E-SYNC-MOVED` when a
 Ledger, your Default branch or your working tree moved since. With no line, `tessr draft stop` prints
-`drafting: .tessera/moves holds no line drafting` and writes nothing.
+`drafting: .tessera/moves holds no line "drafting"` and writes nothing.
 
 The validation grants nothing to a tree its own commit would be refused in. `tessr draft stop`, with `--plan`,
 `--digest` or neither, and `tessr sync` or `tessr sync --plan` in a tree that drafts, judge the working tree as the

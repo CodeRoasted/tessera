@@ -322,9 +322,9 @@ def test_ac476_outside_a_drafting_tree_sync_grants_a_provisional_draft_whatever_
 
 # -- AC-478 ------------------------------------------------------------------------------------------------------------
 
-HEAD_FOUND = "the line drafting at .tessera/moves:1 of HEAD, which the working tree no longer holds"
-DELETED = ("this commit deletes the line drafting while its tree holds 1 draft no validation granted; expected the line "
-           "drafting, or no draft left to grant, found no line and 1 draft.")
+HEAD_FOUND = "the line \"drafting\" at .tessera/moves:1 of HEAD, which the working tree no longer holds"
+DELETED = ('this commit deletes the line "drafting" while its tree holds 1 draft no validation granted; expected the '
+           'line "drafting", or no draft left to grant, found no line and 1 draft.')
 VALIDATED = "drafting: validated; this branch drafts every act until the commit below"
 
 
@@ -423,7 +423,7 @@ def test_ac478_the_commit_that_deletes_the_line_with_nothing_to_grant_passes_and
     hooked = hook(world, a)
     lines = hooked.stdout.splitlines()
     assert hooked.returncode == 0, hooked.stdout
-    at = lines.index("tessr: notice[draft]: this commit deletes the line drafting, and branch cache stops drafting "
+    at = lines.index("tessr: notice[draft]: this commit deletes the line \"drafting\", and branch cache stops drafting "
                      "every act with it")
     assert lines[at + 1] == "  next: land that commit on main (merge or pull request)", hooked.stdout
     world.git(a, "commit", "-q", "-m", "Stop drafting")
@@ -459,7 +459,7 @@ def test_ac478_a_start_that_is_not_committed_drafts_until_its_line_goes(world):
     minted = ok(world.tessr(a, "mint", "decisions", "Uncommitted", "--json"), "mint").json()
     assert minted["provisional"] is True, minted
     before = untouched(world, remote, a)
-    assert refused_shared(world, a, "retire", "DEC-5", "--force", "--now") == "the line drafting at .tessera/moves:1"
+    assert refused_shared(world, a, "retire", "DEC-5", "--force", "--now") == 'the line "drafting" at .tessera/moves:1'
     assert untouched(world, remote, a) == before
     stopped = ok(world.tessr(a, "draft", "stop"), "the validation")
     assert "drafting: stopped; this tree drafts its endings alone from now on" in stopped.out.splitlines(), stopped.out
@@ -1031,12 +1031,12 @@ def test_ac482_draft_start_ends_with_its_commit(world):
     commit = 'next: git add .tessera/moves .tessera/.gitattributes && git commit -m "Draft every act"'
     assert started[-1] == commit, started
     again = ok(world.tessr(a, "draft", "start"), "draft start again").out.splitlines()
-    assert again == ["drafting: .tessera/moves already holds the line drafting", commit], again
+    assert again == ["drafting: .tessera/moves already holds the line \"drafting\"", commit], again
     assert grammar_defects(commit.removeprefix("next: "), None) == []
     for command in commit.removeprefix("next: ").split(" && "):
         world.git(a, *shlex.split(command)[1:])
     after = ok(world.tessr(a, "draft", "start"), "draft start once committed").out.splitlines()
-    assert after == ["drafting: .tessera/moves already holds the line drafting"], after
+    assert after == ["drafting: .tessera/moves already holds the line \"drafting\""], after
     write_lf(a / ".tessera/moves", "")
     world.commit_all(a, "the line deleted, the file kept")
     restarted = ok(world.tessr(a, "draft", "start"), "a start with the attributes committed").out.splitlines()

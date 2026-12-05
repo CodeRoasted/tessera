@@ -87,6 +87,6 @@ $ tessr retire DEC-2 --force --now  # exits 1
 ```
 
 ```stderr
-tessr: error[E-DRAFT-SHARED]: --now: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1.
+tessr: error[E-DRAFT-SHARED]: --now: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found the line "drafting" at .tessera/moves:1.
   next: tessr retire DEC-2 --force
 ```

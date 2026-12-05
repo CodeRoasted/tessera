@@ -45,7 +45,7 @@ working tree (your digests will differ):
 $ tessr mint adr "Use PostgreSQL"
 ADR-1	docs/adr/ADR-1.md
 $ tessr check
-✓ 0 findings (1 untracked file judged)
+✓ 0 findings (1 untracked file checked)
 stamp: worktree 95530f0c8f6f, 1 path differs (70503471090a) · default branch 95530f0c8f6f · ledgers fffb796f67b6
 ```
 
