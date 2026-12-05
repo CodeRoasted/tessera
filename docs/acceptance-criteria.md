@@ -1922,7 +1922,7 @@ tree declaring it as a File registry `docs/acceptance-criteria.md` with level-2 
     confirm AC-14.beta` is refused `E-CONFIRM-STATE`; `tessr fix renumber AC-14.beta=AC-14.gamma` then records the
     line `section`, `AC-14.beta`, `Beta`, `AC-14.gamma`, `Gamma` and, as its `<body>`, the body hash of `## Beta` as
     written in `AC-14.md` before the commit;
-- **a prefix change and the change of kind** (decided 2026-11-23, not built):
+- **a prefix change and the change of kind** (decided 2026-11-23, built on 2026-12-04):
   - with the working tree also declaring `acceptance` under the prefix `REQ`, `registry migrate acceptance`, with
     `--plan` and without, exits 1 with `E-MIGRATE-STATE` located at
     `.tessera/registries.toml#registries.acceptance.prefix`, its `next:` `land the prefix change alone first, then

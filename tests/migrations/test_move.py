@@ -351,6 +351,12 @@ def test_ac126_refusals(world):
     assert (refused.code, errors(refused)) == (1, [("E-MIGRATE-FORM", "docs/acceptance/CRIT-7.md:3:1")]), refused.err
     assert refused.err.splitlines()[1] == ("  next: write that heading at level 5 or above and commit it, then plan "
                                            "again; to list each citation its new address breaks: tessr check"), refused.err
+    for heading in ("# CRIT-7", "# CRIT-7 —", "# 7:"):
+        untitled = criteria_repo(world, f"untitled-{len(heading)}", {"docs/acceptance/CRIT-7.md": f"{heading}\n\nBody.\n"})
+        declare_file(untitled)
+        refused = world.tessr(untitled, "registry", "migrate", "acceptance", "--plan")
+        assert (refused.code, errors(refused)) == (1, [("E-MIGRATE-FORM", "docs/acceptance/CRIT-7.md")]), (
+            f"{heading!r}, an empty name title: {refused.err}")
     occupied = criteria_repo(world, "occupied", {"docs/acceptance-criteria.md": "# Something else\n"})
     declare_file(occupied)
     refused = world.tessr(occupied, "registry", "migrate", "acceptance", "--plan")
@@ -412,12 +418,82 @@ def test_ac126_a_change_of_kind_after_a_prefix_change_binds_every_row(world):
     assert (result.code, result.json()["errors"]) == (0, []), result.out
 
 
+PREFIX_IN_FLIGHT = (1, [("E-MIGRATE-STATE", ".tessera/registries.toml#registries.acceptance.prefix")])
+PREFIX_IN_FLIGHT_NEXT = "  next: land the prefix change alone first, then plan again"
+
+
+def declare_prefix(repo: Path, prefix: str) -> None:
+    registries = repo / ".tessera/registries.toml"
+    text = registries.read_text("utf-8")
+    assert text.count('prefix = "CRIT"') == 1, text
+    write_lf(registries, text.replace('prefix = "CRIT"', f'prefix = "{prefix}"'))
+
+
+def assert_refused_in_flight(world, repo: Path) -> None:
+    """`registry migrate acceptance`, with `--plan` and without, refuses the prefix in flight and writes nothing: the
+    working tree, the git index and every ref byte-unchanged."""
+    for verb in (("--plan",), ()):
+        before = git_state(world, repo)
+        before["all refs"] = world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
+        refused = world.tessr(repo, "registry", "migrate", "acceptance", *verb)
+        assert (refused.code, errors(refused)) == PREFIX_IN_FLIGHT, f"migrate {verb}: {refused.code}\n{refused.err}"
+        assert refused.err.splitlines()[1] == PREFIX_IN_FLIGHT_NEXT, refused.err
+        after = git_state(world, repo)
+        after["all refs"] = world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
+        assert after == before, f"migrate {verb} wrote while it refused the prefix in flight"
+
+
+def test_ac126_a_prefix_change_in_flight_refuses_the_migration(world):
+    """The working tree declares `acceptance` under `REQ` beside its change of kind, the default branch under `CRIT`:
+    the migration would write rows no gate passes (ADR-8.2), so it refuses, uncommitted and on a branch alike."""
+    repo = criteria_repo(world, "prefix-in-flight")
+    declare_file(repo)
+    declare_prefix(repo, "REQ")
+    assert_refused_in_flight(world, repo)
+    world.git(repo, "checkout", "-q", "--", ".tessera/registries.toml")
+    world.git(repo, "checkout", "-q", "-b", "prefix")
+    declare_prefix(repo, "REQ")
+    assert world.tessr(repo, "fix", "--json").code == 0
+    world.commit_all(repo, "CRIT becomes REQ, on a branch the default branch does not hold")
+    assert world.git(repo, "rev-parse", "main") != world.git(repo, "rev-parse", "HEAD"), "the premise: not landed"
+    declare_file(repo)
+    assert_refused_in_flight(world, repo)
+
+
+def test_ac126_a_landed_prefix_not_converged_writes_rows_in_it_less_the_old_id(world):
+    """`REQ` landed on the default branch, not converged, the Entry files still headed `# CRIT-<n> — Criterion <n>`
+    and one `# CRIT-14: Criterion 14`: every row is `## REQ-<n> — Criterion <n>`, the old id dropped from its title,
+    and the staged tree binds all 30 Entries."""
+    repo = criteria_repo(world, "prefix-landed", {"docs/acceptance/CRIT-14.md": AC_14.replace(
+        "# CRIT-14 — Criterion 14", "# CRIT-14: Criterion 14")})
+    declare_prefix(repo, "REQ")
+    world.commit_all(repo, "CRIT becomes REQ, landed and not converged")
+    heading = (repo / "docs/acceptance/CRIT-3.md").read_text("utf-8").splitlines()[0]
+    assert heading == "# CRIT-3 — Criterion 3", f"the premise: the files keep their old id lead, {heading!r}"
+    declare_file(repo)
+    plan = world.tessr(repo, "registry", "migrate", "acceptance", "--plan", "--json")
+    assert plan.code == 0, plan.err
+    rows = re.findall(r"^\+## (.*)$", plan.json()["diff"], re.M)
+    expected = [f"REQ-{number} — Criterion {number}" for number in range(1, 31)]
+    assert rows == expected, f"rows\n  {rows}\nexpected\n  {expected}"
+    applied = world.tessr(repo, "registry", "migrate", "acceptance", "--json")
+    assert applied.code == 0, applied.err
+    world.git(repo, "add", "-A")
+    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    unbound = [error for error in staged.json()["errors"] if error["code"].startswith("E-ENTRY-")]
+    assert unbound == [], f"every Entry binds in the staged tree: {unbound}"
+    for number in range(1, 31):
+        resolved = world.tessr(repo, "resolve", f"REQ-{number}", "--tree", "staged", "--json")
+        assert resolved.code == 0 and resolved.json()["row"] == f"REQ-{number}", resolved.out + resolved.err
+
+
 def test_ac126_a_change_of_kind_reads_the_ledger_s_files_under_the_declaration_that_named_them(world):
     """`acceptance` takes the prefix `MID` and the file names `{n:03}.md`, its files renamed, with no converge, so the
     Ledger still records `CRIT-n.md` and never `MID`; one commit then declares `REQ` and one file whose rows are
     `## REQ-n — <title>`; then a converge. Every Entry binds: the Ledger's `CRIT-n.md` is read by the template of the
     last directory declaration under a prefix the Ledger records, the one that named it, not by `MID`'s, which reads
-    no number in it."""
+    no number in it. The migration writes the rows under `MID`, the prefix the default branch declares, since it
+    refuses a prefix in flight (ADR-8.2); the rows are then retitled `REQ` with the prefix, by hand."""
     repo = criteria_repo(world, "kind-after-unrecorded")
     registries = repo / ".tessera/registries.toml"
     mid = registries.read_text("utf-8").replace('prefix = "CRIT"', 'prefix = "MID"').replace(
@@ -427,9 +503,10 @@ def test_ac126_a_change_of_kind_reads_the_ledger_s_files_under_the_declaration_t
         (repo / f"docs/acceptance/CRIT-{number}.md").rename(repo / f"docs/acceptance/{number:03}.md")
     world.git(repo, "add", "-A")
     world.git(repo, "commit", "-q", "--no-verify", "-m", "MID, files named by number alone, not converged")
-    write_lf(registries, mid.replace('prefix = "MID"', 'prefix = "REQ"').replace('file_name = "{n:03}.md"\n', ""))
+    write_lf(registries, mid.replace('file_name = "{n:03}.md"\n', ""))
     declare_file(repo)
     assert world.tessr(repo, "registry", "migrate", "acceptance").code == 0
+    write_lf(registries, registries.read_text("utf-8").replace('prefix = "MID"', 'prefix = "REQ"'))
     one = repo / "docs/acceptance-criteria.md"
     write_lf(one, one.read_text("utf-8").replace("## MID-", "## REQ-"))
     world.git(repo, "add", "-A")

@@ -530,7 +530,16 @@ level 2.
 
 The file holds a root title heading, the Registry's `title`, then one row per Entry in id order. Each row is the
 Entry's document with its root heading in the row syntax (`# SPEC-14 — Title` becomes `## SPEC-14 — Title`) and every
-inner heading one level down. A row is read in the Registry's Document form with its heading as its root (UGD-12), so
+inner heading one level down.
+
+A row states its Entry's id in the Registry's prefix. Its title is the root heading's text less an id lead for the
+Entry's own number, written in that prefix, in a Former prefix of the Registry, or as digits alone: after a prefix
+change from `SPEC` to `REQ`, `# SPEC-14: Title` becomes `## REQ-14 — Title`. A lead naming another number stays in the
+title.
+
+While the working tree declares the Registry under another prefix than the default branch, uncommitted or on a branch
+not yet landed, the migration refuses, `E-MIGRATE-STATE` at the prefix, and writes nothing. Land the prefix change
+alone first, then plan again. A row is read in the Registry's Document form with its heading as its root (UGD-12), so
 its section paths, slugs and anchors are unchanged: `SPEC-14.a` still resolves.
 
 A heading already at level 6 cannot move down. It refuses the plan with `E-MIGRATE-FORM`, and its `next:` reads `write
