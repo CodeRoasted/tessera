@@ -1890,7 +1890,7 @@ call at the median against 9.0 ms. A test that gave its last reply 60 s ran out 
 
 **Informs:** ADR-29.2.3; ADR-29.4.1; AC-484.
 
-## RUL-draft-4946c7-1 — The consistency review is advisory and outside the gate: the engine computes what a model reads, the model has no tool and no credential, and at the desk one agent drafts Tessera's acts after it
+## RUL-196 — The consistency review is advisory and outside the gate: the engine computes what a model reads, the model has no tool and no credential, and at the desk one agent drafts Tessera's acts after it
 
 **Date:** 2026-12-05.
 
@@ -1918,4 +1918,4 @@ call at the median against 9.0 ms. A test that gave its last reply 60 s ran out 
 
 The review is advice. It blocks nothing and writes nothing into a Registry, and a person decides.
 
-**Informs:** ADR-draft-4946c7-2; RUL-186; RUL-189; RUL-193.
+**Informs:** ADR-35; RUL-186; RUL-189; RUL-193.

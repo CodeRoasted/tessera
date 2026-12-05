@@ -1,4 +1,4 @@
-# ADR-draft-4946c7-2 — The consistency review: a model reads a knowledge change against a packet the engine computes, and its findings are advice outside the gate
+# ADR-35 — The consistency review: a model reads a knowledge change against a packet the engine computes, and its findings are advice outside the gate
 
 ## 1. Context
 
@@ -40,7 +40,7 @@ name with a change needs a rank and a cap.
 
 ## 2. Decision
 
-Decided (RUL-draft-4946c7-1); not built.
+Decided (RUL-196); not built.
 
 ### 2.1. Three parts, one of them a model
 
@@ -78,7 +78,7 @@ words `tessr` ships.
   passage cites in common with the change, a function of the Knowledge graph.
 - **The review is opt-in, and it is the one thing that sends text elsewhere.** The workflow sends the packet's text
   to the model provider the user configures; `tessr` itself still sends nothing. The README's sentence gains that
-  exception when the workflow ships (RUL-draft-4946c7-1, point 7).
+  exception when the workflow ships (RUL-196, point 7).
 - **What breaks if this is wrong.** A model inside `tessr check` makes a verdict differ between two runs on one
   tree, and the sentence "no model in the gate" false. A finding written into a Registry makes the Knowledge base
   serve bytes a model wrote.
@@ -280,7 +280,7 @@ one job, pinned by commit as the README asks of the check.
   real sentences. Both are an advisory comment being wrong, which the comment's first line allows for. It cannot
   write to the repository, approve, reach the network, read a secret other than the model's own key, or change the
   gate.
-- **The model and its cost** (RUL-draft-4946c7-1, point 3). The workflow's `model` input is Claude Sonnet 5.5,
+- **The model and its cost** (RUL-196, point 3). The workflow's `model` input is Claude Sonnet 5.5,
   `claude-sonnet-5-5`, by default, and its `max-budget-usd` input 1.00 by default. Claude Opus 5.5 becomes the
   default only if the measurement made before the review is enabled shows that Sonnet misses contradictions Opus
   finds. The other bounds:
@@ -296,7 +296,7 @@ one job, pinned by commit as the README asks of the check.
 
 An agent that drafts Tessera's acts for other agents runs the three parts on the text before it drafts it, through
 the proposal form. **A finding holds the act**: nothing is drafted until the person who validates the draft has
-answered (RUL-draft-4946c7-1, point 5). An act with no text, an adoption, a relink or a retirement, has nothing to
+answered (RUL-196, point 5). An act with no text, an adoption, a relink or a retirement, has nothing to
 contradict, and whether a retirement leaves citations on a retired Entry is a finding of `tessr check`.
 
 Such a role, its skill and the guard that binds them belong to the desk that runs them, and `tessr` ships none of
@@ -370,12 +370,12 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 
 ## 6. Acceptance criteria
 
-- AC-draft-4946c7-3 — The review packet is a read: two clones at one coordinate print the same bytes, and it writes nothing, fetches nothing and reads no source file
-- AC-draft-4946c7-4 — A passage of the review packet is changed when its text, whitespace collapsed, is absent from the base tree's passages of its Entry
-- AC-draft-4946c7-5 — The review packet's tiers hold what their rules name, in their order and within their caps, and every cut is a Truncation record
-- AC-draft-4946c7-6 — A proposal is reviewed as a change is: the review packet reads the entries an act would write, alone or with a range
-- AC-draft-4946c7-7 — On planted pairs, the review packet holds every pair a Citation or a declared name links, and counts the pairs nothing links as its known miss
-- AC-draft-4946c7-8 — The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
-- AC-draft-4946c7-9 — The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
-- AC-draft-4946c7-10 — The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
-- AC-draft-4946c7-11 — On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence
+- AC-485 — The review packet is a read: two clones at one coordinate print the same bytes, and it writes nothing, fetches nothing and reads no source file
+- AC-486 — A passage of the review packet is changed when its text, whitespace collapsed, is absent from the base tree's passages of its Entry
+- AC-487 — The review packet's tiers hold what their rules name, in their order and within their caps, and every cut is a Truncation record
+- AC-488 — A proposal is reviewed as a change is: the review packet reads the entries an act would write, alone or with a range
+- AC-489 — On planted pairs, the review packet holds every pair a Citation or a declared name links, and counts the pairs nothing links as its known miss
+- AC-490 — The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
+- AC-491 — The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
+- AC-492 — The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
+- AC-493 — On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence

@@ -11099,7 +11099,7 @@ On Linux and on Windows, a subcommand the catalog does not declare, started thro
 `E-ENGINE-INTERNAL` and starts no process. The catalog's subcommands are exactly the subcommands the package's
 sources pass to `Git`, read from their syntax trees, so a subcommand no call site names stands in no line of it.
 
-## AC-draft-4946c7-3 — The review packet is a read: two clones at one coordinate print the same bytes, and it writes nothing, fetches nothing and reads no source file
+## AC-485 — The review packet is a read: two clones at one coordinate print the same bytes, and it writes nothing, fetches nothing and reads no source file
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
@@ -11142,11 +11142,11 @@ On the review fixture, `tessr system review-packet <base>..<head> --json`:
 - with the head `worktree` and with the head `staged`, the working tree and the index holding the bytes of `head`,
   prints the subject it prints for the commit `head`.
 
-## AC-draft-4946c7-4 — A passage of the review packet is changed when its text, whitespace collapsed, is absent from the base tree's passages of its Entry
+## AC-486 — A passage of the review packet is changed when its text, whitespace collapsed, is absent from the base tree's passages of its Entry
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
-On the review fixture of AC-draft-4946c7-3, in the answer of `tessr system review-packet <base>..<head> --json`:
+On the review fixture of AC-485, in the answer of `tessr system review-packet <base>..<head> --json`:
 
 - the subject holds the rewritten passage of `ADR-1.2`, with the base passage it replaces, and no other passage of
   `ADR-1.2`;
@@ -11159,11 +11159,11 @@ On the review fixture of AC-draft-4946c7-3, in the answer of `tessr system revie
 - a passage whose words are unchanged and whose spaces and line ends alone differ from a base passage of the same
   Entry is unchanged; the same words moved into another Entry are changed there.
 
-## AC-draft-4946c7-5 — The review packet's tiers hold what their rules name, in their order and within their caps, and every cut is a Truncation record
+## AC-487 — The review packet's tiers hold what their rules name, in their order and within their caps, and every cut is a Truncation record
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
-On the review fixture of AC-draft-4946c7-3, in the answer of `tessr system review-packet <base>..<head> --json`:
+On the review fixture of AC-485, in the answer of `tessr system review-packet <base>..<head> --json`:
 
 - the tiers stand in the order subject, same node, cites, cited by, shared, titles;
 - the same-node tier holds unchanged passages of `ADR-1.2`, the changed node, the nearest line to the changed passage
@@ -11190,11 +11190,11 @@ On the review fixture of AC-draft-4946c7-3, in the answer of `tessr system revie
   `ADR-1.2`, then those of `RUL-401` in line order up to the one that would pass 60 000 characters, and none after
   it; the subject's Truncation record counts the rest.
 
-## AC-draft-4946c7-6 — A proposal is reviewed as a change is: the review packet reads the entries an act would write, alone or with a range
+## AC-488 — A proposal is reviewed as a change is: the review packet reads the entries an act would write, alone or with a range
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
-On the review fixture of AC-draft-4946c7-3, at the commit `base`, the input being JSON of the shape
+On the review fixture of AC-485, at the commit `base`, the input being JSON of the shape
 `{"entries": [{"registry", "title", "text"}]}`:
 
 - `tessr system review-packet --propose --json`, given one Entry for `rulings` with the title and the text that
@@ -11211,12 +11211,12 @@ On the review fixture of AC-draft-4946c7-3, at the commit `base`, the input bein
   with input that is no JSON, it exits 1 with an error naming the entry's place and the field, and prints no packet;
 - with proposed text beyond 60 000 characters, the answer is marked `partial`, as a range's is.
 
-## AC-draft-4946c7-7 — On planted pairs, the review packet holds every pair a Citation or a declared name links, and counts the pairs nothing links as its known miss
+## AC-489 — On planted pairs, the review packet holds every pair a Citation or a declared name links, and counts the pairs nothing links as its known miss
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
 The planted corpus is a fixture file of the suite. Each of its lines names a change to the review fixture of
-AC-draft-4946c7-3, a passage of the base tree that states the opposite of the change, and the group the pair belongs to, written
+AC-485, a passage of the base tree that states the opposite of the change, and the group the pair belongs to, written
 by hand: `held`, `cut` with the tier that cuts it, or `unlinked`. It holds at least one `held` pair for each link, a
 Citation from the change, a Citation of the change, a declared name both write, and the same changed node; at least
 one `cut` pair for each of the same-node, cites, cited-by and shared tiers; and at least three `unlinked` pairs.
@@ -11229,11 +11229,11 @@ For each line, in the packet of its change:
   in no Truncation record;
 - the test's report prints the count of each group, the `unlinked` pairs as the packet's known miss.
 
-## AC-draft-4946c7-8 — The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
+## AC-490 — The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
 
 Decided, not built: the consistency review's render, proved by the tests of the skill's folder.
 
-`render.py`, given a canned packet of the review fixture of AC-draft-4946c7-3, which is a file of the suite, a findings file,
+`render.py`, given a canned packet of the review fixture of AC-485, which is a file of the suite, a findings file,
 the fixture's repository and the model name `test-model`:
 
 - drops a finding whose `a` or `b` names a reference the packet does not hold; a finding whose `a` is no subject
@@ -11245,7 +11245,7 @@ the fixture's repository and the model name `test-model`:
 - prints every quote and every `why` inside a fenced block whose fence is longer than any run of backticks in the
   text; for a `why` that holds a mention, a link, an image, a heading and a run of five backticks, every line of the
   text stands between the fence's opening and closing lines;
-- given a findings file that `findings.schema.json` refuses, each refusal case of AC-draft-4946c7-9 among them, prints the
+- given a findings file that `findings.schema.json` refuses, each refusal case of AC-491 among them, prints the
   result "Consistency review: not run" with the reason, and no finding;
 - prints, byte for byte, the suite's golden result for each of: two findings; none; a `partial` packet; a review not
   run. Each opens with the line `<!-- tessera:consistency-review -->`; each but "not run" holds the lines `Read:`,
@@ -11255,7 +11255,7 @@ the fixture's repository and the model name `test-model`:
   of consistency: see Not read."; with a `partial` packet, a heading that opens "Consistency review, partial:";
 - imports the standard library alone, and run twice on the same inputs prints the same bytes.
 
-## AC-draft-4946c7-9 — The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
+## AC-491 — The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
 
 Decided, not built: the consistency review's skill in the kit, proved by the tests of the skill's folder.
 
@@ -11277,7 +11277,7 @@ Decided, not built: the consistency review's skill in the kit, proved by the tes
 - the suite passes with `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and `OPENAI_API_KEY` unset, and neither the
   tests workflow's file nor the `tessera` workflow's names one of them.
 
-## AC-draft-4946c7-10 — The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
+## AC-492 — The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
 
 Decided, not built: the consistency review's workflow, proved by a test that reads the workflow's file.
 
@@ -11303,7 +11303,7 @@ repository is the repository itself, the pull request is no draft, its author is
 is `OWNER` or `MEMBER`; has one concurrency group per pull request, which cancels a run in progress; and pins the
 called workflow by a commit of 40 hexadecimal digits.
 
-## AC-draft-4946c7-11 — On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence
+## AC-493 — On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence
 
 Decided, not built: the evidence of the consistency review's workflow on the host. It is a document: each line
 below is met by a published run, with its link, in a throwaway repository of an organisation that has an owner, a
