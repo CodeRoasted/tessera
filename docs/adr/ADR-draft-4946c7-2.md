@@ -66,10 +66,12 @@ words `tessr` ships.
 - **`tessr` never calls a model and never reads a model's output.** The packet is an engine read. The render
   consumes a model's output, so it is no part of the engine: it is a script in the skill's folder.
 - **Nothing the review writes enters a Registry.** Its outputs are a comment, a check and a report.
-- **The check's conclusion is `neutral` on every path**: findings, none found, review not run, budget reached. The
-  workflow shows no red cross, and a repository that requires the check by mistake is still never blocked by a model
-  (that a neutral conclusion satisfies a required check is inferred, and section 4 lists it among what the
-  workflow's criterion proves first).
+- **The check's conclusion is `neutral` on every path the workflow runs**: findings, none found, review not run,
+  budget reached, a step that failed. No job of the workflow concludes `failure`: a step that fails is recorded, and
+  the result says "not run" and why. A pull request the caller's condition leaves out, a fork's among them, gets no
+  check, and a run cancelled by a newer push is replaced by that push's run. So the workflow shows no red cross, and
+  a repository that requires the check by mistake is still never blocked by a model (that a neutral conclusion
+  satisfies a required check is inferred, and section 4 lists it among what the workflow proves first).
 - **Tessera's own test suite and its `tessera` check never call a model.** The packet and the render have ordinary
   tests. The model's quality is a measurement, run with a budget.
 - **The packet uses no embedding and no index a model built.** It ranks by the declared names and the addresses a
@@ -90,13 +92,19 @@ words `tessr` ships.
 - **Two forms, one output.**
   - A range: `tessr system review-packet <base>..<head> --json`, the head a revision, `worktree` or `staged`.
   - A proposal: `tessr system review-packet --propose --json`, reading on standard input the entries an act would
-    write, each with its Registry's key, its title and its text. It judges bytes no tree holds yet, as `tessr check
-    --propose` does (UGD-14.6).
-  - Given together, a range and `--propose` make one subject: the branch's change and the proposed entries, each
-    reviewed against the other as well.
-- **The unit is the passage**: a run of non-blank lines inside the smallest addressed node that holds it. A passage
-  over 4 000 characters is split at line ends. Every passage carries a reference (`S1`, `C7`), its Address, its file,
-  its line range and its text.
+    write, as `{"entries": [{"registry", "title", "text"}]}`: each Entry's Registry key, its title and its text. It
+    judges bytes no tree holds yet, as `tessr check --propose` does (UGD-14.6). A proposed Entry's passages carry
+    its Registry's key and its place in the input, and no Address: the packet reads no counter and predicts no
+    number.
+  - Given together, a range and `--propose` make one subject: the branch's change, then the proposed entries in the
+    order given, each reviewed against the other as well.
+- **The unit is the passage**: a run of non-blank lines inside the smallest addressed node that holds it. A run
+  over 4 000 characters is split at line ends: each piece takes lines while it stays within 4 000 characters, and a
+  single line longer than that is a piece of its own. Every passage carries a reference (`S1`, `C7`), its Address,
+  its file, its line range and its text.
+- **A changed node** is the smallest addressed node that holds a changed passage: a section, or an Entry that has
+  none.
+- **Document order** is the Knowledge graph's: by Registry key in bytes, then number, then line.
 - **A passage of the head is changed** when its text, whitespace collapsed, is absent from the base tree's passages
   of the same Entry. A section that only moved or was rewrapped is therefore unchanged. Every passage of a new Entry
   is changed.
@@ -111,15 +119,21 @@ words `tessr` ships.
   | cites | for each Address a changed passage cites, the cited node's first passages | 4 000 per target, 40 000 | by shared weight, then Address |
   | cited by | each passage of a declared document that cites a changed node or a section under it | 40 000 | by shared weight, then Address |
   | shared | passages elsewhere that cite a declared name or an Address a changed passage also cites | 40 passages, 40 000 | by shared weight, then Address |
-  | titles | every Entry of each Registry the subject touches: its id, title and state | 60 000 | highest number first |
+  | titles | every Entry of each Registry the subject touches: its id, title and state | 60 000 | registries by key in bytes, each highest number first |
 
 - **A passage stands once in the packet**, in the first tier that holds it.
+- **A tier is filled in its order until the next item would pass a cap**, and nothing after that item enters it.
 - **The shared weight** of a passage is the sum, over each declared name and each Address it cites in common with
-  the subject, of ln(N / df): N is the number of passages in declared documents, and df the number of them that cite
-  that reference. A name that everything cites weighs almost nothing, and a rare one decides the rank. It is a
-  similarity made of Tessera's own edges, with no tokenizer, no language and no model.
-- **Every cut is a Truncation record**: the tier, how many passages were kept and left out, and why. A subject that
-  does not fit makes the review `partial`, and its result says so in its first line.
+  the subject, of ln(N / df): N is the number of passages in the declared documents of the head tree, the proposed
+  entries included, and df the number of them that cite that reference. A name that everything cites weighs almost
+  nothing, and a rare one decides the rank. It is a similarity made of Tessera's own edges, with no tokenizer, no
+  language and no model.
+  - **The order is decided in integers.** The sum of the logarithms orders as the product of the ratios N / df
+    does, so two weights are compared as two products of integers and no logarithm is computed. A rounded
+    logarithm differs between two machines' libraries, and a near tie would then rank differently on each. The
+    packet prints the references a passage shares with the subject, and no weight.
+- **Every cut is a Truncation record**: the tier, the count of items kept, the count left out, and the cap that cut
+  them. A subject that does not fit makes the review `partial`, and its result's heading says so.
 - **The whole packet is at most about 270 000 characters**, the sum of the caps, near 68 000 tokens at 4 characters a
   token (inferred). The caps come from the sizes of whole nodes in section 1. The packet's own sizes are not measured;
   when it is built and measured, a cap that changes is changed here first.
@@ -183,13 +197,18 @@ words `tessr` ships.
 
 ### 2.5. The render
 
-`render.py` takes the packet, the findings and the repository, and is the same code for both callers.
+`render.py` takes the packet, the findings, the repository and the name of the model that answered, and is the same
+code for both callers. The coordinates and the build its result prints are the packet's.
 
 - **It drops** a finding whose reference is not in the packet, whose `a` is no subject passage, or whose quote is not
   found, whitespace collapsed, in the passage's bytes at the packet's coordinate.
-- **It takes each Address, file and line from the packet**, never from the model, and finds the quote's own line.
-- **It prints every string that came from the model or from the change inside a fenced block**, so that no mention,
-  link or image in it is live.
+- **It refuses a findings file the schema refuses**, and prints "not run" with the reason. It enforces the
+  keywords `findings.schema.json` uses and no other, so the schema and the render give one verdict.
+- **It takes each Address, file and line from the packet**, never from the model, and finds the quote's own line:
+  the first line of the quote's first occurrence in the passage.
+- **It prints every string that came from the model or from the change inside a fenced block** whose fence is
+  longer than any run of backticks in that string, so that the string cannot close it and no mention, link or image
+  in it is live.
 - **It prints the counts** of what was read, each Truncation record, and the number of findings it dropped.
 - **The result**, as the workflow's comment shows it:
 
@@ -221,7 +240,8 @@ words `tessr` ships.
   ````
 
   With no finding, the heading is "Consistency review: no contradiction found", followed by the same three last
-  lines and "This is not a proof of consistency: see Not read."
+  lines and "This is not a proof of consistency: see Not read." With a `partial` packet the heading opens
+  "Consistency review, partial:". A review not run prints the heading "Consistency review: not run" and the reason.
 - **What breaks if this is wrong.** A model that invents a quote puts words in a decision record's mouth, in front
   of the person who approves. With the drop, every quoted sentence is one the repository holds, and the only free
   text a model contributes is the 240 characters of `why`.
@@ -312,7 +332,8 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 - **A finding holds the act, at a desk.** A false pair costs one round trip through a person for a draft that had
   reached nothing shared. A text drafted and only flagged is cited by code within minutes when it contradicts
   another, and unwinding citations costs more than waiting.
-- **Neutral on every path.** A red check from a model would be a model in the gate under another name.
+- **Neutral on every path.** A check that a model can turn red blocks a merge wherever that check is required,
+  which puts a model in the gate.
 
 ## 4. Consequences
 
@@ -323,12 +344,12 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 - **The model is measured before the review is enabled**: on planted pairs and on real merged changes, the pairs
   found, the pairs reported on clean changes, and the cost and time of a run, for both models of section 2.6. The
   measurement is run with a budget and is no test of the suite.
-- **Five facts of the host are read in its documentation and run nowhere yet** (2026-12-05), and the workflow's
-  criterion proves each before the review is enabled: that a called workflow's job under `pull_request_target` may
-  create a check run concluded `neutral`; that a neutral conclusion satisfies a required check; that the base action
-  resolves and runs at a pinned commit and reports a run's cost; that a called job gets no more than the
-  permissions its caller states; and that the author's association reads `MEMBER` for a member whose membership is
-  private. Should the last one read otherwise, such a member's pull request gets no review, and no job that holds
+- **Five facts of the host are read in its documentation and run nowhere yet** (2026-12-05), and the criterion of
+  the workflow's evidence on the host holds each before the review is enabled: that a called workflow's job under
+  `pull_request_target` may create a check run concluded `neutral`; that a neutral conclusion satisfies a required
+  check; that the base action resolves and runs at a pinned commit and reports a run's cost; that a called job gets
+  no more than the permissions its caller states; and that the author's association reads `MEMBER` for a member
+  whose membership is private. Should the last one read otherwise, such a member's pull request gets no review, and no job that holds
   the secret starts for it.
 - **The budget cap is an estimate of the client**, which a run can pass; the spend limit on the key is the bound.
 
@@ -357,3 +378,4 @@ only through its owner's validation (RUL-186), whatever reviewed it.
 - AC-draft-4946c7-8 — The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
 - AC-draft-4946c7-9 — The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
 - AC-draft-4946c7-10 — The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
+- AC-draft-4946c7-11 — On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence

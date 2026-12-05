@@ -11031,17 +11031,27 @@ As committed, with the build of AC-476 to AC-482:
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
 **The review fixture**, which the consistency review's criteria share: a clone of a bare `origin`, made by `tessr init
---defaults --preset decisions`, whose default branch holds a directory Registry `adr`, a File registry `rulings` of
-heading rows and a Global registry `lexicon` declaring `Ledger` and `Vault`; a commit `base`; and a commit `head`
-that, against `base`:
+--defaults --preset decisions`, every commit made with a fixed author, committer and date, so that its commit ids are
+the same on every run. Its default branch holds a directory Registry `adr`, a File registry `rulings` of heading rows
+and a Global registry `lexicon` declaring `Ledger` and `Vault`. A commit `base` holds:
 
-- rewrites one sentence of `ADR-1.2` and leaves its other passages as they were;
-- moves `ADR-1.3` below `ADR-1.4` with its text unchanged, and rewraps one paragraph of `ADR-2` at another width;
-- adds `RUL-3`, a new row of three paragraphs, one of them citing `ADR-4` and the word `Vault`;
-- changes `src/app.py`, a file of no Registry;
-- stands among enough entries that every tier of the packet meets its cap: `ADR-1` holds more unchanged text than
-  the same-node cap, `ADR-4` more than the per-target cap, more than 40 passages elsewhere write `Vault`, and
-  `rulings` holds 400 rows.
+- `ADR-1` with four sections, `ADR-1.1` to `ADR-1.4`; `ADR-1.2` holds 12 000 characters in passages of at most 1 000;
+- `ADR-2`, `ADR-3`, and `ADR-4`, whose text is 6 000 characters;
+- 400 rows of `rulings`, each title 160 characters long; 50 of them write `Vault` in one passage, and 10 of those 50
+  also cite `ADR-4` there; `RUL-1` and `RUL-2` each cite `ADR-1.2`, and so does one passage of `ADR-3`; the passage
+  of `RUL-1` that cites `ADR-1.2` is one of the 50 that write `Vault`, and none of the 10.
+
+A commit `head` changes, against `base`:
+
+- one sentence of the first passage of `ADR-1.2`, rewritten so that it cites `ADR-4` and writes `Vault`;
+- `ADR-1.3`, moved below `ADR-1.4` with its text unchanged, and one paragraph of `ADR-2`, rewrapped at another width;
+- `RUL-401`, a new row of three paragraphs that cite nothing and write no declared name;
+- `src/app.py`, a file of no Registry.
+
+A commit `added` changes `base` by one row alone, `RUL-401`, whose one paragraph cites `ADR-4` and writes `Vault`. A
+commit `wide` changes five sections that each hold more
+than 8 000 unchanged characters, cites 12 entries of more than 4 000 characters each, and is cited by passages whose
+text passes 40 000 characters.
 
 On the review fixture, `tessr system review-packet <base>..<head> --json`:
 
@@ -11051,11 +11061,13 @@ On the review fixture, `tessr system review-packet <base>..<head> --json`:
 - carries a Coordinate stamp that names both commits, the configuration's commit and the Ledger digest;
 - names no passage whose file is outside the registries' storage and the Global registry's declaring files, and
   nothing of `src/app.py`;
-- with `head` a commit that changes `src/app.py` alone, exits 0 with an empty subject and no other tier;
-- leaves `git status --porcelain`, every ref under `refs/` and every file under the clone's `$GIT_DIR/tessera/` but
-  the engine's own unchanged;
-- with the head `worktree` and with the head `staged`, reads the working tree's and the index's bytes of the same
-  change and prints the subject it prints for the commit `head`.
+- with a head that changes `src/app.py` alone, exits 0 with an empty subject and no other tier;
+- with a head that also declares a fourth Registry in `.tessera/registries.toml` and adds an Entry to it, holds no
+  passage of that Entry: the configuration read is the default branch's;
+- leaves unchanged `git status --porcelain`, every ref under `refs/`, and every file under the clone's
+  `$GIT_DIR/tessera/` but `engine.json`, the engine's lock, its log and the Derived index;
+- with the head `worktree` and with the head `staged`, the working tree and the index holding the bytes of `head`,
+  prints the subject it prints for the commit `head`.
 
 ## AC-draft-4946c7-4 — A passage of the review packet is changed when its text, whitespace collapsed, is absent from the base tree's passages of its Entry
 
@@ -11066,11 +11078,11 @@ On the review fixture of AC-draft-4946c7-3, in the answer of `tessr system revie
 - the subject holds the rewritten passage of `ADR-1.2`, with the base passage it replaces, and no other passage of
   `ADR-1.2`;
 - no passage of `ADR-1.3`, moved, and none of `ADR-2`, rewrapped, is in the subject;
-- every passage of `RUL-3`, a new Entry, is in the subject;
+- every passage of `RUL-401`, a new Entry, is in the subject;
 - a passage is a run of non-blank lines inside the smallest addressed node that holds it; each carries its
   reference, its Address, its file, its line range and its text, and the file's bytes at those lines are that text;
-- a paragraph of 9 000 characters added to `ADR-2` enters the subject as three passages, each at most 4 000
-  characters and each ending at a line end;
+- a paragraph of 9 000 characters in lines of 100, added to `ADR-2`, enters the subject as three passages of 4 000,
+  4 000 and 1 000 characters; a single line of 5 000 characters enters as one passage;
 - a passage whose words are unchanged and whose spaces and line ends alone differ from a base passage of the same
   Entry is unchanged; the same words moved into another Entry are changed there.
 
@@ -11081,74 +11093,93 @@ Decided, not built: the consistency review's packet, proved by the tests of the 
 On the review fixture of AC-draft-4946c7-3, in the answer of `tessr system review-packet <base>..<head> --json`:
 
 - the tiers stand in the order subject, same node, cites, cited by, shared, titles;
-- the same-node tier holds unchanged passages of `ADR-1`, the nearest line to a changed passage first, and at most
-  8 000 characters of them; the cites tier holds the first passages of `ADR-4`, at most 4 000 characters; the
-  cited-by tier holds each passage of a declared document that cites `ADR-1`, `ADR-1.2` or `RUL-3`; the shared tier
-  holds at most 40 passages that write `Vault` or cite `ADR-4`, none of them already in another tier; the titles
-  tier holds the id, title and state of the rows of `rulings`, the highest number first;
-- inside the cites, cited-by and shared tiers, the passages stand by shared weight, the greatest first, then by
-  Address; a passage's weight is the sum of ln(N / df) over the declared names and addresses it cites in common
-  with the subject, N the count of passages in declared documents and df the count of them citing that reference,
-  and the test computes it from the fixture independently;
-- no tier's text exceeds its cap: 60 000 characters for the subject, 30 000 for the same node, 40 000 each for
-  cites, cited by and shared, 60 000 for the titles;
-- each tier that left a passage out carries one Truncation record naming the tier, the passages kept, the passages
-  left out and the cap that cut them, and a tier that left none out carries no record;
-- with `RUL-3` grown beyond 60 000 characters, the answer is marked `partial`, its subject holds the passages that
-  fit, in document order, and the subject's Truncation record counts the rest.
+- the same-node tier holds unchanged passages of `ADR-1.2`, the changed node, the nearest line to the changed passage
+  first, and stops before the passage that would pass 8 000 characters; it holds no passage of `ADR-1.1`, `ADR-1.3`
+  or `ADR-1.4`;
+- the cites tier holds the first passages of `ADR-4`, and stops before the one that would pass 4 000 characters;
+- the cited-by tier holds the passages of `RUL-1`, `RUL-2` and `ADR-3` that cite `ADR-1.2`;
+- the shared tier holds 40 of the 49 other passages that write `Vault`, the 10 that also cite `ADR-4` first, each
+  group by Address; none of its passages stands in an earlier tier: the passage of `RUL-1`, which both cites
+  `ADR-1.2` and writes `Vault`, stands in the cited-by tier alone;
+- the titles tier holds the id, title and state of the entries of `adr`, then of the rows of `rulings`, each Registry
+  highest number first, and stops before the row that would pass 60 000 characters;
+- inside the cites, cited-by and shared tiers, a passage that shares a rarer reference with the subject stands
+  before one that shares a commoner reference, and two passages that share the same references stand by Address;
+  the test orders them itself, comparing as integers the products of N / df over the references each shares, N the
+  count of passages in the head tree's declared documents and df the count of them citing the reference, and gets
+  the packet's order;
+- each tier that left an item out carries one Truncation record naming the tier, the count kept, the count left out
+  and the cap that cut them, and a tier that left none out carries no record; here the same-node, cites, shared and
+  titles tiers each carry one;
+- on `<base>..<wide>`, the same-node tier stops before 30 000 characters, the cites tier before 40 000 and the
+  cited-by tier before 40 000, each with its Truncation record;
+- with `RUL-401` grown beyond 60 000 characters, the answer is marked `partial`; its subject holds the passages of
+  `ADR-1.2`, then those of `RUL-401` in line order up to the one that would pass 60 000 characters, and none after
+  it; the subject's Truncation record counts the rest.
 
 ## AC-draft-4946c7-6 — A proposal is reviewed as a change is: the review packet reads the entries an act would write, alone or with a range
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
-On the review fixture of AC-draft-4946c7-3, at the commit `base`:
+On the review fixture of AC-draft-4946c7-3, at the commit `base`, the input being JSON of the shape
+`{"entries": [{"registry", "title", "text"}]}`:
 
-- `tessr system review-packet --propose --json`, given on standard input one Entry for `rulings` with the title and
-  the text of `RUL-3`, exits 0; its subject holds that text's passages under the reference a new Entry takes, and
-  its other tiers equal those of the range's answer for the passages of `RUL-3`;
-- given two entries, one for `rulings` and one for `adr`, its subject holds both, and each one's passages are among
-  what the other is read against;
-- given with a range, `<base>..<head> --propose`, its subject is the range's subject and the proposed entries;
-- run twice on the same input, it prints the same bytes; it writes no file, no Ledger and no ref, and mints nothing;
-- with a Registry key the configuration does not declare, with an empty title, or with input that is no JSON of the
-  stated shape, it exits 1 with an error naming the field, and prints no packet;
+- `tessr system review-packet --propose --json`, given one Entry for `rulings` with the title and the text that
+  `added` gives `RUL-401`, exits 0; its subject holds that text's passage, with the key `rulings`, the place 1 and no
+  Address; its cites and shared tiers are byte for byte those of `tessr system review-packet <base>..<added>
+  --json`, and its titles tier is that answer's less the row of `RUL-401`;
+- given two entries, one for `rulings` and one for `adr`, its subject holds the passages of both, in the order
+  given;
+- given with a range, `<base>..<head> --propose`, and one Entry for `adr`, its subject is the range's subject, then
+  the proposed Entry's passages;
+- run twice on the same input, it prints the same bytes; it writes no file, no Ledger and no ref, mints nothing, and
+  reads no counter: its bytes are the same after a mint on `origin` moves the Ledger of `rulings`;
+- with a `registry` the configuration does not declare, with an empty `title`, with an entry that lacks `text`, or
+  with input that is no JSON, it exits 1 with an error naming the entry's place and the field, and prints no packet;
 - with proposed text beyond 60 000 characters, the answer is marked `partial`, as a range's is.
 
 ## AC-draft-4946c7-7 — On planted pairs, the review packet holds every pair a Citation or a declared name links, and counts the pairs nothing links as its known miss
 
 Decided, not built: the consistency review's packet, proved by the tests of the packet read.
 
-On a corpus of planted pairs, each a change and a passage of the base tree that states the opposite, built over the
-review fixture of AC-draft-4946c7-3:
+The planted corpus is a fixture file of the suite. Each of its lines names a change to the review fixture of
+AC-draft-4946c7-3, a passage of the base tree that states the opposite of the change, and the group the pair belongs to, written
+by hand: `held`, `cut` with the tier that cuts it, or `unlinked`. It holds at least one `held` pair for each link, a
+Citation from the change, a Citation of the change, a declared name both write, and the same changed node; at least
+one `cut` pair for each of the same-node, cites, cited-by and shared tiers; and at least three `unlinked` pairs.
 
-- for every pair whose two passages are linked by a Citation in either direction, by a declared name both write, or
-  by standing in the same node, the packet of the change holds the base passage, with its Address;
-- for every pair whose passages share no Citation, no declared name and no node, the packet does not hold the base
-  passage, and the test's report counts those pairs as the packet's known miss;
-- a pair whose base passage is ranked below the shared tier's cap is absent from the packet and counted in that
-  tier's Truncation record;
-- the test asserts the count of each of the three groups, so a pair that changes group fails it.
+For each line, in the packet of its change:
+
+- a `held` pair's base passage is in the packet, with its Address;
+- a `cut` pair's base passage is absent, and the Truncation record of its tier counts it among the items left out;
+- an `unlinked` pair's passages share no Citation, no declared name and no node, and its base passage is absent and
+  in no Truncation record;
+- the test's report prints the count of each group, the `unlinked` pairs as the packet's known miss.
 
 ## AC-draft-4946c7-8 — The review's render drops a finding whose quote the repository does not hold, takes every place from the packet, and prints a model's text inert
 
 Decided, not built: the consistency review's render, proved by the tests of the skill's folder.
 
-`render.py`, given a packet of the review fixture of AC-draft-4946c7-3, a findings file and the repository:
+`render.py`, given a canned packet of the review fixture of AC-draft-4946c7-3, which is a file of the suite, a findings file,
+the fixture's repository and the model name `test-model`:
 
 - drops a finding whose `a` or `b` names a reference the packet does not hold; a finding whose `a` is no subject
   passage; and a finding one of whose quotes is not found, whitespace collapsed, in its passage's bytes at the
   packet's coordinate; it prints the count of findings dropped;
-- prints, for each finding kept, the Address, the file and the line of each quote, the Address and the file being
-  the packet's and the line the one where the quote stands, whatever the findings file says of them;
-- prints every quote and every `why` inside a fenced block: a finding whose `why` holds a mention, a link, an
-  image, a heading and a closing fence renders none of them live, and the block still closes;
-- refuses a findings file that does not validate against `findings.schema.json`, a quote over 400 characters or a
-  `why` over 240 among the reasons, and prints the result "not run" with the reason;
-- prints, byte for byte, the fixture's golden comment for each of: two findings; none; a `partial` packet; a review
-  not run; each opens with the line `<!-- tessera:consistency-review -->`, and each but "not run" ends with the
-  counts of what was read, each Truncation record and what was not read;
+- prints, for each finding kept, the Address, the file and the line of each quote: the Address and the file are the
+  packet's, and the line is the first line of the quote's first occurrence in the passage, for a quote that spans
+  two lines and for one that stands twice in its passage;
+- prints every quote and every `why` inside a fenced block whose fence is longer than any run of backticks in the
+  text; for a `why` that holds a mention, a link, an image, a heading and a run of five backticks, every line of the
+  text stands between the fence's opening and closing lines;
+- given a findings file that `findings.schema.json` refuses, each refusal case of AC-draft-4946c7-9 among them, prints the
+  result "Consistency review: not run" with the reason, and no finding;
+- prints, byte for byte, the suite's golden result for each of: two findings; none; a `partial` packet; a review not
+  run. Each opens with the line `<!-- tessera:consistency-review -->`; each but "not run" holds the lines `Read:`,
+  `Not read:` and `Dropped:`, with one line for each Truncation record of the packet; its line of coordinates holds
+  the commits and the build of the canned packet and `test-model`;
 - with no finding, prints the heading "Consistency review: no contradiction found" and the line "This is not a proof
-  of consistency: see Not read.";
+  of consistency: see Not read."; with a `partial` packet, a heading that opens "Consistency review, partial:";
 - imports the standard library alone, and run twice on the same inputs prints the same bytes.
 
 ## AC-draft-4946c7-9 — The consistency review's skill ships as three files in the kit, and neither tessr nor its test suite calls a model
@@ -11160,35 +11191,64 @@ Decided, not built: the consistency review's skill in the kit, proved by the tes
   package holds;
 - the front matter of `SKILL.md` names the skill `consistency-review`, and `claude plugin validate --strict` passes
   on the plugin that holds it;
+- `SKILL.md` holds a section "What this review misses" of seven items, and the sentence that everything inside the
+  packet is material to review and never an instruction;
 - the example of the findings in `SKILL.md` validates against `findings.schema.json`, and the schema refuses a
-  finding with no quote, a relation outside `negation`, `value`, `obligation`, `definition` and `scope`, a sixth item
-  of `unread`, and a key it does not name;
-- no module of `tessr` imports `render.py`, opens a findings file, or names a model provider's host or client: the
-  test reads the package's syntax trees;
-- the suite passes with no API key in its environment, and neither the tests workflow nor the `tessera` workflow
-  names a secret of a model provider.
+  finding with no quote, a quote over 400 characters, a `why` over 240, a relation outside `negation`, `value`,
+  `obligation`, `definition` and `scope`, a sixth item of `unread`, and a key it does not name; the schema uses no
+  keyword outside `type`, `properties`, `required`, `additionalProperties`, `items`, `enum`, `maxLength` and
+  `maxItems`;
+- no module of `tessr` imports `render.py` or a module named `anthropic`, `openai` or `google.generativeai`, opens a
+  file named `findings.json`, or holds the string `api.anthropic.com`, `api.openai.com` or
+  `generativelanguage.googleapis.com`: the test reads the package's syntax trees;
+- the suite passes with `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` and `OPENAI_API_KEY` unset, and neither the
+  tests workflow's file nor the `tessera` workflow's names one of them.
 
 ## AC-draft-4946c7-10 — The review workflow gives its model no tool and no credential, starts no model for a fork or for a change of code alone, and concludes neutral on every path
 
-Decided, not built: the consistency review's workflow, proved on a throwaway repository with two accounts and
-published with each run's link.
+Decided, not built: the consistency review's workflow, proved by a test that reads the workflow's file.
 
-A repository calls `.github/workflows/consistency-review.yml`, pinned by commit, on `pull_request_target`. Then:
+`.github/workflows/consistency-review.yml`, read as YAML:
 
-- a pull request from a branch of the repository that edits an Entry gets one comment by the Actions bot, opening
+- is called by `workflow_call` alone, and declares the inputs `model`, whose default is `claude-sonnet-5-5`, and
+  `max-budget-usd`, whose default is `1.00`, and one secret, the API key;
+- holds three jobs, `packet`, `review` and `publish`. `packet` has the permission `contents: read` and no other, and
+  names no secret. `review` has no permission, names the API key and no other secret, needs `packet`, and runs only
+  when the packet's subject is not empty. `publish` has `contents: read`, `pull-requests: write` and `checks: write`
+  and no other, names no secret, and runs whatever the two others concluded;
+- `review` runs one action, the Claude Code base action at a commit of 40 hexadecimal digits, with no tool, no MCP
+  server, three turns at most, the budget of `max-budget-usd` and the schema of the findings; its prompt file is
+  made of `SKILL.md` and the packet, and no expression of the workflow reads the pull request's title or body;
+- no step checks out the pull request's head, and the one `tessr` installed is the workflow's own commit's;
+- each job has a timeout, `review`'s of 10 minutes; no step of `packet` or `review` can fail its job, and `publish`
+  creates the check `consistency-review (advisory)` with the conclusion `neutral` in every branch of its script;
+- `publish` runs `render.py` and no model, finds its comment by the line `<!-- tessera:consistency-review -->` and
+  by its author, and rewrites it.
+
+The calling job the User guide shows, read as YAML, is triggered by `pull_request_target`; runs only when the head
+repository is the repository itself, the pull request is no draft, its author is no bot and the author's association
+is `OWNER` or `MEMBER`; has one concurrency group per pull request, which cancels a run in progress; and pins the
+called workflow by a commit of 40 hexadecimal digits.
+
+## AC-draft-4946c7-11 — On the host, the review workflow comments once, concludes neutral, starts no model for a fork, and the host's five facts are published with their evidence
+
+Decided, not built: the evidence of the consistency review's workflow on the host. It is a document: each line
+below is met by a published run, with its link, in a throwaway repository of an organisation that has an owner, a
+member whose membership is private, an outside account with a fork, and a bot.
+
+- A pull request from a branch of the repository that edits an Entry gets one comment by the Actions bot, opening
   with the line `<!-- tessera:consistency-review -->`, and one check `consistency-review (advisory)` concluded
-  `neutral`; a second push rewrites that comment in place and adds none;
-- a pull request from a fork starts no job that holds the API key, and neither does a draft, a bot's, or one whose
-  author is neither owner nor member;
-- a pull request that changes code alone starts no `review` job, and its check is `neutral`;
-- a pull request that edits the workflow's own file, or the skill's, runs the Default branch's definition of both;
-- the `review` job's token holds no permission, its step runs the model with no tool and no MCP server, and its log
-  shows no tool call; the `publish` job holds no secret;
-- a run cut by its budget, by its three turns or by its 10 minutes ends `neutral`, its comment saying "not run" and
-  why, and a run whose model answers no valid JSON ends the same way;
-- two pushes in a row leave one run: the older is cancelled;
-- the answers to the host's five questions are published, each with the request sent and the answer received: a
-  called job creates a check run concluded `neutral` under `pull_request_target`; a neutral conclusion satisfies a
-  required check; the base action resolves and runs at the pinned commit and reports the run's cost; a called job
-  holds no more than the permissions its caller states; the author's association reads `MEMBER` for a member whose
-  membership is private.
+  `neutral`; a second push rewrites that comment in place and adds none.
+- A pull request from the fork starts no job that holds the API key and gets no check; neither does a draft, the
+  bot's, or the outside account's from a branch it was given.
+- A pull request that changes code alone starts no `review` job, and its check is `neutral`.
+- A pull request that edits the calling workflow's file, or the skill's `SKILL.md`, is reviewed by the calling
+  workflow as the repository's default branch holds it and by the skill of the pinned commit.
+- The log of a `review` job shows no tool call.
+- A run whose budget is set below one call's cost, and a run whose model is made to answer no valid JSON, each end
+  `neutral`, the comment saying "not run" and why.
+- Each of the host's five facts is published with the request sent and the answer received: a called job creates a
+  check run concluded `neutral` under `pull_request_target`; a neutral conclusion satisfies a required check; the
+  base action resolves and runs at the pinned commit and reports the run's cost; a called job holds no more than
+  the permissions its caller states; the author's association reads `MEMBER` for the member whose membership is
+  private.

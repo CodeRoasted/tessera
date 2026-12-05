@@ -1883,7 +1883,9 @@ The first Windows run of the tests workflow found a door that cannot start on Wi
    the user configures.
 8. **At the desk, one agent role alone drafts Tessera's acts**: mint, adopt and relink, and retire and ledger
    restore only on the Founder's stated order. Every agent keeps the reads, the plans and the `fix` family. No
-   agent validates a draft, adds `--now`, or runs a red button or a setup command.
+   agent runs `tessr draft stop` or `tessr sync` without `--plan`, any command with `--now`, `tessr ledger reset` or
+   `purge`, `tessr init`, `tessr setup declare`, `converge`, `horizon` or `clear`, or `tessr registry move` or
+   `migrate`.
 
 The review is advice. It blocks nothing and writes nothing into a Registry, and a person decides.
 
