@@ -128,7 +128,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   git under a deadline does, and is ended with its tree by `taskkill /T /F`. Its standard error goes to a file the
   engine does not hold open, read when the reader fails or ends. A reader holds the pack files it opened for its
   request's duration alone, as a process per read call does.
-- **One file is git, on every platform** (RUL-draft-2f09e2-1; built on 2026-12-05). Each Tessera process starts git
+- **One file is git, on every platform** (RUL-195; built on 2026-12-05). Each Tessera process starts git
   by an absolute path: the first `git`, on Windows the first `git.exe`, among the absolute directories that the
   `PATH` of the git view's environment names, in the order `PATH` gives them. It is found once per process and `PATH`
   value. A relative or an empty entry of `PATH` is skipped, so the current directory, which is the clone's root for
@@ -137,7 +137,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   - **What breaks if this is wrong.** Started by its bare name, `git` on Windows is looked up in the current
     directory before `PATH`. A repository that carries a `git.exe` at its root then has it run by the engine, with
     the user's rights, at the first `tessr` command in a clone of it.
-- **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-draft-2f09e2-1;
+- **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-195;
   decided, not built). Git for Windows puts a launcher first on `PATH`, `<root>\cmd\git.exe` or
   `<root>\bin\git.exe`. The launcher sets `MSYSTEM`, sets `PLINK_PROTOCOL` and `HOME` when they are unset, prepends
   three directories to `PATH`, starts the real binary and waits for it, so every git started through it is two
@@ -172,7 +172,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     `PATH` and under a Git Bash session's, it gives its children the launcher's environment but for the order of
     `PATH`. The engine removes the one variable whose presence stops the real binary from setting itself up, and
     writes none of what Git for Windows computes.
-- **Every git subcommand the engine runs is declared with its reach** (RUL-draft-2f09e2-1; decided, not built). The
+- **Every git subcommand the engine runs is declared with its reach** (RUL-195; decided, not built). The
   catalog stands where git is started (`Git`), one line per subcommand. The reach is `remote` for `fetch`, `push`,
   `ls-remote`, `remote`, and any subcommand one of whose forms contacts a remote or runs a credential helper; it is
   `clone` for every other. A subcommand the catalog does not declare is refused `E-ENGINE-INTERNAL` before any
@@ -323,4 +323,4 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-308 — A question that one line of git cat-file --batch cannot carry is read outside the batch, and the batch's later answers stay aligned
 - AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
-- AC-draft-2f09e2-2 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
+- AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand

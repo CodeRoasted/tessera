@@ -11026,7 +11026,7 @@ As committed, with the build of AC-476 to AC-482:
   CLAUDE.md` and says that it holds `@AGENTS.md`, as AC-480 states;
 - the replay of the User guide and the replay of the manual pass with no difference.
 
-## AC-draft-2f09e2-2 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
+## AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
 
 Decided, not built: which git the engine starts on Windows.
 

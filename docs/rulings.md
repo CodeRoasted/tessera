@@ -1861,7 +1861,7 @@ The first Windows run of the tests workflow found a door that cannot start on Wi
 
 **Informs:** RUL-116.
 
-## RUL-draft-2f09e2-1 — On Windows the engine starts git's own binary for a call that stays in the clone and the git PATH names for a call that reaches a remote; one file is git, found on PATH alone
+## RUL-195 — On Windows the engine starts git's own binary for a call that stays in the clone and the git PATH names for a call that reaches a remote; one file is git, found on PATH alone
 
 **Date:** 2026-12-05.
 
@@ -1888,4 +1888,4 @@ the hosted Windows runner, every request was answered, and no pipe was held open
 through the launcher as by the real binary, since a git started through the launcher is two processes: 17.3 ms a
 call at the median against 9.0 ms. A test that gave its last reply 60 s ran out of time.
 
-**Informs:** ADR-29.2.3; ADR-29.4.1; AC-draft-2f09e2-2.
+**Informs:** ADR-29.2.3; ADR-29.4.1; AC-484.
