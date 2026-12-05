@@ -8,7 +8,7 @@ import pytest
 
 from tessr.config.declare import (Folder, command, declaring_next, derived_key, derived_title, discover, home,
                                   move_command, numbered_names, recognised, rerun, root_prefix, root_records, root_registry,
-                                  second_numbering,
+                                  scope_of_url, second_numbering,
                                   suggested_prefix, title_prefix, undeclarable)
 from tessr.config.detect import propose
 from tessr.config.config import make_registry
@@ -253,3 +253,12 @@ def test_ac318_a_command_run_again_leaves_an_option_given_that_is_taken_to_choos
     assert rerun("docs/specs", "specs", "ADR", "T", prefix_taken=True) == \
         "tessr setup declare docs/specs --key specs --prefix <PREFIX> --title T"
     assert rerun("docs/specs", None, None, None, key_taken=True, prefix_taken=True) == "tessr setup declare docs/specs"
+
+
+@pytest.mark.parametrize("url", ["git@host:Org/My_Repo.git", "https://host/org/my-repo", "/srv/git/My_Repo.git/",
+                                 "C:\\Users\\me\\remotes\\My_Repo.git", "C:/Users/me/remotes/my-repo",
+                                 "\\\\server\\share\\My_Repo.git\\"])
+def test_ac423_the_scope_is_the_urls_last_path_segment_a_windows_paths_included(url):
+    """A remote a Windows clone names by its path separates its segments with a backslash: its last one is the scope,
+    as a URL's or a POSIX path's is."""
+    assert scope_of_url(url) == "my-repo"

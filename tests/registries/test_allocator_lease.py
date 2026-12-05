@@ -8,6 +8,7 @@ form of each is read from what git was given, never from what the engine says it
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -15,6 +16,9 @@ from pathlib import Path
 import pytest
 
 from support.world import EXAMPLE_REGISTRIES, local_repo_with, path_first, write_lf
+
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="the engine starts git by CreateProcess, which runs no script "
+                                                       "shim by its bare name, so the test's git is never run")
 
 REF = "refs/tessera/alloc/dec"
 LEASE = "--force-with-lease="

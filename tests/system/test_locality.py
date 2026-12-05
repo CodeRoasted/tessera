@@ -17,6 +17,8 @@ from support.world import write_lf
 CONNECT = re.compile(r"connect\(\d+, \{sa_family=(AF_\w+)(.*?)\}, \d+\)")
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the trace is Linux's strace; the strace Git for Windows ships "
+                                                    "traces MSYS processes, not a native process's connect()")
 @pytest.mark.skipif(shutil.which("strace") is None, reason="strace is not installed")
 def test_ac15_only_loopback_engine_connections(world, tmp_path):
     remote = world.seeded_remote()

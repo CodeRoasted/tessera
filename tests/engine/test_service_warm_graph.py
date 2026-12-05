@@ -42,6 +42,7 @@ from tessr import API_VERSION
 from tessr.citations import navigation
 from tessr.engine.engine import SHUTDOWN_PATH, Engine
 from tessr.engine.service import WARM_GIT_FILES, Service, _buffers
+from tessr.foundation import gitio
 from tessr.foundation.gitio import SCRATCH_PREFIX
 from tessr.foundation.wire import BUILD_HEADER, CLIENT_HEADER, DOOR_HEADER, MCP_DOOR, OPEN, build_digest, canonical_json
 from tessr.registries import trees
@@ -95,11 +96,13 @@ def recording() -> Iterator[list[tuple[str, object]]]:
 
 
 def git_commands(events: list[tuple[str, object]], worktree: Path) -> list[tuple[str, ...]]:
-    """The git processes spawned, each as its arguments after `git -C <worktree>`."""
+    """The git processes spawned, each as its arguments after `<git> -C <worktree>`, `<git>` the file PATH names
+    (`gitio.git_program`)."""
+    git = gitio.git_program(os.environ.get("PATH"))
     commands = []
     for kind, argv in events:
         if kind == "spawn":
-            assert argv[:3] == ("git", "-C", str(worktree)), f"a process other than git on this clone: {argv}"
+            assert argv[:3] == (git, "-C", str(worktree)), f"a process other than {git} on this clone: {argv}"
             commands.append(argv[3:])
     return commands
 

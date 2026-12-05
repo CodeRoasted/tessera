@@ -73,7 +73,7 @@ When the log cannot be written, the process says so once on standard error and s
 |---|---|---|
 | `start` | when the process starts | the package's version, the first 12 characters of its build, whether standard input is a terminal or a pipe, and the working directory |
 | `client` | at `initialize` | the name and version the editor reports, or `unnamed`, and `working tree not watched` when it offers no dynamic registration of `workspace/didChangeWatchedFiles` |
-| `folder` | at `initialize`, and at each change of the workspace folders | one line per folder: served, or not served and why (no git working tree, or no `.tessera/registries.toml`) |
+| `folder` | at `initialize`, and at each change of the workspace folders | one line per folder, on its own clone: served, or not served and why (no git working tree, or no `.tessera/registries.toml`). A Tessera clone below a folder is served whatever that folder's line says |
 | `engine` | when a clone's engine is reached | connected to the engine or started it, with the engine's pid |
 | `request` | for a request refused, failed, or answered in 1,000 ms or more | the method, the clone, `<path>:<line>:<column>`, the outcome and the duration |
 | `check` | for a diagnostics run that failed or took 1,000 ms or more | its finding count and its duration |
@@ -267,7 +267,12 @@ The server answers for the documents of a Tessera clone.
 
 - Each workspace folder in a Tessera clone is served through that clone's own Tessera engine. A window of several
   folders serves every Tessera clone among them.
+- Each Tessera clone below a workspace folder is served too, through its own engine, which its first document starts
+  and every later request reuses. A folder that holds several repositories, opened whole, serves each of them that is
+  a Tessera clone. A clone nested in a served clone, a Git submodule included, is served from its own engine when it
+  is a Tessera clone.
 - A document of a repository nested in a Tessera clone is not that clone's.
+- A Tessera clone outside every workspace folder is not served.
 - Anywhere else, the server is silent. Every request answers `null`, and no diagnostic or message is shown.
 
 In a Tessera clone:
@@ -298,7 +303,9 @@ later, Node 22 or later and `code` on the `PATH`.
 
 - An older Node is refused by `npm ci` with `EBADENGINE`.
 - The install steps leave `git status` empty.
-- `tessr` must be on VS Code's `PATH`, or the setting `tessera.command` must name it.
+- `tessr` must be in an absolute directory of VS Code's `PATH` (`tessr.exe` on Windows), or the user setting
+  `tessera.command` must name its absolute path. A workspace cannot set it.
+- The extension does not run in Restricted Mode, the window of a workspace VS Code does not trust.
 
 ### 4.1. Styles, and completion while you type
 
@@ -335,9 +342,12 @@ your settings or in the clone's `.vscode/settings.json`, with the line UG-5.2 gi
 
 ### 4.2. Where the extension starts
 
-The extension looks at the root of every folder of a window, when the window opens and when a folder is added. Where
-a folder's root holds `.tessera/registries.toml`, it starts `tessr system lsp` for the window's Markdown files.
+The extension searches every folder of a window, when the window opens and when a folder is added. Where a folder
+holds `.tessera/registries.toml`, at its root or below it, it starts `tessr system lsp` for the window's Markdown
+files.
 
+- A folder above your clones, such as a directory that holds several repositories, starts it when one of them is a
+  Tessera clone. The search skips what `files.exclude` excludes.
 - A folder opened below a clone's root, such as its `docs/`, does not start it. Once another folder has started the
   server, the server serves it too.
 - A `.tessera/registries.toml` created in an open window (`tessr init`) starts it at the window's next reload.
@@ -375,7 +385,9 @@ DEC-4 · Storage · decisions · docs/decisions/DEC-004-storage.md:1 · bound
 - The terminal's current directory decides the clone, for every line, scrollback included. A line printed before a
   `cd` is read in the clone the shell is in now.
 - The current directory is the one shell integration reports, else the one the terminal was created in. With neither,
-  the window's only served clone is used. With several served clones, no line links.
+  the line is read in the window's only Tessera clone that is a folder's own, when no other folder's clone is served
+  and no clone below a folder holds an open document or a diagnostic. Otherwise no line links: the server never
+  guesses which clone the line was printed in.
 - Only an Address that opens gets a link. A line longer than 2,000 UTF-16 code units gets none.
 - `terminal.integrated.enableFileLinks` does not turn the links off.
 - In a remote window (WSL, SSH, a container), the location opens on the remote side, with no setting.
