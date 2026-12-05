@@ -24,16 +24,24 @@ $ tessr mint decisions "Use Postgres for the ledger"
 DEC-2	docs/decisions/DEC-2.md
 ```
 
-## 3. See the number and the file a mint would write, writing nothing
+## 3. Number several decision records at once, in the order typed
+
+```console
+$ tessr mint decisions "Cache reads" --also "Queue writes"
+DEC-3	docs/decisions/DEC-3.md
+DEC-4	docs/decisions/DEC-4.md
+```
+
+## 4. See the number and the file a mint would write, writing nothing
 
 ```console
 $ tessr mint decisions "Use Postgres" --plan
-would mint DEC-3	docs/decisions/DEC-3.md
-# DEC-3 — Use Postgres
+would mint DEC-5	docs/decisions/DEC-5.md
+# DEC-5 — Use Postgres
 configuration: default branch at 203da6d45812
 ```
 
-## 4. Mistype a Registry's key, and read the declared one
+## 5. Mistype a Registry's key, and read the declared one
 
 ```console
 $ tessr mint decision "Use Postgres"  # exits 1

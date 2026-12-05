@@ -261,11 +261,14 @@ class MintRequest:
     aliases: tuple[str, ...] = ()
     into: str | None = None
     plan: bool = False
+    also: tuple[str, ...] = ()
 
     def command(self, key: str) -> str:
         """This request as a suggestion writes it under `key` (ADR-26.2.16): the title quoted, then its options in the
-        order `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand as UG-20.1 writes it."""
-        return (f"tessr mint {key} {quoted(self.title)}" + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
+        order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand as UG-20.1
+        writes it."""
+        return (f"tessr mint {key} {quoted(self.title)}" + "".join(f" --also {quoted(title)}" for title in self.also)
+                + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
                 + (f" --in {operand(self.into)}" if self.into is not None else "")
                 + (" --provisional" if self.provisional else "") + (" --plan" if self.plan else ""))
 
@@ -331,6 +334,64 @@ def _global_only(state: DesiredState, key: str) -> TesseraError:
     return fail("E-CLI-USAGE", key, "--alias and --in apply to the global registry alone",
                 f"tessr mint {state.names.key} <name> [--alias <name>]… [--in <file>] [--plan]", key,
                 f"mint into {state.names.key}, or drop the option")
+
+
+def _also_global(key: str, request: MintRequest) -> TesseraError:
+    """`--also` aimed at the global registry (RUL-193.4): a declaration binds one name, with its aliases, to one number,
+    and with several names no `--alias` would say which name it goes with, so it declares each name by a mint of its
+    own, the first being the request without `--also`."""
+    return fail("E-CLI-USAGE", "--also", "the global registry binds one name and its aliases to one number, so --also, "
+                "which grants several numbers, does not apply to it",
+                f"tessr mint {key} <name> [--alias <name>]… [--in <file>] [--plan]", "--also",
+                f"declare each name by a mint of its own: {replace(request, also=()).command(key)}")
+
+
+def _batches(requests: list[MintRequest]) -> tuple[list[MintRequest], list[int]]:
+    """Each title of `requests` as a request of its own, a unit, in order, a request's own title first, then its
+    `--also` titles as typed (RUL-193.4); and, for each unit, the index of the request it comes from."""
+    units: list[MintRequest] = []
+    owners: list[int] = []
+    for index, request in enumerate(requests):
+        for title in (request.title, *request.also):
+            units.append(replace(request, title=title, also=()))
+            owners.append(index)
+    return units, owners
+
+
+def _spread(found: dict[int, TesseraError], owners: list[int], pending: list[int]
+            ) -> tuple[dict[int, TesseraError], bool]:
+    """`found`, refusals of units of `pending`, spread to every unit of `pending` that comes from the same request:
+    a batch is granted whole or not at all (RUL-193.4), each of its units refused by its first refused unit's
+    refusal. Read in the order of `pending`, the refusals of a pass are each judged on the numbers the units before
+    it take; a batch refused while one of its units was not frees the numbers that unit would have taken, so the units
+    after it expect others: the spread then stops, and answers True, the units left to be judged again."""
+    refused: dict[int, TesseraError] = {}
+    for index in pending:
+        if index in refused or index not in found:
+            continue
+        batch = [member for member in pending if owners[member] == owners[index]]
+        refused.update({member: found[index] for member in batch})
+        if any(member not in found for member in batch):
+            return refused, True
+    return refused, False
+
+
+def _folded(requests: list[MintRequest], owners: list[int],
+            outcomes: list[dict[str, Any] | TesseraError | None]) -> list[dict[str, Any] | TesseraError]:
+    """One outcome per request from its units' outcomes (`_batches`): the first refusal among them; else, without
+    `--also`, its one Entry; else the Entry of its own title with `also`, the Entries of its `--also` titles in
+    order."""
+    folded: list[dict[str, Any] | TesseraError] = []
+    for index, request in enumerate(requests):
+        mine = [outcome for outcome, owner in zip(outcomes, owners) if owner == index]
+        refused = next((outcome for outcome in mine if isinstance(outcome, TesseraError)), None)
+        if refused is not None:
+            folded.append(refused)
+        elif request.also:
+            folded.append({**mine[0], "also": mine[1:]})
+        else:
+            folded.append(mine[0])
+    return folded
 
 
 def _undeclared_global(member: str) -> TesseraError:
@@ -3415,18 +3476,28 @@ class Service:
 
     def mint(self, requests: list[MintRequest]) -> list[dict[str, Any] | TesseraError]:
         """Serve a group of mint requests in one operation: one convergence, then one ledger commit per
-        registry granting every number of that registry's requests, in request order (UG-10.2). Where the clone holds a
+        registry granting every number of that registry's requests, in request order (UG-10.2). A request with
+        `--also` is a batch (RUL-193.4): its titles, its own first, then each `--also` title as typed, take
+        consecutive numbers of its one Registry in that commit, and a refusal of any one of them refuses them all
+        before any number is granted (`_batches`, `_spread`). Where the clone holds a
         head it wrote with its parent, the first Registry's commit is pushed before any fetch (`_mint_first`, ADR-2.2),
         and the convergence reads what its read-back brought; a refusal about a Registry the requests do not name, a
         regression a read-back found among them, says so (`_afar`).
 
-        Returns one outcome per request, in request order: the entry, or the error refusing that request
-        alone. A `--provisional` request is granted its Provisional id in every mode and no number: with the remote
+        Returns one outcome per request, in request order: the entry, with a batch's other entries under `also`, or
+        the error refusing that request alone. A `--provisional` request is granted its Provisional id in every mode
+        and no number: with the remote
         reachable it fetches every ledger first, as every mint does, so a regressed ledger still refuses it, but it
         writes no ref of the remote: it creates, publishes and stamps no ledger (`_drafts_fetched`); with the remote
         unavailable it is served all the same (ADR-2.2). A mint never finalises a draft, only `sync` does (RUL-153). In a
         tree that drafts every act (`_drafts_every_act`, ADR-34.2.9), every request but one with `--plan` is a
         `--provisional` one: no option grants at once there (ADR-34.2.11.4)."""
+        units, owners = _batches(requests)
+        return _folded(requests, owners, self._mint_units(units, owners))
+
+    def _mint_units(self, requests: list[MintRequest], owners: list[int]
+                    ) -> list[dict[str, Any] | TesseraError | None]:
+        """`mint` on its units (`_batches`), `owners[i]` the request unit `i` comes from: one outcome per unit."""
         outcomes: list[dict[str, Any] | TesseraError | None] = [None] * len(requests)
         try:
             state = self.desired()
@@ -3443,29 +3514,45 @@ class Service:
         drafting: list[int] = []
         planned: dict[str, set[str]] = {}
         renders: dict[str, Any] = {}
-        declaring = {index for index, request in enumerate(requests)
-                     if state.names is not None and request.registry == state.names.key}
-        for index, request in enumerate(requests):
-            if index in declaring:
+        batches: dict[int, list[int]] = {}
+        for index, owner in enumerate(owners):
+            batches.setdefault(owner, []).append(index)
+        declaring = {members[0] for members in batches.values()
+                     if len(members) == 1 and state.names is not None
+                     and requests[members[0]].registry == state.names.key}
+        for members in batches.values():
+            request = requests[members[0]]
+            if members[0] in declaring:
                 continue
+            whole = replace(request, also=tuple(requests[index].title for index in members[1:]))
             try:
-                misnamed = _misnamed(state, request)
+                misnamed = _misnamed(state, whole)
                 if misnamed is not None:
                     raise misnamed
+                if state.names is not None and request.registry == state.names.key:
+                    raise _also_global(request.registry, whole)
                 if request.aliases or request.into is not None:
                     raise _global_only(state, request.registry)
-                reg = self._registry(state, request.registry, request.command(request.registry))
-                self._check_title(reg, request.title)
-                self._check_count(reg, groups.get(request.registry, []))
-                if reg.is_file:
-                    renders[reg.key] = self._check_row(reg, request.title, planned.setdefault(reg.key, set()))
+                reg = self._registry(state, request.registry, whole.command(request.registry))
+                kept = set(planned.get(reg.key, ()))
+                try:
+                    for count, index in enumerate(members):
+                        self._check_title(reg, requests[index].title)
+                        self._check_count(reg, groups.get(request.registry, []) + members[:count])
+                        if reg.is_file:
+                            renders[reg.key] = self._check_row(reg, requests[index].title,
+                                                               planned.setdefault(reg.key, set()))
+                except TesseraError:
+                    planned[reg.key] = kept
+                    raise
             except TesseraError as exc:
-                outcomes[index] = exc
+                for index in members:
+                    outcomes[index] = exc
                 continue
             if request.provisional:
-                drafting.append(index)
+                drafting.extend(members)
                 continue
-            groups.setdefault(request.registry, []).append(index)
+            groups.setdefault(request.registry, []).extend(members)
         if drafting:
             refused = self._drafts_fetched(state, frozenset(requests[index].registry for index in drafting))
             for index in drafting:
@@ -3475,11 +3562,11 @@ class Service:
         try:
             if groups:
                 allocator = self.allocator(state)
-                first = self._mint_first(state, allocator, groups, requests, renders, outcomes)
+                first = self._mint_first(state, allocator, groups, requests, owners, renders, outcomes)
                 if first is not None and first.minted is not None:
                     groups = dict(list(groups.items())[1:])
                 if groups:
-                    self._grant(state, allocator, groups, requests, renders, outcomes, first, named)
+                    self._grant(state, allocator, groups, requests, owners, renders, outcomes, first, named)
         except ConvergenceRefusal as refused:
             exc = refused if refused.registry in named else _afar(refused)
             for index in range(len(requests)):
@@ -3497,13 +3584,15 @@ class Service:
         return outcomes
 
     def _grant(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
-               requests: list[MintRequest], renders: dict[str, Any], outcomes: list[dict[str, Any] | TesseraError | None],
-               first: First | None, named: frozenset[str]) -> None:
+               requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
+               outcomes: list[dict[str, Any] | TesseraError | None], first: First | None,
+               named: frozenset[str]) -> None:
         """Grant each Registry of `groups` its requests' numbers, one Ledger commit each, in order (UG-10.2), after one
         convergence: on a fetch of its own, or, after a first push (`_mint_first`), on what its read-back brought.
         The Registry of a first push that lost goes on from that read-back as a mint that fetched first, its retries
         within the budget counted from that push (`Allocator.mint`); each Registry after the first is built on what
-        the last read-back brought, then on a fetch of its own."""
+        the last read-back brought, then on a fetch of its own. A refusal of one unit refuses every unit of its batch
+        (`_spread`, RUL-193.4), and the units left are judged again on the numbers they then expect."""
         _, heads = self._converge(state, apply=True, named=named, fetched=first is not None)
         lost = next(iter(groups)) if first is not None and first.minted is None else None
         prefetched: dict[str, str] | None = heads
@@ -3511,9 +3600,12 @@ class Service:
             reg = state.registries[key]
             refuse = None if reg.is_file else self._locator_refusal(reg)
             pending = list(indices)
-            if not reg.is_file:
-                for index, refusal in self._grant_refusals(state, reg, allocator.head(key, heads), requests, pending,
-                                                           refuse).items():
+            again = not reg.is_file
+            while again and pending:
+                found = self._grant_refusals(state, reg, allocator.head(key, heads), requests, owners, pending,
+                                             refuse)
+                spread, again = _spread(found, owners, pending)
+                for index, refusal in spread.items():
                     outcomes[index] = refusal
                     pending.remove(index)
             while pending:
@@ -3522,19 +3614,25 @@ class Service:
                                              render=renders.get(key), refuse=refuse,
                                              started=first.started if key == lost and first is not None else None)
                 except TitleRefused as refused:
-                    outcomes[pending.pop(refused.position)] = refused.error
+                    spread, _ = _spread({pending[refused.position]: refused.error}, owners, pending)
+                    for index, refusal in spread.items():
+                        outcomes[index] = refusal
+                        pending.remove(index)
                     continue
                 prefetched = None
                 self._write_granted(reg, pending, granted, requests, outcomes)
                 break
 
     def _grant_refusals(self, state: DesiredState, reg: Registry, head: ledger.LedgerHead | None,
-                        requests: list[MintRequest], pending: list[int],
+                        requests: list[MintRequest], owners: list[int], pending: list[int],
                         refuse: Callable[[int, str], TesseraError | None] | None) -> dict[int, TesseraError]:
-        """The refusal of each request of `pending`, all of one directory registry `reg`, judged on `head` before any
-        number is granted: `E-MINT-NUMBERING` for every one of them (`_other_numbering`), else each file already at the
-        path its number would take (`_existing_refusals`)."""
-        numbering = self._other_numbering(state, reg, head, requests[pending[0]].command(reg.key))
+        """The refusal of each unit of `pending`, all of one directory registry `reg`, judged on `head` before any
+        number is granted: `E-MINT-NUMBERING` for every one of them (`_other_numbering`), its `next:` ending in the
+        whole command of the first one's request, else each file already at the path its number would take
+        (`_existing_refusals`)."""
+        batch = [requests[index].title for index in pending if owners[index] == owners[pending[0]]]
+        again = replace(requests[pending[0]], also=tuple(batch[1:])).command(reg.key)
+        numbering = self._other_numbering(state, reg, head, again)
         if numbering is not None:
             return {index: numbering for index in pending}
         return self._existing_refusals(reg, head, requests, pending, refuse)
@@ -3547,7 +3645,7 @@ class Service:
                                else self._write_entry(reg, minted, requests[index].title))
 
     def _mint_first(self, state: DesiredState, allocator: Allocator, groups: dict[str, list[int]],
-                    requests: list[MintRequest], renders: dict[str, Any],
+                    requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
                     outcomes: list[dict[str, Any] | TesseraError | None]) -> First | None:
         """A mint's push with no fetch before it (ADR-2.2, *When a mint pushes first*): for the first Registry of
         `groups`, on the view the clone holds, where `_held` finds the six conditions; each Entry written once won. None
@@ -3557,7 +3655,7 @@ class Service:
         key = next(iter(groups))
         reg = state.registries[key]
         refuse = None if reg.is_file else self._locator_refusal(reg)
-        view = self._held(state, allocator, key, requests, groups[key], refuse)
+        view = self._held(state, allocator, key, requests, owners, groups[key], refuse)
         if view is None:
             return None
         first = allocator.mint_first(reg, [requests[index].title for index in groups[key]], view,
@@ -3567,7 +3665,7 @@ class Service:
         return first
 
     def _held(self, state: DesiredState, allocator: Allocator, key: str, requests: list[MintRequest],
-              pending: list[int], refuse: Callable[[int, str], TesseraError | None] | None) -> dict[str, str] | None:
+              owners: list[int], pending: list[int], refuse: Callable[[int, str], TesseraError | None] | None) -> dict[str, str] | None:
         """The Ledger view a mint of the Registry `key` pushes first on (ADR-2.2, *When a mint pushes first*), read in
         the clone, never on the network: None unless every condition holds, each read where it is cheapest first.
 
@@ -3605,7 +3703,7 @@ class Service:
             if actions or refused or self._awaiting_record(state, view):
                 return None
             reg = state.registries[key]
-            if not reg.is_file and self._grant_refusals(state, reg, allocator.head(key, view), requests, pending,
+            if not reg.is_file and self._grant_refusals(state, reg, allocator.head(key, view), requests, owners, pending,
                                                         refuse):
                 return None
         except TesseraError:
@@ -3735,6 +3833,8 @@ class Service:
         for any other, what the mint would grant and write (`_entry_plan`). Either writes nothing."""
         state = self.desired()
         if state.names is not None and request.registry == state.names.key:
+            if request.also:
+                raise _also_global(request.registry, request)
             planned = self.declare(request, plan_only=True)
             if isinstance(planned, TesseraError):
                 raise planned
@@ -3746,7 +3846,9 @@ class Service:
         refused as the mint refuses it, then the id the next number of its Ledger, as the plan read the remote
         (`_read_remote`), would be, the path the mint would write, and the bytes the entry's file or its row would
         hold; it writes nothing and grants nothing, so another clone may take that number first. A registry with no
-        Ledger is read as the convergence the mint runs first would create it."""
+        Ledger is read as the convergence the mint runs first would create it. With `--also` (RUL-193.4), each title
+        is refused as the batch's mint refuses it, the first refusal refusing the plan, and each `--also` title's id,
+        path and bytes, at the numbers after the first, are listed under `also`, in order."""
         misnamed = _misnamed(state, request)
         if misnamed is not None:
             raise misnamed
@@ -3757,9 +3859,14 @@ class Service:
                        "no plan", "--provisional or --plan", "both",
                        "drop --plan; to see the ids its drafts would get: tessr sync --plan")
         reg = self._registry(state, request.registry, request.command(request.registry))
-        self._check_title(reg, request.title)
-        self._check_count(reg, [])
-        render = self._check_row(reg, request.title, set()) if reg.is_file else None
+        units, _ = _batches([request])
+        rows: set[str] = set()
+        render = None
+        for count, unit in enumerate(units):
+            self._check_title(reg, unit.title)
+            self._check_count(reg, list(range(count)))
+            if reg.is_file:
+                render = self._check_row(reg, unit.title, rows)
         fetch, read = (None, {}) if state.local_mode else self._read_remote(state, request.command(reg.key))
         with gitio.overlaid(read):
             state = self.desired()
@@ -3771,17 +3878,21 @@ class Service:
             numbering = self._other_numbering(state, reg, head, request.command(reg.key))
             if numbering is not None:
                 raise numbering
-            number = head.counter + 1
             day = allocator.today()
-            if reg.is_file:
-                path, data = reg.path, render(number, request.title, day)[1]
-            else:
-                refused = self._existing_refusals(reg, head, [request], [0], self._locator_refusal(reg)).get(0)
-                if refused is not None:
-                    raise refused
-                path, data = reg.entry_path(number, request.title), reg.entry_bytes(number, request.title, day)
-            return {"plan": True, "id": reg.entry_id(number), "number": number, "path": path,
-                    "bytes": data.decode("utf-8", "surrogateescape"), "fetch": fetch,
+            if not reg.is_file:
+                refused = self._existing_refusals(reg, head, units, list(range(len(units))),
+                                                  self._locator_refusal(reg))
+                if refused:
+                    raise refused[min(refused)]
+            planned = []
+            for number, unit in enumerate(units, head.counter + 1):
+                if reg.is_file:
+                    path, data = reg.path, render(number, unit.title, day)[1]
+                else:
+                    path, data = reg.entry_path(number, unit.title), reg.entry_bytes(number, unit.title, day)
+                planned.append({"id": reg.entry_id(number), "number": number, "path": path,
+                                "bytes": data.decode("utf-8", "surrogateescape")})
+            return {"plan": True, **planned[0], **({"also": planned[1:]} if request.also else {}), "fetch": fetch,
                     "configuration": self._configuration(state),
                     **({"drafting": True} if self._drafts_every_act(state) else {})}
 

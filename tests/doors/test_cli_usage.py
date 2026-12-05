@@ -75,8 +75,8 @@ def test_every_command_records_exactly_the_options_argparse_renders():
                       "tessr system lsp", "tessr system engine", "tessr system index", "tessr system pre-commit"}, \
         sorted(tabled)
     assert advertised(root.commands["mint"].format_help()) == {
-        "-h": False, "--help": False, "--json": False, "--color": True, "--provisional": False, "--alias": True,
-        "--in": True, "--plan": False}, "the help is read as argparse renders it"
+        "-h": False, "--help": False, "--json": False, "--color": True, "--also": True, "--provisional": False,
+        "--alias": True, "--in": True, "--plan": False}, "the help is read as argparse renders it"
 
 
 def test_a_dash_led_token_before_the_command_is_refused_naming_it_as_every_usage_error_is(world):
