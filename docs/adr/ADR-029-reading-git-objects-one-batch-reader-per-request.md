@@ -241,21 +241,27 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 | `resolve ADR-24.2` | 19 | 15 |
 | `status` | 48 | 38 |
 
-- **On Windows a git is not always one process.** The table counts gits. Through Git for Windows' launcher each is
-  two processes; by section 2.3, a `clone` subcommand is one process and a `remote` subcommand two. With `r` the
-  request's gits of reach `remote`, which the census did not separate (inferred from the table, to be measured by
-  the traced run of the section's criterion):
+- **On Windows a git is not always one process.** Through Git for Windows' launcher each git is two processes; by
+  section 2.3, a `clone` subcommand is one process and a `remote` subcommand two. The gits below were counted on
+  2026-12-05 from git's own trace, on a Linux desk (WSL2, 8 CPUs, git 2.56.1), with a warm engine on this repository
+  and its Ledgers fetched: one run each after a warm-up, and four of the requests twice more with the same counts.
+  The two Windows columns are computed from those counts and were not counted on Windows:
 
-  | Request, with the reader | Gits | Processes on Windows, each through the launcher | Processes on Windows, by section 2.3 |
-  |---|---|---|---|
-  | `check --tree worktree` | 68 | 136 | 68 + r |
-  | `check --tree worktree --changed` | 37 | 74 | 37 + r |
-  | `check --tree staged` | 76 | 152 | 76 + r |
-  | `check --tree staged --changed`, row W | 66 | 132 | 66 + r |
-  | `brief ADR-24.2` | 18 | 36 | 18 + r |
-  | `resolve ADR-24.2` | 15 | 30 | 15 + r |
-  | `status` | 38 | 76 | 38 + r |
+  | Request | Gits | Of reach `remote` | Processes on Windows, each git through the launcher | Processes on Windows, by section 2.3 |
+  |---|---|---|---|---|
+  | `check --tree worktree` | 27 | 1 | 54 | 28 |
+  | `check --tree worktree --changed` | 20 | 1 | 40 | 21 |
+  | `check --tree staged` | 31 | 1 | 62 | 32 |
+  | `check --tree staged --changed` | 24 | 1 | 48 | 25 |
+  | `brief ADR-24.2` | 15 | 1 | 30 | 16 |
+  | `resolve ADR-24.2` | 13 | 1 | 26 | 14 |
+  | `status` | 32 | 1 | 64 | 33 |
+  | `resolve` of an Address never allocated, refused | 31 | 3 | 62 | 34 |
 
+  The one `remote` git of a read is `git remote`, a listing that contacts nothing; it stays behind the launcher
+  because the subcommand has forms that do. A refused `resolve` fetches once before it refuses, which adds a `fetch`
+  and a second `git remote`. The counts are lower than the first table's: this repository's history after its
+  identity baseline is short, and the build is not that of 2026-11-14.
 - **What is left is refs, history work and the working tree.** A full `check` keeps 18 reads of refs and repository
   facts, 22 `rev-list`, 9 `merge-base`, 8 `diff-tree` and its index and working-tree reads.
 - **A cold first request still blames every file.** The cold full `check` on this repository started 925 processes,
