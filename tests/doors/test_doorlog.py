@@ -871,7 +871,9 @@ def test_ac271_past_one_mib_the_log_is_renamed_whole_and_a_second_rename_replace
 def test_ac271_two_doors_serving_one_clone_leave_whole_lines_across_a_rename(world, clone, door):
     """Two doors of one kind, each serving a session of `REQUESTS` refused requests at once, into a log 20 000 bytes
     short of its bound, so that one of them renames it while the other writes: every line whole, of one of the two
-    pids, each door's refusals all logged, and neither generation past 1 MiB."""
+    pids, each door's refusals all logged, and neither generation past 1 MiB. Each reply is awaited in turn, so the
+    wait's bound is the time from one reply to the next: a door that stopped answering fails it, and a platform whose
+    git costs more per process (Windows) answers the whole queue later than one wait, and does not."""
     method = "textDocument/rename" if door == "lsp" else "tools/call"
     log = log_of(world, clone, door)
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -884,7 +886,8 @@ def test_ac271_two_doors_serving_one_clone_leave_whole_lines_across_a_rename(wor
     def serve(served: Door) -> None:
         served.initialize(clone)
         idents = [served.refused_request(clone) for _ in range(REQUESTS)]
-        served.reply(idents[-1])
+        for ident in idents:
+            served.reply(ident)
         ended[served.proc.pid] = served.end()
 
     threads = [threading.Thread(target=serve, args=(served,), daemon=True) for served in doors]
