@@ -1107,6 +1107,7 @@ After the time (UG-21.3), each line names the engine and its pid, `tessr engine 
 | When | Line |
 |---|---|
 | The engine starts | `serving at most <N> connections (descriptor budget <budget>, <w> workers for <c> CPUs)` |
+| On Windows, after the line above, and again once a git that no longer started is found anew | `git is <L> for a remote subcommand and <R> for a clone subcommand`: `<L>` the `git.exe` that `PATH` names, `<R>` the binary the engine starts for a subcommand that stays in the clone, the same file unless `<L>` is one of Git for Windows' two launchers (ADR-29.2.3) |
 | It stops when idle | `stopping, idle for <n> seconds`, `<n>` whole seconds, not a duration |
 | A client asks it to stop | `stopping, asked by a client of build <digest>; this engine is of build <digest>, the package on disk of build <digest>`: a client whose build is neither of the two is another install, or a client older than its package |
 | A start lost the lock to another engine | `tessr engine: another engine already serves this clone`, with no pid: not a failure of any request |

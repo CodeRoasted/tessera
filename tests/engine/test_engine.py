@@ -594,9 +594,13 @@ def test_ac183_an_engine_that_dies_at_every_start_ends_the_wait(world):
     after = (repo / ".git/tessera/engine.log").read_text("utf-8", "replace")
     assert after.startswith(log), "the valid start rewrote the engine log"
     written = after[len(log):].splitlines()
-    assert len(written) == 1 and re.fullmatch(r"\S+ tessr engine \d+: serving at most \d+ connections? \(descriptor "
-                                              r"budget \d+, \d+ workers? for \d+ CPUs?\)", written[0]), (
-        f"the valid start logged more than the one line saying how many connections it serves: {written}")
+    git_lines = 1 if os.name == "nt" else 0
+    assert len(written) == 1 + git_lines and re.fullmatch(
+        r"\S+ tessr engine \d+: serving at most \d+ connections? \(descriptor budget \d+, \d+ workers? for \d+ CPUs?\)",
+        written[0]) and all(re.fullmatch(r"\S+ tessr engine \d+: git is .+ for a remote subcommand and .+ for a clone "
+                                         r"subcommand", line) for line in written[1:]), (
+        f"the valid start logged other lines than the one saying how many connections it serves, then, on Windows, "
+        f"the one naming the gits it starts: {written}")
 
 
 UNREADABLE_SETTINGS = [("TESSR_ENGINE_IDLE_SECONDS", value, "a number of seconds greater than 0", "600")
