@@ -139,6 +139,19 @@ def _processes(trace: Path) -> list[dict]:
     return list(found.values())
 
 
+def _launcher_first(path: str) -> tuple[str, str]:
+    """Git for Windows' `cmd\\git.exe` launcher of the installation `path`'s git belongs to, and `path` with its
+    directory first: the premise of AC-484, which a Git Bash session, the hosted runner's shell, does not give, since it
+    puts the installation's own binary first on `PATH`."""
+    found = gitio.git_program(path)
+    asked = subprocess.run([found, "--exec-path"], stdin=subprocess.DEVNULL, capture_output=True, timeout=WAIT_SECONDS)
+    assert asked.returncode == 0, asked
+    root = ntpath.normpath(ntpath.join(asked.stdout.decode("utf-8").strip(), "..", "..", ".."))
+    launcher = ntpath.join(root, "cmd", "git.exe")
+    assert os.path.isfile(launcher), f"no launcher at {launcher}, the installation of {found}"
+    return launcher, os.pathsep.join([ntpath.dirname(launcher), path])
+
+
 def _serving(world, clone: Path, env: dict[str, str], log: Path) -> subprocess.Popen:
     """An engine of `clone` started in `env`, its log `log`, once its `engine.json` names it."""
     with log.open("wb") as written:
@@ -158,14 +171,12 @@ def _serving(world, clone: Path, env: dict[str, str], log: Path) -> subprocess.P
 @WINDOWS_ONLY
 def test_ac484_the_engine_starts_the_real_binary_for_a_clone_subcommand_and_the_launcher_for_a_remote_one(world,
                                                                                                          tmp_path):
-    launcher = gitio.git_program(world.env["PATH"])
-    assert ntpath.basename(ntpath.dirname(launcher)).lower() in ("cmd", "bin"), (
-        f"the premise is Git for Windows' launcher first on PATH, found {launcher}")
+    launcher, path = _launcher_first(world.env["PATH"])
     clone = world.clone(world.seeded_remote(), "clone")
     trace = tmp_path / "trace"
     trace.mkdir()
     log = tmp_path / "engine.log"
-    engine = _serving(world, clone, {**world.env, "GIT_TRACE2_EVENT": str(trace)}, log)
+    engine = _serving(world, clone, {**world.env, "PATH": path, "GIT_TRACE2_EVENT": str(trace)}, log)
     for _ in range(REQUESTS):
         world.tessr(clone, "resolve", "DN-1")
     fetched = world.tessr(clone, "system", "fetch")
@@ -207,7 +218,7 @@ def test_ac484_under_msystem_and_a_path_of_the_launcher_alone_a_clean_filter_see
     """The engine started from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
     and the system's alone: the clean filter git runs for a check of the working tree runs, and records the `MSYSTEM`
     and the set of `PATH` entries it records when `git` runs it from that environment outside the engine."""
-    launcher = gitio.git_program(world.env["PATH"])
+    launcher, _ = _launcher_first(world.env["PATH"])
     system = gitio.windows_system_program("where.exe")
     path = os.pathsep.join([ntpath.dirname(launcher), ntpath.dirname(system), ntpath.dirname(ntpath.dirname(system))])
     clone = world.clone(world.seeded_remote(extra={"docs/note.md": "A note.\n"}), "clone")
