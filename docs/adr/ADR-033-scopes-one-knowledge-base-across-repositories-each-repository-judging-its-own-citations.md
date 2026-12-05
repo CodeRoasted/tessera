@@ -224,14 +224,18 @@ the public half once the public repository exists.
   under `$GIT_DIR/tessera/scopes/`, never committed or pushed, and the stamp names a commit id and a Ledger digest,
   not a title. A public repository citing a private one shows that the private repository exists, where, and which
   of its numbers are cited; nothing they hold.
-- **The floor-2 export is where a leak can happen.** An export that holds both scopes (RUL-171, point 7) carries
-  the foreign nodes' text; its view policies (ADR-30.2.4, ADR-30.2.5) govern foreign nodes as they govern local ones,
-  and a view decides which scopes it shows.
+- **The floor-2 export is where a leak can happen.** An export holds one scope, its repository's own (RUL-171,
+  point 7), and carries no foreign node's text. What it writes of a foreign scope is what the shown text writes, the
+  scope's name and the addresses cited, and in its stamp the tip those citations were judged at. A view names the
+  foreign scopes its citations may stay open into, and every other foreign Citation meets the view's policy
+  (ADR-30.2.4, ADR-30.2.5). The Knowledge base of several repositories is a merge of files, each cut by its own
+  repository's view policy, so no repository's policy decides what is shown of another's text.
 
 ### 2.9. Reads of a foreign Address
 
-- `tessr brief`, `tessr resolve`, the MCP door's tools, the Prompt hint's address class (ADR-22.2) and the floor-2 graph
-  answer a foreign Address from the scope's store, stamped with that scope's line; `cites` and `citers` list foreign
+- `tessr brief`, `tessr resolve`, the MCP door's tools and the Prompt hint's address class (ADR-22.2)
+  answer a foreign Address from the scope's store, stamped with that scope's line; the floor-2 graph holds no
+  foreign node, and lists each foreign Citation with its scope and its verdict (ADR-30.2.1); `cites` and `citers` list foreign
   citations with their scope; citers of a foreign Address are this repository's citations of it, never the foreign
   repository's. A foreign node's neighbours are those its own graph gives it, what it cites, and this repository's
   citers of it, never the foreign repository's own citers: what a citing repository answers is its relation to the

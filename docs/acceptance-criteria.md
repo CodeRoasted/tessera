@@ -7100,9 +7100,11 @@ criterion says.
 
 On the view fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
-- exits 0, and its answer holds `"format": 2`, `coordinate` that commit, `fetched` `null`, `project`, `slugs`, and
-  `configuration`, `ledger_digest` and `engine_version` equal to those of `tessr brief ADR-1 --tree <commit> --json`
-  run next;
+- exits 0, and its answer holds `"format": 3` (decided, not built: the build answers 2), `coordinate` that commit,
+  `fetched` `null`, `project`, `slugs`, and `configuration`, `ledger_digest` and `engine_version` equal to those of
+  `tessr brief ADR-1 --tree <commit> --json` run next;
+- holds `scope`, equal to `project.scope` of the fixture's configuration, and `scopes` `{}`; every citation's `scope`
+  is that scope and its `verdict` `null` (decided, not built);
 - holds one node per number `tessr status <key> --tree <commit> --json` lists, for every declared key, the Global
   registry's included, with the same `title`, `state`, `path` and line, each followed by one node per section of it,
   `kind` `section`, `parent` its enclosing node; every root's `text` equals `node.text` of its brief at that commit,
@@ -7117,21 +7119,40 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
   `path` and `range`, equal the citers `/v1/citers` gives at that commit, less those outside every Registry;
 - holds one `link` citation for the inline link and one for the reference definition, each with its `destination`,
   and `to` `ADR-2`;
-- `names` holds `Ledger` with its alias, and `Vault`; each Global entry's `case_variants` equals its brief's
-  `coverage.case_variants`;
+- `names` holds `Ledger` with its alias, and `Vault`; no node holds a key `case_variants` (decided, not built: the
+  build answers each Global entry's, equal to its brief's `coverage.case_variants`);
 - with one byte `0xFF` written before the Citation of `JOB-2` in `ADR-1`'s file, `ADR-1`'s `text` holds U+FFFD
   there as its brief's does, and every `within` and `destination` of `ADR-1`'s citations slices its span from the
   UTF-8 of that `text`;
 - on a copy of the fixture declaring 70 names over 100 files, run serially with no other test running, as the
   suite's slow criteria are, a warm `tessr system graph` takes at most 3 times a warm `tessr check --tree <commit>`,
   each the median of 5 runs;
-- without `--json`, prints one line `format 2: <n> nodes, <n> citations, <n> names`, the counts of its answer, then
-  the stamp `tessr check` prints; with `.tessera/registries.toml` made invalid in the working tree, `--tree worktree`
+- without `--json`, prints one line `format 3: <n> nodes, <n> citations, <n> names` (decided, not built: the build
+  prints its own number), the counts of its answer, then the stamp `tessr check` prints; with `.tessera/registries.toml` made invalid in the working tree, `--tree worktree`
   prints the findings `tessr check --tree worktree` prints, exits as it does, and answers no graph;
 - run twice, prints the same bytes; run with the fixture's ledgers moved by a mint on `origin` and not fetched, prints
   the same bytes again; afterwards `git status --porcelain`, every ref under `refs/` and every file under the clone's
   `$GIT_DIR/tessera/` but the engine's own (`engine.json`, its lock, its log, the Derived index) are unchanged;
 - sent with the header `X-Tessera-Door: mcp`, is refused `E-MCP-READONLY` before it is queued.
+
+**The scoped fixture** (decided, not built), which the second floor's criteria share: the view fixture, and a second
+repository of scope `lib` whose default branch holds a directory Registry `dec` with `DEC-1` "Shared rule". The view
+fixture's configuration declares `[scopes.lib]` with that repository's URL. `ADR-1` cites `lib::DEC-1` and
+`lib::DEC-9` in its section 1, and `ADR-2` cites `lib::DEC-1`. The scope is fetched by `tessr system fetch`.
+
+On the scoped fixture (decided, not built), `tessr system graph --tree <the default branch's commit> --json`:
+
+- holds `scopes` with one key, `lib`, whose value holds `tip` and `ledgers` and no other key, both equal to those
+  `tessr check --tree <commit> --json` gives under `scopes.lib`;
+- holds three citations whose `scope` is `lib`, at the file, line and column of the three items of that answer's
+  `scopes.lib.citations`, each with that item's `verdict`: the two of `lib::DEC-1` hold `verified`, `to` `DEC-1` and
+  `code` `null`; the one of `lib::DEC-9` holds `refused`, `to` `null` and `code` `E-CITE-UNKNOWN`;
+- gives every other citation the fixture's own scope and `verdict` `null`, and holds no node whose `address` is
+  `DEC-1`;
+- in a clone of the fixture that never fetched `lib`, gives the three `verdict` `unverified`, `to` `null` and `code`
+  `null`, and `scopes.lib` `tip` and `ledgers` `null`;
+- with `ADR-1` citing `nowhere::DEC-1`, a scope the configuration does not declare, gives that citation `scope`
+  `nowhere`, `verdict` `null` and `code` `E-CITE-SCOPE`, and no item `nowhere` in `scopes`.
 
 ## AC-324 — The exporter starts no process but the tessr command, its suites pass where tessr is not installed, and the reader's pass from the reader's files alone
 
@@ -7187,8 +7208,12 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   another file;
 - changing the view's name changes `stamp.view.name` and the content identity; changing a byte of the policy file
   that selects nothing different (a comment) changes no byte of the file;
-- `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `project`,
-  `slugs`, and `view` with its `name`, `dangling` and `history`, each equal to its source, and nothing else.
+- `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`,
+  `project`, `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its
+  source, and nothing else; `scopes` is `{}` and `open` `[]` here;
+- from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
+  ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
+  the second by `scopes.lib.tip` alone gives another content identity.
 
 ## AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 
@@ -7201,15 +7226,15 @@ On a file `tessr-kb export public` wrote from the view fixture with `dangling = 
   `s` the sum of the earlier lines' `text_bytes` in `nodes.jsonl`, are the root's text as the view serves it;
 - each line of `nodes.jsonl` and `citations.jsonl`, and `manifest.json`, parse as JSON with keys in sorted order and no
   space between tokens;
-- `manifest.json` holds `"format": 2` and one `members` item per other member with its byte length and SHA-256,
+- `manifest.json` holds `"format": 3` and one `members` item per other member with its byte length and SHA-256,
   which `sha256sum` of the unzipped member equals;
 - `tessr-kb verify <file>` exits 0 and prints the file's SHA-256, equal to `sha256sum <file>`, and the content
   identity, the SHA-256 of `manifest.json`; with `--expect` the file's SHA-256 it exits 0, with any other value 1,
   `E-KB-EXPECT`, naming both;
 - with one byte of `text.md` changed and the zip rebuilt, `tessr-kb verify` exits 1, `E-KB-MEMBER`, naming `text.md`,
   and `tessr-kb mcp --kb <file>` refuses to start with the same error;
-- a file whose `format` is 2 is refused by `verify` and `mcp`, `E-KB-FORMAT`, naming the number read and the number
-  the reader reads.
+- a file whose `format` is 2, and one whose `format` is 4, are refused by `verify` and `mcp`, `E-KB-FORMAT`, naming
+  the number read and the number the reader reads.
 
 ## AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
 
@@ -7230,6 +7255,8 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
   declared name, and a key `marker`: each refused `E-KB-POLICY`, exit 1, naming the view and the string or key, and no
   file written; `exclude = ["TERM-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place
   (decided, not built);
+- `open = ["nowhere"]`, no scope the configuration declares, and `open = "lib"`, no list: each refused
+  `E-KB-POLICY` the same way, and no file written;
 - `include = ["*"]` after a fourth Registry is declared and minted in: that Registry's nodes are shown;
 - `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state`, `reason` and `superseded_by`,
   `text_bytes` 0; with `history = true`, its text is the brief's `node.text`.
@@ -7259,6 +7286,21 @@ at the commit:
   every `within` in `nodes.jsonl` and `citations.jsonl` slices from the served text the bytes of what it names;
 - under every policy, `citers` of `ADR-1`, called through the reader, lists no citation from `ADR-2`.
 
+On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
+
+- with no `open` and no `dangling`: `tessr-kb export v` exits 1, `E-KB-DANGLING`, writes no file, and lists the three
+  foreign citations in one group named `lib`;
+- with `open = ["lib"]` and no `dangling`: it exits 1 and lists the Citation of `lib::DEC-9` alone, the one refused;
+  `--plan` prints that group, and counts 2 open citations into `lib`;
+- with `open = ["lib"]` and `dangling = "redact"`: it exits 0; both `lib::DEC-1` tokens stay as written, each with one
+  line of `citations.jsonl` holding `scope` `lib`, `to` `DEC-1` and `verdict` `verified`; the `lib::DEC-9` token is
+  `[withheld]` and has no line; `stamp.scopes` equals the graph's `scopes`, and `stamp.view.open` is `["lib"]`; no
+  line of `nodes.jsonl` has the `address` `DEC-1`;
+- with no `open` and `dangling = "allow"`: the three tokens stay as written, each with its line and its `scope`, and
+  `nodes.jsonl` holds no card for `DEC-1` or `DEC-9`;
+- exported from a clone that never fetched `lib`, with `open = ["lib"]` and no `dangling`: it exits 0, the three
+  lines hold `verdict` `unverified`, and `stamp.scopes.lib` holds `tip` and `ledgers` `null`.
+
 ## AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
 
 Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
@@ -7272,6 +7314,8 @@ detail" cited from `ADR-1` as `ADR-2.1`:
   one it names;
 - no member holds the SHA-256 of the policy file's bytes, in hexadecimal or in base64, nor any string of its
   `include` or `exclude` that is no Registry key the view shows;
+- no line of `nodes.jsonl` holds a key `case_variants`; with `JOB-2`'s row retitled `Public decision`, the title of
+  `ADR-1`, the `equal_titles` of `ADR-1`'s line names no node the view withholds, `JOB-2` among them;
 - the marker is the same bytes at every place it stands: a second fixture in which the withheld Entry has another
   number and another title, of the same lengths in bytes, gives `nodes.jsonl`, `citations.jsonl` and `text.md` of the
   same bytes.
@@ -7323,7 +7367,7 @@ mcp --client claude-code`:
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` called through the reader and through the door give equal text items once both are projected: the
   `knowledge_base` field dropped; `coordinate` written as the commit; citers whose `address` is `null` dropped;
-  `coverage.excluded` dropped; the requests sent with the same bounds;
+  `coverage.excluded` and `coverage.case_variants` dropped; the requests sent with the same bounds;
 - for each declared key, `list` gives equal items under the same projection; `kinds` too, with `counter` dropped;
 - for each declared name and alias, written as the Lexicon writes it, `brief` gives equal items;
 - `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
