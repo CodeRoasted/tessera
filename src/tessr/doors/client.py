@@ -129,9 +129,13 @@ def refused_at_once(sock: socket.socket) -> None:
 
 
 class _Connection(http.client.HTTPConnection):
-    """A connection to the engine whose socket is created by `new_socket`, so a refusal of its creation is `Uncreated`
-    and a refusal of its connection an `OSError`, told apart by the call that failed (ADR-3.2); refused at once on
-    Windows too (`refused_at_once`)."""
+    """A connection to the engine at `port` of `ENGINE_HOST`, the one host it reaches, whose socket is created by
+    `new_socket`, so a refusal of its creation is `Uncreated` and a refusal of its connection an `OSError`, told apart
+    by the call that failed (ADR-3.2); refused at once on Windows too (`refused_at_once`), which holds on the loopback
+    interface alone, so the host is no argument."""
+
+    def __init__(self, port: int, timeout: float):
+        super().__init__(ENGINE_HOST, port, timeout=timeout)
 
     def connect(self) -> None:
         sock = new_socket()
@@ -437,7 +441,7 @@ class Client:
             "Content-Type": "application/json",
             **(self.headers if door else {}),
         }
-        conn = _Connection(ENGINE_HOST, port, timeout=wait)
+        conn = _Connection(port, timeout=wait)
         response: http.client.HTTPResponse | None = None
         interims = [0]
         sent = not two_steps
