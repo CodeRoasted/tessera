@@ -118,7 +118,8 @@ Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is mar
     `unverified`: the verdict `check` gives that Citation at the same tree and the same fetched tip (ADR-33.2.4).
     Its `to` is the Address it resolves to in its own scope when it is verified, else `null`, and its `code` the
     refusal's when it is refused. A local Citation's `verdict` is `null`. A token of a scope the configuration does
-    not declare keeps the scope it writes, with `verdict` `null` and `code` `E-CITE-SCOPE`.
+    not declare keeps the scope it writes, with `verdict` `null` and `code` `E-CITE-SCOPE`: the three verdicts judge
+    a declared scope alone (ADR-33.2.7).
     - **What breaks if this is wrong.** A listing that drops the scope presents `ADR-10` of another repository as
       this one's (ADR-33.2.10). A listing that drops the Citation leaves a merge nothing to close, and the file of
       a repository that cites another reads as if it cited none.

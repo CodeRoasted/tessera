@@ -7115,8 +7115,8 @@ fixture's configuration declares `[scopes.lib]` with that repository's URL. `ADR
 
 On the scoped fixture (decided, not built), `tessr system graph --tree <the default branch's commit> --json`:
 
-- holds `scopes` `{"lib": {"tip", "ledgers"}}`, both equal to those `tessr check --tree <commit> --json` gives under
-  `scopes.lib`;
+- holds `scopes` with one key, `lib`, whose value holds `tip` and `ledgers` and no other key, both equal to those
+  `tessr check --tree <commit> --json` gives under `scopes.lib`;
 - holds three citations whose `scope` is `lib`, at the file, line and column of the three items of that answer's
   `scopes.lib.citations`, each with that item's `verdict`: the two of `lib::DEC-1` hold `verified`, `to` `DEC-1` and
   `code` `null`; the one of `lib::DEC-9` holds `refused`, `to` `null` and `code` `E-CITE-UNKNOWN`;
@@ -7184,9 +7184,9 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 - `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`,
   `project`, `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its
   source, and nothing else; `scopes` is `{}` and `open` `[]` here;
-- from the scoped fixture's canned graph, with `open = ["lib"]` added to the view and `lib::DEC-9` taken out of
-  `ADR-1`: `stamp.scopes` equals the graph's `scopes`, and a graph that differs by `scopes.lib.tip` alone gives
-  another content identity.
+- from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
+  ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
+  the second by `scopes.lib.tip` alone gives another content identity.
 
 ## AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 
@@ -7206,7 +7206,7 @@ On a file `tessr-kb export public` wrote from the view fixture with `dangling = 
   `E-KB-EXPECT`, naming both;
 - with one byte of `text.md` changed and the zip rebuilt, `tessr-kb verify` exits 1, `E-KB-MEMBER`, naming `text.md`,
   and `tessr-kb mcp --kb <file>` refuses to start with the same error;
-- a file whose `format` is any other number, 2 among them, is refused by `verify` and `mcp`, `E-KB-FORMAT`, naming
+- a file whose `format` is 2, and one whose `format` is 4, are refused by `verify` and `mcp`, `E-KB-FORMAT`, naming
   the number read and the number the reader reads.
 
 ## AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
