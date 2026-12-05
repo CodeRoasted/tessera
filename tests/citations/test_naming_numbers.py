@@ -146,6 +146,7 @@ def test_ac432_every_tree_refuses_each_number_outside_markdown_code_naming_the_n
     assert hooked.returncode == 1 and sorted(refusals(hooked.stdout + hooked.stderr)) == sorted(WANTED), \
         hooked.stdout + hooked.stderr
     answer = world.tessr(repo, "check", "--json").json()
+    assert "errors" in answer, f"check --json answered no findings: {answer}"
     at_tokens = {item[0] for item in WANTED}
     assert sorted(error["code"] for error in answer["errors"] if error["location"] in at_tokens) == \
         ["E-CITE-NAME-NUMBER"] * len(WANTED), answer["errors"]
