@@ -21,7 +21,7 @@ tessr init > /dev/null
 
 ```console
 $ tessr system graph
-format 2: 1 node, 0 citations, 0 names
+format 3: 1 node, 0 citations, 0 names
 stamp: worktree 203da6d45812 · default branch 203da6d45812 · ledgers 925be45cf080
 ```
 
