@@ -20,7 +20,7 @@
     "Linters"
   ],
   "activationEvents": [
-    "workspaceContains:.tessera/registries.toml"
+    "workspaceContains:**/.tessera/registries.toml"
   ],
   "main": "./extension.js",
   "scripts": {

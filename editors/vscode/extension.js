@@ -39,15 +39,19 @@ function activate(context) {
   declaration.clear();
   // The Markdown extension activates every extension that contributes a markdown-it plugin when it first parses a
   // document, and a contributed command activates its extension, whatever `activationEvents` says: so the server
-  // starts only where the manifest's own event would have activated the extension (UG-5.2, where the extension
-  // starts).
+  // starts only where the manifest's own event would have activated the extension, its glob searched in each folder,
+  // at its root or below it (UG-5.2, where the extension starts). Which documents the server answers for stays the
+  // server's (ADR-25.2.1).
   const contained = (context.extension.packageJSON.activationEvents || [])
     .filter((event) => event.startsWith(CONTAINS))
     .map((event) => event.slice(CONTAINS.length));
   const startWhere = (folders) => {
     for (const folder of folders) {
-      for (const relative of contained) {
-        vscode.workspace.fs.stat(vscode.Uri.joinPath(folder.uri, relative)).then(() => start(context), () => undefined);
+      for (const glob of contained) {
+        vscode.workspace.findFiles(new vscode.RelativePattern(folder, glob), undefined, 1).then(
+          (found) => (found.length > 0 ? start(context) : undefined),
+          () => undefined
+        );
       }
     }
   };

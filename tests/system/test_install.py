@@ -324,11 +324,12 @@ def test_ac217_the_manifest_underlines_the_token_and_the_extension_holds_no_logi
 
 @pytest.mark.reads_repository
 def test_ac222_the_extension_starts_only_in_a_window_holding_a_tessera_clone_and_holds_no_logic_for_it():
-    """The editor's manifest line decides where the server starts, and the glue applies that line, read from its
-    manifest, to the window's folder roots; which folders the server answers for stays the server's (ADR-25.2.1), so
-    the glue names no Tessera path."""
+    """The editor's manifest line decides where the server starts, a folder holding a Tessera clone at its root or
+    below it, and the glue searches that line's glob, read from its manifest, in each folder of the window; which
+    documents the server answers for stays the server's (ADR-25.2.1), so the glue names no Tessera path."""
     manifest = json.loads((REPO / EXTENSION / "package.json").read_text("utf-8"))
-    assert manifest["activationEvents"] == ["workspaceContains:.tessera/registries.toml"], manifest["activationEvents"]
+    assert manifest["activationEvents"] == ["workspaceContains:**/.tessera/registries.toml"], \
+        manifest["activationEvents"]
     glue = (REPO / EXTENSION / "extension.js").read_text("utf-8").lower()
     assert not [word for word in ("registries.toml", ".tessera", "showmessage") if word in glue], glue
     assert "packagejson" in glue and "activationevents" in glue, glue
@@ -490,14 +491,21 @@ class Uri {
   toString() { return `${this.scheme}://${this.path}`; }
 }
 
+class RelativePattern {
+  constructor(base, pattern) { this.base = base; this.pattern = pattern; }
+}
+// The manifest's own activation events, as VS Code hands them to the extension.
+const MANIFEST = require(require("path").join(require("path").dirname(extension), "package.json"));
+
 function load(world) {
   const vscode = {
     Uri,
+    RelativePattern,
     ViewColumn: { Beside: -2 },
     workspace: {
       getConfiguration: () => ({ get: (key, fallback) => fallback }),
       workspaceFolders: [{ uri: Uri.file("/work/clone") }],
-      fs: { stat: async (uri) => ({ uri }) },
+      findFiles: async (pattern) => [Uri.joinPath(pattern.base.uri, ".tessera/registries.toml")],
       onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
       onDidChangeTextDocument: () => ({ dispose() {} }),
       onDidCloseTextDocument: () => ({ dispose() {} }),
@@ -583,7 +591,7 @@ async function activated(start, answer) {
   const env = collection();
   const extension = load(world);
   const context = { subscriptions: [], environmentVariableCollection: env.api,
-                    extension: { packageJSON: { activationEvents: ["workspaceContains:.tessera/registries.toml"] } } };
+                    extension: { packageJSON: MANIFEST } };
   const exported = extension.activate(context);
   await settled();
   const outcome = world.failed === undefined ? "started" : `refused: ${world.failed}`;
@@ -1118,6 +1126,17 @@ class Uri {
   static joinPath(base, ...parts) { return new Uri(base.scheme, [base.path, ...parts].join("/")); }
   toString() { return `${this.scheme}://${this.path}`; }
 }
+class RelativePattern {
+  constructor(base, pattern) { this.base = base; this.pattern = pattern; }
+}
+// The manifest's own activation events, as VS Code hands them to the extension.
+const MANIFEST = require(require("path").join(require("path").dirname(extension), "package.json"));
+// A glob of VS Code's as a regular expression over a path relative to its base: `**/` any directories, none
+// included, `*` and `?` within one segment.
+function globbed(glob) {
+  const escaped = glob.split("**/").map((part) => part.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]"));
+  return new RegExp(`^${escaped.join("(?:.*/)?")}$`);
+}
 class CancellationTokenSource {
   constructor() { this.token = { isCancellationRequested: false }; this.disposed = false; }
   cancel() { this.token.isCancellationRequested = true; }
@@ -1127,14 +1146,20 @@ const ServerCancelled = -32802;
 const RequestCancelled = -32800;
 
 function world({ folders = ["/work/clone"], present = ["/work/clone/.tessera/registries.toml"], start = async () => undefined } = {}) {
-  const w = { requests: [], commands: [], logged: [], started: 0, providers: 0, documents: [], listeners: {}, variables: {}, cleared: 0 };
+  const w = { requests: [], commands: [], logged: [], started: 0, providers: 0, documents: [], listeners: {}, variables: {}, cleared: 0, searched: [] };
   const on = (name) => (listener) => { w.listeners[name] = listener; return { dispose() {} }; };
   const vscode = {
-    Uri, CancellationTokenSource, ViewColumn: { Beside: -2 },
+    Uri, RelativePattern, CancellationTokenSource, ViewColumn: { Beside: -2 },
     workspace: {
       getConfiguration: () => ({ get: (key, fallback) => fallback }),
       workspaceFolders: folders.map((path) => ({ uri: Uri.file(path) })),
-      fs: { stat: async (uri) => { if (!present.includes(uri.path)) throw new Error("ENOENT"); return {}; } },
+      // The workspace's file search: the paths below the pattern's folder that its glob matches, at most `max`.
+      findFiles: async (pattern, exclude, max) => {
+        const base = pattern.base.uri.path;
+        w.searched.push({ folder: base, glob: pattern.pattern, exclude, max });
+        const found = present.filter((path) => path.startsWith(`${base}/`) && globbed(pattern.pattern).test(path.slice(base.length + 1)));
+        return found.slice(0, max).map((path) => Uri.file(path));
+      },
       onDidChangeWorkspaceFolders: on("folders"),
       onDidChangeTextDocument: on("change"),
       onDidCloseTextDocument: on("close"),
@@ -1168,7 +1193,7 @@ function world({ folders = ["/work/clone"], present = ["/work/clone/.tessera/reg
   w.extension = require(extension);
   Module._load = original;
   const environmentVariableCollection = { set description(v) {}, replace(name, value) { w.variables[name] = value; }, clear() { w.variables = {}; w.cleared += 1; } };
-  w.context = { subscriptions: [], environmentVariableCollection, extension: { packageJSON: { activationEvents: ["workspaceContains:.tessera/registries.toml"] } } };
+  w.context = { subscriptions: [], environmentVariableCollection, extension: { packageJSON: MANIFEST } };
   return w;
 }
 
@@ -1233,6 +1258,13 @@ async function up(options) {
   added.listeners.folders({ added: [{ uri: Uri.file("/work/b") }, { uri: Uri.file("/work/b") }], removed: [] });
   await settle();
   report.added = { before, started: added.started, variables: added.variables };
+  // A folder above its clones, as a directory of several repositories opened whole: a clone declaring Tessera one
+  // or two levels below it starts the server, once, the search asking for one match; repositories that declare
+  // nothing, or a file of that name outside `.tessera/`, start none.
+  const above = await up({ folders: ["/work"], present: ["/work/plain/README.md", "/work/group/b/.tessera/registries.toml", "/work/a/.tessera/registries.toml"] });
+  report.above = { started: above.started, variables: above.variables, searched: above.searched };
+  const none = await up({ folders: ["/work"], present: ["/work/plain/README.md", "/work/plain/registries.toml", "/work/plain/tessera/registries.toml"] });
+  report.none = { started: none.started, providers: none.providers, variables: none.variables };
   // A server that fails to start leaves the terminals undeclared, and activation still returned the plugin.
   const failing = await up({ start: async () => { throw new Error("no tessr"); } });
   report.failing = { started: failing.started, variables: failing.variables, cleared: failing.cleared };
@@ -1431,6 +1463,17 @@ def test_ac232_the_server_starts_once_where_the_manifest_s_event_would_have_acti
     assert rule["added"] == {"before": 0, "started": 1, "variables": {"TESSERA_TERMINAL_LINKS": "editor"}}, \
         rule["added"]
     assert rule["failing"] == {"started": 1, "variables": {}, "cleared": 2}, rule["failing"]
+
+
+@pytest.mark.reads_repository
+def test_ac222_a_folder_above_a_clone_declaring_tessera_starts_the_server_and_one_declaring_nothing_does_not(rule):
+    """A window opened on a directory of several repositories: the manifest's glob, searched in the folder for one
+    match with the workspace's default excludes, finds a clone declaring Tessera below it and starts the one server,
+    which answers for each clone's documents (ADR-25.2.1); below a folder holding no such clone, no server starts."""
+    assert rule["above"] == {
+        "started": 1, "variables": {"TESSERA_TERMINAL_LINKS": "editor"},
+        "searched": [{"folder": "/work", "glob": "**/.tessera/registries.toml", "max": 1}]}, rule["above"]
+    assert rule["none"] == {"started": 0, "providers": 0, "variables": {}}, rule["none"]
 
 
 @pytest.mark.reads_repository
