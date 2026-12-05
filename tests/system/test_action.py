@@ -796,3 +796,183 @@ def test_every_checkout_leaves_no_credential_and_the_default_branch_runs_the_rel
             assert "persist-credentials: false" in block, f"{path.name}:{number + 1}: {block}"
     workflow = (REPO / ".github/workflows/tessera.yml").read_text("utf-8")
     assert "run: python3 ci/release_version.py" in workflow, workflow
+
+
+# -- The owner's approval validates (CONTRIBUTING.md): the review bell, the validator and the check `verdict` ----------
+
+VALIDATOR_WORKFLOWS = {name: REPO / f".github/workflows/{name}.yml" for name in ("review", "validator", "verdict")}
+
+
+def validator_module():
+    """`ci/validator.py`, loaded under a name of its own, so no other test sees it imported."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ci_validator_under_test", REPO / "ci/validator.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def workflow(name: str) -> dict:
+    import yaml
+    loaded = yaml.safe_load(VALIDATOR_WORKFLOWS[name].read_text("utf-8"))
+    # YAML 1.1 reads the key `on` as the boolean true.
+    loaded["on"] = loaded.pop(True)
+    return loaded
+
+
+@pytest.mark.reads_repository
+def test_the_bell_runs_the_pull_requests_definition_so_it_holds_no_permission_and_names_no_secret():
+    bell = workflow("review")
+    assert set(bell["on"]) == {"pull_request_review"} and bell["permissions"] == {}, bell
+    assert "secrets." not in VALIDATOR_WORKFLOWS["review"].read_text("utf-8")
+    for job in bell["jobs"].values():
+        assert "permissions" not in job and "environment" not in job, job
+        assert all("uses" not in step for step in job["steps"]), job
+
+
+@pytest.mark.reads_repository
+def test_only_the_default_branchs_definitions_name_a_secret_and_each_in_the_environment_validation():
+    """A secret of the repository's scope reaches every workflow a pull request defines; the App's key is an
+    environment secret, named only by the jobs of the two workflows that run the Default branch's definition."""
+    for path in sorted((REPO / ".github/workflows").glob("*.yml")):
+        text = path.read_text("utf-8")
+        if path.stem not in ("validator", "verdict"):
+            assert "secrets." not in text, f"{path.name} names a secret"
+            continue
+        loaded = workflow(path.stem)
+        assert set(loaded["on"]) <= {"workflow_run", "workflow_dispatch", "pull_request_target"}, loaded["on"]
+        for name, job in loaded["jobs"].items():
+            assert job["environment"] == "validation", (path.name, name)
+            assert "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)" in job["if"]
+            for step in job["steps"]:
+                assert "ref" not in step.get("with", {}), (path.name, step)
+                if "run" in step:
+                    assert "${{" not in step["run"] and "python3 -I ci/validator.py " in step["run"], step
+
+
+@pytest.mark.reads_repository
+def test_the_validator_runs_a_pinned_build_and_the_app_slug_is_one_name():
+    module = validator_module()
+    pinned = workflow("validator")["jobs"]["validate"]["env"]["TESSR_COMMIT"]
+    assert re.fullmatch(r"[0-9a-f]{40}", pinned), pinned
+    identity = (REPO / ".github/workflows/identity.yml").read_text("utf-8")
+    assert f"APP_SLUG: {module.APP_SLUG}\n" in identity
+    assert "\nimport tessr" not in (REPO / "ci/validator.py").read_text("utf-8")
+
+
+@pytest.mark.reads_repository
+def test_the_owners_file_reads_as_the_host_reads_it_and_refuses_a_rule_it_cannot_read():
+    module = validator_module()
+    rules = module.owners_rules((REPO / ".github/CODEOWNERS").read_text("utf-8"))
+    assert module.owners_of("docs/adr/ADR-001-x.md", rules) == ("coderoast-dev",)
+    assert module.owners_of(".github/workflows/verdict.yml", rules) == ("coderoast-dev",)
+    assert module.owners_of("action.yml", rules) == ("coderoast-dev",)
+    assert module.owners_of("src/tessr/doors/cli.py", rules) == ()
+    assert module.owners_of("docs/adrx/a.md", rules) == ()
+    last = module.owners_rules("/docs/ @a\n/docs/x.md @B # a comment\n/docs/y.md\n")
+    assert [module.owners_of(path, last) for path in ("docs/a.md", "docs/x.md", "docs/y.md")] == [("a",), ("b",), ()]
+    for line in ("*.md @a", "docs/ @a", "/docs/*.md @a", "/docs/ @org/team", "/docs/ a@b.c", "/ @a"):
+        with pytest.raises(module.Refusal):
+            module.owners_rules(line + "\n")
+
+
+@pytest.mark.reads_repository
+def test_an_approval_stands_until_its_author_requests_changes_or_it_is_dismissed():
+    module = validator_module()
+
+    def review(identifier, login, state, commit="a" * 40):
+        return {"id": identifier, "user": {"login": login}, "state": state, "commit_id": commit}
+
+    assert module.standing_approvals([review(1, "Owner", "APPROVED"), review(2, "owner", "COMMENTED", "b" * 40)]) == \
+        {"owner": ("a" * 40, 1)}
+    assert module.standing_approvals([review(1, "owner", "APPROVED"), review(2, "owner", "CHANGES_REQUESTED")]) == {}
+    assert module.standing_approvals([review(1, "owner", "DISMISSED")]) == {}
+    assert module.standing_approvals([review(1, "owner", "CHANGES_REQUESTED"), review(2, "owner", "APPROVED",
+                                                                                     "c" * 40)]) == {"owner": ("c" * 40, 2)}
+
+
+@pytest.mark.reads_repository
+def test_an_approval_covers_its_commit_the_apps_attested_validation_on_it_and_a_clean_update_from_main(tmp_path):
+    module = validator_module()
+    repo = str(tmp_path)
+
+    def run(*args):
+        return module.git(repo, *args).stdout.strip()
+
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
+
+    def commit(path, text, message):
+        write_lf(tmp_path / path, text)
+        module.git(repo, "add", path)
+        module.git(repo, "commit", "-q", "-m", message, env=env)
+        return run("rev-parse", "HEAD")
+
+    commit("base.txt", "base\n", "base")
+    run("switch", "-q", "-c", "work")
+    approved = commit("docs.md", "draft\n", "the approved head")
+    validation = commit("docs.md", "granted\n", "Validate the draft")
+    run("switch", "-q", "main")
+    on_main = commit("other.txt", "main moved\n", "main moves")
+    run("switch", "-q", "work")
+    module.git(repo, "merge", "-q", "--no-edit", "main", env=env)
+    update = run("rev-parse", "HEAD")
+    later = commit("docs.md", "an agent's later change\n", "after the approval")
+    run("switch", "-q", "-c", "forged", update)
+    write_lf(tmp_path / "planted.txt", "not in either parent\n")
+    module.git(repo, "add", "planted.txt")
+    module.git(repo, "commit", "-q", "--amend", "--no-edit", env=env)
+    forged_merge = run("rev-parse", "HEAD")
+    attested = {validation: approved}
+    graph = module.Graph(repo, "main", attested.get)
+    assert module.covered(approved, approved, graph)
+    assert module.covered(validation, approved, graph)
+    assert module.covered(update, approved, graph)
+    assert not module.covered(later, approved, graph), "a push after the approval"
+    assert not module.covered(forged_merge, approved, graph), "a merge whose tree is not git's clean merge"
+    assert not module.covered(validation, approved, module.Graph(repo, "main", {}.get)), "a validation unattested"
+    assert not module.covered(on_main, approved, graph)
+    assert module.uncovered({"docs.md": ("owner",)}, {"owner": (approved, 7)}, update, graph) == []
+    assert module.uncovered({"docs.md": ("owner",)}, {"owner": (approved, 7)}, later, graph) == ["docs.md"]
+    assert module.uncovered({"docs.md": ("owner",)}, {"someone": (later, 8)}, later, graph) == ["docs.md"]
+
+
+@pytest.mark.reads_repository
+def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from_their_own_files():
+    """A status or a check run that a branch's workflow posts is no workflow run of the event `pull_request`, and a run
+    of a pull request into another base, or of another workflow file, is not this pull request's."""
+    module = validator_module()
+    head = "h" * 40
+    pull = {"number": 5, "base": {"ref": "main", "repo": {"full_name": "o/r"}},
+            "head": {"ref": "work", "repo": {"full_name": "o/r"}}}
+
+    def run(identifier, path, status="completed", number=5, base="main", event="pull_request"):
+        return {"id": identifier, "event": event, "head_sha": head, "path": path, "status": status,
+                "pull_requests": [{"number": number, "base": {"ref": base}}]}
+
+    jobs = {1: [{"name": "tessera", "conclusion": "success"}], 2: [{"name": "linux", "conclusion": "success"},
+                                                                    {"name": "windows", "conclusion": "failure"}],
+            3: [{"name": "identity", "conclusion": "success"}], 4: [{"name": "tessera", "conclusion": "failure"}]}
+    green = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml"),
+             run(3, ".github/workflows/identity.yml")]
+    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == ([], [])
+    waiting, failed = module.judge_jobs(green + [run(4, ".github/workflows/tessera.yml")],
+                                        lambda found: jobs[found["id"]], pull, head)
+    assert waiting == [] and failed == ["tessera: run 4 concluded failure"], failed
+    for stranger in (run(1, ".github/workflows/forged.yml"), run(1, ".github/workflows/tessera.yml", number=6),
+                     run(1, ".github/workflows/tessera.yml", base="evil"),
+                     run(1, ".github/workflows/tessera.yml", event="push")):
+        waiting, failed = module.judge_jobs([stranger] + green[1:], lambda found: jobs[found["id"]], pull, head)
+        assert waiting == ["tessera: no run of .github/workflows/tessera.yml for this head yet"] and failed == []
+    waiting, _ = module.judge_jobs([run(1, ".github/workflows/tessera.yml", status="queued")] + green[1:],
+                                   lambda found: jobs[found["id"]], pull, head)
+    assert waiting == ["tessera: run 1 is queued"]
+    fork = {"number": 9, "base": {"ref": "main", "repo": {"full_name": "o/r"}},
+            "head": {"ref": "work", "repo": {"full_name": "f/r"}}}
+    assert module.of_this_pull_request({"pull_requests": [], "head_branch": "work",
+                                        "head_repository": {"full_name": "f/r"}}, fork)
+    assert not module.of_this_pull_request({"pull_requests": [], "head_branch": "work",
+                                            "head_repository": {"full_name": "o/r"}}, pull)
+    assert module.skips_ci("Fix\n\n[skip ci]") and module.skips_ci("x\n\nskip-checks: true") and \
+        not module.skips_ci("skip the CI flakes")

@@ -22,6 +22,40 @@ number when your change lands.
 **The contributor licence agreement.** A pull request is accepted only once its author has signed the project's
 contributor licence agreement.
 
+## The owner's approval validates
+
+In this repository every branch drafts (`policy.draft = "all"`), and the agents work on branches of this repository,
+not forks. A pull request that mints holds Drafts under Provisional ids, so its `tessera` check is red. The owner's
+approving review of its head is the validation, and nobody types a command:
+
+1. **The review rings a bell.** `.github/workflows/review.yml` runs on every review as the pull request defines it,
+   so it holds no permission and names no secret. Its completion starts the two workflows below, which run as the
+   Default branch defines them, in the environment `validation`. That environment admits the Default branch alone,
+   and it holds the key of the GitHub App `coderoasted-tessera-validator`. No secret may live in the repository's or
+   the organization's scope: a workflow a pull request defines receives every one of them.
+2. **The validator validates.** `.github/workflows/validator.yml` reads the pull request again from the API. It acts
+   only when an account that the Default branch's `.github/CODEOWNERS` names for every owned path the change touches
+   has a standing approval of the present head, the branch is of this repository, and the change touches nothing
+   under `.github/`, `ci/` or `action.yml`. Such a pull request is validated at the desk: `tessr draft stop --plan`.
+   In a fresh clone of the approved commit it runs `tessr system fetch`, `tessr draft stop --plan`, `tessr draft stop
+   --digest` of that plan and `tessr check`, with the build of `tessr` that the workflow pins (`TESSR_COMMIT`), never
+   the Default branch's `src/`. It commits the result on the branch as the App, `Validate the draft`, signed by GitHub,
+   while the branch is still at the approved commit. It reads the commit's tree back, attests it with the App's check
+   `validation`, and arms auto-merge as the App. A refusal is that check, failed, on the head, with its reason.
+3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
+   like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
+   the App. It passes when the jobs `tessera`, `linux` and `identity` ran as this pull request's workflow runs on its
+   head and succeeded. When the change touches an owned path, an owner's approval must also cover the head: the
+   approved commit itself, the App's attested validation commit on top of it, or a clean "Update branch" merge of the
+   Default branch. So a push after the approval, a status a branch posts, and a head whose message skips CI all leave
+   `verdict` short of success. Then auto-merge lands the pull request.
+
+A run that stopped part way is run again: the run's "Re-run", or **Actions → validator → Run workflow** with the pull
+request's number. A number already granted stays granted, `tessr draft stop` finishes the validation from the fresh
+clone, and the commit, the attestation and the armed merge are each made once. A drafted ending, a retirement for
+instance, still lands written by no validation: `tessr sync` on `main` records it after the landing. Moving
+`TESSR_COMMIT` is a change to an owned file, and so it is the owner's to approve.
+
 ## Where the code lives, and how to run the tests
 
 `src/tessr/` holds `__init__.py` (the version constants), `__main__.py` (`python -m tessr` runs the CLI) and nine

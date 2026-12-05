@@ -11,11 +11,21 @@
 # reads so through the commits API). The committer email alone is forgeable from any clone, so the commit is exempt
 # only when GitHub's commits API reports its signature verified: no one but GitHub signs with that key.
 #
+# A second exemption: the validation commit the App coderoasted-tessera-validator makes on an approved pull request
+# (CONTRIBUTING.md, "The owner's approval validates"). It is exempt only when all of these hold: its author email is
+# exactly the App bot's noreply address, `<the bot's account id>+coderoasted-tessera-validator[bot]@users.noreply.github.com`;
+# GitHub's commits API links the author to the login `coderoasted-tessera-validator[bot]` and reports the signature
+# verified (GitHub signs a commit the App makes through the API); and the App's own check run `validation` on that
+# commit succeeded and names the commit's parent. The email, and even a signed commit carrying it, can be produced
+# through the API by any writer; a check run of the App can be posted only with the App's key. The App posts it within
+# seconds of the commit, so the job waits for it up to two minutes.
+#
 # A push to main runs nothing here: main moves only through pull requests, whose commits this job has judged.
 name: identity
 on:
   pull_request:
 permissions:
+  checks: read
   contents: read
 jobs:
   identity:
@@ -32,6 +42,7 @@ jobs:
         env:
           AGENT_LOGIN: coderoast-agents
           AGENT_EMAIL: agents@coderoast.fr
+          APP_SLUG: coderoasted-tessera-validator
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           ACTOR: ${{ github.actor }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -49,6 +60,27 @@ jobs:
           echo "::stop-commands::$token"
           checked=0
           refused=()
+          # Whether the commit $1 is the App's validation commit, as the header says.
+          validation() {
+            local sha="$1" bot="${APP_SLUG}[bot]" account email login verified parent attempt
+            email="$(git log -1 --format=%ae "$sha")"
+            case "$email" in *"+$bot@users.noreply.github.com") ;; *) return 1 ;; esac
+            account="$(gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)"
+            [ "$email" = "$account+$bot@users.noreply.github.com" ] || return 1
+            login="$(gh api "repos/$REPOSITORY/commits/$sha" --jq '.author.login // ""')"
+            verified="$(gh api "repos/$REPOSITORY/commits/$sha" --jq '.commit.verification.verified')"
+            [ "$login" = "$bot" ] && [ "$verified" = true ] || return 1
+            parent="$(git log -1 --format=%P "$sha")"
+            [ "$(wc -w <<< "$parent")" -eq 1 ] || return 1
+            for attempt in $(seq 1 24); do
+              if [ "$(gh api "repos/$REPOSITORY/commits/$sha/check-runs?check_name=validation&filter=all" --jq \
+                "[.check_runs[] | select(.app.slug == \"$APP_SLUG\" and .conclusion == \"success\" and .external_id == \"$parent\")] | length")" -gt 0 ]; then
+                return 0
+              fi
+              [ "$attempt" -eq 24 ] || sleep 5
+            done
+            return 1
+          }
           while read -r sha; do
             [ -n "$sha" ] || continue
             checked=$((checked + 1))
@@ -66,6 +98,10 @@ jobs:
                 continue
               fi
             fi
+            if validation "$sha" < /dev/null; then
+              echo "exempt: $(git log -1 --format='%h %s' "$sha") (the App's validation commit, signed and attested)"
+              continue
+            fi
             refused+=("$sha")
           done <<< "$range"
           for sha in "${refused[@]}"; do
@@ -73,7 +109,7 @@ jobs:
           done
           echo "::$token::"
           if [ "${#refused[@]}" -eq 0 ]; then
-            echo "identity: $checked commits of $BASE..$HEAD, each by $AGENT_EMAIL or a merge GitHub signed"
+            echo "identity: $checked commits of $BASE..$HEAD, each by $AGENT_EMAIL, a merge GitHub signed or the App's validation"
             exit 0
           fi
           echo "::error title=identity::${#refused[@]} of $checked commits are not authored and committed as $AGENT_EMAIL"
