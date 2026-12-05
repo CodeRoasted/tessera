@@ -11028,30 +11028,36 @@ As committed, with the build of AC-476 to AC-482:
 
 ## AC-draft-2f09e2-2 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
 
-Decided, not built: which git the engine starts on Windows. Its clause on a `git.exe` at the clone's root is built.
+Decided, not built: which git the engine starts on Windows.
 
 A **`remote` subcommand** is `fetch`, `push`, `ls-remote` or `remote`, or any other the engine's catalog of git
 subcommands declares with the reach `remote`; a **`clone` subcommand** is every other the catalog declares. **L** is
 the first `git.exe` among the absolute directories `PATH` names. **E** is what L answers to `--exec-path`, and **R**
-the file `E\..\..\bin\git.exe`.
+the file `E\..\..\bin\git.exe`. In git's trace, **a git the engine started** is one whose session has no git above
+it: a git that another git starts, the `upload-pack` of a fetch among them, is not judged below.
 
 On the machine of AC-188, where L is Git for Windows' launcher (`<root>\cmd\git.exe` on a desk install,
 `<root>\bin\git.exe` on the hosted runner, `<root>` being `E\..\..\..`), with `GIT_TRACE2_EVENT` naming a
-directory, one engine serves one `tessr resolve` and one `tessr system fetch` against a `file://` origin:
+directory, one engine serves 50 requests of `tessr resolve` and one `tessr system fetch` against a `file://` origin:
 
-- every traced git of a `clone` subcommand names the engine's interpreter first in its `cmd_ancestry`, and no
-  `git.exe`: the engine started R itself;
-- every traced git of a `remote` subcommand names `git.exe` first in its `cmd_ancestry`: the launcher started it;
-- no traced git runs a subcommand the catalog does not declare;
-- the engine's log names L and R;
-- in a clone whose root holds a `git.exe` that writes a marker file, `tessr status` exits 0 and no marker exists;
+- every git the engine started for a `clone` subcommand names the engine's interpreter first in its `cmd_ancestry`,
+  and no `git.exe`: the engine started R itself;
+- every git the engine started for a `remote` subcommand names `git.exe` first in its `cmd_ancestry`: the launcher
+  started it;
+- no git the engine started runs a subcommand the catalog does not declare;
+- the trace holds one `--exec-path` question of L and one of R, and the engine's log names both files;
+- in a clone whose root holds a file `git.exe` that is not git, `tessr status` exits 0 and that file is never
+  started;
 - with the engine started from an environment that holds `MSYSTEM=UCRT64` and a `PATH` naming the launcher's folder
   and none of Git for Windows' other folders, AC-184's scenario of a clean filter passes, and a clean filter that
-  records its `MSYSTEM` and its `PATH` records the `MSYSTEM`, and the same entries of `PATH`, that it records when
-  `git` runs it from that environment outside the engine.
+  records its `MSYSTEM` and its `PATH` records the `MSYSTEM`, and the same set of `PATH` entries, that it records
+  when `git` runs it from that environment outside the engine.
 
 On every platform, the resolution is given a fabricated installation: its files, their identities, and what each
-answers to `--exec-path`. It answers L, so that the engine starts every subcommand by L, when:
+answers to `--exec-path`. It answers R when E is an absolute path with a drive, a file stands at R and is not L, L is
+`<root>\cmd\git.exe` or `<root>\bin\git.exe`, and R answers E; it answers R too when L is one of those two files
+reached by another spelling of its path, the two being compared by file identity. It answers L, so that the engine
+starts every subcommand by L, when:
 
 - the file at R answers another `--exec-path` than L does;
 - L is neither `<root>\cmd\git.exe` nor `<root>\bin\git.exe`: a copy of the launcher in a third directory, or a
@@ -11059,13 +11065,9 @@ answers to `--exec-path`. It answers L, so that the engine starts every subcomma
 - E is a POSIX path, or a path with no drive and no UNC root;
 - no file stands at R, or R is L.
 
-It answers R when L is `<root>\cmd\git.exe` or `<root>\bin\git.exe` reached by another spelling of its path, the
-two being compared by file identity.
+When starting R, or L, fails because its file is gone, the request answers `E-GIT` naming that path, and the next
+request asks `--exec-path` again.
 
 On Linux and on Windows, a subcommand the catalog does not declare, started through `Git`, is refused
-`E-ENGINE-INTERNAL` and starts no process. The catalog's subcommands are exactly those the engines of one traced run
-of the suite ran, so a subcommand no engine runs any more stands in no line of it.
-
-The effect is published, never asserted: on the desk machine and on the hosted runner, before and after, the median
-of 100 `git rev-parse` calls started as the engine starts them, and the median latency of a refused `resolve` under
-two doors, each with its machine, its Git for Windows version and its commit.
+`E-ENGINE-INTERNAL` and starts no process. The catalog's subcommands are exactly the subcommands the package's
+sources pass to `Git`, read from their syntax trees, so a subcommand no call site names stands in no line of it.
