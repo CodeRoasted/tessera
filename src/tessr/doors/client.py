@@ -96,13 +96,47 @@ def uncreated(endpoint_path: Path, refusal: OSError) -> TesseraError:
                 SYSTEMROOT_NEXT if unset else SOCKET_NEXT)
 
 
+_SIO_TCP_INITIAL_RTO = 0x98000011
+"""Windows' `WSAIoctl` code that sets a socket's initial retransmission timeout and its SYN retransmissions."""
+_NO_SYN_RETRANSMISSIONS = bytes((0xFF, 0xFF, 0xFE, 0x00))
+"""`TCP_INITIAL_RTO_PARAMETERS` with the system's initial round trip (`TCP_INITIAL_RTO_UNSPECIFIED_RTT`) and no SYN
+sent again (`TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS`)."""
+_WSA_IOCTL: list[Callable[..., int]] = []
+"""`ws2_32.WSAIoctl`, loaded at the first connection of a Windows process."""
+
+
+def refused_at_once(sock: socket.socket) -> None:
+    """On Windows, a connection to a port that nothing listens on is refused at once, as on POSIX: Windows otherwise
+    sends the SYN twice more after the refusal, and the refusal reaches the client 2 s after its attempt (measured on
+    2026-12-05, Windows 11, Python 3.12.10: 2.03 s on each of three attempts at the loopback port of an engine that
+    holds its lock and does not listen; 0.2 ms with no SYN sent again). The engine is on the loopback interface, where
+    a SYN is never lost, so sending it again only delays the refusal the client polls past (`Client.request`). A
+    Windows whose socket refuses the setting connects as it does by default."""
+    if os.name != "nt":
+        return
+    if not _WSA_IOCTL:
+        import ctypes  # Windows only, at the first connection: no other process loads it for this
+        from ctypes import wintypes
+
+        ioctl = ctypes.WinDLL("ws2_32").WSAIoctl
+        ioctl.argtypes = (ctypes.c_size_t, wintypes.DWORD, ctypes.c_char_p, wintypes.DWORD, ctypes.c_void_p,
+                          wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p, ctypes.c_void_p)
+        ioctl.restype = ctypes.c_int
+        _WSA_IOCTL.append(lambda fd: ioctl(fd, _SIO_TCP_INITIAL_RTO, _NO_SYN_RETRANSMISSIONS,
+                                           len(_NO_SYN_RETRANSMISSIONS), None, 0, ctypes.byref(wintypes.DWORD()), None,
+                                           None))
+    _WSA_IOCTL[0](sock.fileno())
+
+
 class _Connection(http.client.HTTPConnection):
     """A connection to the engine whose socket is created by `new_socket`, so a refusal of its creation is `Uncreated`
-    and a refusal of its connection an `OSError`, told apart by the call that failed (ADR-3.2)."""
+    and a refusal of its connection an `OSError`, told apart by the call that failed (ADR-3.2); refused at once on
+    Windows too (`refused_at_once`)."""
 
     def connect(self) -> None:
         sock = new_socket()
         try:
+            refused_at_once(sock)
             sock.settimeout(self.timeout)
             sock.connect((self.host, self.port))
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)

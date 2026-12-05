@@ -357,6 +357,11 @@ NOT_STORES = {
                                      "nothing a request computed from git",
     "tessr.foundation.gitio._GIT_PROGRAMS": "the file each PATH value names as git, found in the file system's "
                                             "directories; nothing a request computed from git",
+    "tessr.foundation.gitio._REAL_BINARIES": "the binary behind each git launcher, found in the file system and asked "
+                                             "of each git's `--exec-path`; nothing a request computed from a "
+                                             "repository",
+    "tessr.foundation.gitio._REPORT": "the engine's log, named once at the engine's start; no git",
+    "tessr.doors.client._WSA_IOCTL": "Windows' `WSAIoctl`, loaded at a client's first connection; no git",
 }
 """Module-level objects written after import that hold nothing a request computed from git, with the reason."""
 
