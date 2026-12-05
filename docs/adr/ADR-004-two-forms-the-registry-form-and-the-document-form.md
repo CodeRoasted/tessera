@@ -17,6 +17,26 @@ Tessera must work on their documents as they are, without guessing.
     make every name parse back to its number, and ends in `.md`; a name that states a number the
     template cannot own (`ADR-012.md` under `{PREFIX}-{n}.md`) is refused `E-FORM-NAME`, since a reader
     would take it for that number. The title part is never compared, so retitling never moves a file.
+    - **A file name's title field holds at most 60 characters.** Where Tessera renders `{title}` from a title, it
+      writes the title's slug whole when the slug holds at most 60 characters. Otherwise it writes the slug's leading
+      words that fit in 60, a word being what stands between two `-`; where the first word alone is longer, that
+      word's first 60 characters. A character is a Unicode code point, under either slug policy. A cut that leaves
+      digits alone is written as an all-digit slug is, `h` first, within the 60.
+      - **Only the file name is cut.** A heading's slug, a declared name's key and the Entry's title stay whole, so
+        no Address changes.
+      - **Only a name Tessera renders from a title**: a mint, a draft given its number, a move to a template that
+        adds `{title}`. A title field carried over from an existing name is kept as it is, and no existing file is
+        renamed: a name longer than the cap parses as before.
+      - **Two entries may share a cut title.** The number tells their files apart, as it does for two entries of one
+        title.
+      - **Not chosen.** A cap on the whole path: the storage path would then decide how a title is cut. A hash of the
+        dropped words: the number already makes the name unique. A setting: a template without `{title}` names files
+        by number alone. A refusal of a long title: the title is the document's heading, and its length is the
+        writer's.
+      - **What breaks if this is wrong.** With no cap, a title of 200 characters renders a name longer than 200.
+        Windows opens no path of 260 characters or more unless `core.longpaths` is set, so a clone under an ordinary
+        root fails its checkout with `Filename too long`. With a cap set too low, two files of a Registry read alike
+        in a listing.
   - The **Document form** addresses the inside. Undeclared, it is the **default form**: plain
     markdown read best effort (heading slugs, list positions, opt-in `{#id}` anchors), fixed by a
     golden fixture (RUL-15). Declared, it is a list of **label rules** (`on`, `shape`, `syntax`,
@@ -232,3 +252,4 @@ Tessera must work on their documents as they are, without guessing.
 - AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
+- AC-draft-663908-1 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words

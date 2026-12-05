@@ -11367,3 +11367,21 @@ member whose membership is private, an outside account with a fork, and a bot.
   base action resolves and runs at the pinned commit and reports the run's cost; a called job holds no more than
   the permissions its caller states; the author's association reads `MEMBER` for the member whose membership is
   private.
+
+## AC-draft-663908-1 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
+
+Under `file_name = "{PREFIX}-{n:03}-{title}.md"` and the `ascii` slug policy, `tessr mint adr "<title>"` writes:
+
+- for a title whose slug holds exactly 60 characters, the slug whole;
+- for "The consistency review: a model reads a knowledge change against a packet the engine computes",
+  `ADR-001-the-consistency-review-a-model-reads-a-knowledge-change.md`: 55 characters, the next word making 63;
+- for a slug whose 61st character is `-`, its first 60 characters;
+- for a title whose first word holds 70 letters, that word's first 60;
+- for a title whose first word holds 70 digits, `h` and its first 59 digits.
+
+Under the `unicode` policy, a title of 70 CJK letters with no space gives its first 60. In each case the Entry file's
+heading holds the whole title, the Ledger row's locator is the path written, `tessr check` exits 0 and `tessr brief
+ADR-1` resolves. Two mints of one title longer than the cap write two files that differ by their number alone. A draft
+whose title is longer than the cap takes the cut name when it is given its number. A file already in the Registry
+whose title field holds 137 characters keeps its name through `tessr mint`, `tessr check` and a `tessr registry move`
+to a template that keeps `{title}`.

@@ -193,9 +193,14 @@ def slug(text: str, policy: str = DEFAULT_POLICY) -> str:
     result = "-".join(_runs(text, policy))
     if result == "":
         return EMPTY_SLUG
-    all_digits = (all(char in "0123456789" for char in result) if policy == "ascii"
-                  else all(category_class(ord(char)) == "d" for char in result))
-    return DIGIT_PREFIX + result if all_digits else result
+    return DIGIT_PREFIX + result if all_digits(result, policy) else result
+
+
+def all_digits(text: str, policy: str = DEFAULT_POLICY) -> bool:
+    """Whether every character of `text` is a digit under `policy`, so that a slug of it starts with `DIGIT_PREFIX`:
+    an ASCII digit under `ascii`, a decimal digit of any script under `unicode`."""
+    return (all(char in "0123456789" for char in text) if policy == "ascii"
+            else all(category_class(ord(char)) == "d" for char in text))
 
 
 def token_set(text: str, policy: str = DEFAULT_POLICY) -> frozenset[str]:
