@@ -137,6 +137,33 @@ it expected), the mint exits 1 with `E-MINT-EXISTS`, the number granted, its mes
 now that Entry's document and its `next:` `keep it as ADR-<n>, or move it away and retire ADR-<n>`; `tessr
 resolve` reads the Entry bound at that file. No message of either says `gap`.
 
+**With `--also`**, on a remote whose Registry `dec` holds no number, in a clone that does not draft:
+
+- `tessr mint dec "Gamma" --also "Alpha" --also "Beta"` exits 0 and prints `DEC-1`, `DEC-2` and `DEC-3` on three
+  lines, in that order, granted to `Gamma`, `Alpha` and `Beta`; the Ledger of `dec` gains one commit, whose `op` is
+  `mint 1 Gamma`, `mint 2 Alpha`, `mint 3 Beta`; the batch pushes once and reads that push back once. Its `--json`
+  answer is `DEC-1`'s Entry with `also`, the Entries of `DEC-2` and `DEC-3` in order;
+- with one of the titles empty, padded with whitespace or holding a newline, the mint exits 1 with `E-MINT-TITLE`;
+  with a file at the path the second title's number would take, it exits 1 with `E-MINT-EXISTS` located at that
+  path, and a mint of the first title alone then takes `DEC-1`; with `max_entries` lower than the count the batch
+  would reach, it exits 1 with `E-MINT-COUNT`; in each case no ref of the remote moves, and the working tree is
+  unchanged;
+- in a File registry whose rows are keyed by their text, a batch repeating a key exits 1 with `E-MINT-EXISTS` and
+  writes no row, and a batch of two keys writes their two rows in the order typed;
+- `--plan` with `--also` prints `would mint`, then the bytes, of each title at the numbers it would take, in order,
+  and writes nothing; it refuses what the mint refuses;
+- queued in one engine between single mints, a batch takes consecutive numbers in the one Ledger commit of the
+  group, the mints after it the numbers after it; a batch refused at the grant leaves its numbers to the mints
+  queued after it, each judged again on the number it then expects; a batch refused for a repeated row key leaves
+  that key to a mint queued after it;
+- a clone minting batches of three while another clone mints single titles at the same moment on the same remote
+  gets consecutive numbers for each batch, and no number is granted twice;
+- under `policy.draft = "all"`, the batch writes each title's file under a Provisional id, the `k` of each one more
+  than the last in the order typed, and no ref of the remote is written; a batch with a refused title writes nothing;
+- given the Global registry's key, `--also` exits 1 with `E-CLI-USAGE` located at `--also`, with or without
+  `--plan`, its `next:` the mint of the first name alone with its options, and nothing is written;
+- given a Registry's prefix for its key, the `E-MINT-REGISTRY` refusal's `next:` keeps every `--also` title.
+
 ## AC-14 — One engine
 
 Starting a second engine in a clone exits without serving; the CLI

@@ -111,6 +111,16 @@ def test_ac464_records_listed_as_history_lift_the_refusal_and_padded_ids_alone_n
     assert (again.code, again.out) == (0, "DEC-1\tdocs/dec/DEC-1.md\n"), shown(again)
 
 
+def test_ac464_a_batch_mint_refused_names_its_whole_command_with_every_also_title(world):
+    cited, remote = remote_clone(world, "batch", {"README.md": "# Acme\n\nDecided in DEC-005.\n"},
+                                 '\n[citations]\ndebt = ["README.md"]\n')
+    before = world.remote_refs(remote)
+    refused = world.tessr(cited, "mint", "dec", "Use Postgres", "--also", "Cache reads")
+    assert refused.code == 1 and refused.err.endswith(
+        'then mint again: tessr mint dec "Use Postgres" --also "Cache reads"\n'), shown(refused)
+    assert world.remote_refs(remote) == before, "a refused batch moved a ledger ref"
+
+
 def test_ac464_a_registry_with_a_grant_is_never_refused(world):
     repo, _ = remote_clone(world, "granted", {"docs/dec/DEC-1.md": "# DEC-1 — One\n", **RECORDS})
     minted = world.tessr(repo, "mint", "dec", "Two")
