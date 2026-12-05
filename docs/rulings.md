@@ -1845,7 +1845,7 @@ None of these changes what grants a number. They are built after the engineering
 
 **Informs:** RUL-188; RUL-67; ADR-2.2; AC-475.
 
-## RUL-draft-2d473b-1 — Tessera's Python floor is 3.12
+## RUL-194 — Tessera's Python floor is 3.12
 
 **Date:** 2026-12-04.
 
