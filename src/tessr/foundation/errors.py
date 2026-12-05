@@ -294,7 +294,7 @@ CATALOG: dict[str, Code] = {
     "E-DRAFT-SHARED": Code(
         EXIT_REFUSED,
         (
-         "This tree drafts: its .tessera/moves holds the line drafting, and the command writes a Ledger or a "
+         "This tree drafts: its .tessera/moves holds the line \"drafting\", and the command writes a Ledger or a "
          "ref of the remote, which nothing does before the draft's owner validates it with tessr draft stop. "
          "Nothing is written."),
         "docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch"),
@@ -307,7 +307,7 @@ CATALOG: dict[str, Code] = {
     "E-MOVES-DRAFTING": Code(
         EXIT_REFUSED,
         (
-         "The line drafting of .tessera/moves stands in a tree that lands: the Default branch's, a commit's, or "
+         "The line \"drafting\" of .tessera/moves stands in a tree that lands: the Default branch's, a commit's, or "
          "a staged tree on the Default branch or with HEAD detached; or tessr draft start runs on the Default "
          "branch. A drafting branch leaves the mode by its validation, tessr draft stop, before it lands."),
         "docs/user-guide/003-drafts-and-agents.md#1-the-route-of-a-drafting-branch"),

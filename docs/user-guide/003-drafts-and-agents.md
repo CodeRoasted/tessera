@@ -94,7 +94,7 @@ tessr init > /dev/null
    would retire DEC-2 "Poll for jobs", reason "Replaced by a queue"
    endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after the landing
    decisions: computed against ledger 6d045c4b0810e56953df1105ae821931e7c35b8e
-   drafting: nothing above is written until the draft is validated, which also deletes the line drafting at .tessera/moves:1
+   drafting: nothing above is written until the draft is validated, which also deletes the line "drafting" at .tessera/moves:1
    digest 1670feece421d804
    next: once its owner has reviewed the draft: tessr draft stop --digest 1670feece421d804
    ```
@@ -153,7 +153,7 @@ git switch -q -c second-work && tessr draft start > /dev/null
 
 ```
 $ tessr retire DEC-1 --now --reason "Obsolete"  # exits 1
-tessr: error[E-DRAFT-SHARED]: --now: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1.
+tessr: error[E-DRAFT-SHARED]: --now: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found the line "drafting" at .tessera/moves:1.
   next: tessr retire DEC-1 --reason Obsolete
 ```
 
