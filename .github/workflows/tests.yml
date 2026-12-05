@@ -122,7 +122,7 @@ jobs:
         run: |
           bin="$RUNNER_TEMP/claude-code"
           mkdir -p "$bin"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$bin/claude" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$bin/claude" \
             "https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION/linux-x64/claude"
           echo "$CLAUDE_CODE_SHA256  $bin/claude" | sha256sum --check --strict -
           chmod +x "$bin/claude"
@@ -141,7 +141,7 @@ jobs:
         run: |
           dir="$RUNNER_TEMP/node"
           mkdir -p "$dir"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/node.tar.xz" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/node.tar.xz" \
             "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz"
           echo "$NODE_SHA256  $RUNNER_TEMP/node.tar.xz" | sha256sum --check --strict -
           tar -xJf "$RUNNER_TEMP/node.tar.xz" -C "$dir" --strip-components=1
@@ -161,7 +161,7 @@ jobs:
         run: |
           dir="$RUNNER_TEMP/node-old"
           mkdir -p "$dir"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/node-old.tar.xz" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/node-old.tar.xz" \
             "https://nodejs.org/dist/v$NODE_OLD_VERSION/node-v$NODE_OLD_VERSION-linux-x64.tar.xz"
           echo "$NODE_OLD_SHA256  $RUNNER_TEMP/node-old.tar.xz" | sha256sum --check --strict -
           tar -xJf "$RUNNER_TEMP/node-old.tar.xz" -C "$dir" --strip-components=1
@@ -176,7 +176,7 @@ jobs:
         run: |
           dir="$RUNNER_TEMP/vscode"
           mkdir -p "$dir"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/vscode.tar.gz" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/vscode.tar.gz" \
             "https://update.code.visualstudio.com/$VSCODE_VERSION/linux-x64/stable"
           echo "$VSCODE_SHA256  $RUNNER_TEMP/vscode.tar.gz" | sha256sum --check --strict -
           tar -xzf "$RUNNER_TEMP/vscode.tar.gz" -C "$dir" --strip-components=1
@@ -224,7 +224,7 @@ jobs:
           export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
           test "$(node --version)" = "v$NODE_VERSION"
           echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(nproc)"
-          for program in $(which -a node); do echo "node on the PATH: $program $("$program" --version)"; done
+          while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
 
           if [ "$PART" = slow ]; then
             set -- -m slow
@@ -351,7 +351,7 @@ jobs:
         run: |
           bin="$(cygpath -u "$RUNNER_TEMP")/claude-code"
           mkdir -p "$bin"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$bin/claude.exe" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$bin/claude.exe" \
             "https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION/win32-x64/claude.exe"
           echo "$CLAUDE_CODE_SHA256  $bin/claude.exe" | sha256sum --check --strict -
           test "$("$bin/claude.exe" --version | cut -d' ' -f1)" = "$CLAUDE_CODE_VERSION"
@@ -368,7 +368,7 @@ jobs:
           temp="$(cygpath -u "$RUNNER_TEMP")"
           for pair in "node $NODE_VERSION $NODE_SHA256" "node-old $NODE_OLD_VERSION $NODE_OLD_SHA256"; do
             set -- $pair
-            curl -fsSL --proto '=https' --tlsv1.2 -o "$temp/$1.zip" "https://nodejs.org/dist/v$2/node-v$2-win-x64.zip"
+            curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$temp/$1.zip" "https://nodejs.org/dist/v$2/node-v$2-win-x64.zip"
             echo "$3  $temp/$1.zip" | sha256sum --check --strict -
             python -m zipfile -e "$temp/$1.zip" "$temp"
             mv "$temp/node-v$2-win-x64" "$temp/$1"
@@ -384,7 +384,7 @@ jobs:
           VSCODE_SHA256: 0d47f5bbff72499c6a4a92f6d72dd8cc5ba4606185f624465032626614119d61
         run: |
           temp="$(cygpath -u "$RUNNER_TEMP")"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$temp/vscode.zip" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$temp/vscode.zip" \
             "https://update.code.visualstudio.com/$VSCODE_VERSION/win32-x64-archive/stable"
           echo "$VSCODE_SHA256  $temp/vscode.zip" | sha256sum --check --strict -
           python -m zipfile -e "$temp/vscode.zip" "$temp/vscode"
@@ -410,7 +410,7 @@ jobs:
           export PATH="$PATH:$temp/node-old"
           test "$(node --version)" = "v$NODE_VERSION"
           echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(nproc)"
-          for program in $(which -a node); do echo "node on the PATH: $program $("$program" --version)"; done
+          while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
 
           if [ "$PART" = slow ]; then
             set -- -m slow

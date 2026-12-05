@@ -1368,12 +1368,13 @@ def answer_seconds(retry_seconds: float) -> float:
     return 2 * (retry_seconds + ANSWER_MARGIN_SECONDS)
 
 
-def serve(worktree: Path, ready: int | None = None) -> int:
+def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
     """The engine of the clone at `worktree` (UG-21.1): its settings checked before it takes its lock (ADR-3.2), a
     refusal written to its log as one line; then the lock, `engine.json`, and the requests until it stops. Once it
     serves, one byte is written to the descriptor `ready`, when given, which is then closed: the client that started
     the engine waits on it rather than polling (`Client.request`); a client gone meanwhile changes nothing. Once the
-    lock is released, the connections the stop was answered on are closed (`_Server.let_go`)."""
+    lock is released, the connections the stop was answered on are closed (`_Server.let_go`). `serving`, when given, is
+    called once the line that says the engine serves is written (`_ServingLog`)."""
     try:
         settings = engine_settings(os.environ)
     except TesseraError as exc:
@@ -1407,6 +1408,8 @@ def serve(worktree: Path, ready: int | None = None) -> int:
         print(f"tessr engine {os.getpid()}: serving at most {quantity(limit.connections, 'connection', 'connections')} "
               f"(descriptor budget {limit.budget}, {quantity(limit.workers, 'worker', 'workers')} for "
               f"{quantity(limit.cpus, 'CPU', 'CPUs')})", file=sys.stderr, flush=True)
+        if serving is not None:
+            serving()
         engine.start()
         if ready is not None:
             _tell_ready(ready)
@@ -1435,12 +1438,38 @@ def _tell_ready(ready: int) -> None:
         os.close(ready)
 
 
+class _ServingLog:
+    """The lines the engine writes about itself only once it serves: which git it starts (ADR-29.2.3), found at its
+    first git call, before its lock is taken. Held until the line that says it serves, so a start that loses the lock or
+    fails writes only its own line (UG-21.3); written at once afterwards, when a git no longer starts and is found
+    again."""
+
+    def __init__(self) -> None:
+        self._held: list[str] | None = []
+        self._lock = threading.Lock()
+
+    def write(self, line: str) -> None:
+        with self._lock:
+            if self._held is not None:
+                self._held.append(line)
+                return
+        print(f"tessr engine {os.getpid()}: {line}", file=sys.stderr, flush=True)
+
+    def serving(self) -> None:
+        with self._lock:
+            held, self._held = self._held or [], None
+        for line in held:
+            print(f"tessr engine {os.getpid()}: {line}", file=sys.stderr, flush=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="tessr-engine")
     parser.add_argument("--repo", required=True)
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     args = parser.parse_args()
-    return serve(Path(args.repo).resolve(), args.ready)
+    log = _ServingLog()
+    gitio.look_behind_launcher(log.write)
+    return serve(Path(args.repo).resolve(), args.ready, log.serving)
 
 
 if __name__ == "__main__":

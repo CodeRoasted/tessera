@@ -129,6 +129,138 @@ def git_program(path: str | None) -> str:
     return found
 
 
+# -- Which git a subcommand starts (ADR-29.2.3) ---------------------------------------------------------------------
+
+CLONE_REACH = "clone"
+REMOTE_REACH = "remote"
+SUBCOMMANDS: dict[str, str] = {
+    **dict.fromkeys(("fetch", "push", "ls-remote", "remote"), REMOTE_REACH),
+    **dict.fromkeys(("--version", "add", "blame", "cat-file", "check-attr", "check-ignore", "check-ref-format", "config",
+                     "diff", "diff-files", "diff-index", "diff-tree", "for-each-ref", "gc", "grep", "hash-object",
+                     "init", "log", "ls-files", "ls-tree", "merge-base", "mv", "rev-list", "rev-parse", "rm", "show",
+                     "show-ref", "status", "symbolic-ref", "update-ref", "var"), CLONE_REACH),
+}
+"""Every git subcommand Tessera runs, with its reach (ADR-29.2.3): `remote` for one whose forms contact a remote or run
+a credential helper, `clone` for every other. A subcommand not declared here is refused before any process starts."""
+
+MSYSTEM = "MSYSTEM"
+"""The variable whose presence stops Git for Windows' own binary from setting up its environment (ADR-29.2.3), removed
+from the environment of every git started by that binary."""
+
+
+def reach(args: tuple[str, ...]) -> str:
+    """The reach `SUBCOMMANDS` declares for the subcommand of `args`; an undeclared one is `E-ENGINE-INTERNAL`."""
+    subcommand = _subcommand(args)
+    found = SUBCOMMANDS.get(subcommand)
+    if found is None:
+        raise fail("E-ENGINE-INTERNAL", f"git {subcommand}", "a git subcommand was run that declares no reach",
+                   "a subcommand of gitio.SUBCOMMANDS", literal(subcommand), "report this defect with the engine log")
+    return found
+
+
+@dataclass(frozen=True)
+class Installation:
+    """What `real_binary` asks of the file system and of git, so that a fabricated installation answers it on every
+    platform: whether a path is a file, whether two paths are one file, and what a git answers to `--exec-path` (its
+    standard output's bytes; None when it does not exit 0)."""
+
+    is_file: Callable[[str], bool]
+    same_file: Callable[[str, str], bool]
+    exec_path: Callable[[str], bytes | None]
+
+
+def real_binary(launcher: str, installation: Installation) -> str:
+    """The git the engine starts for a `clone` subcommand on Windows, when `launcher` is L, the git PATH names
+    (ADR-29.2.3): with E what L answers to `--exec-path`, R is `E\\..\\..\\bin\\git.exe` when E is an absolute path with a
+    drive or a UNC root, R is a file and not L, L is the same file as `<root>\\cmd\\git.exe` or `<root>\\bin\\git.exe`,
+    `<root>` being `E\\..\\..\\..`, and R answers E byte for byte; L otherwise. Paths are read as Windows paths."""
+    answer = installation.exec_path(launcher)
+    exec_path = (answer or b"").decode("utf-8", "surrogateescape").rstrip("\r\n")
+    if not absolute_directory(exec_path, True):
+        return launcher
+    candidate = ntpath.normpath(ntpath.join(exec_path, "..", "..", "bin", "git.exe"))
+    if not installation.is_file(candidate) or installation.same_file(candidate, launcher):
+        return launcher
+    root = ntpath.normpath(ntpath.join(exec_path, "..", "..", ".."))
+    launchers = (ntpath.join(root, "cmd", "git.exe"), ntpath.join(root, "bin", "git.exe"))
+    if not any(installation.is_file(known) and installation.same_file(known, launcher) for known in launchers):
+        return launcher
+    return candidate if installation.exec_path(candidate) == answer else launcher
+
+
+def without_msystem(env: dict[str, str]) -> dict[str, str]:
+    """`env` less `MSYSTEM`, whatever the case of its name: Windows' variable names are."""
+    return {name: value for name, value in env.items() if name.upper() != MSYSTEM}
+
+
+_REAL_BINARIES: dict[str, str] = {}
+"""What `real_binary` answered for each launcher, in the engine on Windows: asked once per launcher, forgotten with the
+launcher when either no longer starts."""
+_RESOLVING = threading.Lock()
+_REPORT: list[Callable[[str], None]] = []
+"""The engine's log, once `look_behind_launcher` named it: only the engine looks behind a launcher (ADR-29.2.3)."""
+
+
+def look_behind_launcher(report: Callable[[str], None]) -> None:
+    """Make this process, the engine, start Git for Windows' own binary for a `clone` subcommand (`started_by`), naming
+    the launcher and the binary to `report`, its log, when it resolves them."""
+    _REPORT[:] = [report]
+
+
+def _exec_path(launcher: str, env: dict[str, str]) -> Callable[[str], bytes | None]:
+    """What a git answers to `--exec-path`, started in `env`, less `MSYSTEM` for any git but `launcher`, as each would
+    be started for a request: a candidate that does not start answers nothing; a launcher that does not start is the
+    caller's failure to start git."""
+
+    def asked(program: str) -> bytes | None:
+        try:
+            done = subprocess.run([program, "--exec-path"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, env=env if program == launcher else without_msystem(env))
+        except OSError:
+            if program == launcher:
+                raise
+            return None
+        return done.stdout if done.returncode == 0 else None
+
+    return asked
+
+
+def _same_file(first: str, second: str) -> bool:
+    return os.path.samefile(first, second)
+
+
+def started_by(path: str | None, args: tuple[str, ...], env: dict[str, str]) -> tuple[str, dict[str, str]]:
+    """The file git is started by for `args` in a view whose environment is `env` and its PATH `path`, and the
+    environment it is started in (ADR-29.2.3). Its subcommand's reach is asked first, on every platform, so an undeclared
+    one is refused before any process starts. In the engine on Windows a `clone` subcommand starts the real binary
+    behind Git for Windows' launcher (`real_binary`), `MSYSTEM` removed; every other git starts by the file PATH names."""
+    scope = reach(args)
+    launcher = git_program(path)
+    if not _REPORT or os.name != "nt" or scope == REMOTE_REACH:
+        return launcher, env
+    with _RESOLVING:
+        real = _REAL_BINARIES.get(launcher)
+        if real is None:
+            try:
+                real = real_binary(launcher, Installation(os.path.isfile, _same_file, _exec_path(launcher, env)))
+            except FileNotFoundError as exc:
+                forget_git(path, launcher)
+                raise _unrunnable(f"{launcher}: {exc}") from exc
+            except OSError as exc:
+                raise SpawnRefused(exc) from exc
+            _REAL_BINARIES[launcher] = real
+            _REPORT[0](f"git is {launcher} for a remote subcommand and {real} for a clone subcommand")
+    return (launcher, env) if real == launcher else (real, without_msystem(env))
+
+
+def forget_git(path: str | None, launcher: str | None) -> None:
+    """Forget the git `path` names and the binary behind `launcher`: one of them no longer starts, and the next git
+    call looks both up again."""
+    _GIT_PROGRAMS.pop(path or "", None)
+    if launcher is not None:
+        _REAL_BINARIES.pop(launcher, None)
+
+
 WATCH_SECONDS = 0.1
 """How often `Git.run_watched` asks its watch whether to end git."""
 
@@ -302,17 +434,18 @@ class Git:
         return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, {})
 
     def popen(self, args: tuple[str, ...], stdin, stdout, stderr, options: dict) -> subprocess.Popen:
-        """git started with `args` in this view (`-C`, the view's options and environment), its streams as given and
-        Popen's `options`. A git that cannot be found is `E-GIT`; any other refusal of its start is `SpawnRefused`,
-        which the engine answers as a limit when it is one."""
+        """git started with `args` in this view (`-C`, the view's options and environment), by the file `started_by`
+        names, its streams as given and Popen's `options`. A git that cannot be found or no longer starts is `E-GIT`
+        naming its file, the files found forgotten (`forget_git`); any other refusal of its start is `SpawnRefused`, which
+        the engine answers as a limit when it is one."""
         path = self._env.get("PATH")
-        program = git_program(path)
+        program, env = started_by(path, args, self._env)
         try:
             return subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
-                                    stdout=stdout, stderr=stderr, env=self._env, **options)
+                                    stdout=stdout, stderr=stderr, env=env, **options)
         except FileNotFoundError as exc:
-            _GIT_PROGRAMS.pop(path or "", None)
-            raise _unrunnable(str(exc)) from exc
+            forget_git(path, _GIT_PROGRAMS.get(path or ""))
+            raise _unrunnable(f"{program}: {exc}") from exc
         except OSError as exc:
             raise SpawnRefused(exc) from exc
 

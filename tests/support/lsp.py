@@ -3,6 +3,7 @@ and reset tests share them."""
 
 from __future__ import annotations
 
+import collections
 import json
 import queue
 import subprocess
@@ -30,7 +31,11 @@ def uri_path(uri: str) -> Path:
 
 
 class Session:
-    """One `tessr system lsp` process: framed JSON-RPC in and out, every message it writes kept in order."""
+    """One `tessr system lsp` process: framed JSON-RPC in and out, every message it writes kept in order. A message
+    the server pushes while a request waits for its reply is kept for the next read (`unread`), never dropped: the
+    server's diagnostics pass runs beside the client's requests, so whether a push lands before or after a reply is the
+    platform's timing (on Windows a check's diagnostics came between two hover replies, and a test then waiting for
+    them read nothing for 60 s)."""
 
     def __init__(self, world, repo: Path, encodings: list[str] | None = None, folders: list[Path] | None = None,
                  started: Callable[[subprocess.Popen], None] | None = None, env: dict[str, str] | None = None,
@@ -52,6 +57,7 @@ class Session:
         world.doors.append(self.proc)
         self.errors = Drained(self.proc.stderr, "the error stream of tessr system lsp")
         self.incoming: queue.Queue = queue.Queue()
+        self.unread: collections.deque[dict] = collections.deque()
         self.transcript: list[bytes] = []
         self.next_id = 0
         threading.Thread(target=self._read, daemon=True).start()
@@ -93,12 +99,18 @@ class Session:
         ident = self.next_id
         self.send({"id": ident, "method": method, "params": params})
         while True:
-            message = self.next_message(f"the reply to request {ident}, {method}")
+            message = self._received(f"the reply to request {ident}, {method}")
             if message.get("id") == ident:
                 return message
+            self.unread.append(message)
 
     def next_message(self, awaited: str) -> dict:
-        """The next message the process wrote; the test fails, naming `awaited`, when none comes within `TIMEOUT` s or
+        """The next message the process wrote and no read took yet, those a request's wait set aside first
+        (`unread`)."""
+        return self.unread.popleft() if self.unread else self._received(awaited)
+
+    def _received(self, awaited: str) -> dict:
+        """The next message from the process; the test fails, naming `awaited`, when none comes within `TIMEOUT` s or
         the process ends its output instead, its exit then waited for as long."""
         try:
             message = self.incoming.get(timeout=TIMEOUT)

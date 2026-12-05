@@ -117,7 +117,7 @@ def recorded() -> Iterator[dict[str, list]]:
         finally:
             spawned, _SPAWNS.argv = _SPAWNS.argv, None
     for argv in spawned:
-        if Path(argv[0]).name == "git":
+        if Path(argv[0]).stem.lower() == "git":
             rest = list(argv[3:] if argv[1:2] == ("-C",) else argv[1:])
             while rest and rest[0] in ("--no-replace-objects", "-c"):
                 rest = rest[2:] if rest[0] == "-c" else rest[1:]

@@ -61,7 +61,7 @@ jobs:
         run: |
           bin="$RUNNER_TEMP/shellcheck"
           mkdir -p "$bin"
-          curl -fsSL --proto '=https' --tlsv1.2 -o "$bin/shellcheck.tar.xz" \
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$bin/shellcheck.tar.xz" \
             "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.linux.x86_64.tar.xz"
           echo "$SHELLCHECK_SHA256  $bin/shellcheck.tar.xz" | sha256sum --check --strict -
           tar -xJf "$bin/shellcheck.tar.xz" -C "$bin" --strip-components=1 "shellcheck-v$SHELLCHECK_VERSION/shellcheck"

@@ -138,7 +138,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     directory before `PATH`. A repository that carries a `git.exe` at its root then has it run by the engine, with
     the user's rights, at the first `tessr` command in a clone of it.
 - **On Windows, the engine starts git's own binary for a subcommand that stays in the clone** (RUL-195;
-  decided, not built). Git for Windows puts a launcher first on `PATH`, `<root>\cmd\git.exe` or
+  built on 2026-12-05). Git for Windows puts a launcher first on `PATH`, `<root>\cmd\git.exe` or
   `<root>\bin\git.exe`. The launcher sets `MSYSTEM`, sets `PLINK_PROTOCOL` and `HOME` when they are unset, prepends
   three directories to `PATH`, starts the real binary and waits for it, so every git started through it is two
   processes.
@@ -172,7 +172,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
     `PATH` and under a Git Bash session's, it gives its children the launcher's environment but for the order of
     `PATH`. The engine removes the one variable whose presence stops the real binary from setting itself up, and
     writes none of what Git for Windows computes.
-- **Every git subcommand the engine runs is declared with its reach** (RUL-195; decided, not built). The
+- **Every git subcommand the engine runs is declared with its reach** (RUL-195; built on 2026-12-05). The
   catalog stands where git is started (`Git`), one line per subcommand. The reach is `remote` for `fetch`, `push`,
   `ls-remote`, `remote`, and any subcommand one of whose forms contacts a remote or runs a credential helper; it is
   `clone` for every other. A subcommand the catalog does not declare is refused `E-ENGINE-INTERNAL` before any

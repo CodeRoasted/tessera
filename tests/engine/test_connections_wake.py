@@ -110,14 +110,17 @@ def test_a_connection_a_head_reader_watches_closed_by_the_engine_is_ended_and_it
 @pytest.mark.parametrize("on_reader", [False, True], ids=["serving-thread", "head-reader"])
 def test_a_connection_closed_before_its_watcher_marked_it_is_ended_at_once(pair, on_reader):
     """The engine closed the connection after it was accepted and before a selector marked it as its own, so no
-    selector was told: the one that marks it ends it at once."""
+    selector was told: the one that marks it ends it at once. A head reader ends it on its own thread, closing the socket
+    before it frees the place (`Readers.end`), so the test waits for the later of the two and then reads the earlier:
+    read the other way round, a place not yet freed a moment after the close is no defect."""
     if on_reader:
         pair.readers.read(pair.accepted())
     early = pair.accepted()
     early.closed = connections.GIVEN_WAY
     pair.readers.read(early)
-    pair.until(lambda: early.sock.fileno() == -1, "the end of the connection closed before its mark")
-    assert len(pair.connections) == (1 if on_reader else 0), "its place among the N is still held"
+    pair.until(lambda: len(pair.connections) == (1 if on_reader else 0),
+               "the place of the connection closed before its mark freed")
+    assert early.sock.fileno() == -1, "its place was freed and the connection is still open"
 
 
 def wake_gated(armed: threading.Event) -> type:

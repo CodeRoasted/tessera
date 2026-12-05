@@ -423,6 +423,13 @@ def remove_tree(path: Path) -> None:
         shutil.rmtree(path, onexc=writable)
 
 
+LONG_PATHS = ("-c", "core.longpaths=true")
+"""`git clone`'s option that lets Git for Windows check out a path past Windows' 260 characters, which a file of this
+repository and the depth of pytest's temporary directories reach together: the longest name under `docs/adr/` is 157
+characters, and a hosted runner refused a test's clone of the repository `Filename too long` (2026-12-05). Without
+effect elsewhere."""
+
+
 def clone_under_test(path: Path, source: Path = REPO) -> str:
     """A clone at `path` of the commit under test, `source`'s `HEAD`, and that commit's id. Its checkout, its `HEAD`,
     its default branch (the one a Local-mode configuration names, else `CLONE_BRANCH`) and the remote-tracking default
@@ -439,8 +446,8 @@ def clone_under_test(path: Path, source: Path = REPO) -> str:
     configuration = tomllib.loads(git(source, "show", "HEAD:.tessera/registries.toml"))
     remote = configuration["allocator"]["remote"]
     branch = configuration["project"]["default_branch"] if remote == "" else CLONE_BRANCH
-    git(path.parent, "clone", "-q", "--no-local", "--no-checkout", "--origin", remote or "origin", str(source),
-        str(path))
+    git(path.parent, "clone", "-q", "--no-local", "--no-checkout", *LONG_PATHS, "--origin", remote or "origin",
+        str(source), str(path))
     git(path, "fetch", "-q", "--no-tags", str(source), "HEAD")
     assert git(path, "rev-parse", "FETCH_HEAD") == head, f"{source} moved while it was cloned"
     git(path, "checkout", "-q", "-B", branch, head)

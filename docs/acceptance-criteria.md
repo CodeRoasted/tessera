@@ -11099,8 +11099,6 @@ As committed, with the build of AC-476 to AC-482:
 
 ## AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
 
-Decided, not built: which git the engine starts on Windows.
-
 A **`remote` subcommand** is `fetch`, `push`, `ls-remote` or `remote`, or any other the engine's catalog of git
 subcommands declares with the reach `remote`; a **`clone` subcommand** is every other the catalog declares. **L** is
 the first `git.exe` among the absolute directories `PATH` names. **E** is what L answers to `--exec-path`, and **R**
