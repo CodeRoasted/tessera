@@ -194,7 +194,10 @@ SPAWNS |= {("asyncio", "create_subprocess_exec"), ("asyncio", "create_subprocess
 STARTS = {
     ("tessr/doors/client.py", "Client._start"): "the engine: this interpreter, `-P`, by the client's absolute path",
     ("tessr/foundation/gitio.py", "_end_tree"): "taskkill.exe in the Windows system directory",
-    ("tessr/foundation/gitio.py", "Git.popen"): "git, by `git_program`'s absolute path",
+    ("tessr/foundation/gitio.py", "Git.popen"): "git, by `started_by`'s absolute path: `git_program`'s, or the binary "
+                                                "`real_binary` found behind it",
+    ("tessr/foundation/gitio.py", "_exec_path.asked"): "git asked `--exec-path`: `git_program`'s absolute path, or the "
+                                                       "absolute path `real_binary` built from its answer",
 }
 """Every place the package starts a process, and what it starts: a new one is reviewed for how its program is found,
 proved by a test that its first argument is an absolute path, then added here."""

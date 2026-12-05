@@ -1440,6 +1440,7 @@ def main() -> int:
     parser.add_argument("--repo", required=True)
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     args = parser.parse_args()
+    gitio.look_behind_launcher(lambda line: print(f"tessr engine {os.getpid()}: {line}", file=sys.stderr, flush=True))
     return serve(Path(args.repo).resolve(), args.ready)
 
 
