@@ -1,6 +1,7 @@
 """The engine lock, the liveness truth of a clone's engine (ADR-3.2): an exclusive, non-blocking OS lock on one open
-file, released by the OS when its process dies. `fcntl.flock` on POSIX; on Windows `msvcrt.locking` of the file's
-byte at offset 2**30, which the OS releases with the process's handles."""
+file, released by the OS when its process dies. `fcntl.flock` on POSIX; on Windows a byte-range lock of the file's
+byte at offset 2**30, which the OS releases with the process's handles: `msvcrt.locking` to take it without waiting
+and to let it go, `LockFileEx` to wait for it."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ if os.name == "nt":
     import msvcrt
 
     _HELD = frozenset({errno.EACCES, errno.EDEADLK})
+    _LOCKFILE_EXCLUSIVE_LOCK = 0x2
     _REGION = 1 << 30
     """The byte `msvcrt.locking` locks: far past the end of any lock or log file, so the lock never refuses a reader
     of the file's own bytes (a lock on byte 0 makes every read of the file fail with EACCES while it is held)."""
@@ -35,16 +37,24 @@ if os.name == "nt":
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 
     def wait_lock(fd: int) -> None:
-        """Lock `fd` exclusively, waiting while another open file holds it (`LK_LOCK` tries for about 10 s, then
-        again)."""
-        while True:
-            os.lseek(fd, _REGION, os.SEEK_SET)
-            try:
-                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-                return
-            except OSError as exc:
-                if exc.errno not in _HELD:
-                    raise
+        """Lock `fd` exclusively, waiting while another open file holds it: `LockFileEx`, which the OS wakes the moment
+        the lock is let go. Not `msvcrt.locking`'s `LK_LOCK`, which tries once a second: two processes appending to one
+        file by turns, each line taking the lock, then waited about a second a line (two doors on one log, AC-271).
+        The same byte-range lock as `LockFile`'s, which `msvcrt.locking` takes and lets go."""
+        import ctypes
+        from ctypes import wintypes
+
+        class Overlapped(ctypes.Structure):
+            _fields_ = [("internal", ctypes.c_void_p), ("internal_high", ctypes.c_void_p),
+                        ("offset", wintypes.DWORD), ("offset_high", wintypes.DWORD), ("event", wintypes.HANDLE)]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.LockFileEx.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+                                        wintypes.DWORD, ctypes.POINTER(Overlapped)]
+        kernel32.LockFileEx.restype = wintypes.BOOL
+        at = Overlapped(offset=_REGION & 0xFFFFFFFF, offset_high=_REGION >> 32)
+        if not kernel32.LockFileEx(msvcrt.get_osfhandle(fd), _LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, ctypes.byref(at)):
+            raise ctypes.WinError(ctypes.get_last_error())
 else:
     import fcntl
 

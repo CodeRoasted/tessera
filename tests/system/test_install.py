@@ -189,6 +189,9 @@ def test_the_pre_commit_framework_runs_check_on_the_staged_tree(world, tmp_path)
     framework = shutil.which("pre-commit", path=path_first(Path(sys.executable).parent, os.environ.get("PATH", "")))
     if framework is None:
         absent("pre-commit", "the pre-commit framework is not installed")
+    if os.path.splitdrive(REPO)[0].lower() != os.path.splitdrive(tmp_path)[0].lower():
+        pytest.skip("pre-commit rewrites the repository's path relative to the clone, which a path on another drive "
+                    "cannot be (a Windows runner's checkout on D:, its temporary directory on C:)")
     env = {key: value for key, value in world.env.items() if key != "PYTHONPATH"}
     env["PRE_COMMIT_HOME"] = str(tmp_path / "pre-commit-home")
     remote = world.seeded_remote()

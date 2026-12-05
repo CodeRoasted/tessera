@@ -30,7 +30,7 @@ def test_ac168_a_heading_anchor_reads_the_pinned_tables(text, anchor):
 
 def test_ac168_the_runtime_is_never_read():
     """U+1E030 is a letter since Unicode 15.0 and U+1C89 only since 16.0: the anchor keeps the first and drops the
-    second whatever the running Python's `unicodedata` says (3.11 ships 14.0.0, 3.14 ships 16.0.0)."""
+    second whatever the running Python's `unicodedata` says (3.12 ships 15.0.0, 3.14 ships 16.0.0)."""
     assert unicode15.UNIDATA_VERSION == "15.0.0"
     assert heading_anchor(NEW_IN_15 + NEW_IN_16) == NEW_IN_15, (sys.version, unicodedata.unidata_version)
 

@@ -10,13 +10,15 @@ import signal
 import subprocess
 import threading
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
+from .runtime import remove_tree
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -440,9 +442,7 @@ class Git:
         directory, read back by a reader of its own (`serve`), ended before the directory is deleted."""
         alternates = os.pathsep.join(item for item in (str(self.objects_dir()), self._env.get(ALTERNATES_ENV, ""))
                                      if item)
-        import tempfile  # the engine's alone, as in `run_within`
-
-        with tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX) as scratch:
+        with scratch_directory() as scratch:
             view = Git(self.worktree, (*self.options, "-c", "core.safecrlf=false"), self.index_file,
                        {**self.extra_env, OBJECT_DIRECTORY_ENV: scratch, ALTERNATES_ENV: alternates})
             oids: dict[str, str] = {}
@@ -527,6 +527,20 @@ always takes whole. More are written by a thread of their own while the answers 
 full pipe whatever its number of questions or the size of its answers."""
 
 
+@contextmanager
+def scratch_directory() -> Iterator[str]:
+    """A directory of its own under the temporary directory, named `SCRATCH_PREFIX`, deleted with everything under it
+    when the block ends (`runtime.remove_tree`): its git processes, ended by then, may hold a file a moment longer on
+    Windows, and git writes its objects read-only, which `tempfile.TemporaryDirectory` deletes once, refused."""
+    import tempfile  # the engine's alone, as in `Git.run_within`
+
+    scratch = tempfile.mkdtemp(prefix=SCRATCH_PREFIX)
+    try:
+        yield scratch
+    finally:
+        remove_tree(scratch)
+
+
 def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
     """The paths of `paths` that the `.gitignore` files `gitignores` (each repository path with its bytes) exclude, as
     git reads them, in one `git check-ignore`: run in a scratch repository whose work tree holds those files alone,
@@ -534,9 +548,7 @@ def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
     `--no-index`, so no path is spared for being tracked (ADR-8.2). A path git is told ends in `/` is a directory."""
     if not gitignores or not paths:
         return set()
-    import tempfile  # the engine's alone, as in `Git.run_within`
-
-    with tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX) as scratch:
+    with scratch_directory() as scratch:
         root = Path(scratch)
         for path, data in gitignores.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
