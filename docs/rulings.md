@@ -1889,3 +1889,33 @@ through the launcher as by the real binary, since a git started through the laun
 call at the median against 9.0 ms. A test that gave its last reply 60 s ran out of time.
 
 **Informs:** ADR-29.2.3; ADR-29.4.1; AC-484.
+
+## RUL-196 — The consistency review is advisory and outside the gate: the engine computes what a model reads, the model has no tool and no credential, and at the desk one agent drafts Tessera's acts after it
+
+**Date:** 2026-12-05.
+
+**Decision:**
+
+1. **The engine computes what the reviewer reads.** The passages a consistency review reads are a deterministic
+   engine read over the change, the same for every caller, and the model chooses none of them.
+2. **The model runs with no tool and no GitHub credential**, through the Claude Code base action pinned by commit.
+   A separate job, which runs no model and holds no API key, writes the comment and the check.
+3. **The model is Claude Sonnet 5.5, capped at 1.00 USD a run.** Claude Opus 5.5 replaces it only if the
+   measurement made before the review is enabled shows that Sonnet misses contradictions Opus finds.
+4. **The workflow's trigger is derived from the configuration.** The workflow keeps no list of paths: a change that
+   touches no declared document starts no model.
+5. **At the desk, a finding holds the act.** An agent that reviews a text before drafting it drafts nothing until
+   the Founder has answered.
+6. **That agent's skill ships after batch mint is built, and uses it** (RUL-193, point 4).
+7. **The README's sentence that Tessera sends nothing anywhere but the user's own git remote gains the workflow's
+   exception** when the workflow ships: the review is opt-in, and it sends the text it reviews to the model provider
+   the user configures.
+8. **At the desk, one agent role alone drafts Tessera's acts**: mint, adopt and relink, and retire and ledger
+   restore only on the Founder's stated order. Every agent keeps the reads, the plans and the `fix` family. No
+   agent runs `tessr draft stop` or `tessr sync` without `--plan`, any command with `--now`, `tessr ledger reset` or
+   `purge`, `tessr init`, `tessr setup declare`, `converge`, `horizon` or `clear`, or `tessr registry move` or
+   `migrate`.
+
+The review is advice. It blocks nothing and writes nothing into a Registry, and a person decides.
+
+**Informs:** ADR-35; RUL-186; RUL-189; RUL-193.
