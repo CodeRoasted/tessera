@@ -102,7 +102,9 @@ decision (RUL-134); UG-5.2 (terminal links) holds the design, AC-229 the criteri
 `openWith`, shown in `/config` as "Open a clicked citation with". Empty, a click is the terminal's. Set to a
 command, for instance `code -g`, the mod draws the ended reply itself as a Markdown whose links it answers: a
 plain click in the fullscreen layout runs `<command> <path>:<line>` on the host; a ctrl-click stays the
-terminal's (above). While the reply is still written its links are Claude Code's own, so the
+terminal's (above). The command's program is an absolute path, or a name the mod finds in an absolute directory
+of the `PATH`, as `<name>.exe` on Windows, where a `.cmd` such as VS Code's `code` is not run; a relative path runs
+nothing and says so in a toast. While the reply is still written its links are Claude Code's own, so the
 command answers a click once the reply has ended. That drawing puts back Claude Code's bullet (`●`, `⏺` on
 macOS) before a block that opens a reply, in a two-cell gutter (a block that does not open one has none, as in
 Claude Code's own drawing), so the reply keeps its cells when the mod's

@@ -166,7 +166,7 @@ configured remote (verified by a connection trace).
 
 ## AC-16 — Install
 
-On a machine with `uv` and Python 3.11+, `uv tool install` from the
+On a machine with `uv` and Python 3.12+, `uv tool install` from the
 repository yields a working `tessr` whose `status` succeeds in a configured repository.
 
 ## AC-17 — Dogfooding
@@ -1235,7 +1235,8 @@ citations that hold an AC-217 token. References list their locations by path (UT
 after the node's own line when `includeDeclaration` asks for it.
 
 `workspace/executeCommand` `tessr.brief` with the arguments `[{"address": <a>}]`, `<a>` an Address or a declared
-name, answers, as text, the brief of `<a>` in the first served clone, `null` where no clone is served; with `[<uri>,
+name, answers, as text, the brief of `<a>` in the window's one candidate clone, as `tessr/terminalLinks` without a
+`cwd` reads a line (AC-228); `null` otherwise; with `[<uri>,
 <position>]` it answers the brief of the Address or name at that position, `null` where no served clone holds the
 document, and at a position with no Address and no name the `E-BRIEF-TERM` refusal as an error response (`-32803`);
 any other arguments, `[{"term": <a>}]` among them, are refused InvalidRequest (`-32600`), and any other command
@@ -1621,7 +1622,7 @@ Action's ref; the engine is stopped at the end of the job whether the check pass
 
 ## AC-117 — Platforms
 
-With a Python older than 3.11 the Action fails before installing, naming the version found. The Action runs on Windows
+With a Python older than 3.12 the Action fails before installing, naming the version found. The Action runs on Windows
 runners (AC-192).
 
 ## AC-119 — Judging a schema bump
@@ -1921,7 +1922,7 @@ tree declaring it as a File registry `docs/acceptance-criteria.md` with level-2 
     confirm AC-14.beta` is refused `E-CONFIRM-STATE`; `tessr fix renumber AC-14.beta=AC-14.gamma` then records the
     line `section`, `AC-14.beta`, `Beta`, `AC-14.gamma`, `Gamma` and, as its `<body>`, the body hash of `## Beta` as
     written in `AC-14.md` before the commit;
-- **a prefix change and the change of kind** (decided 2026-11-23, not built):
+- **a prefix change and the change of kind** (decided 2026-11-23, built on 2026-12-04):
   - with the working tree also declaring `acceptance` under the prefix `REQ`, `registry migrate acceptance`, with
     `--plan` and without, exits 1 with `E-MIGRATE-STATE` located at
     `.tessera/registries.toml#registries.acceptance.prefix`, its `next:` `land the prefix change alone first, then
@@ -2870,7 +2871,7 @@ heading `## Con` keeps its slug Address `con`. Every outcome is the same on macO
 
 ## AC-188 — The commands run on Windows and write true bytes
 
-On a Windows machine (Python 3.11 and 3.12, Git for Windows 2.34.1 or later with the installer's defaults, so
+On a Windows machine (Python 3.12, Git for Windows 2.34.1 or later with the installer's defaults, so
 `core.autocrlf=true`), at a named commit, in a fresh repository and with tessr installed by `pip`: `tessr --help`
 exits 0; `init`, `setup converge`, `mint adr "Use → Postgres 中"`, `setup hooks` run twice (the second replaces
 its own hook and exits 0), a commit through the hook, `check --tree worktree`, `status --json` piped to a file, and
@@ -3561,10 +3562,11 @@ first lines are `---`, `status: accepted`, `see: <id of another entry>` and `---
 
 ## AC-222 — The editor stays silent outside a Tessera clone
 
-`editors/vscode/package.json` declares `activationEvents` `["workspaceContains:.tessera/registries.toml"]` and no other.
-`extension.js` reads that event's path from its manifest and starts its server only where a folder root of the window
-holds it, at activation or when such a folder is added, and holds neither a path of Tessera's own nor
-`window/showMessage`. The extension contributes a markdown-it plugin, and VS Code's Markdown extension activates
+`editors/vscode/package.json` declares `activationEvents` `["workspaceContains:**/.tessera/registries.toml"]` and no
+other. `extension.js` reads that event's glob from its manifest and starts its server only where a folder of the
+window holds a file it matches, at the folder's root or below it, asked of `workspace.findFiles` for one match, with no
+exclude argument, so that `files.exclude` applies and no other exclusion, and with no time bound, at activation or
+when such a folder is added, and holds neither a path of Tessera's own nor `window/showMessage`. The extension contributes a markdown-it plugin, and VS Code's Markdown extension activates
 every such contributor in any window when it first parses a document, whatever `activationEvents` says, so the
 manifest's event alone does not keep the server out of a window holding no clone; AC-232 states the extension's half
 under Node. A scripted LSP session over stdio,
@@ -3579,6 +3581,15 @@ repository, a Tessera clone A, and a Tessera clone B whose working tree holds a 
   for it; the first folder's `.git/` gains no file;
 - a document of A and a document of B are each answered from their own clone, with that clone's entries,
   diagnostics and overlay: an Address minted in A alone resolves from A's documents and not from B's;
+- in a window of one folder that is no git repository and holds a Tessera clone A one level below it, a Tessera
+  clone B two levels below it and a git repository with no `.tessera/`: a document of A and a document of B are each
+  answered from their own clone and diagnosed, an Address minted in A alone resolving from A's documents and not from
+  B's; the repository's documents and a Tessera clone outside the folder are silent;
+- a Tessera clone nested in a served clone's working tree, as a submodule or as a repository of its own, is answered
+  from its own engine, and the outer clone's diagnostics hold no finding in its files;
+- a folder below a clone's root serves that whole clone, and no clone beside it;
+- under Node, the extension asks `findFiles` for its manifest's glob in each folder, for one match and with no
+  exclude argument, starts its server once where a file is found, and starts none where none is;
 - a Tessera clone added by `workspace/didChangeWorkspaceFolders` is served from the next request, and a removed
   one is no longer; a `.tessera/registries.toml` created in a served folder's clone during the session is read at
   the next request;
@@ -3592,10 +3603,13 @@ repository, a Tessera clone A, and a Tessera clone B whose working tree holds a 
   more; rename and `tessr.brief` answer the failure as an error response; the server process does not exit;
 - a replayed session answers the same bytes.
 
-In VS Code, checked by eye at landing and not automated: a window whose folders hold no `.tessera/registries.toml`
-starts no Tessera server when a markdown file opens or its preview renders, and shows no Tessera message; a window of
-several folders, one of them a Tessera clone, colours, hovers and diagnoses that clone's markdown and shows nothing for
-the others.
+In VS Code, checked by eye at landing and not automated: a window whose folders hold no `.tessera/registries.toml`,
+at their root or below, starts no Tessera server when a markdown file opens or its preview renders, and shows no
+Tessera message; a window of several folders, one of them a Tessera clone, colours, hovers and diagnoses that clone's
+markdown and shows nothing for the others; a window opened on a directory that is no repository and holds two Tessera
+clones and a repository with no `.tessera/` starts the server at window open, before any markdown file is opened,
+colours, hovers and diagnoses each clone's markdown with that clone's own entries, and shows nothing for the other
+repository.
 
 ## AC-223 — Broken citations read red, retired ones grey
 
@@ -3849,8 +3863,9 @@ Through the engine's `POST /v1/text-links` `{"text", "tree": "worktree", "units"
 
 Through `tessr system lsp` over stdio:
 
-- `tessr/terminalLinks` with `cwd` absent or `null` reads the line in the window's served clone when the window serves
-  exactly one Tessera clone; when it serves none, or two or more, it answers `{"links": []}` and makes no engine call;
+- `tessr/terminalLinks` with `cwd` absent or `null` reads the line in the window's one candidate clone, the
+  candidates being the folders' own served clones and the shown clones below a folder, when there is exactly one
+  candidate and it is a folder's own; otherwise it answers `{"links": []}` and makes no engine call;
 - a request whose `text` is not a string, or whose `cwd` is present and neither a string nor `null`, is refused
   InvalidRequest (`-32600`) with the message `tessr/terminalLinks takes {"text": string, "cwd"?: string}`, and makes
   no engine call;
@@ -7134,7 +7149,7 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 
 - `tessr-kb export public` run twice, in two directories, under two locales (`C.UTF-8`, `fr_FR.UTF-8`), with
   `PYTHONHASHSEED` 0 and 1, and at two clock times, writes two files of the same bytes;
-- run under each Python release from 3.11 to 3.14 the CI provides, writes files whose `manifest.json` bytes are equal;
+- run under each Python release from 3.12 to 3.14 the CI provides, writes files whose `manifest.json` bytes are equal;
 - the zip's members are, in order, `manifest.json`, `nodes.jsonl`, `citations.jsonl`, `text.md`, each deflated, dated
   1980-01-01 00:00, with no extra field, no data descriptor and no archive comment;
 - changing one byte of one root's text in the graph, its length and its lines kept, changes that root's bytes in

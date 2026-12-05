@@ -2,7 +2,7 @@
 markdown parser and the heading anchors of check's links arm carry.
 
 The tables come from the Unicode Character Database files of version 15.0.0, never from the running
-Python's `unicodedata` (Python 3.11 ships 14.0.0, 3.12 ships 15.0.0, 3.13 ships 15.1.0, 3.14 ships
+Python's `unicodedata` (Python 3.12 ships 15.0.0, 3.13 ships 15.1.0, 3.14 ships
 16.0.0). Usage:
 
     mkdir ucd && cd ucd

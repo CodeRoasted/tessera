@@ -318,14 +318,16 @@ LEAD_SEPARATORS = "—–-:."
 _ASCII_DIGITS = "0123456789"
 
 
-def name_title(title: str, prefix: str, number: int) -> str:
+def name_title(title: str, prefixes: tuple[str, ...], number: int) -> str:
     """The name title of a document for the number `number` (UG-16.2): `title`, its root title heading's text on one
-    line, less its id lead. The lead is the prefix, `-` and ASCII digits reading `number`, or those digits alone; then
-    the end of the text; or spaces (U+0020, U+0009), possibly none, one separator among U+2014, U+2013, `-`, `:` and
-    `.`, then the end or at least one space; or, after an id written with its prefix, at least one space alone.
-    Without such a lead the title is kept whole; an empty result is no title."""
-    prefixed = title.startswith(prefix + "-")
-    start = len(prefix) + 1 if prefixed else 0
+    line, less its id lead. The lead is one of `prefixes`, `-` and ASCII digits reading `number`, or those digits
+    alone; then the end of the text; or spaces (U+0020, U+0009), possibly none, one separator among U+2014, U+2013,
+    `-`, `:` and `.`, then the end or at least one space; or, after an id written with its prefix, at least one space
+    alone. A prefix is followed by `-` in a lead, and none holds `-`, so at most one of `prefixes` opens it. Without
+    such a lead the title is kept whole; an empty result is no title."""
+    prefix = next((prefix for prefix in prefixes if title.startswith(prefix + "-")), None)
+    prefixed = prefix is not None
+    start = len(prefix) + 1 if prefix is not None else 0
     end = start
     while end < len(title) and title[end] in _ASCII_DIGITS:
         end += 1

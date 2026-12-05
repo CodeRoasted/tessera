@@ -32,17 +32,17 @@ inputs() {
 
 install() {
   if ! command -v "$interpreter" > /dev/null; then
-    echo "tessr: needs Python 3.11 or later; found no ${interpreter} on PATH."
+    echo "tessr: needs Python 3.12 or later; found no ${interpreter} on PATH."
     exit 1
   fi
   local found code=0
   found="$("$interpreter" -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')" || code=$?
   if [ "$code" -ne 0 ] || [ -z "$found" ]; then
-    echo "tessr: needs Python 3.11 or later; ${interpreter} exited ${code} without printing a Python version."
+    echo "tessr: needs Python 3.12 or later; ${interpreter} exited ${code} without printing a Python version."
     exit 1
   fi
-  if ! "$interpreter" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-    echo "tessr: needs Python 3.11 or later; found Python ${found}."
+  if ! "$interpreter" -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
+    echo "tessr: needs Python 3.12 or later; found Python ${found}."
     exit 1
   fi
   "$interpreter" -m venv "$venv"

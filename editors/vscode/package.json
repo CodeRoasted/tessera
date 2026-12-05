@@ -20,9 +20,14 @@
     "Linters"
   ],
   "activationEvents": [
-    "workspaceContains:.tessera/registries.toml"
+    "workspaceContains:**/.tessera/registries.toml"
   ],
   "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
   "scripts": {
     "package": "vsce package --out tessera.vsix"
   },
@@ -33,7 +38,8 @@
         "tessera.command": {
           "type": "string",
           "default": "tessr",
-          "description": "The tessr executable that serves the language server (tessr system lsp)."
+          "scope": "machine",
+          "description": "The tessr executable that serves the language server (tessr system lsp): an absolute path, or a name looked up in the absolute directories of PATH (tessr.exe on Windows). A user setting: a workspace cannot set it."
         }
       }
     },

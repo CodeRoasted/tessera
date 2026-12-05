@@ -49,6 +49,15 @@ def rename(source: Path, target: Path) -> None:
     _retried(lambda: os.replace(source, target))
 
 
+def read_bytes(path: Path) -> bytes:
+    """`path`'s bytes, the read retried as `_retried` says: on Windows a file another thread or process is renaming a
+    file onto refuses its readers for that moment (`PermissionError [Errno 13]`, a derived-index record read while it
+    was written again, hosted windows-2025, CPython 3.12.10, 2026-12-04)."""
+    read: list[bytes] = []
+    _retried(lambda: read.append(path.read_bytes()))
+    return read[0]
+
+
 def replace(source: Path, target: Path) -> None:
     """`os.replace(source, target)`, retried as `_retried` says; when it still fails, `source` is deleted and `target`
     keeps its old bytes."""
@@ -82,19 +91,24 @@ def is_terminal(stream: Any) -> bool:
     return bool(kernel32.GetConsoleMode(msvcrt.get_osfhandle(stream.fileno()), ctypes.byref(mode)))
 
 
-def remove_tree(path: Path) -> None:
-    """The directory `path` deleted with everything under it. On Windows a read-only file cannot be deleted
-    (`PermissionError [WinError 5]`), and git writes its pack files and loose objects read-only, so each file is made
-    writable first; elsewhere a file's mode does not decide its deletion."""
+def remove_tree(path: Path | str) -> None:
+    """The directory `path` deleted with everything under it, retried as `_retried` says. On Windows a read-only file
+    cannot be deleted (`PermissionError [WinError 5]`), and git writes its pack files and loose objects read-only, so
+    each file is made writable first; and a file a process that has just ended still held is refused for a moment
+    (`PermissionError [WinError 32]`, a scratch object directory right after its `git cat-file` ended, hosted
+    windows-2025, CPython 3.12.10, 2026-12-04). Elsewhere a file's mode does not decide its deletion."""
     import shutil  # here: only the deletion of a directory needs it, and every command line pays for an import at the top
 
-    if os.name == "nt":
-        import stat
+    def remove() -> None:
+        if os.name == "nt":
+            import stat
 
-        for directory, _, files in os.walk(path):
-            for name in files:
-                os.chmod(os.path.join(directory, name), stat.S_IWRITE)
-    shutil.rmtree(path)
+            for directory, _, files in os.walk(path):
+                for name in files:
+                    os.chmod(os.path.join(directory, name), stat.S_IWRITE)
+        shutil.rmtree(path)
+
+    _retried(remove)
 
 
 def temporary_name(path: Path) -> Path:

@@ -482,7 +482,7 @@ class Client:
         self._current()
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
-        argv = [_engine_interpreter(env), "-m", "tessr.engine.engine", "--repo", str(self.worktree)]
+        argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine", "--repo", str(self.worktree)]
         ready: tuple[int, int] | None = None
         try:
             with open(self.runtime.log_path, "ab") as log:
@@ -769,6 +769,12 @@ class Client:
                                      "engine's key" for port, count in unproven.items()),
                            f"read {self.runtime.log_path.as_posix()} for each start's report")
             waker.pause()
+
+
+ENGINE_FLAGS = ("-P",)
+"""The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
+`sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
+one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""
 
 
 def _engine_interpreter(env: dict[str, str]) -> str:
