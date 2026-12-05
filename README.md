@@ -20,7 +20,7 @@ In Claude Code, the Prompt hint points the agent at what your prompt names, and 
 ## Quickstart
 
 You need a git repository whose remote `origin` holds at least one commit on its Default branch (`main` below),
-Python 3.11 or later and git 2.34.1 or later, on Linux or macOS (on Windows, inside WSL):
+Python 3.12 or later and git 2.34.1 or later, on Linux or macOS (on Windows, inside WSL):
 
 ```
 uv tool install git+https://github.com/CodeRoasted/tessera

@@ -13,7 +13,8 @@ labelled sub-criterion is cited exactly once by a criteria list item of the ADRs
 carries no text below it, and no item names a criterion with no row; and the default branch passes
 `tessr check --tree default` and briefs the name `registry` through the lexicon. Every test reads one coordinate:
 a clone of the commit under test, its default branch too, with the origin's ledgers fetched once per module, which
-needs the network, as the allocator does."""
+needs the network, as the allocator does. The default branch is the one the commit under test lands as
+(`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first."""
 
 from __future__ import annotations
 
@@ -63,10 +64,12 @@ def git(*args: str, cwd: Path = REPO) -> str:
 @pytest.fixture(scope="module")
 def clone(tmp_path_factory, launcher_environment):
     """A clone of the commit under test (`clone_under_test`) with the origin's ledgers fetched once, over the network as
-    the allocator itself reads them; its engine is stopped afterwards."""
+    the allocator itself reads them, its default branch the one that commit lands as (`landed_default_branch`); its
+    engine is stopped afterwards."""
     path = tmp_path_factory.mktemp("dogfood") / "tessr"
     clone_under_test(path)
     fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
+    landed_default_branch(path)
     yield path
     tessr(path, "system", "engine", "stop")
 
@@ -75,6 +78,33 @@ def tessr(cwd: Path, *argv: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "PYTHONPATH": str(REPO / "src")}
     return run_bounded([sys.executable, "-m", "tessr", *argv], cwd=cwd, env=env, capture_output=True,
                        encoding="utf-8")
+
+
+def as_default_branch(clone: Path) -> None:
+    """The clone's `HEAD`, on its default branch, made the remote's default branch too: the remote-tracking branch the
+    default tree reads, and the branch of the remote `fetch_origin_ledgers` serves, so a fetch the clone makes moves
+    neither back."""
+    remote = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=clone))["allocator"]["remote"]
+    branch = git("branch", "--show-current", cwd=clone).strip()
+    git("update-ref", f"refs/remotes/{remote}/{branch}", "HEAD", cwd=clone)
+    git("push", "-q", remote, f"+HEAD:refs/heads/{branch}", cwd=clone)
+
+
+def landed_default_branch(clone: Path) -> None:
+    """The clone's default branch made the tree the commit under test lands as. A branch that drafts (the line
+    `drafting` heads its `.tessera/moves`) lands only once its draft is validated (UGD-3): `tessr draft stop` is run in
+    the clone, against the remote `fetch_origin_ledgers` serves beside it, never the network origin, and its writes are
+    committed, as its `next:` line says, on the default branch. A branch that does not draft lands as it is."""
+    moves = run_bounded(["git", "show", "HEAD:.tessera/moves"], cwd=clone, capture_output=True, encoding="utf-8")
+    if moves.returncode != 0 or "drafting" not in moves.stdout.splitlines():
+        return
+    stopped = tessr(clone, "draft", "stop")
+    assert stopped.returncode == 0, \
+        f"the validation of the draft: exit {stopped.returncode}:\n{stopped.stdout}{stopped.stderr}"
+    git("add", "-A", cwd=clone)
+    git("-c", "user.name=Validated", "-c", "user.email=validated@example.invalid", "commit", "-q", "-m",
+        "Validate the draft", cwd=clone)
+    as_default_branch(clone)
 
 
 def resolve(cwd: Path, address: str) -> dict:
@@ -213,13 +243,13 @@ def test_ac88_check_default_reports_a_finding_as_itself(tmp_path, launcher_envir
     hides."""
     path = tmp_path / "tessr"
     clone_under_test(path)
+    fetch_origin_ledgers(path, launcher_environment)
+    landed_default_branch(path)
     readme = path / "README.md"
     readme.write_bytes(readme.read_bytes() + f"\nThe planted finding cites {UNGRANTED}.\n".encode())
     git("-c", "user.name=Planted", "-c", "user.email=planted@example.invalid", "commit", "-q", "-m", "plant",
         "README.md", cwd=path)
-    remote = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=path))["allocator"]["remote"]
-    git("update-ref", f"refs/remotes/{remote}/{git('branch', '--show-current', cwd=path).strip()}", "HEAD", cwd=path)
-    fetch_origin_ledgers(path, launcher_environment)
+    as_default_branch(path)
     try:
         result = tessr(path, "check", "--tree", "default", "--json")
     finally:

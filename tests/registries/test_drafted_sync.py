@@ -100,6 +100,21 @@ def test_ac454_a_line_another_clone_recorded_is_deleted_with_no_ledger_commit_an
     assert findings(world, b) == [], "inert in a tree that still holds them"
 
 
+def test_ac454_the_plan_names_a_line_another_clone_recorded_as_the_sync_that_deletes_it_does(world):
+    """A line of the working tree's Moves file that another clone's sync recorded: `tessr sync --plan` lists it as
+    `would delete drafted line <line> (recorded)`, the words the applied sync then prints with `deleted`."""
+    remote, a = drafted_fixture(world)
+    landed(world, a)
+    b = second(world, remote)
+    ok(world.tessr(a, "sync"), "sync in A")
+    plan = ok(world.tessr(b, "sync", "--plan"), "sync --plan in B").out.splitlines()
+    synced = ok(world.tessr(b, "sync"), "sync in B").out.splitlines()
+    assert [line for line in plan if line.startswith("would delete")] == [
+        f"would delete drafted line {line} (recorded)" for line in LINES], "\n".join(plan)
+    assert [line for line in synced if line.startswith("deleted")] == [
+        f"deleted drafted line {line} (recorded)" for line in LINES], "\n".join(synced)
+
+
 def test_ac454_a_retirement_and_its_restore_landed_together_are_each_recorded_once(world):
     remote, a = drafted_fixture(world)
     ok(world.tessr(a, "retire", "--name", "Door"), "retire Door")

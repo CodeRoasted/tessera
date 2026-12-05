@@ -6,10 +6,11 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import time
 
 from support.world import SRC, WAIT_SECONDS, within
-from tessr.foundation.lock import held, open_lock, try_lock, unlock
+from tessr.foundation.lock import held, open_lock, try_lock, unlock, wait_lock
 
 HOLDER = ("import sys, time\nfrom tessr.foundation.lock import open_lock, try_lock\n"
           "fd = open_lock(sys.argv[1])\nprint(try_lock(fd), flush=True)\ntime.sleep(600)\n")
@@ -49,3 +50,30 @@ def test_the_os_releases_the_lock_of_a_killed_holder(tmp_path):
     while held(path) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not held(path), f"the lock of a killed holder was still held {RELEASE_SECONDS:g} s after its death"
+
+
+WAKE_SECONDS = 0.5
+"""How long a waiter may take to hold a lock after its holder lets it go: the OS wakes it at once (`LockFileEx`,
+`flock`); a wait that tries once a second (`msvcrt.locking`'s `LK_LOCK`) takes about a second."""
+
+
+def test_a_waiter_holds_the_lock_as_soon_as_its_holder_lets_it_go(tmp_path):
+    path = tmp_path / "door.log.lock"
+    holder, waiter = open_lock(path), open_lock(path)
+    taken: list[float] = []
+    try:
+        assert try_lock(holder), "an unheld lock was refused"
+        waiting = threading.Thread(target=lambda: (wait_lock(waiter), taken.append(time.monotonic())), daemon=True)
+        waiting.start()
+        time.sleep(0.2)
+        assert not taken, "the waiter took a lock its holder held"
+        released = time.monotonic()
+        unlock(holder)
+        waiting.join(WAIT_SECONDS)
+        assert taken, f"the waiter did not hold the lock {WAIT_SECONDS:g} s after its holder let it go"
+        assert taken[0] - released < WAKE_SECONDS, (
+            f"the waiter held the lock {taken[0] - released:.3f} s after its holder let it go, {WAKE_SECONDS:g} s at most")
+        unlock(waiter)
+    finally:
+        os.close(holder)
+        os.close(waiter)

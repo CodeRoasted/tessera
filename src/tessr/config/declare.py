@@ -328,10 +328,11 @@ _SCOPE_RUN = re.compile(r"[^a-z0-9]+")
 
 
 def scope_of_url(url: str) -> str | None:
-    """The scope `init` derives from a remote's URL (ADR-33.2.1): its last path segment, an scp-like URL's included,
-    `.git` dropped, lowercased, each run of other characters than `a-z` and `0-9` made one `-`, `-` trimmed; None when
-    that is no scope. Never the folder: a clone's folder is its own name for it, the remote's is the repository's."""
-    segment = re.split(r"[/:]", url.strip().rstrip("/"))[-1]
+    """The scope `init` derives from a remote's URL (ADR-33.2.1): its last path segment, an scp-like URL's and a Windows
+    path's included (`C:\\remotes\\acme.git`, whose segments a backslash separates), `.git` dropped, lowercased, each run
+    of other characters than `a-z` and `0-9` made one `-`, `-` trimmed; None when that is no scope. Never the folder: a
+    clone's folder is its own name for it, the remote's is the repository's."""
+    segment = re.split(r"[/:\\]", url.strip().rstrip("/\\"))[-1]
     if segment.endswith(".git"):
         segment = segment[:-len(".git")]
     scope = _SCOPE_RUN.sub("-", segment.lower()).strip("-")

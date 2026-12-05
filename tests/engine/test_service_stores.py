@@ -355,6 +355,8 @@ NOT_STORES = {
     "tessr.citations.scopes._SLOTS": "each foreign scope store's lock and the instant its fetch last received bytes "
                                      "(ADR-33.2.3): process state that orders fetches and paces interim answers, "
                                      "nothing a request computed from git",
+    "tessr.foundation.gitio._GIT_PROGRAMS": "the file each PATH value names as git, found in the file system's "
+                                            "directories; nothing a request computed from git",
 }
 """Module-level objects written after import that hold nothing a request computed from git, with the reason."""
 

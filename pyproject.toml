@@ -9,7 +9,7 @@ description = "Tessera: a local, deterministic knowledge base for software proje
 readme = "README.md"
 license = "BUSL-1.1 AND MIT-0 AND Unicode-3.0"
 license-files = ["LICENSE", "LICENSES/MIT-0.txt", "LICENSES/Unicode-3.0.txt"]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]

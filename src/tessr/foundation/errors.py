@@ -614,7 +614,7 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "The Registry holds unbound or unregistered entries, which must be settled before a move or a "
-         "migration."),
+         "migration; or a migration meets a prefix change that has not landed, which lands alone first."),
         "docs/user-guide/016-changing-a-registry.md#2-renaming-or-moving-every-file"),
     "E-MIGRATE-ORPHAN": Code(
         EXIT_REFUSED,

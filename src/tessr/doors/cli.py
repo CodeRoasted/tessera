@@ -3393,7 +3393,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     on a draft's `granted` field line (UG-14), then each stale rewrite, then each
     move and removal it would record on the ledgers and each recorded `relink` line it would delete from the working
     tree, then each drafted act of the Default branch it would record and each finding that keeps a Registry's acts from
-    being recorded (ADR-34.2.9), then the ledger heads the plan read, and last its digest, which `tessr sync --digest`
+    being recorded (ADR-34.2.9), then each line of a drafted act it would delete, recorded by then, `(recorded)` as the
+    applied sync prints it (`_synced_text`), then the ledger heads the plan read, and last its digest, which `tessr sync --digest`
     applies. With none of those, `nothing to sync`, followed, while the default
     branch states numbers above the ledgers, by their count and `claim`, the engine's command that claims them
     (ADR-26.2.21)."""
@@ -3419,7 +3420,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
               for item in payload["refused"]]
     lines += [f"would record move {item['id']} {item['from']} -> {item['to']}" for item in payload["moves"]]
     lines += [f"would record removal {item['id']}" for item in payload["removed"]]
-    lines += [f"would delete drafted line {_drafted_text(item['line'])}" if "line" in item
+    lines += [f"would delete drafted line {_drafted_text(item['line'])} (recorded)" if "line" in item
               else f"would delete relink line {item['id']}" for item in payload["deleted_lines"]]
     endings = payload.get("endings", ())
     lines += [_ending_line(item) for item in endings]

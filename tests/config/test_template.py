@@ -146,4 +146,19 @@ NAME_TITLES = [
 
 @pytest.mark.parametrize("title,number,expected", NAME_TITLES, ids=[f"{t!r}@{n}" for t, n, _ in NAME_TITLES])
 def test_ac214_name_title_drops_only_an_exact_id_lead(title, number, expected):
-    assert name_title(title, "DEC", number) == expected, f"{title!r} for {number}: expected {expected!r}"
+    assert name_title(title, ("DEC",), number) == expected, f"{title!r} for {number}: expected {expected!r}"
+
+
+FORMER_LEADS = [
+    ("CRIT-14 — Title", 14, "Title"), ("REQ-14 — Title", 14, "Title"), ("AC-14: Title", 14, "Title"),
+    ("14. Title", 14, "Title"), ("CRIT-13 — Title", 14, "CRIT-13 — Title"), ("ADR-14 — Title", 14, "ADR-14 — Title"),
+    ("CRIT-14", 14, ""),
+]
+
+
+@pytest.mark.parametrize("title,number,expected", FORMER_LEADS, ids=[f"{t!r}@{n}" for t, n, _ in FORMER_LEADS])
+def test_adr8_a_row_title_drops_an_id_lead_in_any_prefix_the_registry_held(title, number, expected):
+    """ADR-8.2's row title: the lead read in the declared prefix, the Desired state's or a former one, or as digits;
+    a lead naming another number, or another registry's prefix, is kept whole."""
+    assert name_title(title, ("REQ", "CRIT", "AC"), number) == expected, (
+        f"{title!r} for {number} under REQ, CRIT, AC: expected {expected!r}")
