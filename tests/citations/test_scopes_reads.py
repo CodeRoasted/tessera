@@ -185,13 +185,17 @@ def test_adr33_a_local_node_cites_a_foreign_name_with_its_scope(world):
         ("pub::Ledgr", "pub", None, None, "E-RESOLVE-UNKNOWN")]
 
 
-def test_adr33_a_local_node_s_citers_and_the_graph_leave_a_foreign_citation_out(world):
+def test_adr33_a_local_node_s_citers_leave_a_foreign_citation_out_and_the_graph_lists_it_with_its_scope(world):
     scopes = neighboured(world)
     local = ok(world.tessr(scopes.priv, "brief", spelled("@-1"), "--json"), "brief").json()
     assert local["cited_by"] == [], local["cited_by"]
     graph = ok(world.tessr(scopes.priv, "system", "graph", "--json"), "graph").json()
-    assert graph["citations"] == [], (
-        f"priv's @-1 and @-2 cite pub alone, so the graph holds no Citation of theirs: {graph['citations']}")
+    listed = [(item["root"], item["span"], item["scope"], item["verdict"], item["to"]) for item in graph["citations"]]
+    assert listed == [(spelled("@-1"), spelled("pub::@-1"), "pub", "verified", spelled("@-1")),
+                      (spelled("@-1"), spelled("pub::@-1.2"), "pub", "verified", spelled("@-1.2")),
+                      (spelled("@-2"), spelled("pub::@-3"), "pub", "verified", spelled("@-3"))], (
+        f"priv's @-1 and @-2 cite pub alone, so the graph lists each of those Citations under scope pub: {listed}")
+    assert not [node for node in graph["nodes"] if node["address"] == spelled("@-3")], "priv allocated no @-3, so a node @-3 would be pub's, which the graph never holds"
 
 
 def test_ac429_the_mcp_door_answers_a_foreign_resolve_brief_cites_and_citers(world):
