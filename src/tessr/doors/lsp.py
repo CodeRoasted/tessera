@@ -8,10 +8,10 @@ citation's definition, for the Markdown preview (UG-5.2). It holds no resolution
 only the client's modules (`tests/test_lsp.py` checks it).
 
 One process serves the window: a document is answered when its clone (`git rev-parse --show-toplevel` in its
-directory) is a workspace folder's clone holding `.tessera/registries.toml`, tested at each request; anywhere else
-every request answers `null` and nothing is published or shown (UG-5.1, where it answers). An engine answer is read
-by its HTTP status: the five reads answer `null` on a failure and show it once; rename and `tessr.brief` answer it as
-an error; the process never exits on one (UGD-5, failures).
+directory) holds `.tessera/registries.toml` and is a workspace folder's own clone or lies below a workspace folder,
+tested at each request; anywhere else every request answers `null` and nothing is published or shown (UG-5.1, where
+it answers). An engine answer is read by its HTTP status: the five reads answer `null` on a failure and show it once;
+rename and `tessr.brief` answer it as an error; the process never exits on one (UGD-5, failures).
 
 One thread reads the input as it arrives, whatever is being answered (UGD-5, order and cancellation; ADR-25.2.2):
 it applies notifications and `$/cancelRequest`, answers `initialize`, and queues each other request, with the
@@ -45,6 +45,7 @@ import threading
 import time
 import traceback
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
@@ -727,14 +728,42 @@ class Server:
         with self.state_lock:
             return View(dict(self.documents), dict(self.versions), tuple(self.folders), self.units)
 
-    def served(self) -> list[Path]:
-        """The served clones, in the folders' order: each distinct clone of a workspace folder whose working tree
-        holds `.tessera/registries.toml`, readable or not, tested now (UG-5.1, where it answers); the folders are the
-        view's (`view`)."""
+    def serves(self, clone: Path) -> bool:
+        """Whether the server answers for a clone (UG-5.1, where it answers): its working tree holds
+        `.tessera/registries.toml`, readable or not, tested now, and it is a workspace folder's own clone or lies
+        below a workspace folder, as each clone of a folder opened on a directory of several repositories does; the
+        folders are the view's (`view`)."""
+        if not (clone / ".tessera" / "registries.toml").exists():
+            return False
+        return any(clone.is_relative_to(folder) or self.toplevel(folder) == clone for folder in self.view().folders)
+
+    def folder_clones(self) -> list[Path]:
+        """The folders' own served clones, in the folders' order: each distinct clone of a workspace folder that the
+        server `serves`. A read that names no clone reads one of these, never a clone below a folder, whose being the
+        only one the server cannot know (ADR-25.2.1). The folders are the view's (`view`)."""
+        return self._serving(clone for folder in self.view().folders if (clone := self.toplevel(folder)) is not None)
+
+    def shown_clones(self) -> list[Path]:
+        """The served clones the window shows: each clone holding an open buffer, in the order its first buffer
+        opened, then each one whose diagnostics are still published, so that a change of its working tree clears
+        them. The buffers are the view's (`view`)."""
+        documents = [found[0] for uri in self.view().documents if (found := self.located(uri)) is not None]
+        published = sorted((clone for clone, paths in list(self.published.items()) if paths), key=str)
+        return self._serving([*documents, *published])
+
+    def sole_clone(self) -> Path | None:
+        """The clone a read that names no clone is read in (ADR-25.2.1): the window's one candidate, when the
+        candidates, the folders' own served clones and the shown clones below a folder, are exactly one and it is a
+        folder's own; else None, since the server never guesses among clones."""
+        own = self.folder_clones()
+        candidates = [*own, *(clone for clone in self.shown_clones() if clone not in own)]
+        return candidates[0] if len(candidates) == 1 and candidates[0] in own else None
+
+    def _serving(self, clones: Iterable[Path]) -> list[Path]:
+        """Each distinct clone of `clones` that the server `serves`, in their order."""
         out: list[Path] = []
-        for folder in self.view().folders:
-            clone = self.toplevel(folder)
-            if clone is not None and clone not in out and (clone / ".tessera" / "registries.toml").exists():
+        for clone in clones:
+            if clone not in out and self.serves(clone):
                 out.append(clone)
         return out
 
@@ -758,7 +787,7 @@ class Server:
         """A document's served clone and its repository path there; None for a document of any other clone, which
         the server is silent about."""
         found = self.located(uri)
-        return found if found is not None and found[0] in self.served() else None
+        return found if found is not None and self.serves(found[0]) else None
 
     @staticmethod
     def uri_of(clone: Path, path: str) -> str:
@@ -868,7 +897,7 @@ class Server:
 
     def _prefixed(self, clone: Path, message: str) -> str:
         """A message about one clone, preceded by its path and a line break when more than one clone is served."""
-        return f"{clone}\n{message}" if len(self.served()) > 1 else message
+        return f"{clone}\n{message}" if len({*self.folder_clones(), *self.shown_clones()}) > 1 else message
 
     def _at(self, params: dict[str, Any]) -> tuple[Path, dict[str, Any]] | None:
         found = self.path_of(params["textDocument"]["uri"])
@@ -1088,23 +1117,23 @@ class Server:
         string), each with its tooltip (`_tooltip`) and the location `textDocument/definition` answers. `cwd` is the
         terminal directory's URI, read as a document's (`file_path`: a `file:` URI's path, with its drive letter on
         Windows); the clone is the working tree that directory is in. Another scheme, a directory in no git working
-        tree, or a clone the server does not serve (`served`, UG-5.1) answers no link and contacts no engine. Without
+        tree, or a clone the server does not serve (`serves`, UG-5.1) answers no link and contacts no engine. Without
         `cwd` (a terminal whose directory the editor does not know: no shell integration, no creation directory), the
-        clone is the window's served clone when it serves exactly one, else there is no link and no engine is
-        contacted. A failure answers no link and is shown once, as for the five reads. Only an address that opens is
-        a link: the engine's `refused` and `retired` ones (the editor's red and grey) have no location to open, and a
-        terminal's only hover is a link's tooltip."""
+        clone is the window's one candidate (`sole_clone`); without one there is no link and no engine is contacted
+        (ADR-25.2.1). A failure answers no link
+        and is shown once, as for the five reads. Only an address that opens is a link: the engine's `refused` and
+        `retired` ones (the editor's red and grey) have no location to open, and a terminal's only hover is a link's
+        tooltip."""
         text, cwd = params.get("text"), params.get("cwd")
         if not isinstance(text, str) or not isinstance(cwd, (str, type(None))):
             raise ResponseError(INVALID_REQUEST, f'{TERMINAL_LINKS} takes {{"text": string, "cwd"?: string}}')
-        served = self.served()
         if cwd is None:
-            clone = served[0] if len(served) == 1 else None
+            clone = self.sole_clone()
         else:
             parsed = urlparse(cwd)
             directory = file_path(parsed.path) if parsed.scheme == "file" else None
             clone = self.toplevel(directory) if directory is not None and directory.is_absolute() else None
-        if clone is None or clone not in served:
+        if clone is None or not self.serves(clone):
             return {"links": []}
         found = self.read(clone, "/v1/text-links", {"text": text, "tree": "worktree", "units": TERMINAL_UNITS})
         if found is None:
@@ -1114,20 +1143,19 @@ class Server:
                           if link["kind"] == OPENS]}
 
     def _brief(self, params: Any) -> Any:
-        """`tessr.brief`: of an address or a name, read in the first served clone in the folders' order; of a position,
-        in its document's clone. Silent (`null`) where no clone is served. Its arguments are `[{"address": string}]` or
-        `[uri string, {"line": int, "character": int}]`, each checked before it is read: any other shape is refused
-        InvalidRequest, and the server serves on."""
+        """`tessr.brief`: of an address or a name, read in the window's one candidate clone (`sole_clone`); of a
+        position, in its document's clone. Silent (`null`) without a candidate, or where no clone of the position is
+        served. Its arguments are `[{"address": string}]` or `[uri string, {"line": int, "character": int}]`, each
+        checked before it is read: any other shape is refused InvalidRequest, and the server serves on."""
         if not isinstance(params, dict):
             raise ResponseError(INVALID_REQUEST, "workspace/executeCommand takes an object of params")
         if params.get("command") != BRIEF_COMMAND:
             raise ResponseError(METHOD_NOT_FOUND, f"tessr system lsp has no command {params.get('command')}")
         arguments = params.get("arguments") or []
         if _is_address(arguments):
-            served = self.served()
-            if not served:
+            clone = self.sole_clone()
+            if clone is None:
                 return None
-            clone = served[0]
             payload = self.engine(clone, "/v1/brief", {"term": arguments[0]["address"], "tree": "worktree",
                                                        "named": True})
         elif _is_position(arguments):
@@ -1205,20 +1233,23 @@ class Server:
         return found
 
     def _files_changed(self, changes: list[Any]) -> None:
-        """`workspace/didChangeWatchedFiles` (ADR-25.2.6.1): each served clone holding a changed path outside its git
-        directory is judged again, once the buffers are quiet, and its tokens refreshed after (`_diagnostics_loop`)."""
-        served = self.served()
+        """`workspace/didChangeWatchedFiles` (ADR-25.2.6.1): a changed path's own clone, the working tree its nearest
+        existing directory is in (`toplevel`, as for a document), is judged again, once the buffers are quiet, and its
+        tokens refreshed after (`_diagnostics_loop`), when it is a folder's own clone or one the window shows and the
+        path lies outside its git directory. A path in no such clone is skipped before any git is run; one in a clone
+        nested in it is that nested clone's, never the outer one's."""
+        known = {*self.folder_clones(), *self.shown_clones()}
         clones: set[Path] = set()
         for change in changes:
             parsed = urlparse(change.get("uri", "") if isinstance(change, dict) else "")
             if parsed.scheme != "file":
                 continue
             path = file_path(parsed.path)
-            owners = [clone for clone in served if path.is_relative_to(clone)]
-            if not owners:
+            if not any(path.is_relative_to(clone) for clone in known):
                 continue
-            clone = max(owners, key=lambda owner: len(owner.parts))
-            if not path.is_relative_to(self.git_dir(clone)):
+            directory = next((parent for parent in path.parents if parent.is_dir()), None)
+            clone = None if directory is None else self.toplevel(directory)
+            if clone in known and not path.is_relative_to(self.git_dir(clone)):
                 clones.add(clone)
         if clones:
             with self.state_lock:
@@ -1272,13 +1303,13 @@ class Server:
                 self.due = None
                 dirty, self.dirty = sorted(self.dirty, key=str), set()
                 watched, self.watched = self.watched, set()
-            served = self.served()
+            served = {clone for clone in dirty if self.serves(clone)}
             for clone in dirty:
                 with self.state_lock:
                     if not self._diagnosing():
                         break
                 self._publish(clone, clone in served)
-            if self.refreshing and watched & set(dirty) & set(served) and self._diagnosing():
+            if self.refreshing and watched & served and self._diagnosing():
                 self._ask(TOKENS_REFRESH, None)
             self._exit_if_stale()
 

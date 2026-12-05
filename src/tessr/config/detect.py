@@ -242,7 +242,7 @@ def renames(registry: Registry, paths: list[str], unregistered: set[str],
         if found.title is not None:
             locator = template.render_text(number, found.title)
         elif titled:
-            title = name_title(worktree.heading(path), registry.prefix, number)
+            title = name_title(worktree.heading(path), (registry.prefix,), number)
             if not title:
                 withheld[path] = Withheld(path, number, NO_TITLE)
                 continue

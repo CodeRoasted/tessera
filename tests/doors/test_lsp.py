@@ -29,6 +29,7 @@ from support.refused import (CITES, CITES_TEXT, IGNORED_UNKNOWN, ITEMS, RECORD, 
                              REFUSED_REGISTRIES, refused_repo)
 from support.world import (FIXTURES, FORMS_REGISTRIES, SPEC_FORM, SRC, local_repo_with, run_bounded,
                            write_lf)
+from tessr.doors import lsp
 from tessr.doors.lsp import (BREAK, JOIN, SERVER_NOT_INITIALIZED, TERMINAL_LINKS, ResponseError, Server, _tooltip,
                              frame)
 from tessr.foundation.errors import fail, rendered
@@ -163,9 +164,10 @@ def test_ac83_references_are_by_path_bytes_line_and_column_after_the_node_s_own_
     session.close()
 
 
-def test_ac83_tessr_brief_of_an_address_or_name_reads_the_first_served_clone(world):
-    """`[{"address": "Ledger"}]` answers, as text, the brief `tessr brief Ledger` prints in the window's first served
-    clone, whichever folder holds the editor's working directory; the second clone's row reads otherwise."""
+def test_ac83_tessr_brief_of_an_address_or_name_reads_the_window_s_one_candidate_clone(world):
+    """`[{"address": "Ledger"}]` answers, as text, the brief `tessr brief Ledger` prints in the window's one candidate
+    clone, whichever folder holds the editor's working directory, the second clone's row reading otherwise; in a
+    window of both clones it answers `null`: the server never guesses between them (ADR-25.2.1)."""
     first, second = brief_repo(world, "first"), brief_repo(world, "second")
     lexicon = second / "docs/lexicon.md"
     write_lf(lexicon, lexicon.read_text("utf-8").replace("allocation history", "allocation record"))
@@ -175,11 +177,12 @@ def test_ac83_tessr_brief_of_an_address_or_name_reads_the_first_served_clone(wor
         assert shown.code == 0, shown.out + shown.err
         printed[clone] = shown.out
     assert printed[first] != printed[second], "the two clones' briefs must differ for the order to show"
-    for folders in ([first, second], [second, first]):
+    for folders in ([first], [second], [first, second]):
         session = Session(world, second, folders=folders)
         answer = session.request("workspace/executeCommand", {"command": "tessr.brief", "arguments": [{"address": "Ledger"}]})
         session.close()
-        assert answer + "\n" == printed[folders[0]], (folders, answer)
+        expected = printed[folders[0]].removesuffix("\n") if len(folders) == 1 else None
+        assert answer == expected, (folders, answer)
 
 
 def test_ac83_tessr_brief_at_a_position_is_the_brief_of_the_address_or_name_there(world, tmp_path):
@@ -893,7 +896,7 @@ def door(tmp_path: Path, answer: dict) -> tuple[Server, Path, _OneAnswer]:
     assert refused.value.code == SERVER_NOT_INITIALIZED, refused.value.message
     server._request("initialize", {"processId": None, "capabilities": {},
                                    "workspaceFolders": [{"uri": clone.as_uri(), "name": "clone"}]})
-    assert server.served() == [clone], server.served()
+    assert server.folder_clones() == [clone], server.folder_clones()
     client = _OneAnswer(answer)
     server.clients[clone] = client
     server.documents[(clone / "open.md").as_uri()] = "unsaved\n"
@@ -940,7 +943,7 @@ def window(tmp_path: Path, folders: list[str]) -> tuple[Server, dict[str, _OneAn
     server = Server(BytesIO(), BytesIO(), tmp_path.resolve())
     server._request("initialize", {"processId": None, "capabilities": {}, "workspaceFolders": [
         {"uri": clone.as_uri(), "name": name} for name, clone in clones.items()]})
-    assert server.served() == list(clones.values()), server.served()
+    assert server.folder_clones() == list(clones.values()), server.folder_clones()
     engines = {name: _OneAnswer(TEXT_LINKS) for name in clones}
     for name, clone in clones.items():
         server.clients[clone] = engines[name]
@@ -951,11 +954,20 @@ def window(tmp_path: Path, folders: list[str]) -> tuple[Server, dict[str, _OneAn
 NO_CWD = [pytest.param({}, id="cwd-absent"), pytest.param({"cwd": None}, id="cwd-null")]
 
 
+def show(server: Server, clone: Path, name: str = "x.md") -> None:
+    """A buffer of `clone` opened, so the window shows that clone (`Server.shown`)."""
+    server._notification("textDocument/didOpen", {"textDocument": {
+        "uri": (clone / name).as_uri(), "languageId": "markdown", "version": 1, "text": "DEC-1\n"}})
+
+
 @pytest.mark.parametrize("no_cwd", NO_CWD)
-def test_ac228_a_line_without_cwd_is_read_in_the_window_s_only_served_clone(tmp_path, no_cwd):
+def test_ac228_a_line_without_cwd_is_read_in_the_window_s_one_candidate_clone_with_nothing_open(tmp_path, no_cwd):
+    """A window whose one folder is a Tessera clone, nothing open: that clone is the window's one candidate, a
+    folder's own, and the line is read there (ADR-25.2.1)."""
     server, engines = window(tmp_path, ["only"])
-    answer = server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd})
     clone = (tmp_path / "only").resolve()
+    assert server.shown_clones() == [], server.shown_clones()
+    answer = server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd})
     tooltip = "DEC-1 · \u200bFirst · \u200bdec · \u200bdocs/\u2060dec/\u2060DEC-\u20601.md:1 · \u200bbound"
     assert answer == {"links": [{"start": 4, "end": 9, "tooltip": tooltip,
                                  "location": {"uri": (clone / "docs/dec/DEC-1.md").as_uri(),
@@ -966,8 +978,13 @@ def test_ac228_a_line_without_cwd_is_read_in_the_window_s_only_served_clone(tmp_
 
 @pytest.mark.parametrize("no_cwd", NO_CWD)
 def test_ac228_a_line_without_cwd_in_a_window_of_two_served_clones_has_no_link_and_contacts_no_engine(tmp_path, no_cwd):
+    """Two folders, each a Tessera clone: two candidates, whatever the window shows, nothing open or one of them
+    shown; the server never guesses which one the line was printed in."""
     server, engines = window(tmp_path, ["left", "right"])
-    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}
+    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}, "nothing open"
+    show(server, (tmp_path / "left").resolve())
+    assert server.shown_clones() == [(tmp_path / "left").resolve()], server.shown_clones()
+    assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}, "one of two shown"
     assert {name: engine.requests for name, engine in engines.items()} == {"left": [], "right": []}
 
 
@@ -978,7 +995,7 @@ def test_ac228_a_line_without_cwd_in_a_window_serving_no_clone_has_no_link(tmp_p
     server = Server(BytesIO(), BytesIO(), plain)
     server._request("initialize", {"processId": None, "capabilities": {},
                                    "workspaceFolders": [{"uri": plain.as_uri(), "name": "plain"}]})
-    assert server.served() == [], server.served()
+    assert server.folder_clones() == [] and server.shown_clones() == [], (server.folder_clones(), server.shown_clones())
     assert server._request(TERMINAL_LINKS, {"text": "see DEC-1 now", **no_cwd}) == {"links": []}
     assert server.clients == {}, f"a client was made for {list(server.clients)}"
 
@@ -1444,6 +1461,229 @@ def test_ac222_the_served_clones_follow_the_folders_and_the_file_at_each_request
     session.close()
 
 
+def test_ac222_a_folder_above_its_clones_serves_each_tessera_clone_below_it_from_its_own_engine(world):
+    """A window of one folder that is no repository and holds the repositories side by side, as a directory of
+    several clones opened whole: a document of Tessera clone A one level below it and one of Tessera clone B two levels
+    below it are each answered from their own clone and diagnosed, `DEC-3`, minted in A alone, resolving from A's
+    document and not from B's; a document of a git repository below it that declares nothing, and one of a Tessera
+    clone outside the folder, stay silent, with no diagnostic and no message."""
+    parent = world.root / "workspace"
+    a = keyed_repo(world, name="workspace/clone-a")
+    b = keyed_repo(world, name="workspace/group/clone-b")
+    outside = keyed_repo(world, name="elsewhere")
+    minted = world.tessr(a, "mint", "dec", "Only in A")
+    assert minted.out.startswith("DEC-3\t"), minted.out
+    world.commit_all(a, "DEC-3 minted in A alone")
+    plain = world.repo("workspace/plain")
+    write_lf(plain / "notes.md", SILENT)
+    world.commit_all(plain, "notes")
+    assert run_bounded(["git", "rev-parse", "--show-toplevel"], cwd=parent, env=world.env,
+                       capture_output=True).returncode != 0, f"{parent} is inside a git working tree"
+    world.clones.extend([a, b, outside])  # the engines a document below the folder starts, stopped at teardown
+    session = Session(world, parent, folders=[parent])
+    open_document(session, plain / "notes.md", SILENT)
+    open_document(session, outside / "README.md", IN_B)
+    assert five_reads(session, plain / "notes.md", 0, len("Cites ")) == [None] * 5, "a repository that declares nothing"
+    assert five_reads(session, outside / "README.md", 3, len("See also DEC-2 and ")) == [None] * 5, \
+        "a Tessera clone outside the window's folder"
+    open_document(session, a / "README.md", IN_A)
+    uri_b = open_document(session, b / "README.md", IN_B)
+    assert card_title(session, a / "README.md", 3, len("Also ")) == "**DEC-3** · Only in A", "A, one level down"
+    assert card_title(session, b / "README.md", 3, len("See also DEC-2 and ")) is None, "DEC-3 does not resolve in B"
+    assert card_title(session, b / "README.md", 3, len("See also ")) == "**DEC-2** · Ledger per registry", \
+        "B, two levels down, answered from its own clone"
+    assert [(item["code"], item["range"]["start"]) for item in session.diagnostics(uri_b)] == [
+        ("E-CITE-UNKNOWN", {"line": 3, "character": 19})], "B's buffer is diagnosed from B's engine"
+    published = [params["uri"] for params in notifications(session, "textDocument/publishDiagnostics")]
+    assert published == [uri_b], f"A's buffer is clean, and nothing outside A and B is published: {published}"
+    assert notifications(session, "window/showMessage") == [], notifications(session, "window/showMessage")
+    session.close()
+
+
+def test_ac222_a_tessera_clone_nested_in_a_served_clone_is_answered_from_its_own_engine(world):
+    """A Tessera clone that is a repository of its own inside the folder's own Tessera clone: its document is
+    answered from its own engine, `DEC-3`, minted in it alone, resolving there and not in the outer clone, and the
+    outer clone's diagnostics hold no finding in its files."""
+    outer = keyed_repo(world, name="outer")
+    nested = keyed_repo(world, name="outer/vendor/nested")
+    minted = world.tessr(nested, "mint", "dec", "Only in the nested clone")
+    assert minted.out.startswith("DEC-3\t"), minted.out
+    world.commit_all(nested, "DEC-3 minted in the nested clone alone")
+    world.clones.append(nested)  # the engine its document starts, stopped at teardown
+    session = Session(world, outer)
+    uri_outer = open_document(session, outer / "README.md", IN_B)
+    uri_nested = open_document(session, nested / "README.md", IN_A + "Never granted: DEC-99.\n")
+    assert card_title(session, nested / "README.md", 3, len("Also ")) == "**DEC-3** · Only in the nested clone"
+    assert card_title(session, outer / "README.md", 3, len("See also DEC-2 and ")) is None, "DEC-3 is not the outer's"
+    # One pass judges both, the clones in path order: the outer clone's publication comes first.
+    assert [(item["code"], item["range"]["start"]) for item in session.diagnostics(uri_outer)] == [
+        ("E-CITE-UNKNOWN", {"line": 3, "character": 19})], "the outer clone's own buffer"
+    assert [item["code"] for item in session.diagnostics(uri_nested)] == ["E-CITE-UNKNOWN"], "its own engine's"
+    published = {params["uri"] for params in notifications(session, "textDocument/publishDiagnostics")
+                 if params["diagnostics"]}
+    assert published == {uri_outer, uri_nested}, f"the outer clone holds no finding in the nested files: {published}"
+    session.close()
+
+
+def tessera_repo(path: Path) -> Path:
+    """A git working tree at `path` holding `.tessera/registries.toml`, empty: a Tessera clone to the door."""
+    (path / ".tessera").mkdir(parents=True)
+    write_lf(path / ".tessera/registries.toml", "")
+    run_bounded(["git", "init", "-q", str(path)], check=True, capture_output=True)
+    return path
+
+
+def test_ac222_a_clone_below_a_folder_is_served_and_a_read_naming_no_clone_never_reads_it(tmp_path):
+    """Below a folder that is no repository, a Tessera clone is answered at each request without being listed first.
+    A read that names no clone, a terminal line without a directory or `tessr.brief` of an Address, never reads a
+    clone below a folder, even the only one the window shows: the server cannot know it is the only one
+    (ADR-25.2.1). The clones the window shows are those holding an open buffer, then those whose diagnostics are
+    still published. A repository there that declares nothing, a clone outside the folder, and a terminal in either,
+    are never served."""
+    root = tmp_path.resolve()
+    parent = root / "workspace"
+    clones = {name: tessera_repo(root / path) for name, path in
+              (("a", "workspace/a"), ("b", "workspace/group/b"), ("outside", "outside"))}
+    (clones["b"] / "docs").mkdir()
+    plain = parent / "plain"
+    run_bounded(["git", "init", "-q", str(plain)], check=True, capture_output=True)
+    server = Server(BytesIO(), BytesIO(), parent)
+    server._request("initialize", {"processId": None, "capabilities": {},
+                                   "workspaceFolders": [{"uri": parent.as_uri(), "name": "workspace"}]})
+    engines = {name: _OneAnswer(TEXT_LINKS) for name in clones}
+    for name, clone in clones.items():
+        server.clients[clone] = engines[name]
+    assert server.path_of((clones["b"] / "docs/x.md").as_uri()) == (clones["b"], "docs/x.md")
+    assert server.path_of((clones["a"] / "x.md").as_uri()) == (clones["a"], "x.md")
+    assert server.path_of((plain / "x.md").as_uri()) is None, "a repository that declares nothing"
+    assert server.path_of((clones["outside"] / "x.md").as_uri()) is None, "a clone outside the folder"
+
+    def links(directory: Path | None) -> list:
+        params = {"text": "see DEC-1 now", **({} if directory is None else {"cwd": directory.as_uri()})}
+        return server._request(TERMINAL_LINKS, params)["links"]
+
+    def brief() -> str | None:
+        return server._request("workspace/executeCommand", {"command": "tessr.brief",
+                                                            "arguments": [{"address": "DEC-1"}]})
+
+    assert [link["location"]["uri"] for link in links(clones["a"] / ".tessera")] == [
+        (clones["a"] / "docs/dec/DEC-1.md").as_uri()], "a terminal in A is read in A, shown or not"
+    assert links(plain) == [] and links(clones["outside"]) == [] and links(None) == []
+    show(server, clones["a"])
+    assert links(None) == [], "A alone is shown, and is no folder's own: a line without a directory is not guessed"
+    assert brief() is None, "`tessr.brief` of an Address reads a folder's own clone, and there is none"
+    assert (server.shown_clones(), server.folder_clones()) == ([clones["a"]], []), "A is shown, and no folder's own"
+    show(server, clones["b"])
+    assert server.shown_clones() == [clones["a"], clones["b"]], "in the order their first buffer opened"
+    for name in ("a", "b"):
+        server._notification("textDocument/didClose", {"textDocument": {"uri": (clones[name] / "x.md").as_uri()}})
+    server.published[clones["b"]] = {"docs/x.md"}
+    server.published[clones["a"]] = set()
+    assert server.shown_clones() == [clones["b"]], \
+        "a clone whose diagnostics are still published, until they are cleared"
+    assert {name: [path for _, path, _ in engine.requests] for name, engine in engines.items()} == {
+        "a": ["/v1/text-links"], "b": [], "outside": []}, "only the line read in A's directory reached an engine"
+
+
+def test_ac83_brief_of_an_address_reads_the_first_folder_s_own_clone_never_a_clone_shown_below_a_folder(
+        tmp_path, monkeypatch):
+    """`tessr.brief` of an Address in a window whose one folder is a directory above a Tessera clone the window shows:
+    `null`, and no engine is asked, since no folder's own clone is served. Once a Tessera clone is added as a folder of
+    its own, the brief is read there, the first folder's own served clone, and never in the clone below the first
+    folder."""
+    root = tmp_path.resolve()
+    below, own = tessera_repo(root / "workspace/below"), tessera_repo(root / "own")
+    server = Server(BytesIO(), BytesIO(), root)
+    server._request("initialize", {"processId": None, "capabilities": {}, "workspaceFolders": [
+        {"uri": (root / "workspace").as_uri(), "name": "workspace"}]})
+    engines = {clone: _OneAnswer({"read in": clone.name}) for clone in (below, own)}
+    server.clients.update(engines)
+    monkeypatch.setattr(lsp, "brief_text", lambda payload, paint, verbose: f"brief read in {payload['read in']}")
+    show(server, below)
+
+    def brief() -> str | None:
+        return server._request("workspace/executeCommand", {"command": "tessr.brief",
+                                                            "arguments": [{"address": "DEC-1"}]})
+
+    assert brief() is None, "the clone the window shows lies below a folder: the server does not guess it"
+    server._notification("workspace/didChangeWorkspaceFolders", {"event": {
+        "added": [{"uri": own.as_uri(), "name": "own"}], "removed": []}})
+    assert brief() is None, "two candidates, the folder's own clone and the one shown below a folder"
+    server._notification("textDocument/didClose", {"textDocument": {"uri": (below / "x.md").as_uri()}})
+    assert brief() == "brief read in own", "the one candidate, a folder's own"
+    assert ([path for _, path, _ in engines[below].requests], [path for _, path, _ in engines[own].requests]) == (
+        [], ["/v1/brief"]), "the brief is read in the folder's own clone alone"
+
+
+def test_ac222_a_changed_path_is_its_own_clone_s_never_an_outer_clone_s(tmp_path):
+    """A working-tree change (`workspace/didChangeWatchedFiles`) judges the changed path's own clone again: a write in
+    the git directory, or the working tree, of a Tessera clone nested in the folder's own clone and not shown judges
+    neither clone; once that nested clone is shown, a write in its working tree judges it and not the outer one; a
+    write in the outer clone's working tree judges the outer one, and a change of its git directory itself does not."""
+    root = tmp_path.resolve()
+    outer = tessera_repo(root / "outer")
+    nested = tessera_repo(outer / "vendor/nested")
+    (nested / "docs").mkdir()
+    server = Server(BytesIO(), BytesIO(), outer)
+    server._request("initialize", {"processId": None, "capabilities": {},
+                                   "workspaceFolders": [{"uri": outer.as_uri(), "name": "outer"}]})
+    server.git_dirs.update({outer: outer / ".git", nested: nested / ".git"})
+
+    def judged(path: Path) -> list[Path]:
+        server.dirty.clear()
+        server._files_changed([{"uri": path.as_uri(), "type": 2}])
+        return sorted(server.dirty)
+
+    assert judged(nested / ".git/tessera/door.log") == [], "the nested clone's git directory is no clone's change"
+    assert judged(outer / ".git") == [], "nor is the outer clone's git directory itself, though its clone is the outer"
+    assert judged(nested / "docs/x.md") == [], "the nested clone is not shown, and is not the outer clone's"
+    assert judged(outer / "README.md") == [outer]
+    show(server, nested, "docs/y.md")
+    assert judged(nested / "docs/x.md") == [nested], "shown: its own change"
+    assert judged(nested / "gone/x.md") == [nested], \
+        "a deleted directory's path: its nearest existing directory's clone"
+    assert judged(root / "elsewhere.md") == [], "outside every clone the window knows"
+
+
+def test_ac222_a_submodule_declaring_tessera_is_served_from_its_own_clone(tmp_path):
+    """A Tessera clone added to the folder's own clone as a submodule is a clone of its own: its documents are
+    answered from it, never from the outer clone."""
+    root = tmp_path.resolve()
+    source = tessera_repo(root / "source")
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    run_bounded(["git", *identity, "-C", str(source), "add", "-A"], check=True, capture_output=True)
+    run_bounded(["git", *identity, "-C", str(source), "commit", "-q", "-m", "declares"], check=True,
+                capture_output=True)
+    outer = tessera_repo(root / "outer")
+    run_bounded(["git", *identity, "-c", "protocol.file.allow=always", "-C", str(outer), "submodule", "add", "-q",
+                 str(source), "vendor/sub"], check=True, capture_output=True)
+    sub = outer / "vendor/sub"
+    server = Server(BytesIO(), BytesIO(), outer)
+    server._request("initialize", {"processId": None, "capabilities": {},
+                                   "workspaceFolders": [{"uri": outer.as_uri(), "name": "outer"}]})
+    assert server.path_of((sub / "x.md").as_uri()) == (sub, "x.md"), server.path_of((sub / "x.md").as_uri())
+    assert server.path_of((outer / "x.md").as_uri()) == (outer, "x.md")
+
+
+def test_ac222_a_folder_below_a_clone_s_root_serves_that_whole_clone_and_no_clone_beside_it(tmp_path):
+    """A folder opened below a Tessera clone's root, its `docs/`: the folder's own clone is served, its documents
+    outside the folder included, and listed among the served clones; a Tessera clone beside it, outside the folder, is
+    not."""
+    root = tmp_path.resolve()
+    clone, beside = root / "clone", root / "beside"
+    for repo in (clone, beside):
+        (repo / ".tessera").mkdir(parents=True)
+        write_lf(repo / ".tessera/registries.toml", "")
+        run_bounded(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    (clone / "docs").mkdir()
+    server = Server(BytesIO(), BytesIO(), clone / "docs")
+    server._request("initialize", {"processId": None, "capabilities": {},
+                                   "workspaceFolders": [{"uri": (clone / "docs").as_uri(), "name": "docs"}]})
+    assert server.folder_clones() == [clone], server.folder_clones()
+    assert server.path_of((clone / "README.md").as_uri()) == (clone, "README.md"), "outside the folder, in its clone"
+    assert server.path_of((beside / "README.md").as_uri()) is None, "a clone beside the folder's own"
+
+
 def test_ac222_a_configuration_error_is_shown_preceded_by_its_clone_and_the_reads_answer_as_ac83_says(world):
     """A window of two served clones in Local mode, A's working tree naming a default branch A lacks: `E-CONFIG-SOURCE`,
     located in no file of A, is shown once with A's path and a line break before it; A's reads answer with the default
@@ -1855,7 +2095,8 @@ def test_ac228_a_terminal_links_only_what_opens(tmp_path):
         {"address": "DEC-99", "kind": "refused", "start": 0, "end": 6, "card": None, "definition": None},
         opened,
         {"address": "DEC-2", "kind": "retired", "start": 14, "end": 19, "card": None, "definition": None}]}
-    answer = server._request(TERMINAL_LINKS, {"text": "DEC-99 DEC-1 + DEC-2"})
+    answer = server._request(TERMINAL_LINKS, {"text": "DEC-99 DEC-1 + DEC-2",
+                                              "cwd": (tmp_path / "only").resolve().as_uri()})
     assert [(link["start"], link["end"]) for link in answer["links"]] == [(4, 9)], answer
 
 

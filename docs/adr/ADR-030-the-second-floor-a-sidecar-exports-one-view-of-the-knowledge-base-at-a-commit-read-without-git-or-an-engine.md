@@ -120,7 +120,7 @@ Built on 2026-11-18.
 
 - **One package, `tessr-kb`**, in its own directory at the repository's root: `tessr-kb/pyproject.toml` (its own
   version, `dependencies = []`, the console script `tessr-kb`), `tessr-kb/src/tessr_kb/`, `tessr-kb/tests/`. Python
-  3.11 and later, the standard library only. Its two halves are two subpackages: `tessr_kb/reader/`, which serves a
+  3.12 and later, the standard library only. Its two halves are two subpackages: `tessr_kb/reader/`, which serves a
   Knowledge base file, and `tessr_kb/export/`, which writes one. The console script is the reader's; it imports the
   exporter only to run `export`. The root `pyproject.toml` builds `src/tessr` alone and collects `tests/` alone
   (`testpaths`), so neither Tessera's wheel nor its suite sees the package. Its real requirement, a `tessr` that

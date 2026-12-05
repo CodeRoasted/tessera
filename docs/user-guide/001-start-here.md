@@ -16,7 +16,7 @@ stay plain markdown files, and stay so if you uninstall it.
 
 ## 1. Install
 
-You need Python 3.11 or later and git 2.34.1 or later, on Linux or macOS. On Windows, install and run `tessr` inside
+You need Python 3.12 or later and git 2.34.1 or later, on Linux or macOS. On Windows, install and run `tessr` inside
 WSL. Native Windows is not supported yet: fixes for it are landing, and some commands still fail there.
 
 <!-- replay: not run: the reader installs tessr with it, from the network, before the replay's folder exists -->

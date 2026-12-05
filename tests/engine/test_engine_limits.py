@@ -277,7 +277,7 @@ def test_ac244_a_read_refused_a_resource_after_its_admission_is_exhausted_never_
     real = gitio.subprocess.Popen
 
     def refuse_git(argv, *args, **kwargs):
-        if argv and argv[0] == "git":
+        if argv and argv[0] == gitio.git_program(os.environ.get("PATH")):
             calls.append("git")
             raise _refused(kind)
         return real(argv, *args, **kwargs)

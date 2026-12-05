@@ -482,7 +482,7 @@ class Client:
         self._current()
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
-        argv = [_engine_interpreter(env), "-m", "tessr.engine.engine", "--repo", str(self.worktree)]
+        argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine", "--repo", str(self.worktree)]
         ready: tuple[int, int] | None = None
         try:
             with open(self.runtime.log_path, "ab") as log:
@@ -660,7 +660,8 @@ class Client:
         nothing (ADR-3.2).
 
         The start deadline (UG-21.1) is the request's beginning, then its first engine start, plus
-        `START_TIMEOUT_SECONDS`; within it at most one engine starts every `START_INTERVAL_SECONDS`. It counts only the
+        `START_TIMEOUT_SECONDS`; within it at most one engine starts every `START_INTERVAL_SECONDS`, and a later start
+        only while that whole interval fits before the deadline, so no start is cut short by it. It counts only the
         client's own waiting: the time spent waiting for an answer, or for an engine it stops to release its lock, each
         bounded on its own, moves the deadline later by as much; a request not sent was answered nothing, so the time
         it took is counted.
@@ -750,7 +751,8 @@ class Client:
                 return None
             now = time.monotonic()
             due = last_start is None or now - last_start >= START_INTERVAL_SECONDS
-            if start and not live and now < deadline and due:
+            fits = first_start is None or now + START_INTERVAL_SECONDS <= deadline
+            if start and not live and now < deadline and due and fits:
                 new_socket().close()
                 self._start(waker)
                 starts += 1
@@ -767,6 +769,12 @@ class Client:
                                      "engine's key" for port, count in unproven.items()),
                            f"read {self.runtime.log_path.as_posix()} for each start's report")
             waker.pause()
+
+
+ENGINE_FLAGS = ("-P",)
+"""The interpreter's options of every engine start: `-P` leaves the current directory, the clone's root, off
+`sys.path`, where `-m` would put it first, so a `tessr` package a clone holds is never imported in the installed
+one's place. `-I` would also drop the user's site directory, where `pip install --user` puts Tessera."""
 
 
 def _engine_interpreter(env: dict[str, str]) -> str:

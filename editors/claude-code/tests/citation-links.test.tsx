@@ -39,8 +39,10 @@ const CITATION = /(?<![A-Za-z0-9_-])(?:QA|QG)-[1-9][0-9]*(?:\.[A-Za-z0-9][A-Za-z
 
 /**
  * What the host is, and what the plugin asked of it: the engine paths it called, the texts it sent `/v1/text-links`,
- * the addresses the engine read in them, the commands run other than git and uname. `os` is what `uname -s` prints
- * (Linux when absent); `env` is the environment the plugin reads (empty when absent). `squatter`: what listens on the
+ * the addresses the engine read in them, the commands run other than git, with their programs as run. `platform` is
+ * what `$.session.info` answers (`linux` when absent); `env` is the environment the plugin reads over `PATH`'s
+ * default, `HOST_PATH`; `files` the regular files the host holds, `PROGRAMS` when absent; `gits` each program git was
+ * run by; `toasts` what the mod said in a toast. `squatter`: what listens on the
  * engine's port is not the engine, and answers every request well formed and without the engine's proof, `received`
  * holding each body it read (UG-21.1, AC-241); `unprovenLinks`: the engine proves its key on `/v1/door` and a peer
  * that does not answers `/v1/text-links`, as when the engine died between the two connections. `cloneId`: the clone id
@@ -56,8 +58,11 @@ type World = {
   texts?: string[]
   lateMs?: number
   clock?: MockClock
-  os?: string
+  platform?: 'linux' | 'macos' | 'windows'
   env?: Record<string, string>
+  files?: string[]
+  gits?: string[]
+  toasts?: string[]
   squatter?: boolean
   unprovenLinks?: boolean
   received?: string[]
@@ -124,18 +129,39 @@ function hmacHexBytes(keyHex: string, text: Uint8Array): string {
 }
 
 const DONE = { stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+/** The host's PATH: an empty entry and two relative ones, which name the session's folder, then two absolute ones. */
+const HOST_PATH = ':.:bin:/usr/local/bin:/usr/bin'
+/** The programs the host holds by default: git and the test's opener, each in `/usr/bin`, and one of each in the
+ * session's folder, which a bare name would reach through PATH's empty or relative entries. */
+const PROGRAMS = ['/usr/bin/git', '/usr/bin/opener', `${ROOT}/git`, `${ROOT}/opener`, `${ROOT}/bin/git`, 'git', 'opener', 'bin/git']
+/** Directories named as programs, in a PATH directory before the one holding the program. */
+const DIRECTORIES = ['/usr/local/bin/git', '/usr/local/bin/opener']
 
 /** The host beneath the plugin: git, the files, the engine's HTTP API, and the engine drawing the reply's text. */
 function world(on: On, w: World): void {
-  mock.env(on, w.env ?? {})
+  mock.env(on, { PATH: HOST_PATH, ...w.env })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.info', () => ({ value: { transcriptPath: '/t', platform: w.platform ?? 'linux', isHosted: false } }))
   on('classic.PostToolBatch', () => ({}))
+  on('fs.stat', (_, e) => {
+    // The kit hands a path it does not read as absolute (a relative one, a Windows one on this host) joined to the
+    // plugin's folder: such a file is held at any folder's end.
+    const files = w.files ?? PROGRAMS
+    const joined = files.some((file) => !file.startsWith('/') && e.path.endsWith(`/${file}`))
+    const kind = files.includes(e.path) ? 'file' : DIRECTORIES.includes(e.path) ? 'dir' : joined ? 'file' : null
+    if (kind === null) throw new Error(`ENOENT: ${e.path}`)
+    return { value: { kind, size: 1, mtimeMs: 0, isLink: false } }
+  })
+  on('ui.toast', (_, e) => {
+    w.toasts?.push(e.text)
+    return { value: undefined }
+  })
   on('process.run', (_, e) => {
-    if (e.argv[0] === 'uname') return { value: { ...DONE, exitCode: 0, stdout: `${w.os ?? 'Linux'}\n` } }
-    if (e.argv[0] !== 'git') {
+    if (!/[\\/]git(?:\.exe)?$/.test(e.argv[0] ?? '')) {
       w.ran.push([...e.argv])
       return { value: { ...DONE, exitCode: 0, stdout: '' } }
     }
+    w.gits?.push(e.argv[0] ?? '')
     return { value: w.isClone ? { ...DONE, exitCode: 0, stdout: `${ROOT}\n${GITDIR}\n` } : { ...DONE, exitCode: 128, stdout: '' } }
   })
   on('fs.exists', (_, e) => ({
@@ -330,8 +356,60 @@ test('with openWith, a plain click on a citation runs the command at its file an
   const href = `file://${ROOT}/docs/a%20file%231.md#7`
   expect(await drawnText(ui)).toBe(`See [QA-1](${href}).`)
   await ui.press({ key: `tessera-${REPLY.requestId}`, link: { href } })
-  expect(w.ran, `ran: ${JSON.stringify(w.ran)}`).toEqual([['opener', '-g', `${ROOT}/docs/a file#1.md:7`]])
+  expect(w.ran, `ran: ${JSON.stringify(w.ran)}`).toEqual([['/usr/bin/opener', '-g', `${ROOT}/docs/a file#1.md:7`]])
   await ui.unmount()
+})
+
+test('git is run by the file an absolute directory of PATH holds, never by its name, which can reach the project folder', async ($, on) => {
+  const clock = mock.clock(on)
+  const w: World = { isClone: true, engine: true, asked: [], ran: [], gits: [] }
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  expect(w.gits, `git run as: ${JSON.stringify(w.gits)}`).toEqual(['/usr/bin/git'])
+  expect(w.ran, `ran: ${JSON.stringify(w.ran)}`).toEqual([])
+})
+
+test('with git only in the project folder and PATH entries that name it, no git is run and the mod stays silent', async ($, on) => {
+  const clock = mock.clock(on)
+  const w: World = { isClone: true, engine: true, asked: [], ran: [], gits: [], env: { PATH: ':.:bin' } }
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...REPLY, props: { text: 'See QA-1.', isFirstOfReply: true } })
+  await clock.settle()
+  expect(await drawnText(ui)).toBe('See QA-1.')
+  await ui.unmount()
+  expect({ gits: w.gits, ran: w.ran, asked: w.asked }).toEqual({ gits: [], ran: [], asked: [] })
+})
+
+test('on Windows, git is the git.exe of an absolute PATH directory, never a .cmd or one a relative entry names', async ($, on) => {
+  const clock = mock.clock(on)
+  const files = ['C:\\Tools\\git.cmd', 'C:\\Git\\cmd\\git.exe', 'git.exe', 'bin\\git.exe', 'C:git.exe', 'C:\\git.exe', '\\rooted\\git.exe', '\\rooted\\bin\\git.exe']
+  const w: World = { isClone: true, engine: true, asked: [], ran: [], gits: [], platform: 'windows', files,
+                     env: { PATH: ';.;bin;C:;\\rooted;\\rooted\\bin;C:\\Tools;C:\\Git\\cmd\\;C:\\Other' } }
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  expect(w.gits, `git run as: ${JSON.stringify(w.gits)}`).toEqual(['C:\\Git\\cmd\\git.exe'])
+})
+
+test('with openWith a relative path, a click runs nothing and says why in a toast', { options: { openWith: './opener -g' } }, async ($, on) => {
+  const clock = mock.clock(on)
+  const w: World = { isClone: true, engine: true, asked: [], ran: [], toasts: [] }
+  world(on, w)
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...REPLY, props: { text: 'See QA-1.', isFirstOfReply: true } })
+  await clock.settle()
+  const href = `file://${ROOT}/docs/a%20file%231.md#7`
+  await ui.press({ key: `tessera-${REPLY.requestId}`, link: { href } })
+  await clock.settle()
+  await ui.unmount()
+  expect(w.ran, `ran: ${JSON.stringify(w.ran)}`).toEqual([])
+  expect(w.toasts, `toasts: ${JSON.stringify(w.toasts)}`).toEqual([
+    'tessera: openWith names ./opener, which is neither an absolute path nor in an absolute directory of PATH',
+  ])
 })
 
 /** One flush of a streaming reply, as Claude Code raises `MessageDisplay`. */
@@ -402,8 +480,8 @@ test('with openWith, a reply whose streamed lines were linked is drawn ended as 
   await ui.press({ key: `tessera-${REPLY.requestId}`, link: { href: AC } })
   await ui.press({ key: `tessera-${REPLY.requestId}`, link: { href: UG } })
   expect(w.ran, `ran: ${JSON.stringify(w.ran)}`).toEqual([
-    ['opener', '-g', `${ROOT}/docs/acceptance-criteria.md:2727`],
-    ['opener', '-g', `${ROOT}/docs/user-guide/registries/021-inside.md:104`],
+    ['/usr/bin/opener', '-g', `${ROOT}/docs/acceptance-criteria.md:2727`],
+    ['/usr/bin/opener', '-g', `${ROOT}/docs/user-guide/registries/021-inside.md:104`],
   ])
   await ui.unmount()
 })
@@ -474,7 +552,7 @@ test('with openWith, a block that does not open a reply is drawn with no gutter,
 })
 
 test('with openWith on macOS, the bullet is the glyph Claude Code draws there', { options: { openWith: 'opener -g' } }, async ($, on) => {
-  const row = await rowOf($, on, { isClone: true, engine: true, asked: [], ran: [], os: 'Darwin' }, true)
+  const row = await rowOf($, on, { isClone: true, engine: true, asked: [], ran: [], platform: 'macos' }, true)
   expect(row.gutter, `drawn: ${row.tree}`).toBe('\u23FA')
 })
 
