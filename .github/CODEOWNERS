@@ -12,3 +12,5 @@
 /src/tessr/manual/examples/     @coderoast-dev
 /src/tessr/manual/words.md      @coderoast-dev
 /.github/CODEOWNERS             @coderoast-dev
+/.github/workflows/             @coderoast-dev
+/action.yml                     @coderoast-dev
