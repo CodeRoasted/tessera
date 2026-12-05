@@ -267,9 +267,10 @@ def test_ac8_two_clones_two_branches(world):
     world.git(left, "merge", "-q", "--no-edit", "origin/feature-right")
     files = sorted(path.name for path in (left / "docs/dec").iterdir())
     ids = [int(re.fullmatch(r"DEC-(\d+)[.]md", name).group(1)) for name in files]
-    assert len(files) == 2 * AC8_PER_CLONE and len(set(ids)) == 2 * AC8_PER_CLONE
+    assert sorted(ids) == list(range(1, 2 * AC8_PER_CLONE + 1)), \
+        f"ids missing from 1 to {2 * AC8_PER_CLONE}: {sorted(set(range(1, 2 * AC8_PER_CLONE + 1)) - set(ids))[:10]}"
     counter = int(world.ledger_file(remote, REF, "counter"))
-    assert counter == max(ids), f"ledger counter {counter}, highest id {max(ids)}"
+    assert counter == 2 * AC8_PER_CLONE, f"ledger counter {counter}: a number granted that no mint returned"
 
 
 def test_ac473_two_clones_each_pushing_on_the_head_it_wrote_never_grant_a_number_twice(world):

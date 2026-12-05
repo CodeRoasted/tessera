@@ -44,13 +44,15 @@ class Clock:
 
 
 class Engine:
-    """One clone's engine in the test's process: its service, its clock, and the trace of every git it runs."""
+    """One clone's engine in the test's process: its service, its clock, and the trace of every git it runs. `before`
+    runs before each push, `after` after it, given what the push answered."""
 
-    def __init__(self, clone: Path, monkeypatch, trace: Path, before=None):
+    def __init__(self, clone: Path, monkeypatch, trace: Path, before=None, after=None):
         self.clone = clone
         self.clock = Clock()
         self.trace = trace
         self.before_push = before
+        self.after_push = after
         monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
         self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(474))
         monkeypatch.delenv("GIT_TRACE2_EVENT")
@@ -64,7 +66,10 @@ class Engine:
                 if self.before_push is not None:
                     self.before_push()
                 self.clock.now += CYCLE
-                return push(commit, registry, expected)
+                pushed = push(commit, registry, expected)
+                if self.after_push is not None:
+                    self.after_push(pushed)
+                return pushed
 
             made.push = timed
             return made
@@ -365,6 +370,30 @@ def test_ac473_another_clones_grant_costs_one_push(world, monkeypatch, tmp_path)
                      "provisional": False}, entry
     assert (a / "docs/dec/DEC-4.md").read_bytes() == entry_file(a, 4, "after b")
     assert world.git(remote, "rev-parse", f"{world.remote_refs(remote)[REF]}^") == moved
+
+
+def test_a_first_push_that_landed_and_was_built_upon_before_its_read_back_is_won(world, monkeypatch, tmp_path):
+    """AC-draft-386625-1 where `a` pushes first (AC-472): `b` mints on top of `a`'s landed push before `a` reads the
+    ref back, and `a`'s mint is won by that one push, with no retry."""
+    remote, a, b, engine, held = owned(world, monkeypatch, tmp_path)
+    landed: list[str] = []
+
+    def b_builds_on_it(pushed) -> None:
+        if not landed:
+            assert pushed.returncode == 0, pushed.stderr
+            landed.append(world.remote_refs(remote)[REF])
+            b_mints(world, b, "b on top")
+
+    engine.after_push = b_builds_on_it
+    entry, network, slept = engine.mint("pushed first")
+    log = world.git(remote, "log", "--format=%H %s", REF)
+    assert network == ["push", "fetch"], f"one push, then the read-back, and no retry: {network}\n{log}"
+    assert (entry["number"], slept) == (3, []), (entry, slept, log)
+    assert (a / "docs/dec/DEC-3.md").read_bytes() == entry_file(a, 3, "pushed first")
+    assert world.git(remote, "rev-parse", f"{landed[0]}^") == held, "the push did not land on the head a held"
+    assert world.git(remote, "rev-parse", f"{world.remote_refs(remote)[REF]}^") == landed[0], log
+    rows = world.ledger_file(remote, REF, "entries").splitlines()
+    assert [row.split("\t")[0] for row in rows] == ["1", "2", "3", "4"], f"a row no mint returned:\n{rows}\n{log}"
 
 
 def forced_back(world, remote, held):

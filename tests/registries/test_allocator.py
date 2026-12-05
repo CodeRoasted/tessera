@@ -88,6 +88,47 @@ def test_ac10_exit_zero_with_foreign_head_is_a_loss(world):
     assert world.ledger_file(remote, REF, "op") == "mint 2 victim\n"
 
 
+class SupersededAllocator(Allocator):
+    """The first push lands, then another clone mints on top of it before this allocator reads the ref back."""
+
+    def __init__(self, *args, rival, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.rival = rival
+        self.landed: list[str] = []
+
+    def push(self, commit, registry, expected):
+        result = super().push(commit, registry, expected)
+        if not self.landed:
+            assert result.returncode == 0, result.stderr
+            self.landed.append(commit)
+            rival_service = Service(self.rival)
+            state = rival_service.desired()
+            Allocator(rival_service.git, rival_service.runtime, state).mint(state.registries["dec"], ["rival"])
+        return result
+
+
+def test_a_push_that_landed_and_was_built_upon_before_its_read_back_is_won(world):
+    """AC-draft-386625-1 at the allocator: the head read back is the rival's grant, a child of the commit this
+    allocator pushed, so the push landed and its number is returned after one attempt; no number is granted that no
+    mint returned."""
+    remote = world.seeded_remote()
+    clone = converged_clone(world, remote, "victim")
+    rival = converged_clone(world, remote, "rival")
+    service = Service(clone)
+    state = service.desired()
+    allocator = SupersededAllocator(service.git, service.runtime, state, rival=rival, sleep=lambda _: None)
+    minted, = allocator.mint(state.registries["dec"], ["victim"])
+    head = world.remote_refs(remote)[REF]
+    log = world.git(remote, "log", "--format=%H %s", REF)
+    assert world.git(remote, "rev-parse", f"{head}^") == allocator.landed[0], \
+        f"the rival did not build on the push:\n{log}"
+    assert (minted.number, minted.attempts, minted.commit) == (1, 1, allocator.landed[0]), \
+        f"a push that landed must be won at once: {minted}\n{log}"
+    rows = world.ledger_file(remote, REF, "entries").splitlines()
+    assert [row.split("\t")[0] for row in rows] == ["1", "2"], f"a row no mint returned:\n{rows}\n{log}"
+    assert world.ledger_file(remote, REF, "counter") == "2\n", log
+
+
 class SilentNoopAllocator(Allocator):
     """The first push exits 0 and does nothing at all."""
 
