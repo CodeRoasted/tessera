@@ -32,7 +32,7 @@ each, the Knowledge graph, the declared names, and the coordinate it was read at
 
 ## 2. Decision
 
-Decided (RUL-155, RUL-157, RUL-draft-259a6d-1); section 2.1 built on 2026-11-18, the rest not built. Format 3, which
+Decided (RUL-155, RUL-157, RUL-197); section 2.1 built on 2026-11-18, the rest not built. Format 3, which
 this record states, is decided and not built: the build answers format 2.
 
 ### 2.1. The boundary: the `tessr` command's JSON, and one new read
@@ -71,7 +71,7 @@ Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is mar
     Tessera, the exporter and the reader apart from the product's version.
     - **Format 2** (built on 2026-11-20): format 1 named a Citation's `history` field `record`, and a field renamed
       is a field gone, so the debt build that renames it (ADR-26.2.25.5) raised the number.
-    - **Format 3** (RUL-draft-259a6d-1, point 2; decided, not built) names the repository's `scope` and the `scopes` it
+    - **Format 3** (RUL-197, point 2; decided, not built) names the repository's `scope` and the `scopes` it
       cites, gives every Citation its `scope` and a foreign one its `verdict`, and drops a node's `case_variants`.
       The fields added would keep the number; the field dropped raises it. It is raised before any file is
       published: a file of format 2 names no scope and lists no Citation of another repository, so it could take part
@@ -265,7 +265,7 @@ Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is mar
 - **`history`**, `false` by default (RUL-157): a retired or removed node the view selects shows its card (Address,
   title, state, `reason`, `superseded_by`) and no text. With `true`, it shows the text its last state held, as a
   brief does. An Entry removed because it was sensitive keeps its last text in history; the default keeps it there.
-- **`open`**, none by default (RUL-draft-259a6d-1; decided, not built): the foreign scopes a Citation of the view may
+- **`open`**, none by default (RUL-197; decided, not built): the foreign scopes a Citation of the view may
   stay open into, each a scope the configuration declares (ADR-33.2.7). An exported file holds one scope, so a
   Citation of another repository has no target in it; `open` names the repositories whose files the publisher
   expects a merge to bring (section 2.5). A string that is no declared scope is refused `E-KB-POLICY`, as an
@@ -287,7 +287,7 @@ Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is mar
   Citation whose `to` is a withheld node, or `null`; a `link` whose destination is no shown node's file, or names an
   anchor inside a withheld section. A `superseded_by` hop whose target is withheld is treated as an `address`
   Citation. A Citation inside a withheld section goes with its section.
-- **A foreign Citation stays open or leaves the view** (RUL-draft-259a6d-1, points 1 and 3; decided, not built). Its
+- **A foreign Citation stays open or leaves the view** (RUL-197, points 1 and 3; decided, not built). Its
   target is in another repository's file, never in this one.
   - **Open.** When the view's `open` names its scope and its verdict is `verified` or `unverified`, its bytes stay
     as written, its line in `citations.jsonl` keeps its `scope`, `to` and `verdict`, and no policy applies to it. A
@@ -549,7 +549,7 @@ as more than it is. The writing policies of the third floor can state which Regi
 - **Pointers, never answers**, the Prompt hint's principle (ADR-22), carried to a reader with no files: `hint`
   and `lookup` find, `brief` reads. The tool descriptions carry the habit to every MCP client; the skill carries it
   where hooks and local servers do not run.
-- **A scope and open citations in the file, since a merge reads files** (RUL-draft-259a6d-1, point 1). A merge can
+- **A scope and open citations in the file, since a merge reads files** (RUL-197, point 1). A merge can
   widen no view: it reads files, and the bytes a view withholds are not in them. Each file's text stays provable
   against its publisher's, since an open Citation is closed on its line and no byte of the text is rewritten.
 - **HTTP from the first reader**: a consumer in claude.ai chat reaches only a remote server at a URL. Stateless and
@@ -560,12 +560,12 @@ as more than it is. The writing policies of the third floor can state which Regi
 - **The next step is many Knowledge bases** (RUL-161): one agent reads the Knowledge base each team publishes,
   read where the code is, wherever the documents live, and none is generated and thrown away. It is built after this
   record ships one Knowledge base (RUL-161.4).
-- **A Knowledge base of several repositories is a merge of files** (RUL-draft-259a6d-1, points 1 and 3), each
+- **A Knowledge base of several repositories is a merge of files** (RUL-197, points 1 and 3), each
   exported by its own repository under its own view policy: it is how the Knowledge bases of RUL-161 are read as
   one. The merge has a decision record of its own, which is not written. What this record owes it is the format: a
   file that names its scope, and keeps each open Citation with its scope and the verdict of its export. The merge
   judges those citations again, by the three verdicts of ADR-33.2.4, against the files it is given.
-- **The floor's acceptance is three use cases** (RUL-draft-259a6d-1, point 4). This record's contract covers the
+- **The floor's acceptance is three use cases** (RUL-197, point 4). This record's contract covers the
   first, one file read by an agent that has no repository. The second needs the merge's record, and the third the
   merge and the recipe of a deployment.
 - **Tessera gains one endpoint and one plumbing command**, `POST /v1/graph` and `tessr system graph`, whose answer

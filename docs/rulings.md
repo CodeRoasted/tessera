@@ -1920,7 +1920,7 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 
 **Informs:** ADR-35; RUL-186; RUL-189; RUL-193.
 
-## RUL-draft-259a6d-1 — The second floor is opened for building on three use cases; a Knowledge base of several repositories is a merge of files each exported by its owner, and the format becomes 3 before any file ships
+## RUL-197 — The second floor is opened for building on three use cases; a Knowledge base of several repositories is a merge of files each exported by its owner, and the format becomes 3 before any file ships
 
 **Date:** 2026-12-05.
 
