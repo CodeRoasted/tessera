@@ -262,7 +262,7 @@ or the command again, for a read. The stop comes first because a mint still bein
 
 | Bound | Value |
 |---|---|
-| Start deadline | A request that has to start an engine waits at most 15 s from its first start; no later start moves it. It starts at most one engine every 2 s within it. The time spent waiting for an answer, or for a stopped engine to release its lock, is not counted against it. |
+| Start deadline | A request that has to start an engine waits at most 15 s from its first start; no later start moves it. It starts at most one engine every 2 s, and only while that whole interval fits before the deadline: no engine starts in its last 2 s. The time spent waiting for an answer, or for a stopped engine to release its lock, is not counted against it. |
 | Answer bound | The engine writes it to `engine.json` as `answer_seconds`: twice the sum of the mint retry budget it was started with (UG-19.1) and 15 s, so 90 s at the default budget. A client waits at most that long for each operation of the connection's socket, so each interim answer starts the wait again. The engine serves a request to the end even when its client stopped waiting. |
 | Lock after a stop | A client that asked for a stop waits for the shutdown's answer within the answer bound, then for the engine lock 15 s from the answer, its loss or the bound. The wait also ends when `engine.json` is there and its bytes differ from those the client read before the stop: that stop reached no engine of the file's, and is counted as not sent. |
 | An admitted connection | The engine waits at most 5 s for each next byte of a request, and at most 5 s to write its answer. Past either, it closes the connection unanswered. The time a request takes to be served is not bounded by it. |
