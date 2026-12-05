@@ -52,6 +52,10 @@ tessr init > /dev/null
    DEC-draft-7f36d2-1	docs/decisions/DEC-draft-7f36d2-1.md	(provisional)
    ```
 
+   An agent that writes several records at once gives each further title after `--also`: `tessr mint decisions
+   "Cache reads" --also "Queue writes"` takes them in the order typed, all or none, and outside a draft grants their
+   numbers in one Ledger commit.
+
    The Provisional id can be cited like any id. An adoption, a declared name and a retirement are drafted the same
    way, each as a line of `.tessera/moves`. While you draft, the plan of each act, `--plan`, ends with a `drafted:`
    line saying it is granted at `tessr draft stop`, never now:

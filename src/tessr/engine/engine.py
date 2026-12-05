@@ -692,7 +692,7 @@ def _mint(engine: Engine, body: dict[str, Any]) -> Any:
     """A mint's plan, a job; or its act, the request the serial queue serves with every mint waiting behind it."""
     request = MintRequest(str(body.get("registry", "")), str(body.get("title", "")),
                           bool(body.get("provisional", False)), tuple(str(alias) for alias in body.get("aliases", ())),
-                          _optional(body, "in"), bool(body["plan"]))
+                          _optional(body, "in"), bool(body["plan"]), tuple(str(title) for title in body.get("also", ())))
     if body["plan"]:
         return lambda: engine.service.mint_plan(request)
     return request
