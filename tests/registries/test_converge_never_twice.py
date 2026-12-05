@@ -259,7 +259,10 @@ def test_ac461_a_malformed_counters_line_makes_the_commit_no_witness(world):
     assert ledger.read_cleared(git, good.commit).counters == (("DOC", 3, "a" * 40), ("PLN", 12, "b" * 40))
     assert world.git(repo, "cat-file", "-p", f"{good.commit}:counters") == f"DOC\t3\t{'a' * 40}\nPLN\t12\t{'b' * 40}"
     def fed(*argv: str, text: str) -> str:
-        return git.check(*argv, input_bytes=text.encode("utf-8")).text.strip()
+        """git's plumbing, run by the test: `mktree` and `commit-tree` are no subcommand Tessera runs."""
+        proc = run_bounded(["git", *argv], cwd=repo, env=world.env, input=text.encode("utf-8"), capture_output=True)
+        assert proc.returncode == 0, f"git {' '.join(argv)}: {proc.stderr!r}"
+        return proc.stdout.decode("utf-8").strip()
 
     empty = fed("hash-object", "-w", "--stdin", text="")
     for line in ("DOC\t3\n", "DOC\tthree\t" + "a" * 40 + "\n", "adr\t3\t" + "a" * 40 + "\n"):
