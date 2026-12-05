@@ -193,6 +193,7 @@ as JSON, beside its pid and start time, which a page writes as their markers."""
 @pytest.mark.parametrize(("page", "run"), [
     ("ledgers 0123456789ab", "ledgers fa9345d1db01"),
     ('"ledger_digest": "0123456789ab"', '"ledger_digest": "fa9345d1db01"'),
+    ('{"text":"{\\"ledger_digest\\":\\"0123456789ab\\"}"}', '{"text":"{\\"ledger_digest\\":\\"fa9345d1db01\\"}"}'),
     ("digest 0123456789abcdef", "digest fedcba9876543210"),
     ("DEC-draft-abcdef-1\tdocs/decisions/DEC-draft-abcdef-1.md",
      "DEC-draft-0699f5-1\tdocs/decisions/DEC-draft-0699f5-1.md"),
@@ -217,6 +218,8 @@ def test_a_value_a_run_draws_afresh_is_held_to_its_shape(page: str, run: str) ->
     ("ledgers 0123456789a", "ledgers fa9345d1db01"),
     ("ledgers 0123456789abc", "ledgers fa9345d1db01"),
     ("ledgers 0123456789aB", "ledgers fa9345d1db01"),
+    ('{"text":"{\\"ledger_digest\\":\\"0123456789a\\"}"}', '{"text":"{\\"ledger_digest\\":\\"fa9345d1db01\\"}"}'),
+    ('{"text":"{\\"ledger_digest\\":\\"0123456789a\\"}"}', '{"text":"{\\"ledger_digest\\":\\"fa9345d1db0\\"}"}'),
     ("digest 0123456789abcde", "digest fedcba9876543210"),
     ("ledgers 0123456789ab · worktree", "ledgers fa9345d1db01 · default"),
     ("DEF-draft-abcdef-1", "DEC-draft-0699f5-1"),

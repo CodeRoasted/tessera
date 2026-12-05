@@ -50,11 +50,12 @@ PROJECT = "acme"
 """The folder every entry runs in, under `<root>`: a project's name, as a reader's own folder would be, since an
 answer that names the project's folder (`tessr init`'s `name`, an engine's working tree) shows it."""
 HEX = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,64}(?![0-9A-Za-z])")
-LEDGER_DIGEST = re.compile(r"(?:\bledgers:? |\"ledger_digest\": ?\"|^words \S+:[0-9a-f]{40}\S* )([0-9a-f]{12})"
-                           r"(?![0-9A-Za-z])")
+LEDGER_DIGEST = re.compile(r"(?:\bledgers:? |\"ledger_digest\\?\": ?\\?\"|^words \S+:[0-9a-f]{40}\S* )"
+                           r"([0-9a-f]{12})(?![0-9A-Za-z])")
 """The digest of the Ledger heads an answer read (ADR-26.2.8): in a stamp (`ledgers <digest>`, or `ledgers: <digest>`
-on a verbose one's own line), in a JSON answer, and last on the first line of a completion answer (`words <coordinate>
-<ledger digest>`)."""
+on a verbose one's own line), in a JSON answer, in a JSON answer written as a JSON string, as the MCP door's result
+carries it in its `text` (`\"ledger_digest\":\"<digest>`), and last on the first line of a completion answer (`words
+<coordinate> <ledger digest>`)."""
 PLAN_DIGEST = re.compile(r"(?:\bdigest |\bfound |\"digest\": ?\")([0-9a-f]{16})(?![0-9A-Za-z])")
 """The digest of a reset, purge or clear plan, which hashes the Ledger commits the plan reads: on its `digest` line,
 in a refusal's `found`, and in a JSON answer."""
