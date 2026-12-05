@@ -1,0 +1,723 @@
+"""The owner's approval validates a drafted pull request, and one check, `verdict`, says whether a pull request's head may
+land. Both run from the Default branch's workflows (`.github/workflows/validator.yml` and `verdict.yml`) in the
+environment `validation`, whose secrets are the GitHub App's; CONTRIBUTING.md, "The owner's approval validates", is
+the flow.
+
+    python3 -I ci/validator.py plan       # validator.yml, holding no credential: authorise, then the draft's plan
+    python3 -I ci/validator.py apply      # validator.yml, with the App's token: validate, commit, attest, arm the merge,
+                                          # or post the refusal on the head
+    python3 -I ci/validator.py verdict    # verdict.yml, with the App's token: post `verdict` on each head it is asked about
+
+Trust. Nothing here imports the repository's `src/`: an agent's pull request that changes code only lands without a
+review, so the Default branch's `src/` is not reviewed code, and no step that holds the App's token runs it. The
+validation runs `tessr` from the commit `TESSR_COMMIT` that `validator.yml` pins, an owned file, checked to be in the
+Default branch's history; Python runs it with `-P` and `PYTHONSAFEPATH`, so the pull request's tree, its working
+directory, puts no module on its path. Nothing of the pull request's tree is executed. Every fact a decision rests on
+is read again from the API or from git objects, never from the event that started the run.
+
+The `verdict` check. The ruleset requires it from the App, which only the Default branch's workflows can act as. It
+is a success when the head was judged and its review covers it:
+- the three required jobs, `tessera`, `linux` and `identity`, each ran on this head, in a workflow run of the event
+  `pull_request` of this pull request, from its workflow file, and succeeded. A status or a check run a branch's own
+  workflow posts is neither a workflow run nor a job, and a head whose message skips CI has none;
+- when the change touches a path the owners' file of the Default branch gives an owner, an approval by one of that
+  path's owners covers the head: the head is the approved commit, or the App's validation commit on top of a covered
+  commit (attested by the App's own check run `validation`), or a merge of a covered commit with a commit of the
+  Default branch whose tree is exactly git's clean merge of the two, as "Update branch" writes it.
+It is in progress while a job runs or an owned change waits for its approval, and a failure otherwise."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Iterable
+from pathlib import Path
+
+APP_SLUG = "coderoasted-tessera-validator"
+"""The App's slug, its bot's login without `[bot]`. A check run is the App's when its `app.slug` is this."""
+ATTESTATION = "validation"
+"""The App's check run on a validation commit, `external_id` the approved commit it validates."""
+VERDICT = "verdict"
+REQUIRED = ((".github/workflows/tessera.yml", "tessera"), (".github/workflows/tests.yml", "linux"),
+            (".github/workflows/identity.yml", "identity"))
+"""The ruleset's required checks: the workflow file that runs each, and the job whose name the check carries."""
+GATE = (".github/", "action.yml", "ci/")
+"""A pull request that changes the gate is validated at the desk: these files decide what the App's key may do."""
+SKIP_CI = ("[skip ci]", "[ci skip]", "[no ci]", "[skip actions]", "[actions skip]")
+OWNERS_FILES = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+"""The host reads the first of these that exists."""
+COVER_DEPTH = 64
+"""How many commits a coverage walk follows from the head before it gives up: far more than validation commits and
+branch updates ever stack."""
+TEXT_LIMIT = 60000
+"""A check run's summary holds at most 65535 characters."""
+
+
+class Refusal(Exception):
+    """A reason this run stops. `state` is what the pull request shows for it: `failure`, or `nothing` when there is
+    nothing to do and nothing wrong."""
+
+    def __init__(self, message: str, state: str = "failure") -> None:
+        super().__init__(message)
+        self.state = state
+
+
+# -- what a run prints --------------------------------------------------------------------------------------------------
+
+def say(prefix: str, text: str) -> None:
+    """Every line printed starts with `prefix`, so no text a pull request controls (a path, a branch, tessr's output
+    quoting either) begins a line and is read as a workflow command."""
+    for line in str(text).splitlines() or [""]:
+        print(f"{prefix}: {line}", flush=True)
+
+
+def summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(text.rstrip("\n") + "\n")
+
+
+def code(text: str) -> str:
+    """`text` as one Markdown code span: a pull request's path cannot close it or break the line."""
+    return "`" + str(text).replace("`", "'").replace("\n", " ").replace("\r", " ") + "`"
+
+
+# -- the host's API -----------------------------------------------------------------------------------------------------
+
+class Api:
+    def __init__(self, token: str, repository: str) -> None:
+        self.token = token
+        self.repository = repository
+        self.url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+
+    def call(self, method: str, path: str, body: dict | None = None) -> tuple[int, object]:
+        url = path if path.startswith("https://") else f"{self.url}/{path.lstrip('/')}"
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        request = urllib.request.Request(url, data=data, method=method, headers={
+            "Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "tessera-validator"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                raw = response.read()
+                status = response.status
+        except urllib.error.HTTPError as error:
+            raw = error.read()
+            status = error.code
+        return status, (json.loads(raw) if raw.strip() else None)
+
+    def get(self, path: str) -> object:
+        status, answer = self.call("GET", path)
+        if status != 200:
+            raise RuntimeError(f"GET {path}: HTTP {status}: {answer}")
+        return answer
+
+    def pages(self, path: str, key: str | None = None) -> list:
+        """Every item of a listed resource, 100 a page."""
+        items: list = []
+        page = 1
+        while True:
+            separator = "&" if "?" in path else "?"
+            answer = self.get(f"{path}{separator}per_page=100&page={page}")
+            batch = answer[key] if key else answer
+            items.extend(batch)
+            if len(batch) < 100:
+                return items
+            page += 1
+
+    def repo(self, path: str) -> str:
+        return f"repos/{self.repository}/{path}"
+
+    def graphql(self, query: str, variables: dict) -> dict:
+        status, answer = self.call("POST", "graphql", {"query": query, "variables": variables})
+        if status != 200 or not isinstance(answer, dict):
+            raise RuntimeError(f"graphql: HTTP {status}: {answer}")
+        if answer.get("errors"):
+            raise GraphqlError("; ".join(str(error.get("message")) for error in answer["errors"]))
+        return answer["data"]
+
+
+class GraphqlError(RuntimeError):
+    pass
+
+
+# -- the owners' file ---------------------------------------------------------------------------------------------------
+
+def owners_rules(text: str) -> list[tuple[str, tuple[str, ...]]]:
+    """The rules of an owners' file, in order: each pattern and the logins it names, lowercased.
+
+    Only the forms Tessera's own file uses are read: a pattern rooted at `/`, with no wildcard, and owners that are
+    accounts. Any other rule refuses the whole file, since a rule misread here could leave a path unowned that the
+    host owns, and that path's change would then need no approval to land."""
+    rules = []
+    for number, line in enumerate(text.splitlines(), 1):
+        fields = line.split()
+        if "#" in [field[:1] for field in fields]:
+            fields = fields[:[field[:1] for field in fields].index("#")]
+        if not fields:
+            continue
+        pattern, owners = fields[0], fields[1:]
+        if not pattern.startswith("/") or any(char in pattern for char in "*?[]\\!") or pattern == "/":
+            raise Refusal(f"the owners' file's line {number} has a pattern this check does not read: {pattern}")
+        for owner in owners:
+            if not owner.startswith("@") or "/" in owner or len(owner) < 2:
+                raise Refusal(f"the owners' file's line {number} names an owner this check does not read: {owner}")
+        rules.append((pattern, tuple(owner[1:].lower() for owner in owners)))
+    return rules
+
+
+def owners_of(path: str, rules: list[tuple[str, tuple[str, ...]]]) -> tuple[str, ...]:
+    """The owners of `path` by the last rule that matches it, as the host reads the file; none when no rule does."""
+    found: tuple[str, ...] = ()
+    for pattern, owners in rules:
+        rooted = pattern[1:]
+        if rooted.endswith("/"):
+            matched = path.startswith(rooted)
+        else:
+            matched = path == rooted or path.startswith(rooted + "/")
+        if matched:
+            found = owners
+    return found
+
+
+def owned_paths(paths: Iterable[str], rules: list[tuple[str, tuple[str, ...]]]) -> dict[str, tuple[str, ...]]:
+    return {path: owners for path in paths if (owners := owners_of(path, rules))}
+
+
+def read_owners(git_dir: str, commit: str) -> list[tuple[str, tuple[str, ...]]]:
+    for name in OWNERS_FILES:
+        shown = git(git_dir, "show", f"{commit}:{name}", check=False)
+        if shown.returncode == 0:
+            return owners_rules(shown.stdout)
+    return []
+
+
+# -- reviews ------------------------------------------------------------------------------------------------------------
+
+def standing_approvals(reviews: list[dict]) -> dict[str, tuple[str, int]]:
+    """Each account whose latest deciding review approves: its login, lowercased, the commit it approved and the
+    review's id. A comment decides nothing; a request for changes or a dismissal withdraws an earlier approval."""
+    latest: dict[str, tuple[str, str, int]] = {}
+    for review in reviews:
+        state = review.get("state")
+        login = str((review.get("user") or {}).get("login", "")).lower()
+        if login and state in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            latest[login] = (state, review.get("commit_id") or "", review["id"])
+    return {login: (commit, review) for login, (state, commit, review) in latest.items() if state == "APPROVED"}
+
+
+# -- coverage -----------------------------------------------------------------------------------------------------------
+
+class Graph:
+    """The facts coverage reads about a commit, from git objects and the App's check runs."""
+
+    def __init__(self, git_dir: str, main: str, attested: Callable[[str], str | None]) -> None:
+        self.git_dir = git_dir
+        self.main = main
+        self._attested = attested
+
+    def parents(self, commit: str) -> list[str]:
+        return git(self.git_dir, "rev-list", "--parents", "-n", "1", commit).stdout.split()[1:]
+
+    def attested_parent(self, commit: str) -> str | None:
+        return self._attested(commit)
+
+    def on_main(self, commit: str) -> bool:
+        return git(self.git_dir, "merge-base", "--is-ancestor", commit, self.main, check=False).returncode == 0
+
+    def clean_merge(self, commit: str) -> bool:
+        first, second = self.parents(commit)
+        merged = git(self.git_dir, "merge-tree", "--write-tree", first, second, check=False)
+        tree = git(self.git_dir, "rev-parse", f"{commit}^{{tree}}").stdout.strip()
+        return merged.returncode == 0 and merged.stdout.split("\n", 1)[0].strip() == tree
+
+
+def covered(head: str, approved: str, graph: Graph) -> bool:
+    """Whether an approval of `approved` covers `head`: the same commit, or one reached from it by the App's
+    validation commits and clean merges of the Default branch, each on its first parent."""
+    for _ in range(COVER_DEPTH):
+        if head == approved:
+            return True
+        parents = graph.parents(head)
+        if len(parents) == 1 and graph.attested_parent(head) == parents[0]:
+            head = parents[0]
+        elif len(parents) == 2 and graph.on_main(parents[1]) and graph.clean_merge(head):
+            head = parents[0]
+        else:
+            return False
+    return False
+
+
+def uncovered(owned: dict[str, tuple[str, ...]], approvals: dict[str, tuple[str, int]], head: str,
+              graph: Graph) -> list[str]:
+    """The owned paths no standing approval by one of their owners covers at `head`."""
+    covering = {login for login, (commit, _) in approvals.items() if commit and covered(head, commit, graph)}
+    return sorted(path for path, owners in owned.items() if not covering.intersection(owners))
+
+
+# -- the required jobs --------------------------------------------------------------------------------------------------
+
+def skips_ci(message: str) -> bool:
+    lowered = message.lower()
+    return any(marker in lowered for marker in SKIP_CI) or any(
+        line.strip().lower().replace(" ", "") == "skip-checks:true" for line in message.splitlines())
+
+
+def of_this_pull_request(run: dict, pull: dict) -> bool:
+    """Whether a workflow run of the event `pull_request` was started by this pull request. A run of a pull request
+    from this repository names it, with its base; a fork's run names none and is matched by its head repository and
+    branch, which `verdict` first checks no pull request into another base shares."""
+    named = run.get("pull_requests") or []
+    if named:
+        return any(entry.get("number") == pull["number"] and (entry.get("base") or {}).get("ref") == pull["base"]["ref"]
+                   for entry in named)
+    head = pull["head"]["repo"]["full_name"]
+    return head != pull["base"]["repo"]["full_name"] and run.get("head_branch") == pull["head"]["ref"] and \
+        (run.get("head_repository") or {}).get("full_name") == head
+
+
+def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str) -> tuple[list, list]:
+    """The required jobs on `head`: the ones still to come and the ones that failed, each as a line."""
+    waiting, failed = [], []
+    for path, job in REQUIRED:
+        mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
+                and str(run.get("path", "")).split("@", 1)[0] == path and of_this_pull_request(run, pull)]
+        if not mine:
+            waiting.append(f"{job}: no run of {path} for this head yet")
+            continue
+        run = max(mine, key=lambda found: found["id"])
+        if run.get("status") != "completed":
+            waiting.append(f"{job}: run {run['id']} is {run.get('status')}")
+            continue
+        named = [found for found in jobs_of(run) if found.get("name") == job]
+        if not named:
+            failed.append(f"{job}: run {run['id']} of {path} has no job {job}")
+        elif any(found.get("conclusion") != "success" for found in named):
+            failed.append(f"{job}: run {run['id']} concluded {', '.join(str(f.get('conclusion')) for f in named)}")
+    return waiting, failed
+
+
+# -- git ----------------------------------------------------------------------------------------------------------------
+
+def git(git_dir: str, *args: str, check: bool = True, env: dict | None = None) -> subprocess.CompletedProcess[str]:
+    done = subprocess.run(["git", "-C", git_dir, *args], capture_output=True, text=True, encoding="utf-8",
+                          env=env, check=False)
+    if check and done.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: exit {done.returncode}: {done.stderr.strip()}")
+    return done
+
+
+def fetch_pull(git_dir: str, number: int) -> None:
+    git(git_dir, "fetch", "--quiet", "--no-tags", "origin", f"+refs/pull/{number}/head:refs/validator/pull/{number}",
+        f"+refs/heads/{os.environ['DEFAULT_BRANCH']}:refs/validator/main")
+
+
+def changed_paths(git_dir: str, head: str) -> list[str]:
+    base = git(git_dir, "merge-base", "refs/validator/main", head).stdout.strip()
+    listed = git(git_dir, "diff", "--name-only", "--no-renames", "-z", base, head).stdout
+    return [path for path in listed.split("\0") if path]
+
+
+# -- the App's check runs -----------------------------------------------------------------------------------------------
+
+def attested_parent(api: Api, commit: str) -> str | None:
+    """The approved commit the App's validation commit `commit` validates, read from the App's check run on it."""
+    runs = api.pages(api.repo(f"commits/{commit}/check-runs?check_name={ATTESTATION}&filter=all"), "check_runs")
+    for run in runs:
+        if (run.get("app") or {}).get("slug") == APP_SLUG and run.get("conclusion") == "success" and run.get("external_id"):
+            return run["external_id"]
+    return None
+
+
+def post_check(api: Api, name: str, head: str, status: str, conclusion: str | None, title: str, text: str,
+               external_id: str = "") -> None:
+    body: dict = {"name": name, "head_sha": head, "status": status,
+                  "output": {"title": title[:250], "summary": text[:TEXT_LIMIT] or title}}
+    if conclusion:
+        body["conclusion"] = conclusion
+    if external_id:
+        body["external_id"] = external_id
+    status_code, answer = api.call("POST", api.repo("check-runs"), body)
+    if status_code != 201:
+        raise RuntimeError(f"POST check-runs {name}: HTTP {status_code}: {answer}")
+
+
+# -- the verdict --------------------------------------------------------------------------------------------------------
+
+def pulls_of_event(api: Api) -> list[int]:
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text("utf-8"))
+    if "pull_request" in event:
+        return [event["pull_request"]["number"]]
+    run = event.get("workflow_run") or {}
+    numbers = [entry["number"] for entry in run.get("pull_requests") or []]
+    if numbers or not run:
+        return numbers
+    head = run.get("head_repository") or {}
+    owner = (head.get("owner") or {}).get("login")
+    if not owner or not run.get("head_branch"):
+        return []
+    found = api.pages(api.repo(f"pulls?state=open&head={owner}:{run['head_branch']}"))
+    return [pull["number"] for pull in found if pull["head"]["sha"] == run.get("head_sha")]
+
+
+def judge(api: Api, git_dir: str, pull: dict) -> tuple[str, str | None, str, list[str]]:
+    """The verdict on the pull request's present head: its status, conclusion, title and lines."""
+    head = pull["head"]["sha"]
+    default = os.environ["DEFAULT_BRANCH"]
+    lines: list[str] = []
+    if pull["base"]["ref"] != default:
+        return "completed", "failure", f"the base is {pull['base']['ref']}, not {default}", lines
+    owner = pull["head"]["repo"]["owner"]["login"] if pull["head"].get("repo") else ""
+    siblings = api.pages(api.repo(f"pulls?state=open&head={owner}:{pull['head']['ref']}")) if owner else []
+    elsewhere = sorted({sibling["base"]["ref"] for sibling in siblings if sibling["base"]["ref"] != default})
+    if elsewhere:
+        return "completed", "failure", "a pull request from this branch targets another base", [
+            f"the branch is also proposed into {', '.join(elsewhere)}, whose runs cannot be told from this one's;"
+            " close that pull request"]
+    fetch_pull(git_dir, pull["number"])
+    message = git(git_dir, "log", "-1", "--format=%B", head).stdout
+    runs = api.pages(api.repo(f"actions/runs?head_sha={head}&event=pull_request"), "workflow_runs")
+    waiting, failed = judge_jobs(runs, lambda run: api.pages(api.repo(f"actions/runs/{run['id']}/jobs?filter=latest"),
+                                                             "jobs"), pull, head)
+    if waiting and skips_ci(message):
+        failed.append("this head's message skips CI, so no required job runs on it: push a commit whose message does"
+                      " not")
+    rules = read_owners(git_dir, "refs/validator/main")
+    owned = owned_paths(changed_paths(git_dir, head), rules)
+    approvals = standing_approvals(api.pages(api.repo(f"pulls/{pull['number']}/reviews")))
+    graph = Graph(git_dir, "refs/validator/main", lambda commit: attested_parent(api, commit))
+    missing = uncovered(owned, approvals, head, graph) if owned else []
+    lines += [f"waiting: {line}" for line in waiting] + [f"failed: {line}" for line in failed]
+    if missing:
+        stale = sorted(login for login, (commit, _) in approvals.items() if commit != head)
+        reason = (f"approved {', '.join(stale)} on an earlier head that does not cover this one; ask for a review of"
+                  f" {head[:12]}") if stale else f"waiting for an owner's approval of {head[:12]}"
+        lines.append(f"review: {len(missing)} owned paths need it, the first {missing[0]}: {reason}")
+    if failed:
+        return "completed", "failure", f"{len(failed)} required jobs failed or cannot run", lines
+    if missing and any(commit != head for commit, _ in approvals.values()):
+        return "completed", "failure", "an approval does not cover this head", lines
+    if waiting or missing:
+        return "in_progress", None, "waiting" + (" for the required jobs" if waiting else " for the owner's review"), \
+            lines
+    covered_by = "no owned path changed" if not owned else "covered by the owner's approval"
+    return "completed", "success", f"judged, and {covered_by}", lines
+
+
+def verdict() -> int:
+    repository = os.environ["GITHUB_REPOSITORY"]
+    reader = Api(os.environ["READ_TOKEN"], repository)
+    poster = Api(os.environ["APP_TOKEN"], repository)
+    git_dir = os.environ["TRUSTED"]
+    numbers = pulls_of_event(reader)
+    if not numbers:
+        say("verdict", "no pull request of this repository is named by this event: nothing to judge")
+        return 0
+    for number in numbers:
+        pull = reader.get(reader.repo(f"pulls/{number}"))
+        if pull["state"] != "open":
+            say("verdict", f"#{number} is {pull['state']}: nothing to judge")
+            continue
+        try:
+            status, conclusion, title, lines = judge(reader, git_dir, pull)
+        except Refusal as refusal:
+            status, conclusion, title, lines = "completed", "failure", str(refusal), []
+        head = pull["head"]["sha"]
+        post_check(poster, VERDICT, head, status, conclusion, title, "\n".join(f"- {code(line)}" for line in lines))
+        say("verdict", f"#{number} at {head}: {conclusion or status}: {title}")
+        for line in lines:
+            say("verdict", f"  {line}")
+        summary(f"**#{number}** at {code(head)}: **{conclusion or status}**: {code(title)}")
+        summary("\n".join(f"- {code(line)}" for line in lines))
+    return 0
+
+
+# -- the validation -----------------------------------------------------------------------------------------------------
+
+def state_path() -> Path:
+    return Path(os.environ["RUNNER_TEMP"]) / "validation.json"
+
+
+def tessr(arguments: list[str], cwd: str, extra: dict | None = None) -> subprocess.CompletedProcess[str]:
+    """`tessr` as the pinned build, with the pull request's tree as its working directory and never on its path."""
+    env = dict(os.environ, PYTHONPATH=str(Path(os.environ["TESSR_BUILD"]) / "src"), PYTHONSAFEPATH="1",
+               PYTHONDONTWRITEBYTECODE="1", **(extra or {}))
+    for name in ("APP_TOKEN", "READ_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+        env.pop(name, None)
+    return subprocess.run([sys.executable, "-P", "-m", "tessr", *arguments], cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8", env=env, check=False)
+
+
+def stop_engine(work: str) -> None:
+    if Path(work, ".git").is_dir():
+        tessr(["system", "engine", "stop"], work)
+
+
+def plan_json(work: str) -> tuple[dict, str]:
+    done = tessr(["draft", "stop", "--plan", "--json"], work)
+    if done.returncode != 0:
+        shown = tessr(["draft", "stop", "--plan"], work)
+        raise Refusal("the draft's plan is refused:\n" + (shown.stdout + shown.stderr).strip())
+    answer = json.loads(done.stdout)
+    return answer, answer["sync"]["digest"]
+
+
+def authorise(api: Api, trusted: str, number: int) -> dict:
+    """The pull request, the approved commit and its approval, or a Refusal: `nothing` when no owner approved its
+    present head, `failure` when one did and the change cannot be validated here."""
+    repository = os.environ["GITHUB_REPOSITORY"]
+    default = os.environ["DEFAULT_BRANCH"]
+    pull = api.get(api.repo(f"pulls/{number}"))
+    if pull["state"] != "open":
+        raise Refusal(f"#{number} is {pull['state']}", "nothing")
+    if pull["base"]["ref"] != default:
+        raise Refusal(f"#{number} is into {pull['base']['ref']}, not {default}", "nothing")
+    if (pull["head"].get("repo") or {}).get("full_name") != repository:
+        raise Refusal(f"#{number} comes from another repository: a fork's change is validated at the desk", "nothing")
+    head = pull["head"]["sha"]
+    fetch_pull(trusted, number)
+    parents = Graph(trusted, "refs/validator/main", lambda commit: None).parents(head)
+    approvals = standing_approvals(api.pages(api.repo(f"pulls/{number}/reviews")))
+    rules = read_owners(trusted, "refs/validator/main")
+    paths = changed_paths(trusted, head)
+    owned = owned_paths(paths, rules)
+    if not owned:
+        raise Refusal(f"#{number} changes no path the owners' file gives an owner", "nothing")
+    candidates = [(login, commit, review) for login, (commit, review) in approvals.items()
+                  if all(login in owners for owners in owned.values())]
+    exact = [found for found in candidates if found[1] == head]
+    # A run after one that stopped part way: the head is then one commit on top of the approved one. Attested, only
+    # the merge may be left to arm; not attested, `apply` attests it only if its tree is the validation's, recomputed.
+    on_approved = [found for found in candidates if len(parents) == 1 and found[1] == parents[0]]
+    attested = attested_parent(api, head) if on_approved else None
+    stage = "arm" if not exact and on_approved and attested == parents[0] else "validate"
+    chosen = (exact or on_approved or [None])[0]
+    if chosen is None:
+        stale = [login for login, commit, _ in candidates if commit != head]
+        raise Refusal(f"#{number}: no owner's standing approval of its head {head[:12]}"
+                      + (f" ({', '.join(stale)} approved an earlier head)" if stale else ""), "nothing")
+    gate = sorted(path for path in paths if path == "action.yml" or path.startswith(GATE))
+    if gate:
+        raise Refusal(f"#{number} changes the gate ({gate[0]}), so it is validated at the desk: tessr draft stop --plan")
+    login, approved, review = chosen
+    return {"number": number, "ref": pull["head"]["ref"], "head": head, "approved": approved, "login": login,
+            "review": review, "node": pull["node_id"], "stage": stage}
+
+
+def fetch_build(trusted: str) -> None:
+    """The pinned build of `tessr`, checked out alone, once it is shown to be in the Default branch's history."""
+    commit = os.environ["TESSR_COMMIT"]
+    if git(trusted, "merge-base", "--is-ancestor", commit, "refs/validator/main", check=False).returncode != 0:
+        raise SystemExit(f"validator: TESSR_COMMIT {commit} is not in the Default branch's history")
+    build = os.environ["TESSR_BUILD"]
+    subprocess.run(["git", "init", "--quiet", build], check=True)
+    git(build, "fetch", "--quiet", "--no-tags", "--depth", "1", repository_url(), commit)
+    git(build, "checkout", "--quiet", "--detach", commit)
+
+
+def repository_url() -> str:
+    return f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GITHUB_REPOSITORY']}"
+
+
+def decide(chosen: dict, outcome: str, text: str = "") -> int:
+    """Record what `apply` does next, `apply`, `arm` or `refuse`, and tell the workflow to acquire the App's token for it."""
+    chosen.update(outcome=outcome, text=text)
+    state_path().write_text(json.dumps(chosen), "utf-8")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        output.write("next=app\n")
+    return 0
+
+
+def plan() -> int:
+    """Authorise, then compute the plan in a fresh clone of the approved commit. Holds no credential and writes
+    nothing shared. A pull request to validate, or one to refuse on its head, sends the next steps to `apply`."""
+    api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
+    trusted = os.environ["TRUSTED"]
+    numbers = [int(os.environ["DISPATCHED"])] if os.environ.get("DISPATCHED") else pulls_of_event(api)
+    if not numbers:
+        say("validator", "this event names no pull request of this repository: nothing to do")
+        return 0
+    refused: list[tuple[int, Refusal]] = []
+    for number in numbers:
+        try:
+            chosen = authorise(api, trusted, number)
+            break
+        except Refusal as refusal:
+            refused.append((number, refusal))
+            say("validator", f"{refusal.state}: {refusal}")
+            summary(f"{code(refusal.state)}: {code(str(refusal))}")
+    else:
+        failed = [(number, refusal) for number, refusal in refused if refusal.state == "failure"]
+        if not failed:
+            return 0
+        number, refusal = failed[0]
+        pull = api.get(api.repo(f"pulls/{number}"))
+        return decide({"number": number, "head": pull["head"]["sha"]}, "refuse", str(refusal))
+    if chosen["stage"] == "arm":
+        say("validator", f"#{chosen['number']}: {chosen['head']} is the attested validation of {chosen['approved']}")
+        return decide(chosen, "arm")
+    fetch_build(trusted)
+    work = os.environ["WORK"]
+    subprocess.run(["git", "clone", "--quiet", "--no-checkout", repository_url(), work], check=True)
+    fetch_pull(work, chosen["number"])
+    git(work, "checkout", "--quiet", "-B", chosen["ref"], chosen["approved"])
+    try:
+        fetched = tessr(["system", "fetch"], work)
+        if fetched.returncode != 0:
+            raise RuntimeError("tessr system fetch:\n" + fetched.stdout + fetched.stderr)
+        answer, digest = plan_json(work)
+    except Refusal as refusal:
+        return decide(chosen, "refuse", str(refusal))
+    finally:
+        stop_engine(work)
+    grants = [f"{grant['draft']} -> {grant['id']}" for grant in answer["sync"].get("grants", [])]
+    chosen.update(digest=digest, grants=grants)
+    say("validator", f"#{chosen['number']}: {chosen['login']} approved {chosen['approved']} (review {chosen['review']})")
+    say("validator", f"plan {digest}: " + (", ".join(grants) or "grants nothing"))
+    return decide(chosen, "apply")
+
+
+def refusal_check(chosen: dict, text: str) -> int:
+    """A refusal after authorisation is the owner's to read: the App's `validation` check, failed, on the head."""
+    say("validator", text)
+    summary(f"#{chosen['number']} not validated:\n\n```\n{text[:TEXT_LIMIT]}\n```")
+    post_check(Api(os.environ["APP_TOKEN"], os.environ["GITHUB_REPOSITORY"]), ATTESTATION, chosen["head"],
+               "completed", "failure", "not validated", f"```\n{text}\n```")
+    return 1
+
+
+def file_changes(work: str, approved: str) -> dict:
+    """What the validation changed in the clean clone of `approved`, as createCommitOnBranch takes it."""
+    git(work, "add", "--all")
+    listed = git(work, "diff", "--cached", "--name-status", "--no-renames", "-z", approved).stdout.split("\0")
+    additions, deletions = [], []
+    for status, path in zip(listed[0::2], listed[1::2]):
+        if status == "D":
+            deletions.append({"path": path})
+        else:
+            contents = Path(work, path).read_bytes()
+            additions.append({"path": path, "contents": base64.b64encode(contents).decode("ascii")})
+    return {"additions": additions, "deletions": deletions}
+
+
+COMMIT = """mutation($input: CreateCommitOnBranchInput!) {
+  createCommitOnBranch(input: $input) { commit { oid } }
+}"""
+ARM = """mutation($id: ID!, $head: GitObjectID!) {
+  enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: MERGE, expectedHeadOid: $head}) {
+    pullRequest { autoMergeRequest { enabledAt } }
+  }
+}"""
+MERGE = """mutation($id: ID!, $head: GitObjectID!) {
+  mergePullRequest(input: {pullRequestId: $id, mergeMethod: MERGE, expectedHeadOid: $head}) { pullRequest { merged } }
+}"""
+ARMED = """query($id: ID!) { node(id: $id) { ... on PullRequest { autoMergeRequest { enabledAt } } } }"""
+
+
+def apply() -> int:
+    """Apply the plan, commit it on the branch as the App, attest it, and arm the merge. Each write can run again:
+    the Ledger keeps a draft's granted number (`tessr draft stop` from any clone finishes a validation another run
+    recorded), the commit is made only while the branch is at the approved commit, and an armed merge is left as it
+    is."""
+    chosen = json.loads(state_path().read_text("utf-8"))
+    if chosen["outcome"] == "refuse":
+        return refusal_check(chosen, chosen["text"])
+    app = Api(os.environ["APP_TOKEN"], os.environ["GITHUB_REPOSITORY"])
+    if chosen["outcome"] == "arm":
+        return arm(app, chosen, chosen["head"])
+    work = os.environ["WORK"]
+    url = repository_url()
+    # The App's token reaches git through this process's environment alone, for this repository's URL alone.
+    push = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.https://x-access-token:{os.environ['APP_TOKEN']}@"
+            f"{url.split('://', 1)[1]}.insteadOf", "GIT_CONFIG_VALUE_0": url}
+    digest = chosen["digest"]
+    try:
+        for attempt in range(1, 4):
+            done = tessr(["draft", "stop", "--digest", digest], work, push)
+            say("validator", (done.stdout + done.stderr).strip())
+            if done.returncode == 0:
+                break
+            if "E-SYNC-MOVED" not in done.stdout + done.stderr or attempt == 3:
+                return refusal_check(chosen, "the validation is refused; its numbers may be granted already, and"
+                                     " running the validator again finishes it:\n" + done.stdout + done.stderr)
+            try:
+                _, digest = plan_json(work)
+            except Refusal as refusal:
+                return refusal_check(chosen, str(refusal))
+            say("validator", f"the Ledger moved: plan {digest}")
+        changes = file_changes(work, chosen["approved"])
+        if not changes["additions"] and not changes["deletions"]:
+            say("validator", f"#{chosen['number']}: nothing to validate at {chosen['approved']}")
+            summary(f"#{chosen['number']}: nothing to validate")
+            return 0
+        checked = tessr(["check"], work)
+        if checked.returncode != 0:
+            return refusal_check(chosen, "the validated tree fails tessr check, so it is not committed; its numbers"
+                                 " are granted:\n" + checked.stdout + checked.stderr)
+    finally:
+        stop_engine(work)
+    tree = git(work, "write-tree").stdout.strip()
+    pull = app.get(app.repo(f"pulls/{chosen['number']}"))
+    head = pull["head"]["sha"]
+    if head == chosen["approved"]:
+        body = (f"Validated-by: {chosen['login']}, review {chosen['review']}, on {chosen['approved']}\n"
+                + "".join(f"Granted: {grant}\n" for grant in chosen["grants"]))
+        made = app.graphql(COMMIT, {"input": {
+            "branch": {"repositoryNameWithOwner": app.repository, "branchName": chosen["ref"]},
+            "expectedHeadOid": chosen["approved"], "message": {"headline": "Validate the draft", "body": body},
+            "fileChanges": changes}})
+        validated = made["createCommitOnBranch"]["commit"]["oid"]
+    elif [parent["sha"] for parent in app.get(app.repo(f"git/commits/{head}"))["parents"]] == [chosen["approved"]]:
+        validated = head
+    else:
+        return refusal_check(chosen, f"the branch moved after the approval of {chosen['approved']}; its numbers are"
+                             " granted: approve the new head and the validator writes them there")
+    remote_tree = app.get(app.repo(f"git/commits/{validated}"))["tree"]["sha"]
+    if remote_tree != tree:
+        return refusal_check(chosen, f"the commit {validated} holds tree {remote_tree}, not the validation's {tree}:"
+                             " it is not attested, so no approval covers it")
+    post_check(app, ATTESTATION, validated, "completed", "success", f"validated {chosen['approved'][:12]}",
+               f"{chosen['login']} approved {chosen['approved']} (review {chosen['review']}); this commit is its"
+               f" validation, tree {tree}.\n\n" + "\n".join(f"- {code(grant)}" for grant in chosen["grants"]),
+               external_id=chosen["approved"])
+    say("validator", f"#{chosen['number']}: validated {chosen['approved']} as {validated}")
+    summary(f"#{chosen['number']}: validated {code(chosen['approved'])} as {code(validated)}\n\n"
+            + "\n".join(f"- {code(grant)}" for grant in chosen["grants"]))
+    return arm(app, chosen, validated)
+
+
+def arm(app: Api, chosen: dict, validated: str) -> int:
+    """Ask the host to merge the pull request at `validated` once its requirements are met, as the App, so that the
+    merge is a push that starts the Default branch's own runs. Left as it is when armed already; merged at once when
+    the host reads it as mergeable now, which it refuses to arm."""
+    armed = app.graphql(ARMED, {"id": chosen["node"]})["node"]["autoMergeRequest"]
+    if armed:
+        say("validator", f"#{chosen['number']}: the merge was armed already, at {armed['enabledAt']}")
+        return 0
+    try:
+        app.graphql(ARM, {"id": chosen["node"], "head": validated})
+        say("validator", f"#{chosen['number']}: the merge is armed; it lands once {VERDICT} and every check pass")
+    except GraphqlError as error:
+        if "clean status" not in str(error):
+            raise
+        app.graphql(MERGE, {"id": chosen["node"], "head": validated})
+        say("validator", f"#{chosen['number']}: mergeable already, so merged at {validated}")
+    summary(f"#{chosen['number']}: merge armed at {code(validated)}")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    commands = {"plan": plan, "apply": apply, "verdict": verdict}
+    if len(argv) != 2 or argv[1] not in commands:
+        print(f"usage: validator.py {{{','.join(commands)}}}", file=sys.stderr)
+        return 2
+    return commands[argv[1]]()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
