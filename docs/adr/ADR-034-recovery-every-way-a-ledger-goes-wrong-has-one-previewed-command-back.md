@@ -800,6 +800,16 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   (ADR-26.2.24.3); so do `tessr sync` and `tessr sync --plan` in a tree that drafts, located at `tessr sync`. The
   catalog's meaning: `The validation of a draft grants numbers and binds names for good, so it runs only on a tree
   whose commit would pass: tessr check lists what stands in the way. Nothing is written.`
+- **A validation another clone recorded is finished from any clone.** A draft the tree states whose Provisional id
+  a `map` already grants, its grant recorded by a validation whose commit never landed, is among what the validation
+  clears: in its judgement, a Citation of that id, the draft's own first line included, is judged as a draft's is, never
+  `E-CITE-STALE` (ADR-2.2). The validation grants it nothing: it renames the draft under its recorded number and
+  rewrites its Citations, so the tree it leaves is the one the first validation left, byte for byte, and the Ledger
+  does not move. Everywhere else such a Citation stays `E-CITE-STALE`, the commit hook's verdict included (amended on
+  2026-12-05: a validator that recorded the grant and stopped before its commit could not be resumed in another
+  clone, where `tessr draft stop` was refused on those two findings and `tessr sync` and `tessr check` named each
+  other). **What breaks otherwise.** A job of the host is always a fresh clone, so a validating job that fails
+  between its Ledger write and its push leaves a granted number on a branch no command can finish.
 - **Why the tree as it stands answers for the tree the validation leaves.** With the verdict above, a draft's Citation
   gets before the rewrite the verdict its final id gets after it, so no tree that does not exist yet is built and
   judged. The criterion does not rest on that argument: it holds the build to the property, on seeded drafting
