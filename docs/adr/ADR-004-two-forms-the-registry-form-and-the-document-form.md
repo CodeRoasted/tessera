@@ -25,7 +25,7 @@ Tessera must work on their documents as they are, without guessing.
       - **Only the file name is cut.** A heading's slug, a declared name's key and the Entry's title stay whole, so
         no Address changes.
       - **Only a name Tessera renders from a title**: a mint, a draft given its number, a move to a template that
-        adds `{title}`. A title field carried over from an existing name is kept as it is, and no existing file is
+        adds `{title}`, a rename `tessr setup detect` proposes from a heading. A title field carried over from an existing name is kept as it is, and no existing file is
         renamed: a name longer than the cap parses as before.
       - **Two entries may share a cut title.** The number tells their files apart, as it does for two entries of one
         title.

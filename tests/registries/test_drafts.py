@@ -978,10 +978,16 @@ def test_ac275_the_registries_before_a_refusing_one_stay_granted_and_its_moves_l
     assert moves_of(a) == f"draft\t{built.t2}\n", "a line is deleted once, and only once, its Registry is pushed"
 
 
+LITERAL = "p" * 200
+"""The literal of the template that pushes a final file name past 255 bytes (AC-275)."""
+
+
 def test_ac275_a_final_path_component_over_255_bytes_is_found_before_the_push(world):
-    """Clone C holds one draft whose title renders a file name of 407 bytes under a template holding the title
-    (`support.drafts.TITLED`): the default template puts no title in a file name."""
-    built = drafted(world, TITLED)
+    """Clone C holds one draft whose title renders a file name of 268 bytes under a template holding the title and
+    200 characters of literal (`support.drafts.TITLED`, its template lengthened): the default template puts no title
+    in a file name, and a title field is cut to 60 characters (ADR-4.2), so only the literal can push it past 255."""
+    built = drafted(world, TITLED.replace('file_name = "{n:03}-{title}.md"',
+                                          f'file_name = "{{n:03}}-{LITERAL}-{{title}}.md"'))
     world, remote = built.world, built.remote
     c = world.clone(remote, "c")
     draft = "DEC-draft-0000ff-1"
@@ -997,7 +1003,7 @@ def test_ac275_a_final_path_component_over_255_bytes_is_found_before_the_push(wo
     again = world.tessr(c, "sync", "--json")
     assert again.code == 0, again.out
     assert [(m["provisional"], m["id"], m["path"]) for m in again.json()["mappings"]] == [
-        (draft, "DEC-2", "docs/adr/002-short.md")], again.out
+        (draft, "DEC-2", f"docs/adr/002-{LITERAL}-short.md")], again.out
     assert world.ledger_file(remote, ADR, "counter") == "2\n"
 
 
