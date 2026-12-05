@@ -1,0 +1,83 @@
+# Who wrote a pull request's commits. The agents push as the organization member coderoast-agents, and every commit
+# they make is authored and committed as Claudia <agents@coderoast.fr>. A session that loses that identity would
+# commit under the name its clone's configuration holds, the Founder's, while the agent account pushes it. So on a
+# pull request opened by coderoast-agents, or one it pushed to (`github.actor`), every commit of the range base..head
+# must name agents@coderoast.fr as its author and as its committer; the job names each commit that does not and how
+# to rewrite them. A pull request with neither passes at once, so the job always reports and can be a required check.
+#
+# One exemption: a merge commit GitHub itself wrote, as its "Update branch" button writes one. Such a commit has two
+# parents, the committer GitHub <noreply@github.com>, the author the person who pressed the button, and a signature
+# GitHub verifies as its own web-flow key (every "Merge branch 'main' into ..." commit of pull requests #4 to #19
+# reads so through the commits API). The committer email alone is forgeable from any clone, so the commit is exempt
+# only when GitHub's commits API reports its signature verified: no one but GitHub signs with that key.
+#
+# A push to main runs nothing here: main moves only through pull requests, whose commits this job has judged.
+name: identity
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: identity
+        shell: bash
+        env:
+          AGENT_LOGIN: coderoast-agents
+          AGENT_EMAIL: agents@coderoast.fr
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          ACTOR: ${{ github.actor }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$PR_AUTHOR" != "$AGENT_LOGIN" ] && [ "$ACTOR" != "$AGENT_LOGIN" ]; then
+            echo "identity: opened by $PR_AUTHOR, run for $ACTOR: neither is $AGENT_LOGIN, nothing to check"
+            exit 0
+          fi
+          range="$(git rev-list "$BASE..$HEAD")"
+          # A commit's names and subject are the pusher's text: no line of them is read as a workflow command.
+          token="$(openssl rand -hex 16)"
+          echo "::stop-commands::$token"
+          checked=0
+          refused=()
+          while read -r sha; do
+            [ -n "$sha" ] || continue
+            checked=$((checked + 1))
+            author="$(git log -1 --format=%ae "$sha")"
+            committer="$(git log -1 --format=%ce "$sha")"
+            if [ "$author" = "$AGENT_EMAIL" ] && [ "$committer" = "$AGENT_EMAIL" ]; then
+              continue
+            fi
+            parents="$(git log -1 --format=%P "$sha" | wc -w)"
+            committer_name="$(git log -1 --format=%cn "$sha")"
+            if [ "$parents" -ge 2 ] && [ "$committer_name" = GitHub ] && [ "$committer" = noreply@github.com ]; then
+              verified="$(gh api "repos/$REPOSITORY/commits/$sha" --jq '.commit.verification.verified')"
+              if [ "$verified" = true ]; then
+                echo "exempt: $(git log -1 --format='%h %s' "$sha") (a merge GitHub wrote and signed)"
+                continue
+              fi
+            fi
+            refused+=("$sha")
+          done <<< "$range"
+          for sha in "${refused[@]}"; do
+            git log -1 --format='refused: %h author %an <%ae>, committer %cn <%ce>: %s' "$sha"
+          done
+          echo "::$token::"
+          if [ "${#refused[@]}" -eq 0 ]; then
+            echo "identity: $checked commits of $BASE..$HEAD, each by $AGENT_EMAIL or a merge GitHub signed"
+            exit 0
+          fi
+          echo "::error title=identity::${#refused[@]} of $checked commits are not authored and committed as $AGENT_EMAIL"
+          echo "next: rewrite them with the agent identity, then push with --force-with-lease:" \
+            "GIT_AUTHOR_NAME=Claudia GIT_AUTHOR_EMAIL=$AGENT_EMAIL GIT_COMMITTER_NAME=Claudia" \
+            "GIT_COMMITTER_EMAIL=$AGENT_EMAIL git rebase --exec 'git commit --amend --no-edit --allow-empty --reset-author' $BASE"
+          exit 1
