@@ -1,0 +1,73 @@
+# The owner's approval validates a drafted pull request (CONTRIBUTING.md, "The owner's approval validates"). Started
+# by the review bell's completion, so this file runs as the Default branch holds it, never as a pull request does,
+# and it enters the environment `validation`, whose deployment rule admits the Default branch alone: the App's key is
+# reachable from no other definition. A dispatch runs it again for one pull request, for instance after a failure;
+# it validates only what an owner's standing approval of the head authorises, whoever dispatches it.
+#
+# `plan` holds no credential: it reads the pull request, its reviews and the Default branch's owners' file, refuses
+# a fork, a closed one, one into another base, one that changes the gate, and one no owner approved at its present
+# head, then runs `tessr system fetch` and `tessr draft stop --plan` in a fresh clone of the approved commit. Then the
+# App's token, then `apply`: `tessr draft stop --digest` of that plan (replanned at most twice if the Ledger moved),
+# `tessr check` on the validated tree, the commit on the branch as the App, made only while the branch is at the
+# approved commit, its tree read back and compared, the App's check `validation` attesting it, and the merge armed.
+# A run that stops anywhere is run again: a granted number stays granted, and the next run finishes the validation.
+#
+# `tessr` is the build of TESSR_COMMIT, never the Default branch's `src/`: a code-only change lands with no review,
+# and no unreviewed code runs beside the App's token. Moving the pin is a change to this owned file.
+name: validator
+on:
+  workflow_run:
+    workflows: [review]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: The number of the pull request to validate again.
+        required: true
+        type: number
+permissions:
+  checks: read
+  contents: read
+  pull-requests: read
+concurrency:
+  group: validator-${{ github.event.workflow_run.pull_requests[0].number || inputs.pull_request }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: validation
+    env:
+      TESSR_COMMIT: 128c9ed96c1c19d81c0aaf3766e7f2b21e336e37
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: plan
+        id: plan
+        shell: bash
+        env:
+          READ_TOKEN: ${{ github.token }}
+          DISPATCHED: ${{ inputs.pull_request }}
+        run: |
+          TRUSTED="$GITHUB_WORKSPACE" TESSR_BUILD="$RUNNER_TEMP/tessr-build" WORK="$RUNNER_TEMP/work" python3 -I ci/validator.py plan
+      - name: the App's token
+        id: app
+        if: ${{ steps.plan.outputs.next == 'app' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.VALIDATOR_CLIENT_ID }}
+          private-key: ${{ secrets.VALIDATOR_PRIVATE_KEY }}
+          permission-checks: write
+          permission-contents: write
+          permission-pull-requests: write
+      - name: apply
+        if: ${{ steps.plan.outputs.next == 'app' }}
+        shell: bash
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          TESSR_BUILD="$RUNNER_TEMP/tessr-build" WORK="$RUNNER_TEMP/work" python3 -I ci/validator.py apply

@@ -32,11 +32,12 @@ each, the Knowledge graph, the declared names, and the coordinate it was read at
 
 ## 2. Decision
 
-Decided (RUL-155, RUL-157); section 2.1 built on 2026-11-18, the rest not built.
+Decided (RUL-155, RUL-157, RUL-197); section 2.1 built on 2026-11-18, the rest not built. Format 3, which
+this record states, is decided and not built: the build answers format 2.
 
 ### 2.1. The boundary: the `tessr` command's JSON, and one new read
 
-Built on 2026-11-18.
+Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is marked where it stands.
 
 - **The exporter calls Tessera through one command, `tessr system graph --tree <rev> --json`**, run as a process,
   and reads its answer (RUL-155.2, as RUL-157 reads it). It imports no module of `tessr`, speaks no HTTP to an
@@ -45,30 +46,41 @@ Built on 2026-11-18.
   implements none.
 - **`POST /v1/graph` is the one new endpoint** (AC-323), a read row of the endpoint table with no door row, and
   `tessr system graph [--tree <tree>] [--json]` its command, under `system` (ADR-26.2.6), `--tree` `worktree` by
-  default as for every read. Its text output is one line of counts, `format 1: <n> nodes, <n> citations, <n> names`,
+  default as for every read. Its text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> names`,
   then the stamp; the answer itself is read with `--json`. A tree whose judgement `check` stops before arm C4 (an
   invalid configuration, a form change refused `E-CHECK-FORM`) is refused with the findings `check` gives; the
   findings that do not stop it are the citations' `code`. It answers, for one Judged tree, under one Ledger view and
   one stamp, what a brief answers for every node at once:
 
   ```
-  {"format": 2, "coordinate", "configuration", "ledger_digest", "fetched": null, "engine_version",
-   "project", "slugs", "kinds": [ …the /v1/kinds answer's registries… ],
+  {"format": 3, "coordinate", "configuration", "ledger_digest", "fetched": null, "engine_version",
+   "scope", "scopes": {"<scope>": {"tip", "ledgers"}}, "project", "slugs",
+   "kinds": [ …the /v1/kinds answer's registries… ],
    "nodes": [{"address", "registry", "kind", "parent", "title", "state", "path", "line", "resolve",
               "text", "text_from", "removed_by", "table_header", "superseded_by", "within",
-              "equal_titles", "case_variants"}],
-   "citations": [{"root", "node", "kind", "to", "code", "span", "within", "destination", "range", "outside_policy",
-                  "history"}],
+              "equal_titles"}],
+   "citations": [{"root", "node", "kind", "scope", "to", "verdict", "code", "span", "within", "destination",
+                  "range", "outside_policy", "history"}],
    "names": [{"address", "state", "names"}]}
   ```
 
   - `format` is the one format number of the second floor: the graph answer's, and the Knowledge base file's, whose
     node and citation lines carry the graph's fields. It is raised when a field changes meaning or goes; a field added
-    keeps it. It is 2 (built on 2026-11-20): format 1 named a Citation's `history` field `record`, and a field renamed
-    is a field gone, so the debt build that renames it (ADR-26.2.25.5) raises it, before any release as after: the
-    exporter reads one number, and a `tessr` and a `tessr-kb` built apart must refuse each other rather than read a
-    field that is not there. It versions the contract between Tessera, the exporter and the reader apart from the
-    product's version.
+    keeps it. It is raised before any release as after: the exporter reads one number, and a `tessr` and a `tessr-kb`
+    built apart must refuse each other rather than read a field that is not there. It versions the contract between
+    Tessera, the exporter and the reader apart from the product's version.
+    - **Format 2** (built on 2026-11-20): format 1 named a Citation's `history` field `record`, and a field renamed
+      is a field gone, so the debt build that renames it (ADR-26.2.25.5) raised the number.
+    - **Format 3** (RUL-197, point 2; decided, not built) names the repository's `scope` and the `scopes` it
+      cites, gives every Citation its `scope` and a foreign one its `verdict`, and drops a node's `case_variants`.
+      The fields added would keep the number; the field dropped raises it. It is raised before any file is
+      published: a file of format 2 names no scope and lists no Citation of another repository, so it could take part
+      in no merge (section 4), and a format raised later means every published file exported again and every
+      deployed reader replaced.
+  - `scope` is the repository's scope, `project.scope` (ADR-33.2.1), `null` where the repository declares none.
+    `scopes` names each foreign scope a listed Citation cites, with the coordinate it was judged at: its `tip` and
+    `ledgers` as `check --json` gives them for that scope at the same tree, both `null` for a scope never fetched
+    (ADR-33.2.4). The answer holds no node of a foreign scope, since an export holds one scope (RUL-171, point 7).
   - `project` is `project.name`; `slugs` the project's slug policy, `project.slugs` (UG-8.2).
   - `nodes`: every allocated number of every Registry, the Global registry's included, each followed by its
     sections in document order. `kind` is `root`, `section` or `row`; `parent` the enclosing node's Address, `null`
@@ -88,11 +100,11 @@ Built on 2026-11-18.
       today;
     - for a root, `text`, `text_from`, `removed_by`, `table_header` and `superseded_by` as a brief's `node` gives
       them; a section carries no text, and `within`, `[start, end)`, its bytes inside its root's text;
-    - `equal_titles` and, for a Global entry, `case_variants`, as a brief's `coverage` gives them. The case variants
-      are the brief's own case-insensitive test (UG-4), not the name matcher of ADR-23.2.3, which cites a name
-      only in its declared case; every Global entry's are gathered in one reading of the tree's text files, which keeps the
-      lines where one of the names may stand and tests only those per entry, never one reading per entry: this
-      repository declares about 70 names.
+    - `equal_titles`, as a brief's `coverage` gives them. A Global entry's case variants, the brief's own
+      case-insensitive test (UG-4), are not in the answer. On this repository on 2026-12-04 they were 4 962 020 of
+      the 7 117 813 bytes of a full view's node lines; each names a path and a line, sometimes an Address, which a
+      view may withhold; and gathering them reads every text file of the tree. A brief asked of the engine still
+      answers them.
   - `citations`: every Citation and every judged markdown link (UGD-7.1, arm C5) inside a root's text. `kind` is
     `address`, `name` or `link`; `to` the Address a brief's `cites` name for it when it resolves, else `null`; for
     a `link`, the Entry whose document is the file its destination names, or with a fragment the node whose heading
@@ -100,6 +112,17 @@ Built on 2026-11-18.
     gives it; `span` its text as written; `node` the deepest node holding it; `within` its bytes inside its root's
     text, and for a link `destination`, its destination's bytes there; `range` its place in the file as
     `/v1/citers` answers it with `"units": "utf-32"`.
+  - Every Citation carries the `scope` its target belongs to. For a Citation written without a scope it is this
+    repository's own, `null` where the repository declares none. For a foreign Citation, of an Address or of a name
+    (ADR-33.2.2, ADR-33.2.11), it is the scope the token writes, and `verdict` is `verified`, `refused` or
+    `unverified`: the verdict `check` gives that Citation at the same tree and the same fetched tip (ADR-33.2.4).
+    Its `to` is the Address it resolves to in its own scope when it is verified, else `null`, and its `code` the
+    refusal's when it is refused. A local Citation's `verdict` is `null`. A token of a scope the configuration does
+    not declare keeps the scope it writes, with `verdict` `null` and `code` `E-CITE-SCOPE`: the three verdicts judge
+    a declared scope alone (ADR-33.2.7).
+    - **What breaks if this is wrong.** A listing that drops the scope presents `ADR-10` of another repository as
+      this one's (ADR-33.2.10). A listing that drops the Citation leaves a merge nothing to close, and the file of
+      a repository that cites another reads as if it cited none.
   - Every `within` and `destination` counts bytes of the UTF-8 of the root's `text` as the answer carries it, never
     of the file: a brief decodes a file's bytes with each invalid sequence replaced by U+FFFD, three bytes in UTF-8,
     so offsets taken in the file would drift after the first. `bytes`, `lines` and `range` stay the file's.
@@ -165,13 +188,14 @@ Built on 2026-11-18.
 
   | Member | Holds |
   |---|---|
-  | `manifest.json` | `{"format": 2, "stamp", "registries", "counts", "members"}` |
-  | `nodes.jsonl` | one line per node the view shows, and one per card `allow` keeps (section 2.5), in the graph's order: the graph's node fields, `text` replaced by `text_bytes`, its length in `text.md`; a section's `within` recomputed in the view's text |
-  | `citations.jsonl` | one line per Citation the view keeps, the graph's fields, `within` recomputed in the view's text, `range` the source's |
+  | `manifest.json` | `{"format": 3, "stamp", "registries", "counts", "members"}` |
+  | `nodes.jsonl` | one line per node the view shows, and one per card `allow` keeps (section 2.5), in the graph's order: the graph's node fields, `text` replaced by `text_bytes`, its length in `text.md`; a section's `within` recomputed in the view's text; `equal_titles` cut to the entries the view shows |
+  | `citations.jsonl` | one line per Citation the view keeps, an open one included (section 2.5), the graph's fields, `within` recomputed in the view's text, `range` the source's |
   | `text.md` | every shown root's text as the view serves it, concatenated in node order, each root starting at the sum of the earlier roots' `text_bytes` |
 
   - `stamp`: `commit` (40 hex), `configuration` and `ledger_digest` as the graph gives them, `tessera_version`,
-    `exporter_version`, `project`, `slugs`, and `view`: its `name`, `dangling` and `history` (sections 2.4 and
+    `exporter_version`, `scope`, `project`, `slugs`, `scopes`, the graph's item for each foreign scope a kept
+    Citation names, and `view`: its `name`, `dangling`, `history` and `open` (sections 2.4 and
     2.5). Neither the view's `include` and `exclude` nor any digest of the policy file is written: an exclusion
     names what the view withholds, and a digest of the policy file confirms a guessed exclusion in a few hundred
     tries. The policy file's digest is in the export's printed record (section 2.8).
@@ -188,8 +212,9 @@ Built on 2026-11-18.
     and one content identity. `tessr-kb verify <file>` prints both, and refuses a member whose digest differs.
 - **Determinism.** A Knowledge base file's members are a function of four inputs: the graph answer's bytes, the
   policy file's bytes, the view's name and the exporter's version. The graph answer is a function of the commit,
-  the configuration commit, the Ledger heads and Tessera's version, as a brief is (UG-4.3); the stamp names all
-  of them but the policy file. No member reads a clock, a locale, an environment variable, an absolute path or a
+  the configuration commit, the Ledger heads and Tessera's version, as a brief is (UG-4.3), and of the fetched tip
+  and Ledger heads of each foreign scope the tree cites (ADR-33.2.4); the stamp names all of them but the policy
+  file. No member reads a clock, a locale, an environment variable, an absolute path or a
   hash table's order. So:
   - equal inputs give an equal content identity, on every platform and Python release the package supports;
   - the zip's bytes, so the file's digest, are equal too where the deflate implementation is the same: members
@@ -198,7 +223,7 @@ Built on 2026-11-18.
     zlib-ng, whose bytes are not promised equal to zlib's, so a deploy pins the canonical build's digest and never
     expects a rebuild elsewhere to reproduce it. No deflate of the package's own is written.
 - **Readable without git, an engine or this package**: `unzip -p <file> text.md` prints the text, and each other
-  member is JSON. Format 1 is read whole: the reader loads the file into memory at start.
+  member is JSON. The file is read whole: the reader loads it into memory at start.
 - **What breaks if this is wrong.** A member that iterates a set or reads the clock gives two files for one commit,
   so a deploy republishes unchanged knowledge and no one can prove which commit a published file shows. A consumer
   that pinned the content identity alone would accept a file rewritten with its manifest; one that pinned the file's
@@ -222,6 +247,7 @@ Built on 2026-11-18.
   include = ["*"]
   dangling = "allow"
   history = true
+  open = ["platform"]
   ```
 
 - **The unit is the node.** `include` names Registry keys, the Global registry's included, or Entry addresses, or
@@ -239,6 +265,11 @@ Built on 2026-11-18.
 - **`history`**, `false` by default (RUL-157): a retired or removed node the view selects shows its card (Address,
   title, state, `reason`, `superseded_by`) and no text. With `true`, it shows the text its last state held, as a
   brief does. An Entry removed because it was sensitive keeps its last text in history; the default keeps it there.
+- **`open`**, none by default (RUL-197; decided, not built): the foreign scopes a Citation of the view may
+  stay open into, each a scope the configuration declares (ADR-33.2.7). An exported file holds one scope, so a
+  Citation of another repository has no target in it; `open` names the repositories whose files the publisher
+  expects a merge to bring (section 2.5). A string that is no declared scope is refused `E-KB-POLICY`, as an
+  `include` is.
 - **`url`**, optional: the URL at which the view's reader is served over HTTP (section 2.7), which the view's
   plugin names (section 2.8).
 - **The marker is fixed**: `[withheld]`, the same bytes at every place it is written, never numbered and never
@@ -256,6 +287,21 @@ Built on 2026-11-18.
   Citation whose `to` is a withheld node, or `null`; a `link` whose destination is no shown node's file, or names an
   anchor inside a withheld section. A `superseded_by` hop whose target is withheld is treated as an `address`
   Citation. A Citation inside a withheld section goes with its section.
+- **A foreign Citation stays open or leaves the view** (RUL-197, points 1 and 3; decided, not built). Its
+  target is in another repository's file, never in this one.
+  - **Open.** When the view's `open` names its scope and its verdict is `verified` or `unverified`, its bytes stay
+    as written, its line in `citations.jsonl` keeps its `scope`, `to` and `verdict`, and no policy applies to it. A
+    merge closes it against the other repository's file, or leaves it unverified where that file is absent.
+  - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view
+    and meets `dangling` as any other does. Under `allow` it is kept as an open one is, with no card: the graph
+    holds no foreign node.
+  - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
+    per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
+    scope, in no group.
+  - **What breaks if this is wrong.** With no `open`, the export of a repository that cites another is red on every
+    such Citation, or drops them unseen as format 2 does: Tessera's private half writes 801 of them inside its
+    entries (counted by the Citation grammar on 2026-12-04). With every scope open by default, a view cut for one
+    audience publishes the name of each repository it cites and the numbers cited there.
 - **A `name` Citation never blocks and is never redacted.** A declared name is a word of the shown text, so its
   bytes stay. When its Global entry is withheld, the edge goes, except under `allow`, which keeps it.
 - **Citers from outside the view are never shown, under every policy.** A brief or a `citers` answer lists only
@@ -277,9 +323,11 @@ Built on 2026-11-18.
   target, the groups in descending order of their count: for each group, the count, the number of shown entries
   that cite into it, and each target Address with its own count and its citers by source Address, file and line.
   The first group is the `include` that closes the most citations, or the Registry for which a policy other than
-  `block` is chosen. The first export of a realistic view is red: on this repository on 2026-11-15, a view of
-  `user-guide` alone has 625 citations leaving it, from 24 of its 26 entries (an audit's count, not reproduced
-  here), and the plan says where they go.
+  `block` is chosen. A view that cuts across what its entries cite is red at its first export, and the plan says
+  where its citations go. On this repository on 2026-12-04, a view of `user-guide` alone has 20 citations leaving
+  it, all into `user-guide-depth`; a view of `user-guide` and `adr` has 1 318; and a view of the five documentation
+  registries (`user-guide`, `user-guide-depth`, `examples`, `cases` and `lexicon`) has none, so it exports under
+  `block` as it stands.
 - **Determinism of the cut.** The exporter applies a root's cuts from its last byte to its first, then recomputes
   every `within` of the root's sections and citations from the cut list. The marker holds no line ending, so only a
   cut section or reference definition changes the text's line count. `lines`, `bytes` and `range` keep the source
@@ -338,7 +386,8 @@ Built on 2026-11-18.
   `{"sha256", "identity", "view", "exporter_version"}`, the file's digest, its content identity and the view's name.
   `serverInfo` names `tessr-kb` and its version.
 - **The reader matches and walks; it judges nothing of the repository.** Every resolution, state, refusal code,
-  section boundary, name binding, equal title and case variant comes from the graph the engine answered. The reader
+  section boundary, name binding and equal title comes from the graph the engine answered; a brief's
+  `coverage.case_variants` is `null` for every node, the file holding none (section 2.1). The reader
   finds a node by its Address or by a name exactly as declared, answers `resolve` from the node's `resolve`,
   collects a node's citations by `within`, groups citers, counts the coverage's one-hop-beyond within the view, and
   bounds. To match the text `hint` and `lookup` are given, it carries Tessera's pinned slug and case folding (UG-8.2) over the same Unicode
@@ -350,8 +399,9 @@ Built on 2026-11-18.
   declared, `E-BRIEF-TERM`. No counter, no suggestion and no state reaches the answer.
 - **Over a view that shows everything, its answers equal the engine's** (AC-333) at the same commit and Ledger
   view, after one stated projection: the `knowledge_base` field and `coordinate`'s form; citers outside every
-  Registry; `kinds`' `counter`; slug matches and suggestions; `coverage.excluded`; and of `hint`, the items of the
-  title and near classes and `not_shown`. The contract suite proves it on every change to `src/` or to the package.
+  Registry; `kinds`' `counter`; slug matches and suggestions; `coverage.excluded` and `coverage.case_variants`; and
+  of `hint`, the items of the title and near classes and `not_shown`. The contract suite proves it on every change
+  to `src/` or to the package.
 - **What breaks if this is wrong.** An agent that cannot find an Entry by what it is about walks `list` and briefs
   every title, or guesses ids; one handed full-text search greps instead of reading by Address, and quotes fragments
   out of their node. An agent moving between the door and the reader would learn a second schema.
@@ -437,6 +487,8 @@ therefore still tells:
 - **sizes**: a shown node's `lines` and `bytes` in its source file give the size of what stands between it and the
   next shown node of the same file;
 - **an external URL** to a private file, which no policy judges;
+- **the repositories it cites**: an open Citation writes its scope and the Address it cites there, and the stamp
+  names the tip each such scope was judged at, a commit id and a Ledger digest of that repository (ADR-33.2.8);
 - **that something was withheld**, wherever `[withheld]` stands.
 
 The User guide's chapter on the exporter states these limits beside `redact`, so that no publisher reads the policy
@@ -497,7 +549,10 @@ as more than it is. The writing policies of the third floor can state which Regi
 - **Pointers, never answers**, the Prompt hint's principle (ADR-22), carried to a reader with no files: `hint`
   and `lookup` find, `brief` reads. The tool descriptions carry the habit to every MCP client; the skill carries it
   where hooks and local servers do not run.
-- **HTTP in format 1**: a consumer in claude.ai chat reaches only a remote server at a URL. Stateless and
+- **A scope and open citations in the file, since a merge reads files** (RUL-197, point 1). A merge can
+  widen no view: it reads files, and the bytes a view withholds are not in them. Each file's text stays provable
+  against its publisher's, since an open Citation is closed on its line and no byte of the text is rewritten.
+- **HTTP from the first reader**: a consumer in claude.ai chat reaches only a remote server at a URL. Stateless and
   read-only, it is the easy case of the protocol, and a proxy brings the authentication a publisher already runs.
 
 ## 4. Consequences
@@ -505,6 +560,14 @@ as more than it is. The writing policies of the third floor can state which Regi
 - **The next step is many Knowledge bases** (RUL-161): one agent reads the Knowledge base each team publishes,
   read where the code is, wherever the documents live, and none is generated and thrown away. It is built after this
   record ships one Knowledge base (RUL-161.4).
+- **A Knowledge base of several repositories is a merge of files** (RUL-197, points 1 and 3), each
+  exported by its own repository under its own view policy: it is how the Knowledge bases of RUL-161 are read as
+  one. The merge has a decision record of its own, which is not written. What this record owes it is the format: a
+  file that names its scope, and keeps each open Citation with its scope and the verdict of its export. The merge
+  judges those citations again, by the three verdicts of ADR-33.2.4, against the files it is given.
+- **The floor's acceptance is three use cases** (RUL-197, point 4). This record's contract covers the
+  first, one file read by an agent that has no repository. The second needs the merge's record, and the third the
+  merge and the recipe of a deployment.
 - **Tessera gains one endpoint and one plumbing command**, `POST /v1/graph` and `tessr system graph`, whose answer
   becomes a contract: a change of a field's meaning raises `format`, and the exporter refuses a number it does not
   read, `E-KB-GRAPH`, naming the `tessr-kb` that reads it; a `tessr` without `system graph` is refused the same way.
@@ -514,9 +577,12 @@ as more than it is. The writing policies of the third floor can state which Regi
   door and once in the reader.
 - **Some answers differ from the engine's by design**: the projection of section 2.6, and `resolve`'s `lines` and
   `bytes`, which name the source file while the text a view serves may be shorter by what it withholds.
-- **Scale.** Format 1 is read whole: the graph answer and the reader hold the Knowledge base in memory, about 7 MB of
-  JSON and 23 MB resident for this repository's floor. A repository a hundred times larger needs another format
-  number.
+- **Scale.** A file is read whole: the graph answer and the reader hold the Knowledge base in memory. For this
+  repository on 2026-12-04 (WSL2, 8 CPUs, Python 3.12.3, zlib 1.3), at format 2: a graph answer of 14 145 327 bytes
+  for 4 478 nodes and 16 291 citations; a file of 2 061 832 bytes for a view that shows everything, built in about
+  360 ms; a fresh process that loads it in 168 to 180 ms and holds 87 MB resident. Format 3 drops the case variants,
+  about a third of the answer's bytes (inferred from the node lines, not measured). A repository a hundred times
+  larger needs another format number.
 - **The package has its own version and release**, apart from Tessera's; the stamp names the Tessera version that
   answered the graph.
 
@@ -528,6 +594,11 @@ as more than it is. The writing policies of the third floor can state which Regi
   its build; a separate package would echo a build it does not share, and could not start an engine.
 - **Composing the export from existing reads** (section 1): 785 calls, two possible Ledger views, and no section,
   position, link, alias or move to cut or resolve at.
+- **One export that reads several repositories**, choosing in the configuration which scopes it exports. The
+  publisher's pipeline then needs read access to every source, and one policy file decides what is shown of every
+  team's text, so one mistaken line publishes another team's private entries to whoever reads the file.
+- **Case variants in the file**: most of its node lines' bytes, and on most of them a path and a line of text the
+  view withholds (section 2.1).
 - **Full-text search in the reader** (RUL-157): it invites an agent to grep fragments out of their nodes instead of
   reading by Address, and its ranking would be a judgement no criterion pins.
 - **Command-line read verbs** (RUL-157): eight verbs to specify and test beside the server, with no user named.

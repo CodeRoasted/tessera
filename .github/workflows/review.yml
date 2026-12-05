@@ -1,0 +1,23 @@
+# The review bell (CONTRIBUTING.md, "The owner's approval validates"). A review runs the pull request's own copy of a
+# workflow, so this one holds nothing: no permission, and it reads no secret. Every secret of the repository's scope
+# would still reach it (measured on 2026-12-05), which is why the repository and the organization keep none for it:
+# the App's key lives in the environment `validation`, which only the Default branch's workflows enter. It rings, and
+# its completion starts `validator.yml` and `verdict.yml` as the Default branch defines them, which read the review
+# again from the API. A pull request that silences it only fails to ring; `validator.yml` is dispatched by hand then.
+name: review
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions: {}
+jobs:
+  bell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: ring
+        shell: bash
+        env:
+          PULL: ${{ github.event.pull_request.number }}
+          STATE: ${{ github.event.review.state }}
+        run: |
+          echo "review: $STATE on #$PULL; the validator and the verdict read it again from the API"

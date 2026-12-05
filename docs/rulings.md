@@ -1563,7 +1563,7 @@ section "Two towers".
 4. **My citations, my checks.** A repository judges its own citations of foreign addresses: verified when the foreign scope answers, at the coordinate it was read; refused when the foreign scope holds no such address; unverified, the default, when the foreign scope cannot be read. It never judges the foreign repository's own documents and never proposes a fix to them.
 5. **A foreign scope is reached through the configuration**, shared by the whole team; a local setting, never committed, may say where a clone of it already is, so that editors, the language server and plugins open its files.
 6. **Public Tessera holds no Measurements, Audits or Baselines registry**: they are the private half of Tessera's Knowledge base, which cites the public half and is never cited by it. The Lexicon's name of the private predecessor tool leaves it.
-7. Exporting a Knowledge base (the second floor, RUL-155) chooses which scopes it exports, in the configuration; merging the knowledge of n repositories at once follows the two-repository case.
+7. Exporting a Knowledge base (the second floor, RUL-155) exports one scope, the repository's own, under that repository's view policy; the Knowledge base of n repositories is the merge of their files, which judges each file's citations of another scope by the three verdicts of point 4.
 
 **Informs:** RUL-170.
 
@@ -1889,3 +1889,62 @@ through the launcher as by the real binary, since a git started through the laun
 call at the median against 9.0 ms. A test that gave its last reply 60 s ran out of time.
 
 **Informs:** ADR-29.2.3; ADR-29.4.1; AC-484.
+
+## RUL-196 — The consistency review is advisory and outside the gate: the engine computes what a model reads, the model has no tool and no credential, and at the desk one agent drafts Tessera's acts after it
+
+**Date:** 2026-12-05.
+
+**Decision:**
+
+1. **The engine computes what the reviewer reads.** The passages a consistency review reads are a deterministic
+   engine read over the change, the same for every caller, and the model chooses none of them.
+2. **The model runs with no tool and no GitHub credential**, through the Claude Code base action pinned by commit.
+   A separate job, which runs no model and holds no API key, writes the comment and the check.
+3. **The model is Claude Sonnet 5.5, capped at 1.00 USD a run.** Claude Opus 5.5 replaces it only if the
+   measurement made before the review is enabled shows that Sonnet misses contradictions Opus finds.
+4. **The workflow's trigger is derived from the configuration.** The workflow keeps no list of paths: a change that
+   touches no declared document starts no model.
+5. **At the desk, a finding holds the act.** An agent that reviews a text before drafting it drafts nothing until
+   the Founder has answered.
+6. **That agent's skill ships after batch mint is built, and uses it** (RUL-193, point 4).
+7. **The README's sentence that Tessera sends nothing anywhere but the user's own git remote gains the workflow's
+   exception** when the workflow ships: the review is opt-in, and it sends the text it reviews to the model provider
+   the user configures.
+8. **At the desk, one agent role alone drafts Tessera's acts**: mint, adopt and relink, and retire and ledger
+   restore only on the Founder's stated order. Every agent keeps the reads, the plans and the `fix` family. No
+   agent runs `tessr draft stop` or `tessr sync` without `--plan`, any command with `--now`, `tessr ledger reset` or
+   `purge`, `tessr init`, `tessr setup declare`, `converge`, `horizon` or `clear`, or `tessr registry move` or
+   `migrate`.
+
+The review is advice. It blocks nothing and writes nothing into a Registry, and a person decides.
+
+**Informs:** ADR-35; RUL-186; RUL-189; RUL-193.
+
+## RUL-197 — The second floor is opened for building on three use cases; a Knowledge base of several repositories is a merge of files each exported by its owner, and the format becomes 3 before any file ships
+
+**Date:** 2026-12-05.
+
+**Decision:**
+
+1. **A Knowledge base of several repositories is made by merging files, each exported by its own repository under
+   its own view policy.** An export holds one scope. No export reads several repositories, so no team's policy file
+   decides what is shown of another team's text. RUL-171's point 7 is rewritten to say so.
+2. **The format becomes 3 before any file ships.** The graph's answer and the file's stamp name the repository's
+   scope. A Citation of another scope is listed with its scope and its verdict, and a view declares the foreign
+   scopes its citations may stay open into. A node's case variants leave the answer and the file. No file exists at
+   format 2, so the change costs no second export and no deployed reader.
+3. **A merge judges by the three verdicts of RUL-171's point 4.** A source that is absent leaves its citations
+   unverified: the merge succeeds and says so, and a strict option refuses instead. A source that is present and
+   lacks a cited Entry is refused: the merge fails by default.
+4. **The second floor is opened for building** (RUL-155, point 5). Its acceptance is three use cases, each proved
+   first on Tessera's own two halves:
+   - one repository exports its Knowledge base to one file, and an agent with no repository, no git and no engine
+     reads every Registry the file shows;
+   - each repository of a collection exports its own file, the files are merged, and one agent reads the whole, a
+     Citation from one repository to another answered in both directions;
+   - a merged file is served to a deployed remote agent at a URL, pinned by its digest, and replaced or restored by
+     changing that digest.
+
+   The floor-two task holds the build's slices.
+
+**Informs:** RUL-155; RUL-161; RUL-171; ADR-30; ADR-33.2.8; ADR-33.2.9.
