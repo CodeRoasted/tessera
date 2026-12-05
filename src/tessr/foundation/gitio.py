@@ -175,9 +175,7 @@ def real_binary(launcher: str, installation: Installation) -> str:
     drive or a UNC root, R is a file and not L, L is the same file as `<root>\\cmd\\git.exe` or `<root>\\bin\\git.exe`,
     `<root>` being `E\\..\\..\\..`, and R answers E byte for byte; L otherwise. Paths are read as Windows paths."""
     answer = installation.exec_path(launcher)
-    if answer is None:
-        return launcher
-    exec_path = answer.decode("utf-8", "surrogateescape").rstrip("\r\n")
+    exec_path = (answer or b"").decode("utf-8", "surrogateescape").rstrip("\r\n")
     if not absolute_directory(exec_path, True):
         return launcher
     candidate = ntpath.normpath(ntpath.join(exec_path, "..", "..", "bin", "git.exe"))

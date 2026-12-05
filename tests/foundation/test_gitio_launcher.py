@@ -71,6 +71,9 @@ def test_behind_one_of_the_two_launchers_the_real_binary_is_started(launcher, fi
 
 
 @pytest.mark.parametrize("launcher, files", [
+    (CMD, {**GIT_FOR_WINDOWS, REAL: ("cmd", EXEC_PATH)}),
+    ("\\cmd\\git.exe", {"\\cmd\\git.exe": ("posix-cmd", b"/mingw64/libexec/git-core\n"),
+                         "\\mingw64\\bin\\git.exe": ("posix-real", b"/mingw64/libexec/git-core\n")}),
     (CMD, {**GIT_FOR_WINDOWS, REAL: ("real", b"C:/Other/mingw64/libexec/git-core\n")}),
     (CMD, {**GIT_FOR_WINDOWS, REAL: ("real", None)}),
     ("C:\\tools\\git.exe", {**GIT_FOR_WINDOWS, "C:\\tools\\git.exe": ("copy", EXEC_PATH)}),
@@ -81,7 +84,8 @@ def test_behind_one_of_the_two_launchers_the_real_binary_is_started(launcher, fi
     (CMD, {CMD: ("cmd", EXEC_PATH)}),
     (REAL, {REAL: ("real", EXEC_PATH)}),
     (CMD, {CMD: ("cmd", None), REAL: ("real", EXEC_PATH)}),
-], ids=["the binary answers another installation", "the binary answers nothing", "a copy in a third directory",
+], ids=["the binary is the launcher's file by another name", "a POSIX exec path whose layout is complete",
+        "the binary answers another installation", "the binary answers nothing", "a copy in a third directory",
         "a shim that starts the launcher", "a POSIX exec path", "an exec path with no drive",
         "an exec path relative to a drive", "no file at the binary's place", "the binary is the launcher",
         "the launcher answers nothing"])
