@@ -350,7 +350,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/detect` | plan | | `tessr setup detect [<registry>…] [--plan]` |
 | `POST /v1/declare` | plan | | `tessr setup declare <path> [--key <key>] [--prefix <PREFIX>] [--title <title>] [--plan] [--debt <folder>]… [--fix <folder>]… [--history <pattern>]… [--exclude <pattern>]…`, or `tessr setup declare <file> --global […] [--column <header>]` (UG-12.1) |
 | `POST /v1/horizon` | plan | | `tessr setup horizon` |
-| `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
+| `POST /v1/mint` | plan | | `tessr mint <registry> <title> [--also <title>]… [--provisional] [--alias <name>]… [--in <file>] [--plan]` |
 | `POST /v1/retire` | plan | | `tessr retire` |
 | `POST /v1/fetch` | plan | | `tessr system fetch [--plan \| --rebuild-marks]` |
 | `POST /v1/sync` | effect | | `tessr sync [--plan \| --digest <digest>]` |
@@ -692,15 +692,19 @@ wrote the configuration, and `next`, the commit that lands the move alone (UG-18
 
 ### 14.9. `POST /v1/mint`
 
-The request is `{"registry", "title", "provisional": bool, "aliases"?: [..], "in"?, "plan": bool}`.
+The request is `{"registry", "title", "also"?: [..], "provisional": bool, "aliases"?: [..], "in"?, "plan": bool}`.
 
 - `aliases` and `in` on a Registry other than the global one are `E-CLI-USAGE`, or `E-MINT-REGISTRY` when the project
   declares no Global registry.
+- `also` on the Global registry is `E-CLI-USAGE`: a declaration binds one name, with its aliases, to one number.
 - `plan` is taken on every Registry. With `provisional` it is `E-CLI-USAGE`.
 
-The answer is the Entry, with the file as `path` (UG-1.2). With `"plan": true` the request is a read, and the answer is
-`{"plan": true, "id", "number", "path", "bytes", "fetch", "configuration"}`: the id the next number would give and the
-bytes the file or the row would hold. No number is granted.
+The answer is the Entry, with the file as `path` (UG-1.2). With `also`, the titles after `title` take the next numbers
+of the same Registry in the order given, in the same Ledger commit, and the answer adds `"also"`, their Entries in that
+order; a refusal of any one title refuses the request whole, and no number is granted. With `"plan": true` the request
+is a read, and the answer is `{"plan": true, "id", "number", "path", "bytes", "fetch", "configuration"}`: the id the
+next number would give and the bytes the file or the row would hold, with `"also"` holding `{"id", "number", "path",
+"bytes"}` for each title of `also`. No number is granted.
 
 For the Global registry's key (UG-12.1), the answer is `{"plan": false, "id", "number", "address", "path",
 "provisional": false, "ledger", "names"}`. Each of `names` is `{"name", "citations", "files", "lines": [{"path", "line",

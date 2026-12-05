@@ -289,7 +289,7 @@ COMMANDS = _sections((
         ), prints=False),
     )),
     ("Every day", (
-        Command("mint", "take the next number and write the entry's file, or declare a name", ("Takes the next number of a registry from its ledger and writes the new entry's", "file; given the global registry's key, it declares a name, with its aliases, in", 'a declaring file instead. A number it grants is never granted again. It reads', "the default branch's configuration; --plan prints the id and the bytes it would", 'write, and writes nothing.')),
+        Command("mint", "take the next number and write the entry's file, or declare a name", ("Takes the next number of a registry from its ledger and writes the new entry's", "file; given the global registry's key, it declares a name, with its aliases, in", 'a declaring file instead. A number it grants is never granted again. --also', 'adds a title of the same registry: the titles take the next numbers in the', 'order typed, all granted in one ledger commit or none. It reads the default', "branch's configuration; --plan prints each id and the bytes it would write,", 'and writes nothing.')),
         Command("check", "find what is broken: files with no number, citations to nowhere", ('Judges a tree: every file with no number, every citation that leads nowhere,', 'every link and every shape the configuration declares. It reads the default', "branch's configuration and writes nothing. Each finding prints with its next:", 'line, then a summary by code and by folder; --code and --path select the', 'findings printed, never the verdict or the exit. The commit hook runs it on', 'the staged tree.')),
         Command("fix", "repair what check finds, or: renumber, confirm, name",
                 ("With no action, tessr fix writes every rewrite a finding's next: line names",
@@ -986,6 +986,9 @@ def _parser() -> _Parser:
     mint.add_argument("registry", help="a registry's key, or the global registry's key to declare a name; tessr "
                                        "status lists both", kind=REGISTRY)
     mint.add_argument("title", help="the entry's title, or the global registry's name to declare", kind=NONE)
+    mint.add_argument("--also", action="append", default=[], metavar="title",
+                      help="another title of the same registry (repeatable): the titles take the next numbers in the "
+                           "order typed, all granted together or none", kind=NONE)
     mint.add_argument("--provisional", action="store_true", help="take a Provisional id, final once tessr sync runs: required with the remote unreachable, a "
                            "choice to refactor otherwise")
     mint.add_argument("--alias", action="append", default=[], metavar="name",
@@ -1327,6 +1330,8 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
         return "POST", "/v1/fetch", {"plan": args.plan, **({"rebuild": True} if args.rebuild_marks else {})}
     if command == "mint":
         body = {"registry": args.registry, "title": args.title, "provisional": args.provisional, "plan": args.plan}
+        if args.also:
+            body["also"] = args.also
         if args.alias:
             body["aliases"] = args.alias
         if args.into is not None:
@@ -2643,9 +2648,11 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                  else [f"{payload['id']}\t{payload['path']}"])
         return "\n".join(lines + _preview_lines(payload["names"], payload.get("plan", False)))
     if command == "mint" and payload.get("plan"):
-        return "\n".join([f"would mint {payload['id']}\t{payload['path']}", payload["bytes"].removesuffix("\n")])
+        return "\n".join(line for entry in (payload, *payload.get("also", ()))
+                         for line in (f"would mint {entry['id']}\t{entry['path']}", entry["bytes"].removesuffix("\n")))
     if command == "mint":
-        return f"{payload['id']}\t{payload['path']}" + ("\t(provisional)" if payload["provisional"] else "")
+        return "\n".join(f"{entry['id']}\t{entry['path']}" + ("\t(provisional)" if entry["provisional"] else "")
+                         for entry in (payload, *payload.get("also", ())))
     if command == "sync":
         fetched = [_fetch_text(payload["fetch"])] if payload["fetch"] is not None else []
         fetched += [f"configuration: {_configured(payload)}"] if payload["fetch"] is not None or _in_flight(payload) \
