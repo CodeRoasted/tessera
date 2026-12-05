@@ -1860,3 +1860,32 @@ The first Windows run of the tests workflow found a door that cannot start on Wi
 `os.set_blocking` takes a pipe there only from Python 3.12.
 
 **Informs:** RUL-116.
+
+## RUL-draft-2f09e2-1 — On Windows the engine starts git's own binary for a call that stays in the clone and the git PATH names for a call that reaches a remote; one file is git, found on PATH alone
+
+**Date:** 2026-12-05.
+
+**Decision:**
+
+1. **On Windows the engine starts git's own binary for a subcommand that stays in the clone, and the `git` that
+   PATH names for one that reaches a remote.** Behind a launcher of Git for Windows, a `cat-file`, a `rev-parse` or
+   a `blame` is then one process where it was two. A `fetch`, a `push`, an `ls-remote` or a `remote` still goes
+   through the file a user's own `git` command runs, so it finds `ssh`, a credential helper, a proxy or a company's
+   wrapper as it does today.
+2. **One file is git, and PATH alone names it.** Each Tessera process starts git by the absolute path of the first
+   git among the directories PATH names, and never runs a file of the current directory. The rule is part of this
+   decision and waits for no security rating: the engine cannot look behind a launcher before it knows which file
+   `git` is.
+3. **The engine looks behind a launcher only when it is one of Git for Windows' own two**, and it finds the binary
+   by asking git where its installation is, never by a directory's name. A launcher it does not recognise, a package
+   manager's shim or a company's wrapper, stays in the path of every call, which costs a process and changes nothing
+   git does. A Scoop install therefore keeps three processes a call for now.
+4. **Every git subcommand the engine runs is declared with its reach**, the clone or a remote, and one that is not
+   declared is refused on every platform.
+
+Two doors serving one clone do not hang the engine on Windows. Measured on 2026-12-04, on a Windows 11 desk and on
+the hosted Windows runner, every request was answered, and no pipe was held open. The replies came twice as slowly
+through the launcher as by the real binary, since a git started through the launcher is two processes: 17.3 ms a
+call at the median against 9.0 ms. A test that gave its last reply 60 s ran out of time.
+
+**Informs:** ADR-29.2.3; ADR-29.4.1; AC-draft-2f09e2-2.
