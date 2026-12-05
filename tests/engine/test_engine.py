@@ -682,7 +682,10 @@ closed, can be bound by another test's engine, which answers."""
 
 def test_ac183_engines_that_take_the_lock_and_die_do_not_move_the_deadline(world):
     """Each fake engine takes the lock, writes an endpoint whose port answers nothing and exits after 0.8 s: the
-    client sees a live engine, then none, and starts the next one; the deadline stays the first start plus 15 s."""
+    client sees a live engine, then none, and starts the next one; the deadline stays the first start plus 15 s. The
+    fake's start is read on the clock a tick after the client's at most, so the failure comes 15 s after it less a tick
+    at the earliest: on Windows, where Python 3.12's monotonic clock ticks every 15.6 ms, both readings fall on ticks
+    and the difference is 15 s to the last bit of a float (14.999999999999943 on a hosted runner)."""
     repo = world.repo("repo")
     try:
         proc = subprocess.run([sys.executable, "-c", _SHORT_LIVED_ENGINES, str(repo)], cwd=repo, env=world.env,
@@ -693,7 +696,9 @@ def test_ac183_engines_that_take_the_lock_and_die_do_not_move_the_deadline(world
     outcome = json.loads(proc.stdout)
     assert "error" in outcome, outcome
     assert outcome["error"]["code"] == "E-ENGINE-UNREACHABLE", outcome
-    assert 15.0 <= outcome["after_first"] <= 16.0, f"failed {outcome['after_first']:.2f} s after the first start"
+    tick = time.get_clock_info("monotonic").resolution
+    assert 15.0 - tick <= outcome["after_first"] <= 16.0, (
+        f"failed {outcome['after_first']!r} s after the first start, the clock's tick {tick} s")
     assert 2 <= outcome["starts"] <= 7, f"{outcome['starts']} starts, expected 2 to 7: none in the deadline's last 2 s"
     assert outcome["last_before_deadline"] >= START_INTERVAL_SECONDS, (
         f"the last start came {outcome['last_before_deadline']:.2f} s before the deadline, expected its 2 s interval")
