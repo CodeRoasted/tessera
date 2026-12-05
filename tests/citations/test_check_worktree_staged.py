@@ -282,7 +282,7 @@ def test_ac350_an_untracked_candidate_judged_too_joins_the_clause(world):
     assert minted.code == 0, minted.err
     worktree = world.tessr(repo, "check")
     assert worktree.out.splitlines()[0] == \
-        "3 unfinished findings in 1 file, which a commit refuses (1 untracked file judged)", worktree.out
+        "3 unfinished findings in 1 file, which a commit refuses (1 untracked file checked)", worktree.out
 
 
 def test_ac350_a_bare_verdict_means_a_commit_of_those_bytes_passes(world):

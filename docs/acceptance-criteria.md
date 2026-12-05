@@ -1922,7 +1922,7 @@ tree declaring it as a File registry `docs/acceptance-criteria.md` with level-2 
     confirm AC-14.beta` is refused `E-CONFIRM-STATE`; `tessr fix renumber AC-14.beta=AC-14.gamma` then records the
     line `section`, `AC-14.beta`, `Beta`, `AC-14.gamma`, `Gamma` and, as its `<body>`, the body hash of `## Beta` as
     written in `AC-14.md` before the commit;
-- **a prefix change and the change of kind** (decided 2026-11-23, not built):
+- **a prefix change and the change of kind** (decided 2026-11-23, built on 2026-12-04):
   - with the working tree also declaring `acceptance` under the prefix `REQ`, `registry migrate acceptance`, with
     `--plan` and without, exits 1 with `E-MIGRATE-STATE` located at
     `.tessera/registries.toml#registries.acceptance.prefix`, its `next:` `land the prefix change alone first, then
@@ -2787,7 +2787,7 @@ with a path under `.git` or outside the working tree, or with standard input tha
 In a repository whose engine dies at every start (its start replaced by one that exits before it takes the lock),
 `tessr status` exits 2 with `E-ENGINE-UNREACHABLE`
 located at `.git/tessera/engine.json`, no sooner than 15 s and no later than 18 s after it started; its `found`
-reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 8, or `after 1 engine start`,
+reads `no answer within 15 seconds after <k> engine starts` with k from 2 to 7, or `after 1 engine start`,
 `engine.log` holds exactly k
 start failures, and its `next` names `.git/tessera/engine.log`; 2 s after it exits no engine process of the clone
 runs. A client whose engines each start, take the lock and die within 1 s fails at the same deadline, the first
@@ -6448,15 +6448,15 @@ On a fixture with a directory Registry `adr`:
 No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
 
 - an Unregistered file in `docs/adr`, untracked, and no other defect: `tessr check` exits 1, its first line `1
-  unfinished finding in 1 file, which a commit refuses (1 untracked file judged)`, the finding printed as its notice;
+  unfinished finding in 1 file, which a commit refuses (1 untracked file checked)`, the finding printed as its notice;
   `--json` holds `"exit": 1`, an empty `errors` and the finding under `unfinished`; `tessr check --tree staged` of the
   same bytes staged exits 1 with `1 finding in 1 file`;
 - three Unfinished findings in two tracked files: exit 1, `3 unfinished findings in 2 files, which a commit refuses`;
-- one unknown id beside them: exit 1, `1 finding in 1 file (3 unfinished findings a commit refuses)`;
+- one unknown id beside them: exit 1, `1 finding in 1 file (3 unfinished findings, which a commit refuses)`;
 - over a seeded sequence of 50 edits of the working tree, whenever `tessr check` exits 0 its first line starts `✓ 0
   findings`, and `git add -A` then `git commit` of that tree passes the commit hook;
 - with `policy.adopt_on_commit` set on the Default branch and the Unregistered file alone: `tessr check` exits 0, its
-  first line `✓ 0 findings (1 untracked file judged)`; it prints `tessr: notice[adopt]: the commit hook adopts 1
+  first line `✓ 0 findings (1 untracked file checked)`; it prints `tessr: notice[adopt]: the commit hook adopts 1
   candidate of this tree (policy.adopt_on_commit)` and no Unfinished notice, and the commit then passes and prints its
   `adopted` line;
 - `tessr check --tree staged`, `--tree default` and `--tree <commit>` print neither line on any fixture, and their exits
@@ -6778,11 +6778,11 @@ On a fixture with a directory Registry `adr` (prefix `ADR`, storage `docs/adr`, 
 `decision`), its Ledger fetched, in a clone whose remote holds no number above the Ledger view:
 - after `tessr mint adr "Use PostgreSQL"`, which writes `docs/adr/ADR-2.md`, and the line `See ADR-11 and
   ADR-1.decsion.` appended to that file, with no `git add`: `tessr check` exits 1, the first line of its standard
-  output is `2 findings in 1 file (1 untracked file judged)`, and it reports `E-CITE-UNKNOWN` for `ADR-11` and
+  output is `2 findings in 1 file (1 untracked file checked)`, and it reports `E-CITE-UNKNOWN` for `ADR-11` and
   `E-CITE-SECTION` for `ADR-1.decsion`, each located in `docs/adr/ADR-2.md`;
 - `tessr check --changed` prints the same first line and the same findings;
-- after the line is corrected to `See ADR-1.decision.`: exit 0, first line `✓ 0 findings (1 untracked file judged)`;
-- with two such files untracked: `(2 untracked files judged)`;
+- after the line is corrected to `See ADR-1.decision.`: exit 0, first line `✓ 0 findings (1 untracked file checked)`;
+- with two such files untracked: `(2 untracked files checked)`;
 - `tessr check --tree staged` before `git add` judges neither file and its first line holds no clause; after `git
   add docs`, with the typo restored, `git commit` is refused with the two findings of the first bullet;
 - none of these is judged, and none is counted by the clause: an untracked `docs/adr/notes.txt` holding `ADR-11`; an
@@ -7702,7 +7702,7 @@ working tree:
   those of C3 and C6, `E-CITE-FROM`, `E-CITE-PROVISIONAL`, `E-CITE-NAME-RETIRED` and `E-MOVES-DRAFTING`, and every byte alike but the
   judged tree's name in `E-LINK-TARGET`'s message;
 - with an untracked candidate judged too, the verdict reads `3 unfinished findings in 1 file, which a commit refuses
-  (1 untracked file judged)`;
+  (1 untracked file checked)`;
 - `✓ 0 findings` with no clause is printed only when a commit of those bytes passes;
 - with a directory registry `notes` declaring `shape.cited_from = ["notes"]`, a ruling line citing `NOTE-1.old`,
   committed while `NOTE-1` held `## Old`, after a commit retitling that heading `## New`: the Citation's one verdict is
@@ -9667,7 +9667,7 @@ created by the first convergence:
 
 ## AC-440 — The User guide's examples and the output blocks it shows replay against the build
 
-For every chapter of `docs/user-guide/registries/`, run against the build under test as a person typing it from the
+For every chapter of `docs/user-guide/`, run against the build under test as a person typing it from the
 top would, from a new empty folder `<root>/work` under AC-400's fixed environment, its hidden steps (`<!-- replay`
 blocks, run by `sh -e`) and its examples in page order, on one state:
 - **A `$` block**: each line starting `$ ` is a command, run in the current folder (`<!-- replay: in <folder> -->`
@@ -10483,7 +10483,7 @@ Default branch:
   is left, then the `next:` that commits `.tessera/moves` with `-m "Validate the draft"`, then says `until this commit,
   the branch still drafts and cannot land`, followed, where the tree
   holds a drafted ending, by the `tessr sync` after the landing that records it (AC-482), and exits 0; run again, it
-  prints `drafting: .tessera/moves holds no line drafting`, writes nothing and exits 0. With drafts, it grants them
+  prints `drafting: .tessera/moves holds no line "drafting"`, writes nothing and exits 0. With drafts, it grants them
   before it deletes the line, as AC-469 states. Where `HEAD`'s tree holds the line, it prints `drafting: validated;
   this branch drafts every act until the commit below` in place of the `stopped` line, and the tree drafts until the
   commit its `next:` names, the line read from `HEAD`'s tree too (AC-478);
@@ -10513,7 +10513,7 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
 - each of these, run in the working tree on `cache`, is refused `E-DRAFT-SHARED`, exit 1, and leaves every ref of the
   remote, every ref of the clone under `refs/tessera/`, the working tree and the index byte-identical; its message
   reads `this tree drafts, and this command writes what others share, which nothing does before the draft is
-  validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1`, and its `next:` is
+  validated; expected a tree that does not draft, found the line "drafting" at .tessera/moves:1`, and its `next:` is
   AC-481's, which names no validation:
   - at `--now`: `tessr retire <id> --now`, `tessr retire --name "<name>" --now`, `tessr relink <id> <path> --now`,
     and `tessr ledger restore <id> --now --confirm <key> --digest <its plan's digest>`; `tessr mint` and `tessr adopt`
@@ -10529,7 +10529,7 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
   --plan` prints `drafted: written under a provisional id, granted at tessr draft stop`, each with one `next:` at
   most, the adoption's its apply; on `main` neither line prints;
 - `tessr sync`, `tessr sync --plan` and `tessr draft stop --plan` each print `tessr sync --plan`'s lines, with the line
-  `drafting: nothing above is written until the draft is validated, which also deletes the line drafting at
+  `drafting: nothing above is written until the draft is validated, which also deletes the line "drafting" at
   .tessera/moves:1` before the digest and `next: once its owner has reviewed the draft: tessr draft stop --digest
   <digest>` after it, exit 0, and write no ref and no file;
 - the drafted rename binds nothing: `tessr check` reads `"<new>"` as its Entry's name on `cache`; once another clone
@@ -10787,18 +10787,18 @@ On AC-469's repository, `cache` holding the line `drafting`, committed, with one
 - with the line deleted from the working tree's Moves file and not committed, by an edit of the file and again by the
   file's deletion: `tessr mint decisions "<title>"` writes a Provisional id; `tessr retire <id> --now`, `tessr sync
   --digest <digest>` and an applied `tessr ledger reset` are refused `E-DRAFT-SHARED`, their `found` `the line
-  drafting at .tessera/moves:1 of HEAD, which the working tree no longer holds`; every ref of the remote and every
+  "drafting" at .tessera/moves:1 of HEAD, which the working tree no longer holds`; every ref of the remote and every
   ref of the clone under `refs/tessera/` is byte-identical before and after; `tessr status` prints `drafting: on
   (cache), the line deleted from the working tree and still committed`; `tessr draft start` writes the line back at
   the head of the file, every other line kept byte for byte, and prints no `next:`;
 - that deletion staged while the tree holds the drafted mint: the commit hook and `tessr check --tree staged` refuse
-  `E-MOVES-DRAFTING`, exit 1, located at `.tessera/moves`, the message `this commit deletes the line drafting while
-  its tree holds 1 draft no validation granted`, `expected` `the line drafting, or no draft left to grant`, `found`
+  `E-MOVES-DRAFTING`, exit 1, located at `.tessera/moves`, the message `this commit deletes the line "drafting" while
+  its tree holds 1 draft no validation granted`, `expected` `the line "drafting", or no draft left to grant`, `found`
   `no line and 1 draft`, `next` `tessr draft start`; the same with, alone, a drafted adoption, a drafted name of the
   Global registry, and a drafted rename whose successor no Ledger row binds; the same at the merge into `cache` of a
   branch forked from it and validated, which deletes the line with no edit of the file;
 - that deletion staged while the tree holds a drafted retirement and nothing to grant: the commit passes, and the hook
-  prints `tessr: notice[draft]: this commit deletes the line drafting, and branch cache stops drafting every act with
+  prints `tessr: notice[draft]: this commit deletes the line "drafting", and branch cache stops drafting every act with
   it` with `next: land that commit on main (merge or pull request)`; after the commit, `tessr mint decisions
   "<title>"` grants a number at once;
 - after `tessr draft stop` on `cache` and before the commit its `next:` names: the validation's line read `drafting:
@@ -10981,7 +10981,7 @@ On AC-469's repository, `cache` holding the line `drafting`, committed:
 - `tessr draft start`, while `HEAD`'s tree does not hold the line, ends with `next: git add .tessera/moves
   .tessera/.gitattributes && git commit -m "Draft every act"`, naming `.tessera/.gitattributes` only when git
   reports it untracked or changed; run again before that commit, it prints `drafting: .tessera/moves already holds
-  the line drafting` and the same `next:`; that line, run as printed, commits the line, and `tessr draft start` then
+  the line "drafting"` and the same `next:`; that line, run as printed, commits the line, and `tessr draft start` then
   prints no `next:`;
 - each `next:` above is a line of AC-467's grammar.
 

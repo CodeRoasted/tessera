@@ -660,7 +660,8 @@ class Client:
         nothing (ADR-3.2).
 
         The start deadline (UG-21.1) is the request's beginning, then its first engine start, plus
-        `START_TIMEOUT_SECONDS`; within it at most one engine starts every `START_INTERVAL_SECONDS`. It counts only the
+        `START_TIMEOUT_SECONDS`; within it at most one engine starts every `START_INTERVAL_SECONDS`, and a later start
+        only while that whole interval fits before the deadline, so no start is cut short by it. It counts only the
         client's own waiting: the time spent waiting for an answer, or for an engine it stops to release its lock, each
         bounded on its own, moves the deadline later by as much; a request not sent was answered nothing, so the time
         it took is counted.
@@ -750,7 +751,8 @@ class Client:
                 return None
             now = time.monotonic()
             due = last_start is None or now - last_start >= START_INTERVAL_SECONDS
-            if start and not live and now < deadline and due:
+            fits = first_start is None or now + START_INTERVAL_SECONDS <= deadline
+            if start and not live and now < deadline and due and fits:
                 new_socket().close()
                 self._start(waker)
                 starts += 1

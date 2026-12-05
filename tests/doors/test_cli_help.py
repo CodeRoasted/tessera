@@ -411,6 +411,20 @@ def test_the_help_of_a_door_says_what_it_speaks_to_whom_how_to_stop_it_and_where
     assert [phrase for phrase in said if phrase not in text] == [], text
 
 
+def test_every_help_says_what_its_command_does_and_no_help_says_red_button(world, repo):
+    """"Red button" is no word `tessr explain` answers, so no help leans on it: `tessr help`'s line for `ledger` says what
+    its actions do, "reset, purge or restore a ledger, once you type the registry's key", and the helps of the
+    ledger's actions say what each does (ADR-26.2.2)."""
+    said = {}
+    for words in (*EVERY, *GROUPS, ("system", "engine", "status"), ("system", "engine", "stop"),
+                  ("system", "index", "rebuild")):
+        code, out, err = piped(world, repo, *words, "-h")
+        assert (code, err) == (0, b""), (words, code, err)
+        said[words] = out.decode("utf-8")
+    assert [words for words, text in said.items() if "red button" in text.lower()] == [], said[("ledger",)]
+    assert "reset, purge or restore a ledger, once you type the registry's key" in said[("ledger",)], said[("ledger",)]
+
+
 def test_ac290_no_help_names_apply_or_digest_but_the_red_buttons_which_alone_name_confirm(world, repo):
     """Two preview shapes (ADR-26.2.9): `--plan` previews and no command keeps `--apply`; a typed key confirms the red
     buttons alone, so `tessr ledger reset -h`, `tessr ledger purge -h`, `tessr ledger restore -h` (ADR-34.2.3) and

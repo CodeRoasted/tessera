@@ -18,16 +18,16 @@ from support.view import ok
 from support.world import write_lf
 
 SHARED_MESSAGE = ("this tree drafts, and this command writes what others share, which nothing does before the draft "
-                  "is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1.")
+                  "is validated; expected a tree that does not draft, found the line \"drafting\" at .tessera/moves:1.")
 OWNER_NEXT = "once its owner has reviewed the draft: tessr draft stop"
 """The opening of the validation's plan's last line, the one `next:` that names the validation (AC-481)."""
 REPORT_NEXT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
                "nothing is granted until the draft is validated")
 REVIEW_NEXT = "stop here, and tell the human the draft is ready for review"
-PLAN_LINE = ("drafting: nothing above is written until the draft is validated, which also deletes the line drafting at "
-             ".tessera/moves:1")
+PLAN_LINE = ('drafting: nothing above is written until the draft is validated, which also deletes the line "drafting" '
+             "at .tessera/moves:1")
 STOPPED = "drafting: stopped; this tree drafts its endings alone from now on"
-NO_LINE = "drafting: .tessera/moves holds no line drafting"
+NO_LINE = "drafting: .tessera/moves holds no line \"drafting\""
 
 
 # -- AC-468 ------------------------------------------------------------------------------------------------------------
@@ -60,7 +60,7 @@ def test_ac468_draft_start_is_refused_on_the_default_branch(world):
     refused = world.tessr(a, "draft", "start")
     assert refused.code == 1 and refused.err.splitlines() == [
         "tessr: error[E-MOVES-DRAFTING]: tessr draft start: main is the default branch, whose tree never holds the line "
-        "drafting; expected a branch other than main, found main.",
+        "\"drafting\"; expected a branch other than main, found main.",
         "  next: to draft on a branch of your own: git switch -c <branch> && tessr draft start"], refused.err
     assert not (a / ".tessera/moves").exists()
     world.git(a, "checkout", "-q", "--detach")

@@ -327,7 +327,7 @@ def test_ac298_an_unfinished_finding_alone_exits_1_with_no_tick(world):
     write_lf(repo / UNREGISTERED, "# Draft\n")
     result = world.tessr(repo, "check")
     assert (result.code, first_line(result.out)) == (
-        1, "1 unfinished finding in 1 file, which a commit refuses (1 untracked file judged)"), result.out + result.err
+        1, "1 unfinished finding in 1 file, which a commit refuses (1 untracked file checked)"), result.out + result.err
     assert "tessr: notice[unfinished]: E-ENTRY-UNREGISTERED: docs/adr/draft.md" in result.err, result.err
     payload = world.tessr(repo, "check", "--json").json()
     assert (payload["exit"], payload["errors"]) == (1, []), payload
@@ -347,8 +347,8 @@ def test_ac298_unfinished_findings_in_tracked_files_are_counted_with_their_files
         result.out + result.err
     write_lf(repo / A_MD, "# A\n\nSee ADR-9.\n")
     beside = world.tessr(repo, "check")
-    assert (beside.code, first_line(beside.out)) == (1, "1 finding in 1 file (2 unfinished findings a commit refuses)"), \
-        beside.out + beside.err
+    assert (beside.code, first_line(beside.out)) == (
+        1, "1 finding in 1 file (2 unfinished findings, which a commit refuses)"), beside.out + beside.err
     for tree in ("staged", "default", "HEAD"):
         judged = world.tessr(repo, "check", "--tree", tree)
         assert "unfinished" not in first_line(judged.out) and "notice[adopt]" not in judged.out, (tree, judged.out)
@@ -385,7 +385,7 @@ def test_ac298_a_candidate_the_commit_adopts_is_no_unfinished_finding(world):
     assert world.tessr(repo, "setup", "hooks").code == 0
     write_lf(repo / UNREGISTERED, "# Draft\n")
     result = world.tessr(repo, "check")
-    assert (result.code, first_line(result.out)) == (0, "✓ 0 findings (1 untracked file judged)"), \
+    assert (result.code, first_line(result.out)) == (0, "✓ 0 findings (1 untracked file checked)"), \
         result.out + result.err
     assert "tessr: notice[adopt]: the commit hook adopts 1 candidate of this tree (policy.adopt_on_commit)" in \
         result.out.splitlines(), result.out

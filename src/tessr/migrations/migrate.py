@@ -29,6 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..citations.citations import Citation, rewrite
+from ..config.template import name_title
 from ..documents.forms import (ANCHOR_GRAMMAR, ANCHOR_PAIR, SHAPES, DocumentForm, LabelRule, Node, NodeTable,
                                compile_rule, declared_table, default_table, match_rule, render_label)
 from ..documents.markdown import ContentLine, parse
@@ -246,10 +247,11 @@ def supported_rows(form: RowForm | None) -> bool:
     return form is not None and form.on == HEADING and form.level == 2 and form.syntax.startswith(ID_FIELD)
 
 
-def row_text(path: str, entry_id: str, data: bytes, form: RowForm) -> bytes:
+def row_text(path: str, entry_id: str, number: int, data: bytes, form: RowForm, prefixes: tuple[str, ...]) -> bytes:
     """An entry's document as a heading row: its root heading rewritten in the row syntax one level down, every
     other top-level heading one level down, so section paths, slugs and labels are unchanged inside the row
-    (UGD-12: a row is read with its row heading as its root)."""
+    (UGD-12: a row is read with its row heading as its root). The row's title is the document's name title (UG-16.2,
+    ADR-8.2): the root heading's text less an id lead for `number`, in one of `prefixes` or as digits alone."""
     document = parse(data)
     blocks = document.root.children
     headings = [block for block in blocks if block.kind == "heading"]
@@ -274,8 +276,8 @@ def row_text(path: str, entry_id: str, data: bytes, form: RowForm) -> bytes:
         raise form_error(path, "content before the title heading would fall into the previous row",
                          "content before the title heading", "move that content below the title, then plan again")
     title_text = root.text().strip(" \t")
-    title = title_text[len(entry_id + " — "):] if title_text.startswith(entry_id + " — ") else title_text
-    if title in ("", entry_id):
+    title = name_title(title_text, prefixes, number)
+    if title == "":
         raise form_error(path, "the title heading holds no title to write in the row syntax", title_text,
                          "write a title after the id, then plan again")
     out = bytearray()

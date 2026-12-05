@@ -512,7 +512,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     and the Default branch's commit, as a Provisional id's is: the staged tree's branch is read as it already is for a
     draft (UG-1.2).
   - **`tessr draft start` is refused on the Default branch**, `E-MOVES-DRAFTING` at `tessr draft start`, exit 1,
-    nothing written: `main is the default branch, whose tree never holds the line drafting; expected a branch other
+    nothing written: `main is the default branch, whose tree never holds the line "drafting"; expected a branch other
     than main, found main.`, its `next:` `to draft on a branch of your own: git switch -c <branch> && tessr draft
     start`. With `HEAD` detached, it writes the line, as on a branch.
   - **What breaks if this is wrong.** If the line lands silently, the Default branch drafts every act by accident:
@@ -546,7 +546,7 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     | `tessr sync`, `tessr sync --plan` | prints the validation's plan, `tessr draft stop --plan`'s lines, writes nothing, exit 0 |
 
     ```
-    tessr: error[E-DRAFT-SHARED]: tessr ledger reset: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found the line drafting at .tessera/moves:1
+    tessr: error[E-DRAFT-SHARED]: tessr ledger reset: this tree drafts, and this command writes what others share, which nothing does before the draft is validated; expected a tree that does not draft, found the line "drafting" at .tessera/moves:1
       next: stop here, and tell the human what you meant this command to do
     ```
 
@@ -595,12 +595,12 @@ tessr ledger restore --name "<name>" --now --confirm <registry> --digest <digest
     ```
 
     `tessr draft stop --plan` writes nothing and prints `tessr sync --plan`'s lines, then, before its digest,
-    `drafting: nothing above is written until the draft is validated, which also deletes the line drafting at
+    `drafting: nothing above is written until the draft is validated, which also deletes the line "drafting" at
     .tessera/moves:1`, and after it `next: once its owner has reviewed the draft: tessr draft stop --digest
     <digest>`; `tessr sync` and `tessr sync --plan` print the same in a drafting tree. `tessr draft stop --digest
     <digest>` applies that plan alone, or is refused `E-SYNC-MOVED` at `tessr draft stop`, its `next:` `read the plan
     again, then apply it by its digest: tessr draft stop --plan`. With no line, it prints `drafting: .tessera/moves
-    holds no line drafting`, writes nothing and exits 0. `--json` and `POST /v1/draft/stop` answer `/v1/sync`'s
+    holds no line "drafting"`, writes nothing and exits 0. `--json` and `POST /v1/draft/stop` answer `/v1/sync`'s
     object under `"sync"`, beside `"written"`, `"deleted"`, `"drafting": false` and `"already"`; with `--plan`,
     sync's plan under `"sync"` and `"drafting": true`.
   - **Why `draft stop` syncs, and does not print `next: tessr sync`.** Validation is the moment the draft reaches the
@@ -857,19 +857,19 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 - **A deletion that is not committed ends nothing.** With the line gone from the working tree and standing in
   `HEAD`'s tree, by a hand, by a git command that writes another commit's file there, or by `tessr draft stop`
   itself, every act stays drafted and every refusal of section 2.9's table stands, `E-DRAFT-SHARED`'s `found` reading
-  `the line drafting at .tessera/moves:<line> of HEAD, which the working tree no longer holds`. `tessr draft start`
+  `the line "drafting" at .tessera/moves:<line> of HEAD, which the working tree no longer holds`. `tessr draft start`
   writes the line back. On the build at `f224f186101f`, the line of a committed Moves file deleted by an edit, then
   `tessr mint`, granted a final number and moved the Ledger's ref on the remote.
 - **The mode ends at a commit, and that commit is held to the validation's result.** A staged tree that does not hold
   the line, while `HEAD`'s tree does, is the commit that ends the mode. It passes where the staged tree holds
   nothing a validation would still grant: no draft under a Provisional id that no `map` grants, no `draft` line
   whose Provisional id no `map` grants, no drafted rename whose successor no Ledger row binds. The hook then says so,
-  before its other notices: `tessr: notice[draft]: this commit deletes the line drafting, and branch cache stops
+  before its other notices: `tessr: notice[draft]: this commit deletes the line "drafting", and branch cache stops
   drafting every act with it`, its `next:` the landing, `land that commit on main (merge or pull request)`. Otherwise
   it is refused `E-MOVES-DRAFTING`, located at `.tessera/moves`:
 
   ```
-  tessr: error[E-MOVES-DRAFTING]: .tessera/moves: this commit deletes the line drafting while its tree holds 2 drafts no validation granted; expected the line drafting, or no draft left to grant, found no line and 2 drafts.
+  tessr: error[E-MOVES-DRAFTING]: .tessera/moves: this commit deletes the line "drafting" while its tree holds 2 drafts no validation granted; expected the line "drafting", or no draft left to grant, found no line and 2 drafts.
     next: tessr draft start
   ```
 
@@ -902,6 +902,9 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 - **What it costs.** One read of `HEAD`'s Moves file per command. Between `tessr draft stop` and its commit the tree
   still drafts, where the build let it write at once.
 - **Its criterion** is AC-478.
+- *Amended* on 2026-12-05, from a plain-language review of the printed output: every printed line that names the line
+  writes it between double quotes, `the line "drafting"`, as a message quotes a value it read: on a terminal, where no
+  code span marks it, "the line drafting" read as a noun phrase. The lines this record quotes are written in that form.
 
 #### 2.11.4. `policy.draft = "all"` is the repository's guarantee: every tree drafts
 
@@ -1075,7 +1078,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
 - **`tessr draft start` ends with its commit.** While `HEAD`'s tree does not hold the line, its last line is `next:
   git add <path>… && git commit -m "Draft every act"`, the paths those it wrote that git reports untracked or
   changed, `.tessera/moves` and, when it created it, `.tessera/.gitattributes`; run again before the commit, it
-  prints `drafting: .tessera/moves already holds the line drafting` and the same `next:`. Once `HEAD`'s tree holds
+  prints `drafting: .tessera/moves already holds the line "drafting"` and the same `next:`. Once `HEAD`'s tree holds
   the line, it prints no `next:`.
 - **What breaks if this is wrong.** The owner validates a plan that shows two grants, merges, and three documents are
   retired for every reader at the next sync, none of which the plan he approved named. A start never committed is
