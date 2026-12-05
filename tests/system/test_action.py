@@ -901,7 +901,7 @@ def test_an_approval_covers_its_commit_the_apps_attested_validation_on_it_and_a_
 
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@t")
-    subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
+    run_bounded(["git", "init", "-q", "-b", "main", repo], check=True)
 
     def commit(path, text, message):
         write_lf(tmp_path / path, text)
