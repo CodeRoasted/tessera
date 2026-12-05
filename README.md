@@ -25,7 +25,7 @@ In Claude Code, the Prompt hint points the agent at what your prompt names, and 
 ## Quickstart
 
 You need a git repository whose remote `origin` holds at least one commit on its Default branch (`main` below),
-Python 3.11 or later and git 2.34.1 or later, on Linux or macOS (on Windows, inside WSL):
+Python 3.12 or later and git 2.34.1 or later, on Linux or macOS (on Windows, inside WSL):
 
 ```
 uv tool install git+https://github.com/CodeRoasted/tessera
@@ -50,7 +50,7 @@ working tree (your digests will differ):
 $ tessr mint adr "Use PostgreSQL"
 ADR-1	docs/adr/ADR-1.md
 $ tessr check
-✓ 0 findings (1 untracked file judged)
+✓ 0 findings (1 untracked file checked)
 stamp: worktree 95530f0c8f6f, 1 path differs (70503471090a) · default branch 95530f0c8f6f · ledgers fffb796f67b6
 ```
 

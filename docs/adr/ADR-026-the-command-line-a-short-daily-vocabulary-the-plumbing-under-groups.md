@@ -83,7 +83,7 @@ Every other word in a command's place is refused as an unknown word is (section 
     resolve    the file and the lines one address points to
     draft      draft every act of a branch, shared only once validated
     registry   move a registry's files, or migrate them to a new form
-    ledger     red buttons, applied once you type its key: reset, purge, restore
+    ledger     reset, purge or restore a ledger, once you type the registry's key
     system     what editors, agents, shells, the commit hook and CI run
 
   tessr help --all lists every command; tessr <command> -h describes one.
@@ -94,6 +94,13 @@ Every other word in a command's place is refused as an unknown word is (section 
   *Amended* on 2026-12-04, from a newcomer's run (ADR-32.2.7): "Every day" listed eleven commands; it lists the six a
   day uses, `mint`, `check`, `fix`, `brief`, `status` and `explain`, and `sync`, `retire`, `adopt`, `relink` and
   `resolve` lead "Now and then".
+
+  *Amended* on 2026-12-05, from a plain-language review of the printed output: `ledger`'s line says what its three
+  actions do and what they ask, "reset, purge or restore a ledger, once you type the registry's key", where "red
+  buttons, applied once you type its key" named a word `tessr explain` does not answer, and its "its key" had no noun
+  to refer to.
+  `ledger reset -h` and `ledger purge -h` no longer open on "A red button:", `ledger reset -h` adds "A reset cannot be
+  undone." (UC-6.12), and `ledger restore -h` says that with `--now` it "writes the ledger at once".
 
 - **`tessr help --all`** prints the same text with, under each word that holds subcommands, one line per
   subcommand, indented four spaces, its name padded to 10 characters, then two spaces and the description its own
@@ -733,8 +740,8 @@ Built on 2026-11-14.
 
   `<m>` counts the distinct paths of the Unfinished findings, as the table above counts a finding's, and ` in <m> files`
   is left out when it is 0; a count of 1 reads `1 unfinished finding in 1 file, which a commit refuses`. The untracked
-  files' clause follows in its parenthesis, ` (1 untracked file judged)`. A run with findings keeps its line, its clause
-  and its exit: `3 findings in 2 files (14 unfinished findings a commit refuses)`. So `✓ 0 findings` is printed, and
+  files' clause follows in its parenthesis, ` (1 untracked file checked)`. A run with findings keeps its line, its clause
+  and its exit: `3 findings in 2 files (14 unfinished findings, which a commit refuses)`. So `✓ 0 findings` is printed, and
   exit 0 given, only where a commit of those bytes passes. An Unfinished finding is still printed as its notice
   (ADR-8.2), is no error of `--json`, whose `errors` stays empty while `exit` is 1 and `unfinished` lists it, and starts
   no lazy fetch (section 2.8).
@@ -757,6 +764,10 @@ Built on 2026-11-14.
     for the hook's verdict. With exit 1 and the adoption still counted, a team that set `policy.adopt_on_commit` never
     sees exit 0 on a new document, though its commit passes.
   - **The User guide, once built.** UG-7.1's table of exits and its examples, and UG-14.1's, show the line and its exit.
+- *Amended* on 2026-12-05, from a plain-language review of the printed output: the parenthesis's clauses read
+  `<d> unfinished findings, which a commit refuses` and `<u> untracked files checked`, where they read `<d> unfinished
+  findings a commit refuses` and `<u> untracked files judged`; the lines above and section 2.17's are quoted in the new
+  form. The verdict with no finding already said `, which a commit refuses`, so the two forms now say it alike.
 
 ### 2.14. `init` drafts what it finds
 
@@ -872,13 +883,13 @@ UG-7.1, UG-7.1, UG-4.3 and UGD-5 rewritten to it.
   included, as today. A link from a tracked file to an untracked candidate lands in the working tree and is refused
   `E-LINK-TARGET` in the staged tree until the file is added, which is the commit's truth.
 - **The verdict says when untracked files were judged** (section 2.13). When the Citation scope of a run holds at
-  least one untracked candidate, the verdict line ends with ` (<u> untracked files judged)`, ` (1 untracked file
-  judged)` for one:
+  least one untracked candidate, the verdict line ends with ` (<u> untracked files checked)`, ` (1 untracked file
+  checked)` for one:
 
   ```
-  ✓ 0 findings (1 untracked file judged)
-  2 findings in 1 file (1 untracked file judged)
-  cannot judge: 1 finding (3 untracked files judged)
+  ✓ 0 findings (1 untracked file checked)
+  2 findings in 1 file (1 untracked file checked)
+  cannot judge: 1 finding (3 untracked files checked)
   ```
 
   `<u>` counts the untracked candidates of the scope, a file of history included, a file `citations.exclude` matches not. An

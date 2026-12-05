@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import shutil
 import tomllib
 from dataclasses import dataclass
@@ -646,7 +647,7 @@ def test_ac272_convergence_asks_the_remotes_head_before_it_writes_a_ledger_ref(w
                                           "refs/heads/main"), (argv, errors[0]["next"])
     assert ledger_bytes(world, a, remote) == before, "a Ledger ref was written past a remote naming no branch"
     head = world.git(a, "symbolic-ref", "HEAD")
-    route = errors[0]["next"].rsplit(": ", 1)[1].replace("<its path>", str(remote))
+    route = errors[0]["next"].rsplit(": ", 1)[1].replace("<its path>", shlex.quote(str(remote)))
     ran = run_bounded(["sh", "-c", route], cwd=a, env=world.env, capture_output=True, encoding="utf-8")
     assert ran.returncode == 0, ran.stderr
     assert (world.git(remote, "symbolic-ref", "HEAD"), world.git(a, "symbolic-ref", "HEAD")) == (

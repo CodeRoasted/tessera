@@ -1286,7 +1286,7 @@ working tree allows the unfinished ones:
 - `E-MOVES-DRAFTING` on your Default branch (UGD-3).
 
 It never drops one in silence. With no other finding the verdict is `<d> unfinished findings in <m> files, which a
-commit refuses`, exit 1. Beside findings, the verdict ends with ` (<d> unfinished findings a commit refuses)`. Each
+commit refuses`, exit 1. Beside findings, the verdict ends with ` (<d> unfinished findings, which a commit refuses)`. Each
 unfinished finding is printed on standard error after the findings, as the staged tree prints its error, with
 `notice[unfinished]: <CODE>: ` in place of `error[<CODE>]: ` and its `next:` below it. `--json` lists them under
 `unfinished`, each as its finding, and the key is present only when it holds one; it keeps `errors` empty while `exit`
@@ -1369,16 +1369,16 @@ stamp: worktree 9e07a487f050, 1 path differs (c66ff306ad7c) · default branch 9e
 #### 2.2.2. The untracked clause
 
 When the run judged untracked candidates of the working tree (UGD-8.2), the verdict's parenthesis holds
-`<u> untracked files judged`. It comes after the unfinished clause and `; `, as in
-`1 finding in 1 file (3 unfinished findings a commit refuses; 1 untracked file judged)`. Three forms of the verdict line, each
+`<u> untracked files checked`. It comes after the unfinished clause and `; `, as in
+`1 finding in 1 file (3 unfinished findings, which a commit refuses; 1 untracked file checked)`. Three forms of the verdict line, each
 from a different run:
 
 <!-- replay: not run: three verdict lines, each from a different run -->
 
 ```
-✓ 0 findings (1 untracked file judged)
-2 findings in 1 file (1 untracked file judged)
-cannot judge: 1 finding (3 untracked files judged)
+✓ 0 findings (1 untracked file checked)
+2 findings in 1 file (1 untracked file checked)
+cannot judge: 1 finding (3 untracked files checked)
 ```
 
 `<u>` counts the untracked candidates whose citations the run read. A history file is counted. A file

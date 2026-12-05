@@ -4,19 +4,23 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import ntpath
 import os
+import posixpath
 import re
 import signal
 import subprocess
 import threading
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
+from .runtime import remove_tree
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -56,9 +60,73 @@ class SpawnRefused(Exception):
         self.error = error
 
 
-def _unrunnable(exc: FileNotFoundError) -> TesseraError:
-    return fail("E-GIT", "git", "the git executable cannot be run", "git on PATH", str(exc),
+# -- Which file a program Tessera starts is ----------------------------------------------------------------------
+# Always an absolute path, never a name the operating system looks up: such a lookup can reach the current directory,
+# which is a clone's root for the engine and for most commands (Windows' `CreateProcess` searches it before PATH; on
+# POSIX an empty or relative PATH entry names it).
+
+
+def absolute_directory(entry: str, windows: bool) -> bool:
+    """Whether one PATH entry names a directory independent of the current one: on Windows a drive or UNC root with a
+    root path (`C:\\bin`, `\\\\host\\share\\bin`; `C:bin` and `\\bin` depend on the current directory or drive), on
+    POSIX a path from `/`. An empty entry is the current directory."""
+    if windows:
+        drive, rest = ntpath.splitdrive(entry)
+        return bool(drive) and rest[:1] in ("\\", "/")
+    return posixpath.isabs(entry)
+
+
+def on_path(name: str, path: str | None) -> str | None:
+    """The program `name` in the first absolute directory of `path` (a PATH value) that holds it, as an absolute path;
+    None when none does. On Windows the file is `<name>.exe`, never a `.bat` or `.cmd`, which `CreateProcess` would
+    hand to `cmd.exe`; on POSIX a regular file this process may execute."""
+    windows = os.name == "nt"
+    for entry in (path or "").split(os.pathsep):
+        if not absolute_directory(entry, windows):
+            continue
+        candidate = os.path.join(entry, f"{name}.exe" if windows else name)
+        if os.path.isfile(candidate) and (windows or os.access(candidate, os.X_OK)):
+            return candidate
+    return None
+
+
+def windows_system_program(name: str) -> str:
+    """The absolute path of `name` in the Windows system directory (`GetSystemDirectoryW`), which no environment
+    variable and no current directory can move."""
+    import ctypes  # Windows only: no other process loads it for this
+
+    size = 260
+    while True:
+        buffer = ctypes.create_unicode_buffer(size)
+        written = ctypes.WinDLL("kernel32", use_last_error=True).GetSystemDirectoryW(buffer, size)
+        if written == 0:
+            raise ctypes.WinError(ctypes.get_last_error())
+        if written < size:
+            return ntpath.join(buffer.value, name)
+        size = written
+
+
+def _unrunnable(found: str) -> TesseraError:
+    return fail("E-GIT", "git", "the git executable cannot be run", "git in an absolute directory of PATH", found,
                 "install git and make it available on PATH")
+
+
+_GIT_PROGRAMS: dict[str, str] = {}
+"""The git each PATH value names (`git_program`), found once per process and value."""
+
+
+def git_program(path: str | None) -> str:
+    """The absolute path of the git that `path`, a PATH value, names (`on_path`): looked up once per process
+    and value, never in the current directory, which is the clone's root for the engine. None found is `E-GIT`, and
+    is looked up again by the next call, so that a git installed under a running engine is found."""
+    key = path or ""
+    found = _GIT_PROGRAMS.get(key)
+    if found is None:
+        found = on_path("git", path)
+        if found is None:
+            raise _unrunnable(f"no git in an absolute directory of the PATH {literal(key)}")
+        _GIT_PROGRAMS[key] = found
+    return found
 
 
 WATCH_SECONDS = 0.1
@@ -67,14 +135,15 @@ WATCH_SECONDS = 0.1
 
 def _end_tree(proc: subprocess.Popen) -> None:
     """End `proc` and every process it started (`Git.run_within`), then reap it: on POSIX its session, which it leads;
-    on Windows its process tree, by `taskkill /T /F`, `proc.kill` ending it should taskkill find it gone."""
+    on Windows its process tree, by the system directory's `taskkill /T /F`, `proc.kill` ending it should taskkill find
+    it gone."""
     if os.name != "nt":
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
     else:
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
+        subprocess.run([windows_system_program("taskkill.exe"), "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         proc.kill()
     proc.wait()
@@ -236,11 +305,14 @@ class Git:
         """git started with `args` in this view (`-C`, the view's options and environment), its streams as given and
         Popen's `options`. A git that cannot be found is `E-GIT`; any other refusal of its start is `SpawnRefused`,
         which the engine answers as a limit when it is one."""
+        path = self._env.get("PATH")
+        program = git_program(path)
         try:
-            return subprocess.Popen(["git", "-C", str(self.worktree), *self.options, *args], stdin=stdin,
+            return subprocess.Popen([program, "-C", str(self.worktree), *self.options, *args], stdin=stdin,
                                     stdout=stdout, stderr=stderr, env=self._env, **options)
         except FileNotFoundError as exc:
-            raise _unrunnable(exc) from exc
+            _GIT_PROGRAMS.pop(path or "", None)
+            raise _unrunnable(str(exc)) from exc
         except OSError as exc:
             raise SpawnRefused(exc) from exc
 
@@ -440,9 +512,7 @@ class Git:
         directory, read back by a reader of its own (`serve`), ended before the directory is deleted."""
         alternates = os.pathsep.join(item for item in (str(self.objects_dir()), self._env.get(ALTERNATES_ENV, ""))
                                      if item)
-        import tempfile  # the engine's alone, as in `run_within`
-
-        with tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX) as scratch:
+        with scratch_directory() as scratch:
             view = Git(self.worktree, (*self.options, "-c", "core.safecrlf=false"), self.index_file,
                        {**self.extra_env, OBJECT_DIRECTORY_ENV: scratch, ALTERNATES_ENV: alternates})
             oids: dict[str, str] = {}
@@ -527,6 +597,20 @@ always takes whole. More are written by a thread of their own while the answers 
 full pipe whatever its number of questions or the size of its answers."""
 
 
+@contextmanager
+def scratch_directory() -> Iterator[str]:
+    """A directory of its own under the temporary directory, named `SCRATCH_PREFIX`, deleted with everything under it
+    when the block ends (`runtime.remove_tree`): its git processes, ended by then, may hold a file a moment longer on
+    Windows, and git writes its objects read-only, which `tempfile.TemporaryDirectory` deletes once, refused."""
+    import tempfile  # the engine's alone, as in `Git.run_within`
+
+    scratch = tempfile.mkdtemp(prefix=SCRATCH_PREFIX)
+    try:
+        yield scratch
+    finally:
+        remove_tree(scratch)
+
+
 def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
     """The paths of `paths` that the `.gitignore` files `gitignores` (each repository path with its bytes) exclude, as
     git reads them, in one `git check-ignore`: run in a scratch repository whose work tree holds those files alone,
@@ -534,9 +618,7 @@ def ignored_paths(gitignores: dict[str, bytes], paths: list[str]) -> set[str]:
     `--no-index`, so no path is spared for being tracked (ADR-8.2). A path git is told ends in `/` is a directory."""
     if not gitignores or not paths:
         return set()
-    import tempfile  # the engine's alone, as in `Git.run_within`
-
-    with tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX) as scratch:
+    with scratch_directory() as scratch:
         root = Path(scratch)
         for path, data in gitignores.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)

@@ -88,3 +88,43 @@ def test_ac190_a_write_held_off_for_5_s_fails_after_2_s_naming_the_path(tmp_path
     assert "engine.json" in str(refused.value), str(refused.value)
     assert path.read_bytes() == b"old\n", path.read_bytes()
     assert [entry.name for entry in tmp_path.iterdir()] == ["engine.json"], "a temporary file was left"
+
+
+def refused_twice(monkeypatch, owner, name: str, target) -> list[object]:
+    """`owner.name` refusing its first two calls on `target` with `PermissionError`, as Windows refuses a file a
+    process that has just ended, or a rename onto it, still holds; the calls refused, in order."""
+    real = getattr(owner, name)
+    refused: list[object] = []
+
+    def flaky(subject, *args, **kwargs):
+        if str(subject) == str(target) and len(refused) < 2:
+            refused.append(subject)
+            raise PermissionError(13, "Permission denied", str(subject))
+        return real(subject, *args, **kwargs)
+
+    monkeypatch.setattr(owner, name, flaky)
+    return refused
+
+
+def test_a_read_refused_for_a_moment_is_retried(tmp_path, monkeypatch):
+    path = tmp_path / "record.json"
+    path.write_bytes(MIXED)
+    clock = Clock()
+    monkeypatch.setattr(runtime, "time", clock)
+    refused = refused_twice(monkeypatch, type(path), "read_bytes", path)
+    assert runtime.read_bytes(path) == MIXED
+    assert len(refused) == 2 and clock.sleeps == [RETRY_INTERVAL_SECONDS] * 2, (refused, clock.sleeps)
+
+
+def test_a_tree_whose_deletion_is_refused_for_a_moment_is_deleted(tmp_path, monkeypatch):
+    import shutil
+
+    tree = tmp_path / "tessr-objects-x"
+    (tree / "ab").mkdir(parents=True)
+    (tree / "ab" / "cdef").write_bytes(b"object")
+    os.chmod(tree / "ab" / "cdef", 0o444)
+    clock = Clock()
+    monkeypatch.setattr(runtime, "time", clock)
+    refused = refused_twice(monkeypatch, shutil, "rmtree", tree)
+    runtime.remove_tree(tree)
+    assert not tree.exists() and len(refused) == 2, refused

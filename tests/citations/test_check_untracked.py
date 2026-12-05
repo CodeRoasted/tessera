@@ -114,16 +114,16 @@ def test_ac314_check_judges_an_untracked_candidate_and_its_verdict_counts_it(wor
     for argv in ((), ("--changed",)):
         result = checked(world, clone, *argv)
         assert result.code == 1, result
-        assert first_line(result.out) == "2 findings in 1 file (1 untracked file judged)", \
+        assert first_line(result.out) == "2 findings in 1 file (1 untracked file checked)", \
             f"check {' '.join(argv)}: the first line of standard output:\n{result.out}"
         assert located(result) == FINDINGS, f"check {' '.join(argv)}: {result.err}"
     write_lf(new, new.read_text("utf-8").replace(TYPO, "\nSee DEC-1.decision.\n"))
     result = checked(world, clone)
     assert (result.code, result.err) == (0, ""), result
-    assert first_line(result.out) == "✓ 0 findings (1 untracked file judged)", result.out
+    assert first_line(result.out) == "✓ 0 findings (1 untracked file checked)", result.out
     minted(world, clone, "Use Redis", "docs/dec/DEC-3.md")
     result = checked(world, clone)
-    assert result.code == 0 and first_line(result.out) == "✓ 0 findings (2 untracked files judged)", result
+    assert result.code == 0 and first_line(result.out) == "✓ 0 findings (2 untracked files checked)", result
 
 
 def test_ac314_the_staged_tree_judges_no_untracked_file_and_the_commit_refuses_the_added_typo(world, tmp_path):
@@ -163,8 +163,8 @@ def test_ac314_citations_exclude_leaves_an_untracked_candidate_uncounted_and_a_r
         write_lf(clone / rel, "See DEC-11.\n")
     result = checked(world, clone)
     assert result.code == 1, result
-    assert first_line(result.out) == "2 unfinished findings in 2 files, which a commit refuses (1 untracked file judged)", \
-        result.out
+    assert first_line(result.out) == (
+        "2 unfinished findings in 2 files, which a commit refuses (1 untracked file checked)"), result.out
     payload = checked(world, clone, "--json").json()
     assert payload["untracked_judged"] == ["docs/dec/journal.md"], payload
     assert [(item["code"], item["location"]) for item in payload["unfinished"]] == [
@@ -179,7 +179,7 @@ def test_ac314_the_untracked_file_of_a_file_registry_is_judged_and_counted(world
     write_lf(clone / "docs/tasks.md", "# Tasks\n\nSee DEC-11.\n")
     result = checked(world, clone)
     assert result.code == 1, result
-    assert first_line(result.out) == "1 finding in 1 file (1 untracked file judged)", result.out
+    assert first_line(result.out) == "1 finding in 1 file (1 untracked file checked)", result.out
     assert located(result) == [("E-CITE-UNKNOWN", "docs/tasks.md:3:5")], result.err
 
 

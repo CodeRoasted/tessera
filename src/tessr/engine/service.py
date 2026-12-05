@@ -4671,7 +4671,7 @@ class Service:
         """Refuse `E-DRAFT-FINDINGS` at `location` where the working tree holds a finding a commit refuses
         (ADR-34.2.11.1): judged as the commit hook judges a staged tree, every finding `tessr check` reports there, the
         unfinished ones included, less what the validation itself clears: the drafts it grants, read as a drafting
-        branch reads them wherever the tree stands (`checking.run`'s `validating`), and the line drafting it deletes.
+        branch reads them wherever the tree stands (`checking.run`'s `validating`), and the line `drafting` it deletes.
         A validation grants nothing to a tree its own commit would be refused in; nothing is read from the remote and
         nothing is written."""
         judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
@@ -5550,7 +5550,7 @@ class Service:
         branch = self.desired().default_branch
         if self._checked_out() == branch:
             raise fail("E-MOVES-DRAFTING", "tessr draft start", f"{branch} is the default branch, whose tree never "
-                       "holds the line drafting", f"a branch other than {branch}", branch,
+                       "holds the line \"drafting\"", f"a branch other than {branch}", branch,
                        "to draft on a branch of your own: git switch -c <branch> && tessr draft start")
         full = self.worktree / movesfile.MOVES_FILE
         data = full.read_bytes() if full.is_file() else None
@@ -6683,6 +6683,12 @@ class Service:
                        "nothing to migrate: name another registry")
         target_state = self._declared_in_both(state, key)
         registry = state.registries[key]
+        declared = target_state.registries[key].prefix
+        if declared != registry.prefix:
+            raise fail("E-MIGRATE-STATE", f"{REGISTRIES_FILE}#registries.{key}.prefix",
+                       "the working tree declares the registry under a prefix the default branch does not",
+                       f"the prefix the default branch declares, {registry.prefix}", declared,
+                       "land the prefix change alone first, then plan again")
         if not registry.is_file and target_state.registries[key].is_file:
             return self._migrate_rows(state, registry, target_state.registries[key], plan_only)
         if registry.is_file or target_state.registries[key].is_file:
@@ -6974,7 +6980,7 @@ class Service:
         title = ""
         if registry.template.title_text(locator) is None:
             root = self.index.entry_addresses(registry, tree.shown(entry.path), entry.entry_id, None)["root"]
-            title = name_title(root[6], registry.prefix, entry.row.number)
+            title = name_title(root[6], (registry.prefix,), entry.row.number)
         return moving.Entry(entry.row.number, locator, title)
 
     def _mentions(self, paths: list[str], links: list[moving.LinkRewrite]) -> list[dict[str, Any]]:
@@ -7070,7 +7076,8 @@ class Service:
                        "every entry bound, every candidate registered, every file name numbered by the template",
                        ", ".join([*broken, *judgement.unregistered, *unnumbered]),
                        f"rename each unnumbered file to its id, and {BIND_FIRST}")
-        rows = [migration.row_text(entry.path, entry.entry_id, tree.shown(entry.path), target.rows)
+        rows = [migration.row_text(entry.path, entry.entry_id, entry.row.number, tree.shown(entry.path), target.rows,
+                                   registry.prefixes)
                 for entry in sorted(entries, key=lambda entry: entry.row.number)]
         after = migration.rows_file(target.title, rows)
         deleted = sorted((entry.path for entry in entries), key=lambda path: path.encode("utf-8", "surrogateescape"))

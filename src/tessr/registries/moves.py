@@ -456,9 +456,9 @@ class Drafting:
         """What drafts, as `E-DRAFT-SHARED` names it: the judged tree's line, else `HEAD`'s, which the tree no longer
         holds, else the policy."""
         if self.here is not None:
-            return f"the line drafting at {MOVES_FILE}:{self.here}"
+            return f"the line \"drafting\" at {MOVES_FILE}:{self.here}"
         if self.head is not None:
-            return f"the line drafting at {MOVES_FILE}:{self.head} of HEAD, which the working tree no longer holds"
+            return f"the line \"drafting\" at {MOVES_FILE}:{self.head} of HEAD, which the working tree no longer holds"
         return f'policy.draft = "all" in the configuration of {self.policy}'
 
 

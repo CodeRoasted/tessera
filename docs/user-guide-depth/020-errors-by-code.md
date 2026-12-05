@@ -164,7 +164,7 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 |---|---|---|
 | `E-MIGRATE-FORM` | unsupported form pair, a generated label over 32 characters, a heading at level 6 that the migration to a File registry would move down, or the Global registry's key, a Registry with no form migration (UGD-16.2) | 1 |
 | `E-REWRITE-DIRTY` | `registry move` or `registry migrate`, `--plan` included, would write, move or stage a file that has an uncommitted change, staged, unstaged or untracked; nothing is written, so `git restore` undoes any run of them (UG-16.3, UG-16.2); its `next:` commits those changes first, for `registry migrate` in a commit that leaves out `.tessera/registries.toml`, then names the command again | 1 |
-| `E-MIGRATE-STATE` | Registry holds unbound entries or unregistered candidates (for `registry move`, a tracked unregistered candidate; an untracked one is listed, UG-16.2) | 1 |
+| `E-MIGRATE-STATE` | Registry holds unbound entries or unregistered candidates (for `registry move`, a tracked unregistered candidate; an untracked one is listed, UG-16.2), or, for `registry migrate`, the working tree declares it under another prefix than the default branch | 1 |
 | `E-MIGRATE-ORPHAN` | a Citation's node has no Address under the target form (UG-16.3) | 1 |
 | `E-MIGRATE-TARGET` | `registry move` or migrate pair 3 would write to a path that already holds a file, tracked or untracked, or two entries render one path (UGD-7.1, UG-16.2) | 1 |
 | `E-MOVE-TITLE` | `registry move --template` renders a `{title}` for an Entry whose old name holds none and whose document has no root title heading, or an empty name title once its id lead is removed; every such Entry is listed and nothing is written (UG-16.2) | 1 |

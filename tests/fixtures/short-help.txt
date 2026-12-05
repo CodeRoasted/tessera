@@ -25,7 +25,7 @@ Now and then:
   resolve    the file and the lines one address points to
   draft      draft every act of a branch, shared only once validated
   registry   move a registry's files, or migrate them to a new form
-  ledger     red buttons, applied once you type its key: reset, purge, restore
+  ledger     reset, purge or restore a ledger, once you type the registry's key
   system     what editors, agents, shells, the commit hook and CI run
 
 tessr help --all lists every command; tessr <command> -h describes one.

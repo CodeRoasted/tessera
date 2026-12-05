@@ -13,6 +13,35 @@ record states why the door is built as it is, where a choice was made between de
 - **One `tessr system lsp` process serves a window**, whatever its folders. The protocol carries the folders, and the
   server already maps a path to its clone. A server per folder would need `extension.js` to list the folders, test
   each one and start a client per folder: the same decision made twice, in two languages, and logic in the client.
+- **A clone is served when it is a folder's own clone or lies below a folder**, and holds `.tessera/registries.toml`.
+  A window opened on a directory of several repositories is a common layout, and each Tessera clone in it is served
+  through its own engine, which its first document starts. A client per clone was rejected: the extension would find
+  the clones, route each document to its client and keep one terminal link provider per client, the same decision
+  made in the client again.
+- **The folders bound what the window serves.** A Tessera clone outside every folder stays silent, including a file a
+  definition opens there (ADR-33.2.5). Serving a document wherever it lies would start an engine in a clone the window
+  never opened.
+- **A clone nested in a served clone, a submodule included, is served as any clone below a folder**: through its own
+  engine, as `tessr` run in its directory reads it. The outer clone's engine never reads a nested repository's files,
+  so no answer about the outer clone changes. If this is wrong, a nested clone shows its own diagnostics and costs one
+  engine until its idle exit.
+- **The server never searches a folder for its clones.** A clone below a folder is known by a document or a directory
+  of its own. Listing the clones would cost a walk of the tree with no bound, and a list that ages. So a read that
+  names no clone (a terminal line with no directory, or `tessr.brief` of an Address) is read in the window's one
+  candidate, the candidates being the folders' own served clones and the shown clones below a folder, and only when
+  that one is a folder's own: the server cannot know that a clone below a folder is the only one (section 2.6).
+- **The extension starts the server where its manifest's glob, `**/.tessera/registries.toml`, finds a file in a
+  folder**; which documents are answered stays the server's. The start is wider than the serving: a file found at no
+  clone's root starts a server that answers nothing.
+- **Two searches read that glob.**
+  - VS Code's runs at window open. It skips what `files.exclude`, `search.exclude` and the ignore files exclude, and
+    gives up after a bound of its own.
+  - The extension's runs at its activation and when a folder is added, and skips what `files.exclude` excludes. It
+    finds a clone the first search missed, and the server then starts when the first Markdown document is parsed.
+    **The extension's search has no cap.** A cap would leave a large folder on a slow disk with no server and no
+    message, on one start and not on the next.
+  - If this is wrong, a window holding no Tessera clone pays one walk of each folder, in VS Code's search process, at
+    its first Markdown document; no answer changes.
 
 ### 2.2. Lanes: a gesture never waits behind other work
 
@@ -543,7 +572,7 @@ Decided and built on 2026-11-26.
 
 Each is stated beside the decision it lost to:
 
-- a server per folder (section 2.1);
+- a server per folder, and a client per clone below a folder (section 2.1);
 - one lane in priority order, a thread per request, interrupting a running read, and a cap on a terminal line's wait
   (section 2.2);
 - comparing a preview request's path rather than its URI, reading the buffers when a request starts, and an absolute

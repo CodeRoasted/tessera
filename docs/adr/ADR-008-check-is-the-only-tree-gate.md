@@ -178,7 +178,7 @@ with, including on the commits that change the configuration itself.
   checkout of depth 1 is red until `sync` runs, and the `next:` sends the user to relink an Entry that is
   already bound, a Ledger write that `sync` would have made without a person.
 - **A migration writes ids in the prefix the tree declares, and waits for a prefix change to land** (decided
-  2026-11-23, not built).
+  2026-11-23, built on 2026-12-04).
   - **It refuses while a prefix change is in flight.** `tessr registry migrate`, any pair, with `--plan` or without,
     refuses while the working tree declares the Registry under a prefix other than the Desired state's, whether the
     change is uncommitted or committed on a branch that has not landed. The refusal is `E-MIGRATE-STATE`, located at

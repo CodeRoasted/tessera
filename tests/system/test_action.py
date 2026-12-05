@@ -657,7 +657,7 @@ def test_ac117_an_older_python_fails_naming_its_version(world):
                                    'else:\n    sys.exit(1)\n')
     result = phase(world, clone, "install", searched_first=old)
     assert result.returncode == 1, result.stdout + result.stderr
-    assert result.stdout == "tessr: needs Python 3.11 or later; found Python 3.10.12.\n", result.stdout
+    assert result.stdout == "tessr: needs Python 3.12 or later; found Python 3.10.12.\n", result.stdout
     assert not (world.root / "runner-temp/tessera-action-venv").exists(), "it fails before installing"
 
 
@@ -670,7 +670,7 @@ def test_ac192_an_interpreter_that_runs_no_python_fails_install_naming_it(world)
     command_shim(alias, INTERPRETER, 'import sys\nprint("Python was not found", file=sys.stderr)\nsys.exit(9009)\n')
     result = phase(world, clone, "install", searched_first=alias)
     assert result.returncode == 1, result.stdout + result.stderr
-    assert result.stdout == (f"tessr: needs Python 3.11 or later; {INTERPRETER} exited {9009 % 256} without printing a "
+    assert result.stdout == (f"tessr: needs Python 3.12 or later; {INTERPRETER} exited {9009 % 256} without printing a "
                              "Python version.\n"), result.stdout
     assert not (world.root / "runner-temp/tessera-action-venv").exists(), "it fails before installing"
 

@@ -314,23 +314,23 @@ COMMANDS = _sections((
                 prints=False),
     )),
     ("Now and then", (
-        Command("sync", "fetch, give drafts their numbers, rewrite citations that moved", ("Fetches the remote's ledgers and default branch, grants each draft of the", 'working tree its final number, renaming its file, rewrites the citations of', 'what moved, as .tessera/moves records it, and records the retirements,', "releases and restores the default branch's .tessera/moves drafts. It reads the", "default branch's configuration; --plan lists each grant, rewrite and act, and", 'ends with a digest that --digest applies.')),
+        Command("sync", "fetch, give drafts their numbers, rewrite citations that moved", ("Fetches the remote's ledgers and default branch. Gives each draft of the", 'working tree its final number and renames its file. Rewrites the citations of', 'what moved, as .tessera/moves records it. Records in the ledger each', "retirement, release and restore written in the default branch's .tessera/moves.", "It reads the default branch's configuration; --plan lists each grant, rewrite", 'and act, and ends with a digest that --digest applies.')),
         Command("retire", "end an entry; its number is never given to another", ('Ends an entry: its number is never given to another document, and every', 'citation of it reads it as retired; only tessr ledger restore returns it. It', 'writes a line of .tessera/moves, read as made in every tree that holds it,', 'which tessr sync records in the ledger once it lands; --now writes the ledger', 'at once. Name its successor with --by; with no successor, --force ends an', 'entry the default branch still binds. With --name it ends one name of a global', "entry. It reads the default branch's configuration; --plan prints what it", 'would record and writes nothing.')),
         Command("adopt", "give existing files a number, in place, without changing them", ("Gives files already in a registry's folder a number, in place: each file whose", 'name states a number is recorded under it in the ledger, and no file is renamed', "or edited. It reads the default branch's configuration; --plan prints the ids", 'it would record, and --provisional leaves each grant to tessr sync.')),
         Command("relink", "tie a file moved and edited in one step back to its number", ("Ties an entry's number to its file again when the file was moved and edited in", 'one commit, so that git cannot follow the move: it records the new path in', ".tessera/moves. It reads the default branch's configuration and edits no", 'document.')),
         Command("resolve", "the file and the lines one address points to", ('Prints the file and the lines an address points to in the tree --tree names,', "under the default branch's configuration, or refuses it and says why. It", 'writes nothing.')),
         Command("draft", "draft every act of a branch, shared only once validated", subcommands=(
-            Command("start", "draft every act of this tree from now on", ('Writes the line drafting at the head of .tessera/moves: from then on every act', 'of this tree is drafted, a number as a Provisional id, an adoption as its', 'adopt line, a name as its declaring row alone, an ending as its line, and', 'nothing the tree runs writes a ledger or the remote. tessr draft stop, the', 'validation, grants the drafts and ends it.')),
-            Command("stop", "validate the draft: sync, then stop drafting", ('Validates the draft of this tree: runs tessr sync, which grants its drafts and', 'binds its names, then deletes the line drafting from .tessera/moves. Until then', 'nothing this tree runs writes a ledger or the remote. --plan prints what it', 'would write and a digest that --digest applies.')),
+            Command("start", "draft every act of this tree from now on", ('Writes the line "drafting" at the head of .tessera/moves: from then on every', 'act of this tree is drafted, a number as a Provisional id, an adoption as its', 'adopt line, a name as its declaring row alone, an ending as its line, and', 'nothing the tree runs writes a ledger or the remote. tessr draft stop, the', 'validation, grants the drafts and ends it.')),
+            Command("stop", "validate the draft: sync, then stop drafting", ('Validates the draft of this tree: runs tessr sync, which grants its drafts and', 'binds its names, then deletes the line "drafting" from .tessera/moves. Until', 'then nothing this tree runs writes a ledger or the remote. --plan prints what', 'it would write and a digest that --digest applies.')),
         ), prints=False),
         Command("registry", "move a registry's files, or migrate them to a new form", subcommands=(
             Command("move", "move a registry's files elsewhere, keeping every number", ("Moves a registry's files to a new folder or under a new file-name template,", "keeping every number, and writes the new storage into the working tree's", 'configuration, which takes effect once it lands on the default branch; --plan', 'prints the moves and the configuration diff, and writes nothing.')),
             Command("migrate", "rewrite a registry's documents into the declared form", ("Rewrites a registry's documents into the document form its declaration states,", "keeping every number and every section's address. It reads the configuration", 'of the working tree, whose change takes effect once it lands on the default', 'branch; --plan prints the diff and writes nothing.')),
         ), prints=False),
-        Command("ledger", "red buttons, applied once you type its key: reset, purge, restore", subcommands=(
-            Command("reset", "start a registry's bindings over, never giving a number twice", ("A red button: starts a registry's bindings over, from the evidence of every", 'number it ever granted, so that no number is given twice. --plan prints the', 'reset, its witnesses, its floor and its digest; the reset applies only with', "--confirm, the registry's key typed, and that digest. It reads the default", "branch's configuration. It keeps a retired number retired, and does not take", 'the global registry.')),
-            Command("purge", "delete a registry no longer declared, keeping its floor", ('A red button: deletes the ledger of a registry no longer declared, the global', "registry's included, and keeps a floor for each of its prefixes, so that no", 'later registry gives one of its numbers again. --plan prints the purge and its', "digest; it applies only with --confirm, the registry's key typed, and that", 'digest.')),
-            Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it is a red', "button, applied only with --confirm, the registry's key typed, and that", 'digest.')),
+        Command("ledger", "reset, purge or restore a ledger, once you type the registry's key", subcommands=(
+            Command("reset", "start a registry's bindings over, never giving a number twice", ("Starts a registry's bindings over, from the evidence of every number it ever", 'granted, so that no number is given twice. A reset cannot be undone. --plan', 'prints the reset, its witnesses, its floor and its digest; the reset applies', "only with --confirm, the registry's key typed, and that digest. It reads the", "default branch's configuration. It keeps a retired number retired, and does not", 'take the global registry.')),
+            Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
+            Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
         Command("system", "what editors, agents, shells, the commit hook and CI run", subcommands=(
             MCP, LSP,
@@ -2818,7 +2818,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "\n".join(lines) or "nothing to adopt"
     if command == "draft stop":
         if payload["already"]:
-            return "drafting: .tessera/moves holds no line drafting"
+            return "drafting: .tessera/moves holds no line \"drafting\""
         if payload.get("validated") and payload.get("policy"):
             return "drafting: nothing to validate; this repository drafts every act, as policy.draft says"
         if payload.get("validated"):
@@ -2843,7 +2843,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             return "drafting: this repository drafts every act, as policy.draft says"
         then = [paint.next(payload["next"])] if payload.get("next") is not None else []
         if payload["already"]:
-            return "\n".join(["drafting: .tessera/moves already holds the line drafting", *then])
+            return "\n".join(["drafting: .tessera/moves already holds the line \"drafting\"", *then])
         return "\n".join(["drafting: every act of this tree is drafted from now on",
                           *(f"wrote {path} (not committed)" for path in payload["written"]), *then])
     if command == "relink":
@@ -3393,7 +3393,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     on a draft's `granted` field line (UG-14), then each stale rewrite, then each
     move and removal it would record on the ledgers and each recorded `relink` line it would delete from the working
     tree, then each drafted act of the Default branch it would record and each finding that keeps a Registry's acts from
-    being recorded (ADR-34.2.9), then the ledger heads the plan read, and last its digest, which `tessr sync --digest`
+    being recorded (ADR-34.2.9), then each line of a drafted act it would delete, recorded by then, `(recorded)` as the
+    applied sync prints it (`_synced_text`), then the ledger heads the plan read, and last its digest, which `tessr sync --digest`
     applies. With none of those, `nothing to sync`, followed, while the default
     branch states numbers above the ledgers, by their count and `claim`, the engine's command that claims them
     (ADR-26.2.21)."""
@@ -3419,7 +3420,7 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
               for item in payload["refused"]]
     lines += [f"would record move {item['id']} {item['from']} -> {item['to']}" for item in payload["moves"]]
     lines += [f"would record removal {item['id']}" for item in payload["removed"]]
-    lines += [f"would delete drafted line {_drafted_text(item['line'])}" if "line" in item
+    lines += [f"would delete drafted line {_drafted_text(item['line'])} (recorded)" if "line" in item
               else f"would delete relink line {item['id']}" for item in payload["deleted_lines"]]
     endings = payload.get("endings", ())
     lines += [_ending_line(item) for item in endings]
@@ -3434,8 +3435,8 @@ def _sync_plan_text(payload: dict[str, Any]) -> str:
     lines += [f"{key}: computed against ledger {head or '(not created yet)'}" for key, head in payload["heads"].items()]
     if payload.get("drafting"):
         line = payload["drafting"]["line"]
-        lines.append("drafting: nothing above is written until the draft is validated"
-                     + (f", which also deletes the line drafting at .tessera/moves:{line}" if line is not None else ""))
+        deleted = f', which also deletes the line "drafting" at .tessera/moves:{line}' if line is not None else ""
+        lines.append("drafting: nothing above is written until the draft is validated" + deleted)
     lines.append(f"digest {payload['digest']}")
     return "\n".join(lines)
 
@@ -3607,10 +3608,10 @@ def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
 def draft_notice(drafts: dict[str, Any], paint: _Paint) -> str:
     """The draft notice of `check --tree staged` on a branch other than the default (UG-1.2, ADR-34.2.9): its two
     lines, counting the drafts and the drafted acts; on a branch that drafts every act, saying so, its `next:` the
-    validation's plan, named for its owner; first, for the commit that deletes the line drafting with no draft left to
+    validation's plan, named for its owner; first, for the commit that deletes the line `drafting` with no draft left to
     grant (ADR-34.2.11.3), the notice that the branch stops drafting, its `next:` the commit's landing."""
     if drafts.get("ends"):
-        ending = (f"tessr: {paint.notice('draft')}: this commit deletes the line drafting, and branch "
+        ending = (f"tessr: {paint.notice('draft')}: this commit deletes the line \"drafting\", and branch "
                   f"{drafts['branch']} stops drafting every act with it\n" + paint.next(drafts["ends"], "  "))
         rest = {key: value for key, value in drafts.items() if key != "ends"}
         return ending + ("\n" + draft_notice(rest, paint) if rest["count"] or rest.get("acts") else "")
@@ -4087,20 +4088,21 @@ def _verdict(payload: dict[str, Any], shown: int | None = None) -> str:
     """`check`'s verdict (ADR-26.2.13): `✓ 0 findings` on exit 0; else the findings counted, each once, and the files
     the engine counted for them (`VERDICT_FILES`), `cannot judge: ` before them on exit 2; ` in <m> files` is left out
     when no file is counted. A parenthesis ends the line, its clauses joined by `; `: the unfinished findings the working
-    tree allows and a commit refuses (ADR-8.2), ` (<d> unfinished findings a commit refuses)`; then, when the run judged
-    untracked candidates (ADR-26.2.17), `<u> untracked files judged`. With no finding and `<d>` unfinished ones, the
-    exit is 1 and the line `<d> unfinished findings in <m> files, which a commit refuses`, `<m>` their distinct paths,
-    its parenthesis the untracked clause alone: `✓ 0 findings` is printed only where a commit of those bytes passes. With `shown`, the findings `--code` and `--path` print, `, <k> shown` follows the count
+    tree allows and a commit refuses (ADR-8.2), ` (<d> unfinished findings, which a commit refuses)`; then, when the run
+    judged untracked candidates (ADR-26.2.17), `<u> untracked files checked`. With no finding and `<d>` unfinished
+    ones, the exit is 1 and the line `<d> unfinished findings in <m> files, which a commit refuses`, `<m>` their
+    distinct paths, its parenthesis the untracked clause alone: `✓ 0 findings` is printed only where a commit of those
+    bytes passes. With `shown`, the findings `--code` and `--path` print, `, <k> shown` follows the count
     (ADR-32.2.10)."""
     unfinished, judged = payload.get("unfinished", []), payload.get("untracked_judged", [])
-    untracked = [f"{quantity(len(judged), 'untracked file', 'untracked files')} judged"] if judged else []
+    untracked = [f"{quantity(len(judged), 'untracked file', 'untracked files')} checked"] if judged else []
     if unfinished and not payload["errors"]:
         files = payload.get("unfinished_files", 0)
         return (quantity(len(unfinished), "unfinished finding", "unfinished findings")
                 + (f" in {quantity(files, 'file', 'files')}" if files else "") + ", which a commit refuses"
                 + (f" ({untracked[0]})" if untracked else ""))
-    clauses = ([f"{quantity(len(unfinished), 'unfinished finding', 'unfinished findings')} a commit refuses"] if unfinished
-               else []) + untracked
+    clauses = ([f"{quantity(len(unfinished), 'unfinished finding', 'unfinished findings')}, which a commit refuses"]
+               if unfinished else []) + untracked
     clause = f" ({'; '.join(clauses)})" if clauses else ""
     if payload["exit"] == EXIT_OK:
         return VERDICT_PASSED + clause

@@ -37,7 +37,7 @@ would grant DEC-draft-f32ef8-1 -> DEC-2 docs/decisions/DEC-2.md
 would retire DEC-1 "Use git"
 endings: 1 drafted act lands with this branch, written by no validation; tessr sync on main records it after the landing
 decisions: computed against ledger 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e
-drafting: nothing above is written until the draft is validated, which also deletes the line drafting at .tessera/moves:1
+drafting: nothing above is written until the draft is validated, which also deletes the line "drafting" at .tessera/moves:1
 digest 4db8dadaf43edad3
 next: once its owner has reviewed the draft: tessr draft stop --digest 4db8dadaf43edad3
 ```
@@ -66,5 +66,5 @@ git add -A && git commit -q -m "Validate the draft"
 
 ```console
 $ tessr draft stop
-drafting: .tessera/moves holds no line drafting
+drafting: .tessera/moves holds no line "drafting"
 ```

@@ -18,6 +18,7 @@ from support.builds import (CLI_MODULES, CLIENT_MODULES, HELP_MODULES, build_env
                             loaded_modules, version_bumped)
 from support.serving import STUB_CLONE, credential, local_clone, run_engine, stop_engine
 from support.world import clone_of, path_first, shortened_client_waits, write_sitecustomize
+from tessr.doors.client import START_INTERVAL_SECONDS
 from tessr.foundation.lock import held
 from tessr.foundation.runtime import lock_holder_step
 
@@ -519,7 +520,7 @@ def test_ac269_a_version_bumped_alone_is_another_build_and_replaces_the_engine(w
 
 # -- AC-183 one engine-start deadline (ADR-3.2, UG-21.1) ----------------------------------------------------
 
-_UNREACHABLE_FOUND = re.compile(r"^no answer within 15 seconds after (?:(1) engine start|([2-8]) engine starts)$")
+_UNREACHABLE_FOUND = re.compile(r"^no answer within 15 seconds after (?:(1) engine start|([2-7]) engine starts)$")
 
 
 def _engines_of(clone) -> list[str]:
@@ -576,9 +577,9 @@ def test_ac183_an_engine_that_dies_at_every_start_ends_the_wait(world):
     assert 15.0 <= elapsed <= 18.0, f"exited {elapsed:.2f} s after it started, expected 15 s to 18 s"
     found = _UNREACHABLE_FOUND.match(error["found"])
     assert found, (f"found {error['found']!r}, expected 'no answer within 15 seconds after <k> engine starts', k from 2 "
-                   "to 8, or 'after 1 engine start'")
+                   "to 7, or 'after 1 engine start': no start in the deadline's last 2 s")
     starts = int(found.group(1) or found.group(2))
-    assert 1 <= starts <= 8, f"{starts} engine starts within 15 s, expected 1 to 8 (one every 2 s at most)"
+    assert 1 <= starts <= 7, f"{starts} engine starts within 15 s, expected 1 to 7 (one every 2 s at most, none in the last 2 s)"
     assert ".git/tessera/engine.log" in error["next"], error
     time.sleep(2)
     assert _engines_of(repo) == [], f"engines of the clone still run 2 s after the exit: {_engines_of(repo)}"
@@ -634,7 +635,7 @@ def test_ac183_a_setting_of_no_value_of_its_kind_is_refused_before_any_engine_st
 _SHORT_LIVED_ENGINES = """
 import json, subprocess, sys, time
 from pathlib import Path
-from tessr.doors.client import Client
+from tessr.doors.client import START_TIMEOUT_SECONDS, Client
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.wire import build_digest
 
@@ -668,7 +669,8 @@ try:
     print(json.dumps({"answered": True}))
 except TesseraError as exc:
     print(json.dumps({"error": exc.to_json(), "starts": len(starts),
-                      "after_first": time.monotonic() - starts[0]}))
+                      "after_first": time.monotonic() - starts[0],
+                      "last_before_deadline": starts[0] + START_TIMEOUT_SECONDS - starts[-1]}))
 """
 """AC-183's fake engines, each started by the client in place of an engine. A fake takes the engine lock and writes an
 `engine.json` of the client's own build, naming a key, so the client takes it for a live engine of its build and sends
@@ -692,7 +694,9 @@ def test_ac183_engines_that_take_the_lock_and_die_do_not_move_the_deadline(world
     assert "error" in outcome, outcome
     assert outcome["error"]["code"] == "E-ENGINE-UNREACHABLE", outcome
     assert 15.0 <= outcome["after_first"] <= 16.0, f"failed {outcome['after_first']:.2f} s after the first start"
-    assert 2 <= outcome["starts"] <= 8, outcome
+    assert 2 <= outcome["starts"] <= 7, f"{outcome['starts']} starts, expected 2 to 7: none in the deadline's last 2 s"
+    assert outcome["last_before_deadline"] >= START_INTERVAL_SECONDS, (
+        f"the last start came {outcome['last_before_deadline']:.2f} s before the deadline, expected its 2 s interval")
     assert outcome["error"]["found"] == f"no answer within 15 seconds after {outcome['starts']} engine starts", outcome
 
 
@@ -723,6 +727,62 @@ def test_ac183_one_engine_start_that_never_answers_is_named_in_the_singular(worl
     assert (outcome["starts"], outcome["error"]["code"], outcome["error"]["found"]) == (
         1, "E-ENGINE-UNREACHABLE", f"no answer within {SHORT_DEADLINE} seconds after 1 engine start"), outcome
 
+
+
+LATE_DEADLINE = 4
+"""The start deadline the late first start is read under: long enough for an engine to start and answer once started."""
+HELD_SECONDS = 3
+"""How long an engine the client did not start holds the lock without answering: past `LATE_DEADLINE` less the 2 s
+interval, so a first start held to the interval rule would never come."""
+
+_LATE_FIRST_START = """
+import json, subprocess, sys, time
+from pathlib import Path
+from tessr.doors.client import Client
+from tessr.foundation.wire import build_digest
+
+FAKE = {fake!r}
+repo = Path(sys.argv[1])
+client = Client(repo)
+held = subprocess.Popen([sys.executable, "-c", FAKE, str(client.runtime.lock_path), str(client.runtime.endpoint_path),
+                         build_digest()], start_new_session=True)
+while not client.runtime.endpoint_path.exists():
+    time.sleep(0.01)
+starts = []
+real = Client._start
+
+def start(self, waker=None):
+    starts.append(time.monotonic())
+    real(self, waker)
+
+Client._start = start
+began = time.monotonic()
+status, _ = client.request("GET", "/v1/status")
+held.wait()
+print(json.dumps({{"status": status, "starts": len(starts), "first_after": starts[0] - began if starts else None}}))
+"""
+"""A client whose clone's lock is held, by an engine it did not start, until near the deadline counted from the
+request's beginning: its first start then sets the deadline afresh, so it is never refused for want of an interval."""
+
+
+def test_ac183_a_first_start_late_in_the_wait_gets_the_whole_deadline(world):
+    """UGD-21.9's deadline is the request's beginning, then its first start, plus the start timeout; only a later start
+    must fit its 2 s interval before it. An engine the client did not start holds the lock and answers nothing for
+    `HELD_SECONDS`, then exits: the client starts its first engine about then, which answers."""
+    repo = world.clone(world.seeded_remote(), "clone")
+    fake = _SHORT_LIVED_ENGINES.split("FAKE = '''", 1)[1].split("'''", 1)[0]
+    script = _LATE_FIRST_START.format(fake=fake.replace("time.sleep(0.8)", f"time.sleep({HELD_SECONDS})"))
+    assert f"time.sleep({HELD_SECONDS})" in script
+    waits = shortened_client_waits(world.root / "late-waits", LATE_DEADLINE)
+    world.clones.append(repo)
+    proc = subprocess.run([sys.executable, "-c", script, str(repo)], cwd=repo, env={**world.env, **waits},
+                          capture_output=True, encoding="utf-8", timeout=60)
+    assert proc.returncode == 0, f"the client did not answer:\n{proc.stdout}\n{proc.stderr}"
+    outcome = json.loads(proc.stdout)
+    assert outcome["status"] == 200 and outcome["starts"] == 1, outcome
+    assert outcome["first_after"] >= LATE_DEADLINE - START_INTERVAL_SECONDS, (
+        f"the first start came {outcome['first_after']:.2f} s into the wait; the premise is a start later than the "
+        f"deadline less the interval, {LATE_DEADLINE - START_INTERVAL_SECONDS} s")
 
 
 SOCKET_REFUSED_SHIM = """

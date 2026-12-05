@@ -67,7 +67,7 @@ from typing import Any, Callable
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
 from ..foundation.gitio import failed
-from ..foundation.runtime import rename, replace
+from ..foundation.runtime import read_bytes, rename, replace
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
 
@@ -272,7 +272,7 @@ class DerivedIndex:
             return cached
         path = self._file(kind, slot[1])
         try:
-            data = path.read_bytes()
+            data = read_bytes(path)
         except FileNotFoundError:
             return None
         value = _value(data, key)

@@ -1844,3 +1844,19 @@ section "Two towers".
 None of these changes what grants a number. They are built after the engineering tasks open on 2026-12-04, at the Founder's pace.
 
 **Informs:** RUL-188; RUL-67; ADR-2.2; AC-475.
+
+## RUL-194 — Tessera's Python floor is 3.12
+
+**Date:** 2026-12-04.
+
+**Decision:**
+
+1. **Tessera needs Python 3.12 or later**, on every platform: the package declares it, the Action refuses an older
+   interpreter naming the version found, and every page that states the floor states 3.12.
+2. **The tests workflow runs the floor, 3.12, on both legs**, Linux and Windows; no job and no pinned wheel serves 3.11
+   any more, and code kept only for 3.11 goes.
+
+The first Windows run of the tests workflow found a door that cannot start on Windows under Python 3.11:
+`os.set_blocking` takes a pipe there only from Python 3.12.
+
+**Informs:** RUL-116.

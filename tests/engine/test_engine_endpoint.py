@@ -51,7 +51,10 @@ def test_ac193_engine_json_is_mode_0600_owned_by_the_engines_user(world, umask):
 
 
 def windows_security():
-    """`(user SID, read SDDL of a path's DACL, set a path's DACL from SDDL)` through ctypes, never icacls."""
+    """`(user SID, read SDDL of a path's DACL, set a path's DACL from SDDL, the SDDL Windows writes for an SDDL)`
+    through ctypes, never icacls. Windows writes a well-known account's SID as its alias (the built-in Administrator's,
+    `S-1-5-21-…-500`, as `LA`, the account a hosted runner's job runs as), so an expected DACL is compared in the form
+    Windows writes it."""
     import ctypes
     from ctypes import wintypes
 
@@ -69,19 +72,31 @@ def windows_security():
         getattr(advapi32, name).argtypes = argtypes
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
 
+    def text_of(descriptor) -> str:
+        text = wintypes.LPWSTR()
+        assert advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor, sddl_revision, dacl_information, ctypes.byref(text), None), ctypes.get_last_error()
+        try:
+            return text.value
+        finally:
+            kernel32.LocalFree(text)
+
     def read(path: Path) -> str:
         needed = wintypes.DWORD()
         advapi32.GetFileSecurityW(str(path), dacl_information, None, 0, ctypes.byref(needed))
         buffer = ctypes.create_string_buffer(needed.value)
         assert advapi32.GetFileSecurityW(str(path), dacl_information, buffer, needed, ctypes.byref(needed)), (
             ctypes.get_last_error())
-        text = wintypes.LPWSTR()
-        assert advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
-            buffer, sddl_revision, dacl_information, ctypes.byref(text), None), ctypes.get_last_error()
+        return text_of(buffer)
+
+    def written(sddl: str) -> str:
+        descriptor = ctypes.c_void_p()
+        assert advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, sddl_revision, ctypes.byref(descriptor), None), ctypes.get_last_error()
         try:
-            return text.value
+            return text_of(descriptor)
         finally:
-            kernel32.LocalFree(text)
+            kernel32.LocalFree(descriptor)
 
     def write(path: Path, sddl: str) -> None:
         descriptor = ctypes.c_void_p()
@@ -94,12 +109,13 @@ def windows_security():
 
     sid = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, encoding="utf-8",
                          check=True, timeout=60).stdout.strip().split(",")[-1].strip('"')
-    return sid, read, write
+    return sid, read, write, written
 
 
 @WINDOWS
 def test_ac193_engine_json_holds_one_ace_for_the_engines_user(world, tmp_path):
-    sid, read, write = windows_security()
+    sid, read, write, written = windows_security()
+    owner_alone = written(f"D:P(A;;FA;;;{sid})")
     shared = tmp_path / "shared"
     shared.mkdir()
     write(shared, f"D:P(A;OICI;FA;;;{sid})(A;OICI;FR;;;BU)")
@@ -108,12 +124,12 @@ def test_ac193_engine_json_holds_one_ace_for_the_engines_user(world, tmp_path):
     repo = local_repo_with(world, DEC)
     served = world.tessr(repo, "status")
     assert served.code == 0, served.err
-    assert read(repo / ".git/tessera/engine.json") == f"D:P(A;;FA;;;{sid})", read(repo / ".git/tessera/engine.json")
+    assert read(repo / ".git/tessera/engine.json") == owner_alone, (read(repo / ".git/tessera/engine.json"), owner_alone)
     from tessr.foundation.runtime import _create_private
     fresh = repo / ".git/tessera/.probe.tmp"
     fd = _create_private(fresh)
     try:
-        assert read(fresh) == f"D:P(A;;FA;;;{sid})", f"the temporary file before any byte: {read(fresh)}"
+        assert read(fresh) == owner_alone, f"the temporary file before any byte: {read(fresh)}, not {owner_alone}"
     finally:
         os.close(fd)
         fresh.unlink()
