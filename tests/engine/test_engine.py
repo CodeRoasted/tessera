@@ -672,10 +672,14 @@ import json, os, socket, sys, time
 from tessr.foundation.lock import open_lock, try_lock
 lock, endpoint, build = sys.argv[1:4]
 assert try_lock(open_lock(lock))
+peer = socket.socket()
+peer.bind(("127.0.0.1", 0))
+peer.listen(1)
 port_held = socket.socket()
 if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
     port_held.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
 port_held.bind(("127.0.0.1", 0))
+port_held.connect(peer.getsockname())
 port = port_held.getsockname()[1]
 with open(endpoint, "w") as out:
     json.dump({"pid": os.getpid(), "port": port, "key": "5e" * 32, "build": build,
@@ -702,10 +706,13 @@ except TesseraError as exc:
 """
 """AC-183's fake engines, each started by the client in place of an engine. A fake takes the engine lock and writes an
 `engine.json` of the client's own build, naming a key, so the client takes it for a live engine of its build and sends
-it the request, never the `shutdown` it sends an engine of another build. The port it names stays bound by the fake and
-never listens, bound exclusively where the platform would let another bind share it: every connection to it is refused
-while the fake lives, and no other process can listen there meanwhile. A port bound only to learn its number, then
-closed, can be bound by another test's engine, which answers."""
+it the request, never the `shutdown` it sends an engine of another build. The port it names is the local end of a
+connection the fake holds to a listener of its own, bound exclusively where the platform would let another bind share
+it: no socket listens there, so every connection to it is refused at once while the fake lives, as to the port of an
+engine gone, and no other process can bind it meanwhile. A port bound only to learn its number, then closed, can be
+bound by another test's engine, which answers; a port bound and never connected is refused at once on Linux and
+Windows, but macOS drops the connection's SYN, and the client's connect waits until a SYN sent again after the fake
+exited is refused (hosted macOS 26 runner, 2026-12-06)."""
 
 
 def test_ac183_engines_that_take_the_lock_and_die_do_not_move_the_deadline(world):
