@@ -2373,9 +2373,9 @@ class Service:
         """`POST /v1/graph` (`tessr system graph`, ADR-30.2.1, AC-323): what a brief answers for every node of one
         Judged tree at once (`knowledge.answer`), under one stamp. The tree, its configuration and the Ledger view are
         read once, by one reading (`checking.Reach`): `check` judges that reading first, its findings the citations'
-        codes and its stamp the graph's; the heads it was judged against, the `kinds` rows and `ledger_digest` all come
-        from that one view. A tree whose judgement `check` stops before C4 is refused with its findings. It never
-        fetches and writes nothing but the Derived index."""
+        codes, its foreign verdicts the foreign citations' and its stamp the graph's; the heads it was judged against,
+        the `kinds` rows and `ledger_digest` all come from that one view. A tree whose judgement `check` stops before
+        C4 is refused with its findings. It never fetches and writes nothing but the Derived index."""
         reach = checking.Reach(self.git, self.index, tree_label, self._cache, self._ledgers_read)
         outcome = checking.run(self.git, self.index, tree_label, False, self._cache, self._ledgers_read, reach=reach)
         if reach.stop is not None:
@@ -2391,7 +2391,7 @@ class Service:
         return {"format": knowledge.FORMAT, "coordinate": coordinate, "configuration": configuration,
                 "ledger_digest": ledger_digest({key: view.refs.get(key) for key in state.ledger_keys()}),
                 "fetched": None, "kinds": self._kind_rows_in(state, projection.heads),
-                **knowledge.answer(graph, outcome.errors, untracked)}
+                **knowledge.answer(graph, outcome.errors, untracked, outcome.foreign)}
 
     # -- the LSP door's reads (UG-5.1, UGD-21) ---------------------------------------------------------
 

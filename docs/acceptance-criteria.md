@@ -64,8 +64,8 @@ the same counter-ref commit SHAs, and byte-identical `status --json` and
 
 (no retry by the test harness: every call succeeds). Two clones on two branches, each minting 500 entries in
 one Registry concurrently against one remote, receive 1 000 distinct numbers; after both
-branches merge into the default branch the Registry holds 1 000 files with 1 000 distinct
-ids, and the Ledger's counter equals the highest id.
+branches merge into the default branch the Registry holds 1 000 files with the ids 1 to 1 000, and the
+Ledger's counter is 1 000.
 
 ## AC-9 — Atomic mint, one clone
 
@@ -76,7 +76,7 @@ engine receive 1 600 distinct numbers, with no gap among them.
 
 Two minters that fetched the same parent push simultaneously:
 exactly one reports success and the other retries and receives the next number; and a
-minter whose push exits 0 while the read-back remote head differs from its own commit
+minter whose push exits 0 while the read-back remote head is neither its own commit nor a descendant of it
 (injected by the test) reports a loss, not a win.
 
 ## AC-11 — Regression refused
@@ -4216,8 +4216,9 @@ answer fails it `E-ENGINE-STOP`, exit 2, its `next` the step that finds the lock
 pid (AC-242). A connection that sends a
 whole request and reads none of an answer larger than the connection's buffers hold holds the stop no longer than the
 engine's 5 s write bound: a `shutdown` sent while it is open is answered, and the engine releases its lock no sooner
-than 5 s after that request was sent and no later than 5 s plus a stated margin after it, the peer then reading fewer
-bytes than the answer's `Content-Length`.
+than 5 s after it began to answer that request and no later than 5 s plus a stated margin after that instant, the peer
+then reading fewer bytes than the answer's `Content-Length`. The bound is on the write alone: the engine receives the
+request before that instant, waiting at most 5 s for each of its bytes.
 
 ## AC-239 — Every licence copy is the licence it names
 
@@ -7100,11 +7101,11 @@ criterion says.
 
 On the view fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
-- exits 0, and its answer holds `"format": 3` (decided, not built: the build answers 2), `coordinate` that commit,
+- exits 0, and its answer holds `"format": 3`, `coordinate` that commit,
   `fetched` `null`, `project`, `slugs`, and `configuration`, `ledger_digest` and `engine_version` equal to those of
   `tessr brief ADR-1 --tree <commit> --json` run next;
 - holds `scope`, equal to `project.scope` of the fixture's configuration, and `scopes` `{}`; every citation's `scope`
-  is that scope and its `verdict` `null` (decided, not built);
+  is that scope and its `verdict` `null`;
 - holds one node per number `tessr status <key> --tree <commit> --json` lists, for every declared key, the Global
   registry's included, with the same `title`, `state`, `path` and line, each followed by one node per section of it,
   `kind` `section`, `parent` its enclosing node; every root's `text` equals `node.text` of its brief at that commit,
@@ -7119,28 +7120,27 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
   `path` and `range`, equal the citers `/v1/citers` gives at that commit, less those outside every Registry;
 - holds one `link` citation for the inline link and one for the reference definition, each with its `destination`,
   and `to` `ADR-2`;
-- `names` holds `Ledger` with its alias, and `Vault`; no node holds a key `case_variants` (decided, not built: the
-  build answers each Global entry's, equal to its brief's `coverage.case_variants`);
+- `names` holds `Ledger` with its alias, and `Vault`; no node holds a key `case_variants`;
 - with one byte `0xFF` written before the Citation of `JOB-2` in `ADR-1`'s file, `ADR-1`'s `text` holds U+FFFD
   there as its brief's does, and every `within` and `destination` of `ADR-1`'s citations slices its span from the
   UTF-8 of that `text`;
 - on a copy of the fixture declaring 70 names over 100 files, run serially with no other test running, as the
   suite's slow criteria are, a warm `tessr system graph` takes at most 3 times a warm `tessr check --tree <commit>`,
   each the median of 5 runs;
-- without `--json`, prints one line `format 3: <n> nodes, <n> citations, <n> names` (decided, not built: the build
-  prints its own number), the counts of its answer, then the stamp `tessr check` prints; with `.tessera/registries.toml` made invalid in the working tree, `--tree worktree`
+- without `--json`, prints one line `format 3: <n> nodes, <n> citations, <n> names`, the counts of its answer, then
+  the stamp `tessr check` prints; with `.tessera/registries.toml` made invalid in the working tree, `--tree worktree`
   prints the findings `tessr check --tree worktree` prints, exits as it does, and answers no graph;
 - run twice, prints the same bytes; run with the fixture's ledgers moved by a mint on `origin` and not fetched, prints
   the same bytes again; afterwards `git status --porcelain`, every ref under `refs/` and every file under the clone's
   `$GIT_DIR/tessera/` but the engine's own (`engine.json`, its lock, its log, the Derived index) are unchanged;
 - sent with the header `X-Tessera-Door: mcp`, is refused `E-MCP-READONLY` before it is queued.
 
-**The scoped fixture** (decided, not built), which the second floor's criteria share: the view fixture, and a second
+**The scoped fixture**, which the second floor's criteria share: the view fixture, and a second
 repository of scope `lib` whose default branch holds a directory Registry `dec` with `DEC-1` "Shared rule". The view
 fixture's configuration declares `[scopes.lib]` with that repository's URL. `ADR-1` cites `lib::DEC-1` and
 `lib::DEC-9` in its section 1, and `ADR-2` cites `lib::DEC-1`. The scope is fetched by `tessr system fetch`.
 
-On the scoped fixture (decided, not built), `tessr system graph --tree <the default branch's commit> --json`:
+On the scoped fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
 - holds `scopes` with one key, `lib`, whose value holds `tip` and `ledgers` and no other key, both equal to those
   `tessr check --tree <commit> --json` gives under `scopes.lib`;
@@ -10738,7 +10738,8 @@ In every case the mint runs at most one push that no fetch of the same mint prec
 one retry budget, counted from that push, then `E-ALLOC-CONTENTION`, exit 2.
 
 Never twice: with `a` and `b` each holding a head whose last two commits it wrote, as AC-472 asks of each, AC-8's
-two series give 1 000 distinct numbers, each a row of the remote's Ledger, and AC-10 holds.
+two series give 1 000 distinct numbers; the remote's Ledger holds a row for each and no row that no mint returned,
+and AC-10 holds.
 
 A second Registry `notes`, its Ledger forced back on the remote while `adr`'s is not: `a`'s mint in `adr` lands its
 push, exits 1 with `E-ALLOC-REGRESSION` naming `refs/tessera/alloc/notes`, and writes no Entry file; the number it
@@ -11367,6 +11368,18 @@ member whose membership is private, an outside account with a fork, and a bot.
   base action resolves and runs at the pinned commit and reports the run's cost; a called job holds no more than
   the permissions its caller states; the author's association reads `MEMBER` for the member whose membership is
   private.
+
+## AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
+
+Clones `a` and `b` share one remote. `a` runs `tessr mint adr "<title>"`; the test lets `a`'s push land, then has `b`
+mint in `adr` before `a` reads the ref back. `a`'s mint exits 0 after one push, with the number that push granted, and
+writes that number's Entry file; the remote's Ledger holds two rows, `a`'s and `b`'s, and its counter is 2. The same
+holds where `a` pushes first (AC-472). The same holds for `tessr mint lexicon "<name>"`: the name is bound to the
+number returned, the declaring file holds its row, and no `E-NAME-TAKEN` is printed. The same holds for every other
+act that writes a Ledger, `b` minting on top of it in the same Ledger: `tessr retire <id> --now`, `tessr retire --name
+"<name>" --now`, `tessr relink <id> <path> --now`, `tessr adopt <path>` and `tessr ledger restore <id> --now` each exit
+0, and the remote's Ledger records the act once, in the commit `a` pushed. Where the head read back is `b`'s commit
+built on the parent of `a`'s, `a`'s push is a loss, as AC-10 states.
 
 ## AC-draft-663908-1 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
 

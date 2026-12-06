@@ -531,12 +531,15 @@ class Allocator:
     def _settle(self, registry: str, commit: str, expected_old: str | None) -> tuple[bool, dict[str, str]]:
         """Write the ref, then decide by state alone: (won, every head read back).
 
-        Won only when the ref reads back as `commit`. A failed write that left the ref where it was is a
-        refusal (no other minter moved it), raised with the remote's own words; a ref that moved is a loss."""
+        Won only when the ref reads back as `commit` or as a descendant of it (ADR-2.2, *Never twice*): `commit` holds
+        a nonce drawn for this write, so another clone builds on it only after the remote held it, and a head that
+        descends from it is that clone's write made between the push and the read-back. A failed write that left the
+        ref where it was is a refusal (no other minter moved it), raised with the remote's own words; a ref that moved
+        elsewhere is a loss."""
         written = self._write_ref(registry, commit, expected_old)
         heads = self.read_back()
         head = heads.get(registry)
-        if head == commit:
+        if head == commit or (head is not None and self.git.is_ancestor(commit, head)):
             return True, heads
         if written.returncode != 0 and head == expected_old:
             raise self._refusal(registry, written)
