@@ -323,6 +323,8 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     import tessr.foundation.lock as _lock
     _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
     _lock.try_lock(_start[0])
+    if _os.environ.get("TESSR_TEST_ENGINE_SPAWN"):
+        _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], _os.environ["TESSR_TEST_ENGINE_SPAWN"]))
     _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
     _git = _os.path.join(_repo, ".git")
     if _os.path.isfile(_git):
@@ -330,25 +332,14 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
             _git = _os.path.join(_repo, _file.read().split("gitdir:", 1)[1].strip())
     _engine_lock = _os.path.join(_git, "tessera", "engine.lock")
     _try_lock = _lock.try_lock
-    _spawned = _os.environ.get("TESSR_TEST_ENGINE_SPAWN")
-
-    def _settled():
-        if _spawned:
-            try:
-                _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_spawned}.spawned"))
-            except FileNotFoundError:
-                pass
 
     def _taken(fd):
         took = _try_lock(fd)
         if took and _start and _os.path.samestat(_os.fstat(fd), _os.stat(_engine_lock)):
             _os.close(_start.pop())
-            _settled()
         return took
 
     _lock.try_lock = _taken
-    import atexit as _atexit
-    _atexit.register(_settled)
 elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
     import subprocess as _subprocess, uuid as _uuid
 
@@ -357,20 +348,16 @@ elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGI
             if "tessr.engine.engine" not in args:
                 super().__init__(args, *rest, **options)
                 return
-            name = f"{_os.getpid()}-{_uuid.uuid4().hex}"
-            record = _os.open(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{name}.spawned"),
-                              _os.O_WRONLY | _os.O_CREAT, 0o600)
+            name = f"{_uuid.uuid4().hex}.spawned"
+            record = _os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], name)
+            _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
+            given = options.get("env")
+            options["env"] = {**(_os.environ if given is None else given), "TESSR_TEST_ENGINE_SPAWN": name}
             try:
-                given = options.get("env")
-                options["env"] = {**(_os.environ if given is None else given), "TESSR_TEST_ENGINE_SPAWN": name}
-                try:
-                    super().__init__(args, *rest, **options)
-                except BaseException:
-                    _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{name}.spawned"))
-                    raise
-                _os.write(record, str(self.pid).encode("ascii"))
-            finally:
-                _os.close(record)
+                super().__init__(args, *rest, **options)
+            except BaseException:
+                _os.remove(record)
+                raise
 
     _subprocess.Popen = _Spawned
 """
@@ -379,13 +366,12 @@ under `ENGINE_STARTS_ENV`'s directory, `<pid>.lock`, before it runs and holds it
 or exits having given up on it, so `World.stop_all` sees an engine whose start is in flight by the same liveness truth
 as the engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving
 engine holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A `tessr`
-process that starts an engine writes `<its pid>-<token>.spawned` there before it spawns it, names that record in the
-engine's environment, and writes the engine's pid into it once spawned: the engine's own record comes only once its
-interpreter has started, and a door that starts an engine without waiting for it (a completion's `unanswered`,
-ADR-31.2.7) can exit, and a stop run after it, before then. The engine deletes that record once it takes its clone's
-engine lock, or as it exits having given up on it; one that dies first leaves it behind, so a record counts while
-the process it names lives (`starts_in_flight`). A process that is no engine and no `tessr`, or that runs outside a
-world's environment, records nothing."""
+process that starts an engine writes `<token>.spawned` there before it spawns it and names it in the engine's
+environment: the engine's own record comes only once its interpreter has started, and a door that starts an engine
+without waiting for it (a completion's `unanswered`, ADR-31.2.7) can exit, and a stop run after it, before then. The
+engine deletes it once its own record is locked, so an engine's start is in flight from its spawn until it takes its
+clone's engine lock or exits, with no instant uncounted (`starts_in_flight`). A process that is no engine and no
+`tessr`, or that runs outside a world's environment, records nothing."""
 
 
 def write_sitecustomize(directory: Path, source: str = "") -> None:
@@ -1051,48 +1037,9 @@ def engine_starts(directory: Path) -> list[int]:
 
 def starts_in_flight(directory: Path) -> list[str]:
     """Every engine start recorded in `directory` that has not settled (`ENGINE_STARTS_SHIM`): each engine process
-    still starting, by its pid (`engine_starts`), then each spawn whose engine has neither taken its lock nor exited,
-    by its record's name, the engine perhaps not started yet: one whose record names the engine's pid while that
-    process lives, one whose record is still empty, its spawner inside `Popen`, while the spawner lives."""
-    spawned = []
-    for record in sorted(directory.glob("*.spawned")):
-        try:
-            written = record.read_text("ascii")
-        except FileNotFoundError:
-            continue  # the engine settled between the listing and the read
-        if _alive(int(written) if written.isdigit() else int(record.stem.split("-", 1)[0])):
-            spawned.append(record.stem)
-    return [*map(str, engine_starts(directory)), *spawned]
-
-
-def _alive(pid: int) -> bool:
-    """Whether a process of `pid` runs: on Windows, its process object not yet signalled; elsewhere, a signal 0 it
-    accepts or refuses for its owner (a process ended but not yet reaped by its parent counts, until it is)."""
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.OpenProcess.restype = wintypes.HANDLE
-        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-        kernel32.WaitForSingleObject.restype = wintypes.DWORD
-        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        synchronize, wait_timeout = 0x00100000, 0x102
-        handle = kernel32.OpenProcess(synchronize, False, pid)
-        if not handle:
-            return False
-        try:
-            return kernel32.WaitForSingleObject(handle, 0) == wait_timeout
-        finally:
-            kernel32.CloseHandle(handle)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    still starting, by its pid (`engine_starts`), then each engine spawned that has not locked its own record yet, by
+    its spawn record's name."""
+    return [*map(str, engine_starts(directory)), *sorted(record.name for record in directory.glob("*.spawned"))]
 
 
 def engines_left(root: Path) -> list[Path]:
