@@ -64,8 +64,8 @@ the same counter-ref commit SHAs, and byte-identical `status --json` and
 
 (no retry by the test harness: every call succeeds). Two clones on two branches, each minting 500 entries in
 one Registry concurrently against one remote, receive 1 000 distinct numbers; after both
-branches merge into the default branch the Registry holds 1 000 files with 1 000 distinct
-ids, and the Ledger's counter equals the highest id.
+branches merge into the default branch the Registry holds 1 000 files with the ids 1 to 1 000, and the
+Ledger's counter is 1 000.
 
 ## AC-9 — Atomic mint, one clone
 
@@ -76,7 +76,7 @@ engine receive 1 600 distinct numbers, with no gap among them.
 
 Two minters that fetched the same parent push simultaneously:
 exactly one reports success and the other retries and receives the next number; and a
-minter whose push exits 0 while the read-back remote head differs from its own commit
+minter whose push exits 0 while the read-back remote head is neither its own commit nor a descendant of it
 (injected by the test) reports a loss, not a win.
 
 ## AC-11 — Regression refused
@@ -10738,7 +10738,8 @@ In every case the mint runs at most one push that no fetch of the same mint prec
 one retry budget, counted from that push, then `E-ALLOC-CONTENTION`, exit 2.
 
 Never twice: with `a` and `b` each holding a head whose last two commits it wrote, as AC-472 asks of each, AC-8's
-two series give 1 000 distinct numbers, each a row of the remote's Ledger, and AC-10 holds.
+two series give 1 000 distinct numbers; the remote's Ledger holds a row for each and no row that no mint returned,
+and AC-10 holds.
 
 A second Registry `notes`, its Ledger forced back on the remote while `adr`'s is not: `a`'s mint in `adr` lands its
 push, exits 1 with `E-ALLOC-REGRESSION` naming `refs/tessera/alloc/notes`, and writes no Entry file; the number it
@@ -11367,3 +11368,15 @@ member whose membership is private, an outside account with a fork, and a bot.
   base action resolves and runs at the pinned commit and reports the run's cost; a called job holds no more than
   the permissions its caller states; the author's association reads `MEMBER` for the member whose membership is
   private.
+
+## AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
+
+Clones `a` and `b` share one remote. `a` runs `tessr mint adr "<title>"`; the test lets `a`'s push land, then has `b`
+mint in `adr` before `a` reads the ref back. `a`'s mint exits 0 after one push, with the number that push granted, and
+writes that number's Entry file; the remote's Ledger holds two rows, `a`'s and `b`'s, and its counter is 2. The same
+holds where `a` pushes first (AC-472). The same holds for `tessr mint lexicon "<name>"`: the name is bound to the
+number returned, the declaring file holds its row, and no `E-NAME-TAKEN` is printed. The same holds for every other
+act that writes a Ledger, `b` minting on top of it in the same Ledger: `tessr retire <id> --now`, `tessr retire --name
+"<name>" --now`, `tessr relink <id> <path> --now`, `tessr adopt <path>` and `tessr ledger restore <id> --now` each exit
+0, and the remote's Ledger records the act once, in the commit `a` pushed. Where the head read back is `b`'s commit
+built on the parent of `a`'s, `a`'s push is a loss, as AC-10 states.

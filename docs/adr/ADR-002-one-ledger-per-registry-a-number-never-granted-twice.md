@@ -48,9 +48,11 @@ discover it at merge.
     folds case holds one mirror file for both: its fetch of the ledgers fails, or one Registry's mint is built on
     the other's head. In Local mode on such a disk the two are one ref, one counter and one set of rows for two
     registries, and a number granted by one reads as the other's.
-- **A mint wins by compare-and-swap and proves it by identity.** Fetch the Ledger, build the child
-  commit, push it without force, then read the ref back: the mint is won only if the remote ref
-  equals the commit this engine built. The push's exit status never decides. Only after a won
+- **A mint wins by compare-and-swap and proves it by the read-back.** Fetch the Ledger, build the child
+  commit, push it without force, then read the ref back: the mint is won only if the remote's Ledger holds the commit
+  this engine built, the ref reading back as that commit or as a commit that descends from it. A head that descends
+  from it is another clone's write, made on top of it between the push and the read-back: the grant is in the
+  remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
   Entry is never committed is a gap, never a reuse.
 - **Contention** (RUL-19): every request waiting in the engine's queue when a cycle starts is
@@ -108,25 +110,30 @@ discover it at merge.
     Every other command that writes a Ledger fetches first: an adoption, a retirement, a relink, `tessr sync`,
     convergence, a reset. Their plans read several ledgers and the Default branch, and their push is exact all the
     same.
-  - **What the mint then runs.** The push, then the read-back, which is the fetch it always was: it brings the
-    ledgers, the reset witnesses and the floors, checks every High-water mark, and decides the win by identity. The
+  - **What the mint then runs.** The push, then the read-back, which is the fetch it always was: it brings the ledgers,
+    the reset witnesses and the floors, checks every High-water mark, and decides the win from the head read back. The
     number, the output and the Entry file are those of a mint that fetched first. Where the remote refuses the push,
-    nothing was written; the read-back is then the fetch a mint makes first, and the mint goes on from it as the
-    build does: convergence on what it brought, its refusals, then the push and the read-back. A mint makes one push
-    at most that no fetch of its own precedes. An operation that grants in several registries makes that push for
-    the first; the others are built on what its read-back brought, after convergence on it. A mint that pushes first
-    takes no turn-taking wait: condition 4 made it idle for a cycle, and no wait is longer.
+    nothing was written; the read-back is then the fetch a mint makes first, and the mint goes on from it as the build
+    does: convergence on what it brought, its refusals, then the push and the read-back. A mint makes one push at most
+    that no fetch of its own precedes. An operation that grants in several registries makes that push for the first; the
+    others are built on what its read-back brought, after convergence on it. A mint that pushes first takes no
+    turn-taking wait: condition 4 made it idle for a cycle, and no wait is longer.
   - **Never twice.** A number is granted by a Ledger commit `C` whose parent `P` holds the counter it counts from. The
-    push asks the remote to move the ref from exactly `P` to `C`, and the mint is won only if the ref reads back as `C`.
-    So the remote's Ledger moves only from a head to a child computed on that head, and two children of one head cannot
-    both land. What a clone believes about the remote decides which `P` it proposes, never what the remote accepts: a
-    stale head, a head git wrote, another remote's head and a head the remote was forced back from are all refused,
-    unless the remote holds exactly that commit, and then it is the remote's head, and a grant on it is right. The fetch
-    before the push never was part of this: in a mint that fetches first too, the remote may move between the fetch and
-    the push, and the push alone decides. Three sentences of this section are read with this one. "Fetch the Ledger", in
-    the mint's own bullet above, describes the mint that does not push first. "Without force" means that no push lands
-    but a fast-forward from the commit it names. And where the bullet on git's own fetch says that a grant is built on a
-    head its command fetched, a first push is the one exception: it is built on a head the remote must hold.
+    push asks the remote to move the ref from exactly `P` to `C`, and the mint is won only if the ref reads back as `C`
+    or as a descendant of `C`. `C` holds a nonce drawn for this push, so no clone builds on `C` before the remote's ref
+    was `C`: a head that descends from `C` proves that the push landed, as a head equal to `C` does. Every later commit
+    counts from a counter at or above `C`'s, so none grants `C`'s numbers. A head that neither is `C` nor descends from
+    it is a loss, whatever the push answered. The same reading decides every write of a Ledger: an act, a creation, the
+    declaration of a name. So the remote's Ledger moves only from a head to a child computed on that head, and two
+    children of one head cannot both land. What a clone believes about the remote decides which `P` it proposes, never
+    what the remote accepts: a stale head, a head git wrote, another remote's head and a head the remote was forced back
+    from are all refused, unless the remote holds exactly that commit, and then it is the remote's head, and a grant on
+    it is right. The fetch before the push never was part of this: in a mint that fetches first too, the remote may move
+    between the fetch and the push, and the push alone decides. Three sentences of this section are read with this one.
+    "Fetch the Ledger", in the mint's own bullet above, describes the mint that does not push first. "Without force"
+    means that no push lands but a fast-forward from the commit it names. And where the bullet on git's own fetch says
+    that a grant is built on a head its command fetched, a first push is the one exception: it is built on a head the
+    remote must hold.
   - **The High-water mark's two rules stand, and gain a reader.** A mint is a command that reads the view, so rule 2
     moves the mark to a head git brought before the push is built on it, and a later rewind of that head is refused.
     Rule 1 keeps reading a view behind its mark at the mark, and such a view never carries a first push: built on
@@ -189,6 +196,9 @@ discover it at merge.
     - Without condition 4, a clone minting in a loop keeps the others losing until they are refused
       `E-ALLOC-CONTENTION`.
     - Without the evidence, the daily mint the budget names waits its turn behind nobody.
+    - With a win read by identity alone, a push that landed and was built upon before its read-back counts as lost:
+      the Ledger keeps the rows of a grant no command returned, the mint takes other numbers, and a name's declaration
+      is refused `E-NAME-TAKEN` against its own binding.
   - **The User guide** changes nowhere: no output, no refusal and no step of the user's moves.
 - **A high-water mark per clone.** Each clone keeps the last Ledger head it saw per Registry and
   refuses (`E-ALLOC-REGRESSION`) a remote head that is not it or a descendant: a deleted ref, a
@@ -650,3 +660,4 @@ discover it at merge.
 - AC-473 — A mint whose Ledger head is behind the remote's loses one push and nothing else: it then grants as a mint that fetches first, and never a number twice
 - AC-474 — The winner's wait is taken only while another clone is writing: a head another clone granted earlier starts none
 - AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
+- AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
