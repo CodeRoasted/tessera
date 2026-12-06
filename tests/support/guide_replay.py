@@ -59,7 +59,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.replay import Digests, Shown, environment, ledger_commits, lines, shell
+from support.replay import Digests, Shown, environment, ledger_commits, lines, shell, stop_engines
 from support.world import COMMAND_SECONDS, REPO, SRC, run_bounded
 
 GUIDE = REPO / "docs/user-guide"
@@ -387,7 +387,8 @@ def _engines_stopped(work: Path, env: dict[str, str]) -> None:
 
 def replay(chapter: Chapter, root: Path) -> Replayed:
     """`chapter` run in `root`, an empty folder: its steps and examples in page order, each starting from the state
-    every one before it left. Every engine it started is stopped at the end."""
+    every one before it left. Every engine it started is stopped at the end, one still starting included
+    (`stop_engines`)."""
     env = {**environment(root), "PYTHONUNBUFFERED": "1"}
     work = root / "work"
     work.mkdir()
@@ -427,7 +428,7 @@ def replay(chapter: Chapter, root: Path) -> Replayed:
                         digests.saw(command.output, printed[-1].output)
                 ran[item.start] = tuple(printed)
     finally:
-        _engines_stopped(work, env)
+        stop_engines(root, lambda: _engines_stopped(work, env))
     return Replayed(chapter, ran, "", tuple(unbound))
 
 
