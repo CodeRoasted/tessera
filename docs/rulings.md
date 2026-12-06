@@ -1991,3 +1991,32 @@ The decisions rest on the briefing measurements of December 2026, made with four
 records and on a public corpus of numbered documents. Nothing here is built.
 
 **Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+
+## RUL-draft-85d0dc-6 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
+
+**Date:** 2026-12-06.
+
+**Decision:**
+
+1. **A number that history gave to two documents is adopted once its owner declares it reused.** The declaration names
+   the number and the commit that deleted its earlier document, and the history read then looks behind that commit for
+   no part of that number. Every other number keeps its history, which a move of the Horizon gives up. The Horizon
+   stays, for an owner who wants no history behind a commit.
+2. **A history read reports every such number at once**, with the Horizon that would clear them all and what it leaves
+   read. `tessr setup declare` makes that read before it writes, and refuses with all of them.
+3. **The comparison of RUL-159's point 4 is decided: it stays exact.** A document restored with an edit is another
+   document, and the declaration of point 1 covers it. RUL-159.4 is rewritten to say so.
+4. **A Registry may sit inside another's folder**, as RUL-182's point 1 already allows where the outer Registry holds
+   only the files its template names. `tessr setup declare` writes that setting on request, and by itself where the
+   folder holds another numbering, so no such configuration is written by hand.
+5. **An id's number is at least 1.** A file whose name states 0 holds no number. The drafts keep the template that
+   numbers the folder's other files and exclude that file, and its refusal names an action that works.
+6. **One Registry is one folder and one file-name template.** One numbering spread over several folders is a stated
+   limit, and no template field is decided for it.
+7. **A Registry may declare the width its ids are written at.** Its identity stays the number, read whatever its
+   padding; Tessera then prints and writes every id of that Registry at the declared width.
+
+The decisions rest on the adoption measurement of six public repositories, December 2026. Points 1, 2, 4 and 7, and
+the drafts and the refusal of point 5, are decided and not built.
+
+**Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.

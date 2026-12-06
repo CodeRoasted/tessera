@@ -74,6 +74,25 @@ guessing which file a vanished one became.
     at `.` with `adr-{n:03}-{title}.md` and `rulings` at `docs/rulings` both validate, `{title}/{PREFIX}-{n}.md` at
     `.` beside `docs/rulings` is refused, and two storages at one path stay refused, as today. S8 already reads a
     candidate; S14 reads one too: a Declaring file lies inside a named storage only when its template names it.
+    - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **a Registry nested in another's folder is
+      this rule, and it is reached by commands.** A folder that holds a numbering of its own inside a Registry's
+      folder, `proposals/testing` under `proposals`, each numbered from 1, is two registries: the outer one declares
+      `candidates = "named"`, and its template names no first component of the inner path. The rule stands as built:
+      on the build of 2026-12-06 that configuration validates, both Ledgers are created, and a document cites both.
+      What was missing is the route. `tessr setup declare` writes `candidates = "all"` by default, under which S3
+      refuses the inner Registry, and no command wrote `"named"` for a folder other than the root. `tessr setup
+      declare` now writes it on request and where the folder shows another numbering (ADR-26.2.19).
+      - **S3's refusal names both configurations that validate.** For a storage inside one whose candidates are
+        `"all"`, its `next:` reads `give each registry its own directory, or have registries.<outer key> hold only the
+        files its template names: candidates = "named" in its storage table`. The line built says `give each registry
+        its own directory, neither inside the other`, which sends the owner of a nested numbering to move documents
+        that adoption in place leaves where they stand.
+      - **Under `"all"`, containment stays refused.** Every markdown file below the outer path is a candidate of the
+        outer Registry, so each file of the inner one would be a candidate of two registries and could be given two
+        ids.
+      - **What breaks if this is wrong.** A nested numbering is adopted only by a configuration written by hand,
+        against the rule that an agent declares through `tessr setup declare` alone; or its files are adopted by the
+        outer Registry under the counter's next numbers, ids their names deny.
   - **A bound Entry keeps its file.** A file a Ledger row resolves to is that row's Entry, whatever its name, as for
     the four names. A `git mv` of it under the path to a name the template does not name is followed as UG-9.2 follows
     a move, never read as the Entry's removal, and is refused `E-ENTRY-NAME`, its `next:` the move back to the
@@ -260,6 +279,71 @@ guessing which file a vanished one became.
     - What changes in the first adoption: it adopted every number B's tree states; it now adopts such a number only
       when the read finds no other identity for it, refuses the whole initialisation otherwise, and records a removed
       number only when its documents across every gap are one.
+    - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **the read reports every such number at
+      once.** It reads the whole history it covers before it refuses, and its refusal holds one `E-HISTORY-NUMBER`
+      finding per number, ascending, then one line that names the Horizon that clears them all. That Horizon is the
+      newest of the deleting commits the findings name, and the line states how many first-parent commits of the
+      Default branch are read after it, out of how many: `history: <k> numbers of <key> were given to two documents;
+      the horizon that clears them all is <sha12>, which leaves <a> of <b> commits read: tessr setup horizon <sha40>`.
+      Each finding names the day of both commits, the committer's, in UTC: `… until commit <del sha12> of <day>
+      deleted it, and <path Y>, another document, states it from commit <add sha12> of <day>; …`. Every surface that
+      runs the read prints the same findings: the commit hook's projection, `adopt`, `setup converge`, `init`, `setup
+      declare`, and the plan of each. **What breaks if this is wrong:** a finding hidden behind another is met one
+      refused commit at a time, and each refusal offers a move of the Horizon, so an owner who follows them gives up
+      more history at each step without having seen what the last step costs. In the adoption measurement of six
+      public repositories, December 2026, one repository met six refusals in a row, and its Horizon ended where 1,458
+      of the 4,720 first-parent commits of its default branch are read.
+    - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **a number its owner declares reused is read
+      from its last deletion on.** `registries.<key>.reused` is a table of a directory Registry, each key a number of
+      1 or more and each value the 40 hexadecimal digits of a commit:
+
+      ```
+      [registries.notes.reused]
+      7 = "3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e"
+      ```
+
+      For a number N the table names, with the commit D, the history read looks at no commit at or behind D for N
+      alone: N's history starts after D, as every number's does after the Horizon. The document that states N after D
+      is N's one document, adopted when B's tree holds it and recorded removed when it does not. Every other number is
+      read as before, and the Horizon does not move.
+      - **D is the commit that deleted the number's earlier document**: a first-parent commit of the Default branch
+        whose diff against its first parent deletes a path stating N, the removing commit of the rule above. An entry
+        whose commit deletes no such path, or is no first-parent commit, is refused `E-HISTORY-REUSED` (exit 1; exit 2
+        `E-CHECK-LEDGER` in a projection), at `.tessera/registries.toml#registries.<key>.reused.<n>`, wherever the
+        read runs: `<PREFIX>-<n>: commit <sha12> deletes no file that states <n>; expected the commit that deleted the
+        number's earlier document, found <sha12>`. A table that named any commit would cut a number's history at a
+        place nobody chose.
+      - **A number history reused twice** names its last deletion. Named at an earlier one, the read still finds two
+        documents after it and refuses `E-HISTORY-NUMBER`, naming the later deletion.
+      - **An entry at or behind the Horizon is not read**, and nothing refuses it: a Horizon moved past D already says
+        more, and its move lands alone (ADR-6.2).
+      - **Refused on a File registry** (`E-CONFIG-SEMANTIC`): its rows have no history read.
+      - **Nothing changes in a Ledger.** The initial commit adopts N as it adopts any number: no row, no `op` line and
+        no file of the Ledger records the declaration. It stays in the configuration, where the read finds it again:
+        at the creation, in `check`'s projection of an absent Ledger, and at a reset.
+      - **`tessr setup declare` writes it**, under `--reused` (ADR-26.2.19). No other command does.
+      - **The key arrives as ADR-1.2 rules a key added**: absorbed by a schema no release has carried, else with a
+        bump of its own.
+      - **Why a declaration per number, and not the Horizon alone.** The Horizon is one commit for the repository:
+        moved past a deletion, it gives up the history of every number and of every Registry behind that commit, to
+        settle one number. The table gives up the history of the numbers it names, and of no other.
+      - **Why the comparison stays exact** (RUL-draft-85d0dc-6). RUL-159.4 kept the comparison provisional until a
+        replay counted the documents restored with an edit. In the adoption measurement of six public repositories,
+        December 2026, the read refused 7 numbers in 2 repositories. In 4, a document held the number for less than
+        five minutes and was renumbered, and another document took the number later. In 3, the same proposal came back
+        with an edit, once under another file name. No comparison of two blobs tells the second kind from the first
+        without a threshold, and a threshold is a guess about identity (ADR-6). So a document restored with an edit
+        stays another document, and the owner's declaration covers both kinds.
+      - **Alternatives rejected.** *Adopt the document the tree holds, with no declaration*: a number that named a
+        published record for years and was then given to another would be adopted in silence, every Citation of the
+        first read as a Citation of the second. *Accept by itself a number whose earlier document lasted less than a
+        day*: the day is evidence for the owner, printed in the finding, and no rule of identity. *Record the earlier
+        document in the Ledger*: a row holds one document, and a second identity under one number is what the Ledger
+        exists to refuse.
+      - **What breaks if this is wrong.** A Citation of N written for the earlier document is read as a Citation of
+        the last one, with no finding, as it is behind a Horizon. The declaration is the owner's statement that the
+        number is the last document's, and it is written in the configuration with its commit, where a reader finds
+        it. Never twice holds as before: the Ledger grants N once, to one document.
   - **The removing commit is printed at 12 characters, in every message** (built on 2026-11-16). `E-CITE-REMOVED`,
     `E-RESOLVE-REMOVED`, `E-ENTRY-UNREGISTERED` and `brief`'s `(removed by <sha12>)` print the first 12 hexadecimal
     digits, a durable or a Temporary registry alike, as the Coordinate stamp and `E-CITE-HISTORY` print a commit; a
@@ -714,3 +798,5 @@ guessing which file a vanished one became.
 - AC-355 — A history read never gives one number two documents: a number held again after a gap by another document is refused, and the same document restored is adopted
 - AC-386 — adopt --plan and setup converge --plan on a registry with no ledger list each removed number its creation records
 - AC-465 — A Registry shares its folder, the root included: its candidates are exactly the files its file-name template names, and init adopts the records at the root where they stand
+- AC-draft-85d0dc-1 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
+- AC-draft-85d0dc-2 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused

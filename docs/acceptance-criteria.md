@@ -11708,3 +11708,123 @@ of a foreign scope:
 - `--follow sideways` exits 1 with `E-FIND-FOLLOW`, its `next:` naming `cites`, `citers` and `both`; `--plan
   --follow both` prints the plan and follows nothing;
 - two runs print the same bytes.
+
+## AC-draft-85d0dc-1 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
+
+Decided, not built: the history read's report, and the refusal of `setup declare`.
+
+On a fixture with a remote and no configuration landed, whose default branch's first-parent history holds under
+`docs/notes`, in order: `NOTE-2.md` added, deleted, and added again with other content; `NOTE-5.md` added, deleted by
+a commit D5, the newest deletion of the fixture, and added again with other content; `NOTE-7.md` added, deleted, and
+restored with the same bytes:
+- `tessr setup declare docs/notes --prefix NOTE` exits 1 and writes no file. It prints two `E-HISTORY-NUMBER`
+  findings, `NOTE-2` then `NOTE-5`, each naming both paths, both commits at 12 characters and the day of each, and
+  none for `NOTE-7`;
+- after them it prints one line that begins `history: 2 numbers of notes were given to two documents`, names D5 at 12
+  characters as the Horizon that clears them all, states how many first-parent commits are read after D5 out of the
+  branch's count, and ends with `tessr setup horizon <D5, 40 hex>`;
+- its `next:` is `tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5`;
+- with `--plan` the same lines are printed, the exit is 1 and no file is written;
+- `--json` lists the two under `history`, each with its id, both paths, both commits in full and both days, and holds
+  that commit and the two counts;
+- on a variant where a configuration that declares `notes` with no `reused` table is committed by hand, the commit
+  hook refuses once, with both findings and the `history:` line; landed past the hook, `tessr adopt docs/notes --plan`
+  and `tessr setup converge --plan` print both findings and the line, and no Ledger is written;
+- two runs of each command print the same bytes.
+
+## AC-draft-85d0dc-2 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
+
+Decided, not built: the `reused` table, and what the history read does with it.
+
+On the fixture of the criterion before this one:
+- `tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5` exits 0 and writes
+  `[registries.notes.reused]` with the keys `2` and `5`, each value the 40 hexadecimal digits of the commit that
+  deleted the number's earlier document, D5 for `5`; `--reused NOTE-05` writes the same key `5`;
+- its `next:`, run as printed, passes the commit hook; `tessr init` then creates the Ledger, whose rows for 2, 5 and 7
+  hold the paths and the blobs of the default branch's tree, and whose `op` holds no `remove` line for any of the
+  three; `tessr check` exits 0;
+- on a variant where `NOTE-3.md` is added, then deleted before both deletions, `NOTE-3` is recorded removed, as
+  without the table;
+- `--reused NOTE-7`, and `--reused NOTE-9`, a number no file ever stated, each exit 1 with `E-HISTORY-REUSED` and
+  write nothing;
+- a configuration whose table names for `5` a first-parent commit that deletes no file stating 5, or a commit of a
+  merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by the commit
+  hook, by `tessr adopt docs/notes --plan` and by `tessr setup converge`, and no Ledger is written;
+- on a variant where `NOTE-2.md` is deleted and added with other content a second time, a table that names the first
+  deletion is refused `E-HISTORY-NUMBER` for `NOTE-2`, naming the second deletion, and a table that names the second
+  is adopted;
+- with the Horizon declared at D5, the entry for `5` is read by nothing and refused by nothing;
+- a `reused` table on a File registry is refused `E-CONFIG-SEMANTIC`; a key that is no number of 1 or more, or a value
+  that is not 40 hexadecimal digits, `E-CONFIG-SCHEMA`;
+- no row, no `op` line and no file of the Ledger created differs from those of a fixture whose history never held the
+  two earlier documents, but for the commits and the days it records.
+
+## AC-draft-85d0dc-3 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
+
+Decided, not built: the `--candidates` option of `setup declare`, the draft's own `named`, and the `next:` of rule S3.
+
+On a fixture with a remote and no configuration landed, holding `proposals/0001-a.md`, `proposals/0002-b.md`,
+`proposals/testing/0001-t.md` and `proposals/testing/0002-u.md`, where `0002-b.md` writes `SE-0001` and `ST-0001`:
+- `tessr setup declare proposals --prefix SE` writes `candidates = "named"` in the storage table of `proposals`,
+  prints `candidates: named, since proposals/testing holds a numbering of its own`, counts 2 numbered files and no
+  file not numbered;
+- `tessr setup declare proposals/testing --key testing --prefix ST` then exits 0, and `tessr setup validate
+  --worktree` prints `valid (worktree)`;
+- the `next:` of the second command, run as printed, lands the declaration; `tessr init` creates both Ledgers and
+  adopts `SE-1`, `SE-2`, `ST-1` and `ST-2`; `tessr check` exits 0; `tessr brief SE-2` lists one Citation of each
+  Registry; no document differs from the fixture;
+- run in the other order, the inner folder first, the two commands exit 0 and the configuration holds the same keys
+  and values;
+- `tessr setup declare proposals --prefix SE --candidates all` writes no `candidates` line, and the declaration of
+  `proposals/testing` is then refused `E-CONFIG-SEMANTIC` with the `next:` `give each registry its own directory, or
+  have registries.proposals hold only the files its template names: candidates = "named" in its storage table`;
+- on a folder holding `0001-a.md` and `notes.md` alone, the command writes no `candidates` line and prints the hint,
+  which ends with the command as typed and `--candidates named`; with `--candidates named` it writes the line and
+  counts `notes.md` as no candidate;
+- `--candidates some`, and `--candidates named` with `--global`, are `E-CLI-USAGE`.
+
+## AC-draft-85d0dc-4 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
+
+Decided, not built: what the drafts and `E-FORM-NAME` say of a name that states 0.
+
+On a fixture with a remote and no configuration landed, holding `docs/decisions/0000-use-records.md` and `0001-a.md`
+to `0003-c.md` beside it, no file citing another:
+- `tessr setup declare docs/decisions --prefix ADR` writes `file_name = "{n:04}-{title}.md"` and an `exclude` that
+  holds `0000-use-records.md`; it counts 3 numbered files, `ADR-1` to `ADR-3`, prints `excluded (states 0, and an id's
+  number is at least 1)` for the file and the line that begins `to give such a document an id`, and prints no
+  `rename:` line and no `not proposed:` line;
+- `tessr init --plan` proposes the same template for the folder;
+- the `next:` of the declaration, run as printed, lands it; `tessr init` adopts `ADR-1` to `ADR-3`, and `tessr check`
+  exits 0;
+- a document that writes `ADR-0` and `ADR-0000` gets no finding, and `tessr brief ADR-0` is refused as before;
+- a file `docs/decisions/0000-other.md` added afterwards is refused `E-FORM-NAME`, its message holding `the file name
+  states 0, and an id's number is at least 1`, and its `next:` naming the exclusion and the rename, never the
+  template's rendering of 0;
+- `counter_start = 0` is refused `E-CONFIG-SCHEMA`.
+
+## AC-draft-85d0dc-5 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
+
+Decided, not built: the key `id_width`.
+
+On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.md`, cite policy `relaxed`) declares
+`id_width = 4` and holds the entries 1 and 296, and where a document writes `SE-0296`, `SE-296` and
+`SE-0296.motivation`:
+- `tessr brief SE-296` and `tessr brief SE-0296` print the same bytes, which name the Entry `SE-0296` and list the
+  three tokens among its citers, the third under `SE-0296.motivation`;
+- every id of the Registry is written with four digits in the text and in the `--json` answer of `brief`, `resolve`,
+  `cites`, `citers`, `status` and `check`, in each tool's answer on the MCP door, in the hover and the completion of
+  the LSP door, and in the Knowledge base file: a search of those outputs for `SE-` followed by fewer than four digits
+  finds only text quoted from the document;
+- `tessr check` names a token `SE-0999` of no Entry as `SE-0999`, and exits 1 for it alone: neither `SE-296` nor
+  `SE-0296` is a finding, and `tessr fix --plan` plans no rewrite of either;
+- `tessr mint proposals "Next"` prints `SE-0297` and writes `proposals/0297-next.md`; a draft of the Registry,
+  validated, has its Provisional id rewritten as `SE-0298` in every file that cited it;
+- a number of five digits is written whole, `SE-12345`;
+- the Ledger of the fixture is byte for byte the Ledger of the same fixture without the key;
+- removing the key in a commit of its own passes the commit hook, and every id is then printed without leading zeros;
+  no Ledger commit is written;
+- `id_width = 4` beside `cite_policy = "strict"` is refused `E-CONFIG-SEMANTIC`; `id_width = 1` and `id_width = 10`
+  are refused `E-CONFIG-SCHEMA`;
+- on a fixture with no configuration whose files write three tokens of `SE` below 1000 with four digits and one with
+  none, `tessr setup declare proposals --prefix SE` writes `id_width = 4` and prints the line that begins `ids:
+  written at 4 digits`; with one token of four digits and three with none, it writes no `id_width` line.
