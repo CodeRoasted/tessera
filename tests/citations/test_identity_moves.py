@@ -856,61 +856,73 @@ def test_ac276_a_lineage_read_before_the_grant_is_read_again_once_the_map_grants
 
 def test_a_title_is_read_through_the_ledgers_map_by_each_rule_that_follows_past_r1():
     """`identity.follow` past R1 (ADR-6.2): the slot's edit, an exact copy elsewhere, a `confirm` line and a `section`
-    line each compare titles as `Granted` reads them, each Provisional id a map grants read as its final id; an id no
-    map grants, or one written inside a longer token, is read as written. `holds` says whether a lineage cached with
-    the ids it read is still valid."""
+    line each compare titles as `Granted` reads them, the lines' titles too, each Provisional id a map grants read as
+    its final id, one written in a former prefix read in the declared one; an id no map grants, or one written inside
+    a longer token, is read as written. `holds` says whether a lineage cached with the ids it read is still valid."""
     from tessr.citations.identity import Granted, NodeFacts, follow
-    from tessr.registries.moves import SectionMove
+    from tessr.registries.moves import Confirmation, SectionMove
 
     draft, final = "SPEC-draft-0a1b2c-6", "SPEC-9"
+    former = "OLD-draft-0a1b2c-6"
     calls: list[int] = []
 
     def finals() -> dict[str, str]:
         calls.append(1)
         return {draft: final}
 
+    def declared(text: str) -> str:
+        return "SPEC-" + text[len("OLD-"):] if text.startswith("OLD-") else text
+
     def node(address: str, slot: str, title: str, body: str) -> NodeFacts:
         return NodeFacts(address, slot, title, body, False, None, "line", None, body, "line", None)
 
-    def lineage(before: NodeFacts, after: list[NodeFacts], **moves):
-        granted = Granted(finals, lambda text: text)
-        sections = tuple(moves.get("sections", ()))
-        confirmed = frozenset((address, granted(source), granted(target), body)
-                              for address, source, target, body in moves.get("confirmed", ()))
+    def lineage(before: NodeFacts, after: list[NodeFacts], sections=(), confirmations=()):
         steps = [("step", {fact.address: fact for fact in after}, after, False)]
-        return follow(before, steps, sections, "SPEC-1", confirmed, granted), granted
+        return follow(before, steps, tuple(sections), "SPEC-1", tuple(confirmations), Granted(finals, declared))
 
-    read = Granted(finals, lambda text: text)
+    read = Granted(finals, declared)
     assert read("no id here") == "no id here" and calls == [], "a title with no Provisional id reads no map"
-    assert read(f"as {draft}.4 says ({draft})") == f"as {final}.4 says ({final})", "every id, its segments kept"
+    assert read.holds({}) and calls == [], "nor does a lineage that read none"
+    assert read(f"as {draft}.4 says ({former})") == f"as {final}.4 says ({final})", "every id, its segments kept"
     assert calls == [1], "the map is read once"
     for written in (f"x{draft}", f"_{draft}", f"-{draft}", f"scope::{draft}", "SPEC-draft-0a1b2c-60",
                     "SPEC-draft-ffffff-6"):
         assert read(written) == written, f"{written!r} is no grant of {draft}"
-    assert read.seen == {draft: final, "SPEC-draft-0a1b2c-60": None, "SPEC-draft-ffffff-6": None}, read.seen
-    assert read.holds({draft: final}) and read.holds({}) and read.holds({"SPEC-draft-ffffff-6": None})
+    assert read.seen == {draft: final, former: final, "SPEC-draft-0a1b2c-60": None, "SPEC-draft-ffffff-6": None}, \
+        read.seen
+    assert read.holds({draft: final, former: final, "SPEC-draft-ffffff-6": None}), read.seen
     assert not read.holds({draft: None}), "an id granted since the lineage was cached invalidates it"
+    assert not read.holds({former: None}), "in a former prefix too"
     assert not read.holds({"SPEC-draft-ffffff-6": "SPEC-10"}), "so does a grant no map holds now"
+    assert calls == [1], "the map is read once"
 
     cited = f"A rule ({draft})."
     before = node("SPEC-1.4", "4", cited, "b0")
-    edited, _ = lineage(before, [node("SPEC-1.4", "4", f"A rule ({final}).", "b1")])
+    edited = lineage(before, [node("SPEC-1.4", "4", f"A rule ({final}).", "b1")])
     assert (edited.followed, edited.address) == (True, "SPEC-1.4"), f"the slot's edit: {edited}"
-    moved, _ = lineage(before, [node("SPEC-1.9", "9", f"A rule ({final}).", "b0"), node("SPEC-1.4", "4", "Other.", "b2")])
+    moved = lineage(before, [node("SPEC-1.9", "9", f"A rule ({final}).", "b0"), node("SPEC-1.4", "4", "Other.", "b2")])
     assert (moved.followed, moved.address) == (True, "SPEC-1.9"), f"an exact copy elsewhere: {moved}"
-    ungranted, _ = lineage(node("SPEC-1.4", "4", "A rule (SPEC-draft-ffffff-6).", "b0"),
-                           [node("SPEC-1.4", "4", f"A rule ({final}).", "b1")])
+    ungranted = lineage(node("SPEC-1.4", "4", "A rule (SPEC-draft-ffffff-6).", "b0"),
+                        [node("SPEC-1.4", "4", f"A rule ({final}).", "b1")])
     assert not ungranted.followed, f"an id no map grants is read as written: {ungranted}"
 
     retitled = [node("SPEC-1.4", "4", f"Another rule ({final}).", "b1")]
-    assert not lineage(before, retitled)[0].followed, "the premise: a retitle and a body edit in one step break"
-    confirmed, _ = lineage(before, retitled, confirmed=[("SPEC-1.4", cited, f"Another rule ({draft}).", "b0")])
+    assert not lineage(before, retitled).followed, "the premise: a retitle and a body edit in one step break"
+    confirmed = lineage(before, retitled, confirmations=[Confirmation("SPEC-1.4", cited, f"Another rule ({draft}).", "b0")])
     assert (confirmed.followed, confirmed.address) == (True, "SPEC-1.4"), f"a confirm line: {confirmed}"
-    unconfirmed, _ = lineage(before, retitled, confirmed=[("SPEC-1.4", cited, "Another rule.", "b0")])
+    unconfirmed = lineage(before, retitled, confirmations=[Confirmation("SPEC-1.4", cited, "Another rule.", "b0")])
     assert not unconfirmed.followed, f"a confirm line of another title covers nothing: {unconfirmed}"
+
     target = node("SPEC-1.7", "7", f"Moved rule ({final}).", "b3")
-    line = SectionMove("SPEC-1.4", f"A rule ({final}).", "SPEC-1.7", f"Moved rule ({final}).", "b0")
-    paired, _ = lineage(before, [target], sections=[line])
-    assert (paired.followed, paired.address) == (True, "SPEC-1.7"), f"a section line, read through the map: {paired}"
+    for source_title, target_title in ((f"A rule ({final}).", f"Moved rule ({final})."),
+                                       (cited, f"Moved rule ({draft}).")):
+        paired = lineage(before, [target], sections=[SectionMove("SPEC-1.4", source_title, "SPEC-1.7", target_title,
+                                                                  "b0")])
+        assert (paired.followed, paired.address) == (True, "SPEC-1.7"), \
+            f"a section line titled {source_title!r} -> {target_title!r}, read through the map: {paired}"
+    stale = node("SPEC-1.7", "7", f"Moved rule ({draft}).", "b3")
+    paired = lineage(before, [stale], sections=[SectionMove("SPEC-1.4", cited, "SPEC-1.7", f"Moved rule ({final}).",
+                                                            "b0")])
+    assert (paired.followed, paired.address) == (True, "SPEC-1.7"), f"a target still titled with the draft: {paired}"
     elsewhere = SectionMove("SPEC-1.4", f"A rule ({final}).", "SPEC-1.7", "Moved rule.", "b0")
-    assert not lineage(before, [target], sections=[elsewhere])[0].followed, "a target of another title is not found"
+    assert not lineage(before, [target], sections=[elsewhere]).followed, "a target of another title is not found"
