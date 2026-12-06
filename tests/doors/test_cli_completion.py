@@ -390,7 +390,7 @@ KINDS = {
     "files": {"tessr adopt paths", "tessr relink path", "tessr check --propose", "tessr check --path", "tessr mint --in",
               "tessr registry move --path", "tessr setup agents --edit", "tessr setup agents --leave",
               "tessr setup declare --debt", "tessr setup declare --fix", "tessr setup declare --history",
-              "tessr setup declare --exclude"},
+              "tessr setup declare --exclude", "tessr setup declare --record"},
     "folders": {"tessr setup declare path"},
     "registry": {"tessr status registry", "tessr mint registry", "tessr setup detect registries",
                  "tessr registry move registry", "tessr registry migrate registry", "tessr ledger reset registry",

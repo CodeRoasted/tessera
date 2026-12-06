@@ -1698,6 +1698,23 @@ marked decided, not built.
     then each file on its own line, numbered from 1. The answer is one of those numbers, or `neither`. The file chosen
     stays a candidate, and the others go to `exclude`. `--defaults`, `--plan` and Enter take `neither`; `setup detect`
     asks nothing and proposes `neither`.
+  - **Without a terminal, `setup declare --record <path>` answers it** (decided on 2026-12-06, to sign; from the
+    adoption of rust-lang/rfcs and swiftlang/swift-evolution, where an agent's declaration, with no terminal, left
+    RFC-2071 and SE-519 with no Entry and no way to name the record). `--record` names the file kept a candidate, once
+    per number; the other files of that number go to `exclude`. A file that holds no duplicated number, or a second
+    file of one number, refuses `E-DECLARE-RECORD`, nothing written. Under `--plan`, while a duplicated number has no
+    record named, the coverage ends `record: when one file of a duplicate is the record, name it: <the command as
+    run> --record <path>`. A number with no `--record` still takes `neither`: no file is chosen for the user.
+    **What breaks if this is wrong:** without the option, the only route to the record from a script is a hand edit of
+    `exclude` the `next:` never names; refusing a duplicate left unanswered, as `E-DECLARE-ASK` refuses debt, would
+    stop every agent's declaration over a folder holding one pair.
+  - **An Entry's own folder holds no records** (decided on 2026-12-06, to sign; from rust-lang/rfcs, whose
+    `text/3392-leadership-council/` holds nine annexes and translations of RFC-3392). When every markdown file of the
+    folder whose name states no number lies in a folder of the storage named as a numbered file less `.md`, the
+    proposal declares `candidates = "named"` (ADR-5.2) and says why on one line, `candidates "named": every file the
+    template does not name lies in an entry's own folder (<folder>/ …)`, in place of the hint. Only while the
+    Registry has no Ledger: `detect` proposes no change of candidates to a Registry that holds entries. **What breaks
+    if this is wrong:** under `"all"`, the first adoption gives each annex a number of its own, for good.
   - **An incumbent that stays says why.** When no challenger is eligible and one numbers more files than the incumbent,
     the coverage prints one line, for the challenger that numbers the most, the earlier of the order on a tie: `not
     proposed: <template> numbers <N> files and refuses <R> (<first refused path> …)`, or, when `<R>` is 0, `not

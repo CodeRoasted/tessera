@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from support.terminal import POSIX_ONLY, Asked
 from support.world import World, write_lf
 
@@ -115,3 +117,87 @@ def test_a_debt_declared_beside_unnumbered_candidates_judges_the_default_branch(
     judged = world.tessr(clone, "check", "--tree", "default", "--json")
     assert judged.code == 1 and "E-ENGINE-INTERNAL" not in judged.out, judged.out
     assert {error["code"] for error in judged.json()["errors"]} == {"E-ENTRY-UNREGISTERED"}, judged.out
+
+
+COUNCIL = {"text/0001-one.md": "# One\n", "text/0002-two.md": "# Two\n", "text/0003-council.md": "# Council\n",
+           "text/0003-council/motivation.md": "# Motivation\n", "text/0003-council/council-ja.md": "# 評議会\n"}
+"""rust-lang/rfcs's `text/3392-leadership-council/`, small: an Entry's own folder, named as its file is less `.md`,
+holding its annexes and translations."""
+
+
+def test_ac347_files_in_an_entry_s_own_folder_are_proposed_no_candidates(world):
+    """When every file of the folder whose name states no number lies in the folder of an Entry the template numbers,
+    the declaration proposes `candidates = "named"`, says why, and prints no hint; the first adoption numbers the
+    three entries alone, and `check` finds no unregistered file."""
+    clone = clone_of(world, COUNCIL, "council")
+    planned = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--plan")
+    assert planned.code == 0, planned.out + planned.err
+    lines = planned.out.splitlines()
+    assert '+candidates = "named"' in lines and '+file_name = "{n:04}-{title}.md"' in lines, planned.out
+    assert ("  candidates \"named\": every file the template does not name lies in an entry's own folder "
+            "(text/0003-council/)") in lines, planned.out
+    assert not any("hint:" in line for line in lines), planned.out
+    assert "  not candidates: 2 files the template does not name (0003-council/council-ja.md …)" in lines, planned.out
+    assert world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC").code == 0
+    world.commit_all(clone, "Declare text")
+    world.git(clone, "push", "-q", "origin", "main")
+    converged = world.tessr(clone, "setup", "converge", "--json")
+    assert converged.code == 0, converged.out + converged.err
+    checked = world.tessr(clone, "check", "--tree", "default", "--json")
+    assert checked.code == 0 and "E-ENTRY-UNREGISTERED" not in checked.out, checked.out
+
+
+@pytest.mark.parametrize("folder", ["drafts", "0009-orphan"])
+def test_ac347_a_folder_that_is_no_entry_s_keeps_the_hint(world, folder):
+    """One file outside an Entry's own folder, in a folder whose name states no number or states one no file of the
+    folder holds, keeps the default: every file a candidate, and the hint."""
+    clone = clone_of(world, {**COUNCIL, f"text/{folder}/idea.md": "# Idea\n"}, f"council-{folder}")
+    planned = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--plan")
+    assert planned.code == 0 and '+candidates = "named"' not in planned.out.splitlines(), planned.out
+    assert "  hint: 3 files of text are not numbered; if they are not records, declare candidates = \"named\"" in \
+        planned.out.splitlines(), planned.out
+
+
+def test_ac347_without_a_terminal_record_names_the_record(world):
+    """`setup declare --record <path>`, with no terminal, keeps that file a candidate and excludes the other; the plan
+    with no `--record` names the option; a file of no duplicate, or a second file of one number, is refused
+    `E-DECLARE-RECORD` and nothing is written."""
+    clone = clone_of(world, {path: text for path, text in TEXT.items() if not path.startswith("text/x/")}, "record")
+    planned = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--plan")
+    assert ("  record: when one file of a duplicate is the record, name it: tessr setup declare text --prefix RFC "
+            "--record <path>") in planned.out.splitlines(), planned.out
+    named = world.tessr(clone / "text", "setup", "declare", ".", "--prefix", "RFC", "--record", "0003-b.md", "--plan")
+    assert named.code == 0 and '+exclude = ["0003-a.md"]' in named.out.splitlines(), \
+        "--record is read from the current directory, as the folder is\n" + named.out + named.err
+    assert "  record:" not in named.out, named.out
+    for given, found in ((["text/0001-one.md"], "text/0001-one.md"),
+                         (["text/0003-a.md", "text/0003-b.md"], "text/0003-a.md and text/0003-b.md")):
+        refused = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--json",
+                              *[part for path in given for part in ("--record", path)])
+        assert refused.code == 1 and refused.json()["error"]["code"] == "E-DECLARE-RECORD", refused.out + refused.err
+        assert refused.json()["error"]["found"] == found, refused.out
+        assert not (clone / CONFIG).exists(), "a refused --record wrote the configuration"
+    declared = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--record", "text/0003-b.md")
+    assert declared.code == 0, declared.out + declared.err
+    world.commit_all(clone, "Declare text")
+    world.git(clone, "push", "-q", "origin", "main")
+    converged = world.tessr(clone, "setup", "converge", "--json")
+    assert converged.code == 0, converged.out + converged.err
+    resolved = world.tessr(clone, "resolve", "RFC-3", "--json")
+    assert resolved.code == 0 and resolved.json()["path"] == "text/0003-b.md", resolved.out + resolved.err
+
+
+def test_ac347_a_registry_with_a_ledger_is_proposed_no_change_of_candidates(world):
+    """Declared by hand with every file a candidate, and its Ledger created: `setup detect` proposes no `candidates`
+    line for a Registry whose Ledger exists, and keeps the hint."""
+    clone = clone_of(world, COUNCIL, "council-ledger")
+    world.write_config(clone, remote="origin", registries=(
+        'schema = 14\n\n[project]\nname = "ledger"\n\n[registries.text]\nprefix = "RFC"\ntitle = "Text"\ncounter_start = 1\n\n[registries.text.storage]\n'
+        'kind = "directory"\npath = "text"\nfile_name = "{n:04}-{title}.md"\n'))
+    world.commit_all(clone, "Declare text")
+    world.git(clone, "push", "-q", "origin", "main")
+    converged = world.tessr(clone, "setup", "converge", "--json")
+    assert converged.code == 0, converged.out + converged.err
+    planned = world.tessr(clone, "setup", "detect", "--plan")
+    assert planned.code == 0 and "+candidates" not in planned.out and "entry's own folder" not in planned.out, \
+        planned.out
