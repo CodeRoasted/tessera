@@ -49,6 +49,11 @@ Every other word in a command's place is refused as an unknown word is (section 
 
 *Amended* (built on 2026-11-20; RUL-167.6): a seventeenth word, `tessr explain [<word>]`.
 
+*Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): a top-level word, `tessr find [<registry>] …`
+(ADR-draft-73420e-2.2.3), listed in the short help under "Every day", after `brief`. It is a read, with `--tree`,
+`--json` and the stamp of every read (section 2.20). It writes nothing, so its `--plan` previews a read: what a query
+may filter on and what each filter leaves, with no text.
+
 ### 2.2. Help
 
 - **`tessr`, `tessr -h`, `tessr --help` and `tessr help`** print the short help on standard output and exit 0, in

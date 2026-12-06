@@ -20,6 +20,11 @@ must never change shared state, and must be closable at once without stopping th
   `text`, the user's message, and maps to `POST /v1/hint` with `{"text", "tree": "worktree"}`: it answers the Prompt
   hint's JSON (ADR-22.2), pointers with their titles and never a node's text, bounded by the hint's own 5 items, with
   no deadline of the hook's; the endpoint table opens `POST /v1/hint` to the MCP door beside the Prompt hint (AC-321).
+  *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): a ninth tool, `find`, listed after `kinds`. It maps to
+  `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its properties
+  (ADR-draft-73420e-2.2.10). The bounds below stay the outer ones. Once it is built, the closing sentence of the
+  three carriers below names it among the tools whose addresses may be cited: "that hint, find, list or brief
+  returned".
 - **The pointer-first habit** (RUL-157; decided, not built), carried where each client reads it, since none reads
   every carrier (AC-322):
   - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's
