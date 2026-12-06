@@ -44,8 +44,9 @@ approving review of its head is the validation, and nobody types a command:
    `validation`, and arms auto-merge as the App. A refusal is that check, failed, on the head, with its reason.
 3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
    like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
-   the App. It passes when the jobs `tessera`, `linux` and `identity` ran as this pull request's workflow runs on its
-   head and succeeded. When the change touches an owned path, an owner's approval must also cover the head: the
+   the App. It passes when every other check the rules of `main` require, read from GitHub at each run, is a job that
+   ran in this pull request's workflow runs on its head, from the workflow file that defines it, and succeeded; rules
+   it cannot read fail it. When the change touches an owned path, an owner's approval must also cover the head: the
    approved commit itself, the App's attested validation commit on top of it, or a clean "Update branch" merge of the
    Default branch. So a push after the approval, a status a branch posts, and a head whose message skips CI all leave
    `verdict` short of success. Then auto-merge lands the pull request.

@@ -20,8 +20,10 @@ is read again from the API or from git objects, never from the event that starte
 
 The `verdict` check. The ruleset requires it from the App, which only the Default branch's workflows can act as. It
 is a success when the head was judged and its review covers it:
-- the three required jobs, `tessera`, `linux` and `identity`, each ran on this head, in a workflow run of the event
-  `pull_request` of this pull request, from its workflow file, and succeeded. A status or a check run a branch's own
+- every check the base branch's rules require, but `verdict` itself, read from the host at each run (a rule that
+  cannot be read fails it), is a job that completed with success on this head, in the latest workflow run of the
+  event `pull_request` of this pull request, from the one workflow file of the Default branch that defines a job of
+  that name, under the integration the rule names. A status or a check run a branch's own
   workflow posts is neither a workflow run nor a job, and a head whose message skips CI has none;
 - when the change touches a path the owners' file of the Default branch gives an owner, an approval by one of that
   path's owners covers the head: the head is the approved commit, or the App's validation commit on top of a covered
@@ -54,6 +56,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -63,9 +66,7 @@ APP_SLUG = "coderoasted-tessera-validator"
 ATTESTATION = "validation"
 """The App's check run on a validation commit, `external_id` the approved commit it validates."""
 VERDICT = "verdict"
-REQUIRED = ((".github/workflows/tessera.yml", "tessera"), (".github/workflows/tests.yml", "linux"),
-            (".github/workflows/identity.yml", "identity"))
-"""The ruleset's required checks: the workflow file that runs each, and the job whose name the check carries."""
+WORKFLOWS = ".github/workflows/"
 GATE = (".github/", "action.yml", "ci/")
 """A pull request that changes the gate is validated at the desk: these files decide what the App's key may do."""
 SKIP_CI = ("[skip ci]", "[ci skip]", "[no ci]", "[skip actions]", "[actions skip]")
@@ -79,9 +80,9 @@ TEXT_LIMIT = 60000
 DRAFTS = "drafts"
 """The App's check run on a head that says what it drafts: `neutral`, `external_id` the count of drafted acts, when
 it drafts some; `success` when it drafts none; `failure` when its plan is refused."""
-AFTER_VALIDATION = ("tessera", "linux")
-"""The required jobs a head that drafts acts cannot pass: `tessera` refuses its Provisional ids, and the tests run
-after the validation. `verdict` judges them on the validated head."""
+AFTER_VALIDATION = ("tessera", "linux", "windows")
+"""The jobs a head that drafts acts cannot pass, whether or not a rule requires them: `tessera` refuses its
+Provisional ids, and the tests of both legs run after the validation. `verdict` judges them on the validated head."""
 DRAFTS_WAIT = 600
 """How many seconds the tests workflow waits for the App's `drafts` on its head before it runs every test."""
 DRAFTS_POLL = 15
@@ -330,20 +331,91 @@ def of_this_pull_request(run: dict, pull: dict) -> bool:
         (run.get("head_repository") or {}).get("full_name") == head
 
 
+def required_checks(api: Api, branch: str) -> list[tuple[str, int | None]]:
+    """The checks the rules of `branch` require, each with the integration its rule names, read from the host now,
+    `verdict` itself left out. A Refusal when they cannot be read, so the verdict fails closed."""
+    status, answer = api.call("GET", api.repo(f"rules/branches/{urllib.parse.quote(branch, safe='')}?per_page=100"))
+    if status != 200 or not isinstance(answer, list):
+        raise Refusal(f"the rules of {branch} cannot be read (HTTP {status}), so no required check can be judged")
+    rules = [rule for rule in answer if isinstance(rule, dict) and rule.get("type") == "required_status_checks"]
+    if not rules:
+        raise Refusal(f"the rules of {branch} require no status check, not even {VERDICT}: nothing says what to judge")
+    found: dict[str, int | None] = {}
+    try:
+        for rule in rules:
+            for check in rule["parameters"]["required_status_checks"]:
+                context, integration = str(check["context"]), check.get("integration_id")
+                if context != VERDICT:
+                    found[context] = int(integration) if integration is not None else None
+    except (KeyError, TypeError, ValueError) as error:
+        raise Refusal(f"the rules of {branch} hold a required check this check does not read: {error!r}") from error
+    return sorted(found.items())
+
+
+def job_names(text: str) -> list[str]:
+    """The check name of each job a workflow file defines: its `name`, or its id when it has none. Only the form
+    this repository's workflows use is read: `jobs:` at the margin, each job's id indented two spaces, its `name`
+    four; a name that is an expression names no fixed check."""
+    names: list[str] = []
+    in_jobs = False
+    for line in text.splitlines():
+        if line and not line.startswith((" ", "#")):
+            in_jobs = line.rstrip() == "jobs:"
+            continue
+        if not in_jobs:
+            continue
+        if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":") and \
+                not line.lstrip().startswith("#"):
+            names.append(line.strip()[:-1])
+        elif line.startswith("    name: ") and not line.startswith("     ") and names:
+            named = line[len("    name: "):].strip().strip("'\"")
+            names[-1] = "" if "${{" in named else named
+    return [name for name in names if name]
+
+
+def workflow_of(git_dir: str, commit: str) -> dict[str, list[str]]:
+    """Each check name a job of the Default branch's workflows carries, and the files that define it."""
+    listed = git(git_dir, "ls-tree", "--name-only", commit, WORKFLOWS).stdout.split("\n")
+    found: dict[str, list[str]] = {}
+    for path in sorted(path for path in listed if path.endswith((".yml", ".yaml"))):
+        for name in job_names(git(git_dir, "show", f"{commit}:{path}").stdout):
+            found.setdefault(name, []).append(path)
+    return found
+
+
+def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tuple[str, str, int | None]]:
+    """The required checks as jobs: the one workflow file of `commit` that defines each, its name, its integration.
+    A Refusal when a check is no job of exactly one workflow file, so the verdict fails closed."""
+    files = workflow_of(git_dir, commit)
+    jobs = []
+    for context, integration in required_checks(api, branch):
+        defined = files.get(context, [])
+        if len(defined) != 1:
+            raise Refusal(f"the required check {context} is a job of {len(defined)} workflow files of {branch}, not one:"
+                          f" {', '.join(defined) or 'none'}")
+        jobs.append((defined[0], context, integration))
+    return jobs
+
+
 def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str,
-               required: tuple[tuple[str, str], ...] = REQUIRED) -> tuple[list, list]:
+               required: list[tuple[str, str, int | None]],
+               integration_of: Callable[[dict], int | None]) -> tuple[list, list]:
     """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. Each is judged
     as a job of the latest run of its own workflow file, of this pull request, on this head: it counts once it has
     completed, whatever the run's other jobs still do, so a job no check requires never holds the verdict. A job
-    skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts."""
+    skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts. `required` holds
+    each job's workflow file, name and the integration its rule names (None: any)."""
     waiting, failed = [], []
-    for path, job in required:
+    for path, job, integration in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
                 and str(run.get("path", "")).split("@", 1)[0] == path and of_this_pull_request(run, pull)]
         if not mine:
             waiting.append(f"{job}: no run of {path} for this head yet")
             continue
         run = max(mine, key=lambda found: found["id"])
+        if integration is not None and integration_of(run) != integration:
+            failed.append(f"{job}: run {run['id']} is not of the integration {integration} its rule names")
+            continue
         named = [found for found in jobs_of(run) if found.get("name") == job]
         if not named:
             if run.get("status") == "completed":
@@ -529,7 +601,8 @@ def pulls_of_event(api: Api) -> list[int]:
 def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
           dismiss: Callable[[int, str], str | None] | None = None) -> tuple[str, str | None, str, list[str]]:
     """The verdict on the pull request's present head, which drafts `drafts` acts: its status, conclusion, title and
-    lines. A head that drafts acts is never a success: its `tessera` and `linux` are judged on the validated head.
+    lines. A head that drafts acts is never a success: its required jobs among `AFTER_VALIDATION` are judged on the
+    validated head.
     `dismiss(review, message)` dismisses a stale approval and returns None, or the reason it could not."""
     head = pull["head"]["sha"]
     default = os.environ["DEFAULT_BRANCH"]
@@ -546,12 +619,17 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
     fetch_pull(git_dir, pull["number"])
     message = git(git_dir, "log", "-1", "--format=%B", head).stdout
     runs = api.pages(api.repo(f"actions/runs?head_sha={head}&event=pull_request"), "workflow_runs")
-    required = tuple(item for item in REQUIRED if not drafts or item[1] not in AFTER_VALIDATION)
+    every = required_jobs(api, git_dir, default, "refs/validator/main")
+    required = [item for item in every if not drafts or item[1] not in AFTER_VALIDATION]
     waiting, failed = judge_jobs(runs, lambda run: api.pages(api.repo(f"actions/runs/{run['id']}/jobs?filter=latest"),
-                                                             "jobs"), pull, head, required)
+                                                             "jobs"), pull, head, required,
+                                 lambda run: (api.get(api.repo(f"check-suites/{run['check_suite_id']}")).get("app")
+                                              or {}).get("id"))
+    lines.append("required: " + ", ".join(job for _, job, _ in every))
     if drafts:
-        lines.append(f"drafts: {quantity(drafts, 'act', 'acts')}; {' and '.join(AFTER_VALIDATION)} are judged on the"
-                     " validated head")
+        later = [job for _, job, _ in every if job in AFTER_VALIDATION]
+        lines.append(f"drafts: {quantity(drafts, 'act', 'acts')}; {' and '.join(later) or 'no required job'} judged on"
+                     " the validated head")
     if waiting and skips_ci(message):
         failed.append("this head's message skips CI, so no required job runs on it: push a commit whose message does"
                       " not")

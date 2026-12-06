@@ -7,7 +7,8 @@
 #
 # It never checks out, installs or runs the pull request's tree: `ci/validator.py verdict`, from the Default branch's
 # checkout, fetches the head's git objects and reads the API. The verdict on the present head is a success when the
-# jobs `tessera`, `linux` and `identity` ran on it as workflow runs of this pull request and passed, and, when the
+# checks the base branch's rules require (read at each run, `verdict` itself aside) ran on it as jobs of this pull
+# request's workflow runs and passed, and, when the
 # change touches an owned path, an owner's approval covers the head: the approved commit itself, the App's attested
 # validation commit on it, or a clean merge of the Default branch into it.
 #

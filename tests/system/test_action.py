@@ -948,6 +948,14 @@ def test_an_approval_covers_its_commit_the_apps_attested_validation_on_it_and_a_
     assert module.uncovered({"docs.md": ("owner",)}, {"someone": (later, 8)}, later, graph) == ["docs.md"]
 
 
+REQUIRED_NOW = [(".github/workflows/tessera.yml", "tessera", 15368), (".github/workflows/tests.yml", "linux", 15368),
+                (".github/workflows/identity.yml", "identity", 15368)]
+
+
+def actions_app(run):
+    return 15368
+
+
 @pytest.mark.reads_repository
 def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from_their_own_files():
     """A status or a check run that a branch's workflow posts is no workflow run of the event `pull_request`, and a run
@@ -966,35 +974,41 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
             3: [{"name": "identity", "status": "completed", "conclusion": "success"}], 4: [{"name": "tessera", "status": "completed", "conclusion": "failure"}]}
     green = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml"),
              run(3, ".github/workflows/identity.yml")]
-    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == ([], [])
+    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app) == ([], [])
     waiting, failed = module.judge_jobs(green + [run(4, ".github/workflows/tessera.yml")],
-                                        lambda found: jobs[found["id"]], pull, head)
+                                        lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app)
     assert waiting == [] and failed == ["tessera: run 4 concluded failure"], failed
     for stranger in (run(1, ".github/workflows/forged.yml"), run(1, ".github/workflows/tessera.yml", number=6),
                      run(1, ".github/workflows/tessera.yml", base="evil"),
                      run(1, ".github/workflows/tessera.yml", event="push")):
-        waiting, failed = module.judge_jobs([stranger] + green[1:], lambda found: jobs[found["id"]], pull, head)
+        waiting, failed = module.judge_jobs([stranger] + green[1:], lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app)
         assert waiting == ["tessera: no run of .github/workflows/tessera.yml for this head yet"] and failed == []
     waiting, _ = module.judge_jobs([run(1, ".github/workflows/tessera.yml", status="queued")] + green[1:],
-                                   lambda found: [] if found["id"] == 1 else jobs[found["id"]], pull, head)
+                                   lambda found: [] if found["id"] == 1 else jobs[found["id"]], pull, head,
+                                   REQUIRED_NOW, actions_app)
     assert waiting == ["tessera: run 1 is queued, and job tessera not started"], waiting
     # The Windows leg, or any job no check requires, still running in the run that holds `linux` holds nothing.
     jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "success"},
                {"name": "windows part 9", "status": "in_progress", "conclusion": None}]
     running = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml", status="in_progress"),
                run(3, ".github/workflows/identity.yml")]
-    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == ([], [])
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app) == ([], [])
     jobs[2] = [{"name": "linux", "status": "in_progress", "conclusion": None}]
-    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app) == (
         ["linux: job linux of run 2 is in_progress"], [])
     jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "skipped"}]
-    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app) == (
         [], ["linux: run 2 concluded skipped"])
     jobs[2] = [{"name": "part 1", "status": "completed", "conclusion": "success"}]
-    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == (
+    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app) == (
         [], ["linux: run 2 of .github/workflows/tests.yml has no job linux"])
-    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, actions_app) == (
         ["linux: run 2 is in_progress, and job linux not started"], [])
+    # A run of another integration than the one the rule names is not the job the rule requires.
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "success"}]
+    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head, REQUIRED_NOW, lambda found: 99) == (
+        [], [f"{job}: run {number} is not of the integration 15368 its rule names"
+             for number, (_, job, _) in enumerate(REQUIRED_NOW, 1)])
     fork = {"number": 9, "base": {"ref": "main", "repo": {"full_name": "o/r"}},
             "head": {"ref": "work", "repo": {"full_name": "f/r"}}}
     assert module.of_this_pull_request({"pull_requests": [], "head_branch": "work",
@@ -1156,6 +1170,7 @@ def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_
     module.git(repo, "update-ref", "refs/validator/main", "main")
     monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
     monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [("/docs.md", ("owner",))])
+    monkeypatch.setattr(module, "required_jobs", lambda api, git_dir, branch, commit: REQUIRED_NOW)
     monkeypatch.setenv("DEFAULT_BRANCH", "main")
     pull = {"number": 5, "head": {"sha": head, "ref": "work", "repo": {"full_name": "o/r", "owner": {"login": "o"}}},
             "base": {"ref": "main", "repo": {"full_name": "o/r"}}}
@@ -1171,6 +1186,10 @@ def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_
         def repo(self, path):
             return f"repos/o/r/{path}"
 
+        def get(self, path):
+            assert path.startswith("repos/o/r/check-suites/"), path
+            return {"app": {"id": 15368}}
+
         def pages(self, path, key=None):
             if path.startswith("repos/o/r/pulls?"):
                 return [pull]
@@ -1178,6 +1197,7 @@ def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_
                 return self.reviews
             if path.startswith("repos/o/r/actions/runs?"):
                 return [{"id": number, "event": "pull_request", "head_sha": head, "status": "completed",
+                         "check_suite_id": number,
                          "path": workflow_path, "pull_requests": [{"number": 5, "base": {"ref": "main"}}]}
                         for number, workflow_path in ((1, ".github/workflows/tessera.yml"),
                                                       (2, ".github/workflows/tests.yml"),
@@ -1263,6 +1283,7 @@ def test_verdict_dismisses_an_approval_a_later_push_left_behind_and_never_on_a_v
     monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
     monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [("/docs.md", ("owner",))])
     monkeypatch.setattr(module, "attested_parent", lambda api, commit: approved if commit == validation else None)
+    monkeypatch.setattr(module, "required_jobs", lambda api, git_dir, branch, commit: REQUIRED_NOW)
     monkeypatch.setenv("DEFAULT_BRANCH", "main")
 
     class Host:
@@ -1306,3 +1327,49 @@ def test_verdict_dismisses_an_approval_a_later_push_left_behind_and_never_on_a_v
     assert module.attesting(forged, {"owner": (approved, 9)}, module.Graph(repo, "main", {}.get))
     assert judged(forged)[0] == [], "it waits for the next run, which a push on top of it starts"
     assert not module.attesting(later, {"owner": (approved, 9)}, module.Graph(repo, "main", {}.get))
+
+
+class Rules:
+    """The host's answer to `GET rules/branches/main`."""
+
+    def __init__(self, status, answer):
+        self.status, self.answer, self.asked = status, answer, []
+
+    def repo(self, path):
+        return f"repos/o/r/{path}"
+
+    def call(self, method, path, body=None):
+        self.asked.append((method, path))
+        return self.status, self.answer
+
+
+def required_rule(*contexts):
+    checks = [{"context": context, "integration_id": 6076469 if context == "verdict" else 15368} for context in contexts]
+    return [{"type": "deletion"}, {"type": "required_status_checks",
+                                   "parameters": {"required_status_checks": checks, "strict_required_status_checks_policy": True}}]
+
+
+@pytest.mark.reads_repository
+def test_verdict_judges_the_checks_the_rules_require_now_and_fails_closed_when_it_cannot_read_them():
+    """The rules are read at each run: `windows` is judged once a rule requires it and no longer once none does, each
+    check as the job of the one workflow file of the Default branch that defines it."""
+    module = validator_module()
+    without = Rules(200, required_rule("tessera", "linux", "identity", "verdict"))
+    assert module.required_checks(without, "main") == [("identity", 15368), ("linux", 15368), ("tessera", 15368)]
+    assert without.asked == [("GET", "repos/o/r/rules/branches/main?per_page=100")]
+    tree = str(REPO)
+    assert module.required_jobs(without, tree, "main", "HEAD") == [
+        (".github/workflows/identity.yml", "identity", 15368), (".github/workflows/tests.yml", "linux", 15368),
+        (".github/workflows/tessera.yml", "tessera", 15368)]
+    with_windows = Rules(200, required_rule("tessera", "linux", "identity", "windows", "verdict"))
+    assert (".github/workflows/tests-windows.yml", "windows", 15368) in module.required_jobs(with_windows, tree, "main",
+                                                                                              "HEAD")
+    for unreadable in (Rules(404, {"message": "Not Found"}), Rules(500, None), Rules(200, {"rules": []}),
+                       Rules(200, [{"type": "deletion"}]), Rules(200, [{"type": "required_status_checks"}])):
+        with pytest.raises(module.Refusal):
+            module.required_checks(unreadable, "main")
+    for ambiguous in ("drafting", "no-such-job"):
+        with pytest.raises(module.Refusal, match=f"the required check {ambiguous} is a job of"):
+            module.required_jobs(Rules(200, required_rule(ambiguous, "verdict")), tree, "main", "HEAD")
+    assert module.job_names("on: push\njobs:\n  a:\n    runs-on: x\n  b:\n    name: B\n    steps: []\n"
+                            "  c:\n    name: part ${{ matrix.part }}\n") == ["a", "B"]
