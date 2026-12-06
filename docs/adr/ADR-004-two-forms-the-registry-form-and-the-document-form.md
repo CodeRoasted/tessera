@@ -252,4 +252,4 @@ Tessera must work on their documents as they are, without guessing.
 - AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
-- AC-draft-663908-1 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
+- AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words

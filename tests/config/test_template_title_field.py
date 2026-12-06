@@ -1,4 +1,4 @@
-"""AC-draft-663908-1 (ADR-4.2): a file name Tessera renders from a title holds a `{title}` field of at most 60
+"""AC-495 (ADR-4.2): a file name Tessera renders from a title holds a `{title}` field of at most 60
 characters, Unicode code points, cut between words; a heading's slug, a declared name's key, the Entry's title and a
 `{title}` text carried over from an existing name stay whole.
 

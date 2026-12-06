@@ -11381,7 +11381,7 @@ act that writes a Ledger, `b` minting on top of it in the same Ledger: `tessr re
 0, and the remote's Ledger records the act once, in the commit `a` pushed. Where the head read back is `b`'s commit
 built on the parent of `a`'s, `a`'s push is a loss, as AC-10 states.
 
-## AC-draft-663908-1 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
+## AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
 
 Under `file_name = "{PREFIX}-{n:03}-{title}.md"` and the `ascii` slug policy, `tessr mint adr "<title>"` writes:
 
