@@ -7,6 +7,7 @@ as the default branch's job runs it."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -833,7 +834,9 @@ def test_the_bell_runs_the_pull_requests_definition_so_it_holds_no_permission_an
 @pytest.mark.reads_repository
 def test_only_the_default_branchs_definitions_name_a_secret_and_each_in_the_environment_validation():
     """A secret of the repository's scope reaches every workflow a pull request defines; the App's key is an
-    environment secret, named only by the jobs of the two workflows that run the Default branch's definition."""
+    environment secret, named only by the jobs of the two workflows that run the Default branch's definition. The
+    one job that runs `tessr` on a pull request's tree before any approval, verdict.yml's `drafts`, enters no
+    environment and names no secret: a step that ran code there could read every secret its job was given."""
     for path in sorted((REPO / ".github/workflows").glob("*.yml")):
         text = path.read_text("utf-8")
         if path.stem not in ("validator", "verdict"):
@@ -842,7 +845,12 @@ def test_only_the_default_branchs_definitions_name_a_secret_and_each_in_the_envi
         loaded = workflow(path.stem)
         assert set(loaded["on"]) <= {"workflow_run", "workflow_dispatch", "pull_request_target"}, loaded["on"]
         for name, job in loaded["jobs"].items():
-            assert job["environment"] == "validation", (path.name, name)
+            if (path.stem, name) == ("verdict", "drafts"):
+                assert "environment" not in job and "secrets." not in json.dumps(job), job
+                assert set(job["permissions"].values()) == {"read"}, job["permissions"]
+            else:
+                assert job["environment"] == "validation", (path.name, name)
+                assert "python3 -I ci/validator.py drafts" not in json.dumps(job), (path.name, name)
             assert "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)" in job["if"]
             for step in job["steps"]:
                 assert "ref" not in step.get("with", {}), (path.name, step)
@@ -855,6 +863,8 @@ def test_the_validator_runs_a_pinned_build_and_the_app_slug_is_one_name():
     module = validator_module()
     pinned = workflow("validator")["jobs"]["validate"]["env"]["TESSR_COMMIT"]
     assert re.fullmatch(r"[0-9a-f]{40}", pinned), pinned
+    assert workflow("verdict")["jobs"]["drafts"]["env"]["TESSR_COMMIT"] == pinned, "the drafts' plan and the validation" \
+        " run one build"
     identity = (REPO / ".github/workflows/identity.yml").read_text("utf-8")
     assert f"APP_SLUG: {module.APP_SLUG}\n" in identity
     assert "\nimport tessr" not in (REPO / "ci/validator.py").read_text("utf-8")
@@ -951,9 +961,9 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
         return {"id": identifier, "event": event, "head_sha": head, "path": path, "status": status,
                 "pull_requests": [{"number": number, "base": {"ref": base}}]}
 
-    jobs = {1: [{"name": "tessera", "conclusion": "success"}], 2: [{"name": "linux", "conclusion": "success"},
-                                                                    {"name": "windows", "conclusion": "failure"}],
-            3: [{"name": "identity", "conclusion": "success"}], 4: [{"name": "tessera", "conclusion": "failure"}]}
+    jobs = {1: [{"name": "tessera", "status": "completed", "conclusion": "success"}], 2: [{"name": "linux", "status": "completed", "conclusion": "success"},
+                                                                    {"name": "windows", "status": "completed", "conclusion": "failure"}],
+            3: [{"name": "identity", "status": "completed", "conclusion": "success"}], 4: [{"name": "tessera", "status": "completed", "conclusion": "failure"}]}
     green = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml"),
              run(3, ".github/workflows/identity.yml")]
     assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == ([], [])
@@ -966,8 +976,25 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
         waiting, failed = module.judge_jobs([stranger] + green[1:], lambda found: jobs[found["id"]], pull, head)
         assert waiting == ["tessera: no run of .github/workflows/tessera.yml for this head yet"] and failed == []
     waiting, _ = module.judge_jobs([run(1, ".github/workflows/tessera.yml", status="queued")] + green[1:],
-                                   lambda found: jobs[found["id"]], pull, head)
-    assert waiting == ["tessera: run 1 is queued"]
+                                   lambda found: [] if found["id"] == 1 else jobs[found["id"]], pull, head)
+    assert waiting == ["tessera: run 1 is queued, and job tessera not started"], waiting
+    # The Windows leg, or any job no check requires, still running in the run that holds `linux` holds nothing.
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "success"},
+               {"name": "windows part 9", "status": "in_progress", "conclusion": None}]
+    running = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml", status="in_progress"),
+               run(3, ".github/workflows/identity.yml")]
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == ([], [])
+    jobs[2] = [{"name": "linux", "status": "in_progress", "conclusion": None}]
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+        ["linux: job linux of run 2 is in_progress"], [])
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "skipped"}]
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+        [], ["linux: run 2 concluded skipped"])
+    jobs[2] = [{"name": "part 1", "status": "completed", "conclusion": "success"}]
+    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == (
+        [], ["linux: run 2 of .github/workflows/tests.yml has no job linux"])
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+        ["linux: run 2 is in_progress, and job linux not started"], [])
     fork = {"number": 9, "base": {"ref": "main", "repo": {"full_name": "o/r"}},
             "head": {"ref": "work", "repo": {"full_name": "f/r"}}}
     assert module.of_this_pull_request({"pull_requests": [], "head_branch": "work",
@@ -976,3 +1003,306 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
                                             "head_repository": {"full_name": "o/r"}}, pull)
     assert module.skips_ci("Fix\n\n[skip ci]") and module.skips_ci("x\n\nskip-checks: true") and \
         not module.skips_ci("skip the CI flakes")
+
+
+# -- What a head drafts (ci/validator.py): the App's `drafts`, its comment, the tests' short cut and `verdict` ----------
+
+def the_tests_workflow(name: str = "tests") -> dict:
+    import yaml
+    loaded = yaml.safe_load((REPO / f".github/workflows/{name}.yml").read_text("utf-8"))
+    loaded["on"] = loaded.pop(True)
+    return loaded
+
+
+@pytest.mark.reads_repository
+def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_never_skip_a_verdict_job_otherwise():
+    """Every part waits for `drafting` and runs only on its `false`; `linux` and `windows` run unless it says `true`,
+    so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped. The Windows leg is a
+    workflow of its own, so the `tests` run that holds `linux` completes, and starts `verdict`, without waiting for it."""
+    linux, windows = the_tests_workflow()["jobs"], the_tests_workflow("tests-windows")["jobs"]
+    assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
+    assert set(windows) == {"drafting", "windows-part", "windows"}, sorted(windows)
+    assert linux["drafting"] == windows["drafting"], "one reader, the same in both legs"
+    reader = linux["drafting"]
+    checkout = reader["steps"][0]
+    assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}", checkout
+    assert reader["steps"][1]["run"].startswith("python3 -I ci/validator.py drafting || {\n"), reader["steps"][1]
+    assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
+    assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
+    assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
+    for jobs, name in ((linux, "part"), (linux, "unicode-15"), (windows, "windows-part")):
+        assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
+            "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, jobs[name]["if"])
+    for jobs, name in ((linux, "linux"), (windows, "windows")):
+        assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
+            "${{ always() && needs.drafting.outputs.drafting != 'true' && ("), (name, jobs[name]["if"])
+    assert "tests-windows" not in workflow("verdict")["on"]["workflow_run"]["workflows"]
+
+
+def a_drafts_check(identifier, conclusion, count="0", slug=None, status="completed"):
+    return {"id": identifier, "status": status, "conclusion": conclusion, "external_id": count,
+            "app": {"slug": slug or validator_module().APP_SLUG}}
+
+
+class FakeApi:
+    """The host's answers a test gives, and the writes the code makes."""
+
+    def __init__(self, module, check_runs=(), comments=()):
+        self.module = module
+        self.check_runs = list(check_runs)
+        self.comments = [dict(comment) for comment in comments]
+        self.writes: list[tuple[str, str, dict]] = []
+        self.repository = "o/r"
+
+    def repo(self, path):
+        return f"repos/o/r/{path}"
+
+    def pages(self, path, key=None):
+        if "/check-runs?" in path:
+            assert "check_name=drafts" in path, path
+            return list(self.check_runs)
+        assert path.endswith("/comments"), path
+        return [dict(comment) for comment in self.comments]
+
+    def call(self, method, path, body=None):
+        self.writes.append((method, path, body))
+        return (201 if method == "POST" else 200), {}
+
+
+@pytest.mark.reads_repository
+def test_only_the_apps_completed_drafts_check_says_a_head_drafts_and_only_neutral_counts():
+    module = validator_module()
+    assert module.drafted_count(module.drafts_check(FakeApi(module, [a_drafts_check(1, "neutral", "2")]), "h")) == 2
+    newest = [a_drafts_check(1, "neutral", "2"), a_drafts_check(3, "success")]
+    assert module.drafted_count(module.drafts_check(FakeApi(module, newest), "h")) == 0
+    forged = [a_drafts_check(1, "neutral", "2", slug="github-actions"), a_drafts_check(2, "neutral", "3", status="queued")]
+    assert module.drafts_check(FakeApi(module, forged), "h") is None
+    assert module.drafted_count(None) == 0 and module.drafted_count(a_drafts_check(1, "failure", "4")) == 0
+    assert module.drafted_count(a_drafts_check(1, "neutral", "x")) == 0
+
+
+@pytest.mark.reads_repository
+def test_a_plan_names_its_grants_and_endings_and_a_plan_of_another_shape_or_head_is_not_read():
+    module = validator_module()
+    answer = {"sync": {"grants": [{"draft": "ZZ-draft-0a0a0a-1", "id": "ZZ-4", "path": "docs/a.md"},
+                                  {"adopt": "docs/x.md", "id": "ZZ-9", "path": "docs/x.md"}],
+                       "endings": [{"act": "retire", "key": "ZZ-3", "successor": "ZZ-4"}]}}
+    assert module.drafted(answer) == ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4", "adopt docs/x.md \u2192 ZZ-9",
+                                      "retire ZZ-3, superseded by ZZ-4"]
+    assert module.drafted({"sync": {"grants": []}}) == []
+    head = "a" * 40
+    good = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4"], "text": ""}
+    assert module.sound_plan(good, head) == good
+    for bad in ({**good, "head": "b" * 40}, {**good, "state": "granted"}, {**good, "lines": "ZZ-1"},
+                {**good, "lines": []}, {**good, "state": "none"}, {**good, "text": None}, None, []):
+        assert module.sound_plan(bad, head) is None, bad
+
+
+@pytest.mark.reads_repository
+def test_the_apps_one_comment_says_what_the_head_drafts_and_is_edited_in_place(monkeypatch):
+    module = validator_module()
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_RUN_ID", "4242")
+    head = "c0ffee" + "0" * 34
+    plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4"], "text": ""}
+    body = module.drafts_comment(plan)
+    assert body.startswith(module.MARK + "\nThis pull request drafts 1 act. Approving it validates it: "
+                           "`ZZ-draft-0a0a0a-1 \u2192 ZZ-4`. Until then, checks that refuse provisional ids are expected"
+                           " to fail"), body
+    first = FakeApi(module)
+    module.say_drafts(first, 7, plan)
+    (check, comment) = first.writes
+    assert check[1] == "repos/o/r/check-runs" and check[2]["conclusion"] == "neutral" and check[2]["external_id"] == "1"
+    assert check[2]["details_url"] == "https://github.com/o/r/actions/runs/4242", "the run that posted it, not the homepage"
+    assert check[2]["output"]["title"] == "1 drafted act: approving the head validates it", check
+    assert comment == ("POST", "repos/o/r/issues/7/comments", {"body": body})
+    bot = {"login": f"{module.APP_SLUG}[bot]"}
+    planted = {"id": 1, "user": {"login": "someone"}, "body": module.MARK + "\nplanted"}
+    standing = {"id": 5, "user": bot, "body": body}
+    again = FakeApi(module, comments=[planted, standing])
+    module.say_drafts(again, 7, plan)
+    assert [write[0] for write in again.writes] == ["POST"], "the same words are not written again"
+    validated = {"head": "d" * 40, "state": "none", "lines": [], "text": ""}
+    after = FakeApi(module, comments=[planted, standing])
+    module.say_drafts(after, 7, validated)
+    assert after.writes[0][2]["conclusion"] == "success" and after.writes[0][2]["external_id"] == "0"
+    assert after.writes[1] == ("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(validated)})
+    assert module.drafts_comment(validated).endswith("This pull request drafts no act at `dddddddddddd`: the tests run in"
+                                                     " full.")
+    for quiet in (validated, {**validated, "state": "refused", "text": "tessr system fetch: HTTP 502"}):
+        never = FakeApi(module, comments=[planted])
+        module.say_drafts(never, 7, quiet)
+        assert [write[0] for write in never.writes] == ["POST"], "no comment is started for a head that drafts nothing"
+
+
+@pytest.mark.reads_repository
+def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_on_any_other(tmp_path, monkeypatch):
+    """The short cut cannot pass for a head that drafts nothing: there `linux` skipped is a failure. On a head that
+    drafts acts, `verdict` is in progress at best, whatever `tessera` and `linux` say."""
+    module = validator_module()
+    repo = str(tmp_path)
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    run_bounded(["git", "init", "-q", "-b", "main", repo], check=True)
+    write_lf(tmp_path / "base.txt", "base\n")
+    module.git(repo, "add", "base.txt")
+    module.git(repo, "commit", "-q", "-m", "base", env=env)
+    module.git(repo, "switch", "-q", "-c", "work")
+    write_lf(tmp_path / "docs.md", "ZZ-draft-0a0a0a-1\n")
+    module.git(repo, "add", "docs.md")
+    module.git(repo, "commit", "-q", "-m", "a draft", env=env)
+    head = module.git(repo, "rev-parse", "HEAD").stdout.strip()
+    module.git(repo, "update-ref", "refs/validator/main", "main")
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [("/docs.md", ("owner",))])
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+    pull = {"number": 5, "head": {"sha": head, "ref": "work", "repo": {"full_name": "o/r", "owner": {"login": "o"}}},
+            "base": {"ref": "main", "repo": {"full_name": "o/r"}}}
+    jobs = {1: [{"name": "tessera", "status": "completed", "conclusion": "failure"}],
+            2: [{"name": "linux", "status": "completed", "conclusion": "skipped"}, {"name": "drafting", "status": "completed", "conclusion": "success"}],
+            3: [{"name": "identity", "status": "completed", "conclusion": "success"}]}
+
+    class Host:
+        def __init__(self, reviews, identity="success"):
+            self.reviews = reviews
+            jobs[3] = [{"name": "identity", "status": "completed", "conclusion": identity}]
+
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def pages(self, path, key=None):
+            if path.startswith("repos/o/r/pulls?"):
+                return [pull]
+            if "/reviews" in path:
+                return self.reviews
+            if path.startswith("repos/o/r/actions/runs?"):
+                return [{"id": number, "event": "pull_request", "head_sha": head, "status": "completed",
+                         "path": workflow_path, "pull_requests": [{"number": 5, "base": {"ref": "main"}}]}
+                        for number, workflow_path in ((1, ".github/workflows/tessera.yml"),
+                                                      (2, ".github/workflows/tests.yml"),
+                                                      (3, ".github/workflows/identity.yml"))]
+            assert "/jobs?" in path, path
+            return jobs[int(path.split("/runs/")[1].split("/")[0])]
+
+    approved = [{"id": 9, "user": {"login": "owner"}, "state": "APPROVED", "commit_id": head}]
+    assert module.judge(Host([]), repo, pull, 1)[:3] == ("in_progress", None, "waiting for the owner's approval: 1 draft")
+    assert module.judge(Host(approved), repo, pull, 2)[:3] == ("in_progress", None,
+                                                              "approved, waiting for the validation: 2 drafts")
+    assert module.judge(Host(approved, identity="failure"), repo, pull, 1)[:2] == ("completed", "failure")
+    status, conclusion, _, lines = module.judge(Host(approved), repo, pull, 0)
+    assert (status, conclusion) == ("completed", "failure"), lines
+    assert "failed: linux: run 2 concluded skipped" in lines and "failed: tessera: run 1 concluded failure" in lines
+    jobs[1] = [{"name": "tessera", "status": "completed", "conclusion": "success"}]
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "success"}]
+    assert module.judge(Host(approved), repo, pull, 0)[:3] == ("completed", "success",
+                                                              "judged, and covered by the owner's approval")
+
+
+@pytest.mark.reads_repository
+def test_the_tests_run_every_test_unless_the_app_says_the_head_drafts_acts(tmp_path, monkeypatch):
+    module = validator_module()
+    out = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("READ_TOKEN", "t")
+    monkeypatch.setenv("HEAD_SHA", "h" * 40)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: None)
+
+    def answer(event, checks):
+        write_lf(out, "")
+        monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+        monkeypatch.setattr(module, "drafts_check", lambda api, head: checks.pop(0) if checks else None)
+        assert module.drafting() == 0
+        return out.read_text("utf-8")
+
+    monkeypatch.setattr(module, "DRAFTS_WAIT", 60)
+    assert answer("push", [a_drafts_check(1, "neutral", "1")]) == "drafting=false\n", "a push tests every head"
+    assert answer("pull_request", [None, None, a_drafts_check(1, "neutral", "3")]) == "drafting=true\n"
+    assert answer("pull_request", [a_drafts_check(1, "success")]) == "drafting=false\n"
+    assert answer("pull_request", [a_drafts_check(1, "failure")]) == "drafting=false\n"
+    monkeypatch.setattr(module, "DRAFTS_WAIT", 0)
+    assert answer("pull_request", []) == "drafting=false\n", "no answer runs every test"
+
+    def broken(api, head):
+        raise RuntimeError("GET: HTTP 502")
+
+    write_lf(out, "")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setattr(module, "drafts_check", broken)
+    assert module.drafting() == 0 and out.read_text("utf-8") == "drafting=false\n"
+
+
+@pytest.mark.reads_repository
+def test_verdict_dismisses_an_approval_a_later_push_left_behind_and_never_on_a_validation_or_a_clean_update(
+        tmp_path, monkeypatch):
+    module = validator_module()
+    repo = str(tmp_path)
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    run_bounded(["git", "init", "-q", "-b", "main", repo], check=True)
+
+    def commit(path, text, message):
+        write_lf(tmp_path / path, text)
+        module.git(repo, "add", path)
+        module.git(repo, "commit", "-q", "-m", message, env=env)
+        return module.git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    commit("base.txt", "base\n", "base")
+    module.git(repo, "switch", "-q", "-c", "work")
+    approved = commit("docs.md", "approved\n", "the approved head")
+    validation = commit("docs.md", "granted\n", "Validate the draft")
+    module.git(repo, "switch", "-q", "main")
+    commit("other.txt", "main moved\n", "main moves")
+    module.git(repo, "switch", "-q", "work")
+    module.git(repo, "merge", "-q", "--no-edit", "main", env=env)
+    update = module.git(repo, "rev-parse", "HEAD").stdout.strip()
+    later = commit("docs.md", "an agent's later change\n", "after the approval")
+    module.git(repo, "update-ref", "refs/validator/main", "main")
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [("/docs.md", ("owner",))])
+    monkeypatch.setattr(module, "attested_parent", lambda api, commit: approved if commit == validation else None)
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+
+    class Host:
+        def __init__(self, head, moved_to=None):
+            self.pull = {"number": 5, "head": {"sha": head, "ref": "work", "repo": {"full_name": "o/r",
+                                                                                     "owner": {"login": "o"}}},
+                         "base": {"ref": "main", "repo": {"full_name": "o/r"}}}
+            self.now = moved_to or head
+
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def get(self, path):
+            assert path == "repos/o/r/pulls/5", path
+            return {**self.pull, "head": {**self.pull["head"], "sha": self.now}}
+
+        def pages(self, path, key=None):
+            if path.startswith("repos/o/r/pulls?"):
+                return [self.pull]
+            if "/reviews" in path:
+                return [{"id": 9, "user": {"login": "owner"}, "state": "APPROVED", "commit_id": approved}]
+            return []
+
+    def judged(head, moved_to=None):
+        dismissed = []
+        host = Host(head, moved_to)
+        result = module.judge(host, repo, host.pull, 0, lambda review, message: dismissed.append((review, message)))
+        return dismissed, result
+
+    for covered_head in (approved, validation, update):
+        assert judged(covered_head)[0] == [], covered_head
+    dismissed, (status, conclusion, title, lines) = judged(later)
+    assert dismissed == [(9, f"dismissed: {later[:7]} came after this approval")], dismissed
+    assert status == "in_progress" and title == "waiting for the required jobs", (status, title, lines)
+    assert f"review: dismissed owner's approval, which {later[:12]} came after" in lines, lines
+    assert judged(later, moved_to="f" * 40)[0] == [], "a head that moved since is judged by its own run"
+    monkeypatch.setattr(module, "attested_parent", lambda api, commit: None)
+    assert judged(validation)[0] == [], "a validation not attested yet dismisses nothing"
+    module.git(repo, "switch", "-q", "-c", "forged", approved)
+    forged = commit("docs.md", "not the validation\n", "Validate the draft")
+    assert module.attesting(forged, {"owner": (approved, 9)}, module.Graph(repo, "main", {}.get))
+    assert judged(forged)[0] == [], "it waits for the next run, which a push on top of it starts"
+    assert not module.attesting(later, {"owner": (approved, 9)}, module.Graph(repo, "main", {}.get))
