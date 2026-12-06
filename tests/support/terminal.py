@@ -219,13 +219,24 @@ class Asked:
         return out
 
     def finish(self) -> Streams:
-        """The exit code, what the terminal printed after the last read, and standard error, once the process ends."""
+        """The exit code, what the terminal printed after the last read, and standard error, once the process ends.
+        The terminal is read while the process runs, never only after it exits: macOS discards what a pseudo-terminal
+        still holds once its last writer closes it, and its buffer is small enough that a long output blocks the
+        process until it is read (hosted macOS 26 runner, 2026-12-06: AC-366's output read back empty, and AC-367's
+        `init --plan` had not exited after 300 s)."""
+        def drain() -> None:
+            while not self.closed:
+                self._read(time.monotonic() + WAIT_SECONDS)
+
+        reader = threading.Thread(target=drain, daemon=True)
+        reader.start()
         try:
             err = self.proc.communicate(timeout=COMMAND_SECONDS)[1]
         except subprocess.TimeoutExpired:
             self.proc.kill()
+            reader.join(WAIT_SECONDS)
             raise AssertionError(f"not exited {COMMAND_SECONDS} s after it started; {self.printed()}") from None
-        while not self.closed:
-            self._read(time.monotonic() + WAIT_SECONDS)
+        reader.join(WAIT_SECONDS)
+        assert not reader.is_alive(), f"the terminal was still open {WAIT_SECONDS:g} s after tessr exited"
         os.close(self.master)
         return Streams(self.proc.returncode, bytes(self.shown[self.read_to:]), err)

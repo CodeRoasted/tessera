@@ -32,11 +32,11 @@ CITING_FILES = 20
 CHECKS = 4
 SAMPLE_SECONDS = 0.010
 UNLIMITED = "unlimited"
-CPU_SETS = {count: set(range(count)) for count in (1, 8, 20, 22, 23, 24, 32, 118, 119, 768, 1024)}
 
 
 def _capacity_at(monkeypatch, platform: str, soft, count: int):
-    """`capacity()` with the platform, the soft open-file limit and the CPUs available substituted."""
+    """`capacity()` with the platform, the soft open-file limit and the CPUs available substituted, the count as
+    `capacity` reads it (`identity.cpus`), which macOS, with no `os.sched_getaffinity`, reads too."""
     import resource
 
     from tessr.engine import connections
@@ -44,7 +44,7 @@ def _capacity_at(monkeypatch, platform: str, soft, count: int):
     limit = resource.RLIM_INFINITY if soft == UNLIMITED else soft
     with monkeypatch.context() as patch:
         patch.setattr(resource, "getrlimit", lambda which: (limit, resource.RLIM_INFINITY))
-        patch.setattr(os, "sched_getaffinity", lambda pid: CPU_SETS[count])
+        patch.setattr(connections, "cpus", lambda: count)
         patch.setattr(os, "name", platform)
         return connections.capacity()
 
@@ -98,9 +98,8 @@ def test_ac249_every_soft_limit_from_88_to_4096_and_every_count_from_1_to_1024_k
 
     soft = [0]
     count = [0]
-    affinity = [set(range(cpus)) for cpus in range(1025)]
     monkeypatch.setattr(resource, "getrlimit", lambda which: (soft[0], resource.RLIM_INFINITY))
-    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: affinity[count[0]])
+    monkeypatch.setattr(connections, "cpus", lambda: count[0])
     over: list[tuple[int, int, int, int]] = []
     capped: list[tuple[int, int, int]] = []
     budgets: list[tuple[int, int]] = []
