@@ -986,6 +986,8 @@ def test_ac275_a_final_path_component_over_255_bytes_is_found_before_the_push(wo
     """Clone C holds one draft whose title renders a file name of 268 bytes under a template holding the title and
     200 characters of literal (`support.drafts.TITLED`, its template lengthened): the default template puts no title
     in a file name, and a title field is cut to 60 characters (ADR-4.2), so only the literal can push it past 255."""
+    # Git for Windows stages a path past 260 characters only with core.longpaths, as this world's repositories write.
+    world.git(world.root, "config", "--global", "core.longpaths", "true")
     built = drafted(world, TITLED.replace('file_name = "{n:03}-{title}.md"',
                                           f'file_name = "{{n:03}}-{LITERAL}-{{title}}.md"'))
     world, remote = built.world, built.remote

@@ -77,8 +77,8 @@ def test_the_cut_counts_code_points_under_the_unicode_policy():
 
 # -- through the CLI ---------------------------------------------------------------------------------------------------
 
-def capped_repo(world, policy: str = "ascii", files: dict[str, str] | None = None, adopt: tuple[str, ...] = ()) -> Path:
-    return local_repo_with(world, files or {}, registries(policy), adopt=adopt)
+def capped_repo(world, policy: str = "ascii") -> Path:
+    return local_repo_with(world, {}, registries(policy))
 
 
 def minted(world, repo: Path, title: str) -> str:
@@ -135,8 +135,15 @@ def test_a_draft_takes_the_cut_name_when_it_is_given_its_number(world):
 def test_a_name_longer_than_the_cap_keeps_its_name_through_a_mint_a_check_and_a_move(world):
     existing = f"docs/adr/ADR-001-{LONG_FIELD}.md"
     assert len(LONG_FIELD) == 137
-    repo = capped_repo(world, files={existing: "# ADR-1 — The Registry form names documents\n\nBody.\n"},
-                       adopt=("docs/adr",))
+    # Git for Windows stages a path past 260 characters only with core.longpaths, as this world's repositories write.
+    world.git(world.root, "config", "--global", "core.longpaths", "true")
+    repo = world.repo("long")
+    world.write_config(repo, registries(), remote="")
+    (repo / existing).parent.mkdir(parents=True)
+    write_lf(repo / existing, "# ADR-1 — The Registry form names documents\n\nBody.\n")
+    world.commit_all(repo, "configuration and a name written before the cap")
+    ok(world.tessr(repo, "setup", "converge"), "converge")
+    ok(world.tessr(repo, "adopt", "docs/adr"), "adopt")
     minted(world, repo, "After")
     assert (repo / existing).is_file(), "a mint renamed a file the cap would cut"
     ok(world.tessr(repo, "registry", "move", "adr", "--path", "docs/decisions", "--template",

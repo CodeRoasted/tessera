@@ -172,6 +172,8 @@ def test_detect_withholds_a_taken_number_and_an_unusable_target(world):
 def test_detect_withholds_a_target_whose_file_name_is_over_255_bytes(world):
     """A heading's title is cut to 60 characters in the name `detect` proposes (ADR-4.2), so only the template's own
     literal can still push a file name past 255 bytes: here 200 characters of it, a 60-character title and the rest."""
+    # Git for Windows stages a path past 260 characters only with core.longpaths, as this world's repositories write.
+    world.git(world.root, "config", "--global", "core.longpaths", "true")
     repo = world.repo("oversized")
     world.write_config(repo, TITLED.replace(WIP_PATH, WIP_PATH + 'file_name = "{PREFIX}-{n}/' + "p" * 200
                                             + '-{title}.md"\n'), remote="")
