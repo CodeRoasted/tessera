@@ -50,6 +50,16 @@ approving review of its head is the validation, and nobody types a command:
    Default branch. So a push after the approval, a status a branch posts, and a head whose message skips CI all leave
    `verdict` short of success. Then auto-merge lands the pull request.
 
+What a head drafts is said on the pull request before anyone reviews it. On each new head, `verdict.yml` reads the
+head's plan with the pinned build, in a job that holds no credential, and the App posts it twice: its check `drafts`
+on the head, and one comment on the pull request, edited in place on each push, that names the acts the head drafts
+and the numbers approving it grants (`AC-draft-386625-1 → AC-494`), or says that it drafts none. On a head that
+drafts acts, the `tests` workflow runs no test: its job `drafting` reads the App's `drafts` from the Default branch's
+`ci/validator.py`, and `linux` and `windows` are skipped, with the notice "drafting head, tests run after validation".
+`verdict` reads such a head as waiting for the owner's approval (`waiting for the owner's approval: 1 draft`), never
+as a success, and on any other head it reads a skipped `linux` as failed, so the tests that let a pull request land
+are always those of its validated head.
+
 A run that stopped part way is run again: the run's "Re-run", or **Actions → validator → Run workflow** with the pull
 request's number. A number already granted stays granted, `tessr draft stop` finishes the validation from the fresh
 clone, and the commit, the attestation and the armed merge are each made once. A drafted ending, a retirement for

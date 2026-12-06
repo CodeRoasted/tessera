@@ -47,6 +47,11 @@
 # 60, the longest job measured and a half again, so a hung part fails within the hour (the first run of this leg,
 # 47389098253, on Python 3.11, ran parts for up to 41 min, and run 47398722702's part 1 hung past 90 min).
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
+# A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
+# `drafting` reads, from the Default branch's `ci/validator.py`, the App's check run `drafts` that verdict.yml posts on
+# the head, and when it names drafted acts every part is skipped, and so are `linux` and `windows`, which the ruleset
+# reads as passing and `verdict` never does. The tests run on the validated head, which drafts nothing. Any other
+# answer, none within ten minutes, or an error reading it runs every test.
 name: tests
 on:
   pull_request:
@@ -83,11 +88,34 @@ concurrency:
   group: tests-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 jobs:
+  # Whether the head drafts acts, on the App's word alone: the Default branch's reader, never this tree's.
+  drafting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      drafting: ${{ steps.drafting.outputs.drafting }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: ci
+          persist-credentials: false
+      - name: does this head draft acts
+        id: drafting
+        shell: bash
+        env:
+          READ_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I ci/validator.py drafting
   # The matrix names the parts the event's marks need: the six slices for `not slow`, the slow part for `slow`, all
   # seven for `all`. The `linux` job checks the parts it finds against MARKS.
   part:
     name: part ${{ matrix.part }}
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
+    needs: [drafting]
+    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -247,10 +275,11 @@ jobs:
   # The Linux leg's one verdict, the required check: red unless every part and `unicode-15` passed and the parts ran,
   # each exactly once, every test this job's own collection selects for MARKS. It runs whatever the parts did
   # (`always()`), so a part cancelled or skipped reddens it rather than leaving it skipped, which a required check
-  # would read as passing.
+  # would read as passing. It is skipped itself only on a head the App's `drafts` says drafts acts, which `verdict`
+  # holds back whatever this job says.
   linux:
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [part, unicode-15]
+    if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    needs: [drafting, part, unicode-15]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -287,7 +316,8 @@ jobs:
   # that ships them (3.13 ships 15.1.0, 3.14 16.0.0). The parts run them too on the floor, 3.12, and skip them by
   # design on a dispatch of 3.13 or 3.14; this job runs them on 3.12 whatever the event's Python. A skip here fails.
   unicode-15:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
+    needs: [drafting]
+    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -317,7 +347,8 @@ jobs:
   # against its sha256. Git Bash runs each step (`shell: bash`): a path handed to Windows is converted by `cygpath`.
   windows-part:
     name: windows part ${{ matrix.part }}
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
+    needs: [drafting]
+    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
@@ -431,8 +462,8 @@ jobs:
   # The Windows leg's verdict, as `linux` is the Linux leg's, over the Windows parts alone, so neither leg waits for the
   # other. It is not a required check: it becomes one, like `linux`, once it has been green for several runs.
   windows:
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [windows-part]
+    if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    needs: [drafting, windows-part]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
