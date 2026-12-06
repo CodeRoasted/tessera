@@ -8607,8 +8607,9 @@ class Service:
         already holds as debt are its growth, one `{"path", "added", "before", "after"}` per file in path order,
         `before` the debt findings of the file that are not `key`'s; the others, grouped in units (`owed.units`).
         `drafting`, the default branch when it holds no configuration, the declaration then judged as `init`'s draft
-        is (`_judged_draft`). Also each unregistered candidate of `key` (`_unregistered`). The first finding that stops
-        the run when it cannot judge."""
+        is (`_judged_draft`), and its units hold every such finding outside the debt, `key`'s or not, as `init`'s
+        draft asks them: no configuration has judged any, so none was classified when it arose. Also each unregistered
+        candidate of `key` (`_unregistered`). The first finding that stops the run when it cannot judge."""
         judged = self._judged_draft(text, drafting, None if drafting is not None else True)
         if isinstance(judged, Diagnostic):
             return judged
@@ -8625,7 +8626,7 @@ class Service:
             before = sum(1 for error in listed if error.path == path and not ours(error))
             grown.append({"path": path, "added": added, "before": before, "after": before + added})
         return owed.units((error.path, error.code) for error in findings
-                          if ours(error) and not own.in_debt(error.path)), grown, \
+                          if (drafting is not None or ours(error)) and not own.in_debt(error.path)), grown, \
             self._unregistered(outcome, state, [key])
 
     def _declarable(self, path: str) -> None:

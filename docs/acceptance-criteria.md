@@ -8925,6 +8925,15 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   alone keeps that line; each line passes the `next:` grammar's test; and `"docs/guides/a.md"` added by hand to
   `citations.debt` on `main`, committed alone, passes the commit hook, and `tessr check --tree default` reports its
   finding as debt and no `E-DEBT-STALE`.
+- (amended on 2026-12-06, to sign) on a fixture with a remote whose default branch holds no configuration, where
+  `text` holds `0001-one.md` and `0002-two.md`, and `README.md` and `process/guide.md` each hold a link to a file no
+  tree holds, with standard input not a terminal: `tessr setup declare text --key rfcs --prefix RFC --plan --json`
+  holds the units `README.md` and `process`, each `{"E-LINK-TARGET": 1}`; the same command without `--plan` writes
+  nothing and refuses `E-DECLARE-ASK`; with `--debt README.md --debt process` it writes both files into
+  `citations.debt`; a second declaration before the landing, of a folder `guides` holding no finding, asks about no
+  unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
+  exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
+  of `docs/specs`.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 

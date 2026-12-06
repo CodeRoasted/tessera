@@ -3307,6 +3307,14 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
   excluded, by the third question's answers included, nor history. For `setup declare`, only the findings of the
   registries it declares (ADR-8.2's attribution), located in such a file: a finding the default branch already holds
   was classified when it arose, and is not asked again.
+  - *Amended* (proposed on 2026-12-06, from the adoption of five public repositories, to sign): **while the default
+    branch holds no configuration, `setup declare` asks what `init` asks**, every debt finding of that check located
+    in such a file, its Registry's or not. No configuration has judged the tree, so no finding of it was classified
+    when it arose: a dead link in a root `README.md` or a template's placeholder link exists before any declaration,
+    is no Registry's, and was never asked. Once a configuration has landed, the attribution above stands. **What
+    breaks if this is wrong:** rust-lang/rfcs, swiftlang/swift-evolution and ethereum/EIPs, each declared by `setup
+    declare` as its plan proposed, every question answered, had `tessr check` exit 1 on the first run after the
+    adoption (2, 6 and 6 link findings outside the declared folder), with no question ever offered for them.
 - **The unit asked about is a folder** (RUL-169.1): the folder that directly holds the files with findings, or, for a file at the
   repository root, that file alone, since a root folder's pattern would cover the repository. Units are asked in byte
   order; a unit that an earlier answer's pattern covers whole is not asked. A finding in a file that is already debt
