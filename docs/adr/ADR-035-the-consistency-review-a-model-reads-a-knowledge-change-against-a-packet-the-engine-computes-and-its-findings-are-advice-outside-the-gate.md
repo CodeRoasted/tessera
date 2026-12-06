@@ -123,15 +123,29 @@ words `tessr` ships.
 
 - **A passage stands once in the packet**, in the first tier that holds it.
 - **A tier is filled in its order until the next item would pass a cap**, and nothing after that item enters it.
-- **The shared weight** of a passage is the sum, over each declared name and each Address it cites in common with
-  the subject, of ln(N / df): N is the number of passages in the declared documents of the head tree, the proposed
-  entries included, and df the number of them that cite that reference. A name that everything cites weighs almost
-  nothing, and a rare one decides the rank. It is a similarity made of Tessera's own edges, with no tokenizer, no
-  language and no model.
-  - **The order is decided in integers.** The sum of the logarithms orders as the product of the ratios N / df
-    does, so two weights are compared as two products of integers and no logarithm is computed. A rounded
-    logarithm differs between two machines' libraries, and a near tie would then rank differently on each. The
-    packet prints the references a passage shares with the subject, and no weight.
+- **The passage score** ranks a passage against a subject. It is stated once, here, for its two users: this packet,
+  and `tessr find` (ADR-draft-73420e-2.2.7).
+  - A passage and a subject each hold a set of features. N is the number of passages in the declared documents of
+    the tree, and df(x) the number of them that hold the feature x.
+  - **The weight of a feature**, w(x), is the whole part of the base-2 logarithm of N / df(x): the number of bits
+    of the integer quotient, less one. A feature that every passage holds weighs 0, and a rare one decides the rank.
+  - **The mass of a passage** is the sum of w(x)² over its features. K is the whole part of the mean mass of the N
+    passages.
+  - **The score** of a passage c against a subject q is S² / (K + the mass of c), where S is the sum of w(x)² over
+    the features c and q share. Dividing by the mass keeps a long passage that holds many features from standing
+    first against every subject.
+  - **The order is decided in integers.** Two scores are compared as two fractions of integers, by their cross
+    products. No logarithm and no floating-point number is computed: a rounded logarithm differs between two
+    machines' libraries, and a near tie would then rank differently on each.
+  - **Counts are over every declared document**, never over a part of them a caller selected.
+- **The shared weight** of a passage, which orders three tiers above, is its passage score against the subject, with
+  the declared names and the addresses a passage cites as its features. N counts the passages of the head tree, the
+  proposed entries included. It is a similarity made of Tessera's own edges, with no tokenizer, no language and no
+  model. The packet prints the references a passage shares with the subject, and no score.
+  *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): the weight was the sum of ln(N / df) over the shared
+  references, compared as products of integers. `find` ranks words by the same function over a passage's terms, and
+  one function serves both, so a change to it changes both orders. The division by the mass is new to the packet:
+  under a plain sum, a passage that cites thirty names shares several with any subject.
 - **Every cut is a Truncation record**: the tier, the count of items kept, the count left out, and the cap that cut
   them. A subject that does not fit makes the review `partial`, and its result's heading says so.
 - **The whole packet is at most about 270 000 characters**, the sum of the caps, near 68 000 tokens at 4 characters a

@@ -11219,11 +11219,10 @@ On the review fixture of AC-485, in the answer of `tessr system review-packet <b
   `ADR-1.2` and writes `Vault`, stands in the cited-by tier alone;
 - the titles tier holds the id, title and state of the entries of `adr`, then of the rows of `rulings`, each Registry
   highest number first, and stops before the row that would pass 60 000 characters;
-- inside the cites, cited-by and shared tiers, a passage that shares a rarer reference with the subject stands
-  before one that shares a commoner reference, and two passages that share the same references stand by Address;
-  the test orders them itself, comparing as integers the products of N / df over the references each shares, N the
-  count of passages in the head tree's declared documents and df the count of them citing the reference, and gets
-  the packet's order;
+- inside the cites, cited-by and shared tiers, passages stand by their passage score against the subject, the
+  higher first, and two passages of one score by Address; the test computes each score itself in integers, from N,
+  the count of passages in the head tree's declared documents, the count of them citing each reference, and the
+  references each passage cites, and gets the packet's order;
 - each tier that left an item out carries one Truncation record naming the tier, the count kept, the count left out
   and the cap that cut them, and a tier that left none out carries no record; here the same-node, cites, shared and
   titles tiers each carry one;
