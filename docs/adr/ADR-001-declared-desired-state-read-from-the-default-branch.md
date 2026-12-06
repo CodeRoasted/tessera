@@ -188,7 +188,7 @@ about which registries exist, and so about which numbers they own.
   item, section or record that the code does not carry yet as `decided, not built` beside it; an item with no such
   mark describes what the code does, and the build that carries a marked item replaces the mark by `built on
   <date>`.
-  - *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): **build state is a declared field, `Build`**, and
+  - *Amended* on 2026-12-06 (RUL-198; decided, not built): **build state is a declared field, `Build`**, and
     the prose mark leaves with the migration that writes the field (RUL-166.5, as rewritten). Until that migration
     lands, the rule above is the one in force.
     - **The field.** The shapes of the decision records and of the criteria declare `Build`, an `enum` of `decided`
@@ -208,7 +208,7 @@ about which registries exist, and so about which numbers they own.
     - **What holds a mark true** is two tests of this repository's own suite, each against a second producer. The
       first fails on a criterion marked `decided` that a test names, and on one marked `built` that no test names.
       The second fails on a decision part marked `decided` whose every citing criterion is `built`. Both read the
-      field through `tessr find` (ADR-draft-73420e-2), and no test compares a phrase. They are tests of this
+      field through `tessr find` (ADR-36), and no test compares a phrase. They are tests of this
       repository and no rule of the product: a `check` rule that ties one Registry's field to another's along
       citations would be a feature with one user.
     - **On a pull request**, those two tests are what reminds a build that it owes the records an edit. An advisory
@@ -523,5 +523,5 @@ about which registries exist, and so about which numbers they own.
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
-- AC-draft-73420e-16 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
-- AC-draft-73420e-17 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
+- AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
+- AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera

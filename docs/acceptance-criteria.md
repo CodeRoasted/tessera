@@ -11398,7 +11398,7 @@ whose title is longer than the cap takes the cut name when it is given its numbe
 whose title field holds 137 characters keeps its name through `tessr mint`, `tessr check` and a `tessr registry move`
 to a template that keeps `{title}`.
 
-## AC-draft-73420e-3 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
+## AC-496 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
@@ -11418,11 +11418,11 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
   count of entries;
 - every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
 
-## AC-draft-73420e-4 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
+## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3:
+On the find fixture of AC-496:
 
 - `tessr find adr --where 'Phase = done'` exits 1 with `E-FIND-FIELD`; its `next:` names `Status` with its kind and
   its three values, and `state` and `superseded-by`;
@@ -11443,11 +11443,11 @@ On the find fixture of AC-draft-73420e-3:
 - each of these refusals is printed with the engine having read no document's text: the test counts the reads of
   blobs, and finds none after the configuration's.
 
-## AC-draft-73420e-5 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
+## AC-498 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3, whose `adr` counter is 12:
+On the find fixture of AC-496, whose `adr` counter is 12:
 
 - `tessr find adr --n 400..` exits 0, and the row of `--n` counts 0 entries, 0 parts and 0 passages;
 - `tessr find adr --where 'Status = superseded'`, in a tree where no Entry writes that value, exits 0 and counts 0;
@@ -11457,11 +11457,11 @@ On the find fixture of AC-draft-73420e-3, whose `adr` counter is 12:
 - `tessr find notes --title cache` exits 0, and the row of `--title` counts every Entry of `notes` as untitled;
 - an answer of 0 hits to a query of two words prints a `next` that gives the count of each word and names `--any`.
 
-## AC-draft-73420e-6 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
+## AC-499 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3:
+On the find fixture of AC-496:
 
 - the answer of `tessr find adr --n 2..9 --section Decision --where 'Status != superseded' cache --json` holds, in
   `stages`, one row for the Registry and one for each of the four filters, in stage order; each row holds `entries`,
@@ -11476,11 +11476,11 @@ On the find fixture of AC-draft-73420e-3:
 - `tessr find adr --section Decision cache --plan` prints the rows of the same query without `--plan`, and no text;
 - the `declared` of a plan equals what `kinds` answers for that Registry.
 
-## AC-draft-73420e-7 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
+## AC-500 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3, where `ADR-1` writes `**Status:** accepted`, `ADR-2` writes
+On the find fixture of AC-496, where `ADR-1` writes `**Status:** accepted`, `ADR-2` writes
 `**Status:** superseded`, `ADR-3` writes no `Status` line and `ADR-4` writes `**Status:** done`:
 
 - `tessr find adr --where 'Status = accepted' --depth 0 --list` lists `ADR-1` alone;
@@ -11499,11 +11499,11 @@ On the find fixture of AC-draft-73420e-3, where `ADR-1` writes `**Status:** acce
   `Informs` writes `ADR-2` in a code span;
 - `tessr find rulings --where 'Informs !~ adr'` keeps a ruling that writes no `Informs`.
 
-## AC-draft-73420e-8 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
+## AC-501 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3:
+On the find fixture of AC-496:
 
 - for every Entry of `adr` and of `rulings`, the parts `tessr find <registry> --n <number> --order address --json`
   answers, page after page, are the Entry and each node `tessr resolve` answers under it, each once; the byte
@@ -11520,11 +11520,11 @@ On the find fixture of AC-draft-73420e-3:
 - a passage is a run of non-blank lines inside one part, a run over 4 000 characters split at line ends: the test
   splits the fixture's text itself, and gets each hit's lines.
 
-## AC-draft-73420e-9 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
+## AC-502 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3:
+On the find fixture of AC-496:
 
 - two clones at one coordinate print the same bytes for every query of this criterion, in text and in JSON, and a
   query run twice in one clone prints the same bytes;
@@ -11542,7 +11542,7 @@ On the find fixture of AC-draft-73420e-3:
 - a retired Entry is a hit unless a predicate on `state` leaves it out: no filter the caller did not write removes
   a hit.
 
-## AC-draft-73420e-10 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
+## AC-503 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
 
 Decided, not built: `tessr find`, proved by the tests of the find read and by the contract suite of the reader.
 
@@ -11560,11 +11560,11 @@ Decided, not built: `tessr find`, proved by the tests of the find read and by th
 - Over a table of patterns and lines kept with the contract suite, which holds each construct of the dialect and
   each refusal above, the engine and the reader accept the same patterns and match the same lines.
 
-## AC-draft-73420e-11 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
+## AC-504 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
 
 Decided, not built: `tessr find`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3, grown so that the word `cache` stands in 150 passages of `adr`, 20 of them
+On the find fixture of AC-496, grown so that the word `cache` stands in 150 passages of `adr`, 20 of them
 in `ADR-5`:
 
 - `tessr find adr cache` shows 12 hits, and `--list` 100; `--max-results 101` exits 1 with `E-FIND-RANGE`, its
@@ -11579,12 +11579,12 @@ in `ADR-5`:
   and in order, and an answer that left nothing out holds an empty `truncated`;
 - through the MCP door the same query is bounded by the door's own bounds as well.
 
-## AC-draft-73420e-12 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
+## AC-505 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
 
 Decided, not built: the graph answer and the Knowledge base file carry what `find` reads, proved by the tests of the
 graph read and of the exporter.
 
-- In the answer of `tessr system graph --json` on the find fixture of AC-draft-73420e-3, each item of `kinds` holds
+- In the answer of `tessr system graph --json` on the find fixture of AC-496, each item of `kinds` holds
   `declared`: for `adr`, its file-name template, `closed`, its two sections each with `label`, `title` and
   `required`, and the field `Status` with its `value`, `values` and `required`; for `rulings`, the field `Informs`
   with `cites` naming `adr` and `rulings`. The answer's `format` is unchanged.
@@ -11600,12 +11600,12 @@ graph read and of the exporter.
   root's line lists no item for the field.
 - Two exports of equal inputs hold the same bytes in every member.
 
-## AC-draft-73420e-13 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
+## AC-506 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
 
 Decided, not built: `find` over a Knowledge base file, proved by the contract suite of the reader.
 
-- Over a file of a view that shows everything, exported from the find fixture of AC-draft-73420e-3, the reader's
-  `find` answers every query of AC-draft-73420e-4 to AC-draft-73420e-11 and of AC-draft-73420e-18 as `tessr find`
+- Over a file of a view that shows everything, exported from the find fixture of AC-496, the reader's
+  `find` answers every query of AC-497 to AC-504 and of AC-511 as `tessr find`
   does at the same commit and Ledger view, refusals included, after the projection AC-333 states.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
   - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
@@ -11618,7 +11618,7 @@ Decided, not built: `find` over a Knowledge base file, proved by the contract su
   - `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
 - The reader opens no file but its Knowledge base and starts no process.
 
-## AC-draft-73420e-14 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
+## AC-507 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
 
 Decided, not built: the `find` tool, proved by the tests of the MCP door and by the contract suite of the reader.
 
@@ -11633,12 +11633,12 @@ Decided, not built: the `find` tool, proved by the tests of the MCP door and by 
   that code and undeclared files are searched with grep.
 - A call answers the canonical JSON `tessr find --json` prints for the same query, as one text item; a refusal is a
   tool result with `isError: true` that carries the code and the `next:` line.
-- A `where` item is the command's predicate string, and each predicate of AC-draft-73420e-4 is accepted or refused
+- A `where` item is the command's predicate string, and each predicate of AC-497 is accepted or refused
   as the command does.
 - The door sends one request to `POST /v1/find` for each call, and the endpoint refuses a door other than the
   command line and the MCP door.
 
-## AC-draft-73420e-15 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
+## AC-508 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
 
 Decided, not built: the shape keys `inherit` and `default`, proved by the tests of the Entry shape.
 
@@ -11658,7 +11658,7 @@ built` in the lead of 2.1, and `ADR-2` writes no line:
 - `tessr setup detect --shape` proposes neither key;
 - `tessr check --propose` and `tessr find` read the same value for every node above.
 
-## AC-draft-73420e-16 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
+## AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
 
 Decided, not built: build state as the declared field `Build`, proved by tests of this repository's own suite.
 
@@ -11671,7 +11671,7 @@ Decided, not built: build state as the declared field `Build`, proved by tests o
   `tessr find acceptance --where 'Build = decided' --json`.
 - `tessr check --tree default` exits 0.
 
-## AC-draft-73420e-17 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
+## AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
 
 Decided, not built: the stale mark on a decision, proved by a test of this repository's own suite.
 
@@ -11681,11 +11681,11 @@ one citing criterion and every citing criterion's `Build` is `built`. A part tha
 it. On a copy of the tree where the last `decided` criterion of one part is set to `built`, the test fails and
 names that part; with the part's own line set to `built`, it passes.
 
-## AC-draft-73420e-18 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
+## AC-511 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
 
 Decided, not built: `tessr find --follow`, proved by the tests of the find read.
 
-On the find fixture of AC-draft-73420e-3, where `RUL-3.2` cites `ADR-2`, `ADR-4.2` cites `RUL-3`, `RUL-3` cites
+On the find fixture of AC-496, where `RUL-3.2` cites `ADR-2`, `ADR-4.2` cites `RUL-3`, `RUL-3` cites
 `RUL-3.1`, a link in `ADR-5` names the file of `ADR-2`, `ADR-6` writes a declared name, and `ADR-7` cites an Address
 of a foreign scope:
 

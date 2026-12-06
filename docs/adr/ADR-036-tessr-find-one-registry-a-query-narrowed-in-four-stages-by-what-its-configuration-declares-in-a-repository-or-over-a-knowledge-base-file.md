@@ -1,4 +1,4 @@
-# ADR-draft-73420e-2 — tessr find: one Registry a query, narrowed in four stages by what its configuration declares, in a repository or over a Knowledge base file
+# ADR-36 — tessr find: one Registry a query, narrowed in four stages by what its configuration declares, in a repository or over a Knowledge base file
 
 ## 1. Context
 
@@ -31,7 +31,7 @@ prototype of the read below. What they support is in section 2.1, and it is less
 
 ## 2. Decision
 
-Decided (RUL-draft-73420e-1); not built.
+Decided (RUL-198); not built.
 
 ### 2.1. What `find` is, and what it claims
 
@@ -56,7 +56,7 @@ Decided (RUL-draft-73420e-1); not built.
 - **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
   and to the MCP door, and a tool of the second floor's reader (section 2.10). It carries a Coordinate stamp, writes
   no file, no Ledger and no ref, and never fetches.
-- **What it claims** (RUL-draft-73420e-1):
+- **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
   - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;
   - it filters by what the configuration declares, and by nothing else.
@@ -414,13 +414,13 @@ the Knowledge graph holds that edge.
 ### 2.11. What it is not
 
 - **Not a search of the whole text.** RUL-157's point 1 stands for a search of a whole file's text. `find` searches
-  inside the parts one Registry's declarations select, and returns each hit in its node (RUL-draft-73420e-1).
+  inside the parts one Registry's declarations select, and returns each hit in its node (RUL-198).
 - **Not a reader of code**, of history or of undeclared prose.
 - **Not a judge.** It reports a field's value and never says whether the value is true.
 - **Not a replacement for `brief`.** A hit is a passage of at most 1 500 bytes with its Address. Reading the node is
   still a brief of that Address.
 - **Not now: a field read from front matter.** Many documentation sets write their status in YAML front matter,
-  which no shape reads. It is decided when a repository that writes its fields there is adopted (RUL-draft-73420e-1).
+  which no shape reads. It is decided when a repository that writes its fields there is adopted (RUL-198).
   Until then such a Registry has stages 1, 2 and 4, and the Ledger's two names.
 
 ## 3. Why
@@ -483,16 +483,16 @@ the Knowledge graph holds that edge.
 
 ## 6. Acceptance criteria
 
-- AC-draft-73420e-3 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
-- AC-draft-73420e-4 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
-- AC-draft-73420e-5 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
-- AC-draft-73420e-6 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
-- AC-draft-73420e-7 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
-- AC-draft-73420e-8 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
-- AC-draft-73420e-9 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
-- AC-draft-73420e-10 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
-- AC-draft-73420e-11 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
-- AC-draft-73420e-12 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
-- AC-draft-73420e-13 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
-- AC-draft-73420e-14 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
-- AC-draft-73420e-18 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
+- AC-496 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
+- AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
+- AC-498 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
+- AC-499 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
+- AC-500 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
+- AC-501 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
+- AC-502 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
+- AC-503 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
+- AC-504 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
+- AC-505 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
+- AC-506 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
+- AC-507 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
+- AC-511 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own

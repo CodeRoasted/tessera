@@ -53,7 +53,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
   A field's **Address type**, `cites` (a list of Registry keys), on `text` and `addresses`: every Citation
   in the value is an Address of one of those registries. A Citation in a field is still a Citation: C4
   judges whether it resolves; the shape judges only its Registry.
-  - *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): **a field takes two more keys, `default` and
+  - *Amended* on 2026-12-06 (RUL-198; decided, not built): **a field takes two more keys, `default` and
     `inherit`.**
     - **`default`**, on an `enum` field declared `required = false`: one of its `values`. An Entry that writes no
       line of the field holds that value, for every reader of a value. `mint` writes no line for it.
@@ -62,7 +62,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
       node's value is that of its nearest enclosing node that writes the line, the Entry last, then the `default`.
       `required` still asks for the line in the Entry's own lead, and a line in a list item is still no field.
     - **C6 judges each written line** by the field's kind, wherever it stands, and refuses it twice in one node.
-    - **One reader of a value.** `check`, `setup detect`, `--propose` and `tessr find` (ADR-draft-73420e-2)
+    - **One reader of a value.** `check`, `setup detect`, `--propose` and `tessr find` (ADR-36)
       read every node's value through it, the two keys included, so a query and the gate cannot disagree on what a
       node holds.
     - **`setup detect` proposes neither key**: each is a policy, which the documents cannot show.
@@ -204,7 +204,7 @@ reaches the agent after the bytes are written; the same rule applied before the 
   written in another syntax (a table, a front-matter key) is not a field.
 - **The lead holds the fields**: a field written under a section heading does not count, so an Entry
   whose convention puts metadata at its end declares no field for it.
-  *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): a field declared `inherit` also counts in the lead of
+  *Amended* on 2026-12-06 (RUL-198; decided, not built): a field declared `inherit` also counts in the lead of
   a heading section (section 2).
 - **`--propose` judges one file per call**; an edit that rewrites two files is two calls, and a
   finding caused only by their combination is caught by the commit hook, not before the write.
@@ -240,4 +240,4 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-181 — detect proposes an Entry shape
 - AC-182 — check judges a proposed file before it is written
 - AC-439 — Under enforce new, the entries a Registry's first adoption adopts are old, so an adoption that sets the shape grandfathers them
-- AC-draft-73420e-15 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
+- AC-508 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default

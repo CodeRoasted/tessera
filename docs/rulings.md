@@ -1355,7 +1355,7 @@ section "Two towers".
 
 **Decision:**
 
-1. **No full-text search over a Knowledge base's whole text.** An agent finds its way in through pointers: a `hint` tool that answers the declared addresses and names a text mentions, and a lookup of titles and names that answers addresses and titles, never a node's text. Reading stays the brief of an Address. A search inside the parts that one Registry's declarations select, each hit returned in its node with its Address, is `tessr find` (RUL-draft-73420e-1).
+1. **No full-text search over a Knowledge base's whole text.** An agent finds its way in through pointers: a `hint` tool that answers the declared addresses and names a text mentions, and a lookup of titles and names that answers addresses and titles, never a node's text. Reading stays the brief of an Address. A search inside the parts that one Registry's declarations select, each hit returned in its node with its Address, is `tessr find` (RUL-198).
 2. **Pointers first, on every surface that can carry it**: the tools' own descriptions, which every MCP client shows its agent; a skill, which Claude's surfaces load where a plugin's hook does not run; and the server's instructions, where a client reads them. Tessera's own MCP door gains the same `hint` tool and the same habit.
 3. **The second floor's other choices are those recommended with its design and by a market audit of it**: the reader also serves stateless MCP over HTTP; a Knowledge base fetched by URL is pinned by its expected identity; the policy digest stays out of the published file; `export --plan` is the first step; the four cuts that audit proposed; the name `tessr-kb`; `block` by default; `history = false`; a permissive reader and plugin, the exporter under the product's licence, with a permissive copy of the slug function in the reader.
 4. **The consumer plugin targets Claude first**; other agents read a Knowledge base through MCP.
@@ -1477,7 +1477,7 @@ section "Two towers".
 4. **`AC-142` is retired**: it records a measurement, not a requirement.
 5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
 
-   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-draft-73420e-1 restates as the declared field `Build`.
+   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-198 restates as the declared field `Build`.
 
 **Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
 
@@ -1951,7 +1951,7 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 
 **Informs:** RUL-155; RUL-161; RUL-171; ADR-30; ADR-33.2.8; ADR-33.2.9.
 
-## RUL-draft-73420e-1 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state becomes a declared field
+## RUL-198 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state becomes a declared field
 
 **Date:** 2026-12-06.
 
@@ -1990,4 +1990,4 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
 The decisions rest on the briefing measurements of December 2026, made with four prototypes on this repository's own
 records and on a public corpus of numbered documents. Nothing here is built.
 
-**Informs:** RUL-157; RUL-166; RUL-170; ADR-draft-73420e-2; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+**Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
