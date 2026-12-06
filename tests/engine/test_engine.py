@@ -451,6 +451,30 @@ def test_a_response_carries_the_coordinate_its_operation_read(world, monkeypatch
         stop_engine(engine, serving)
 
 
+def test_the_engine_serves_with_no_name_lookup_of_its_address(world, monkeypatch):
+    """The engine's bind looks up no name: `HTTPServer.server_bind` names a server by `socket.getfqdn` of its
+    address, a reverse lookup of 127.0.0.1 that waits on the host's resolver before the engine serves, which took
+    35.02 s on a hosted macOS 26 runner, past the client's 15 s wait (2026-12-06). A lookup here fails the bind."""
+    import socket
+
+    looked_up = []
+
+    def no_lookup(name=""):
+        looked_up.append(name)
+        raise AssertionError(f"the engine looked up a name for {name!r}")
+
+    repo = local_clone(world)
+    monkeypatch.setattr(socket, "getfqdn", no_lookup)
+    engine, serving = _real_engine(repo)
+    try:
+        status, payload = _send(engine, "GET", "/v1/status", {})
+        assert status == 200, payload
+        assert engine.server.server_name == "127.0.0.1" and engine.server.server_port == engine.port
+    finally:
+        stop_engine(engine, serving)
+    assert looked_up == []
+
+
 # -- AC-14.a the build handshake (UG-21.1, amended) --------------------------------------------------------
 
 

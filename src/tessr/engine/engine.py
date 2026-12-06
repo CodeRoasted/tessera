@@ -14,6 +14,7 @@ import json
 import os
 import secrets
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -1335,9 +1336,14 @@ class _Server(ThreadingHTTPServer):
         super().server_close()
 
     def server_bind(self) -> None:
+        """The bind, and the server named by its address. `HTTPServer.server_bind` names it by `socket.getfqdn` of
+        that address, a reverse lookup of 127.0.0.1 that no answer reads and that waits on the host's resolver before
+        the engine serves: on a hosted macOS 26 runner that lookup took 35.02 s, longer than the client's
+        15 s wait for an answer (2026-12-06), so every command there failed `E-ENGINE-UNREACHABLE`."""
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def take_engine_lock(fd: int) -> bool:
