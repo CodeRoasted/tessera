@@ -11748,8 +11748,9 @@ On the fixture of the criterion before this one:
 - `--reused NOTE-7`, and `--reused NOTE-9`, a number no file ever stated, each exit 1 with `E-HISTORY-REUSED` and
   write nothing;
 - a configuration whose table names for `5` a first-parent commit that deletes no file stating 5, or a commit of a
-  merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by the commit
-  hook, by `tessr adopt docs/notes --plan` and by `tessr setup converge`, and no Ledger is written;
+  merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by `tessr
+  adopt docs/notes --plan` and by `tessr setup converge`, and by the commit hook, whose `E-CHECK-LEDGER` carries it;
+  no Ledger is written;
 - on a variant where `NOTE-2.md` is deleted and added with other content a second time, a table that names the first
   deletion is refused `E-HISTORY-NUMBER` for `NOTE-2`, naming the second deletion, and a table that names the second
   is adopted;
