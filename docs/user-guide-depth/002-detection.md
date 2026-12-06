@@ -310,7 +310,7 @@ $ tessr setup detect --plan | grep '^  rename:'
 - Paths are relative to the repository root. A path holding a character other than `A` to `Z`, `a` to `z`, `0` to
   `9`, `.`, `_`, `/` and `-` is single-quoted, and a `'` in it is written `'\''`. The lines are POSIX shell commands,
   for `sh`.
-  Native Windows is not supported: use WSL there.
+  On Windows, run them in Git Bash, which Git for Windows installs.
 - The lines are sorted by `<from>`, as UTF-8 bytes.
 - A withheld file reads `rename: <path>: states <n>; <reason>`.
 
