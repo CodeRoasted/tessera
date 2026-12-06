@@ -1,5 +1,5 @@
 # The test suite on GitHub-hosted runners, its Linux leg; tests-windows.yml runs the Windows leg, the one RUL-116
-# schedules, in parallel.
+# schedules, and tests-macos.yml the macOS leg, in parallel.
 # Collected on 2026-11-25: 5309 tests, of which 11 are marked `slow` and 5298 are not. The slow ones read time or the
 # CPUs (single-client latency, fairness between two clones, AC-250, AC-323, and the scope fetch's timing criteria
 # AC-426 and AC-428); a test that only takes long, AC-8, AC-9, AC-43 and AC-244 among them, is in the parallel half.
