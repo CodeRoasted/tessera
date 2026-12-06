@@ -220,7 +220,8 @@ the key, and one of its files links a missing `runbook.md`:
 
 <!-- replay
 cd ..
-sed -e 's/decisions/notes/g; s/DEC/NOTE/; s/Decisions/Notes/; s/{PREFIX}-{n}-{title}.md/{PREFIX}-{n}.md/' -e '/^title = "Notes"/a check_links = false' acme.toml > notice.toml
+sed -e 's/decisions/notes/g; s/DEC/NOTE/; s/Decisions/Notes/; s/{PREFIX}-{n}-{title}.md/{PREFIX}-{n}.md/' -e '/^title = "Notes"/s/$/\
+check_links = false/' acme.toml > notice.toml
 mkdir -p notice.files/docs/notes
 printf '# NOTE-1 — Runbook\n\nSee [the runbook](runbook.md).\n' > notice.files/docs/notes/NOTE-1.md
 sh -e build.sh notice
@@ -370,7 +371,8 @@ printf '# NOTE-1 — Expiry\n\n**Owner:** Ada\n\nNotes on expiry.\n' > shape.fil
 sh -e build.sh shape
 cd shape
 git checkout -q -b shape
-sed -i 's/^name = "Owner"$/name = "Owner"\nrequired = false/' .tessera/registries.toml
+sed -i.orig 's/^name = "Owner"$/&\
+required = false/' .tessera/registries.toml && rm .tessera/registries.toml.orig
 printf '\n[[registries.notes.shape.fields]]\nname = "Status"\n' >> .tessera/registries.toml
 git add .tessera
 -->
@@ -2221,10 +2223,10 @@ tessr setup hooks > /dev/null
 tessr mint risks "Outage" > /dev/null
 git add docs && git commit -q -m "RISK-1" && git push -q origin main
 git checkout -q -b feature
-sed -i 's/| RISK-1 | Outage | *|/| RISK-1 | Outage | Bob |/' docs/risks.md
+sed -i.orig 's/| RISK-1 | Outage | *|/| RISK-1 | Outage | Bob |/' docs/risks.md && rm docs/risks.md.orig
 git commit -q -a -m "Bob owns RISK-1"
 git checkout -q main
-sed -i 's/| RISK-1 | Outage | *|/| RISK-1 | Outage | Ada |/' docs/risks.md
+sed -i.orig 's/| RISK-1 | Outage | *|/| RISK-1 | Outage | Ada |/' docs/risks.md && rm docs/risks.md.orig
 git commit -q -a -m "Ada owns RISK-1"
 -->
 <!-- replay: in risks -->
@@ -2298,9 +2300,9 @@ cd ..
 cp acme.toml repair.toml
 sh -e build.sh repair
 cd repair
-sed -i 's/^title = "Decisions"$/title = 5/' .tessera/registries.toml
+sed -i.orig 's/^title = "Decisions"$/title = 5/' .tessera/registries.toml && rm .tessera/registries.toml.orig
 git commit -q -a -m "Retitle the decisions" && git push -q origin main
-sed -i 's/^title = 5$/title = "Decisions"/' .tessera/registries.toml
+sed -i.orig 's/^title = 5$/title = "Decisions"/' .tessera/registries.toml && rm .tessera/registries.toml.orig
 git add .tessera
 -->
 <!-- replay: in repair -->

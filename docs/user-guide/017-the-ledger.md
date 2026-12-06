@@ -102,7 +102,7 @@ tessr mint decisions "Cache reads" > /dev/null
 git add . && git commit -q -m "DEC-2: Cache reads"
 git init -q --bare -b main ../solo.git
 git remote add origin ../solo.git && git push -q origin main && git remote set-head origin --auto > /dev/null
-sed -i -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml
+sed -i.orig -e 's/^remote = ""$/remote = "origin"/' -e '/^default_branch = /d' .tessera/registries.toml && rm .tessera/registries.toml.orig
 git add . && git commit -q -m "Share the ledgers" && git push -q origin main
 -->
 <!-- replay: in solo -->
