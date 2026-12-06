@@ -4,13 +4,13 @@ For whoever puts `tessr` on a machine, or sets Tessera up in a repository, for t
 
 ## 1. How do I install tessr, and what does it need?
 
-Install it with `uv`, from Tessera's repository. It needs Python 3.12 or later and git 2.34.1 or later, on Linux or macOS. The first hour of the guide gives the command, and the way to install without `uv`.
+Install it with `uv`, from Tessera's repository. It needs Python 3.12 or later and git 2.34.1 or later, on Linux, macOS or Windows. The first hour of the guide gives the command, and the way to install without `uv`.
 
 See: [the first hour, step 1](../../../../docs/user-guide/001-start-here.md).
 
 ## 2. Does it run on Windows?
 
-Only inside WSL. Install `tessr` and run it there, in a clone that lives in the WSL file system: native Windows is not supported.
+Yes. Install it as on Linux, with Git for Windows as your git. Inside WSL, it runs as on Linux, in a clone that lives in the WSL file system.
 
 See: [what the first hour needs](../../../../docs/user-guide/001-start-here.md).
 
