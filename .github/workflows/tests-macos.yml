@@ -8,6 +8,10 @@
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
 # an account on any plan below Enterprise runs at most 5 macOS jobs at once, so the parallel half is cut in 5 slices,
 # the most that run together; the nightly's slow part waits for a free one.
+# Measured on macos-26 (macOS 26.7.2, arm64, 3 vCPUs, Python 3.12.10), the parallel half in 5 slices (runs 47686641146
+# and 47690634957, 2026-12-06): the slices' pytest times 1453 s to 2310 s, their jobs 25 min 22 s to 39 min 28 s from
+# start to end, each job's tools about 2 min. Each part's `timeout-minutes` is 60, the longest job measured and a half
+# again. The slow part has not run on macOS yet; the Linux one takes 522 s to 638 s.
 # A head that drafts acts runs no test here either: the job `drafting` is tests.yml's.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
@@ -80,7 +84,7 @@ jobs:
     needs: [drafting]
     if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
