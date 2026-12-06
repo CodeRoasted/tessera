@@ -407,15 +407,19 @@ def test_mint_creates_parent_directories_inside_the_storage_path(world):
 
 
 def test_mint_title_rendering_too_long_takes_no_number(world):
-    remote = world.seeded_remote(padded_storage("{n}-{title}.md"))
+    """The title field is cut to 60 characters (ADR-4.2), so the template's own literal, 200 characters, pushes the
+    file name past 255 bytes: 1 + 1 + 200 + 1 + 60 + 3 = 266."""
+    literal = "p" * 200
+    remote = world.seeded_remote(padded_storage("{n}-" + literal + "-{title}.md"))
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "setup", "converge").code == 0
     result = world.tessr(clone, "mint", "dec", "ß" * 200, "--json")
     assert result.code == 1, result.out
     error = result.error()
-    assert error["code"] == "E-MINT-TITLE" and "405 bytes" in error["found"], error
+    assert error["code"] == "E-MINT-TITLE" and "266 bytes" in error["found"], error
     assert world.ledger_file(remote, REF, "counter") == "0\n", "a refused title must not consume a number"
-    assert world.tessr(clone, "mint", "dec", "ß" * 120, "--json").json()["path"] == "docs/dec/1-" + "ss" * 120 + ".md"
+    assert world.tessr(clone, "mint", "dec", "ß" * 20, "--json").json()["path"] == \
+        "docs/dec/1-" + literal + "-" + "ss" * 20 + ".md"
 
 
 def test_provisional_keeps_draft_name_and_sync_renders_the_template(world):

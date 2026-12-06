@@ -20,6 +20,9 @@ The fields are `{n}` or `{n:0W}` for the number, padded to W digits, `{title}` f
 `{PREFIX}`. A template has exactly one number field, keeps a literal between the number and the title, and ends with
 `.md`. A template that breaks a rule is refused, and the message names the rule.
 
+A slug longer than 60 characters is cut to its leading words that fit in 60, so `tessr mint` never writes a longer
+title field; the document's heading keeps the whole title.
+
 The padding is in the file name only: `DEC-001-use-postgres.md` is `DEC-1`. A file whose name states its number
 another way than the template writes it is refused `E-FORM-NAME`: rename it, or declare a template that fits.
 

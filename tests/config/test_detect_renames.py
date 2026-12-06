@@ -158,13 +158,36 @@ def test_detect_withholds_a_taken_number_and_an_unusable_target(world):
         "dec": [{"path": "docs/dec/DEC-04-four.md", "number": 4, "reason": "taken"},
                 {"path": "docs/dec/DEC-05-y.md", "number": 5, "reason": "target"},
                 {"path": "docs/dec/DEC-06-z.md", "number": 6, "reason": "target"}],
-        "wip": [{"path": "docs/wip/WIP-3.md", "number": 3, "reason": "target"},
-                {"path": "docs/wip/WIP-4.md", "number": 4, "reason": "target"}],
+        "wip": [{"path": "docs/wip/WIP-3.md", "number": 3, "reason": "target"}],
     }
+    cut = [{"from": "docs/wip/WIP-4.md", "mkdir": "docs/wip/WIP-4", "number": 4,
+            "to": "docs/wip/WIP-4/" + "x" * 60 + ".md", "tracked": True}]
     for key, withheld in expected.items():
         assert reports[key]["template"] == reports[key]["declared"], reports[key]
-        assert (reports[key]["renames"], reports[key]["withheld"]) == ([], withheld), (
-            f"{key}\n  actual   {reports[key]['renames']} {reports[key]['withheld']}\n  expected [] {withheld}")
+        renames = cut if key == "wip" else []
+        assert (reports[key]["renames"], reports[key]["withheld"]) == (renames, withheld), (
+            f"{key}\n  actual   {reports[key]['renames']} {reports[key]['withheld']}\n  expected {renames} {withheld}")
+
+
+def test_detect_withholds_a_target_whose_file_name_is_over_255_bytes(world):
+    """A heading's title is cut to 60 characters in the name `detect` proposes (ADR-4.2), so only the template's own
+    literal can still push a file name past 255 bytes: here 200 characters of it, a 60-character title and the rest."""
+    # Git for Windows stages a path past 260 characters only with core.longpaths, as this world's repositories write.
+    world.git(world.root, "config", "--global", "core.longpaths", "true")
+    repo = world.repo("oversized")
+    world.write_config(repo, TITLED.replace(WIP_PATH, WIP_PATH + 'file_name = "{PREFIX}-{n}/' + "p" * 200
+                                            + '-{title}.md"\n'), remote="")
+    held = "p" * 200
+    write(repo, {f"docs/wip/WIP-1/{held}-a.md": "# A\n", f"docs/wip/WIP-2/{held}-b.md": "# B\n"})
+    world.commit_all(repo, "configuration and documents")
+    assert world.tessr(repo, "setup", "converge").code == 0
+    write(repo, {"docs/wip/WIP-3.md": "# " + "x" * 300 + "\n"})
+    world.git(repo, "add", "--", "docs/wip/WIP-3.md")
+    plan = world.tessr(repo, "setup", "detect", "--plan", "--json")
+    assert plan.code == 0, plan.out + plan.err
+    report = next(item for item in plan.json()["registries"] if item["registry"] == "wip")
+    assert (report["renames"], report["withheld"]) == (
+        [], [{"path": "docs/wip/WIP-3.md", "number": 3, "reason": "target"}]), report
 
 
 LEDGERED_REGISTRIES = """\

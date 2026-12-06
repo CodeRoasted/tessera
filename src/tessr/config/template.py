@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from .. import quantity
 from ..foundation.errors import literal
-from ..foundation.slug import DEFAULT_POLICY, casefold, nfc, slug
+from ..foundation.slug import DEFAULT_POLICY, DIGIT_PREFIX, all_digits, casefold, nfc, slug
 
 DEFAULT_TEMPLATE = "{PREFIX}-{n}.md"
 MARKDOWN_SUFFIX = ".md"
@@ -212,6 +212,26 @@ def prefix_alternatives(prefixes: Iterable[str]) -> str:
     return "|".join(re.escape(prefix) for prefix in sorted(set(prefixes), key=lambda p: (-len(p), p)))
 
 
+TITLE_FIELD_CAP = 60
+"""The most characters, Unicode code points, a file name's `{title}` field holds where Tessera renders it from a title
+(ADR-4.2): a new name stays far under the 260 characters a Windows path holds by default, and a cut title still reads
+as a title."""
+
+
+def title_field(text: str, policy: str = DEFAULT_POLICY) -> str:
+    """`text`, a title's slug, as a file name's `{title}` field holds it (ADR-4.2): whole when it holds at most
+    `TITLE_FIELD_CAP` characters; else its leading words that fit, a word being what stands between two `-`, or, where
+    the first word alone is longer, that word's first `TITLE_FIELD_CAP` characters. A cut that leaves digits alone is
+    written as an all-digit slug is, `DIGIT_PREFIX` first, within the cap. Only a name rendered from a title is cut: a
+    heading's slug, a declared name's key and a `{title}` text carried over from an existing name stay whole."""
+    if len(text) <= TITLE_FIELD_CAP:
+        return text
+    lead = text[:TITLE_FIELD_CAP]
+    if text[TITLE_FIELD_CAP] != "-" and "-" in lead:
+        lead = lead[:lead.rindex("-")]
+    return DIGIT_PREFIX + lead[:TITLE_FIELD_CAP - 1] if all_digits(lead, policy) else lead
+
+
 class BoundTemplate:
     """A template with `{PREFIX}` replaced by a registry's prefix: parse and render (UG-16.1). A locator stating one of the
     registry's `former` prefixes parses as one stating its prefix (ADR-1.2), so a file a former prefix named stays
@@ -288,9 +308,10 @@ class BoundTemplate:
         return self._renderer(text)(number)
 
     def renderer(self, title: str, policy: str = DEFAULT_POLICY) -> Callable[[int], str]:
-        """The locator of each number for `title`: everything but the number field is rendered once."""
+        """The locator of each number for `title`: everything but the number field is rendered once, the `{title}`
+        field the title's slug cut to `TITLE_FIELD_CAP` characters (`title_field`)."""
         titled = any(isinstance(part, Field) and part.kind == "title" for part in self.template.parts)
-        return self._renderer(slug(title, policy) if titled else "")
+        return self._renderer(title_field(slug(title, policy), policy) if titled else "")
 
     def _renderer(self, title_part: str) -> Callable[[int], str]:
         before: list[str] = []

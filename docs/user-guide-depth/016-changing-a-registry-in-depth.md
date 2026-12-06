@@ -170,7 +170,10 @@ claims its number, and an unnumbered one takes the next.
 - `{n}` writes the number in decimal, with no leading zero.
 - `{n:0W}` pads it with zeros to at least W digits. A wider number keeps every digit: `{n:04}` writes 12,345 as
   `12345`, which reads back as 12,345.
-- `{title}` writes the slug of the title (section 1.4), once, at mint.
+- `{title}` writes the slug of the title (section 1.4), once, at mint. A slug longer than 60 characters, counted in
+  Unicode code points, is cut to its leading words that fit in 60, a word being what stands between two `-`; a first
+  word longer than 60 is cut to its first 60, and a cut that leaves digits alone takes an `h` in front, within the 60.
+  The heading keeps the whole title, and no Address changes.
 - `{PREFIX}` writes the prefix.
 
 `tessr mint` creates any missing directory inside the storage path.
