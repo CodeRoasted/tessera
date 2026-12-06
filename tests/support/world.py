@@ -323,6 +323,8 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     import tessr.foundation.lock as _lock
     _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
     _lock.try_lock(_start[0])
+    if _os.environ.get("TESSR_TEST_ENGINE_SPAWN"):
+        _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], _os.environ["TESSR_TEST_ENGINE_SPAWN"]))
     _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
     _git = _os.path.join(_repo, ".git")
     if _os.path.isfile(_git):
@@ -338,13 +340,37 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
         return took
 
     _lock.try_lock = _taken
+elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
+    import subprocess as _subprocess, uuid as _uuid
+
+    class _Spawned(_subprocess.Popen):
+        def __init__(self, args, *rest, **options):
+            if "tessr.engine.engine" not in args:
+                super().__init__(args, *rest, **options)
+                return
+            name = f"{_uuid.uuid4().hex}.spawned"
+            record = _os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], name)
+            _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
+            options["env"] = {**options["env"], "TESSR_TEST_ENGINE_SPAWN": name}
+            try:
+                super().__init__(args, *rest, **options)
+            except BaseException:
+                _os.remove(record)
+                raise
+
+    _subprocess.Popen = _Spawned
 """
 """The head of every `sitecustomize` the tests write (`write_sitecustomize`): an engine process locks a file of its own
-under `ENGINE_STARTS_ENV`'s directory before it runs and holds it until it takes its clone's engine lock, or exits
-having given up on it, so `World.stop_all` sees an engine whose start is in flight by the same liveness truth as the
-engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving engine
-holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A process that is
-no engine, or that runs outside a world's environment, records nothing."""
+under `ENGINE_STARTS_ENV`'s directory, `<pid>.lock`, before it runs and holds it until it takes its clone's engine lock,
+or exits having given up on it, so `World.stop_all` sees an engine whose start is in flight by the same liveness truth
+as the engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving
+engine holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A `tessr`
+process that starts an engine writes `<token>.spawned` there before it spawns it and names it in the engine's
+environment: the engine's own record comes only once its interpreter has started, and a door that starts an engine
+without waiting for it (a completion's `unanswered`, ADR-31.2.7) can exit, and a stop run after it, before then. The
+engine deletes it once its own record is locked, so an engine's start is in flight from its spawn until it takes its
+clone's engine lock or exits, with no instant uncounted (`starts_in_flight`). A process that is no engine and no
+`tessr`, or that runs outside a world's environment, records nothing."""
 
 
 def write_sitecustomize(directory: Path, source: str = "") -> None:
@@ -955,9 +981,8 @@ class World:
         assert not outlived, f"door processes still running {WAIT_SECONDS:g} s after their input ended: {outlived}"
 
     def engine_starts(self) -> list[int]:
-        """The pids of the engine processes this world's environment started that are still starting
-        (`ENGINE_STARTS_SHIM`): alive and holding no engine lock yet."""
-        return sorted(int(record.stem) for record in self.starts.glob("*.lock") if held(record))
+        """The pids of the engine processes this world's environment started that are still starting."""
+        return engine_starts(self.starts)
 
     def _stop_engines(self) -> None:
         """Ends only once every engine of this world's clones has let its lock go, the liveness truth (ADR-3.2). Each is
@@ -1001,6 +1026,19 @@ class World:
             f"{client.worktree}: "
             + (f"its lock still held {LOCK_WAIT_SECONDS:g} s after its shutdown was answered or lost" if client in sent
                else f"no shutdown sent within {START_TIMEOUT_SECONDS:g} s") for client in engines)
+
+
+def engine_starts(directory: Path) -> list[int]:
+    """The pids of the engine processes that recorded their start in `directory` (`ENGINE_STARTS_SHIM`) and are still
+    starting: alive and holding no engine lock yet."""
+    return sorted(int(record.stem) for record in directory.glob("*.lock") if held(record))
+
+
+def starts_in_flight(directory: Path) -> list[str]:
+    """Every engine start recorded in `directory` that has not settled (`ENGINE_STARTS_SHIM`): each engine process
+    still starting, by its pid (`engine_starts`), then each engine spawned that has not locked its own record yet, by
+    its spawn record's name."""
+    return [*map(str, engine_starts(directory)), *sorted(record.name for record in directory.glob("*.spawned"))]
 
 
 def engines_left(root: Path) -> list[Path]:
