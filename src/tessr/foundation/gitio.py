@@ -268,11 +268,13 @@ WATCH_SECONDS = 0.1
 def _end_tree(proc: subprocess.Popen) -> None:
     """End `proc` and every process it started (`Git.run_within`), then reap it: on POSIX its session, which it leads;
     on Windows its process tree, by the system directory's `taskkill /T /F`, `proc.kill` ending it should taskkill find
-    it gone."""
+    it gone. A session whose every process has exited is ended already: Linux answers `ESRCH` for it, and macOS `EPERM`
+    while its leader is not yet reaped (a reader whose git died, hosted macOS 26 runner, 2026-12-06), which the reap
+    after it then does."""
     if os.name != "nt":
         try:
             os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
     else:
         subprocess.run([windows_system_program("taskkill.exe"), "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
