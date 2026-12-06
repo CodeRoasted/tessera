@@ -320,6 +320,9 @@ def test_ac395_once_a_configuration_landed_a_finding_outside_the_declared_regist
     clone = declaring_clone(world, tmp_path, "landed-other")
     (clone / "docs/other").mkdir()
     write_lf(clone / "docs/other/page.md", "Read [the rules](rules.md).\n")
+    world.git(clone, "add", "docs/other/page.md")
+    judged = world.tessr(clone, "check", "--json")
+    assert [error["code"] for error in judged.json()["errors"]] == ["E-LINK-TARGET"], judged.out
     planned = world.tessr(clone, *DECLARE, "--plan", "--json")
     assert planned.code == 0, planned.out + planned.err
     units = [unit["unit"] for unit in planned.json()["debt"]["units"]]
