@@ -373,7 +373,7 @@ def test_ac473_another_clones_grant_costs_one_push(world, monkeypatch, tmp_path)
 
 
 def test_a_first_push_that_landed_and_was_built_upon_before_its_read_back_is_won(world, monkeypatch, tmp_path):
-    """AC-draft-386625-1 where `a` pushes first (AC-472): `b` mints on top of `a`'s landed push before `a` reads the
+    """AC-494 where `a` pushes first (AC-472): `b` mints on top of `a`'s landed push before `a` reads the
     ref back, and `a`'s mint is won by that one push, with no retry."""
     remote, a, b, engine, held = owned(world, monkeypatch, tmp_path)
     landed: list[str] = []

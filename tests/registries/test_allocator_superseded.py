@@ -1,4 +1,4 @@
-"""AC-draft-386625-1: a write of a Ledger that landed is won when another clone's write stands on it at the read-back
+"""AC-494: a write of a Ledger that landed is won when another clone's write stands on it at the read-back
 (ADR-2.2, *Never twice*).
 
 Each test runs a command in clone `a` through the CLI, its engine injected (`support.superseded`): right after its

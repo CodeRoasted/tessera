@@ -11369,7 +11369,7 @@ member whose membership is private, an outside account with a fork, and a bot.
   the permissions its caller states; the author's association reads `MEMBER` for the member whose membership is
   private.
 
-## AC-draft-386625-1 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
+## AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
 
 Clones `a` and `b` share one remote. `a` runs `tessr mint adr "<title>"`; the test lets `a`'s push land, then has `b`
 mint in `adr` before `a` reads the ref back. `a`'s mint exits 0 after one push, with the number that push granted, and

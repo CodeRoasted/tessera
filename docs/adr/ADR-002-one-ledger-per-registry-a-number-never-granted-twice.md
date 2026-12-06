@@ -660,4 +660,4 @@ discover it at merge.
 - AC-473 — A mint whose Ledger head is behind the remote's loses one push and nothing else: it then grants as a mint that fetches first, and never a number twice
 - AC-474 — The winner's wait is taken only while another clone is writing: a head another clone granted earlier starts none
 - AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
-- AC-draft-386625-1 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
+- AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
