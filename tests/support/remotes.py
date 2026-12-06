@@ -51,7 +51,8 @@ class Daemon:
     def close(self) -> None:
         """`git daemon` ended with the `git-daemon` it started and every connection it serves: on POSIX its session,
         which it leads; on Windows its process tree, by `taskkill /T /F` while `git` lives (a `git-daemon.exe` whose
-        parent is gone is no longer found as its child, so a `git` that died leaves nothing `close` can name)."""
+        parent is gone is no longer found as its child, so a `git` that died leaves nothing `close` can name). A session
+        whose processes all exited is refused as `gitio._end_tree` reads it: `ESRCH`, or on macOS `EPERM`."""
         if os.name == "nt" and self.proc.poll() is None:
             ended = subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], stdin=subprocess.DEVNULL,
                                    capture_output=True, timeout=30)
@@ -59,7 +60,7 @@ class Daemon:
         elif os.name != "nt":
             try:
                 os.killpg(self.proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
         self.proc.wait(timeout=30)
 
