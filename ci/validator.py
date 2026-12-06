@@ -36,7 +36,14 @@ one comment on the pull request, edited in place. The tests workflow reads that 
 test on a head that drafts acts: its jobs `linux` and `windows` are then skipped, which the ruleset reads as passing.
 `verdict` never does: on a head that drafts acts it is in progress at best, and on any other head a skipped `linux`
 is a failed one. So a short-circuited run counts for nothing but the head it was meant for, which `verdict` keeps
-from landing, and the drafts fact can only withhold a success, never grant one."""
+from landing, and the drafts fact can only withhold a success, never grant one.
+
+A stale approval. When a push lands after an approval and the new head is not one it covers, `verdict` dismisses
+that approval as the App, its message naming the head, so the pull request shows what `verdict` reads. Coverage is
+`covered`'s, so the App's attested validation commit and a clean "Update branch" never dismiss one, and a head that
+may be a validation still being attested (one commit `Validate the draft` on the approved one) waits for the next
+run. Nothing is dismissed unless the pull request's head, read again after its reviews, is still the judged one: an
+approval of a newer head is never mistaken for an older one's."""
 
 from __future__ import annotations
 
@@ -279,6 +286,22 @@ def covered(head: str, approved: str, graph: Graph) -> bool:
     return False
 
 
+def left_behind(approvals: dict[str, tuple[str, int]], head: str, graph: Graph) -> dict[str, tuple[str, int]]:
+    """The standing approvals that do not cover `head`: a push came after each, and none of the commits since is the
+    App's attested validation or a clean merge of the Default branch."""
+    return {login: (commit, review) for login, (commit, review) in approvals.items()
+            if commit != head and not covered(head, commit, graph)}
+
+
+def attesting(head: str, approvals: dict[str, tuple[str, int]], graph: Graph) -> bool:
+    """Whether `head` may be the App's validation commit, made and not attested yet: one commit headed `Validate the
+    draft` on an approved commit. It covers nothing until the App attests it, and dismisses nothing either."""
+    parents = graph.parents(head)
+    headline = git(graph.git_dir, "log", "-1", "--format=%s", head).stdout.strip()
+    return len(parents) == 1 and headline == "Validate the draft" and \
+        any(commit == parents[0] for commit, _ in approvals.values())
+
+
 def uncovered(owned: dict[str, tuple[str, ...]], approvals: dict[str, tuple[str, int]], head: str,
               graph: Graph) -> list[str]:
     """The owned paths no standing approval by one of their owners covers at `head`."""
@@ -493,9 +516,11 @@ def pulls_of_event(api: Api) -> list[int]:
     return [pull["number"] for pull in found if pull["head"]["sha"] == run.get("head_sha")]
 
 
-def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0) -> tuple[str, str | None, str, list[str]]:
+def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
+          dismiss: Callable[[int, str], str | None] | None = None) -> tuple[str, str | None, str, list[str]]:
     """The verdict on the pull request's present head, which drafts `drafts` acts: its status, conclusion, title and
-    lines. A head that drafts acts is never a success: its `tessera` and `linux` are judged on the validated head."""
+    lines. A head that drafts acts is never a success: its `tessera` and `linux` are judged on the validated head.
+    `dismiss(review, message)` dismisses a stale approval and returns None, or the reason it could not."""
     head = pull["head"]["sha"]
     default = os.environ["DEFAULT_BRANCH"]
     lines: list[str] = []
@@ -524,6 +549,17 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0) -> tuple[str, str
     owned = owned_paths(changed_paths(git_dir, head), rules)
     approvals = standing_approvals(api.pages(api.repo(f"pulls/{pull['number']}/reviews")))
     graph = Graph(git_dir, "refs/validator/main", lambda commit: attested_parent(api, commit))
+    behind = left_behind(approvals, head, graph)
+    if dismiss and behind and not attesting(head, approvals, graph) and \
+            api.get(api.repo(f"pulls/{pull['number']}"))["head"]["sha"] == head:
+        for login, (_, review) in sorted(behind.items()):
+            refused = dismiss(review, f"dismissed: {head[:7]} came after this approval")
+            if refused:
+                lines.append(f"review: the approval of {login} does not cover this head, and dismissing it failed:"
+                             f" {refused}")
+            else:
+                lines.append(f"review: dismissed {login}'s approval, which {head[:12]} came after")
+                del approvals[login]
     missing = uncovered(owned, approvals, head, graph) if owned else []
     lines += [f"waiting: {line}" for line in waiting] + [f"failed: {line}" for line in failed]
     if missing:
@@ -570,8 +606,14 @@ def verdict() -> int:
             say_drafts(poster, number, plan)
             say("verdict", f"#{number} at {head}: {plan['state']}: " + (", ".join(plan["lines"]) or "no drafted act"))
         drafts = len(plan["lines"]) if plan else drafted_count(drafts_check(reader, head))
+
+        def dismiss(review: int, message: str, number: int = number) -> str | None:
+            status, answer = poster.call("PUT", poster.repo(f"pulls/{number}/reviews/{review}/dismissals"),
+                                         {"message": message, "event": "DISMISS"})
+            return None if status == 200 else f"HTTP {status}: {answer}"
+
         try:
-            status, conclusion, title, lines = judge(reader, git_dir, pull, drafts)
+            status, conclusion, title, lines = judge(reader, git_dir, pull, drafts, dismiss)
         except Refusal as refusal:
             status, conclusion, title, lines = "completed", "failure", str(refusal), []
         post_check(poster, VERDICT, head, status, conclusion, title, "\n".join(f"- {code(line)}" for line in lines))

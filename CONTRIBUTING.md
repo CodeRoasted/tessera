@@ -60,6 +60,10 @@ drafts acts, the `tests` workflow runs no test: its job `drafting` reads the App
 as a success, and on any other head it reads a skipped `linux` as failed, so the tests that let a pull request land
 are always those of its validated head.
 
+An approval that a later push leaves behind is dismissed. When the head is no longer the approved commit, the App's
+attested validation commit on it, or a clean "Update branch" merge, `verdict` dismisses the approval as the App, with
+the message `dismissed: <commit> came after this approval`, and the pull request waits for a new review.
+
 A run that stopped part way is run again: the run's "Re-run", or **Actions → validator → Run workflow** with the pull
 request's number. A number already granted stays granted, `tessr draft stop` finishes the validation from the fresh
 clone, and the commit, the attestation and the armed merge are each made once. A drafted ending, a retirement for

@@ -1207,3 +1207,77 @@ def test_the_tests_run_every_test_unless_the_app_says_the_head_drafts_acts(tmp_p
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     monkeypatch.setattr(module, "drafts_check", broken)
     assert module.drafting() == 0 and out.read_text("utf-8") == "drafting=false\n"
+
+
+@pytest.mark.reads_repository
+def test_verdict_dismisses_an_approval_a_later_push_left_behind_and_never_on_a_validation_or_a_clean_update(
+        tmp_path, monkeypatch):
+    module = validator_module()
+    repo = str(tmp_path)
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    run_bounded(["git", "init", "-q", "-b", "main", repo], check=True)
+
+    def commit(path, text, message):
+        write_lf(tmp_path / path, text)
+        module.git(repo, "add", path)
+        module.git(repo, "commit", "-q", "-m", message, env=env)
+        return module.git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    commit("base.txt", "base\n", "base")
+    module.git(repo, "switch", "-q", "-c", "work")
+    approved = commit("docs.md", "approved\n", "the approved head")
+    validation = commit("docs.md", "granted\n", "Validate the draft")
+    module.git(repo, "switch", "-q", "main")
+    commit("other.txt", "main moved\n", "main moves")
+    module.git(repo, "switch", "-q", "work")
+    module.git(repo, "merge", "-q", "--no-edit", "main", env=env)
+    update = module.git(repo, "rev-parse", "HEAD").stdout.strip()
+    later = commit("docs.md", "an agent's later change\n", "after the approval")
+    module.git(repo, "update-ref", "refs/validator/main", "main")
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [("/docs.md", ("owner",))])
+    monkeypatch.setattr(module, "attested_parent", lambda api, commit: approved if commit == validation else None)
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+
+    class Host:
+        def __init__(self, head, moved_to=None):
+            self.pull = {"number": 5, "head": {"sha": head, "ref": "work", "repo": {"full_name": "o/r",
+                                                                                     "owner": {"login": "o"}}},
+                         "base": {"ref": "main", "repo": {"full_name": "o/r"}}}
+            self.now = moved_to or head
+
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def get(self, path):
+            assert path == "repos/o/r/pulls/5", path
+            return {**self.pull, "head": {**self.pull["head"], "sha": self.now}}
+
+        def pages(self, path, key=None):
+            if path.startswith("repos/o/r/pulls?"):
+                return [self.pull]
+            if "/reviews" in path:
+                return [{"id": 9, "user": {"login": "owner"}, "state": "APPROVED", "commit_id": approved}]
+            return []
+
+    def judged(head, moved_to=None):
+        dismissed = []
+        host = Host(head, moved_to)
+        result = module.judge(host, repo, host.pull, 0, lambda review, message: dismissed.append((review, message)))
+        return dismissed, result
+
+    for covered_head in (approved, validation, update):
+        assert judged(covered_head)[0] == [], covered_head
+    dismissed, (status, conclusion, title, lines) = judged(later)
+    assert dismissed == [(9, f"dismissed: {later[:7]} came after this approval")], dismissed
+    assert status == "in_progress" and title == "waiting for the required jobs", (status, title, lines)
+    assert f"review: dismissed owner's approval, which {later[:12]} came after" in lines, lines
+    assert judged(later, moved_to="f" * 40)[0] == [], "a head that moved since is judged by its own run"
+    monkeypatch.setattr(module, "attested_parent", lambda api, commit: None)
+    assert judged(validation)[0] == [], "a validation not attested yet dismisses nothing"
+    module.git(repo, "switch", "-q", "-c", "forged", approved)
+    forged = commit("docs.md", "not the validation\n", "Validate the draft")
+    assert module.attesting(forged, {"owner": (approved, 9)}, module.Graph(repo, "main", {}.get))
+    assert judged(forged)[0] == [], "it waits for the next run, which a push on top of it starts"
+    assert not module.attesting(later, {"owner": (approved, 9)}, module.Graph(repo, "main", {}.get))

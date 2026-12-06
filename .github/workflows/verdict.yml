@@ -18,6 +18,9 @@
 # `drafts` and as one comment on the pull request, edited in place; the tests workflow reads the check run and runs no
 # test on a head that drafts acts, and on such a head `verdict` is in progress at best (ci/validator.py, "What a head
 # drafts").
+#
+# When a push lands after an approval and the new head is not one it covers, the job `verdict` dismisses that approval
+# as the App (ci/validator.py, "A stale approval"), so the pull request shows what `verdict` reads.
 name: verdict
 on:
   pull_request_target:
