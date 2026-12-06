@@ -263,7 +263,6 @@ Tessera must work on their documents as they are, without guessing.
 - AC-187 — Names tessr admits are portable
 - AC-214 — A proposed name drops the heading's id lead, and a move with no title is refused
 - AC-215 — A name padded where its candidate is not states its number
-- AC-221 — Front matter is not markdown
 - AC-339 — A label syntax may hold the Entry's own id, prefix and padded number, unlabelled nodes may keep their default Address, and a label never contradicts its Entry
 - AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
