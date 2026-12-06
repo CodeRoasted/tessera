@@ -757,3 +757,160 @@ def test_a_line_is_a_renumbers_rewrite_only_when_a_recorded_move_rewrote_one_of_
     assert _kept(cited(before), cited(before), pairs) is None, "a line equal to its old line is no rewrite"
     other = "See SPEC-1.errors, as SPEC-1.1 says."
     assert _kept(cited(before), cited(other), pairs) is None, "a rewrite no recorded move names is no renumber's"
+
+
+D4 = "- D4. Ledger is per registry."
+D4_AT = "docs/plan.md:4:10"
+"""`PLAN`'s Citation of `SPEC-1.4.2.D4`, a list item whose whole text is its title and whose body is empty, so no
+body carries it across a title change (R3 needs a body)."""
+
+
+def cites_a_draft(world, repo: Path) -> str:
+    """A draft of `spec` minted and committed on a branch `split`, and the Provisional id it holds."""
+    world.git(repo, "checkout", "-q", "-b", "split")
+    minted = world.tessr(repo, "mint", "spec", "Forms", "--provisional", "--json")
+    assert minted.code == 0, minted.out
+    commit(world, repo, {}, "the draft")
+    return minted.json()["id"]
+
+
+def test_ac57_and_ac276_a_confirmed_title_that_cites_a_draft_stays_confirmed_once_sync_grants_the_draft(world):
+    """`SPEC-1.4.2.D4` is retitled in place to cite a draft and the break confirmed (`fix confirm`), the `confirm`
+    line's `<to-title>` holding the Provisional id as the tree writes it. `sync` grants the draft and rewrites that
+    Citation in the title, and leaves the line byte-unchanged: the line is read through the Ledger's `map` as an
+    Address of it is (ADR-6.2), and the grant's rewrite is no title change, so the break stays covered and nothing is
+    refused, in the working tree and once committed."""
+    repo = fixture(world)
+    draft = cites_a_draft(world, repo)
+    assert D4 in SPEC_DOC
+    commit(world, repo, {SPEC: SPEC_DOC.replace(D4, f"- D4. Ledger is per registry, as {draft} says.")},
+           "D4 cites the draft")
+    assert errors(check(world, repo)) == [("E-CITE-IDENTITY", D4_AT)], "the premise: D4 is retitled, so refused"
+    confirmed = world.tessr(repo, "fix", "confirm", "SPEC-1.4.2.D4")
+    assert confirmed.code == 0, confirmed.out + confirmed.err
+    line = moves_of(repo)
+    assert line.split("\t")[:4] == ["confirm", "SPEC-1.4.2.D4", "Ledger is per registry.",
+                                    f"Ledger is per registry, as {draft} says."], f"the premise: {line!r}"
+    commit(world, repo, {}, "D4's new title, confirmed")
+    assert check(world, repo).code == 0, "the premise: the confirmation covers the break"
+
+    synced = world.tessr(repo, "sync", "--json")
+    assert (synced.code, synced.json()["mappings"][0]["id"]) == (0, "SPEC-2"), synced.out
+    assert "- D4. Ledger is per registry, as SPEC-2 says." in (repo / SPEC).read_text("utf-8"), \
+        "the premise: sync rewrote the Citation in D4's title"
+    assert moves_of(repo) == line, "sync left the line byte-unchanged"
+    worktree = check(world, repo)
+    assert (worktree.code, errors(worktree)) == (0, []), worktree.err
+    commit(world, repo, {}, "the draft, granted")
+    committed = check(world, repo, "HEAD")
+    assert (committed.code, errors(committed)) == (0, []), committed.err
+
+
+def test_ac276_a_cited_title_that_cites_a_draft_keeps_its_identity_once_sync_grants_the_draft(world):
+    """`SPEC-1.4.2.D4`'s title cites a draft before any Citation of it is written, so no break precedes the grant.
+    `sync` grants the draft and rewrites the Citation in the title: that rewrite is no title change (ADR-6.2), so
+    `PLAN`'s Citation, written after, still means D4. The control: the same title edited by hand is refused."""
+    repo = local_repo_with(world, {SPEC: SPEC_DOC, "docs/dec/DEC-3.md": DEC_DOC}, FORMS_REGISTRIES)
+    draft = cites_a_draft(world, repo)
+    retitled = f"- D4. Ledger is per registry, as {draft} says."
+    commit(world, repo, {SPEC: SPEC_DOC.replace(D4, retitled)}, "D4 cites the draft")
+    commit(world, repo, {"docs/plan.md": PLAN}, "plan cites four sections")
+    assert check(world, repo).code == 0, "the premise: no break before the grant"
+
+    synced = world.tessr(repo, "sync", "--json")
+    assert (synced.code, synced.json()["mappings"][0]["id"]) == (0, "SPEC-2"), synced.out
+    granted = (repo / SPEC).read_text("utf-8")
+    assert "- D4. Ledger is per registry, as SPEC-2 says." in granted, "the premise: sync rewrote D4's title"
+    worktree = check(world, repo)
+    assert (worktree.code, errors(worktree)) == (0, []), worktree.err
+    commit(world, repo, {}, "the draft, granted")
+    assert check(world, repo, "HEAD").code == 0
+
+    write_lf(repo / SPEC, granted.replace("as SPEC-2 says.", "as SPEC-2 said."))
+    assert errors(check(world, repo)) == [("E-CITE-IDENTITY", D4_AT)], "a title edited by hand is still refused"
+
+
+def test_ac276_a_lineage_read_before_the_grant_is_read_again_once_the_map_grants(world):
+    """D4's title cites a draft, then is rewritten by hand to the final id the grant will give, `SPEC-2`, before any
+    grant: `check --tree HEAD` refuses the Citation, the map granting nothing, and caches that lineage. `sync` then
+    grants the draft `SPEC-2` and leaves SPEC-1's blob as it was, so the lineage's key is unchanged: the cached
+    lineage read the Provisional id as granted by no map, which no longer holds, so it is read again and followed."""
+    repo = local_repo_with(world, {SPEC: SPEC_DOC, "docs/dec/DEC-3.md": DEC_DOC}, FORMS_REGISTRIES)
+    draft = cites_a_draft(world, repo)
+    commit(world, repo, {SPEC: SPEC_DOC.replace(D4, f"- D4. Ledger is per registry, as {draft} says.")},
+           "D4 cites the draft")
+    commit(world, repo, {"docs/plan.md": PLAN}, "plan cites four sections")
+    commit(world, repo, {SPEC: SPEC_DOC.replace(D4, "- D4. Ledger is per registry, as SPEC-2 says.")},
+           "D4 names the final id by hand")
+    spec = world.git(repo, "rev-parse", f"HEAD:{SPEC}")
+    assert ("E-CITE-IDENTITY", D4_AT) in errors(check(world, repo, "HEAD")), \
+        "the premise: before the grant, the hand's rewrite is a retitle"
+    synced = world.tessr(repo, "sync", "--json")
+    assert (synced.code, synced.json()["mappings"][0]["id"]) == (0, "SPEC-2"), synced.out
+    assert world.git(repo, "rev-parse", f"HEAD:{SPEC}") == spec and world.git(repo, "status", "--porcelain", SPEC) == "", \
+        "the premise: the grant left SPEC-1 as it was, so the lineage's key is the same"
+    granted = check(world, repo, "HEAD")
+    assert ("E-CITE-IDENTITY", D4_AT) not in errors(granted), \
+        f"the lineage cached before the grant was used once the map granted: {granted.err}"
+
+
+def test_a_title_is_read_through_the_ledgers_map_by_each_rule_that_follows_past_r1():
+    """`identity.follow` past R1 (ADR-6.2): the slot's edit, an exact copy elsewhere, a `confirm` line and a `section`
+    line each compare titles as `Granted` reads them, each Provisional id a map grants read as its final id; an id no
+    map grants, or one written inside a longer token, is read as written. `holds` says whether a lineage cached with
+    the ids it read is still valid."""
+    from tessr.citations.identity import Granted, NodeFacts, follow
+    from tessr.registries.moves import SectionMove
+
+    draft, final = "SPEC-draft-0a1b2c-6", "SPEC-9"
+    calls: list[int] = []
+
+    def finals() -> dict[str, str]:
+        calls.append(1)
+        return {draft: final}
+
+    def node(address: str, slot: str, title: str, body: str) -> NodeFacts:
+        return NodeFacts(address, slot, title, body, False, None, "line", None, body, "line", None)
+
+    def lineage(before: NodeFacts, after: list[NodeFacts], **moves):
+        granted = Granted(finals, lambda text: text)
+        sections = tuple(moves.get("sections", ()))
+        confirmed = frozenset((address, granted(source), granted(target), body)
+                              for address, source, target, body in moves.get("confirmed", ()))
+        steps = [("step", {fact.address: fact for fact in after}, after, False)]
+        return follow(before, steps, sections, "SPEC-1", confirmed, granted), granted
+
+    read = Granted(finals, lambda text: text)
+    assert read("no id here") == "no id here" and calls == [], "a title with no Provisional id reads no map"
+    assert read(f"as {draft}.4 says ({draft})") == f"as {final}.4 says ({final})", "every id, its segments kept"
+    assert calls == [1], "the map is read once"
+    for written in (f"x{draft}", f"_{draft}", f"-{draft}", f"scope::{draft}", "SPEC-draft-0a1b2c-60",
+                    "SPEC-draft-ffffff-6"):
+        assert read(written) == written, f"{written!r} is no grant of {draft}"
+    assert read.seen == {draft: final, "SPEC-draft-0a1b2c-60": None, "SPEC-draft-ffffff-6": None}, read.seen
+    assert read.holds({draft: final}) and read.holds({}) and read.holds({"SPEC-draft-ffffff-6": None})
+    assert not read.holds({draft: None}), "an id granted since the lineage was cached invalidates it"
+    assert not read.holds({"SPEC-draft-ffffff-6": "SPEC-10"}), "so does a grant no map holds now"
+
+    cited = f"A rule ({draft})."
+    before = node("SPEC-1.4", "4", cited, "b0")
+    edited, _ = lineage(before, [node("SPEC-1.4", "4", f"A rule ({final}).", "b1")])
+    assert (edited.followed, edited.address) == (True, "SPEC-1.4"), f"the slot's edit: {edited}"
+    moved, _ = lineage(before, [node("SPEC-1.9", "9", f"A rule ({final}).", "b0"), node("SPEC-1.4", "4", "Other.", "b2")])
+    assert (moved.followed, moved.address) == (True, "SPEC-1.9"), f"an exact copy elsewhere: {moved}"
+    ungranted, _ = lineage(node("SPEC-1.4", "4", "A rule (SPEC-draft-ffffff-6).", "b0"),
+                           [node("SPEC-1.4", "4", f"A rule ({final}).", "b1")])
+    assert not ungranted.followed, f"an id no map grants is read as written: {ungranted}"
+
+    retitled = [node("SPEC-1.4", "4", f"Another rule ({final}).", "b1")]
+    assert not lineage(before, retitled)[0].followed, "the premise: a retitle and a body edit in one step break"
+    confirmed, _ = lineage(before, retitled, confirmed=[("SPEC-1.4", cited, f"Another rule ({draft}).", "b0")])
+    assert (confirmed.followed, confirmed.address) == (True, "SPEC-1.4"), f"a confirm line: {confirmed}"
+    unconfirmed, _ = lineage(before, retitled, confirmed=[("SPEC-1.4", cited, "Another rule.", "b0")])
+    assert not unconfirmed.followed, f"a confirm line of another title covers nothing: {unconfirmed}"
+    target = node("SPEC-1.7", "7", f"Moved rule ({final}).", "b3")
+    line = SectionMove("SPEC-1.4", f"A rule ({final}).", "SPEC-1.7", f"Moved rule ({final}).", "b0")
+    paired, _ = lineage(before, [target], sections=[line])
+    assert (paired.followed, paired.address) == (True, "SPEC-1.7"), f"a section line, read through the map: {paired}"
+    elsewhere = SectionMove("SPEC-1.4", f"A rule ({final}).", "SPEC-1.7", "Moved rule.", "b0")
+    assert not lineage(before, [target], sections=[elsewhere])[0].followed, "a target of another title is not found"

@@ -1355,9 +1355,43 @@ def _follows(entry: _Entry, lineage: Lineage) -> tuple[str, ...]:
     return tuple(follows)
 
 
+class Granted:
+    """A title read through the Ledgers' `map` (ADR-6.2): each Provisional id it writes that a map grants read as
+    its final id, so the rewrite a grant makes of a Citation in a title changes no title, as a grant orphans no line
+    of the moves file. `finals()`, the declared registries' grants in their declared prefixes
+    (`drafts.granted_all`), is read once, and only for a title that writes a Provisional id; `seen` keeps each
+    Provisional id read and the final id it was read as (None: no map grants it), what a lineage read so is
+    valid for."""
+
+    def __init__(self, finals: Callable[[], dict[str, str]], declared: Callable[[str], str]) -> None:
+        self._finals = finals
+        self._declared = declared
+        self._read: dict[str, str] | None = None
+        self.seen: dict[str, str | None] = {}
+
+    def __call__(self, title: str) -> str:
+        return grammar.PROVISIONAL_TOKEN.sub(self._final, title) if "-draft-" in title else title
+
+    def _final(self, match: re.Match[str]) -> str:
+        if self._read is None:
+            self._read = self._finals()
+        token = match.group()
+        final = self._read.get(self._declared(token))
+        self.seen[token] = final
+        return token if final is None else final
+
+    def holds(self, seen: dict[str, str | None]) -> bool:
+        """Whether every Provisional id of `seen` reads as `seen` says it read, a lineage cached with it valid."""
+        if not seen:
+            return True
+        if self._read is None:
+            self._read = self._finals()
+        return all(self._read.get(self._declared(token)) == final for token, final in seen.items())
+
+
 def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[NodeFacts], bool]],
            sections: tuple[SectionMove, ...], entry_id: str,
-           confirmed: frozenset[tuple[str, str, str, str]] = frozenset()) -> Lineage:
+           confirmed: frozenset[tuple[str, str, str, str]], granted: Callable[[str], str]) -> Lineage:
     """R1 exact, R2 body edit, R3 renamed in place, else a break unless a confirmation covers it, a `confirm` line of
     the judged tree's moves file (`confirmed`, the entry's (address, title before, title after, body before)), else a
     section move
@@ -1371,7 +1405,8 @@ def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[N
     breaks there unless a confirmation or a section move covers it. A move `(A, t, b) -> (A', t')` covers a break of the node at A titled t whose body has the hash b (any body
     for a line without one): the lineage continues at the node of A' titled t', or ends followed at A' when A' is the
     entry `entry_id` or an address outside it, or ends dropped (kind `DROPPED`) when A' is `-`; a move whose node is not
-    found covers nothing."""
+    found covers nothing. Past R1, every title is compared as `granted` reads it (`Granted`), the titles of `sections` and
+    `confirmed` read so already: a title a grant rewrote is R2's edit of no title, never a break."""
     node = start
     last_step: str | None = None
     last_kind: str | None = None
@@ -1381,13 +1416,13 @@ def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[N
         if not reform and at is not None and at.identity == node.identity and at.rooted_body == node.rooted_body:
             node = at
             continue
-        found = _reformed(node, ordered) if reform else _followed(node, ordered)
+        found = _reformed(node, ordered) if reform else _followed(node, ordered, granted)
         if found is not None:
             successor, kind = found
-        elif at is not None and (node.address, node.title, at.title, node.body) in confirmed:
+        elif at is not None and (node.address, granted(node.title), granted(at.title), node.body) in confirmed:
             successor, kind = at, "confirmed"
         else:
-            paired = _paired(node, by_address, sections, entry_id)
+            paired = _paired(node, by_address, sections, entry_id, granted)
             if paired is None:
                 return Lineage(False, node.address, node.title, label, None, at.title if at is not None else None,
                                node.body, found_body=at.rooted_body if at is not None else None,
@@ -1404,14 +1439,16 @@ def follow(start: NodeFacts, steps: list[tuple[str, dict[str, NodeFacts], list[N
     return Lineage(True, node.address, node.title, last_step, last_kind, moved=moved)
 
 
-def _followed(node: NodeFacts, ordered: list[NodeFacts]) -> tuple[NodeFacts, str] | None:
+def _followed(node: NodeFacts, ordered: list[NodeFacts], granted: Callable[[str], str]) -> tuple[NodeFacts, str] | None:
     """R1 to R3 on one step read in one form (UGD-8.3): the one exact copy elsewhere (moved), else the node of its slot
-    with its title (edited) or with its body (renamed); None when none holds."""
-    copies = [other for other in ordered if other.identity == node.identity and other.rooted_body == node.rooted_body]
+    with its title (edited) or with its body (renamed); None when none holds. Titles compare as `granted` reads them."""
+    identity = granted(node.identity)
+    copies = [other for other in ordered
+              if granted(other.identity) == identity and other.rooted_body == node.rooted_body]
     if len(copies) == 1 and not (node.title == "" and node.empty):
         return copies[0], "moved"
     slot = next((other for other in ordered if other.slot == node.slot), None)
-    if slot is not None and slot.identity == node.identity:
+    if slot is not None and granted(slot.identity) == identity:
         return slot, "edited"
     if slot is not None and slot.rooted_body == node.rooted_body and not node.empty:
         return slot, "renamed"
@@ -1433,18 +1470,18 @@ def _reformed(node: NodeFacts, ordered: list[NodeFacts]) -> tuple[NodeFacts, str
 
 
 def _paired(node: NodeFacts, by_address: dict[str, NodeFacts], sections: tuple[SectionMove, ...],
-            entry_id: str) -> NodeFacts | str | None:
+            entry_id: str, granted: Callable[[str], str]) -> NodeFacts | str | None:
     """Where the section move keyed by the node's address, title and body leads (`follow`; the moves file's conflicting
     lines are none of `sections`, so at most one target is keyed so): the node of its target titled as recorded, or
     the target itself, an address outside the entry's sections (the entry, another entry) or `-`; None when no move
-    covers the node."""
+    covers the node. The node's titles compare as `granted` reads them, as the lines' titles are read already."""
     for pair in sections:
-        if not pair.covers(node.address, node.title, node.body):
+        if not pair.covers(node.address, granted(node.title), node.body):
             continue
         if pair.target == DROPPED_TARGET or pair.target.split(".", 1)[0] != entry_id or pair.target == entry_id:
             return pair.target
         found = by_address.get(pair.target)
-        if found is not None and found.title == pair.target_title:
+        if found is not None and granted(found.title) == pair.target_title:
             return found
     return None
 
@@ -1651,6 +1688,8 @@ class CitationJudge:
         self.index = index
         self.state = state
         self.heads = heads
+        self.grants: dict[str, str] | None = None
+        """The declared registries' grants (`_finals`), read on the first title or line that writes a Provisional id."""
         self.judge_tree = judge_tree
         self.shallow = Shallow.read(git)
         self.history = History(git, index, self.shallow)
@@ -1943,7 +1982,7 @@ class CitationJudge:
         Provisional id read with its final id once the Ledger's `map` holds it (`moves.Moves.through`, ADR-6.2); a move
         whose target names a draft not yet granted leads to that draft's node in a tree that states the draft, and
         covers nothing in one that does not."""
-        moves = moving.read(tree, self.state.as_declared).through(lambda: drafts.granted_all(self.state, self.heads))
+        moves = moving.read(tree, self.state.as_declared).through(self._finals)
         sections = moves.sections
         drafted = {move.target.split(".", 1)[0] for move in sections
                    if grammar.provisional_prefix(move.target.split(".", 1)[0]) is not None}
@@ -2417,25 +2456,34 @@ class CitationJudge:
         return next((fact for fact in self.read_facts(document, entry.entry_id, reader) or []
                      if fact.address == address), None)
 
+    def _finals(self) -> dict[str, str]:
+        """The declared registries' grants, Provisional id -> final id (`drafts.granted_all`), read once."""
+        if self.grants is None:
+            self.grants = drafts.granted_all(self.state, self.heads)
+        return self.grants
+
     def _lineage(self, entry: _Entry, start: NodeFacts, origin: tuple[str, Registry],
                  labelled: list[tuple[str, str, Registry]], moved: tuple[SectionMove | Confirmation, ...]) -> Lineage:
         """`origin`: the introducing commit and the declaration its document is read under; `labelled`, the steps
         from there each with the declaration it is read under (`_read_steps`); `moved`, the judged tree's section
-        moves and confirmations."""
+        moves and confirmations. Every title, the lines' too, is read through the Ledgers' `map` (`Granted`), and a
+        cached lineage is used only while each Provisional id it read still reads as it did."""
         introduced, reader = origin
+        granted = Granted(self._finals, self.state.as_declared)
         sections = tuple(move for move in moved
                          if isinstance(move, SectionMove) and move.source.split(".", 1)[0] == entry.entry_id)
         confirmations = [move for move in moved
                          if isinstance(move, Confirmation) and move.address.split(".", 1)[0] == entry.entry_id]
-        confirmed = frozenset((move.address, move.source_title, move.target_title, move.source_body)
+        confirmed = frozenset((move.address, granted(move.source_title), granted(move.target_title), move.source_body)
                               for move in confirmations)
         key = {"entry": entry.entry_id, "address": start.address,
                "introduced": introduced, "start": [start.title, start.body, start.line], "form": _form_tag(reader),
                "steps": [[label, blob, _form_tag(step_reader)] for label, blob, step_reader in labelled],
                "sections": [move.line() for move in sections], "confirmed": [move.line() for move in confirmations]}
         cached = self.index.get("lineage", key)
-        if cached is not None:
-            return Lineage(**{**cached, "moved": tuple(cached["moved"]) if cached["moved"] is not None else None})
+        if cached is not None and granted.holds(cached["seen"]):
+            return Lineage(**{**{name: value for name, value in cached.items() if name != "seen"},
+                              "moved": tuple(cached["moved"]) if cached["moved"] is not None else None})
         tables = []
         previous = None
         before = reader
@@ -2448,13 +2496,16 @@ class CitationJudge:
             reform = _is_form_step(before, step_reader)
             tables.append((label, {fact.address: fact for fact in ordered}, ordered, reform))
             before = step_reader
-        lineage = follow(start, tables, sections, entry.entry_id, confirmed)
+        read = tuple(replace(move, source_title=granted(move.source_title), target_title=granted(move.target_title))
+                     for move in sections)
+        lineage = follow(start, tables, read, entry.entry_id, confirmed, granted)
         self.index.put("lineage", key, {"followed": lineage.followed, "address": lineage.address, "title": lineage.title,
                                         "step": lineage.step, "kind": lineage.kind, "found": lineage.found,
                                         "body": lineage.body, "found_body": lineage.found_body, "rooted_body": lineage.rooted_body,
                                         "found_line": lineage.found_line, "rooted_line": lineage.rooted_line,
                                         "untitled": lineage.untitled,
-                                        "moved": list(lineage.moved) if lineage.moved is not None else None})
+                                        "moved": list(lineage.moved) if lineage.moved is not None else None,
+                                        "seen": granted.seen})
         return lineage
 
     def _declared_by(self, entry: _Entry, commit: str) -> dict[str, Registry] | None:
