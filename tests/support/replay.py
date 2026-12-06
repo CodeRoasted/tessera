@@ -33,7 +33,6 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -172,7 +171,7 @@ def environment(root: Path) -> dict[str, str]:
     (`WINDOWS_ENVIRONMENT`): without `SYSTEMROOT` no socket opens, so a `tessr` run directly, not through Git's `sh`,
     which passes it on, could reach no engine. The build's `tessr`, and every engine it starts, which inherits its
     `PYTHONPATH`, load `ENGINE_STARTS_SHIM` (`write_sitecustomize`): each engine process records its start in
-    `<root>/engine-starts` (`ENGINE_STARTS`) until it takes its clone's engine lock, so `stop_engines` sees an engine
+    `<root>/engine-starts` (`ENGINE_STARTS`) until it takes its clone's engine lock, so `replay` sees an engine
     still starting."""
     bin_ = root / "bin"
     bin_.mkdir()
@@ -199,26 +198,6 @@ def environment(root: Path) -> dict[str, str]:
 
 ENGINE_STARTS = "engine-starts"
 """The folder under a replay's root where each engine process its environment starts records its start."""
-
-
-def stop_engines(root: Path, stop: Callable[[], None]) -> None:
-    """Every engine a replay under `root` started stopped by `stop`, one still starting included, as `World.stop_all`
-    stops a world's. A command that starts an engine without waiting for it (a completion's `unanswered`,
-    ADR-31.2.7) leaves a process that takes the engine lock only once its interpreter has started: a stop sent before
-    then finds no engine and returns, and a second engine in flight beside the first takes the lock the stop released.
-    So the starts still in flight are read, then `stop` runs, until a stop follows a reading that found none, within
-    `START_TIMEOUT_SECONDS`."""
-    deadline = time.monotonic() + START_TIMEOUT_SECONDS
-    while True:
-        # Read before the stop: one that takes its lock during it is stopped next.
-        starting = starts_in_flight(root / ENGINE_STARTS)
-        stop()
-        if not starting:
-            return
-        assert time.monotonic() < deadline, (
-            f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after the replay's stop began, "
-            "holding no engine lock")
-        time.sleep(0.01)
 
 
 def shell(root: Path, script: str, *, strict: bool) -> list[str]:
@@ -383,7 +362,11 @@ class Shown:
 def replay(entry: Entry, root: Path) -> Replayed:
     """`entry` run in `root`, an empty folder: its Setup, then each example's steps and command in the page's order,
     each starting from the state every step before it left. Every engine it started is stopped at the end, one still
-    starting included (`stop_engines`)."""
+    starting included, as `World.stop_all` stops a world's: a command that starts an engine without waiting for it (a
+    completion's `unanswered`, ADR-31.2.7) leaves a process that takes the engine lock only once its interpreter has
+    started, so a stop sent before then finds no engine and returns, and a second engine in flight beside the first
+    takes the lock the stop released. So the starts in flight are read, then the stop runs, until a stop follows a
+    reading that found none, within `START_TIMEOUT_SECONDS`."""
     env = environment(root)
     work = root / PROJECT
     work.mkdir()
@@ -411,7 +394,16 @@ def replay(entry: Entry, root: Path) -> Replayed:
                                ledger_commits(root, env)))
                 digests.saw(example.stdout, ran[-1].stdout)
     finally:
-        stop_engines(root, lambda: run("tessr system engine stop", strict=False))
+        deadline = time.monotonic() + START_TIMEOUT_SECONDS
+        while True:
+            starting = starts_in_flight(root / ENGINE_STARTS)  # read before the stop: one locking during it is next
+            run("tessr system engine stop", strict=False)
+            if not starting:
+                break
+            assert time.monotonic() < deadline, (
+                f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after the replay's stop began, "
+                "holding no engine lock")
+            time.sleep(0.01)
     return Replayed(entry, tuple(ran), "", tuple(unbound))
 
 
