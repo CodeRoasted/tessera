@@ -1,0 +1,498 @@
+# ADR-draft-73420e-2 — tessr find: one Registry a query, narrowed in four stages by what its configuration declares, in a repository or over a Knowledge base file
+
+## 1. Context
+
+An agent that must learn what a repository has decided about a task starts from words, and often holds no id. Tessera
+gives it three reads. `brief` answers an Address it already has. `list` and `hint` answer titles. Past a title, the
+only read is a whole Entry, and a decision record of this repository holds 32 685 characters at the median (ADR-35.1).
+So the agent runs grep, which answers lines cut out of their node: a line has no Address, no state and no successor,
+and nothing says whether the Entry it stands in was retired.
+
+Over a Knowledge base file there is no grep. RUL-157, point 1, gave the second floor a hint and a title lookup and no
+search of text, for two reasons that ADR-30.5 records: a search invites an agent to quote fragments out of their
+nodes, and its ranking would be a judgement no criterion pins.
+
+A Registry already declares most of what a reader wants to narrow by:
+
+| Declaration | What it states | Decided in |
+|---|---|---|
+| the Registry form | each Entry's number and title | ADR-4.2, ADR-9.2 |
+| the Document form | the sections inside an Entry, each with an Address | ADR-4.2 |
+| the Entry shape | the sections and the fields an Entry holds, each field with a kind and its values | ADR-21.2 |
+| the Ledger | each number's state and its successor | ADR-2 |
+
+A read that filters on those four, and searches text only inside what they select, returns every hit in its node, with
+its Address and what its Registry declares about it. It can be bounded and ordered by rules a test pins, and it needs
+nothing a Knowledge base file cannot carry.
+
+The measurement behind this record is the briefing measurements of December 2026: an agent briefing a task, on this
+repository's own records and on a public corpus of numbered documents that Tessera was not written for, with a
+prototype of the read below. What they support is in section 2.1, and it is less than "better than grep".
+
+## 2. Decision
+
+Decided (RUL-draft-73420e-1); not built.
+
+### 2.1. What `find` is, and what it claims
+
+- **A read of one Registry.** `tessr find <registry>` narrows that Registry in four stages, each one filtering what
+  the stage before kept, and each read from one declaration:
+
+  | Stage | Reads | Filters on |
+  |---|---|---|
+  | 1 | the Registry form | the Entry's number, and its title |
+  | 2 | the Document form | the parts of an Entry: a section, a heading, a depth, a kind |
+  | 3 | the Entry shape, and the Ledger | a declared field's value; the state; the successor |
+  | 4 | the text of the parts kept | words, or one pattern |
+
+- **It exposes nothing that is not declared.** A filter names a number, a title, a section, a field or a value that
+  the Registry's configuration declares. A field or a value it does not declare is refused before any text is read,
+  and the refusal names what is declared (section 2.8).
+- **One Registry a query.** There is no second Registry and no OR between two predicates: an agent runs the command
+  again. Filters of different options intersect, and a repeated `--section` or `--kind` unites.
+- **No implicit filter.** A stage the caller did not write filters nothing. A retired Entry is a hit unless the query
+  says `--where 'state = active'`, and every hit prints its state and its successor. Under a hidden default, a query
+  about why something was dropped finds nothing, and nothing says a filter ran.
+- **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
+  and to the MCP door, and a tool of the second floor's reader (section 2.10). It carries a Coordinate stamp, writes
+  no file, no Ledger and no ref, and never fetches.
+- **What it claims** (RUL-draft-73420e-1):
+  - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
+  - it works on any repository Tessera reads, and on a Knowledge base file with no repository behind it;
+  - it filters by what the configuration declares, and by nothing else.
+
+  The reporting rules are what an agent is told to check before it reports that an Entry binds a task or that two
+  sentences conflict. The measurements gave both agents the same rules, so they show nothing about `find` making an
+  agent's judgement better. What `find` adds is on each hit: its Address, its state, its declared values and a bound.
+- **Where grep stays.** Code, tests, configuration and workflows; prose no Registry declares, such as the README, the
+  licence and the files under `citations.exclude`; history; another repository's entries. `find` refuses a path and
+  says that grep searches it.
+- **Three words this record uses are no declared names**: part, passage and hit. The Lexicon declares a name when the
+  build that prints it ships, since a declared name enters the words `tessr` ships.
+
+### 2.2. Entries, parts and passages
+
+- **An Entry** is one allocated number of the Registry, as `list` answers it.
+- **A part** is one addressed node of an Entry, the Entry itself included, with its own text: the node's bytes less
+  the bytes of its child nodes. Every byte of an Entry belongs to exactly one part, the deepest node that holds it.
+  A part has:
+  - a kind: `entry` for the Entry's own part, which `resolve` answers as `root`, and `heading` or `item` as
+    `resolve` answers a section;
+  - a depth: 0 for the Entry, 1 for its direct children;
+  - an Address, the one a brief or a Citation takes.
+- **A passage** is the review packet's unit (ADR-35.2.3): a run of non-blank lines inside one part, split by that
+  section's rule. One rule serves the packet and `find`, so a passage a review quotes is a passage `find` returns.
+- **Stages 1 to 3 select parts, and stage 4 selects passages inside them.** Every answer counts entries, parts and
+  passages after each filter (section 2.6).
+
+### 2.3. The command
+
+```
+tessr find [<registry>]
+      [--n <ranges>] [--title <pattern>]                                1  the Registry form
+      [--section <selector>]… [--heading <pattern>] [--depth <ranges>] [--kind entry|heading|item]…
+                                                                        2  the Document form
+      [--where '<predicate>']…                                          3  the Entry shape, and the Ledger
+      [<word>… | --regex <pattern>] [--any]                             4  content
+      [--follow cites|citers|both]
+      [--plan] [--list] [--order rank|address]
+      [--tree <tree>] [--offset <n>] [--max-results <n>] [--max-bytes <n>] [--json]
+```
+
+`<registry>` is a Registry's key or its prefix. Both are declared, so neither is a guess. `--tree` is `worktree` by
+default, as for every read.
+
+**Stage 1, the Registry form.**
+
+- `--n` takes numbers and ranges: `10..20,35,40..`, and `..20`. A number is read as a file name writes it, so
+  `010..020` is 10 to 20. The number is the one field every form has: a file-name template holds one number field,
+  and a row syntax one `{id}`.
+- `--title` takes a pattern over the Entry's title as `list` answers it: the root heading less its id, or a row's
+  `{title}`. It never reads the `{title}` part of a file name. ADR-4.2 never compares that part, so a retitled
+  document keeps its old file name, and a filter on the file name would find a document under a title it no longer
+  has. An Entry with no title matches no pattern, and the filter's row counts the untitled entries.
+
+**Stage 2, the Document form.**
+
+- `--section <selector>` keeps a node and everything under it. The selector is what follows the id in an Address
+  (`2.6`, `specification`, `specification.parameters`), or a section title the Entry shape declares, written as
+  declared (`Decision`, where the shape declares `label = "2"` and `title = "Decision"`).
+- `--heading <pattern>` keeps each heading whose title matches, and everything under it.
+- `--depth <ranges>` keeps the parts at those depths. Depth 0 is the Entry's own part, its lead.
+- `--kind` keeps the parts of that kind.
+- A Registry of table rows has no part below the row (ADR-9.2), so every stage 2 filter on one is refused.
+
+**Stage 3, the Entry shape and the Ledger.** One grammar for every predicate:
+
+```
+predicate = <name> <operator> <value>
+          | <name>                      the field is written
+          | !<name>                     the field is not written
+name      = a field the Registry's shape declares, spelled as declared | state | superseded-by
+```
+
+| Kind of the name | Operators | Value |
+|---|---|---|
+| `enum` | `=` `!=` `in` | one of the declared `values`; `in` takes several, separated by commas |
+| `date`, `granted` | `=` `!=` `<` `<=` `>` `>=` | `YYYY-MM-DD` |
+| `addresses`, and `text` with `cites` | `cites` | an Address of a Registry the field's `cites` lists |
+| `text` | `~` `!~` | a pattern |
+| `state`, on every Registry | `=` `!=` `in` | one of the Ledger's four states, or of the tree's nine (UGD-9.1) |
+| `superseded-by`, on every Registry | `=` `!=`, written, not written | an Address of the same Registry |
+
+- **The name is the longest declared name that opens the predicate.** A field's name may hold spaces (`Done when`),
+  so the parser reads the predicate against the names the shape declares and never splits it on white space.
+- **Two guarantees follow from what a shape can declare**, and no caller has to respect them. A declared field's name
+  begins with an upper-case letter (UGD-14.2), so `state` and `superseded-by` never collide with one. An enum value
+  holds no comma (UGD-14.2), so `in` needs no quoting.
+- **A field's value is the one `check` judges**: the value ADR-21.2 reads, by the engine's one reader of a field.
+  `find` has no second parser of a field line.
+- **A part's value is its Entry's.** A field stands in the Entry's lead (ADR-21.2), so every part of the Entry
+  carries the Entry's value. A field declared `inherit` (ADR-21.2) is read at the part's nearest enclosing node that
+  writes it. Where no node writes it and the field declares a `default`, the part holds the default.
+- **A field not written satisfies `!=`, `!~` and the not-written form, and nothing else.** Asked to leave out
+  `superseded`, the answer keeps an Entry that states nothing. Under the other rule, an Entry grandfathered under
+  `enforce = "new"` leaves a query meant to exclude one value, and nothing shows that it left. The predicate's row
+  counts the parts that do not write the field, and those whose value does not fit its kind.
+  - A part that holds a default is compared by that default under `=`, `!=` and `in`. The written and not-written
+    forms still read the line itself.
+  - A value that does not fit a `date` kind satisfies no comparison of order.
+- **`cites` reads the Citation the engine judged.** A value cites an Address when it holds a Citation of that Address
+  or of a section under it.
+- **`state = active`** holds for every Entry the Ledger has neither retired, released nor removed.
+
+**Stage 4, content.**
+
+- **Words.** Every word must occur in the passage, and `--any` keeps a passage that holds one. A word matches
+  anywhere in the passage's bytes, by smart case (section 2.4). An argument that holds white space is one word, a
+  phrase: each run of white space in it matches any run in the passage.
+- **`--regex`** takes one pattern, and a passage matches when one of its lines does. Words and `--regex` together are
+  refused.
+- **With no content stage, a hit is a part**, shown with its opening passage. `--list` prints no text.
+
+### 2.4. Patterns: one dialect, matched in linear time
+
+One definition serves `--title`, `--heading`, `--regex` and the operators `~` and `!~`.
+
+- **A closed dialect of regular expressions**: literals; classes, with ranges and negation, over ASCII; `.`; `^` and
+  `$` at the ends of a line; `|`; groups, `( )` and `(?: )`; `?`, `*`, `+`, and `{m}`, `{m,}`, `{m,n}` with numbers
+  up to 255; `\d`, `\w`, `\s`, `\b` and their negations, over ASCII; `\n` and `\t`; a backslash before a punctuation
+  sign. A back-reference, a look-around, a named group, an inline flag and a lazy or possessive quantifier are
+  outside it, and so is anything else.
+- **Searched over bytes, never anchored.** A line is the bytes between two line feeds, and `.` never matches a line
+  feed. A literal outside ASCII matches its UTF-8 bytes.
+- **Smart case.** A pattern or a word that holds no upper-case ASCII letter, the letter of an escape aside, ignores
+  ASCII case. One that holds an upper-case letter is exact. The rule reads the pattern alone, never the text.
+- **Only membership is used.** `find` asks whether a line belongs to the pattern's language, and never which part of
+  the line matched. No engine's leftmost or longest rule can then change an answer, and two implementations that
+  accept the same language return the same hits. A lazy quantifier is refused for that reason: it asks for a part.
+- **MUST: a pattern is matched in time linear in the text.** The bound is the bytes of text times the pattern's
+  expanded size, with no backtracking. The expanded size is counted on the pattern as written:
+  - a literal byte, a class, `.`, an escape or an assertion counts 1;
+  - a sequence and an alternation count the sum of their members, and a group counts its body;
+  - `x?`, `x*` and `x+` count as `x`; `x{m}` counts m times `x`, `x{m,n}` n times, and `x{m,}` m + 1 times.
+
+  A pattern whose expanded size passes 4 096 is refused `E-FIND-PATTERN`. Both implementations count on the syntax,
+  so both refuse the same patterns, whatever automaton each builds.
+- **What breaks if this is wrong.** The reader serves stateless HTTP with no rate limit (ADR-30.2.7). One
+  backtracking pattern would hold it for minutes on a text of a few kilobytes, and `(a{255}){255}` would do the same
+  to an automaton with no cap on its size. A dialect that read a matched part would return two answers from two
+  correct engines.
+
+### 2.5. `--plan`: what a Registry declares, and what each stage leaves
+
+- **`--plan` answers no text.** It prints the Registry's declarations, which are the query's vocabulary, and one row
+  for the Registry and for each written filter, with the entries, parts and passages it left.
+- **With no Registry, `--plan` lists every declared Registry** with its key, prefix, title, declarations and count of
+  entries. It is an agent's first call. In the briefing measurements of December 2026, 28 of the 32 runs that called
+  an earlier prototype opened with a refused call, the model asking the plan of a Registry it had to guess. With this
+  form, none of 24 runs did.
+- **The declarations come from `kinds`**, which answers them for every Registry (section 2.10). For a Registry
+  declared as this repository's decision records are, the plan reads:
+
+  ```
+  adr ADR "Architecture decision records" · durable · directory docs/adr
+  declared:
+    1 Registry form   {PREFIX}-{n:03}-{title}.md  ->  --n, --title
+    2 Document form   heading number "{label}. "; sections: 1 Context, 2 Decision, 3 Why, 4 Consequences,
+                      5 Alternatives rejected, 6 Acceptance criteria (closed)  ->  --section, --heading, --depth, --kind
+    3 Entry shape     no field declared; Ledger: state, superseded-by  ->  --where
+    4 content         words, or --regex
+  stage filter                              entries   parts passages
+  0     registry adr                             31     399     1424  by state: bound 31
+  ```
+
+- **A plan follows nothing.** It accepts `--follow` and refuses a value outside the three, so that any query is
+  planned by adding `--plan` to it (ADR-26.2.24.3).
+
+### 2.6. The answer
+
+```
+{ …the fields every read answer carries: the tree, the coordinate, the configuration, the Ledger digest…
+ "registry": {"key", "prefix", "title"},
+ "stages": [{"stage", "filter", "entries", "parts", "passages",
+             "by_state" | "untitled" | "not_written" | "off_shape" | "any_word" | "per_word"}],
+ "total":  {"entries", "parts", "passages"},
+ "hits":   [{"n", "address", "entry", "kind", "depth", "state", "superseded_by",
+             "fields": {"<Name>": {"value", "from", "default", "off_shape"}},
+             "section": [ …titles, from the Entry down… ], "path", "lines": [first, last],
+             "matched": [ …words… ], "text", "cut"}],
+ "follow":   {"mode", "from_hits", "edges", "parts", "already_hits", "shown"},
+ "followed": [ …section 2.9… ],
+ "bounds": {"max_results", "max_bytes", "truncated": [ …one record a cut… ]},
+ "declared": { … },
+ "next": "…"}
+```
+
+- **`stages`** holds one row for the Registry, then one for each written filter in stage order. The Registry's row
+  counts its entries by state. A `--title` row counts the untitled entries, a predicate's row the parts that do not
+  write its field and those whose value is off its kind, and the words' row the passages that hold any word and the
+  count of each word. The same rows stand above the hits of every answer, so an answer of 0 hits shows which filter
+  emptied it.
+- **`total`** is the last row's counts.
+- **A hit** names the deepest addressed node that holds its passage:
+  - `n` is its place in the list, counted from 1 across pages;
+  - `address`, `entry`, `kind` and `depth` are the part's, and `state` and `superseded_by` its Entry's;
+  - `fields` holds the declared fields of kind `enum`, `date`, `granted` and `addresses`, and any field a predicate
+    named. `from` is the Address of the node that writes the value where that node is not the Entry, `default` is
+    true where the value is the declared default, and `off_shape` is true where the value does not fit its kind.
+    A `text` field is content: it is read in the passage;
+  - `section` is the chain of titles from the Entry down to the part, and `path` and `lines` are the passage's file
+    and lines;
+  - `matched` lists the query's words the passage holds, and `cut` is true where the text was cut.
+- **`declared`** stands in place of `hits` under `--plan`. `follow` and `followed` stand only with `--follow`.
+- **`next`** stands where no passage holds every word: it gives the count of each word, and names `--any`.
+- **The text form** prints the rows, then each hit on a line of its place, Address, kind, depth, state, field
+  values, path and lines, with its text under it. `--json` prints the answer above, as canonical JSON (UG-19.3).
+
+### 2.7. Order, bounds and determinism
+
+- **Words are ranked, and everything else is in Address order.** Address order is the Registry's numbers ascending,
+  then the document's bytes.
+  - **In rank order**, a passage that holds more of the query's words comes first, then the higher passage score
+    (ADR-35.2.3), then Address order. The score's features are the passage's terms: a term is a maximal run of ASCII
+    letters, ASCII digits and bytes of value 128 or more, at least 3 bytes long, its ASCII letters lowered. The
+    query's features are the terms of its words.
+  - `--order address` puts a word query in Address order. `--order rank` with no word is refused.
+- **A filter removes hits and never reorders them.** The score counts passages over every declared document of the
+  tree, never over the parts a query kept. A filter added to a query therefore removes hits and leaves the others in
+  their order: narrowing cannot promote a passage.
+- **Each limit, and what sets it.**
+
+  | Limit | Default | Set by |
+  |---|---|---|
+  | results | 12, and 100 under `--list` | `--max-results`, at most 100 |
+  | bytes of one hit's text | 1 500 | fixed |
+  | bytes of the hits' text in one answer | 12 000 | `--max-bytes` |
+  | passages of one Entry, in rank order | 3 | fixed |
+
+  - A passage longer than the hit limit is cut to whole lines around its first matching line.
+  - In rank order, at most 3 passages of one Entry enter the list, so one long Entry cannot fill an answer. In
+    Address order there is no such cap, and paging through one Entry is stable.
+  - On the MCP door, the door's own bounds stay the outer ones (ADR-12.2).
+- **Every cut is a Truncation record** in `bounds.truncated`, in the form the MCP door gives a list (UGD-6): `field`,
+  `total`, `offset`, `returned` and `next_offset`, with `field` `hits`. `--offset <next_offset>` reads the rest. The
+  cap of 3 passages an Entry adds a record of its own, `{"field": "hits", "cap": "entry", "left_out", "next"}`, whose
+  `next` names `--n <number> --order address` for the first Entry it held back.
+- **Determinism.** The answer is a function of the tree, the configuration, the Ledger view, the query and the caps.
+  It is computed over bytes and integers, with no clock, no hash table's order, no floating point and no Unicode
+  table. Two clones at one coordinate print the same bytes.
+
+### 2.8. What is refused, and how
+
+One rule decides between a refusal and an empty answer: **`find` refuses what a declaration proves empty, and counts 0
+for what only the tree leaves empty.** A value outside a declared enum can match nothing in any tree, so it is
+refused. A number range above the counter matches nothing in this tree, so it counts 0.
+
+| Refusal | When | Its `next:` names |
+|---|---|---|
+| `E-FIND-REGISTRY` | no Registry without `--plan`, a second Registry, an undeclared key, a path | the declared registries, each by key and prefix; for a path, that grep searches code and undeclared files |
+| `E-FIND-FIELD` | a predicate on a name the shape does not declare | the declared fields, each with its kind, values and `cites`; `state` and `superseded-by`; the declared spelling where only the case differs; where no field is declared, `tessr setup detect <registry> --shape --plan` |
+| `E-FIND-VALUE` | a value outside the declared enum; no date; an Address of a Registry the field's `cites` does not list; no state | the declared values |
+| `E-FIND-OP` | an operator the name's kind does not take | the operators of that kind |
+| `E-FIND-WHERE` | a predicate that does not parse | the three forms |
+| `E-FIND-SECTION` | a selector whose first component a closed shape does not declare; any stage 2 filter on a Registry of table rows | the declared sections; or that a row is one node |
+| `E-FIND-PATTERN` | a pattern outside the dialect, or over the size cap | the dialect, or the cap |
+| `E-FIND-FOLLOW` | a `--follow` value outside the three | the three values |
+| `E-FIND-RANGE`, `E-FIND-KIND`, `E-FIND-ORDER`, `E-FIND-QUERY` | a malformed range, kind or order, or a `--max-results` over 100; `--order rank` with no word; words with `--regex`; `--any` with no word | the form |
+
+Each refusal has the one message shape of every refusal, and its `next:` is one action (ADR-26.2.24.7).
+
+**A Registry that declares no field** keeps stages 1, 2 and 4, and stage 3 for `state` and `superseded-by`. A
+predicate on anything else is `E-FIND-FIELD`, and its `next:` names the command that proposes a shape from what the
+documents already hold (UG-14.1). Two smaller cases show in the counts and are no refusal:
+
+- a Registry whose entries have no title: `--title` keeps the few that have one, and its row counts the others;
+- the Default form: `--section` takes heading slugs and list positions, and `--heading` works as everywhere.
+
+### 2.9. `--follow`: one hop along citations
+
+Words reach only an Entry that shares a word with the query. An Entry can bind a task through a Citation alone, and
+the Knowledge graph holds that edge.
+
+- **The input.** `--follow` takes `cites`, `citers` or `both`. For each hit shown, `cites` adds the parts its node
+  cites, `citers` the parts that cite it, and `both` the two, the cited ones first.
+- **One hop.** A second hop is a second query on the part reached, which the caller chooses.
+- **The edges it walks** are the graph answer's citations (ADR-30.2.1) that hold all of these:
+  - the Citation resolves, and `check` refuses nothing of it;
+  - its kind is `address` or `link`;
+  - it is local: a foreign Citation carries a verdict and is never followed;
+  - its two ends are parts of two different entries.
+- **The edges it never walks**, and what each choice costs:
+  - **A foreign Citation.** Its target is an Address of another scope, and following it would present another
+    repository's `ADR-10` as this one's, the hazard ADR-30.2.1 names.
+  - **A name.** Two citations in three are a use of a declared name, and a declared name's row binds nothing a task
+    builds: when they are walked, they fill the cap with rows of the Global registry. The cost: a task bound by a
+    name's definition is reached by a query on the Global registry, and never by `--follow`.
+  - **An edge inside one Entry.** The caller already holds that Entry's number, and `--n <number> --order address`
+    reads it whole. The cost: a section of the hit's own Entry is not offered by `--follow`.
+  - **An edge to a number the tree holds no node for**, such as a removed Entry.
+- **Which citations belong to a hit.** `cites` takes the citations written inside the hit's node, its sections
+  included. `citers` takes the citations of the hit's node, of a part inside it, or of a part that holds it: citing
+  an Entry cites each of its sections.
+- **The answer.** The parts reached stand in a list of their own, `followed`, after `hits`. Each carries a hit's
+  fields, with the declared fields of its own Registry, less `n` and `matched`, and one more:
+  - `reached`: every way the part was reached, in order, each `cited by <the hit's Address>` or `cites <the Address
+    the Citation names>`.
+
+  A part reached by `citers` shows the passage that holds the Citation, cut around its line. A part reached by
+  `cites` shows its opening passage. A part that is already a hit is not repeated. The `follow` record counts the
+  hits it started from, the citations walked, the distinct parts they reach, those already hits, and those shown.
+- **`hits` keeps one meaning.** A hit satisfies every written filter, is counted by the last stage's row and is paged
+  by `--offset`. A part reached by a Citation satisfies none of the filters: it may belong to another Registry. In
+  one list, each of those three statements would need an exception. The text form prints the parts reached after
+  the hits, each with how it was reached.
+- **The limits are the list's own**: `--max-results` parts and `--max-bytes` of text, each passage cut at the hit
+  limit. An answer with `--follow` therefore holds at most twice the text of one without, 24 000 bytes by default.
+  A shared cap would leave nothing to follow after a full page of hits.
+- **The order is fixed**: one neighbour of each hit in turn, in the hits' order, so the cap is not spent on the first
+  hit's citations. A hit's own neighbours come as what it cites, by the Citation's place in the text, then its
+  citers, by the Address order of the citing Entry, then by place. A part reached twice is shown once, at its first
+  place, with both ways.
+- **A cut is a Truncation record** `{"field": "followed", "total", "returned", "next"}`. The list has no offset of
+  its own: `--offset` pages the hits, and so what they reach. Its `next` names a query that starts from fewer hits,
+  or `--list`.
+- **Over a Knowledge base file**, an edge is walked only when the view shows both of its ends, and the `follow`
+  record counts only those (section 2.10).
+
+### 2.10. The MCP door, and the reader of a Knowledge base file
+
+- **One tool, `find`, on both**, with the command's inputs as properties and the command's answer: `registry`, `n`,
+  `title`, `section[]`, `heading`, `depth`, `kind[]`, `where[]`, `words`, `regex`, `any`, `follow`, `plan`, `list`,
+  `order`, `offset`, `max_results`, and `tree` where the door takes it.
+  - `where` takes the command's predicate strings: one grammar and one parser serve both.
+  - `words` is an array of strings, or one string split on white space as a shell splits words. In the briefing
+    measurements of December 2026, a schema that took an array alone lost 31 calls that the client rejected before
+    they reached the tool.
+  - The tool list is static, so a Registry's fields cannot stand in the schema. The plan and the refusals carry
+    them.
+  - The description is fixed text, the same on both. It says, in this order: one Registry a call; the four stages;
+    to call it first with `plan` and no Registry; that an undeclared field or value is refused with the declared
+    ones; what a hit carries; `follow`; and that code and undeclared files are grep's.
+- **On the MCP door** it is the ninth tool, listed after `kinds` (ADR-12.2).
+- **On the reader** it is the ninth tool, listed after `kinds` (ADR-30.2.6). The reader judges nothing of the
+  repository, so it cannot parse a field or read a configuration. The engine gives both, and the file carries them
+  (ADR-30.2.1, ADR-30.2.3):
+  - the graph answer's `kinds` carry each Registry's declarations;
+  - each root node carries the values of its declared fields, read by the engine's one reader;
+  - the manifest's `registries` carry the declarations as `kinds` gives them.
+- **The reader re-implements `find`** as this record states it: parts and passages, the predicate grammar, the
+  dialect and its matcher, the score, the order and the limits. The contract suite holds it to the engine.
+- **Four MUSTs for a view that withholds.**
+  - **No count, no weight, no predicate and no followed edge reads a byte the view does not serve.** A field whose
+    bytes the view withholds or rewrites is not written, for that view. Counts are over the shown entries. A
+    withheld number in a `--n` range counts as a number never allocated, as AC-332 has it for `resolve`. The score
+    counts the passages the view serves, so over a partial view the rank may differ from the engine's.
+  - **The exporter cuts from every `cites` list a Registry key the view shows nothing of.** Left in, a `cites` list
+    in a public file names a Registry its view withholds.
+  - **The reader matches patterns itself**, by the dialect and the size cap of section 2.4.
+  - **Over a view that shows everything, the reader's answer equals the engine's**, after the projection ADR-30.2.6
+    states.
+- **What breaks if this is wrong.** A count over withheld text tells a reader that a word is common in what it cannot
+  see. A reader with a second predicate grammar teaches an agent two schemas for one question.
+
+### 2.11. What it is not
+
+- **Not a search of the whole text.** RUL-157's point 1 stands for a search of a whole file's text. `find` searches
+  inside the parts one Registry's declarations select, and returns each hit in its node (RUL-draft-73420e-1).
+- **Not a reader of code**, of history or of undeclared prose.
+- **Not a judge.** It reports a field's value and never says whether the value is true.
+- **Not a replacement for `brief`.** A hit is a passage of at most 1 500 bytes with its Address. Reading the node is
+  still a brief of that Address.
+- **Not now: a field read from front matter.** Many documentation sets write their status in YAML front matter,
+  which no shape reads. It is decided when a repository that writes its fields there is adopted (RUL-draft-73420e-1).
+  Until then such a Registry has stages 1, 2 and 4, and the Ledger's two names.
+
+## 3. Why
+
+- **Declared filters, because a guessed status deletes true answers.** A status read from prose attaches to the wrong
+  sentence. A value read from a declared field is the value `check` already judges, and a Registry that declares
+  none says so in a refusal.
+- **One Registry a query.** A Registry is the unit that has one form, one shape and one Ledger. A query over two
+  would need the intersection of two vocabularies, and a predicate would mean two things.
+- **Refuse what a declaration proves empty.** An agent that writes `Status = Done` against a shape that declares
+  `accepted` gets 0 hits under a lenient rule and concludes that nothing is done. The refusal hands it the declared
+  values at the moment it needs them.
+- **A field not written satisfies `!=`.** The query that excludes one value must keep what states nothing, or a
+  shape rolled out on new entries alone hides every old one.
+- **Words are ranked, and nothing else is.** Under a cap of 12, a wide word query in Address order shows the lowest
+  numbers and never the nearest passages. A rank on everything would make paging through one Entry unstable.
+- **The title, never the file name.** The file name's title part is frozen at the first write (ADR-4.2).
+- **A pattern dialect of its own**, because the reader is exposed with no rate limit, and because two engines'
+  rules on what a match is would give two answers.
+- **A list apart for what `--follow` reaches.** The measurements showed that an Entry tied to a task by a Citation
+  alone is missed by words and reached by one hop. They did not need it to be a hit, and a list that mixes what
+  matched with what was reached loses the meaning of both.
+
+## 4. Consequences
+
+- **Tessera gains one endpoint, one top-level word and one tool on the MCP door** (ADR-26.2.1, ADR-12.2).
+- **The graph answer and the Knowledge base file gain fields**, which keep the format number (ADR-30.2.1).
+- **The reader gains a fifth re-implemented specification**, the largest: `find` whole. Each change to this record
+  lands twice, in the engine and in the reader, and the contract suite proves them equal.
+- **Both packages carry a matcher of their own.** Neither can use its language's regular-expression library, which
+  backtracks.
+- **The passage score has two users** (ADR-35.2.3). A change to it changes the packet's order and `find`'s.
+- **A Registry that declares no field gets little from stage 3.** On this repository on 2026-12-06, the decision
+  records and the criteria declare none. The field `Build` is their first (ADR-1.2).
+- **`find` is measured again when it is built.** The briefing measurements of December 2026 ran a prototype whose
+  parts reached by `follow` stood among the hits, and whose patterns ran on a backtracking library. The built read
+  is measured on the same tasks before the kit tells an agent to use it first.
+- **The skill that tells an agent to call `find` first is not decided here.** It ships with the build that carries
+  the tool, as the pointer-first habit did.
+
+## 5. Alternatives rejected
+
+- **A status on every hit, computed from prose**: marker phrases read through a profile of each Registry. Replayed on
+  real findings, a status attached to the wrong sentence deleted true ones, and the phrase list was the weakest part
+  of the evidence.
+- **Several registries a query**, with the Registry as one more filter: no single vocabulary to refuse against.
+- **Full-text search of a Knowledge base**, as RUL-157 rejected it: hits out of their nodes, ranked by a judgement no
+  criterion pins.
+- **Regular expressions refused on the second floor**: two dialects for one tool, and a pattern that works at a desk
+  and fails over a file.
+- **The host language's regular expressions**: backtracking, and a different meaning of a match in each language.
+- **A lenient predicate**, which counts 0 for an undeclared field: an empty answer that reads as a fact.
+- **An implicit filter on retired entries**: a query about what was dropped finds nothing.
+- **Rank everywhere**, or Address order everywhere (section 3).
+- **The parts `--follow` reaches, listed among the hits**: one list with two meanings, and three invariants with an
+  exception each.
+- **One cap shared by the hits and the parts reached**: nothing left to follow after a full page.
+- **Following declared names**: the cap filled with rows of the Global registry.
+- **An embedding index**: an index a model built, which differs by model and version (ADR-35.5).
+
+## 6. Acceptance criteria
+
+- AC-draft-73420e-3 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
+- AC-draft-73420e-4 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
+- AC-draft-73420e-5 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
+- AC-draft-73420e-6 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
+- AC-draft-73420e-7 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
+- AC-draft-73420e-8 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
+- AC-draft-73420e-9 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
+- AC-draft-73420e-10 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
+- AC-draft-73420e-11 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
+- AC-draft-73420e-12 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
+- AC-draft-73420e-13 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
+- AC-draft-73420e-14 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
+- AC-draft-73420e-18 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own

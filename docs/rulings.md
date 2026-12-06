@@ -1355,7 +1355,7 @@ section "Two towers".
 
 **Decision:**
 
-1. **No full-text search over a Knowledge base.** An agent finds its way in through pointers: a `hint` tool that answers the declared addresses and names a text mentions, and a lookup of titles and names that answers addresses and titles, never a node's text. Reading stays the brief of an Address.
+1. **No full-text search over a Knowledge base's whole text.** An agent finds its way in through pointers: a `hint` tool that answers the declared addresses and names a text mentions, and a lookup of titles and names that answers addresses and titles, never a node's text. Reading stays the brief of an Address. A search inside the parts that one Registry's declarations select, each hit returned in its node with its Address, is `tessr find` (RUL-draft-73420e-1).
 2. **Pointers first, on every surface that can carry it**: the tools' own descriptions, which every MCP client shows its agent; a skill, which Claude's surfaces load where a plugin's hook does not run; and the server's instructions, where a client reads them. Tessera's own MCP door gains the same `hint` tool and the same habit.
 3. **The second floor's other choices are those recommended with its design and by a market audit of it**: the reader also serves stateless MCP over HTTP; a Knowledge base fetched by URL is pinned by its expected identity; the policy digest stays out of the published file; `export --plan` is the first step; the four cuts that audit proposed; the name `tessr-kb`; `block` by default; `history = false`; a permissive reader and plugin, the exporter under the product's licence, with a permissive copy of the slug function in the reader.
 4. **The consumer plugin targets Claude first**; other agents read a Knowledge base through MCP.
@@ -1476,6 +1476,8 @@ section "Two towers".
 3. **The Lexicon is a Registry of declared names**, of which this repository's file `docs/lexicon.md` is one.
 4. **`AC-142` is retired**: it records a measurement, not a requirement.
 5. **The nineteen mechanical inconsistencies an audit of the registries found are corrected** as that audit proposed.
+
+   One of them gave the decision records a single convention for build state (ADR-1.2), which RUL-draft-73420e-1 restates as the declared field `Build`.
 
 **Informs:** RUL-139; RUL-147; RUL-155; RUL-159; RUL-164.
 
@@ -1948,3 +1950,44 @@ The review is advice. It blocks nothing and writes nothing into a Registry, and 
    The floor-two task holds the build's slices.
 
 **Informs:** RUL-155; RUL-161; RUL-171; ADR-30; ADR-33.2.8; ADR-33.2.9.
+
+## RUL-draft-73420e-1 — tessr find is opened: a read of one Registry a query, filtered by what its configuration declares, in a repository and over a Knowledge base file; build state becomes a declared field
+
+**Date:** 2026-12-06.
+
+**Decision:**
+
+1. **`tessr find` is opened: a read of one Registry a query, in four stages, each read from one declaration.** The
+   Registry form gives the number and the title, the Document form the parts, the Entry shape the fields and their
+   values, with the Ledger's state and successor, and the last stage searches text inside the parts kept. It exposes
+   nothing that is not declared: a field or a value the shape does not declare is refused, and the refusal names the
+   declared ones.
+2. **RUL-157's point 1 is lifted in part**, and rewritten to say so. It stands for a search of a Knowledge base's
+   whole text. What is lifted is a search inside the parts one Registry's declarations select, each hit returned in
+   its node with its Address, its state and its declared values, bounded. Patterns are included, on the MCP door and
+   on the second floor, and every pattern is matched in time linear in the text.
+3. **A title filter reads the Entry's title**, never the title part of its file name, which a retitled document
+   keeps.
+4. **A field not written satisfies an exclusion.** Asked to leave out one value, the answer keeps an Entry that
+   states nothing, and the filter's row counts the entries that do not write the field.
+5. **Words are ranked, and everything else is answered in Address order.** A filter removes hits and never reorders
+   them.
+6. **The Entry shape gains two keys, `inherit` and `default`.** A field read from front matter is decided when the
+   first repository that writes its fields there is adopted.
+7. **Build state becomes a declared field, `Build`**, on the decision records and the criteria, in place of the
+   prose mark. It is written on an Entry or a heading alone: a list item that is decided and not built gets a
+   heading, and with it an Address. RUL-166's point 5 is rewritten to say so. The mark stays until the migration
+   that replaces it.
+8. **What reminds a pull request to update the records** is two tests of this repository's own suite, then an
+   advisory tier of the consistency review. The product gains no notice for it now.
+9. **`find` follows one hop along citations, on request.** It walks local citations of an Address and links,
+   between two entries, never a declared name and never a foreign Citation. The parts it reaches stand in a list
+   of their own after the hits, each with how it was reached, under caps of their own.
+10. **What `find` claims.** Read under the same reporting rules, it is as accurate as grep, and no more accurate. It
+    works on any repository and on any Knowledge base file. It filters by what the configuration declares. The
+    measurements behind these three sentences stay private (RUL-170, point 4).
+
+The decisions rest on the briefing measurements of December 2026, made with four prototypes on this repository's own
+records and on a public corpus of numbered documents. Nothing here is built.
+
+**Informs:** RUL-157; RUL-166; RUL-170; ADR-draft-73420e-2; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.

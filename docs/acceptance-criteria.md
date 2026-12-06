@@ -11398,3 +11398,314 @@ ADR-1` resolves. Two mints of one title longer than the cap write two files that
 whose title is longer than the cap takes the cut name when it is given its number. A file already in the Registry
 whose title field holds 137 characters keeps its name through `tessr mint`, `tessr check` and a `tessr registry move`
 to a template that keeps `{title}`.
+
+## AC-draft-73420e-3 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+The find fixture is a repository with four registries: a directory Registry `adr`, prefix `ADR`, whose shape is closed,
+declares the sections `1 Context` and `2 Decision` and an optional `Status` field, an `enum` of `proposed`, `accepted`
+and `superseded`; a File registry `rulings` of heading rows, whose shape declares a `Date` field of kind `date` and an
+`Informs` field that cites `adr` and `rulings`; a File registry `glossary` of table rows; and a directory Registry
+`notes` that declares no shape and whose documents have no title. On it:
+
+- `tessr find adr` and `tessr find ADR` print the same answer, and each exits 0;
+- `tessr find` with no Registry and no `--plan`, `tessr find adr,rulings`, `tessr find decisions`, `tessr find
+  docs/adr` and `tessr find src cache` each exit 1 with `E-FIND-REGISTRY`, and each `next:` names the four registries
+  by key and prefix; the last two also say that grep searches code and undeclared files;
+- `tessr find adr rulings` is no second Registry: it searches `adr` for the word `rulings`;
+- no answer holds an Entry of a Registry other than the one named, `--follow` aside;
+- `tessr find --plan` exits 0 and lists the four registries, each with its key, prefix, title, declarations and
+  count of entries;
+- every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
+
+## AC-draft-73420e-4 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3:
+
+- `tessr find adr --where 'Phase = done'` exits 1 with `E-FIND-FIELD`; its `next:` names `Status` with its kind and
+  its three values, and `state` and `superseded-by`;
+- `tessr find adr --where 'status = accepted'` exits 1 with `E-FIND-FIELD`, and its `next:` gives the declared
+  spelling `Status`;
+- `tessr find notes --where 'Status = accepted'` exits 1 with `E-FIND-FIELD`; its `next:` says that `notes` declares
+  no field, and names `tessr setup detect notes --shape --plan`;
+- `tessr find adr --where 'Status = done'` exits 1 with `E-FIND-VALUE`, its `next:` naming the three values;
+- `tessr find adr --where 'Status > accepted'` exits 1 with `E-FIND-OP`, its `next:` naming `=`, `!=` and `in`;
+- `tessr find rulings --where 'Date > yesterday'` and `tessr find rulings --where 'Informs cites GLO-1'` each exit 1
+  with `E-FIND-VALUE`;
+- `tessr find adr --where 'Status'`, `--where '!Status'`, `--where 'state = active'` and `--where 'superseded-by'`
+  each exit 0;
+- `tessr find adr --where 'Status is accepted'` exits 1 with `E-FIND-WHERE`, its `next:` naming the three forms;
+- `tessr find adr --section 7` exits 1 with `E-FIND-SECTION`, its `next:` naming `1 Context` and `2 Decision`; and
+  `tessr find adr --section Decision` and `tessr find adr --section 2` print the same answer;
+- `tessr find glossary --depth 0` exits 1 with `E-FIND-SECTION`, its `next:` saying that a row is one node;
+- each of these refusals is printed with the engine having read no document's text: the test counts the reads of
+  blobs, and finds none after the configuration's.
+
+## AC-draft-73420e-5 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3, whose `adr` counter is 12:
+
+- `tessr find adr --n 400..` exits 0, and the row of `--n` counts 0 entries, 0 parts and 0 passages;
+- `tessr find adr --where 'Status = superseded'`, in a tree where no Entry writes that value, exits 0 and counts 0;
+- `tessr find adr --where 'Status = done'`, a value the enum does not declare, exits 1 with `E-FIND-VALUE`;
+- `tessr find notes --section missing`, under an open shape, exits 0 and counts 0, and `tessr find adr --section 7`,
+  under a closed one, exits 1 with `E-FIND-SECTION`;
+- `tessr find notes --title cache` exits 0, and the row of `--title` counts every Entry of `notes` as untitled;
+- an answer of 0 hits to a query of two words prints a `next` that gives the count of each word and names `--any`.
+
+## AC-draft-73420e-6 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3:
+
+- the answer of `tessr find adr --n 2..9 --section Decision --where 'Status != superseded' cache --json` holds, in
+  `stages`, one row for the Registry and one for each of the four filters, in stage order; each row holds `entries`,
+  `parts` and `passages`, no count of a row is greater than the row before it, and `total` equals the last row;
+- the Registry's row counts its entries by state; the row of the predicate holds `not_written` and `off_shape`; the
+  row of the words holds `any_word` and `per_word`;
+- the text form prints the same rows above the hits;
+- the test counts entries, parts and passages itself from the fixture's files, and gets each row's numbers;
+- `tessr find adr --plan --json` holds `declared` and no `hits`: the file-name template, the two sections with
+  `closed`, the field `Status` with its kind and values, and `state` and `superseded-by`; its bytes hold no line of
+  a document's text;
+- `tessr find adr --section Decision cache --plan` prints the rows of the same query without `--plan`, and no text;
+- the `declared` of a plan equals what `kinds` answers for that Registry.
+
+## AC-draft-73420e-7 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3, where `ADR-1` writes `**Status:** accepted`, `ADR-2` writes
+`**Status:** superseded`, `ADR-3` writes no `Status` line and `ADR-4` writes `**Status:** done`:
+
+- `tessr find adr --where 'Status = accepted' --depth 0 --list` lists `ADR-1` alone;
+- `tessr find adr --where 'Status != superseded' --depth 0 --list` lists `ADR-1`, `ADR-3` and `ADR-4`, and its row
+  counts 1 part not written and 1 off shape;
+- `tessr find adr --where '!Status' --depth 0 --list` lists `ADR-3` alone, and `--where 'Status'` lists the three
+  others;
+- `tessr find adr --where 'Status in accepted,superseded' --depth 0 --list` lists `ADR-1` and `ADR-2`;
+- a hit of `ADR-4` holds `fields.Status` with the value `done` and `off_shape` true, and `tessr check` refuses
+  `ADR-4` with `E-SHAPE-FIELD` for the same value;
+- for every Entry of `rulings`, the `Date` a hit carries is the value `tessr check --propose` judges for that row: a
+  value wrapped onto a second line, and one ending in a full stop, are read as `check` reads them;
+- `tessr find rulings --where 'Date >= 2026-01-01'` keeps no Entry whose `Date` is no date, and its row counts it
+  off shape;
+- `tessr find rulings --where 'Informs cites ADR-2'` keeps a ruling whose `Informs` holds `ADR-2.1`, and none whose
+  `Informs` writes `ADR-2` in a code span;
+- `tessr find rulings --where 'Informs !~ adr'` keeps a ruling that writes no `Informs`.
+
+## AC-draft-73420e-8 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3:
+
+- for every Entry of `adr` and of `rulings`, the parts `tessr find <registry> --n <number> --order address --json`
+  answers, page after page, are the Entry and each node `tessr resolve` answers under it, each once; the byte
+  ranges of their own text do not overlap, and together they cover the Entry's bytes;
+- a passage that stands under a heading of depth 2 is answered with that heading's Address, never its parent's, and
+  a passage of the lead with the Entry's;
+- a hit holds `address`, `entry`, `kind`, `depth`, `state`, `superseded_by`, `fields`, `section`, `path` and
+  `lines`; `kind` is `entry`, `heading` or `item`, and for a section it is the kind `tessr resolve` answers for that
+  Address; `depth` is 0 for the Entry and 1 for its direct children;
+- `tessr brief <address>` of a hit's Address resolves, and the lines `path` and `lines` name hold the hit's text;
+- a hit of a retired Entry holds the state `retired` and, where the Ledger records one, its successor's Address;
+- `--kind item` keeps list items alone, `--depth 0` the entries' own parts alone, and `--heading '^Decision'` each
+  heading so titled with everything under it;
+- a passage is a run of non-blank lines inside one part, a run over 4 000 characters split at line ends: the test
+  splits the fixture's text itself, and gets each hit's lines.
+
+## AC-draft-73420e-9 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3:
+
+- two clones at one coordinate print the same bytes for every query of this criterion, in text and in JSON, and a
+  query run twice in one clone prints the same bytes;
+- the answer changes with none of: the clock, the locale, the environment's hash seed, the order in which git lists
+  the files;
+- with no word, hits stand in Address order: the Registry's numbers ascending, then the document's bytes;
+- with words, hits stand by the count of the query's words each holds, then by the passage score, then in Address
+  order; the test computes the score itself, in integers, from the passages of every declared document of the tree
+  and each passage's terms, and gets the answer's order;
+- a filter removes hits and reorders none: for `tessr find adr cache ledger --max-results 100` and the same query
+  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, the hits of the narrower
+  answer are a subsequence of the wider one's;
+- `--order address` with words prints the same hits in Address order, and `--order rank` with no word exits 1 with
+  `E-FIND-ORDER`;
+- a retired Entry is a hit unless a predicate on `state` leaves it out: no filter the caller did not write removes
+  a hit.
+
+## AC-draft-73420e-10 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
+
+Decided, not built: `tessr find`, proved by the tests of the find read and by the contract suite of the reader.
+
+- Each of these is refused `E-FIND-PATTERN`, by `tessr find` and by the reader's `find`, as `--title`, `--heading`,
+  `--regex` and the value of `~`: a back-reference `(a)\1`; a look-ahead `a(?=b)`; a named group; an inline flag
+  `(?i)a`; a lazy quantifier `a+?`; a repeat over 255, `a{256}`; a class holding a byte outside ASCII; an
+  unbalanced group; and a pattern whose expanded size passes 4 096, `(\w{255}){17}`. `(\w{255}){16}`, whose
+  expanded size is 4 080, is accepted.
+- A pattern or a word with no upper-case ASCII letter ignores ASCII case, and `\W` alone does not make a pattern
+  exact; one with an upper-case letter is exact.
+- `.` matches no line feed; `^` and `$` match at the ends of each line; a pattern is searched, never anchored.
+- Matching `(a|a)*b` and `(a*)*b` against a line of 100 000 `a` answers within the time of ten plain scans of that
+  line, on the engine and on the reader: the test counts the steps of the matcher, which stay under the line's
+  bytes times the pattern's expanded size.
+- Over a table of patterns and lines kept with the contract suite, which holds each construct of the dialect and
+  each refusal above, the engine and the reader accept the same patterns and match the same lines.
+
+## AC-draft-73420e-11 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
+
+Decided, not built: `tessr find`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3, grown so that the word `cache` stands in 150 passages of `adr`, 20 of them
+in `ADR-5`:
+
+- `tessr find adr cache` shows 12 hits, and `--list` 100; `--max-results 101` exits 1 with `E-FIND-RANGE`, its
+  `next:` naming 100;
+- no hit's text passes 1 500 bytes; a longer passage is cut to whole lines that hold its first matching line, and
+  its hit says `cut`;
+- the hits' text in one answer does not pass 12 000 bytes, or the value of `--max-bytes`;
+- in rank order no more than 3 passages of `ADR-5` enter the list, and `bounds.truncated` holds a record for that
+  cap whose `next` names `--n 5 --order address`; under `--order address` all 20 are reached, page after page;
+- every answer that leaves a hit out holds a Truncation record with `field` `hits`, `total`, `offset`, `returned`
+  and `next_offset`; reading on with `--offset <next_offset>` until `next_offset` is `null` returns every hit once
+  and in order, and an answer that left nothing out holds an empty `truncated`;
+- through the MCP door the same query is bounded by the door's own bounds as well.
+
+## AC-draft-73420e-12 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
+
+Decided, not built: the graph answer and the Knowledge base file carry what `find` reads, proved by the tests of the
+graph read and of the exporter.
+
+- In the answer of `tessr system graph --json` on the find fixture of AC-draft-73420e-3, each item of `kinds` holds
+  `declared`: for `adr`, its file-name template, `closed`, its two sections each with `label`, `title` and
+  `required`, and the field `Status` with its `value`, `values` and `required`; for `rulings`, the field `Informs`
+  with `cites` naming `adr` and `rulings`. The answer's `format` is unchanged.
+- Each root node holds `fields`, one item for each line of a declared field in its text, with `node`, `name`,
+  `value`, `within` and `fits`; `value` is the value `tessr check` judges for that line, and the bytes `within`
+  names in the root's text hold it; a root of a Registry that declares no field holds an empty list.
+- The MCP door's `kinds` tool answers the same `declared`.
+- A Knowledge base file exported from that answer holds the same `declared` in its manifest's `registries`, and the
+  same `fields` on each shown root's line, `within` recomputed in the view's text.
+- Under a view that shows `rulings` and nothing of `adr`, the file's bytes hold `Informs` with `cites` naming
+  `rulings` alone, and the key `adr` stands nowhere in the manifest.
+- Under a view that withholds the section holding a field's line, or redacts a Citation inside its value, that
+  root's line lists no item for the field.
+- Two exports of equal inputs hold the same bytes in every member.
+
+## AC-draft-73420e-13 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
+
+Decided, not built: `find` over a Knowledge base file, proved by the contract suite of the reader.
+
+- Over a file of a view that shows everything, exported from the find fixture of AC-draft-73420e-3, the reader's
+  `find` answers every query of AC-draft-73420e-4 to AC-draft-73420e-11 and of AC-draft-73420e-18 as `tessr find`
+  does at the same commit and Ledger view, refusals included, after the projection AC-333 states.
+- Over a view that withholds `ADR-2` and one section of `ADR-3`:
+  - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
+  - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes
+    from the file's own text;
+  - `--n 2` counts 0, as it does for a number never allocated, and the two answers differ by the argument alone;
+  - the score is computed from the passages the file serves: an export of the same view from a tree where the
+    withheld text is twice as long gives the same order;
+  - a predicate on a field whose line the view withholds treats the field as not written;
+  - `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
+- The reader opens no file but its Knowledge base and starts no process.
+
+## AC-draft-73420e-14 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
+
+Decided, not built: the `find` tool, proved by the tests of the MCP door and by the contract suite of the reader.
+
+- `tools/list` of `tessr system mcp` and of the reader each list `find` after `kinds`, annotated read-only,
+  idempotent, not destructive and not open-world, with one `description` and one `inputSchema`, byte for byte the
+  same on both.
+- The schema's properties are `registry`, `n`, `title`, `section`, `heading`, `depth`, `kind`, `where`, `words`,
+  `regex`, `any`, `follow`, `plan`, `list`, `order`, `offset` and `max_results`, with `tree` where the door takes
+  it; `words` takes an array of strings or one string, and `"cache ledger"` answers as `["cache", "ledger"]` does.
+- The description says, in this order: one Registry a call; the four stages; to call it first with `plan` and no
+  Registry; that an undeclared field or value is refused with the declared ones; what a hit carries; `follow`; and
+  that code and undeclared files are searched with grep.
+- A call answers the canonical JSON `tessr find --json` prints for the same query, as one text item; a refusal is a
+  tool result with `isError: true` that carries the code and the `next:` line.
+- A `where` item is the command's predicate string, and each predicate of AC-draft-73420e-4 is accepted or refused
+  as the command does.
+- The door sends one request to `POST /v1/find` for each call, and the endpoint refuses a door other than the
+  command line and the MCP door.
+
+## AC-draft-73420e-15 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
+
+Decided, not built: the shape keys `inherit` and `default`, proved by the tests of the Entry shape.
+
+Under a shape of `adr` that declares `Build`, an `enum` of `decided` and `built`, with `required = false`, `default =
+"built"` and `inherit = true`, where `ADR-1` writes `**Build:** decided` in the lead of its section 2 and `**Build:**
+built` in the lead of 2.1, and `ADR-2` writes no line:
+
+- the value of `ADR-1.2` is `decided`, of `ADR-1.2.1` `built`, of `ADR-1.2.2` `decided`, read from `ADR-1.2`, and of
+  `ADR-1`, `ADR-1.1` and every node of `ADR-2` `built`, by the default;
+- `tessr check` exits 0; with `**Build:** partial` in a section's lead it refuses that line `E-SHAPE-FIELD`, naming
+  the two values; with the line twice in one lead it refuses the second; a `**Build:**` line inside a list item is
+  ordinary text;
+- `tessr mint adr "<title>"` writes no `Build` line;
+- a field declared without `inherit` and written under a heading is ordinary text, as before;
+- `default` on a required field, on a field of another kind, or holding a value outside `values`, and `inherit`
+  holding anything but `true` or `false`, are each refused `E-CONFIG-SCHEMA` at the key;
+- `tessr setup detect --shape` proposes neither key;
+- `tessr check --propose` and `tessr find` read the same value for every node above.
+
+## AC-draft-73420e-16 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
+
+Decided, not built: build state as the declared field `Build`, proved by tests of this repository's own suite.
+
+- The configuration declares `Build` on the shapes of `adr` and of `acceptance`: an `enum` of `decided` and `built`,
+  not required, with `default = "built"` and `inherit = true`.
+- No document of `docs/adr` or of `docs/acceptance-criteria.md` holds `not built` outside a code span.
+- No file under `tests` or `tools` holds the prose mark as a string a test compares with a document's text.
+- A criterion whose `Build` is `decided` and that a test names fails the suite, and so does a criterion whose
+  `Build` is `built` and that no test names, the criteria that are documents aside; the suite reads the values from
+  `tessr find acceptance --where 'Build = decided' --json`.
+- `tessr check --tree default` exits 0.
+
+## AC-draft-73420e-17 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
+
+Decided, not built: the stale mark on a decision, proved by a test of this repository's own suite.
+
+The suite reads the parts of `adr` whose `Build` is `decided` from `tessr find`, and for each the criteria that cite
+it or a section under it from `tessr brief`. It fails, naming the part, when a part marked `decided` has at least
+one citing criterion and every citing criterion's `Build` is `built`. A part that no criterion cites does not fail
+it. On a copy of the tree where the last `decided` criterion of one part is set to `built`, the test fails and
+names that part; with the part's own line set to `built`, it passes.
+
+## AC-draft-73420e-18 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
+
+Decided, not built: `tessr find --follow`, proved by the tests of the find read.
+
+On the find fixture of AC-draft-73420e-3, where `RUL-3.2` cites `ADR-2`, `ADR-4.2` cites `RUL-3`, `RUL-3` cites
+`RUL-3.1`, a link in `ADR-5` names the file of `ADR-2`, `ADR-6` writes a declared name, and `ADR-7` cites an Address
+of a foreign scope:
+
+- an answer without `--follow` holds neither `follow` nor `followed`; with `--follow`, its `stages`, `total` and
+  `hits` are the same bytes as without it;
+- `tessr find rulings --n 3 --follow cites --json` holds in `followed` the part `ADR-2`, with `reached` holding
+  `cites ADR-2`, and shows its opening passage; it does not hold `RUL-3.1`, an edge inside one Entry;
+- `--follow citers` holds the part `ADR-4.2`, with `reached` holding `cited by RUL-3`, and shows the passage that
+  holds the Citation; `--follow both` holds the cited parts before the citing ones;
+- a query whose hit is `ADR-2` reaches `ADR-5` through the link under `--follow citers`;
+- a query whose hit is `ADR-6` follows no Citation of a name, and one whose hit is `ADR-7` follows no foreign
+  Citation; the same Citation written local is followed;
+- a followed part holds a hit's fields less `n` and `matched`, with the declared fields of its own Registry, and no
+  filter of the query is applied to it;
+- a part that is already a hit is not in `followed`, and `follow.already_hits` counts it; a part reached from two
+  hits stands once, with both ways in `reached`;
+- with 3 hits that each cite 10 parts and `--max-results 12`, `followed` holds 4 parts of each hit, one of each
+  hit in turn, and a Truncation record with `field` `followed`, `total` 30, `returned` 12 and a `next`;
+- the text of `followed` does not pass `--max-bytes`, counted apart from the hits' text;
+- `--follow sideways` exits 1 with `E-FIND-FOLLOW`, its `next:` naming `cites`, `citers` and `both`; `--plan
+  --follow both` prints the plan and follows nothing;
+- two runs print the same bytes.
