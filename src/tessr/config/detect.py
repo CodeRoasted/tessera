@@ -56,10 +56,12 @@ LOWERCASE = "{prefix}"
 CANDIDATE_SHAPES = (("{PREFIX}-{n}.md", False), ("{PREFIX}-{n:0W}.md", True), ("{PREFIX}-{n:0W}-{title}.md", True),
                     ("{PREFIX}-{n}-{title}.md", False), ("{n:0W}-{title}.md", True), ("{n}-{title}.md", False),
                     (LOWERCASE + "-{n}.md", False), (LOWERCASE + "-{n:0W}.md", True),
-                    (LOWERCASE + "-{n:0W}-{title}.md", True), (LOWERCASE + "-{n}-{title}.md", False))
+                    (LOWERCASE + "-{n:0W}-{title}.md", True), (LOWERCASE + "-{n}-{title}.md", False),
+                    ("{n:0W}-{title}/README.md", True), ("{n}-{title}/README.md", False))
 """The fixed candidate templates in their order (UGD-2), each with whether it is the padded twin of an unpadded one:
-the last four write the prefix in lowercase, a literal of the template (`adr-{n:03}-{title}.md` for `ADR`), as
-adr-tools and others name records."""
+the seventh to the tenth write the prefix in lowercase, a literal of the template (`adr-{n:03}-{title}.md` for `ADR`),
+as adr-tools and others name records; the last two name one folder per Entry, its document the folder's `README.md`,
+as kubernetes/enhancements names its proposals."""
 
 
 def _width(twin: str, prefix: str, locators: list[str]) -> int | None:
