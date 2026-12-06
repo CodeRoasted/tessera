@@ -17,12 +17,11 @@ from __future__ import annotations
 
 import os
 import re
-import socket
 import subprocess
 import sys
 from pathlib import Path
 
-from support.world import COMMAND_SECONDS, REPO, WINDOWS_ENVIRONMENT, run_bounded, write_lf
+from support.world import COMMAND_SECONDS, REPO, WINDOWS_ENVIRONMENT, refusing_port, run_bounded, write_lf
 
 HOSTED_TEST = REPO / "tests/registries/test_allocator_hosted.py"
 
@@ -49,9 +48,8 @@ def skip_reason(tmp_path: Path, rewrite: bool) -> str:
     write_lf(run / "test_hosted.py", HOSTED_TEST.read_text("utf-8"))
     home = tmp_path / "launcher-home"
     home.mkdir()
-    with socket.socket() as refusing:
-        refusing.bind(("127.0.0.1", 0))
-        url = f"https://127.0.0.1:{refusing.getsockname()[1]}/hosted.git"
+    with refusing_port() as port:
+        url = f"https://127.0.0.1:{port}/hosted.git"
         if rewrite:
             write_lf(home / ".gitconfig", f'[url "{bare.as_posix()}"]\n\tinsteadOf = {url}\n')
         env = {"PATH": os.environ["PATH"], "PYTHONPATH": os.pathsep.join([str(run), str(REPO / "tests")]),

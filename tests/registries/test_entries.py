@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -192,6 +193,10 @@ def colliding_pair(directory: Path) -> tuple[str, str]:
                 write_lf(Path(probe) / name, name)
             if sorted(os.listdir(probe)) == sorted(pair):
                 return pair
+    if sys.platform == "darwin":
+        pytest.skip(f"this disk folds both case and Unicode normalisation under {directory}, as APFS does by default "
+                    "(hosted macOS 26 runner, 2026-12-06), so no pair of colliding names exists in a working tree on it; "
+                    "the Linux and Windows legs judge the refusal")
     raise AssertionError(f"this disk holds neither pair of colliding names under {directory}")
 
 

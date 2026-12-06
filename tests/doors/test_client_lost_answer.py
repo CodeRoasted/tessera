@@ -27,6 +27,7 @@ import pytest
 
 from support.scripted import CUT, GO_AHEAD_LINE, STOPPING, WHOLE, Scripted
 from support.serving import STUB_CLONE, local_clone, serve_in_thread
+from support.world import refusing_port
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.engine.engine import Engine, Progress
 from tessr.foundation.errors import TesseraError
@@ -259,23 +260,20 @@ def test_a_request_whose_connection_is_refused_is_sent_again_whatever_it_is(worl
     the engine's."""
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [WHOLE])
-    refusing = socket.socket()
-    refusing.bind(("127.0.0.1", 0))
     client = Client(repo)
     read_endpoint = client._endpoint_read
     reads: list[int] = []
+    with refusing_port() as refused:
+        def endpoint():
+            found, data = read_endpoint()
+            reads.append(found["port"])
+            return ({**found, "port": refused} if len(reads) == 1 else found), data
 
-    def endpoint():
-        found, data = read_endpoint()
-        reads.append(found["port"])
-        return ({**found, "port": refusing.getsockname()[1]} if len(reads) == 1 else found), data
-
-    client._endpoint_read = endpoint
-    try:
-        answer = client.request(method, path, body)
-    finally:
-        engine.stop()
-        refusing.close()
+        client._endpoint_read = endpoint
+        try:
+            answer = client.request(method, path, body)
+        finally:
+            engine.stop()
     assert answer == (200, {"answered": True}), f"{method} {path}: {answer}, requests seen: {engine.paths}"
     assert len(reads) >= 2 and engine.paths == [path], (
         f"{method} {path}: endpoint read {len(reads)} times, requests the engine saw: {engine.paths}")
