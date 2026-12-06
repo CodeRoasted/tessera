@@ -6,7 +6,10 @@ the flow.
     python3 -I ci/validator.py plan       # validator.yml, holding no credential: authorise, then the draft's plan
     python3 -I ci/validator.py apply      # validator.yml, with the App's token: validate, commit, attest, arm the merge,
                                           # or post the refusal on the head
-    python3 -I ci/validator.py verdict    # verdict.yml, with the App's token: post `verdict` on each head it is asked about
+    python3 -I ci/validator.py drafts     # verdict.yml, holding no credential: the plan of each head not read yet
+    python3 -I ci/validator.py verdict    # verdict.yml, with the App's token: post `drafts`, the pull request's comment
+                                          # and `verdict` on each head it is asked about
+    python3 -I ci/validator.py drafting   # tests.yml, from the Default branch's checkout: whether the head drafts acts
 
 Trust. Nothing here imports the repository's `src/`: an agent's pull request that changes code only lands without a
 review, so the Default branch's `src/` is not reviewed code, and no step that holds the App's token runs it. The
@@ -24,7 +27,23 @@ is a success when the head was judged and its review covers it:
   path's owners covers the head: the head is the approved commit, or the App's validation commit on top of a covered
   commit (attested by the App's own check run `validation`), or a merge of a covered commit with a commit of the
   Default branch whose tree is exactly git's clean merge of the two, as "Update branch" writes it.
-It is in progress while a job runs or an owned change waits for its approval, and a failure otherwise."""
+It is in progress while a job runs or an owned change waits for its approval, and a failure otherwise.
+
+What a head drafts. `drafts`, holding no credential, runs the pinned build's `tessr draft stop --plan` on each head
+whose plan is not read yet, and `verdict` posts what it found as the App's check run `drafts` on the head (`neutral`
+and the count of drafted acts when it drafts some, `success` when none, `failure` when the plan is refused) and as
+one comment on the pull request, edited in place. The tests workflow reads that check run (`drafting`) and runs no
+test on a head that drafts acts: its jobs `linux` and `windows` are then skipped, which the ruleset reads as passing.
+`verdict` never does: on a head that drafts acts it is in progress at best, and on any other head a skipped `linux`
+is a failed one. So a short-circuited run counts for nothing but the head it was meant for, which `verdict` keeps
+from landing, and the drafts fact can only withhold a success, never grant one.
+
+A stale approval. When a push lands after an approval and the new head is not one it covers, `verdict` dismisses
+that approval as the App, its message naming the head, so the pull request shows what `verdict` reads. Coverage is
+`covered`'s, so the App's attested validation commit and a clean "Update branch" never dismiss one, and a head that
+may be a validation still being attested (one commit `Validate the draft` on the approved one) waits for the next
+run. Nothing is dismissed unless the pull request's head, read again after its reviews, is still the judged one: an
+approval of a newer head is never mistaken for an older one's."""
 
 from __future__ import annotations
 
@@ -33,6 +52,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
@@ -56,6 +76,19 @@ COVER_DEPTH = 64
 branch updates ever stack."""
 TEXT_LIMIT = 60000
 """A check run's summary holds at most 65535 characters."""
+DRAFTS = "drafts"
+"""The App's check run on a head that says what it drafts: `neutral`, `external_id` the count of drafted acts, when
+it drafts some; `success` when it drafts none; `failure` when its plan is refused."""
+AFTER_VALIDATION = ("tessera", "linux")
+"""The required jobs a head that drafts acts cannot pass: `tessera` refuses its Provisional ids, and the tests run
+after the validation. `verdict` judges them on the validated head."""
+DRAFTS_WAIT = 600
+"""How many seconds the tests workflow waits for the App's `drafts` on its head before it runs every test."""
+DRAFTS_POLL = 15
+MARK = "<!-- tessera: what this pull request drafts -->"
+"""The first line of the App's one comment on a pull request, which `verdict` edits in place."""
+LISTED = 50
+"""How many drafted acts the comment and the check run name; the count names them all."""
 
 
 class Refusal(Exception):
@@ -253,6 +286,22 @@ def covered(head: str, approved: str, graph: Graph) -> bool:
     return False
 
 
+def left_behind(approvals: dict[str, tuple[str, int]], head: str, graph: Graph) -> dict[str, tuple[str, int]]:
+    """The standing approvals that do not cover `head`: a push came after each, and none of the commits since is the
+    App's attested validation or a clean merge of the Default branch."""
+    return {login: (commit, review) for login, (commit, review) in approvals.items()
+            if commit != head and not covered(head, commit, graph)}
+
+
+def attesting(head: str, approvals: dict[str, tuple[str, int]], graph: Graph) -> bool:
+    """Whether `head` may be the App's validation commit, made and not attested yet: one commit headed `Validate the
+    draft` on an approved commit. It covers nothing until the App attests it, and dismisses nothing either."""
+    parents = graph.parents(head)
+    headline = git(graph.git_dir, "log", "-1", "--format=%s", head).stdout.strip()
+    return len(parents) == 1 and headline == "Validate the draft" and \
+        any(commit == parents[0] for commit, _ in approvals.values())
+
+
 def uncovered(owned: dict[str, tuple[str, ...]], approvals: dict[str, tuple[str, int]], head: str,
               graph: Graph) -> list[str]:
     """The owned paths no standing approval by one of their owners covers at `head`."""
@@ -281,22 +330,29 @@ def of_this_pull_request(run: dict, pull: dict) -> bool:
         (run.get("head_repository") or {}).get("full_name") == head
 
 
-def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str) -> tuple[list, list]:
-    """The required jobs on `head`: the ones still to come and the ones that failed, each as a line."""
+def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str,
+               required: tuple[tuple[str, str], ...] = REQUIRED) -> tuple[list, list]:
+    """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. Each is judged
+    as a job of the latest run of its own workflow file, of this pull request, on this head: it counts once it has
+    completed, whatever the run's other jobs still do, so a job no check requires never holds the verdict. A job
+    skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts."""
     waiting, failed = [], []
-    for path, job in REQUIRED:
+    for path, job in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
                 and str(run.get("path", "")).split("@", 1)[0] == path and of_this_pull_request(run, pull)]
         if not mine:
             waiting.append(f"{job}: no run of {path} for this head yet")
             continue
         run = max(mine, key=lambda found: found["id"])
-        if run.get("status") != "completed":
-            waiting.append(f"{job}: run {run['id']} is {run.get('status')}")
-            continue
         named = [found for found in jobs_of(run) if found.get("name") == job]
         if not named:
-            failed.append(f"{job}: run {run['id']} of {path} has no job {job}")
+            if run.get("status") == "completed":
+                failed.append(f"{job}: run {run['id']} of {path} has no job {job}")
+            else:
+                waiting.append(f"{job}: run {run['id']} is {run.get('status')}, and job {job} not started")
+        elif any(found.get("status") != "completed" for found in named):
+            waiting.append(f"{job}: job {job} of run {run['id']} is "
+                           f"{', '.join(str(f.get('status')) for f in named if f.get('status') != 'completed')}")
         elif any(found.get("conclusion") != "success" for found in named):
             failed.append(f"{job}: run {run['id']} concluded {', '.join(str(f.get('conclusion')) for f in named)}")
     return waiting, failed
@@ -334,9 +390,14 @@ def attested_parent(api: Api, commit: str) -> str | None:
     return None
 
 
+def run_url() -> str:
+    """The workflow run that posts a check run, which its "details" link opens, whatever the App's homepage says."""
+    return f"{repository_url()}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+
+
 def post_check(api: Api, name: str, head: str, status: str, conclusion: str | None, title: str, text: str,
                external_id: str = "") -> None:
-    body: dict = {"name": name, "head_sha": head, "status": status,
+    body: dict = {"name": name, "head_sha": head, "status": status, "details_url": run_url(),
                   "output": {"title": title[:250], "summary": text[:TEXT_LIMIT] or title}}
     if conclusion:
         body["conclusion"] = conclusion
@@ -345,6 +406,106 @@ def post_check(api: Api, name: str, head: str, status: str, conclusion: str | No
     status_code, answer = api.call("POST", api.repo("check-runs"), body)
     if status_code != 201:
         raise RuntimeError(f"POST check-runs {name}: HTTP {status_code}: {answer}")
+
+
+def drafts_check(api: Api, head: str) -> dict | None:
+    """The App's latest completed `drafts` check run on `head`, or None. A check run of that name that anyone else
+    posts is not read."""
+    runs = api.pages(api.repo(f"commits/{head}/check-runs?check_name={DRAFTS}&filter=all"), "check_runs")
+    mine = [run for run in runs if (run.get("app") or {}).get("slug") == APP_SLUG and run.get("status") == "completed"]
+    return max(mine, key=lambda run: run["id"]) if mine else None
+
+
+def drafted_count(check: dict | None) -> int:
+    """How many acts the App's `drafts` check run says its head drafts: none when the head drafts none, its plan is
+    refused, or no such check run exists, each judged as a head that drafts nothing."""
+    if not check or check.get("conclusion") != "neutral":
+        return 0
+    count = str(check.get("external_id") or "")
+    return int(count) if count.isdigit() else 0
+
+
+def quantity(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
+def drafted(answer: dict) -> list[str]:
+    """The acts a plan drafts, one line each: each grant, its Provisional id (or the adoption) and the id it would
+    get now, then each drafted ending, its act and its entry or name."""
+    sync = answer["sync"]
+    lines = [f"{grant['draft'] if 'draft' in grant else 'adopt ' + str(grant.get('adopt'))} \u2192 {grant['id']}"
+             for grant in sync.get("grants", [])]
+    for ending in sync.get("endings", []):
+        successor = f", superseded by {ending['successor']}" if ending.get("successor") else ""
+        lines.append(f"{ending['act']} {ending['key']}{successor}")
+    return lines
+
+
+def sound_plan(plan: object, head: str) -> dict | None:
+    """The plan `drafts` wrote for `head`, or None. It was computed from the pull request's tree, so its shape is
+    checked before anything is posted from it; whatever it says, it can only withhold `verdict`'s success."""
+    if not isinstance(plan, dict) or plan.get("head") != head or plan.get("state") not in ("drafts", "none", "refused"):
+        return None
+    lines, text = plan.get("lines"), plan.get("text")
+    if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines) or not isinstance(text, str):
+        return None
+    if (plan["state"] == "drafts") != bool(lines):
+        return None
+    return {"head": head, "state": plan["state"], "lines": [line[:200] for line in lines], "text": text[:TEXT_LIMIT]}
+
+
+def listed(lines: list[str]) -> str:
+    shown = ", ".join(code(line) for line in lines[:LISTED])
+    return shown + (f" and {len(lines) - LISTED} more" if len(lines) > LISTED else "")
+
+
+def drafts_comment(plan: dict) -> str:
+    """The App's comment on a pull request, in plain words: what its head drafts and what approving it does."""
+    head, lines = plan["head"], plan["lines"]
+    if plan["state"] == "drafts":
+        them = "it" if len(lines) == 1 else "them"
+        return (f"{MARK}\nThis pull request drafts {quantity(len(lines), 'act', 'acts')}. Approving it validates {them}:"
+                f" {listed(lines)}. Until then, checks that refuse provisional ids are expected to fail, and the tests"
+                f" run after the validation.\n\nAt {code(head[:12])}. The numbers are the plan's as the Ledger stands"
+                " now: if another pull request takes them first, the validation grants the next free ones.")
+    if plan["state"] == "refused":
+        first = (plan["text"].strip().splitlines() or ["refused"])[0]
+        return (f"{MARK}\nThe draft's plan is refused at {code(head[:12])}, so approving this head validates nothing:"
+                f" {code(first)}")
+    return f"{MARK}\nThis pull request drafts no act at {code(head[:12])}: the tests run in full."
+
+
+def say_drafts(app: Api, number: int, plan: dict) -> None:
+    """Post what the head drafts: the App's check run `drafts` on it, and the App's one comment on the pull request,
+    edited in place. Only a head that drafts acts starts the comment: a pull request that never drafted gets none,
+    and one whose plan is refused for a reason of the host's own (a fetch that failed) gets no new one."""
+    head, lines = plan["head"], plan["lines"]
+    if plan["state"] == "drafts":
+        post_check(app, DRAFTS, head, "completed", "neutral",
+                   f"{quantity(len(lines), 'drafted act', 'drafted acts')}: approving the head validates"
+                   f" {'it' if len(lines) == 1 else 'them'}",
+                   "\n".join(f"- {code(line)}" for line in lines), external_id=str(len(lines)))
+    elif plan["state"] == "refused":
+        post_check(app, DRAFTS, head, "completed", "failure", "the draft's plan is refused",
+                   f"```\n{plan['text']}\n```", external_id="0")
+    else:
+        post_check(app, DRAFTS, head, "completed", "success", "no drafted act: the tests run in full", "",
+                   external_id="0")
+    body = drafts_comment(plan)
+    mine = [comment for comment in app.pages(app.repo(f"issues/{number}/comments"))
+            if (comment.get("user") or {}).get("login") == f"{APP_SLUG}[bot]"
+            and str(comment.get("body", "")).startswith(MARK)]
+    if mine:
+        comment = min(mine, key=lambda found: found["id"])
+        if comment.get("body") == body:
+            return
+        status, answer = app.call("PATCH", app.repo(f"issues/comments/{comment['id']}"), {"body": body})
+        if status != 200:
+            raise RuntimeError(f"PATCH issues/comments/{comment['id']}: HTTP {status}: {answer}")
+    elif plan["state"] == "drafts":
+        status, answer = app.call("POST", app.repo(f"issues/{number}/comments"), {"body": body})
+        if status != 201:
+            raise RuntimeError(f"POST issues/{number}/comments: HTTP {status}: {answer}")
 
 
 # -- the verdict --------------------------------------------------------------------------------------------------------
@@ -365,8 +526,11 @@ def pulls_of_event(api: Api) -> list[int]:
     return [pull["number"] for pull in found if pull["head"]["sha"] == run.get("head_sha")]
 
 
-def judge(api: Api, git_dir: str, pull: dict) -> tuple[str, str | None, str, list[str]]:
-    """The verdict on the pull request's present head: its status, conclusion, title and lines."""
+def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
+          dismiss: Callable[[int, str], str | None] | None = None) -> tuple[str, str | None, str, list[str]]:
+    """The verdict on the pull request's present head, which drafts `drafts` acts: its status, conclusion, title and
+    lines. A head that drafts acts is never a success: its `tessera` and `linux` are judged on the validated head.
+    `dismiss(review, message)` dismisses a stale approval and returns None, or the reason it could not."""
     head = pull["head"]["sha"]
     default = os.environ["DEFAULT_BRANCH"]
     lines: list[str] = []
@@ -382,8 +546,12 @@ def judge(api: Api, git_dir: str, pull: dict) -> tuple[str, str | None, str, lis
     fetch_pull(git_dir, pull["number"])
     message = git(git_dir, "log", "-1", "--format=%B", head).stdout
     runs = api.pages(api.repo(f"actions/runs?head_sha={head}&event=pull_request"), "workflow_runs")
+    required = tuple(item for item in REQUIRED if not drafts or item[1] not in AFTER_VALIDATION)
     waiting, failed = judge_jobs(runs, lambda run: api.pages(api.repo(f"actions/runs/{run['id']}/jobs?filter=latest"),
-                                                             "jobs"), pull, head)
+                                                             "jobs"), pull, head, required)
+    if drafts:
+        lines.append(f"drafts: {quantity(drafts, 'act', 'acts')}; {' and '.join(AFTER_VALIDATION)} are judged on the"
+                     " validated head")
     if waiting and skips_ci(message):
         failed.append("this head's message skips CI, so no required job runs on it: push a commit whose message does"
                       " not")
@@ -391,6 +559,17 @@ def judge(api: Api, git_dir: str, pull: dict) -> tuple[str, str | None, str, lis
     owned = owned_paths(changed_paths(git_dir, head), rules)
     approvals = standing_approvals(api.pages(api.repo(f"pulls/{pull['number']}/reviews")))
     graph = Graph(git_dir, "refs/validator/main", lambda commit: attested_parent(api, commit))
+    behind = left_behind(approvals, head, graph)
+    if dismiss and behind and not attesting(head, approvals, graph) and \
+            api.get(api.repo(f"pulls/{pull['number']}"))["head"]["sha"] == head:
+        for login, (_, review) in sorted(behind.items()):
+            refused = dismiss(review, f"dismissed: {head[:7]} came after this approval")
+            if refused:
+                lines.append(f"review: the approval of {login} does not cover this head, and dismissing it failed:"
+                             f" {refused}")
+            else:
+                lines.append(f"review: dismissed {login}'s approval, which {head[:12]} came after")
+                del approvals[login]
     missing = uncovered(owned, approvals, head, graph) if owned else []
     lines += [f"waiting: {line}" for line in waiting] + [f"failed: {line}" for line in failed]
     if missing:
@@ -402,6 +581,10 @@ def judge(api: Api, git_dir: str, pull: dict) -> tuple[str, str | None, str, lis
         return "completed", "failure", f"{len(failed)} required jobs failed or cannot run", lines
     if missing and any(commit != head for commit, _ in approvals.values()):
         return "completed", "failure", "an approval does not cover this head", lines
+    if drafts:
+        counted = quantity(drafts, "draft", "drafts")
+        return "in_progress", None, (f"waiting for the owner's approval: {counted}" if missing else
+                                     f"approved, waiting for the validation: {counted}"), lines
     if waiting or missing:
         return "in_progress", None, "waiting" + (" for the required jobs" if waiting else " for the owner's review"), \
             lines
@@ -418,22 +601,125 @@ def verdict() -> int:
     if not numbers:
         say("verdict", "no pull request of this repository is named by this event: nothing to judge")
         return 0
+    try:
+        plans = json.loads(os.environ.get("PLANS") or "{}")
+    except json.JSONDecodeError:
+        plans = {}
     for number in numbers:
         pull = reader.get(reader.repo(f"pulls/{number}"))
         if pull["state"] != "open":
             say("verdict", f"#{number} is {pull['state']}: nothing to judge")
             continue
+        head = pull["head"]["sha"]
+        plan = sound_plan(plans.get(str(number)) if isinstance(plans, dict) else None, head)
+        if plan:
+            say_drafts(poster, number, plan)
+            say("verdict", f"#{number} at {head}: {plan['state']}: " + (", ".join(plan["lines"]) or "no drafted act"))
+        drafts = len(plan["lines"]) if plan else drafted_count(drafts_check(reader, head))
+
+        def dismiss(review: int, message: str, number: int = number) -> str | None:
+            status, answer = poster.call("PUT", poster.repo(f"pulls/{number}/reviews/{review}/dismissals"),
+                                         {"message": message, "event": "DISMISS"})
+            return None if status == 200 else f"HTTP {status}: {answer}"
+
         try:
-            status, conclusion, title, lines = judge(reader, git_dir, pull)
+            status, conclusion, title, lines = judge(reader, git_dir, pull, drafts, dismiss)
         except Refusal as refusal:
             status, conclusion, title, lines = "completed", "failure", str(refusal), []
-        head = pull["head"]["sha"]
         post_check(poster, VERDICT, head, status, conclusion, title, "\n".join(f"- {code(line)}" for line in lines))
         say("verdict", f"#{number} at {head}: {conclusion or status}: {title}")
         for line in lines:
             say("verdict", f"  {line}")
         summary(f"**#{number}** at {code(head)}: **{conclusion or status}**: {code(title)}")
         summary("\n".join(f"- {code(line)}" for line in lines))
+    return 0
+
+
+# -- what a head drafts -------------------------------------------------------------------------------------------------
+
+def output(name: str, value: str) -> None:
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+        handle.write(f"{name}={value}\n")
+
+
+def read_drafts(trusted: str, number: int, pull: dict) -> dict:
+    """What the pull request's head drafts, by the pinned build's plan in a fresh clone of the head."""
+    head = pull["head"]["sha"]
+    work = str(Path(os.environ["WORK"]) / str(number))
+    subprocess.run(["git", "clone", "--quiet", "--no-checkout", repository_url(), work], check=True)
+    try:
+        fetch_pull(work, number)
+        git(work, "checkout", "--quiet", "-B", pull["head"]["ref"], head)
+        fetched = tessr(["system", "fetch"], work)
+        if fetched.returncode != 0:
+            raise RuntimeError("tessr system fetch:\n" + fetched.stdout + fetched.stderr)
+        answer, _ = plan_json(work)
+    except (Refusal, RuntimeError) as refused:
+        return {"head": head, "state": "refused", "lines": [], "text": str(refused)}
+    finally:
+        stop_engine(work)
+    lines = drafted(answer)
+    return {"head": head, "state": "drafts" if lines else "none", "lines": lines, "text": ""}
+
+
+def drafts() -> int:
+    """The plan of each head the event names whose drafts are not read yet: a new head (`pull_request_target`), or
+    one with no `drafts` of the App, which a run cancelled while it waited may have left. Holds no credential, posts
+    nothing, and hands what it read to `verdict` as the job's output `plans`."""
+    api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
+    trusted = os.environ["TRUSTED"]
+    found: dict[str, dict] = {}
+    built = False
+    for number in pulls_of_event(api):
+        pull = api.get(api.repo(f"pulls/{number}"))
+        head = pull["head"]["sha"]
+        if pull["state"] != "open" or pull["base"]["ref"] != os.environ["DEFAULT_BRANCH"]:
+            continue
+        if os.environ["GITHUB_EVENT_NAME"] != "pull_request_target" and drafts_check(api, head):
+            say("drafts", f"#{number} at {head}: read already")
+            continue
+        fetch_pull(trusted, number)
+        if not built:
+            fetch_build(trusted)
+            built = True
+        found[str(number)] = read_drafts(trusted, number, pull)
+        plan = found[str(number)]
+        say("drafts", f"#{number} at {head}: {plan['state']}: " + (", ".join(plan["lines"]) or plan["text"] or "none"))
+    output("plans", json.dumps(found, separators=(",", ":")))
+    return 0
+
+
+def drafting() -> int:
+    """For the tests workflow, from the Default branch's checkout: `drafting=true` when the App's `drafts` on the
+    pull request's head says it drafts acts, so that the workflow runs no test on it. Any other answer, no answer
+    within `DRAFTS_WAIT` seconds, or an error reading it runs every test: the short cut is taken only on the App's
+    word, and `verdict` never counts it as a pass."""
+    if os.environ["GITHUB_EVENT_NAME"] != "pull_request":
+        say("drafting", f"a {os.environ['GITHUB_EVENT_NAME']} run tests every head it is given")
+        output("drafting", "false")
+        return 0
+    api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
+    head = os.environ["HEAD_SHA"]
+    deadline = time.monotonic() + DRAFTS_WAIT
+    try:
+        check = drafts_check(api, head)
+        while check is None and time.monotonic() < deadline:
+            time.sleep(DRAFTS_POLL)
+            check = drafts_check(api, head)
+    except (RuntimeError, OSError, ValueError) as error:
+        say("drafting", f"the App's {DRAFTS} on {head} could not be read, so every test runs: {error}")
+        output("drafting", "false")
+        return 0
+    count = drafted_count(check)
+    if check is None:
+        say("drafting", f"no {DRAFTS} of the App on {head} within {DRAFTS_WAIT} s, so every test runs")
+    elif count:
+        print("::notice title=tests::drafting head, tests run after validation", flush=True)
+        say("drafting", f"{head} drafts {quantity(count, 'act', 'acts')}: the tests run on the validated head")
+        summary(f"Drafting head, tests run after validation: {code(head)} drafts {quantity(count, 'act', 'acts')}.")
+    else:
+        say("drafting", f"{head} drafts no act: every test runs")
+    output("drafting", "true" if count else "false")
     return 0
 
 
@@ -528,8 +814,7 @@ def decide(chosen: dict, outcome: str, text: str = "") -> int:
     """Record what `apply` does next, `apply`, `arm` or `refuse`, and tell the workflow to acquire the App's token for it."""
     chosen.update(outcome=outcome, text=text)
     state_path().write_text(json.dumps(chosen), "utf-8")
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.write("next=app\n")
+    output("next", "app")
     return 0
 
 
@@ -712,7 +997,7 @@ def arm(app: Api, chosen: dict, validated: str) -> int:
 
 
 def main(argv: list[str]) -> int:
-    commands = {"plan": plan, "apply": apply, "verdict": verdict}
+    commands = {"plan": plan, "apply": apply, "verdict": verdict, "drafts": drafts, "drafting": drafting}
     if len(argv) != 2 or argv[1] not in commands:
         print(f"usage: validator.py {{{','.join(commands)}}}", file=sys.stderr)
         return 2

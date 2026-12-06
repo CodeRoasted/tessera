@@ -10,6 +10,17 @@
 # jobs `tessera`, `linux` and `identity` ran on it as workflow runs of this pull request and passed, and, when the
 # change touches an owned path, an owner's approval covers the head: the approved commit itself, the App's attested
 # validation commit on it, or a clean merge of the Default branch into it.
+#
+# What a head drafts is read first, by the job `drafts`, which holds no credential and enters no environment: it runs
+# the build of `tessr` that TESSR_COMMIT pins (the same commit as validator.yml's) on the pull request's tree, which is
+# data to it, never code. A step that ran code on the runner could read every secret its job was given, so the App's
+# key stays in the job `verdict`, which never runs `tessr`. That job posts what `drafts` read as the App's check run
+# `drafts` and as one comment on the pull request, edited in place; the tests workflow reads the check run and runs no
+# test on a head that drafts acts, and on such a head `verdict` is in progress at best (ci/validator.py, "What a head
+# drafts").
+#
+# When a push lands after an approval and the new head is not one it covers, the job `verdict` dismisses that approval
+# as the App (ci/validator.py, "A stale approval"), so the pull request shows what `verdict` reads.
 name: verdict
 on:
   pull_request_target:
@@ -26,9 +37,38 @@ concurrency:
   group: verdict-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 jobs:
-  verdict:
+  drafts:
     if: >-
       ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
+      github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' ||
+      github.event.workflow_run.event == 'pull_request_review') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    outputs:
+      plans: ${{ steps.drafts.outputs.plans }}
+    env:
+      TESSR_COMMIT: 128c9ed96c1c19d81c0aaf3766e7f2b21e336e37
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: drafts
+        id: drafts
+        shell: bash
+        env:
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          TRUSTED="$GITHUB_WORKSPACE" TESSR_BUILD="$RUNNER_TEMP/tessr-build" WORK="$RUNNER_TEMP/work" python3 -I ci/validator.py drafts
+  verdict:
+    needs: [drafts]
+    if: >-
+      ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
       github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' ||
       github.event.workflow_run.event == 'pull_request_review') }}
     runs-on: ubuntu-24.04
@@ -48,10 +88,12 @@ jobs:
           client-id: ${{ secrets.VALIDATOR_CLIENT_ID }}
           private-key: ${{ secrets.VALIDATOR_PRIVATE_KEY }}
           permission-checks: write
+          permission-pull-requests: write
       - name: verdict
         shell: bash
         env:
           READ_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
+          PLANS: ${{ needs.drafts.outputs.plans }}
         run: |
           TRUSTED="$GITHUB_WORKSPACE" python3 -I ci/validator.py verdict
