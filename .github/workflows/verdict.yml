@@ -27,7 +27,7 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
   workflow_run:
-    workflows: [tessera, tests, identity, review]
+    workflows: [tessera, tests, identity, review, tests-macos]
     types: [completed]
 permissions:
   actions: read
