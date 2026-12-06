@@ -182,6 +182,23 @@ def test_a_process_tree_is_ended_by_the_system_directory_s_taskkill(monkeypatch)
     assert proc.calls == ["kill", "wait"], proc.calls
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a POSIX session, ended by killpg")
+def test_a_session_whose_processes_all_exited_is_reaped_whatever_killpg_answers(monkeypatch):
+    """`_end_tree` of a process that exited: macOS answers `killpg` of its session `EPERM` until the leader is reaped,
+    where Linux answers `ESRCH`; either way the process is reaped and no error leaves `_end_tree`, which a reader's
+    failure runs before it records the failure (ADR-29.2.2)."""
+    import errno
+
+    proc = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    for refusal in (ProcessLookupError(errno.ESRCH, "No such process"), PermissionError(errno.EPERM, "Not permitted")):
+        def killpg(pgid, sig, refusal=refusal):
+            raise refusal
+
+        monkeypatch.setattr(gitio.os, "killpg", killpg)
+        gitio._end_tree(proc)
+        assert proc.returncode == 0, (refusal, proc.returncode)
+
+
 # -- Every process start the package holds --------------------------------------------------------------------------
 
 SPAWNS = {("subprocess", name) for name in ("Popen", "run", "call", "check_call", "check_output", "getoutput",
