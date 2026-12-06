@@ -398,6 +398,33 @@ def unfetched_above(state: DesiredState, registry: Registry | GlobalRegistry, he
     return vacant is None and not (head is not None and head.decided) and not state.local_mode and number > counter
 
 
+def skipped(registry: Registry | GlobalRegistry, counter: int, number: int) -> bool:
+    """Whether `number`, which no row of `registry`'s Ledger holds, is one its counter, `counter`, moved past without
+    granting it (ADR-5.2): an adoption's skip, which `tessr mint` never grants. A number below `counter_start` was never
+    in the numbering, and one above the counter is not yet reached."""
+    return registry.counter_start <= number <= counter
+
+
+SKIPPED = ", whose counter skipped it"
+"""What a refusal of a number no Ledger row holds adds when the counter skipped it (`skipped`, ADR-26.2.24.7): the
+range up to the counter holds it, so naming that range explains nothing."""
+
+
+def held_range(registry: Registry | GlobalRegistry, counter: int, number: int) -> bool:
+    """Whether the range of ids up to `registry`'s counter `counter` holds `number`, so that naming that range would
+    not say why the number is refused (ADR-26.2.24.7)."""
+    return registry.counter_start <= counter and number <= counter
+
+
+def unknown_expected(registry: Registry | GlobalRegistry, counter: int, number: int) -> str:
+    """The `expected` of `E-CITE-UNKNOWN` for `number` under `registry`'s counter `counter` (ADR-26.2.24.7): an id
+    the Ledger holds when the range up to the counter holds the number refused (`held_range`); else an id up to the
+    counter, or none yet."""
+    if held_range(registry, counter, number):
+        return f"an id the {registry.key} ledger holds"
+    return f"an id up to {registry.entry_id(counter)}" if counter >= registry.counter_start else "no id yet"
+
+
 def unknown_message(state: DesiredState, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None,
                     number: int, fetched: bool, vacant: str | None = None) -> str:
     """The message of `E-CITE-UNKNOWN` (ADR-26.2.24.7): above the Ledger view with no fetch, the head this clone last
@@ -405,12 +432,29 @@ def unknown_message(state: DesiredState, registry: Registry | GlobalRegistry, he
     A Citation reaches the first with a fetched head only (`ABOVE_UNFETCHED`)."""
     entry_id = registry.entry_id(number)
     if not unfetched_above(state, registry, head, number, vacant):
-        return f"{entry_id} was never allocated in registry {registry.key}"
+        counter = head.counter if head is not None else registry.counter_start - 1
+        return f"{entry_id} was never allocated in registry {registry.key}" + (
+            SKIPPED if skipped(registry, counter, number) else "")
     if fetched:
         return fetched_unknown(entry_id)
     if head is None or head.projected:
         raise RuntimeError(ABOVE_UNFETCHED.format(entry_id=entry_id, key=registry.key))
     return f"{entry_id} is above this clone's view of the {registry.key} ledger, last fetched at head {head.commit[:12]}"
+
+
+def resolve_unknown(registry: Registry | GlobalRegistry, counter: int, number: int) -> str:
+    """The message of `E-RESOLVE-UNKNOWN` for `number` under `registry`'s counter `counter`: never allocated, and,
+    when the counter skipped it (`skipped`), says so."""
+    return f"the id was never allocated in registry {registry.key}" + (
+        SKIPPED if skipped(registry, counter, number) else "")
+
+
+def resolve_expected(registry: Registry | GlobalRegistry, counter: int, number: int) -> str:
+    """The `expected` of `E-RESOLVE-UNKNOWN`: an id the Ledger holds when the range up to the counter holds the
+    number (`held_range`), else an allocated id with the counter, as `unknown_expected` reads it."""
+    if held_range(registry, counter, number):
+        return f"an id the {registry.key} ledger holds"
+    return f"an allocated id of {registry.key} (counter {counter})"
 
 
 ABOVE_UNFETCHED = ("{entry_id} is cited above the view of the {key} ledger, which this clone never fetched: check refuses "
@@ -481,8 +525,8 @@ def _resolve_global(state: DesiredState, tree: Tree, parsed: grammar.Address, ju
     entry_state = judgement.entries.get(parsed.number)
     if entry_state is None:
         counter = judgement.head.counter if judgement.head is not None else 0
-        raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, f"the id was never allocated in registry {registry.key}",
-                   f"an allocated id of {registry.key} (counter {counter})", parsed.entry_id,
+        raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, resolve_unknown(registry, counter, parsed.number),
+                   resolve_expected(registry, counter, parsed.number), parsed.entry_id,
                    unknown_next(state, registry, judgement.head, parsed.number, fetched, asked=str(parsed),
                                 verb=verb))
     base = {"address": str(parsed), "id": parsed.entry_id, "registry": registry.key, "tree": tree.label}
@@ -554,8 +598,8 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     entry = judgement.entries.get(parsed.number)
     if entry is None:
         counter = judgement.head.counter if judgement.head is not None else registry.counter_start - 1
-        raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, f"the id was never allocated in registry {registry.key}",
-                   f"an allocated id of {registry.key} (counter {counter})", parsed.entry_id,
+        raise fail("E-RESOLVE-UNKNOWN", parsed.entry_id, resolve_unknown(registry, counter, parsed.number),
+                   resolve_expected(registry, counter, parsed.number), parsed.entry_id,
                    unknown_next(state, registry, judgement.head, parsed.number, fetched,
                                 vacant_next(state, registry, judgement), asked=address_text, verb=verb))
     base = {"address": str(parsed), "id": parsed.entry_id, "registry": registry.key, "tree": tree.label}

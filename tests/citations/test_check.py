@@ -235,6 +235,73 @@ def test_ac69_dangling_refused(world):
     assert "expected an address under DEC-3 (context, decision, d4), found DEC-3.nowhere." in staged.err, staged.err
 
 
+SKIPPING = {"docs/dec/DEC-1.md": "# DEC-1 — One\n", "docs/dec/DEC-5.md": "# DEC-5 — Five\n",
+            "docs/plan.md": "See DEC-3, then DEC-9.\n"}
+"""ethereum/EIPs's sparse numbering, small: the adoption of `DEC-1` and `DEC-5` moves the counter to 5 past DEC-2 to
+DEC-4, and `docs/plan.md` cites `DEC-3`, which the counter skipped, and `DEC-9`, above it."""
+
+
+def test_ac69_a_number_the_counter_skipped_is_said_skipped_never_given_a_range_that_holds_it(world):
+    """ADR-26.2.24.7, amended: a number at or below the counter that no row holds was skipped by the counter, so the
+    refusal says so and expects an id the Ledger holds, where "an id up to DEC-5" named a range holding DEC-3. A
+    number above the counter keeps the range. `brief` of the skipped id says the same."""
+    repo = local_repo_with(world, SKIPPING, adopt=("docs/dec",))
+    checked = check(world, repo)
+    lines = [line for line in checked.err.splitlines() if line.startswith("tessr: error[E-CITE-UNKNOWN]")]
+    assert lines == [
+        "tessr: error[E-CITE-UNKNOWN]: docs/plan.md:1:5: DEC-3 was never allocated in registry dec, whose counter "
+        "skipped it; expected an id the dec ledger holds, found DEC-3.",
+        "tessr: error[E-CITE-UNKNOWN]: docs/plan.md:1:17: DEC-9 was never allocated in registry dec; expected an id up "
+        "to DEC-5, found DEC-9."], f"the two refusals of check, exit {checked.code}:\n{checked.err}"
+    briefed = world.tessr(repo, "brief", "DEC-3")
+    assert briefed.code == 1 and briefed.err.splitlines()[0] == (
+        "tessr: error[E-RESOLVE-UNKNOWN]: DEC-3: the id was never allocated in registry dec, whose counter skipped "
+        "it; expected an id the dec ledger holds, found DEC-3."), f"brief DEC-3, exit {briefed.code}:\n{briefed.err}"
+    above = world.tessr(repo, "brief", "DEC-9")
+    assert above.code == 1 and above.err.splitlines()[0] == (
+        "tessr: error[E-RESOLVE-UNKNOWN]: DEC-9: the id was never allocated in registry dec; expected an allocated id "
+        "of dec (counter 5), found DEC-9."), f"brief DEC-9, exit {above.code}:\n{above.err}"
+
+
+LATE_START = """\
+schema = 14
+
+[project]
+name = "late"
+
+[registries.dec]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 10
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+"""
+"""A Registry numbered from 10: a number below 10 was never in its numbering, so its counter skipped none of them."""
+
+
+def test_ac69_a_number_below_counter_start_is_never_said_skipped_and_never_given_the_range(world):
+    """ADR-26.2.24.7, amended: `DEC-3`, below `counter_start` 10, was never in the numbering, so its refusal adds no
+    skip; the range up to `DEC-12` holds it all the same, so it expects an id the Ledger holds. `DEC-11`, between, is
+    skipped."""
+    repo = local_repo_with(world, {"docs/dec/DEC-10.md": "# DEC-10 — Ten\n", "docs/dec/DEC-12.md": "# DEC-12 — Twelve\n",
+                                   "docs/plan.md": "See DEC-3, then DEC-11.\n"}, LATE_START, adopt=("docs/dec",))
+    checked = check(world, repo)
+    lines = [line for line in checked.err.splitlines() if line.startswith("tessr: error[E-CITE-UNKNOWN]")]
+    assert lines == [
+        "tessr: error[E-CITE-UNKNOWN]: docs/plan.md:1:5: DEC-3 was never allocated in registry dec; expected an id the "
+        "dec ledger holds, found DEC-3.",
+        "tessr: error[E-CITE-UNKNOWN]: docs/plan.md:1:17: DEC-11 was never allocated in registry dec, whose counter "
+        "skipped it; expected an id the dec ledger holds, found DEC-11."], \
+        f"the two refusals of check, exit {checked.code}:\n{checked.err}"
+    empty = local_repo_with(world, {"docs/plan.md": "See DEC-3.\n"}, LATE_START, name="empty")
+    refused = [line for line in check(world, empty).err.splitlines() if line.startswith("tessr: error[E-CITE-UNKNOWN]")]
+    assert [line.split("; expected ", 1)[1] for line in refused] == ["no id yet, found DEC-3."], (
+        f"a Registry holding no Entry has no range to name, so DEC-3 below its counter_start expects no id yet:\n"
+        f"{refused}")
+
+
 def unknown_findings(result) -> list[tuple[str, str, str]]:
     """Each `E-CITE-UNKNOWN` of a text `check` as printed: its location, its message and its `next:`."""
     lines = result.err.splitlines()
@@ -262,14 +329,14 @@ def test_ac69_a_stale_clone_is_told_to_fetch_and_check_again_never_to_mint(world
         staged = check(world, stale, "--tree", "staged")
     expected = [("docs/plan.md:1:20", f"DEC-4 is above this clone's view of the dec ledger, last fetched at head {seen}",
                  refetch),
-                ("docs/plan.md:2:16", "DEC-2 was never allocated in registry dec", "correct the id"),
+                ("docs/plan.md:2:16", "DEC-2 was never allocated in registry dec, whose counter skipped it", "correct the id"),
                 ("docs/plan.md:3:15", f"DEC-9 is above this clone's view of the dec ledger, last fetched at head {seen}",
                  refetch)]
     assert (staged.code, unknown_findings(staged)) == (1, expected), \
         f"actual:   {unknown_findings(staged)!r}\nexpected: {expected!r}\n{staged.err}"
     stated = check(world, stale, "--tree", "staged", "--fetched")
     expected = [("docs/plan.md:1:20", "DEC-4 was never allocated, though the ledgers were just fetched", "correct the id"),
-                ("docs/plan.md:2:16", "DEC-2 was never allocated in registry dec", "correct the id"),
+                ("docs/plan.md:2:16", "DEC-2 was never allocated in registry dec, whose counter skipped it", "correct the id"),
                 ("docs/plan.md:3:15", "DEC-9 was never allocated, though the ledgers were just fetched", "correct the id")]
     assert (stated.code, unknown_findings(stated)) == (1, expected), \
         f"actual:   {unknown_findings(stated)!r}\nexpected: {expected!r}\n{stated.err}"
@@ -283,7 +350,7 @@ def test_ac69_a_stale_clone_is_told_to_fetch_and_check_again_never_to_mint(world
     assert (pasted.returncode, second.code) == (1, 1) and pasted.stderr.endswith(second.err), \
         f"the pasted line, exit {pasted.returncode}:\n{pasted.stderr}\nthe second check, exit {second.code}:\n{second.err}"
     assert unknown_findings(second) == [
-        ("docs/plan.md:2:16", "DEC-2 was never allocated in registry dec", "correct the id"),
+        ("docs/plan.md:2:16", "DEC-2 was never allocated in registry dec, whose counter skipped it", "correct the id"),
         ("docs/plan.md:3:15", "DEC-9 was never allocated, though the ledgers were just fetched", "correct the id")], \
         f"the route ends at the second row once fetched:\n{second.err}"
     meaning = world.tessr(stale, "explain", "E-CITE-UNKNOWN")
