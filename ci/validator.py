@@ -332,8 +332,10 @@ def of_this_pull_request(run: dict, pull: dict) -> bool:
 
 def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str,
                required: tuple[tuple[str, str], ...] = REQUIRED) -> tuple[list, list]:
-    """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. A job skipped
-    is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts."""
+    """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. Each is judged
+    as a job of the latest run of its own workflow file, of this pull request, on this head: it counts once it has
+    completed, whatever the run's other jobs still do, so a job no check requires never holds the verdict. A job
+    skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts."""
     waiting, failed = [], []
     for path, job in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
@@ -342,12 +344,15 @@ def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: di
             waiting.append(f"{job}: no run of {path} for this head yet")
             continue
         run = max(mine, key=lambda found: found["id"])
-        if run.get("status") != "completed":
-            waiting.append(f"{job}: run {run['id']} is {run.get('status')}")
-            continue
         named = [found for found in jobs_of(run) if found.get("name") == job]
         if not named:
-            failed.append(f"{job}: run {run['id']} of {path} has no job {job}")
+            if run.get("status") == "completed":
+                failed.append(f"{job}: run {run['id']} of {path} has no job {job}")
+            else:
+                waiting.append(f"{job}: run {run['id']} is {run.get('status')}, and job {job} not started")
+        elif any(found.get("status") != "completed" for found in named):
+            waiting.append(f"{job}: job {job} of run {run['id']} is "
+                           f"{', '.join(str(f.get('status')) for f in named if f.get('status') != 'completed')}")
         elif any(found.get("conclusion") != "success" for found in named):
             failed.append(f"{job}: run {run['id']} concluded {', '.join(str(f.get('conclusion')) for f in named)}")
     return waiting, failed
@@ -385,9 +390,14 @@ def attested_parent(api: Api, commit: str) -> str | None:
     return None
 
 
+def run_url() -> str:
+    """The workflow run that posts a check run, which its "details" link opens, whatever the App's homepage says."""
+    return f"{repository_url()}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+
+
 def post_check(api: Api, name: str, head: str, status: str, conclusion: str | None, title: str, text: str,
                external_id: str = "") -> None:
-    body: dict = {"name": name, "head_sha": head, "status": status,
+    body: dict = {"name": name, "head_sha": head, "status": status, "details_url": run_url(),
                   "output": {"title": title[:250], "summary": text[:TEXT_LIMIT] or title}}
     if conclusion:
         body["conclusion"] = conclusion

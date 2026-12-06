@@ -1,5 +1,5 @@
-# The test suite on GitHub-hosted runners, in two legs that run in parallel: Linux, and Windows, the leg RUL-116
-# schedules.
+# The test suite on GitHub-hosted runners, its Linux leg; tests-windows.yml runs the Windows leg, the one RUL-116
+# schedules, in parallel.
 # Collected on 2026-11-25: 5309 tests, of which 11 are marked `slow` and 5298 are not. The slow ones read time or the
 # CPUs (single-client latency, fairness between two clones, AC-250, AC-323, and the scope fetch's timing criteria
 # AC-426 and AC-428); a test that only takes long, AC-8, AC-9, AC-43 and AC-244 among them, is in the parallel half.
@@ -35,21 +35,12 @@
 # Split six ways (run 45585992480, 2026-11-25): the slices' pytest times 766 s to 1023 s, the slow part's 522 s, the
 # run 18 min 48 s from dispatch to verdict, and 110 billed minutes (each job rounded up to the minute) against 91 for
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
-# The Windows leg (`windows-part`, `windows`) runs the same parts, the same selection by event and the same pytest
-# step on hosted Windows runners, with no `continue-on-error`; its verdict `windows` reads its parts as `linux` reads
-# the Linux ones (tools/tests_ran.py). It is not a required check, by the Founder's decision of 2026-12-04, and
-# becomes one like `linux` after several green runs.
-# Measured on windows-2025, 4 vCPUs, Python 3.12.10, the parallel half in 10 slices (run 47404904292, 2026-12-04):
-# the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
-# 37 and 38 min, each holding one of the two longest tests, AC-8's two clones on two branches (2110 s) and AC-473's
-# two clones each pushing on its own head (1612 s): no slice ends before its longest test, so more slices would not
-# shorten the run, and the count stays 10 (the other eight end in 16 to 21 min). Each part's `timeout-minutes` is
-# 60, the longest job measured and a half again, so a hung part fails within the hour (the first run of this leg,
-# 47389098253, on Python 3.11, ran parts for up to 41 min, and run 47398722702's part 1 hung past 90 min).
+# The Windows leg runs in tests-windows.yml, a workflow of its own: a run is complete, and its completion starts
+# `verdict`, only once every job of it ends, and the Windows parts take up to 40 min more than the Linux ones.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
 # `drafting` reads, from the Default branch's `ci/validator.py`, the App's check run `drafts` that verdict.yml posts on
-# the head, and when it names drafted acts every part is skipped, and so are `linux` and `windows`, which the ruleset
+# the head, and when it names drafted acts every part is skipped, and so is `linux`, which the ruleset
 # reads as passing and `verdict` never does. The tests run on the validated head, which drafts nothing. Any other
 # answer, none within ten minutes, or an error reading it runs every test.
 name: tests
@@ -79,7 +70,8 @@ env:
   SHARDS: "6"
   # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
   TESSERA_TESTS_REQUIRE: claude pre-commit
-  # The tools' versions, one for both legs; each platform's sha256 stays beside its download.
+  # The tools' versions, the same in tests-windows.yml (tests/system/test_install.py checks it); each platform's sha256
+  # stays beside its download.
   CLAUDE_CODE_VERSION: "2.1.327"
   NODE_VERSION: "22.23.5"
   NODE_OLD_VERSION: "20.20.2"
@@ -346,157 +338,3 @@ jobs:
             "tests/foundation/test_slug.py::test_carried_tables_equal_a_15_0_0_runtime_on_every_code_point" \
             "tests/documents/test_anchors.py::test_the_lowercase_table_agrees_with_a_unicode_15_runtime" | tee "$RUNNER_TEMP/unicode.out"
           grep -Eq '^=+ 2 passed in ' "$RUNNER_TEMP/unicode.out"
-  # The Windows leg: the same parts as the Linux leg, on hosted Windows runners, in parallel with it. The parallel half
-  # is cut in more slices (`SHARDS` 10), since a test there costs several times its Linux time; every tool the Linux
-  # parts install but fish and zsh, which have no Windows build, is installed from its Windows download, checked
-  # against its sha256. Git Bash runs each step (`shell: bash`): a path handed to Windows is converted by `cygpath`.
-  windows-part:
-    name: windows part ${{ matrix.part }}
-    needs: [drafting]
-    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    runs-on: windows-2025
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "slow"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]') }}
-    env:
-      PART: ${{ matrix.part }}
-      SHARDS: "10"
-      DISABLE_AUTOUPDATER: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: ${{ env.PYTHON }}
-      - name: install the test tools
-        shell: bash
-        run: >-
-          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
-          -r .github/test-requirements.txt
-      # The win32-x64 `claude.exe` of the same channel and version as the Linux part's: its sha256 read from the
-      # release manifest, from the npm package @anthropic-ai/claude-code-win32-x64 at that version (whose tarball
-      # matched its registry integrity) and from the downloaded bytes, the three agreeing (2026-12-04).
-      - name: install Claude Code
-        shell: bash
-        env:
-          CLAUDE_CODE_SHA256: d6c8075bfb3b87f1c1254e64b6c35dadc628d21e75930ae51e47047b3f05a4a2
-        run: |
-          bin="$(cygpath -u "$RUNNER_TEMP")/claude-code"
-          mkdir -p "$bin"
-          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$bin/claude.exe" \
-            "https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION/win32-x64/claude.exe"
-          echo "$CLAUDE_CODE_SHA256  $bin/claude.exe" | sha256sum --check --strict -
-          test "$("$bin/claude.exe" --version | cut -d' ' -f1)" = "$CLAUDE_CODE_VERSION"
-          cygpath -w "$bin" >> "$GITHUB_PATH"
-      # Node's win-x64 archives, each sha256 read from its SHASUMS256.txt.asc, whose signature verifies against a key
-      # of github.com/nodejs/release-keys, and from the downloaded bytes, the two agreeing (2026-12-04). Node 20 is the
-      # Linux part's, accepted and contained as there: never first on the PATH, never given the job token, offline.
-      - name: install Node, Node 20 for AC-218's refusal, and the extension's dependencies
-        shell: bash
-        env:
-          NODE_SHA256: 4a191082e9706866830379d577d2cc8a50c776fcd9436a8d061b063ed0d9a0e3
-          NODE_OLD_SHA256: dc3700fdd57a63eedb8fd7e3c7baaa32e6a740a1b904167ff4204bc68ed8bf77
-        run: |
-          temp="$(cygpath -u "$RUNNER_TEMP")"
-          for pair in "node $NODE_VERSION $NODE_SHA256" "node-old $NODE_OLD_VERSION $NODE_OLD_SHA256"; do
-            set -- $pair
-            curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$temp/$1.zip" "https://nodejs.org/dist/v$2/node-v$2-win-x64.zip"
-            echo "$3  $temp/$1.zip" | sha256sum --check --strict -
-            python -m zipfile -e "$temp/$1.zip" "$temp"
-            mv "$temp/node-v$2-win-x64" "$temp/$1"
-            test "$("$temp/$1/node.exe" --version)" = "v$2"
-          done
-          cygpath -w "$temp/node" >> "$GITHUB_PATH"
-          (cd editors/vscode && PATH="$temp/node:$PATH" npm ci --ignore-scripts --no-audit --no-fund)
-      # VS Code 1.146.0's win32-x64 archive: its sha256 read from the update service's release record and from the
-      # downloaded bytes, the two agreeing (2026-12-04). Proprietary, used under Microsoft's terms, never redistributed.
-      - name: install VS Code
-        shell: bash
-        env:
-          VSCODE_SHA256: 0d47f5bbff72499c6a4a92f6d72dd8cc5ba4606185f624465032626614119d61
-        run: |
-          temp="$(cygpath -u "$RUNNER_TEMP")"
-          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$temp/vscode.zip" \
-            "https://update.code.visualstudio.com/$VSCODE_VERSION/win32-x64-archive/stable"
-          echo "$VSCODE_SHA256  $temp/vscode.zip" | sha256sum --check --strict -
-          python -m zipfile -e "$temp/vscode.zip" "$temp/vscode"
-          test "$("$temp/vscode/bin/code" --version | head -1)" = "$VSCODE_VERSION"
-          cygpath -w "$temp/vscode/bin" >> "$GITHUB_PATH"
-      # The Linux part's pytest step, less what Windows has no use for (the open-file limit, the user namespaces).
-      # Python prints CR LF here, which the step strips from what it reads back.
-      - name: pytest
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          echo "::add-mask::$basic"
-          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
-          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
-          unset GH_TOKEN
-          remote="$(python -c 'import tomllib; print(tomllib.load(open(".tessera/registries.toml", "rb"))["allocator"]["remote"])' | tr -d '\r')"
-          mapfile -t specs < <(PYTHONPATH=src python -c 'import sys; from tessr.registries.ledger import fetch_refspecs; print("\n".join(fetch_refspecs(sys.argv[1])))' "$remote" | tr -d '\r')
-          git fetch -q --no-tags "$remote" "${specs[@]}"
-          git remote set-head "$remote" --auto
-          temp="$(cygpath -u "$RUNNER_TEMP")"
-          export PATH="$PATH:$temp/node-old"
-          test "$(node --version)" = "v$NODE_VERSION"
-          echo "tests: python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(nproc)"
-          while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
-
-          if [ "$PART" = slow ]; then
-            set -- -m slow
-          else
-            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
-          fi
-          python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
-      - name: record the tests that ran
-        shell: bash
-        run: python tools/tests_ran.py record "$RUNNER_TEMP/junit.xml" "$RUNNER_TEMP/ran/part-$PART.tsv"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ran-windows-part-${{ matrix.part }}
-          path: ${{ runner.temp }}/ran/part-${{ matrix.part }}.tsv
-          if-no-files-found: error
-          retention-days: 1
-          overwrite: true
-  # The Windows leg's verdict, as `linux` is the Linux leg's, over the Windows parts alone, so neither leg waits for the
-  # other. It is not a required check: it becomes one, like `linux`, once it has been green for several runs.
-  windows:
-    if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [drafting, windows-part]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      SHARDS: "10"
-    steps:
-      - name: every part passed
-        shell: bash
-        env:
-          PARTS: ${{ needs.windows-part.result }}
-        run: |
-          echo "parts: $PARTS"
-          test "$PARTS" = success
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: ${{ env.PYTHON }}
-      - name: install the test tools
-        shell: bash
-        run: >-
-          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
-          -r .github/test-requirements.txt
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: ran-windows-part-*
-          path: ${{ runner.temp }}/ran
-          merge-multiple: true
-      - name: every collected test ran exactly once
-        shell: bash
-        run: python tools/tests_ran.py verify "$RUNNER_TEMP/ran"

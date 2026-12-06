@@ -1720,6 +1720,11 @@ def test_the_tests_workflow_requires_every_tool_it_installs_and_runs_the_validat
     assert required == [" ".join(TOOLS)], required
     version = re.findall(r'^ +CLAUDE_CODE_VERSION: "([^"]+)"$', text, re.MULTILINE)
     assert version == [json.loads(VALIDATED.read_text("utf-8"))["claude_code"]], (version, VALIDATED.read_text("utf-8"))
+    shared = re.compile(r"^  (MARKS|PYTHON|TESSERA_TESTS_REQUIRE|CLAUDE_CODE_VERSION|NODE_VERSION|NODE_OLD_VERSION|"
+                        r"VSCODE_VERSION): (.+)$", re.MULTILINE)
+    windows = (REPO / ".github/workflows/tests-windows.yml").read_text("utf-8")
+    assert shared.findall(windows) == shared.findall(text) and len(shared.findall(text)) == 7, \
+        "the Windows leg runs the Linux leg's selection and tool versions"
     pins = {line.split("==")[0] for line in (REPO / ".github/test-requirements.txt").read_text("utf-8").splitlines()
             if "==" in line and not line.startswith("#")}
     assert "pre-commit" in pins, sorted(pins)

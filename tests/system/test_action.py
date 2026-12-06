@@ -961,9 +961,9 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
         return {"id": identifier, "event": event, "head_sha": head, "path": path, "status": status,
                 "pull_requests": [{"number": number, "base": {"ref": base}}]}
 
-    jobs = {1: [{"name": "tessera", "conclusion": "success"}], 2: [{"name": "linux", "conclusion": "success"},
-                                                                    {"name": "windows", "conclusion": "failure"}],
-            3: [{"name": "identity", "conclusion": "success"}], 4: [{"name": "tessera", "conclusion": "failure"}]}
+    jobs = {1: [{"name": "tessera", "status": "completed", "conclusion": "success"}], 2: [{"name": "linux", "status": "completed", "conclusion": "success"},
+                                                                    {"name": "windows", "status": "completed", "conclusion": "failure"}],
+            3: [{"name": "identity", "status": "completed", "conclusion": "success"}], 4: [{"name": "tessera", "status": "completed", "conclusion": "failure"}]}
     green = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml"),
              run(3, ".github/workflows/identity.yml")]
     assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == ([], [])
@@ -976,8 +976,25 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
         waiting, failed = module.judge_jobs([stranger] + green[1:], lambda found: jobs[found["id"]], pull, head)
         assert waiting == ["tessera: no run of .github/workflows/tessera.yml for this head yet"] and failed == []
     waiting, _ = module.judge_jobs([run(1, ".github/workflows/tessera.yml", status="queued")] + green[1:],
-                                   lambda found: jobs[found["id"]], pull, head)
-    assert waiting == ["tessera: run 1 is queued"]
+                                   lambda found: [] if found["id"] == 1 else jobs[found["id"]], pull, head)
+    assert waiting == ["tessera: run 1 is queued, and job tessera not started"], waiting
+    # The Windows leg, or any job no check requires, still running in the run that holds `linux` holds nothing.
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "success"},
+               {"name": "windows part 9", "status": "in_progress", "conclusion": None}]
+    running = [run(1, ".github/workflows/tessera.yml"), run(2, ".github/workflows/tests.yml", status="in_progress"),
+               run(3, ".github/workflows/identity.yml")]
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == ([], [])
+    jobs[2] = [{"name": "linux", "status": "in_progress", "conclusion": None}]
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+        ["linux: job linux of run 2 is in_progress"], [])
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "skipped"}]
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+        [], ["linux: run 2 concluded skipped"])
+    jobs[2] = [{"name": "part 1", "status": "completed", "conclusion": "success"}]
+    assert module.judge_jobs(green, lambda found: jobs[found["id"]], pull, head) == (
+        [], ["linux: run 2 of .github/workflows/tests.yml has no job linux"])
+    assert module.judge_jobs(running, lambda found: jobs[found["id"]], pull, head) == (
+        ["linux: run 2 is in_progress, and job linux not started"], [])
     fork = {"number": 9, "base": {"ref": "main", "repo": {"full_name": "o/r"}},
             "head": {"ref": "work", "repo": {"full_name": "f/r"}}}
     assert module.of_this_pull_request({"pull_requests": [], "head_branch": "work",
@@ -990,9 +1007,9 @@ def test_the_required_jobs_count_only_as_workflow_runs_of_this_pull_request_from
 
 # -- What a head drafts (ci/validator.py): the App's `drafts`, its comment, the tests' short cut and `verdict` ----------
 
-def the_tests_workflow() -> dict:
+def the_tests_workflow(name: str = "tests") -> dict:
     import yaml
-    loaded = yaml.safe_load((REPO / ".github/workflows/tests.yml").read_text("utf-8"))
+    loaded = yaml.safe_load((REPO / f".github/workflows/{name}.yml").read_text("utf-8"))
     loaded["on"] = loaded.pop(True)
     return loaded
 
@@ -1000,22 +1017,26 @@ def the_tests_workflow() -> dict:
 @pytest.mark.reads_repository
 def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_never_skip_a_verdict_job_otherwise():
     """Every part waits for `drafting` and runs only on its `false`; `linux` and `windows` run unless it says `true`,
-    so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped."""
-    jobs = the_tests_workflow()["jobs"]
-    reader = jobs["drafting"]
+    so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped. The Windows leg is a
+    workflow of its own, so the `tests` run that holds `linux` completes, and starts `verdict`, without waiting for it."""
+    linux, windows = the_tests_workflow()["jobs"], the_tests_workflow("tests-windows")["jobs"]
+    assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
+    assert set(windows) == {"drafting", "windows-part", "windows"}, sorted(windows)
+    assert linux["drafting"] == windows["drafting"], "one reader, the same in both legs"
+    reader = linux["drafting"]
     checkout = reader["steps"][0]
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}", checkout
     assert reader["steps"][1]["run"].startswith("python3 -I ci/validator.py drafting || {\n"), reader["steps"][1]
     assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
     assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
     assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
-    for name in ("part", "unicode-15", "windows-part"):
+    for jobs, name in ((linux, "part"), (linux, "unicode-15"), (windows, "windows-part")):
         assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
             "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, jobs[name]["if"])
-    for name in ("linux", "windows"):
+    for jobs, name in ((linux, "linux"), (windows, "windows")):
         assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
             "${{ always() && needs.drafting.outputs.drafting != 'true' && ("), (name, jobs[name]["if"])
-    assert set(jobs) == {"drafting", "part", "linux", "unicode-15", "windows-part", "windows"}, sorted(jobs)
+    assert "tests-windows" not in workflow("verdict")["on"]["workflow_run"]["workflows"]
 
 
 def a_drafts_check(identifier, conclusion, count="0", slug=None, status="completed"):
@@ -1078,8 +1099,11 @@ def test_a_plan_names_its_grants_and_endings_and_a_plan_of_another_shape_or_head
 
 
 @pytest.mark.reads_repository
-def test_the_apps_one_comment_says_what_the_head_drafts_and_is_edited_in_place():
+def test_the_apps_one_comment_says_what_the_head_drafts_and_is_edited_in_place(monkeypatch):
     module = validator_module()
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_RUN_ID", "4242")
     head = "c0ffee" + "0" * 34
     plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4"], "text": ""}
     body = module.drafts_comment(plan)
@@ -1090,6 +1114,7 @@ def test_the_apps_one_comment_says_what_the_head_drafts_and_is_edited_in_place()
     module.say_drafts(first, 7, plan)
     (check, comment) = first.writes
     assert check[1] == "repos/o/r/check-runs" and check[2]["conclusion"] == "neutral" and check[2]["external_id"] == "1"
+    assert check[2]["details_url"] == "https://github.com/o/r/actions/runs/4242", "the run that posted it, not the homepage"
     assert check[2]["output"]["title"] == "1 drafted act: approving the head validates it", check
     assert comment == ("POST", "repos/o/r/issues/7/comments", {"body": body})
     bot = {"login": f"{module.APP_SLUG}[bot]"}
@@ -1134,14 +1159,14 @@ def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_
     monkeypatch.setenv("DEFAULT_BRANCH", "main")
     pull = {"number": 5, "head": {"sha": head, "ref": "work", "repo": {"full_name": "o/r", "owner": {"login": "o"}}},
             "base": {"ref": "main", "repo": {"full_name": "o/r"}}}
-    jobs = {1: [{"name": "tessera", "conclusion": "failure"}],
-            2: [{"name": "linux", "conclusion": "skipped"}, {"name": "drafting", "conclusion": "success"}],
-            3: [{"name": "identity", "conclusion": "success"}]}
+    jobs = {1: [{"name": "tessera", "status": "completed", "conclusion": "failure"}],
+            2: [{"name": "linux", "status": "completed", "conclusion": "skipped"}, {"name": "drafting", "status": "completed", "conclusion": "success"}],
+            3: [{"name": "identity", "status": "completed", "conclusion": "success"}]}
 
     class Host:
         def __init__(self, reviews, identity="success"):
             self.reviews = reviews
-            jobs[3] = [{"name": "identity", "conclusion": identity}]
+            jobs[3] = [{"name": "identity", "status": "completed", "conclusion": identity}]
 
         def repo(self, path):
             return f"repos/o/r/{path}"
@@ -1168,8 +1193,8 @@ def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_
     status, conclusion, _, lines = module.judge(Host(approved), repo, pull, 0)
     assert (status, conclusion) == ("completed", "failure"), lines
     assert "failed: linux: run 2 concluded skipped" in lines and "failed: tessera: run 1 concluded failure" in lines
-    jobs[1] = [{"name": "tessera", "conclusion": "success"}]
-    jobs[2] = [{"name": "linux", "conclusion": "success"}]
+    jobs[1] = [{"name": "tessera", "status": "completed", "conclusion": "success"}]
+    jobs[2] = [{"name": "linux", "status": "completed", "conclusion": "success"}]
     assert module.judge(Host(approved), repo, pull, 0)[:3] == ("completed", "success",
                                                               "judged, and covered by the owner's approval")
 
