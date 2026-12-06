@@ -127,6 +127,20 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     of the file: a brief decodes a file's bytes with each invalid sequence replaced by U+FFFD, three bytes in UTF-8,
     so offsets taken in the file would drift after the first. `bytes`, `lines` and `range` stay the file's.
   - `names`: every Global entry, its primary name then its aliases as the declaring row binds them.
+  - *Amended* on 2026-12-06 (RUL-198; decided, not built): **the answer carries what each Registry declares,
+    and each root's field values**, which `tessr find` reads over a Knowledge base file
+    (ADR-36.2.10). Both are fields added, so they keep the format number.
+    - Each item of `kinds` gains `declared`: the Registry form, as its file-name template or its Row form; the
+      shape's `headings` and its sections, each with its `label`, `title` and `required`; and the shape's fields,
+      each with its `name`, `value`, `values`, `cites`, `required`, `inherit` and `default` (ADR-21.2). The label
+      rules of the Document form stand in `kinds` already. The MCP door's `kinds` tool, which answers the same
+      items, shows them too.
+    - Each root node gains `fields`: `[{"node", "name", "value", "within", "fits"}]`, one item for each line of a
+      declared field in the root's text. `node` is the Address of the node whose lead holds the line, `value` the
+      value as ADR-21.2 reads it, `within` its bytes inside the root's text, and `fits` whether it fits the field's
+      kind. The engine's one reader of a field gives them, the reader `check` judges by.
+    - **What breaks if this is wrong.** A reader that parsed field lines itself would be a second reader of a
+      value, and a query over a file would disagree with the gate of the repository it was exported from.
   - Order: nodes by Registry key in bytes, then number, a root before its sections; citations by root in node
     order, then `within`. Canonical JSON (UG-19.3).
   - A read (UG-21.1): it writes no file of the tree, no index, no Ledger and no ref, and never fetches, as the MCP
@@ -201,6 +215,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     tries. The policy file's digest is in the export's printed record (section 2.8).
   - `registries`: each Registry the view shows a node of, as `kinds` answers it, with `counter` `null` and `counts`
     over the shown nodes. A Registry the view shows nothing of is absent.
+    *Amended* on 2026-12-06 (RUL-198; decided, not built): each carries its `declared` as `kinds` gives it
+    (section 2.1), and each shown root's line of `nodes.jsonl` its `fields`, `within` recomputed in the view's text.
+    The exporter cuts from every `cites` list a Registry key the view shows nothing of, and lists no item for a
+    field whose bytes the view withholds or rewrites.
   - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
   - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
 - **Two identities, each with its use.**
@@ -347,8 +365,15 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   a judged snapshot whose stamp names the commit judged. `tree` is accepted where the door takes it, and only
   `"default"` or the stamp's commit; any other value is refused `E-KB-TREE`. Bounds, offsets and the Truncation
   record follow UG-6.4, with the door's default bounds, set by `--max-results` and `--max-bytes`.
-- **No full-text search** (RUL-157). An agent is never invited to grep a Knowledge base: it is given pointers, and
-  reads by Address.
+  *Amended* on 2026-12-06 (RUL-198; decided, not built): a ninth tool, `find`, listed after `kinds`. It is
+  the door's tool of the same name, inputs, description and answer shape (ADR-36.2.10).
+- **No search of a Knowledge base's whole text** (RUL-157). An agent is never invited to grep a Knowledge base: it is
+  given pointers, and reads by Address.
+  *Amended* on 2026-12-06 (RUL-198; decided, not built): this item read "No full-text search". `find` searches
+  inside the parts one Registry's declarations select, and returns each hit in its node with its Address, its state
+  and its declared values, bounded (ADR-36.2.1). Once it is built, the closing sentence of the
+  descriptions and of the instructions below names it among the tools whose addresses may be cited: "that hint,
+  lookup, find, list or brief returned".
   - **`hint`** (AC-334) takes `text`, the user's message, and answers as the Prompt hint's JSON does (ADR-22.2):
     the declared addresses and names the text mentions, each with its Address, its title, its class, the span of
     the text that matched and why, never a node's text; at most 5 items, `not_shown` counting the others. The reader
@@ -393,6 +418,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   bounds. To match the text `hint` and `lookup` are given, it carries Tessera's pinned slug and case folding (UG-8.2) over the same Unicode
   15.0 tables, which `tools/unicode15/generate.py` writes for both packages byte for byte. Slug matching of `brief`'s
   argument and the refusals' did-you-mean suggestions are not served.
+  *Amended* on 2026-12-06 (RUL-198; decided, not built): for `find` the reader also filters, matches patterns
+  and ranks, each by a rule ADR-36 states and the contract suite holds to the engine. It still judges
+  nothing of the repository: every declaration and every field value it filters on comes from the graph the engine
+  answered. Over a view that withholds, no count, no weight, no predicate and no followed edge reads a byte the view
+  does not serve.
 - **A withheld Address is answered as an Address never allocated** (AC-332): `E-RESOLVE-UNKNOWN`, the same bytes
   for both but the argument, its `next:` naming `lookup` and `list`. A withheld section of a shown Entry is answered
   as a section that does not exist, `E-RESOLVE-SECTION`, and a withheld Global entry's name as a name never
@@ -489,7 +519,10 @@ therefore still tells:
 - **an external URL** to a private file, which no policy judges;
 - **the repositories it cites**: an open Citation writes its scope and the Address it cites there, and the stamp
   names the tip each such scope was judged at, a commit id and a Ledger digest of that repository (ADR-33.2.8);
-- **that something was withheld**, wherever `[withheld]` stands.
+- **that something was withheld**, wherever `[withheld]` stands;
+- **what a shown Registry declares** (RUL-198; decided, not built): the names of its fields, the values of its
+  enums and the titles of its sections, which the file carries for `find` whatever entries the view withholds. A
+  `cites` list keeps only the keys of registries the view shows.
 
 The User guide's chapter on the exporter states these limits beside `redact`, so that no publisher reads the policy
 as more than it is. The writing policies of the third floor can state which Registry may cite which (RUL-155.6).
@@ -501,8 +534,10 @@ as more than it is. The writing policies of the third floor can state which Regi
   writes.
 - **Not a storage abstraction**, which RUL-147.5 dropped: git stays the only storage, and the file is read-only
   output.
-- **Not a search engine**, and not a second engine: it ranks nothing and judges nothing of the repository. Not a
-  renderer: it serves text, as the door does.
+- **Not a search engine**, and not a second engine: it searches no whole text and judges nothing of the repository.
+  Not a renderer: it serves text, as the door does.
+  *Amended* on 2026-12-06 (RUL-198; decided, not built): this item said that it ranks nothing. `find` ranks
+  the passages a word query keeps, by the passage score (ADR-35.2.3), which AC-502 pins.
 - **Not now: a plugin for any agent but Claude's** (RUL-157). The plugin of section 2.8 targets claude.ai, Cowork and
   Claude Code. Another vendor's agent, Codex among them, adds the view's reader as a standard remote MCP server at the
   view's `url`, and finds the pointer-first habit in the descriptions of `hint` and `lookup`.
@@ -575,6 +610,8 @@ as more than it is. The writing policies of the third floor can state which Regi
   UG-6.4, the MCP framing of UGD-6 and UGD-6 on two transports, the Citation grammar and name matching that
   `hint` serves (ADR-22.2, ADR-23.2.3), and the pinned slug (UG-8.2). Each MCP revision lands twice, once in the
   door and once in the reader.
+  *Amended* on 2026-12-06 (RUL-198; decided, not built): a fifth, `find` as ADR-36 states it,
+  its pattern matcher included.
 - **Some answers differ from the engine's by design**: the projection of section 2.6, and `resolve`'s `lines` and
   `bytes`, which name the source file while the text a view serves may be shorter by what it withholds.
 - **Scale.** A file is read whole: the graph answer and the reader hold the Knowledge base in memory. For this
@@ -602,6 +639,9 @@ as more than it is. The writing policies of the third floor can state which Regi
   view withholds (section 2.1).
 - **Full-text search in the reader** (RUL-157): it invites an agent to grep fragments out of their nodes instead of
   reading by Address, and its ranking would be a judgement no criterion pins.
+  *Amended* on 2026-12-06 (RUL-198): what is rejected is a search of the file's whole text. `find` is another
+  read: it takes one Registry, filters by what that Registry declares, returns each hit in its node with its
+  Address, and ranks by a score a criterion pins (ADR-36.2.11).
 - **Command-line read verbs** (RUL-157): eight verbs to specify and test beside the server, with no user named.
 - **An import guard** (import-linter, or a syntax-tree scan of imports): running the suites where `tessr`, or the
   exporter, is absent proves the boundary by construction.

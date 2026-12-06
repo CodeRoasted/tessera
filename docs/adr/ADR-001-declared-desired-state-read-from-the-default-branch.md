@@ -188,6 +188,32 @@ about which registries exist, and so about which numbers they own.
   item, section or record that the code does not carry yet as `decided, not built` beside it; an item with no such
   mark describes what the code does, and the build that carries a marked item replaces the mark by `built on
   <date>`.
+  - *Amended* on 2026-12-06 (RUL-198; decided, not built): **build state is a declared field, `Build`**, and
+    the prose mark leaves with the migration that writes the field (RUL-166.5, as rewritten). Until that migration
+    lands, the rule above is the one in force.
+    - **The field.** The shapes of the decision records and of the criteria declare `Build`, an `enum` of `decided`
+      and `built`, not required, with `default = "built"` and `inherit = true` (ADR-21.2). It is written as every
+      field is, `**Build:** decided`, at the start of a line of a lead. The default is this rule as a declaration:
+      a node that writes no line is built.
+    - **Two values.** A section that says `decided` over a subsection that says `built` is partly built. A reader
+      derives that, and nothing writes it, so it cannot go stale.
+    - **On an Entry or a heading alone.** A field line in a list item is no field (UGD-14.2). A list item that is
+      decided and not built gets a heading of its own, and with it an Address, so the criterion that will prove it
+      can cite it. A mark with no Address is listed by no read and cited by nothing.
+    - **No date.** The day a build landed is history, and git holds it.
+    - **The guides and the rulings declare no such field.** A guide page states what the build does (ADR-24.2.2),
+      and a ruling is history (ADR-24.2.4).
+    - **What `check` refuses**, by `E-SHAPE-FIELD`: a value outside the two, and the line written twice in one
+      node. It never judges whether a mark is true, since the engine cannot know what is built.
+    - **What holds a mark true** is two tests of this repository's own suite, each against a second producer. The
+      first fails on a criterion marked `decided` that a test names, and on one marked `built` that no test names.
+      The second fails on a decision part marked `decided` whose every citing criterion is `built`. Both read the
+      field through `tessr find` (ADR-36), and no test compares a phrase. They are tests of this
+      repository and no rule of the product: a `check` rule that ties one Registry's field to another's along
+      citations would be a feature with one user.
+    - **On a pull request**, those two tests are what reminds a build that it owes the records an edit. An advisory
+      tier of the consistency review (ADR-35) comes after them and is not designed. The product prints no notice
+      for it.
 - **Nothing is kept for compatibility before the first release** (decided on 2026-11-12). No
   release has shipped, so no history, file, Ledger or engine written by a pre-release build exists outside this
   repository: no compatibility code, no legacy reader and no transition path is kept for one. This repository's own
@@ -497,3 +523,5 @@ about which registries exist, and so about which numbers they own.
 - AC-282 — A former prefix reads as its Registry's and is refused as written, and a Registry's key is permanent
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
+- AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
+- AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
