@@ -1,8 +1,9 @@
 # The test suite's Windows leg, the one RUL-116 schedules: the parts tests.yml runs on Linux, the same selection by
 # event and the same pytest step, on hosted Windows runners, with no `continue-on-error`. Its verdict `windows` reads
-# its parts as `linux` reads the Linux ones (tools/tests_ran.py). It is not a required check, by the Founder's decision
-# of 2026-12-04, and becomes one like `linux` after several green runs. It is a workflow of its own so that `verdict`,
-# which a `tests` run's completion starts, never waits for it.
+# its parts as `linux` reads the Linux ones (tools/tests_ran.py). It is a required check, as `linux` is, by main's
+# ruleset (read on 2026-12-06). It is a workflow of its own so that the `tests` run that holds `linux` completes, and
+# starts `verdict`, without waiting for it; this run's own completion starts `verdict` again, which then judges
+# `windows` (verdict.yml's `workflow_run` list, which tests/system/test_action.py keeps complete).
 # Measured on windows-2025, 4 vCPUs, Python 3.12.10, the parallel half in 10 slices (run 47404904292, 2026-12-04):
 # the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
 # 37 and 38 min, each holding one of the two longest tests, AC-8's two clones on two branches (2110 s) and AC-473's
@@ -194,7 +195,7 @@ jobs:
           retention-days: 1
           overwrite: true
   # The Windows leg's verdict, as `linux` is the Linux leg's, over the Windows parts alone, so neither leg waits for the
-  # other. It is not a required check: it becomes one, like `linux`, once it has been green for several runs.
+  # other. It is a required check, like `linux`.
   windows:
     if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     needs: [drafting, windows-part]

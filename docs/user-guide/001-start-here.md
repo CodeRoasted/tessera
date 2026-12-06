@@ -16,8 +16,8 @@ stay plain markdown files, and stay so if you uninstall it.
 
 ## 1. Install
 
-You need Python 3.12 or later and git 2.34.1 or later, on Linux or macOS. On Windows, install and run `tessr` inside
-WSL. Native Windows is not supported yet: fixes for it are landing, and some commands still fail there.
+You need Python 3.12 or later and git 2.34.1 or later, on Linux, macOS or Windows. On Windows, your git must be Git
+for Windows. Inside WSL, `tessr` runs as on Linux.
 
 <!-- replay: not run: the reader installs tessr with it, from the network, before the replay's folder exists -->
 
@@ -27,7 +27,8 @@ uv tool install git+https://github.com/CodeRoasted/tessera
 
 Without `uv`, install a clone of Tessera's source repository into a virtual environment: `python3 -m venv
 ~/.venvs/tessr`, then `~/.venvs/tessr/bin/python -m pip install <the clone>`, and put `~/.venvs/tessr/bin` on your
-`PATH`. `tessr --version` prints the version you have.
+`PATH`. On Windows, the command is `python` and the folder is `Scripts`, in place of `python3` and `bin`.
+`tessr --version` prints the version you have.
 
 ## 2. The first minutes
 
