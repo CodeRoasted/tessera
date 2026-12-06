@@ -3586,6 +3586,12 @@ first lines are `---`, `status: accepted`, `see: <id of another entry>` and `---
 - through the LSP door, the Entry's own id on its title heading line is its definition token (AC-220), every Address
   in the front matter, the Entry's own id included, a Citation token (AC-217), references on the title heading line
   answer the root, and hover and definition there answer `null` (AC-83).
+- an Entry document with no title heading whose front matter holds `title: Fee market change` has that title in
+  `brief`, in `status <registry>` and in the MCP door's `brief`; so does one holding the title single-quoted, or
+  double-quoted with an escaped quote and a comment after it, and one holding a title heading keeps the heading's
+  text; front matter holding two `title` lines, a value continued on the next line, a block scalar, `title: ~` or a
+  plain value holding `: ` gives an empty title; and `registry move --template` to a template with `{title}` renders
+  the front matter's title, where it refuses `E-MOVE-TITLE` for a document with neither.
 
 ## AC-222 — The editor stays silent outside a Tessera clone
 

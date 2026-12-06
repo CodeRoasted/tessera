@@ -77,6 +77,21 @@ Tessera must work on their documents as they are, without guessing.
   A name proposal is shown on a plan before anything moves; `brief`'s title, which is served as the
   document's own, strips only the lead `tessr mint` writes. A four-digit number reading 1900 to 2099 is a
   year to the rename proposal, never proposed as an id.
+- **A document with no root title heading takes the title its front matter states** (2026-12-06, from the adoption of
+  ethereum/EIPs, whose 989 records keep their title in front matter and hold no level-1 heading). The front matter's one
+  top-level `title` key, written at the start of its line, whose value is a YAML scalar on that line alone, plain or
+  quoted, is the Entry's title wherever the root title heading is read: `brief`, `status`, the doors, the Prompt hint,
+  the equal titles, and the name title a rename or a `registry move --template` renders. It is still front matter: it
+  declares no id, it is no node, and its tokens are Citations as before. A root title heading wins over it. A value
+  the reader would have to guess, two `title` lines, a value continued on the next line, a block scalar, a flow
+  collection, YAML's null or an escape other than `\\`, `\"`, `\/` and `\t`, gives no title.
+  - **Not chosen.** A front-matter title over a heading: the heading is what a reader of the page sees. A YAML
+    parser: a title is one line, and a parser's reading of the rest of the block would decide nothing here. The
+    other fields of front matter (ADR-36) stay unread.
+  - **What breaks if this is wrong.** Without it, every Entry of such a Registry has an empty title: `brief` and
+    `status` name nothing, the Prompt hint matches no title, and `registry move` to a template with `{title}`
+    refuses every Entry `E-MOVE-TITLE`. With a guessed multi-line value, a title would differ from what the
+    site that renders the document shows.
 - **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a
   template's number field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01
   to 12, optionally `-` and two digits from 01 to 31, as in `2026-08-18-v1.md` or `2026-01-standup.md`, that template
@@ -248,6 +263,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-187 — Names tessr admits are portable
 - AC-214 — A proposed name drops the heading's id lead, and a move with no title is refused
 - AC-215 — A name padded where its candidate is not states its number
+- AC-221 — Front matter is not markdown
 - AC-339 — A label syntax may hold the Entry's own id, prefix and padded number, unlabelled nodes may keep their default Address, and a label never contradicts its Entry
 - AC-340 — setup detect proposes a heading rule holding the Entry's own id, and the proposal drops no Address
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
