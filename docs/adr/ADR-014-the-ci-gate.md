@@ -9,7 +9,7 @@ cannot be skipped runs where the change lands: on the pull request and on the de
 
 - **A GitHub Action**, `action.yml` at this repository's root, versioned with `tessr` (one ref, one
   build), built beside the MCP door (RUL-52). Its steps, each failing the job on a non-zero exit:
-  refuse a Windows runner until the signed binary; refuse an `on-findings` value other than `fail` or `report`;
+  refuse an `on-findings` value other than `fail` or `report`;
   install `tessr` from the Action's own checkout, so
   the tool judging is exactly the pinned build (its version and build digest logged); add the
   declared remote name when it is not `origin`; record the remote's default branch; run `tessr system fetch`, which brings
@@ -17,6 +17,10 @@ cannot be skipped runs where the change lands: on the pull request and on the de
   reading the floors (ADR-2.2, ADR-8), so CI never judges a Ledger after a reset without its witness; run `tessr check
   --tree <tree> --fetched`, so an unknown id is called a wrong id there rather than sent to a fetch the job just made; stop
   the engine whatever happened.
+
+  *Amended* on 2026-12-06 (RUL-116; AC-117, AC-192): the Action refuses no platform. The list opened with a step
+  that refused a Windows runner until the signed binary. RUL-116 made Windows a track of its own, ahead of the
+  signed binaries, and the same steps run under Git Bash on a Windows runner.
 - **Inputs**: `remote` (default `origin`), `tree` (default `HEAD`), and `on-findings` (RUL-86; default
   `fail`).
 - **It judges the merge commit** on a pull request (RUL-63): the checkout's `HEAD`, the tree the
