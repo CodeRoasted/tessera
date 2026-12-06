@@ -25,10 +25,13 @@ words
 status	word	the registries and their counters, or one registry's entries
 ```
 
-## 3. List the Registry keys that complete the letters dec after mint
+## 3. Complete a Registry key while no engine runs: unanswered, and one starts
+
+```sh
+tessr system engine stop > /dev/null
+```
 
 ```console
 $ tessr system complete -- mint dec
-words worktree:203da6d458121c4b13463394e4a18b736099b8cf 925be45cf080
-decisions	word	Decisions
+unanswered
 ```
