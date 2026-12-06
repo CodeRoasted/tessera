@@ -16,6 +16,8 @@ them.
 ### 1.1. Which headings are sections
 
 The Default form applies whenever a Registry declares no Document form. Tessera reads markdown as CommonMark 0.31.2.
+Where it reads a file's links and citations, it also reads GitHub's tables, and a line opening `[^` as a GitHub
+footnote definition: that line is text, never a link reference definition, and a link written in it is an inline link.
 
 Only the top-level headings of the document are sections. A heading inside a block quote, a list item or fenced code
 is not one. ATX and setext headings both count.

@@ -2569,7 +2569,9 @@ holding tracked files counts); `[e](missing.md)` and `[f](../../outside.md)` are
 (exit 1, in every tree) at the link's line and column, naming the resolved path; `[g](https://example.com/x)`,
 `[h](mailto:a@b)`, a link inside a code span or a fenced block, and every link in an excluded or history file are
 not judged; a reference definition `[r]: missing.md` is judged like an inline link; a percent-encoded
-`my%20file.md` resolves to `my file.md`.
+`my%20file.md` resolves to `my file.md`. A GitHub footnote definition is no reference definition: neither
+`[^1]: [CVE-2020-8554](https://nvd.nist.gov/vuln/detail/cve-2020-8554)` nor `[^2]: missing-note.md` is judged, and
+`[^3]: [gone](gone.md)` is refused `E-LINK-TARGET` at its inline link's column, naming `gone.md`'s resolved path.
 
 ## AC-168 — Anchors land
 

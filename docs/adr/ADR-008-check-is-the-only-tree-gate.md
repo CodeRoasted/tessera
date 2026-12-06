@@ -390,7 +390,8 @@ with, including on the commits that change the configuration itself.
   the default branch, it locates it from `HEAD`'s committed `.tessera/`, and if that copy is
   unreadable too it refuses. The CLI's `resolve` and `brief` refuse with the C1 errors instead.
 - **Links land** (C5, RUL-113). In every markdown file of the Citation scope (not
-  excluded, not history), outside markdown code, every inline link, image and reference definition whose
+  excluded, not history), outside markdown code, every inline link, image and reference definition (a line opening
+  `[^` is a GitHub footnote definition, no reference definition: a link in it is an inline link) whose
   destination has no URI scheme and does not start with `//` is judged in every tree: the destination,
   percent-decoded and resolved against the file's directory (against the repository root when it starts
   with `/`), must be a tracked path of the Judged tree or a directory holding one, else `E-LINK-TARGET` (a target a
