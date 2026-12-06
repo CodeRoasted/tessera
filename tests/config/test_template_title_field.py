@@ -61,13 +61,13 @@ def registries(policy: str = "ascii") -> str:
 ], ids=["sixty-whole", "sixty-with-a-dash", "dash-at-61", "words-that-fit", "many-short-words",
         "one-long-word", "a-long-first-word", "digits-alone", "an-all-digit-slug", "sixty-digits-then-a-word",
         "a-digit-word-left-alone", "digit-words-joined-by-a-dash"])
-def test_the_cut_keeps_the_leading_words_that_fit(text, expected):
+def test_ac495_the_cut_keeps_the_leading_words_that_fit(text, expected):
     cut = title_field(text.strip("-"), "ascii")
     assert cut == expected, f"{text!r} ({len(text)}) cut to {cut!r} ({len(cut)}), expected {expected!r}"
     assert len(cut) <= TITLE_FIELD_CAP
 
 
-def test_the_cut_counts_code_points_under_the_unicode_policy():
+def test_ac495_the_cut_counts_code_points_under_the_unicode_policy():
     text = slug("漢" * 70, "unicode")
     assert title_field(text, "unicode") == "漢" * 60
     digits = "٣" * 70
@@ -104,20 +104,20 @@ def minted(world, repo: Path, title: str) -> str:
     ("ascii", "7" * 70 + " tail", "h" + "7" * 59),
     ("unicode", "漢" * 70, "漢" * 60),
 ], ids=["exactly-sixty", "the-consistency-review", "dash-at-61", "seventy-letters", "seventy-digits", "seventy-cjk"])
-def test_a_mint_writes_a_title_field_of_at_most_60_characters(world, policy, title, name):
+def test_ac495_a_mint_writes_a_title_field_of_at_most_60_characters(world, policy, title, name):
     repo = capped_repo(world, policy)
     path = minted(world, repo, title)
     assert path == f"docs/adr/ADR-001-{name}.md", f"{path} ({len(Path(path).stem) - 8} characters of title)"
 
 
-def test_two_mints_of_one_long_title_differ_by_their_number_alone(world):
+def test_ac495_two_mints_of_one_long_title_differ_by_their_number_alone(world):
     repo = capped_repo(world)
     first, second = minted(world, repo, CONSISTENCY), minted(world, repo, CONSISTENCY)
     field = "the-consistency-review-a-model-reads-a-knowledge-change.md"
     assert (first, second) == (f"docs/adr/ADR-001-{field}", f"docs/adr/ADR-002-{field}")
 
 
-def test_a_draft_takes_the_cut_name_when_it_is_given_its_number(world):
+def test_ac495_a_draft_takes_the_cut_name_when_it_is_given_its_number(world):
     remote = world.seeded_remote(registries())
     clone = world.clone(remote, "drafting")
     ok(world.tessr(clone, "setup", "converge"), "converge")
@@ -132,7 +132,7 @@ def test_a_draft_takes_the_cut_name_when_it_is_given_its_number(world):
     assert (clone / name).read_text("utf-8").splitlines()[0] == f"# ADR-1 — {CONSISTENCY}"
 
 
-def test_a_name_longer_than_the_cap_keeps_its_name_through_a_mint_a_check_and_a_move(world):
+def test_ac495_a_name_longer_than_the_cap_keeps_its_name_through_a_mint_a_check_and_a_move(world):
     existing = f"docs/adr/ADR-001-{LONG_FIELD}.md"
     assert len(LONG_FIELD) == 137
     # Git for Windows stages a path past 260 characters only with core.longpaths, as this world's repositories write.
@@ -153,7 +153,7 @@ def test_a_name_longer_than_the_cap_keeps_its_name_through_a_mint_a_check_and_a_
                                      f"{sorted(p.name for p in (repo / 'docs/decisions').iterdir())}"
 
 
-def test_a_headings_slug_longer_than_the_cap_stays_whole(world):
+def test_ac495_a_headings_slug_longer_than_the_cap_stays_whole(world):
     """The cut is the file name's alone: a section whose heading's slug is longer than 60 keeps its whole Address."""
     heading = "A heading whose slug runs well past the sixty characters a file name's title holds"
     repo = capped_repo(world)
