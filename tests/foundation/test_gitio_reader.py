@@ -31,6 +31,13 @@ def batches(gitlog: GitLog) -> list[dict]:
     return batches_of_this_process(gitlog)
 
 
+def relayed(gitlog: GitLog) -> str:
+    """What the relay logged, for a failure's message: each `git cat-file --batch` this process started, by its
+    arguments, its parent and the lines written to it, and every git process the log holds."""
+    return "; ".join(f"{call['argv']} (parent {call['ppid']}) asked {gitlog.asked(call['pid'])}"
+                     for call in batches(gitlog)) + f"; every call {gitlog.calls_all()}"
+
+
 # -- AC-308 -------------------------------------------------------------------------------------------------------------
 
 def test_ac308_a_question_one_line_cannot_carry_is_read_outside_the_batch(world, logged):
@@ -117,7 +124,8 @@ def test_a_reader_failure_replaces_the_answer_its_request_built(world, logged):
     with pytest.raises(gitio.ReaderFailed) as failed:
         gitio.serve(carries_on)
     assert "fatal: injected" in failed.value.found, failed.value.found
-    assert caught == [failed.value, failed.value], f"the second read did not fail the same way: {caught}"
+    assert caught == [failed.value, failed.value], \
+        f"the second read did not fail the same way: {caught}; {relayed(logged)}"
     assert len(batches(logged)) == 1, "a reader was started again after the request's failed"
     assert logged.running(batches(logged)) == []
 
@@ -186,7 +194,7 @@ def test_ac307_a_reader_failing_at_any_question_of_any_exchange_fails_its_reques
     holding = next(index for index in range(len(EXCHANGES)) if k < sum(EXCHANGES[:index + 1]))
     assert "fatal: injected" in failed.value.found, failed.value.found
     assert raised and raised[0] == (holding, failed.value), \
-        f"k {k}: the first failure was not exchange {holding}'s, the request's own: {raised}"
+        f"k {k}: the first failure was not exchange {holding}'s, the request's own: {raised}; {relayed(logged)}"
     readers = batches(logged)
     assert len(readers) == 1 and len(logged.asked(readers[0]["pid"])) <= sum(EXCHANGES[:holding + 1]), \
         f"k {k}: an exchange after the failed one was asked of git: {[logged.asked(r['pid']) for r in readers]}"

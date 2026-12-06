@@ -164,6 +164,11 @@ class GitLog:
         lines = path.read_text("utf-8").splitlines() if path.exists() else []
         return [call for call in map(json.loads, lines) if call["ppid"] == parent]
 
+    def calls_all(self) -> list[dict[str, Any]]:
+        """Every git process the log holds since `clear`, whoever started it."""
+        path = self.log / "calls.jsonl"
+        return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
+
     def asked(self, pid: int) -> list[bytes]:
         """Each line written to the `git cat-file --batch` of `pid`, its line feed included."""
         path = self.log / f"batch-{pid}.in"
