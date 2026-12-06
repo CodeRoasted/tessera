@@ -1005,7 +1005,9 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     reader = jobs["drafting"]
     checkout = reader["steps"][0]
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}", checkout
-    assert reader["steps"][1]["run"] == "python3 -I ci/validator.py drafting", reader["steps"][1]
+    assert reader["steps"][1]["run"].startswith("python3 -I ci/validator.py drafting || {\n"), reader["steps"][1]
+    assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
+    assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
     assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
     for name in ("part", "unicode-15", "windows-part"):
         assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
