@@ -53,6 +53,24 @@ reaches the agent after the bytes are written; the same rule applied before the 
   A field's **Address type**, `cites` (a list of Registry keys), on `text` and `addresses`: every Citation
   in the value is an Address of one of those registries. A Citation in a field is still a Citation: C4
   judges whether it resolves; the shape judges only its Registry.
+  - *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): **a field takes two more keys, `default` and
+    `inherit`.**
+    - **`default`**, on an `enum` field declared `required = false`: one of its `values`. An Entry that writes no
+      line of the field holds that value, for every reader of a value. `mint` writes no line for it.
+    - **`inherit = true`**, on any field: the line may also open the lead of any heading section of the Entry, the
+      text from the line after that heading to its first child heading. A node holds the line at most once. A
+      node's value is that of its nearest enclosing node that writes the line, the Entry last, then the `default`.
+      `required` still asks for the line in the Entry's own lead, and a line in a list item is still no field.
+    - **C6 judges each written line** by the field's kind, wherever it stands, and refuses it twice in one node.
+    - **One reader of a value.** `check`, `setup detect`, `--propose` and `tessr find` (ADR-draft-73420e-2)
+      read every node's value through it, the two keys included, so a query and the gate cannot disagree on what a
+      node holds.
+    - **`setup detect` proposes neither key**: each is a policy, which the documents cannot show.
+    - **Each is refused `E-CONFIG-SCHEMA` where it cannot hold**: a `default` on a required field, on another
+      kind or outside `values`. The keys enter the schema as ADR-1.2 has a key added.
+    - **What breaks without them.** A status that differs by section has no declared home and stays prose, which
+      no read can list. A rule such as "built unless marked" stays a sentence, and a query for the unmarked value
+      finds only the nodes that write it.
 - **Caps**, counted in lines from a heading to the last non-blank line of its range: `max_lines` on the
   shape bounds an Entry, `max_lines` on a section bounds that section; `max_entries`, on a Temporary
   registry only, bounds the entries present in a tree, and `mint` refuses before allocating when the
@@ -186,6 +204,8 @@ reaches the agent after the bytes are written; the same rule applied before the 
   written in another syntax (a table, a front-matter key) is not a field.
 - **The lead holds the fields**: a field written under a section heading does not count, so an Entry
   whose convention puts metadata at its end declares no field for it.
+  *Amended* on 2026-12-06 (RUL-draft-73420e-1; decided, not built): a field declared `inherit` also counts in the lead of
+  a heading section (section 2).
 - **`--propose` judges one file per call**; an edit that rewrites two files is two calls, and a
   finding caused only by their combination is caught by the commit hook, not before the write.
 - **A policy that names a Registry follows its key**: renaming a Registry's key rewrites every `cites`
@@ -220,3 +240,4 @@ reaches the agent after the bytes are written; the same rule applied before the 
 - AC-181 — detect proposes an Entry shape
 - AC-182 — check judges a proposed file before it is written
 - AC-439 — Under enforce new, the entries a Registry's first adoption adopts are old, so an adoption that sets the shape grandfathers them
+- AC-draft-73420e-15 — A field declared inherit may open the lead of any heading section; the value of a part is that of its nearest enclosing node, then the declared default
