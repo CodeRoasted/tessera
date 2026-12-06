@@ -4216,8 +4216,9 @@ answer fails it `E-ENGINE-STOP`, exit 2, its `next` the step that finds the lock
 pid (AC-242). A connection that sends a
 whole request and reads none of an answer larger than the connection's buffers hold holds the stop no longer than the
 engine's 5 s write bound: a `shutdown` sent while it is open is answered, and the engine releases its lock no sooner
-than 5 s after that request was sent and no later than 5 s plus a stated margin after it, the peer then reading fewer
-bytes than the answer's `Content-Length`.
+than 5 s after it began to answer that request and no later than 5 s plus a stated margin after that instant, the peer
+then reading fewer bytes than the answer's `Content-Length`. The bound is on the write alone: the engine receives the
+request before that instant, waiting at most 5 s for each of its bytes.
 
 ## AC-239 — Every licence copy is the licence it names
 
