@@ -36,7 +36,8 @@
 # run 18 min 48 s from dispatch to verdict, and 110 billed minutes (each job rounded up to the minute) against 91 for
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
 # The Windows leg runs in tests-windows.yml, a workflow of its own: a run is complete, and its completion starts
-# `verdict`, only once every job of it ends, and the Windows parts take up to 40 min more than the Linux ones.
+# `verdict`, only once every job of it ends, and the Windows parts take up to 40 min more than the Linux ones. The macOS
+# leg runs in tests-macos.yml, a workflow of its own for the same reason.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
 # `drafting` reads, from the Default branch's `ci/validator.py`, the App's check run `drafts` that verdict.yml posts on

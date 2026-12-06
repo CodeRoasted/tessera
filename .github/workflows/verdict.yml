@@ -2,8 +2,13 @@
 # App's integration. A branch's own workflow can post a status, or a check run, under the name of any required check
 # that GitHub Actions provides (measured on 2026-12-05), and a head whose message skips CI runs nothing that would
 # override it. Only a run that holds the App's key can post `verdict`, and the key lives in the environment
-# `validation`, which only the Default branch's workflows enter. This file runs as the Default branch holds it:
-# `pull_request_target` on each new head, and `workflow_run` when a required workflow or the review bell completes.
+# `validation`, which only the Default branch's workflows enter. This file runs as the Default branch holds it, on
+# `workflow_run` alone: when a workflow of the event `pull_request` completes, since any of its jobs is a check the
+# ruleset may require, or when the review bell does. tests/system/test_action.py refuses a list that misses one, or
+# names a workflow that is not. A new head's `verdict` and `drafts` are first posted when its fastest workflow,
+# `tessera`, completes, within about a minute of the push; until then the ruleset reads `verdict` as expected, which
+# blocks a merge as a pending check does. There is no `pull_request_target` trigger: GitHub refuses it on a public
+# repository unless an Actions policy allows it, and every run it started here, from 2026-12-05, failed at startup.
 #
 # It never checks out, installs or runs the pull request's tree: `ci/validator.py verdict`, from the Default branch's
 # checkout, fetches the head's git objects and reads the API. The verdict on the present head is a success when the
@@ -24,10 +29,8 @@
 # as the App (ci/validator.py, "A stale approval"), so the pull request shows what `verdict` reads.
 name: verdict
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
   workflow_run:
-    workflows: [tessera, tests, identity, review, tests-macos]
+    workflows: [identity, review, tessera, tests, tests-macos, tests-windows]
     types: [completed]
 permissions:
   actions: read
@@ -35,14 +38,13 @@ permissions:
   contents: read
   pull-requests: read
 concurrency:
-  group: verdict-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
+  group: verdict-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 jobs:
   drafts:
     if: >-
       ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
-      github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' ||
-      github.event.workflow_run.event == 'pull_request_review') }}
+      github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -70,8 +72,7 @@ jobs:
     needs: [drafts]
     if: >-
       ${{ !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
-      github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' ||
-      github.event.workflow_run.event == 'pull_request_review') }}
+      github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: validation

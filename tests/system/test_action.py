@@ -843,7 +843,7 @@ def test_only_the_default_branchs_definitions_name_a_secret_and_each_in_the_envi
             assert "secrets." not in text, f"{path.name} names a secret"
             continue
         loaded = workflow(path.stem)
-        assert set(loaded["on"]) <= {"workflow_run", "workflow_dispatch", "pull_request_target"}, loaded["on"]
+        assert set(loaded["on"]) <= {"workflow_run", "workflow_dispatch"}, loaded["on"]
         for name, job in loaded["jobs"].items():
             if (path.stem, name) == ("verdict", "drafts"):
                 assert "environment" not in job and "secrets." not in json.dumps(job), job
@@ -856,6 +856,32 @@ def test_only_the_default_branchs_definitions_name_a_secret_and_each_in_the_envi
                 assert "ref" not in step.get("with", {}), (path.name, step)
                 if "run" in step:
                     assert "${{" not in step["run"] and "python3 -I ci/validator.py " in step["run"], step
+
+
+@pytest.mark.reads_repository
+def test_verdict_runs_when_any_workflow_that_can_define_a_required_check_completes():
+    """`verdict` judges the jobs of a pull request's runs of the event `pull_request`, and any job of such a workflow
+    is a check the ruleset may require; it runs on `workflow_run` alone, so a workflow its trigger list misses can
+    complete last and leave `verdict` waiting for the required jobs, as `windows` did once it was required. The list
+    is exactly the workflows of the event `pull_request` and the review bell's: a new leg is refused until it is
+    named, and a name no workflow carries is refused as a typo, since GitHub ignores it silently."""
+    import yaml
+    module = validator_module()
+    events: dict[str, set[str]] = {}
+    jobs: dict[str, list[str]] = {}
+    for path in sorted((REPO / ".github/workflows").glob("*.y*ml")):
+        text = path.read_text("utf-8")
+        loaded = yaml.safe_load(text)
+        on = loaded.get(True, loaded.get("on"))
+        assert isinstance(loaded.get("name"), str), f"{path.name} has no name a workflow_run trigger could name"
+        assert loaded["name"] not in events, f"two workflows are named {loaded['name']}"
+        events[loaded["name"]] = {on} if isinstance(on, str) else set(on)
+        jobs[loaded["name"]] = module.job_names(text)
+    triggers = workflow("verdict")["on"]["workflow_run"]["workflows"]
+    expected = sorted(name for name, on in events.items() if on & {"pull_request", "pull_request_review"})
+    assert sorted(triggers) == expected, f"verdict.yml's workflow_run triggers {sorted(triggers)}, not {expected}"
+    for check in ("tessera", "linux", "windows", "identity"):
+        assert any(check in jobs[name] for name in triggers), f"no workflow verdict runs after defines {check}"
 
 
 @pytest.mark.reads_repository
@@ -1033,7 +1059,8 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     """Every part waits for `drafting` and runs only on its `false`; `linux` and `windows` run unless it says `true`,
     so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped. The Windows and macOS
     legs are workflows of their own, so the `tests` run that holds `linux` completes, and starts `verdict`, without
-    waiting for them; the macOS leg's completion starts `verdict` again."""
+    waiting for them; each one's own completion starts `verdict` again, which judges `windows`, and `macos` once a rule
+    requires it."""
     linux, windows = the_tests_workflow()["jobs"], the_tests_workflow("tests-windows")["jobs"]
     macos = the_tests_workflow("tests-macos")["jobs"]
     assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
@@ -1053,7 +1080,6 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     for jobs, name in ((linux, "linux"), (windows, "windows"), (macos, "macos")):
         assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
             "${{ always() && needs.drafting.outputs.drafting != 'true' && ("), (name, jobs[name]["if"])
-    assert "tests-windows" not in workflow("verdict")["on"]["workflow_run"]["workflows"]
 
 
 def a_drafts_check(identifier, conclusion, count="0", slug=None, status="completed"):
