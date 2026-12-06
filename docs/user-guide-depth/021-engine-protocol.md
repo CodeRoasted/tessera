@@ -514,14 +514,23 @@ Section 16 gives the answer.
 
 The request is `{"tree"}`. No door may call it.
 
-The answer is `{"format", "coordinate", "configuration", "ledger_digest", "fetched", "engine_version", "kinds", "nodes",
-"citations", "names"}`: one Judged tree's Knowledge graph under one Ledger view and one stamp. Every node has the fields
-`list`, `resolve` and `brief` give it, and every Citation and judged link has its place. `fetched` is always `null`,
-since it never fetches.
+The answer is `{"format", "coordinate", "configuration", "ledger_digest", "fetched", "engine_version", "scope",
+"scopes", "project", "slugs", "kinds", "nodes", "citations", "names"}`: one Judged tree's Knowledge graph under one
+Ledger view and one stamp. Its `format` is 3. Every node has the fields `list`, `resolve` and `brief` give it, a Global
+entry's case variants aside, and every Citation and judged link has its place. `fetched` is always `null`, since it
+never fetches.
+
+- `scope` is the repository's own, `project.scope`, `null` where it declares none.
+- Every Citation carries the `scope` its target belongs to, and `verdict`. A Citation of a scope the configuration
+  declares under `[scopes]` carries the verdict `check` gives it, `verified`, `refused` or `unverified`. A Citation
+  `check` gives no verdict, of this repository, of an undeclared scope (`code` `E-CITE-SCOPE`) or in history, has
+  `verdict` `null`.
+- `scopes` holds each declared scope such a Citation cites, with its `tip` and `ledgers` as `check --json` gives them,
+  both `null` for a scope never fetched.
 
 A tree whose judgement `check` stops before arm C4 is refused with the findings `check` gives.
 
-The text output is one line of counts, `format 2: <n> nodes, <n> citations, <n> names`, then the stamp.
+The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> names`, then the stamp.
 
 ### 13.12. `POST /v1/hint`
 

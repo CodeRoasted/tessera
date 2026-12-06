@@ -32,12 +32,12 @@ each, the Knowledge graph, the declared names, and the coordinate it was read at
 
 ## 2. Decision
 
-Decided (RUL-155, RUL-157, RUL-197); section 2.1 built on 2026-11-18, the rest not built. Format 3, which
-this record states, is decided and not built: the build answers format 2.
+Decided (RUL-155, RUL-157, RUL-197); section 2.1 built on 2026-11-18, at format 3 on 2026-12-05, the rest not
+built.
 
 ### 2.1. The boundary: the `tessr` command's JSON, and one new read
 
-Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is marked where it stands.
+Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 
 - **The exporter calls Tessera through one command, `tessr system graph --tree <rev> --json`**, run as a process,
   and reads its answer (RUL-155.2, as RUL-157 reads it). It imports no module of `tessr`, speaks no HTTP to an
@@ -71,7 +71,7 @@ Built on 2026-11-18, and at format 2 on 2026-11-20; what format 3 changes is mar
     Tessera, the exporter and the reader apart from the product's version.
     - **Format 2** (built on 2026-11-20): format 1 named a Citation's `history` field `record`, and a field renamed
       is a field gone, so the debt build that renames it (ADR-26.2.25.5) raised the number.
-    - **Format 3** (RUL-197, point 2; decided, not built) names the repository's `scope` and the `scopes` it
+    - **Format 3** (RUL-197, point 2; built on 2026-12-05) names the repository's `scope` and the `scopes` it
       cites, gives every Citation its `scope` and a foreign one its `verdict`, and drops a node's `case_variants`.
       The fields added would keep the number; the field dropped raises it. It is raised before any file is
       published: a file of format 2 names no scope and lists no Citation of another repository, so it could take part
@@ -580,9 +580,10 @@ as more than it is. The writing policies of the third floor can state which Regi
 - **Scale.** A file is read whole: the graph answer and the reader hold the Knowledge base in memory. For this
   repository on 2026-12-04 (WSL2, 8 CPUs, Python 3.12.3, zlib 1.3), at format 2: a graph answer of 14 145 327 bytes
   for 4 478 nodes and 16 291 citations; a file of 2 061 832 bytes for a view that shows everything, built in about
-  360 ms; a fresh process that loads it in 168 to 180 ms and holds 87 MB resident. Format 3 drops the case variants,
-  about a third of the answer's bytes (inferred from the node lines, not measured). A repository a hundred times
-  larger needs another format number.
+  360 ms; a fresh process that loads it in 168 to 180 ms and holds 87 MB resident. Format 3 drops the case variants:
+  at commit `dde39b5dde1a`, the answer is 9 957 110 bytes against format 2's 14 427 921 (31 % less), for the same
+  4 633 nodes and 16 570 citations, in 4.90 to 5.42 s and 110 MB resident against 7.40 to 7.96 s and 149 MB (3 runs
+  each, warm, 2026-12-05). A repository a hundred times larger needs another format number.
 - **The package has its own version and release**, apart from Tessera's; the stamp names the Tessera version that
   answered the graph.
 

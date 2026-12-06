@@ -1,6 +1,10 @@
 """AC-323: `tessr system graph --tree <commit> --json` answers a tree's Knowledge graph in one read (ADR-30.2.1):
-every node with its text and sections, every Citation and link with its place, every name and move, each field
-equal to the answer of the command that gives it, under one stamp, never fetching."""
+every node with its text and sections, every Citation and link with its place and its scope, every name and move,
+each field equal to the answer of the command that gives it, under one stamp, never fetching. The scoped fixture's
+foreign Citations carry the verdicts `check` gives them, and the answer the coordinate of each scope they cite.
+
+This repository reads its tests' text whole, so every foreign token is spelled with `SEP` for its `::`
+(`foreign`)."""
 
 from __future__ import annotations
 
@@ -8,11 +12,13 @@ import itertools
 import json
 import statistics
 import time
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from support.scopes import configured, initialised
 from support.world import run_bounded, write_lf
 from tessr.doors.client import Client
 from tessr.foundation.wire import DOOR_HEADER, CLIENT_HEADER, MCP_DOOR
@@ -178,11 +184,16 @@ def test_ac323_the_graph_holds_every_node_with_its_stamp_and_resolve(world, fixt
     clone, _, commit = fixture
     answer, _ = graph(world, clone, commit)
     brief = answered(world, clone, "brief", "ADR-1", "--tree", commit)
-    assert answer["format"] == 2 and answer["fetched"] is None, answer
+    assert answer["format"] == 3 and answer["fetched"] is None, answer
     assert answer["coordinate"] == {"tree": "commit", "commit": commit} == brief["coordinate"], answer["coordinate"]
     for field in ("configuration", "ledger_digest", "engine_version"):
         assert answer[field] == brief[field], (field, answer[field], brief[field])
     assert answer["project"] and answer["slugs"], answer
+    declared = tomllib.loads(world.git(clone, "show", f"{commit}:{CONFIG}"))["project"]["scope"]
+    assert declared and answer["scope"] == declared and answer["scopes"] == {}, (declared, answer["scope"],
+                                                                                   answer["scopes"])
+    assert answer["citations"] and all((citation["scope"], citation["verdict"]) == (declared, None)
+                                       for citation in answer["citations"]), answer["citations"]
     nodes = {node["address"]: node for node in answer["nodes"]}
     assert len(nodes) == len(answer["nodes"]), "a node is listed twice"
     kinds = {row["registry"] for row in answer["kinds"]}
@@ -204,7 +215,8 @@ def test_ac323_the_graph_holds_every_node_with_its_stamp_and_resolve(world, fixt
     assert nodes["ADR-3"]["resolve"]["reason"] == "superseded by the plan", nodes["ADR-3"]["resolve"]
     assert [hop["address"] for hop in nodes["ADR-3"]["resolve"]["superseded_by"]] == ["ADR-2"], nodes["ADR-3"]
     assert nodes[TASK_3]["resolve"]["error"]["code"] == "E-RESOLVE-PENDING", nodes[TASK_3]
-    assert not {"text", "equal_titles", "case_variants"} & set(nodes[TASK_3]), nodes[TASK_3]
+    assert not {"text", "equal_titles"} & set(nodes[TASK_3]), nodes[TASK_3]
+    assert not [node["address"] for node in answer["nodes"] if "case_variants" in node], "a node holds case_variants"
 
 
 def test_ac323_every_root_holds_its_brief_and_every_section_its_bytes(world, fixture):
@@ -214,10 +226,9 @@ def test_ac323_every_root_holds_its_brief_and_every_section_its_bytes(world, fix
     for node in answer["nodes"]:
         brief = answered(world, clone, "brief", node["address"], "--tree", commit)
         if "error" in brief:
-            assert not {"text", "equal_titles", "case_variants"} & set(node), node
+            assert not {"text", "equal_titles"} & set(node), node
             continue
         assert node["equal_titles"] == brief["coverage"]["equal_titles"], node["address"]
-        assert node["case_variants"] == brief["coverage"]["case_variants"], node["address"]
         if node["parent"] is None:
             for field in ("text", "text_from", "removed_by", "table_header", "superseded_by"):
                 assert node.get(field, "absent") == brief["node"].get(field, "absent"), (node["address"], field)
@@ -274,9 +285,6 @@ def test_ac323_citations_equal_the_briefs_cites_and_the_citers(world, fixture):
     names = {entry["address"]: entry for entry in answer["names"]}
     by_name = {tuple(entry["names"]): entry["address"] for entry in names.values()}
     assert set(by_name) == {("Ledger", "Ledgers book"), ("Vault",)}, names
-    for address in names:
-        brief = answered(world, clone, "brief", address, "--tree", commit)
-        assert nodes[address]["case_variants"] == brief["coverage"]["case_variants"], address
 
 
 def test_ac323_offsets_count_the_served_text_past_an_invalid_byte(world, fixture):
@@ -339,7 +347,7 @@ def test_ac323_the_text_is_a_count_line_then_checks_stamp(world, fixture):
     answer, _ = graph(world, clone, commit)
     printed = ok(world.tessr(clone, "system", "graph", "--tree", commit), "system graph").out.splitlines()
     checked = ok(world.tessr(clone, "check", "--tree", commit), "check").out.splitlines()
-    assert printed[0] == (f"format 2: {len(answer['nodes'])} nodes, {len(answer['citations'])} citations, "
+    assert printed[0] == (f"format 3: {len(answer['nodes'])} nodes, {len(answer['citations'])} citations, "
                           f"{len(answer['names'])} names"), printed
     stamp = [line for line in checked if line.startswith("stamp: ")]
     assert printed[1:] == stamp and len(stamp) == 1, (printed, checked)
@@ -375,16 +383,181 @@ def test_ac323_the_mcp_door_is_refused_before_it_is_queued(world, fixture):
     assert answer["error"]["code"] == "E-MCP-READONLY", answer
 
 
-TERM = "TE" + "RM"
-"""The cost fixture's Global registry prefix, split so that this file writes no name's number, which `check` refuses
-(ADR-23.2.10): a command still takes one as its argument."""
+SEP = "::"
+"""A foreign token's `::`, written apart (`foreign`)."""
+LIB = "lib"
+"""The scoped fixture's second repository's scope, the key of `[scopes.lib]`."""
+LIB_DECLARED = """
+[registries.dec]
+prefix = "DEC"
+title = "Shared decisions"
+counter_start = 1
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+
+[global]
+key = "words"
+prefix = "WORD"
+title = "Words"
+files = ["docs/words.md"]
+
+[global.rows]
+on = "table"
+column = "Name"
+aliases = "Aliases"
+"""
+"""The `lib` repository's registries beside `init`'s: the directory Registry `dec`, and a Global registry `words`
+declaring `Corner stone`, which the names case cites."""
+SHARED = "Corner stone"
+"""The name `lib` declares, `WORD-1` there: of two words, so a Citation of it may cross a line ending."""
+
+
+def foreign(scope: str, cited: str) -> str:
+    """The foreign token `<scope>::<cited>`."""
+    return f"{scope}{SEP}{cited}"
+
+
+def lib_repository(world) -> Path:
+    """The scoped fixture's second repository, of scope `lib`: a bare remote whose default branch holds the directory
+    Registry `dec` with `DEC-1` "Shared rule", and the Global registry `words` binding `SHARED`, pushed. Its URL."""
+    remote = world.bare(f"{LIB}.git")
+    lib = initialised(world, remote, "lib-clone")
+    write_lf(lib / "docs/words.md", "# Words\n\n| Name | Aliases |\n|---|---|\n")
+    configured(world, lib, LIB_DECLARED, "lib declares dec and words")
+    ok(world.tessr(lib, "setup", "converge"), "converge lib")
+    minted = ok(world.tessr(lib, "mint", "dec", "Shared rule", "--json"), "mint DEC-1").json()
+    assert minted["id"] == "DEC-1", minted
+    ok(world.tessr(lib, "mint", "words", SHARED), f"mint {SHARED}")
+    world.commit_all(lib, "lib: a shared rule and a shared word")
+    world.git(lib, "push", "-q", "origin", "main")
+    return remote
+
+
+def scoped_fixture(world) -> Path:
+    """AC-323's scoped fixture, before its fetch: the view fixture whose default branch declares `[scopes.lib]` at the
+    `lib` repository's URL, then a commit, unpushed, in which `ADR-1` cites `lib`'s `DEC-1` and `DEC-9` in its
+    section 1 and `ADR-2` cites `lib`'s `DEC-1` in a section 2 "Public decision", each written `lib`, `::`, the
+    Address; and the second task titled "Secret plan", so that `ADR-2` and its section 2 have equal titles. `lib` is
+    never fetched: the commit writes them past the commit hook, which would judge them. The clone, on that commit."""
+    clone, _ = view_fixture(world, "scoped")
+    lib = lib_repository(world)
+    configured(world, clone, f'\n[scopes.{LIB}]\nurl = "{lib.as_posix()}"\n', "the view cites lib")
+    adr_1 = (clone / ADR_1_MOVED).read_text("utf-8")
+    write_lf(clone / ADR_1_MOVED, adr_1.replace(
+        "the Ledger keeps the Vault.\n",
+        f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')}, not {foreign(LIB, 'DEC-9')}.\n"))
+    write_lf(clone / ADR_2, ADR_2_TEXT + f"\n## 2. Public decision\n\nIt keeps {foreign(LIB, 'DEC-1')}.\n")
+    tasks = (clone / "docs/tasks.md").read_text("utf-8")
+    write_lf(clone / "docs/tasks.md", tasks.replace(f"## {TASK_2} — Second task\n", f"## {TASK_2} — Secret plan\n"))
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "the view cites lib's decisions")
+    return clone
+
+
+def located(answer: dict[str, Any], citation: dict[str, Any]) -> str:
+    """A graph Citation's location as `check` writes one: its root's path, its line and its 1-based column."""
+    path = next(node["path"] for node in answer["nodes"] if node["address"] == citation["root"])
+    return f"{path}:{citation['range']['line']}:{citation['range']['start'] + 1}"
+
+
+def scoped(answer: dict[str, Any], scope: str) -> list[tuple[str, str, str | None, str | None, str | None]]:
+    """The answer's citations of `scope`: each one's location, span, verdict, `to` and code, in the answer's order."""
+    return [(located(answer, citation), citation["span"], citation["verdict"], citation["to"], citation["code"])
+            for citation in answer["citations"] if citation["scope"] == scope]
+
+
+def test_ac323_a_foreign_citation_carries_its_scope_and_the_verdict_check_gives_it(world):
+    clone = scoped_fixture(world)
+    commit = world.git(clone, "rev-parse", "HEAD")
+    own = tomllib.loads(world.git(clone, "show", f"{commit}:{CONFIG}"))["project"]["scope"]
+    dec_1, dec_9 = foreign(LIB, "DEC-1"), foreign(LIB, "DEC-9")
+    unfetched, _ = graph(world, clone, commit)
+    assert unfetched["scopes"] == {LIB: {"tip": None, "ledgers": None}}, unfetched["scopes"]
+    assert [item[1:] for item in scoped(unfetched, LIB)] == [
+        (dec_1, "unverified", None, None), (dec_9, "unverified", None, None),
+        (dec_1, "unverified", None, None)], scoped(unfetched, LIB)
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib")
+    answer, _ = graph(world, clone, commit)
+    checked = answered(world, clone, "check", "--tree", commit)
+    held = checked["scopes"][LIB]
+    assert held["tip"] and answer["scopes"] == {LIB: {"tip": held["tip"], "ledgers": held["ledgers"]}}, \
+        (answer["scopes"], held)
+    assert [(location, verdict) for location, _, verdict, _, _ in scoped(answer, LIB)] == \
+        [(item["location"], item["verdict"]) for item in held["citations"]], (scoped(answer, LIB), held)
+    assert [item[1:] for item in scoped(answer, LIB)] == [
+        (dec_1, "verified", "DEC-1", None), (dec_9, "refused", None, "E-CITE-UNKNOWN"),
+        (dec_1, "verified", "DEC-1", None)], scoped(answer, LIB)
+    nodes = {node["address"]: node for node in answer["nodes"]}
+    for citation in answer["citations"]:
+        assert served(nodes[citation["root"]]["text"], citation["within"]) == citation["span"], citation
+        if citation["scope"] == LIB:
+            assert citation["outside_policy"] is False and citation["history"] is False, citation
+        else:
+            assert (citation["scope"], citation["verdict"]) == (own, None), citation
+    assert [citation["node"] for citation in answer["citations"] if citation["scope"] == LIB] == \
+        ["ADR-1.1", "ADR-1.1", "ADR-2.2"], answer["citations"]
+    assert [citation["kind"] for citation in answer["citations"] if citation["scope"] == LIB] == ["address"] * 3
+    for address, equal in (("ADR-2", [TASK_2]), ("ADR-2.2", ["ADR-1"]), (TASK_2, ["ADR-2"])):
+        brief = answered(world, clone, "brief", address, "--tree", commit)
+        assert [item["address"] for item in nodes[address]["equal_titles"]] == equal, nodes[address]
+        assert nodes[address]["equal_titles"] == brief["coverage"]["equal_titles"], (address, brief["coverage"])
+    assert "DEC-1" not in nodes and not [node for node in answer["nodes"] if node["registry"] == "dec"], nodes
+
+
+def test_ac323_an_undeclared_scope_and_a_foreign_name(world):
+    clone = scoped_fixture(world)
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib")
+    adr_1 = (clone / ADR_1_MOVED).read_text("utf-8")
+    unknown = "Nonesuch"
+    crossing = foreign(LIB, SHARED.replace(" ", "\n"))
+    write_lf(clone / ADR_1_MOVED, adr_1 + f"\nIt cites {foreign('nowhere', 'DEC-1')}, the {crossing} "
+                                          f"and the {foreign(LIB, unknown)}.\n")
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "an undeclared scope and two foreign names")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    checked = answered(world, clone, "check", "--tree", commit)
+    refused = {error["location"]: error["code"] for error in checked["errors"]}
+    nowhere = scoped(answer, "nowhere")
+    assert [item[1:] for item in nowhere] == [(foreign("nowhere", "DEC-1"), None, None, "E-CITE-SCOPE")], nowhere
+    assert refused[nowhere[0][0]] == "E-CITE-SCOPE", (nowhere, refused)
+    assert set(answer["scopes"]) == {LIB}, answer["scopes"]
+    words = [item for item in scoped(answer, LIB) if "DEC" not in item[1]]
+    assert [item[1:] for item in words] == [(crossing, "verified", "WORD-1", None),
+                                            (foreign(LIB, unknown), "refused", None, "E-CITE-UNKNOWN")], words
+    assert [(location, verdict) for location, _, verdict, _, _ in scoped(answer, LIB)] == \
+        [(item["location"], item["verdict"]) for item in checked["scopes"][LIB]["citations"]], checked["scopes"]
+    named = [citation for citation in answer["citations"] if citation["span"] in {words[0][1], words[1][1]}]
+    assert [citation["kind"] for citation in named] == ["name", "name"], named
+    line = named[0]["range"]["line"]
+    assert named[0]["range"] == {"line": line, "start": len("It cites ") + len(foreign("nowhere", "DEC-1")) + len(", the "),
+                                 "end_line": line + 1, "end": len(SHARED.split()[1])}, named[0]
+
+
+def test_ac323_a_foreign_citation_in_history_holds_no_verdict(world):
+    clone = scoped_fixture(world)
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib")
+    lib_tip = answered(world, clone, "check", "--tree", world.git(clone, "rev-parse", "HEAD"))["scopes"][LIB]
+    world.git(clone, "reset", "-q", "--hard", "origin/main")
+    configured(world, clone, '\n[citations]\nhistory = ["docs/tasks.md"]\n', "the tasks are history")
+    tasks = (clone / "docs/tasks.md").read_text("utf-8")
+    write_lf(clone / "docs/tasks.md", tasks.replace("out ADR-1.\n", f"out ADR-1 under {foreign(LIB, 'DEC-1')}.\n"))
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "a task cites lib")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    checked = answered(world, clone, "check", "--tree", commit)
+    assert "scopes" not in checked, checked.get("scopes")
+    historic = [citation for citation in answer["citations"] if citation["scope"] == LIB]
+    assert [(citation["root"], citation["span"], citation["verdict"], citation["to"], citation["code"],
+             citation["history"]) for citation in historic] == [
+        (TASK_1, foreign(LIB, "DEC-1"), None, None, None, True)], historic
+    assert answer["scopes"] == {LIB: {"tip": lib_tip["tip"], "ledgers": lib_tip["ledgers"]}}, answer["scopes"]
+
+
 NAMES = 70
 FILES = 100
 RUNS = 5
 BOUND = 3
-ALIAS = "Quill"
-"""The alias of the cost fixture's first new name, the Global registry's third entry, whose first word holds none of
-the name's."""
 """AC-323's bound: a warm graph takes at most this many times a warm check, each the median of `RUNS`."""
 
 
@@ -397,13 +570,11 @@ def declared_names(count: int) -> list[str]:
 def cost_fixture(world) -> tuple[Path, str]:
     """A copy of the view fixture declaring 70 names over 100 files: 68 names more, and 100 Entries of `adr`, each
     writing six sentences of two names, one in another case, and two Citations; a line opened by a name in another
-    case; a line writing `Ledgers book` and `Quill`, the first new name's alias, in another case; and one link to the
-    next; adopted, committed and pushed. The clone, and the default branch's commit."""
+    case; and one link to the next; adopted, committed and pushed. The clone, and the default branch's commit."""
     clone, _ = view_fixture(world, "cost")
     names = declared_names(NAMES - 2)
     lexicon = clone / "docs/lexicon.md"
-    write_lf(lexicon, lexicon.read_text("utf-8") + "".join(f"| {name} | {ALIAS if name == names[0] else ''} |\n"
-                                                           for name in names))
+    write_lf(lexicon, lexicon.read_text("utf-8") + "".join(f"| {name} |  |\n" for name in names))
     every = ["Ledger", "Vault", *names]
     for number in range(4, 4 + FILES):
         body = f"# ADR-{number} — Topic {number}\n\n## 1. Context\n\n"
@@ -411,7 +582,7 @@ def cost_fixture(world) -> tuple[Path, str]:
             first, second = every[(number * 7 + sentence) % NAMES], every[(number * 3 + sentence * 5) % NAMES]
             body += (f"The {first} meets the {second.lower()} here, after ADR-{(number + sentence) % FILES + 4} and "
                      f"ADR-{number}.\n\n")
-        body += f"{second.lower()} opens this line.\n\nThe ledgers book and the {ALIAS.lower()} stand in this one.\n\n"
+        body += f"{second.lower()} opens this line.\n\n"
         following = number % FILES + 4
         body += f"## 2. Decision\n\nSee [the next](ADR-{following:03}-topic-{following}.md).\n"
         write_lf(clone / f"docs/adr/ADR-{number:03}-topic-{number}.md", body)
@@ -435,11 +606,6 @@ def test_ac323_a_warm_graph_takes_at_most_3_times_a_warm_check(world):
     answer = json.loads(ok(world.tessr(clone, *graph_argv), "graph").out)
     assert len(answer["names"]) == NAMES, len(answer["names"])
     assert sum(1 for node in answer["nodes"] if node["parent"] is None and node["registry"] == "adr") == FILES + 3
-    nodes = {node["address"]: node for node in answer["nodes"]}
-    for address in (f"{TERM}-1", f"{TERM}-3"):
-        brief = answered(world, clone, "brief", address, "--tree", commit)
-        assert brief["coverage"]["case_variants"], f"{address}: the fixture writes no case variant of it"
-        assert nodes[address]["case_variants"] == brief["coverage"]["case_variants"], address
     ok(world.tessr(clone, *check_argv), "check")
     graphs: list[float] = []
     checks: list[float] = []
