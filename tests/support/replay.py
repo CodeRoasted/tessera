@@ -346,7 +346,11 @@ class Shown:
 
 def replay(entry: Entry, root: Path) -> Replayed:
     """`entry` run in `root`, an empty folder: its Setup, then each example's steps and command in the page's order,
-    each starting from the state every step before it left. Every engine it started is stopped at the end."""
+    each starting from the state every step before it left. Every engine it started is stopped at the end, one still
+    starting included: a command that starts an engine without waiting for it (a completion's `unanswered`, ADR-31.2.7)
+    leaves a process that takes the engine lock only once its interpreter has started, and a stop sent before then finds
+    no engine and returns, so `tessr status` is sent first, which waits for that engine to serve, or starts one, the
+    loser of the lock exiting at once."""
     env = environment(root)
     work = root / PROJECT
     work.mkdir()
@@ -374,7 +378,7 @@ def replay(entry: Entry, root: Path) -> Replayed:
                                ledger_commits(root, env)))
                 digests.saw(example.stdout, ran[-1].stdout)
     finally:
-        run("tessr system engine stop", strict=False)
+        run("tessr status > /dev/null 2>&1; tessr system engine stop", strict=False)
     return Replayed(entry, tuple(ran), "", tuple(unbound))
 
 
