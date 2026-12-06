@@ -7,10 +7,10 @@ prints in the job's log.
 
 `action.yml`, at the root of Tessera's source repository, is a composite GitHub Action. Every step is `shell: bash`.
 
-Linux and macOS runners are supported. The Action refuses no platform. What this chapter says of a Windows runner
-describes a native Windows run, under Git Bash, which is not supported (UG-1.1). There, a workflow runs
-`actions/setup-python` before the Action, since the runner's own `python` may be the Microsoft Store alias, which runs
-no Python.
+The Action is tested on Linux runners: Tessera's source repository runs it on every pull request. Its steps are
+written for Git Bash on a Windows runner, which no live run has tested. There, a workflow runs `actions/setup-python`
+before the Action, since the runner's own `python` may be the Microsoft Store alias, which runs no Python. No macOS
+runner has tested it.
 
 ## 2. Its inputs
 
