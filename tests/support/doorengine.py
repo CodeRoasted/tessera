@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import select
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -68,6 +69,13 @@ class RecordingServer(ThreadingHTTPServer):
 
     def handle_error(self, request, client_address) -> None:
         self.errors.append(sys.exc_info()[1])
+
+    def server_bind(self) -> None:
+        """The bind with no lookup of a name, as the engine's (`_Server.server_bind`, `tessr.engine.engine`): the
+        `socket.getfqdn` of 127.0.0.1 that `HTTPServer.server_bind` runs took 35.02 s on a hosted macOS 26 runner
+        (2026-12-06), which each test starting this server waited out."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 PEER_LEFT = ConnectionAbortedError if os.name == "nt" else BrokenPipeError
