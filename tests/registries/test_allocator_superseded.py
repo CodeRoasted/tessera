@@ -53,7 +53,7 @@ def subjects(log: str) -> list[str]:
     return [line.split(" ", 1)[1] for line in log.splitlines()]
 
 
-def test_a_mint_that_landed_and_was_built_upon_returns_its_number_and_writes_its_entry(world, tmp_path):
+def test_ac494_a_mint_that_landed_and_was_built_upon_returns_its_number_and_writes_its_entry(world, tmp_path):
     remote = world.seeded_remote()
     a, b = world.clone(remote, "a"), world.clone(remote, "b")
     for clone in (a, b):
@@ -67,7 +67,7 @@ def test_a_mint_that_landed_and_was_built_upon_returns_its_number_and_writes_its
     assert world.ledger_file(remote, ledger_ref("dec"), "counter") == "2\n", log
 
 
-def test_a_name_declared_by_a_push_that_landed_and_was_built_upon_is_bound_and_written(world, tmp_path):
+def test_ac494_a_name_declared_by_a_push_that_landed_and_was_built_upon_is_bound_and_written(world, tmp_path):
     remote, a = drafted_fixture(world)
     b = second(world, remote)
     result, log = superseded(world, tmp_path, a, b, "lexicon", "mint", "lexicon", "Victim")
@@ -80,7 +80,7 @@ def test_a_name_declared_by_a_push_that_landed_and_was_built_upon_is_bound_and_w
     assert subjects(log)[:2] == ["Mint LEX-4", "Mint LEX-3"], log
 
 
-def test_a_retirement_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
+def test_ac494_a_retirement_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
     remote, a = drafted_fixture(world)
     b = second(world, remote)
     result, log = superseded(world, tmp_path, a, b, "decisions", "retire", "DEC-3", "--force", "--now")
@@ -89,7 +89,7 @@ def test_a_retirement_that_landed_and_was_built_upon_is_recorded_once(world, tmp
     assert "3 retired DEC-3.md" in granted(world, a, "decisions"), granted(world, a, "decisions")
 
 
-def test_a_names_retirement_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
+def test_ac494_a_names_retirement_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
     remote, a = drafted_fixture(world)
     b = second(world, remote)
     result, log = superseded(world, tmp_path, a, b, "lexicon", "retire", "--name", "Wall", "--now")
@@ -98,7 +98,7 @@ def test_a_names_retirement_that_landed_and_was_built_upon_is_recorded_once(worl
     assert subjects(log)[:2] == ["Mint LEX-3", retired] and subjects(log).count(retired) == 1, log
 
 
-def test_a_relink_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
+def test_ac494_a_relink_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
     remote, a = drafted_fixture(world)
     world.git(a, "checkout", "-q", "-b", "never-landed")
     ok(world.tessr(a, "mint", "decisions", "Six"), "mint DEC-6")
@@ -113,7 +113,7 @@ def test_a_relink_that_landed_and_was_built_upon_is_recorded_once(world, tmp_pat
     assert "6 active six.md" in granted(world, a, "decisions"), granted(world, a, "decisions")
 
 
-def test_an_adoption_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
+def test_ac494_an_adoption_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
     remote, a = drafted_fixture(world)
     write_lf(a / "docs/decisions/later.md", "# Later\n\nBody.\n")
     b = second(world, remote)
@@ -124,7 +124,7 @@ def test_an_adoption_that_landed_and_was_built_upon_is_recorded_once(world, tmp_
         granted(world, a, "decisions")
 
 
-def test_a_restore_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
+def test_ac494_a_restore_that_landed_and_was_built_upon_is_recorded_once(world, tmp_path):
     remote, a = drafted_fixture(world)
     b = second(world, remote)
     plan = ok(world.tessr(a, "ledger", "restore", "DEC-2", "--plan", "--json"), "restore --plan").json()

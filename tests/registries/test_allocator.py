@@ -107,7 +107,7 @@ class SupersededAllocator(Allocator):
         return result
 
 
-def test_a_push_that_landed_and_was_built_upon_before_its_read_back_is_won(world):
+def test_ac494_a_push_that_landed_and_was_built_upon_before_its_read_back_is_won(world):
     """AC-494 at the allocator: the head read back is the rival's grant, a child of the commit this
     allocator pushed, so the push landed and its number is returned after one attempt; no number is granted that no
     mint returned."""
