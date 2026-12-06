@@ -351,8 +351,7 @@ elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGI
             name = f"{_uuid.uuid4().hex}.spawned"
             record = _os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], name)
             _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
-            given = options.get("env")
-            options["env"] = {**(_os.environ if given is None else given), "TESSR_TEST_ENGINE_SPAWN": name}
+            options["env"] = {**options["env"], "TESSR_TEST_ENGINE_SPAWN": name}
             try:
                 super().__init__(args, *rest, **options)
             except BaseException:
@@ -950,12 +949,12 @@ class World:
         self._end_doors()
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
         while True:
-            starting = starts_in_flight(self.starts)  # read before the sweep: one locking during it is swept next
+            starting = self.engine_starts()  # read before the sweep: one that takes its lock during it is swept next
             self._stop_engines()
             if not starting:
                 return
             assert time.monotonic() < deadline, (
-                f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after teardown began, holding "
+                f"engine processes {starting} still running {START_TIMEOUT_SECONDS:g} s after teardown began, holding "
                 "no engine lock of this world's clones")
             time.sleep(0.01)
 
