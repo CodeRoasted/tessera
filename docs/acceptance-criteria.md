@@ -11708,3 +11708,103 @@ of a foreign scope:
 - `--follow sideways` exits 1 with `E-FIND-FOLLOW`, its `next:` naming `cites`, `citers` and `both`; `--plan
   --follow both` prints the plan and follows nothing;
 - two runs print the same bytes.
+
+## AC-draft-77604f-2 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
+
+Decided, not built: the link edge in `brief`, in the citers and cites answers and on both doors, and the links the
+graph answer lists where C5 does not judge them.
+
+On a fixture whose registry `notes` (prefix `NOTE`, storage `docs/notes`) holds `NOTE-1.md`, with the headings `##
+Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
+- `NOTE-1.md` holds `[below](#limits)`;
+- `NOTE-2.md` holds `[the first note](NOTE-1.md)`, and under its heading `## Background` `[its
+  limits](NOTE-1.md#limits)`;
+- `NOTE-3.md` holds `[NOTE-1](NOTE-1.md)` and nothing else that names `NOTE-1`;
+- `NOTE-4.md` holds the reference definition `[one]: NOTE-1.md` and two links `[this][one]`;
+- `NOTE-5.md` holds `[gone](NOTE-1.md#nowhere)` and `[other](NOTE-9.md)`;
+- `README.md`, at the root, holds `[a note](docs/notes/NOTE-1.md)`:
+
+- `tessr brief NOTE-1` lists, among its cited by, `NOTE-2` under `NOTE-1` and `NOTE-2.background` under
+  `NOTE-1.limits`, the line of the definition in `NOTE-4` once, and the line of `README.md`, each ending `· link`; it
+  lists `NOTE-3` once, on a line that does not end `· link`; it lists no line for the link `NOTE-1.md` holds, and
+  none for the two links of `NOTE-5.md`;
+- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, and `--json` gives each `"kind": "link"`;
+- the answer of `/v1/citers` for `NOTE-1`, the MCP door's `citers` for it and the language server's references on
+  its title hold the same four places with the kind `link`, and `NOTE-3`'s with the kind `address`;
+- `tessr check` exits 1 with two findings, `E-LINK-ANCHOR` for `#nowhere` and `E-LINK-TARGET` for `NOTE-9.md`, and
+  no finding whose code begins `E-CITE-`;
+- with `check_links = false` declared for `notes`, `tessr check` exits 0 and `tessr brief NOTE-1` prints the same
+  cited by lines; `tessr system graph --json` lists the two links of `NOTE-2.md` with `to` `NOTE-1` and
+  `NOTE-1.limits`, `code` `null` and `judged` `false`, the two of `NOTE-5.md` with `to` `null` and `judged` `false`,
+  and the link of `README.md` with `judged` `true`;
+- with `NOTE-2.md` matched by `citations.history`, its two lines in the brief of `NOTE-1` end as a history Citer's
+  line ends, and `tessr check` gives no finding for the file; matched by `citations.exclude`, it has no line;
+- on a variant where the shape of `notes` declares `cited_from = ["notes"]`, the link of `README.md` is no finding,
+  and `NOTE-1` written in the prose of `README.md` is `E-CITE-FROM`;
+- on a variant where `README.md` also links a File registry's file, with the anchor of one of its heading rows, no
+  brief of that Registry's entries lists the link;
+- with `check_links = false` declared for `notes`, `tessr find notes --n 2 --follow cites` holds `NOTE-1` in
+  `followed`, reached as `cites NOTE-1`;
+- two runs of each command print the same bytes.
+
+## AC-draft-77604f-3 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
+
+Decided, not built: the message and the `next:` of `E-LINK-TARGET` for such a link, and the rewrite `tessr fix` plans.
+
+On a fixture with a remote whose registry `specs` (prefix `SPEC`, storage `docs/specs`, template
+`{PREFIX}-{n}-{title}.md`) holds `SPEC-1-wire-format.md`, with a heading `## Header`, and `SPEC-2-retry.md`, both
+adopted and landed, where `NOTES.md` at the root holds `[the wire format](docs/specs/SPEC-1-wire-format.md)`, `[its
+header](docs/specs/SPEC-1-wire-format.md#header "Header")` and `[lost](docs/specs/missing.md)`, and `SPEC-2-retry.md`
+holds `[wire](./SPEC-1-wire-format.md)`, after `git mv docs/specs/SPEC-1-wire-format.md docs/specs/SPEC-1-wire.md`:
+- `tessr check` exits 1 with four `E-LINK-TARGET` findings; three hold `the recorded path of SPEC-1, which git shows
+  moved to docs/specs/SPEC-1-wire.md` and the `next:` `tessr fix`; the one for `docs/specs/missing.md` keeps the
+  `next:` `correct the link's path, or add the file it names`;
+- `tessr fix --plan` lists three rewrites and writes nothing; `tessr fix` writes `docs/specs/SPEC-1-wire.md`,
+  `docs/specs/SPEC-1-wire.md#header "Header"` and `./SPEC-1-wire.md` in place of the three destinations and changes
+  no other byte; `tessr check` then exits 1 with the one finding for `docs/specs/missing.md`, and `tessr resolve
+  SPEC-1` answers `docs/specs/SPEC-1-wire.md`;
+- on a variant where the moved file no longer holds the heading `## Header`, the second link is rewritten the same
+  way and is then `E-LINK-ANCHOR`;
+- on a variant where the file is moved and edited in one step, so that `SPEC-1` is unbound, the three findings keep
+  the `next:` `correct the link's path, or add the file it names`, and `tessr fix` plans no rewrite of a link;
+- with `NOTES.md` listed in `citations.debt`, `tessr fix` leaves it and `tessr fix NOTES.md` rewrites its two
+  links;
+- with `check_links = false` declared for `specs`, the link of `SPEC-2-retry.md` is no finding and `tessr fix`
+  leaves it, and the two links of `NOTES.md` are rewritten as above;
+- two runs of `tessr fix --plan` print the same bytes.
+
+## AC-draft-77604f-4 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
+
+Decided, not built: a declaration's line before the first landing, and what `tessr init` reports and names after the
+first convergence.
+
+On a fixture with a remote `origin` whose Default branch `main` holds no configuration, with `main` checked out, where
+`docs/specs` holds `SPEC-1-wire-format.md`, `SPEC-2-retry-budget.md` and `auth-handshake.md`:
+- `tessr setup declare docs/specs --prefix SPEC` ends `next: git add .tessera/registries.toml && git commit -m
+  "Declare Tessera registries" && git push origin main && tessr init`;
+- the commit that line names, made through the hook, prints the `notice[config]` of a first configuration with
+  `next: git push origin main && tessr init`;
+- the line, run as one shell command, exits 0; `tessr init` prints `adopted 2 in specs`, then `not adopted: 1 file of
+  docs/specs is not numbered (docs/specs/auth-handshake.md); if it is not a record, declare candidates = "named"`, and
+  its last line is `next: tessr adopt docs/specs --plan; then, once adopted: tessr init`; `tessr status specs` lists
+  two entries, and the counter of `specs` is 2;
+- `tessr init --json` gives that line as `next`, and the answer of its step `converge` holds `"unregistered":
+  [{"registry": "specs", "path": "docs/specs/auth-handshake.md"}]`;
+- after `tessr adopt docs/specs`, which prints `adopted SPEC-3`, `tessr init` prints no `not adopted:` line and ends
+  `next: tessr setup agents`; after `tessr setup agents` and the commit its `next:` names, `tessr init --json` gives
+  `"next": null`, and `tessr check --tree default` exits 0;
+- on a second clone of the fixture where `tessr adopt docs/specs` is run after the push and before `tessr init`, the
+  Ledger holds the same three rows, each with the same path;
+- on a variant where the declaration is given `candidates = "named"` in the storage table before the commit, and on
+  one where `auth-handshake.md` is absent, `tessr init` prints no `not adopted:` line and ends `next: tessr setup
+  agents`;
+- on a variant where `docs/notes`, holding `first-note.md`, is declared with `--prefix NOTE` before the commit, `tessr
+  init` prints two `not adopted:` lines, `docs/notes` first, and ends `next: tessr adopt docs/notes docs/specs --plan;
+  then, once adopted: tessr init`;
+- in Local mode the declaration ends `next: git add .tessera/registries.toml && git commit -m "Declare Tessera
+  registries" && tessr init`; on another branch it ends `then land that commit on main (merge or pull request), then
+  git fetch origin && tessr init`;
+- once the configuration has landed, in a clone whose hook Tessera wrote, the declaration of a further folder
+  `docs/rfcs` ends `&& git push origin main && tessr adopt docs/rfcs --plan`;
+- no run of `tessr init` in this criterion grants a number to a file whose name states none;
+- two runs of each command print the same bytes.

@@ -336,6 +336,8 @@ the Knowledge graph holds that edge.
 - **The edges it walks** are the graph answer's citations (ADR-30.2.1) that hold all of these:
   - the Citation resolves, and `check` refuses nothing of it;
   - its kind is `address` or `link`;
+    - *Amended* on 2026-12-06 (RUL-draft-77604f-1; decided, not built): a link is walked whether or not C5 judges its
+      file. It is walked when the graph answer gives it a `to` (ADR-7.2, ADR-30.2.1).
   - it is local: a foreign Citation carries a verdict and is never followed;
   - its two ends are parts of two different entries.
 - **The edges it never walks**, and what each choice costs:
