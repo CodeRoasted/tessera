@@ -172,7 +172,8 @@ jobs:
           test "$("$bin/fish" --version)" = "fish, version $FISH_VERSION"
           echo "$bin" >> "$GITHUB_PATH"
       # The Linux part's pytest step, less what macOS has no use for (the open-file limit, the user namespaces, which
-      # AC-251 and AC-269 read on Linux alone).
+      # AC-251 and AC-269 read on Linux alone). The runner's bash is macOS's own 3.2, which has no `mapfile`: the
+      # refspecs are read line by line.
       - name: pytest
         shell: bash
         env:
@@ -184,7 +185,8 @@ jobs:
           export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
           unset GH_TOKEN
           remote="$(python -c 'import tomllib; print(tomllib.load(open(".tessera/registries.toml", "rb"))["allocator"]["remote"])')"
-          mapfile -t specs < <(PYTHONPATH=src python -c 'import sys; from tessr.registries.ledger import fetch_refspecs; print("\n".join(fetch_refspecs(sys.argv[1])))' "$remote")
+          specs=()
+          while IFS= read -r spec; do specs+=("$spec"); done < <(PYTHONPATH=src python -c 'import sys; from tessr.registries.ledger import fetch_refspecs; print("\n".join(fetch_refspecs(sys.argv[1])))' "$remote")
           git fetch -q --no-tags "$remote" "${specs[@]}"
           git remote set-head "$remote" --auto
           export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
