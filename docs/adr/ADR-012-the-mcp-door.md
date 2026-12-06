@@ -102,7 +102,9 @@ must never change shared state, and must be closable at once without stopping th
   distribution of response sizes before it was built.
 - **The rate limit reads a clock**, which no replay logic does; a transcript stays byte-deterministic
   for any session under the limit.
-- **Non-goals**: MCP resources, prompts or sampling; any write tool, and any tool that pushes or publishes.
+- **Non-goals**: MCP prompts or sampling; any write tool, and any tool that pushes or publishes.
+  *Amended* on 2026-12-06 (RUL-179; decided, not built): MCP resources stood first in this list. The door exposes
+  every bound Entry and every declared name as a resource, and a read of one attaches the short brief.
 
 ## 5. Alternatives rejected
 
