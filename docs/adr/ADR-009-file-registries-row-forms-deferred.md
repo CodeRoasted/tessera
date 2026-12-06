@@ -42,9 +42,11 @@ file of tables, and they must work by declaration alone, with no edit to the fil
   Registry's id as a Row key, an empty key cell, two rows with one key. Adoption refuses while any
   such defect stands.
 - **Deferred** (RUL-47): list-item rows and the detection of row forms wait for evidence from public
-  repositories; `setup detect` refuses a File registry until then, and `registry migrate` refuses one (a heading-row
-  Registry's Document form is changed by hand and `check` judges the result). Moving a directory
+  repositories; until then `setup detect` proposes no Row form for a File registry, and `registry migrate` refuses
+  one (a heading-row Registry's Document form is changed by hand and `check` judges the result). Moving a directory
   Registry into a file is the one supported migration pair.
+  *Amended* on 2026-12-06 (RUL-118): this item said `setup detect` refuses a File registry. It reads the rows the
+  Registry declares and proposes an Entry shape alone (ADR-21.2).
 
 ## 3. Why
 
