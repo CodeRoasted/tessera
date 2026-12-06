@@ -264,29 +264,3 @@ def word_class() -> str:
     for low, high in ranges:
         parts.append(re.escape(chr(low)) if low == high else f"{re.escape(chr(low))}-{re.escape(chr(high))}")
     return "".join(parts)
-
-
-@cache
-def _code_points() -> str:
-    """Every Unicode scalar value, in order: the text a character's case class is read in (`ignorecase_class`)."""
-    return "".join(map(chr, (*range(0xD800), *range(0xE000, 0x110000))))
-
-
-@cache
-def ignorecase_class(char: str) -> str:
-    """The characters Python's regular expressions match `char` with under `re.IGNORECASE`, read from the engine
-    itself, so the class is exactly the one a pattern compiled with `re.IGNORECASE` matches with (the brief's case
-    variants): equal for every member."""
-    return "".join(re.findall(re.escape(char), _code_points(), re.IGNORECASE))
-
-
-def ignorecase_fold(chars: str) -> dict[int, str]:
-    """A translation that writes every member of each case class of `chars` (`ignorecase_class`) as its least member,
-    and leaves every other character as it is: a folded word occurs in a folded text exactly where the word matches the
-    text ignoring case, a character outside every class matching only itself."""
-    table: dict[int, str] = {}
-    for char in sorted(set(chars)):
-        members = ignorecase_class(char)
-        for member in members:
-            table[ord(member)] = min(members)
-    return table

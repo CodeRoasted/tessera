@@ -6,41 +6,41 @@ every node at once, under the one Ledger view and the one stamp the caller read.
   `list`'s; a section's are its own title and first line, its root's state and path. `resolve` is `resolve`'s answer
   for the node's Address less its `tree` (the stamp fields are the answer's own), or `{"error": …}`, the refusal with
   the suggestions `resolve` adds. A root's `text`, `text_from`, `removed_by`, `table_header` and `superseded_by` are
-  its brief's `node`'s, and every node's `equal_titles` and `case_variants` its brief's `coverage`'s: a node whose
-  brief refuses holds none of them. A section, listed only under a root whose text the tree shows, holds no text and
-  its `within`, its bytes inside its root's text.
-- **The case variants** of every global entry are read in one reading of the tree's text files (`variant_lines`):
-  the union of every bound name's variant pattern keeps a file, then a line, and only the lines it keeps are read per
-  entry, by the brief's own test (`brief.case_variants_of`), so the answer is the brief's.
+  its brief's `node`'s, and every node's `equal_titles` its brief's `coverage`'s: a node whose brief refuses holds
+  none of them. A Global entry's case variants are not in the answer (format 3): a brief asked of the engine still
+  answers them. A section, listed only under a root whose text the tree shows, holds no text and its `within`, its
+  bytes inside its root's text.
 - **Citations**: every address and name Citation, and every link `check`'s arm C5 judges, inside a root's text, by
   root in node order then by their bytes there. `to` is the Address a brief's cites name for it when it resolves,
   else `null`; for a link, the node of the file its destination names (`_link_target`). `code` is the finding
   `check` locates at its first character, a link's being one of C5's. `within` and `destination` count bytes of the
   UTF-8 of the root's text as served, never of the file (`_Offsets`); `range` is the file's, as `/v1/citers` answers
-  it in UTF-32 units.
+  it in UTF-32 units. Every Citation carries its `scope`: this repository's own (`project.scope`) for one written
+  without a scope; for a foreign one (ADR-33.2.2, ADR-33.2.11), the scope it writes and `verdict`, the verdict `check`
+  gave it (`scopes.Judged`), `to` the Address it resolves to in that scope when verified, `code` its refusal's when
+  refused; a foreign Citation of a scope the configuration does not declare holds `verdict` `null` and the code
+  `check` locates at it, `E-CITE-SCOPE`. A local Citation's `verdict` is `null`.
 - **Names**: every global entry, its names as its declaring row writes them and the Ledger binds them to it.
 
 Reads only: it writes no file, ref or Ledger, and never fetches."""
 
 from __future__ import annotations
 
-import bisect
 import codecs
-import re
 from typing import Any
 
 from ..config.config import Registry
 from ..documents.anchors import heading_anchors
-from ..documents.markdown import REPLACEMENT, SourceLine, split_lines
+from ..documents.markdown import SourceLine, split_lines
 from ..foundation.errors import Diagnostic, TesseraError
-from ..foundation.slug import ignorecase_fold, slug
+from ..foundation.slug import slug
 from ..registries import drafts
 from ..registries.entries import RETIRED, REMOVED, EntryState, places
 from ..registries.ledger import RELEASED
-from . import brief as briefing, links as linking, naming, resolution, suggestions
-from .citations import Citation, Link, NameCitation
+from . import brief as briefing, links as linking, resolution, scopes as foreign_scopes, suggestions
+from .citations import Citation, ForeignCitation, ForeignName, Link, NameCitation
 
-FORMAT = 2
+FORMAT = 3
 """The second floor's format number (ADR-30.2.1): the graph answer's and the Knowledge base file's."""
 ROOT, SECTION, ROW = "root", "section", "row"
 """A node's `kind`: a Directory registry's Entry, a node inside one, and an Entry of a File registry or the Global
@@ -50,7 +50,6 @@ BRIEF_FIELDS = ("text", "text_from", "removed_by", "table_header", "superseded_b
 """A root's fields its brief's `node` gives (ADR-30.2.1), each where the brief holds it."""
 LINK_CODES = "E-LINK-"
 """The prefix of C5's codes: a link's `code` is one of them, an address or name Citation's never is."""
-_LINE_END = re.compile(r"\r\n|\n|\r")
 
 
 def _by_bytes(text: str) -> bytes:
@@ -104,18 +103,27 @@ class _Offsets:
         return self.served[within[0]:within[1]].decode("utf-8")
 
 
+Written = Citation | NameCitation | Link | ForeignCitation | ForeignName
+"""A token `_written` lists: a local Citation, a judged link, or a foreign Citation of an Address or a name."""
+
+
 class Knowledge:
     """The Knowledge graph of `graph`'s tree (`answer`): `findings`, the findings `check` gave that tree, keyed by the
-    location of their first character; `untracked`, the links C5 left unjudged under `links.untracked`; `granted`,
-    the drafts' grants `resolve` reads for a Provisional id."""
+    location of their first character; `untracked`, the links C5 left unjudged under `links.untracked`; `foreign`, the
+    verdicts `check` gave that tree's foreign Citations and the scopes it read them in (`scopes.Judged`)."""
 
-    def __init__(self, graph: briefing.Graph, findings: list[Diagnostic], untracked: list[Link]):
+    def __init__(self, graph: briefing.Graph, findings: list[Diagnostic], untracked: list[Link],
+                 foreign: foreign_scopes.Judged):
         self.graph = graph
         self.state = graph.state
         self.found: dict[str, list[Diagnostic]] = {}
         for finding in findings:
             self.found.setdefault(finding.location, []).append(finding)
         self.untracked = frozenset(untracked)
+        self.verdicts = {(isinstance(item.citation, ForeignName), item.citation.location): item
+                         for items in foreign.verdicts.values() for item in items}
+        self.views = foreign.views
+        self.cited: set[str] = set()
         self.place_of = places(graph.judgements)
         self.owner = briefing.registry_of(self.state)
         self._sources: dict[str, list[SourceLine]] = {}
@@ -123,7 +131,7 @@ class Knowledge:
         self._anchors: dict[str, list[tuple[int, str]]] = {}
         self._registries: dict[str, Registry | None] = {}
         self._slugs: dict[str, str] = {}
-        self._by_path: dict[str, list[tuple[Citation | NameCitation | Link, int, int, str]]] | None = None
+        self._by_path: dict[str, list[tuple[Written, int, int, str]]] | None = None
         self.judged_link = linking.unjudged(self.state)
         self.titled = self._titled()
 
@@ -132,7 +140,6 @@ class Knowledge:
     def answer(self) -> dict[str, Any]:
         nodes: list[dict[str, Any]] = []
         citations: list[dict[str, Any]] = []
-        globals_briefed: list[tuple[dict[str, Any], tuple[str, int, int] | None]] = []
         keys = list(self.state.registries)
         if self.state.names is not None:
             keys.append(self.state.names.key)
@@ -141,8 +148,6 @@ class Knowledge:
                 for number in sorted(self.graph.names.entries):
                     node, own = self._global(number)
                     nodes.append(node)
-                    if "equal_titles" in node:
-                        globals_briefed.append((node, own))
                     if own is not None:
                         citations.extend(self._citations_of(node, own, [], self._row_offsets(own)))
                 continue
@@ -152,9 +157,8 @@ class Knowledge:
                 emitted, cited = self._entry(registry, judgement.entries[number])
                 nodes.extend(emitted)
                 citations.extend(cited)
-        self._case_variants(globals_briefed)
-        return {"project": self.state.project, "slugs": self.state.slugs, "nodes": nodes, "citations": citations,
-                "names": self._names()}
+        return {"project": self.state.project, "slugs": self.state.slugs, "scope": self.state.scope,
+                "scopes": self._scopes(), "nodes": nodes, "citations": citations, "names": self._names()}
 
     def _entry(self, registry: Registry, entry: EntryState) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """An Entry of a Directory or File registry: its root, then its sections when the tree shows its text; and
@@ -166,7 +170,7 @@ class Knowledge:
                 "parent": None, "title": root.title if root else None, "state": entry.state,
                 "path": entry.path if root else None, "line": root.line if root else None,
                 "resolve": self._resolve(address)}
-        own = self._root_brief(node, None)
+        own = self._root_brief(node)
         if own is None or root is None:
             return [node], []
         data = self.graph.document(registry, root.path)
@@ -183,7 +187,7 @@ class Knowledge:
                        "within": [offsets.of(span.start), offsets.of(span.end)]}
             holding.append(span)
             if self._briefs(span.address, section["resolve"]):
-                section.update(self._coverage(span.address, None if ended else span.title, None))
+                section["equal_titles"] = self._equal_titles(span.address, None if ended else span.title)
             nodes.append(section)
         return nodes, self._citations_of(node, own, spans, offsets)
 
@@ -196,7 +200,7 @@ class Knowledge:
         node = {"address": address, "registry": names.key, "kind": ROW, "parent": None,
                 "title": row["name"] if row else None, "state": entry_state, "path": row["path"] if row else None,
                 "line": row["line"] if row else None, "resolve": self._resolve(address)}
-        return node, self._root_brief(node, [])
+        return node, self._root_brief(node)
 
     # -- the answers each field is taken from ------------------------------------------------------------------------
 
@@ -227,10 +231,10 @@ class Knowledge:
         return (found is not None and found[1].state == REMOVED
                 and resolution.former_refusal(self.state, address, "brief", self._granted) is None)
 
-    def _root_brief(self, node: dict[str, Any], variants: list | None) -> tuple[str, int, int] | None:
+    def _root_brief(self, node: dict[str, Any]) -> tuple[str, int, int] | None:
         """A root's fields its brief gives (`brief.node_of`): `text`, `text_from`, `removed_by`, `table_header` and
-        `superseded_by` where the brief's `node` holds them, then its coverage, `variants` its case variants until
-        `_case_variants` reads them; none when the brief refuses. The lines its cites are read on, None for none."""
+        `superseded_by` where the brief's `node` holds them, then its `equal_titles`; none when the brief refuses. The
+        lines its cites are read on, None for none."""
         address = node["address"]
         if not self._briefs(address, node["resolve"]):
             return None
@@ -238,7 +242,7 @@ class Knowledge:
         for field_name in BRIEF_FIELDS:
             if field_name in shown:
                 node[field_name] = shown[field_name]
-        node.update(self._coverage(address, shown["title"], variants))
+        node["equal_titles"] = self._equal_titles(address, shown["title"])
         return own
 
     def _titled(self) -> dict[str, list[dict[str, Any]]]:
@@ -265,43 +269,12 @@ class Knowledge:
             self._slugs[title] = slug(title, self.state.slugs)
         return self._slugs[title]
 
-    def _coverage(self, address: str, title: str | None, variants: list | None) -> dict[str, Any]:
-        """A node's `equal_titles` and `case_variants` as its brief's `coverage` gives them: the entries whose title
-        has the slug of the brief's title (`None` for an ended node), and a global entry's case variants, filled in
-        by `_case_variants`; `null` for every other node."""
-        equal = [] if not title else [item for item in self.titled.get(self._slug(title), [])
-                                      if item["address"] != address]
-        return {"equal_titles": equal, "case_variants": variants}
-
-    def _case_variants(self, briefed: list[tuple[dict[str, Any], tuple[str, int, int] | None]]) -> None:
-        """Each briefed global entry's `case_variants`, its brief's (UG-4 item 4), from one reading of the tree's
-        text files (`brief.text_files`): a line holds a case variant of a name only where the name's first word
-        matches it ignoring case, so each entry's variants are read by the brief's own test (`brief.mentions`,
-        `brief.case_variants_of`) on the lines where the first word of one of its names stands (`_candidates`)."""
-        if not briefed:
-            return
-        bound = naming.name_set(self.state, self.graph.names).addresses
-        held = {node["address"]: briefing.held_names(bound, node["address"]) for node, _ in briefed}
-        firsts = sorted({_first_word(name) for names in held.values() for name in names})
-        files, hits = _candidates(briefing.text_files(self.graph), firsts) if firsts else ({}, {})
-        for node, own in briefed:
-            address = node["address"]
-            names = held[address]
-            numbers: dict[str, set[int]] = {}
-            for word in {_first_word(name) for name in names}:
-                for path, found in hits.get(word, {}).items():
-                    numbers.setdefault(path, set()).update(found)
-            lines: briefing.MentionLines = []
-            for path in sorted(numbers, key=lambda path: files[path][0]):
-                _, excluded, texts = files[path]
-                lines.append((path, excluded, [(number, texts[number - 1]) for number in sorted(numbers[path])]))
-            cites = briefing.cites_on(self.graph, own)
-            cited_by = briefing.citers_of(self.graph, address, None)
-            neighbours = briefing.neighbour_spans(self.graph, cites, cited_by)
-            citing = {(item["path"], item["line"]) for group in cited_by for item in group["citers"]}
-            node["case_variants"], _ = briefing.mentions(
-                lines, lambda text, names=names: briefing.case_variants_of(text, names), own, neighbours,
-                citing)
+    def _equal_titles(self, address: str, title: str | None) -> list[dict[str, Any]]:
+        """A node's `equal_titles` as its brief's `coverage` gives them: the entries whose title has the slug of the
+        brief's title, `title` (`None` for an ended node, which has none)."""
+        if not title:
+            return []
+        return [item for item in self.titled.get(self._slug(title), []) if item["address"] != address]
 
     def _names(self) -> list[dict[str, Any]]:
         """Every global entry with its state and its names: those its declaring row writes, primary first, that the
@@ -337,7 +310,8 @@ class Knowledge:
     def _citations_of(self, node: dict[str, Any], own: tuple[str, int, int], spans: list[briefing.Span],
                       offsets: _Offsets) -> list[dict[str, Any]]:
         """The citations inside a root's text, on the lines `own` its brief reads its cites on (path, first and last
-        line): its address and name Citations, and the links C5 judges, by their bytes in that text."""
+        line): its address and name Citations, local and foreign, and the links C5 judges, by their bytes in that
+        text."""
         path, first, last = own
         place = self.place_of(path, first)
         historic = self.state.in_history(path)
@@ -350,25 +324,30 @@ class Knowledge:
                     "kind": kind, "within": within,
                     "span": offsets.text(within),
                     "range": _range(written.line, written.start, end_line, end)}
-            if kind == LINK:
-                to = self._link_target(written)
-                item["destination"] = [offsets.at(written.destination_line, written.destination_start),
-                                       offsets.at(written.destination_line, written.destination_end)]
-                item["code"] = self._code(written.location, True)
+            if isinstance(written, (ForeignCitation, ForeignName)):
+                to, item["scope"], item["verdict"], item["code"] = self._foreign(written)
+                item["outside_policy"] = False
             else:
-                described = self._describe(written.address, place)
-                to = described["address"] if described["code"] is None else None
-                item["code"] = self._code(written.location, False)
+                if kind == LINK:
+                    to = self._link_target(written)
+                    item["destination"] = [offsets.at(written.destination_line, written.destination_start),
+                                           offsets.at(written.destination_line, written.destination_end)]
+                    item["code"] = self._code(written.location, True)
+                else:
+                    described = self._describe(written.address, place)
+                    to = described["address"] if described["code"] is None else None
+                    item["code"] = self._code(written.location, False)
+                item["scope"], item["verdict"] = self.state.scope, None
+                item["outside_policy"] = briefing.outside_policy(self.graph, self._registry(to), written,
+                                                                 self.place_of, historic)
             item["to"] = to
-            item["outside_policy"] = briefing.outside_policy(self.graph, self._registry(to), written, self.place_of,
-                                                             historic)
             item["history"] = historic
             out.append(item)
         return sorted(out, key=lambda item: (item["within"][0], item["within"][1], item["kind"]))
 
-    def _written(self) -> dict[str, list[tuple[Citation | NameCitation | Link, int, int, str]]]:
-        """Every address Citation, bound name Citation and judged link of the tree, by path, each with the line and
-        character just after it and its kind: read once, so each root reads only its own file's."""
+    def _written(self) -> dict[str, list[tuple[Written, int, int, str]]]:
+        """Every address Citation, bound name Citation, judged link and foreign Citation of the tree, by path, each
+        with the line and character just after it and its kind: read once, so each root reads only its own file's."""
         if self._by_path is None:
             table = self.graph.table
             self._by_path = {}
@@ -380,7 +359,46 @@ class Knowledge:
             for link in table.links:
                 if self._judged(link):
                     self._by_path.setdefault(link.path, []).append((link, link.end_line, link.end, LINK))
+            for foreign in table.foreign:
+                self._by_path.setdefault(foreign.path, []).append((foreign, foreign.line, foreign.end, ADDRESS))
+            for foreign_name in table.foreign_names:
+                end_line, _, end = foreign_name.pieces[-1]
+                self._by_path.setdefault(foreign_name.path, []).append((foreign_name, end_line, end, NAME))
         return self._by_path
+
+    def _foreign(self, written: ForeignCitation | ForeignName) -> tuple[str | None, str, str | None, str | None]:
+        """A foreign Citation's `to`, `scope`, `verdict` and `code` (ADR-30.2.1); its `outside_policy` is false, as for
+        every Citation of no Registry of this repository (UG-14.4). Of a scope the configuration declares: the verdict
+        `check` gave it (`scopes.judged`), its Address in its scope when verified, its refusal's code when refused. Of
+        any other scope: no verdict, and the code `check` locates at it, `E-CITE-SCOPE`. `check` judges no Citation in
+        history (UG-8.1): one there holds no verdict, no `to` and no code, as a local Citation there holds no code."""
+        scope = written.scope
+        if scope not in self.state.scopes:
+            return None, scope, None, self._code(written.location, False)
+        self.cited.add(scope)
+        judged = self.verdicts.get((isinstance(written, ForeignName), written.location))
+        if judged is None:
+            return None, scope, None, None
+        if judged.verdict == foreign_scopes.REFUSED:
+            return None, scope, judged.verdict, judged.finding.code
+        if judged.verdict == foreign_scopes.UNVERIFIED:
+            return None, scope, judged.verdict, None
+        if isinstance(written, ForeignCitation):
+            return written.address, scope, judged.verdict, None
+        view = self.views[scope]
+        number = view.names().bindings()[written.name].number
+        return view.state.names.entry_id(number), scope, judged.verdict, None
+
+    def _scopes(self) -> dict[str, dict[str, str | None]]:
+        """Each declared foreign scope a listed Citation cites, with the coordinate `check` read it at (ADR-33.2.4):
+        its tip and Ledger digest, both `null` for a scope never fetched; a scope only Citations in history cite,
+        which `check` does not read, at its store's coordinate (`scopes.opened`)."""
+        out = {}
+        for scope in self.cited:
+            view = (self.views[scope] if scope in self.views
+                    else foreign_scopes.opened(self.graph.git, self.graph.index, scope))
+            out[scope] = view.to_json() if view is not None else {"tip": None, "ledgers": None}
+        return out
 
     def _holder(self, root: str, spans: list[briefing.Span], line: int) -> str:
         """The deepest node of the root holding `line`, as a brief's citer is found (`Graph.citer`); the root itself
@@ -455,43 +473,8 @@ def _range(line: int, start: int, end_line: int, end: int) -> dict[str, int]:
     return {"line": line, "start": start, "end_line": end_line, "end": end}
 
 
-def _first_word(name: str) -> str:
-    return name.split(" ", 1)[0]
-
-
-def _candidates(files: list[tuple[str, bool, bytes]], firsts: list[str]
-                ) -> tuple[dict[str, tuple[int, bool, list[str]]], dict[str, dict[str, set[int]]]]:
-    """Where each word of `firsts` stands, ignoring case, in the text files `files` (`brief.text_files`): each file
-    holding one, by path, with its position in `files`, whether the Citation scope excludes it and its lines' texts as
-    `split_lines` decodes them; and by word, each such file's numbers of the lines it stands on. A file is decoded
-    once, whole: a line ending ends every invalid sequence, so its lines are the ones `split_lines` decodes, a NUL
-    written U+FFFD there; its text is folded once (`slug.ignorecase_fold`), and each word found by `str.find`."""
-    table = ignorecase_fold("".join(firsts))
-    folded = {word: word.translate(table) for word in firsts}
-    held: dict[str, tuple[int, bool, list[str]]] = {}
-    found: dict[str, dict[str, set[int]]] = {}
-    for position, (path, excluded, data) in enumerate(files):
-        decoded = data.decode("utf-8", "replace")
-        text = decoded.translate(table)
-        stood: dict[str, list[int]] = {}
-        for word, wanted in folded.items():
-            at = text.find(wanted)
-            while at != -1:
-                stood.setdefault(word, []).append(at)
-                at = text.find(wanted, at + 1)
-        if not stood:
-            continue
-        ends = list(_LINE_END.finditer(decoded))
-        starts = [0, *(match.end() for match in ends)]
-        stops = [match.start() for match in ends] + [len(decoded)]
-        for word, positions in stood.items():
-            found.setdefault(word, {})[path] = {bisect.bisect_right(starts, at) for at in positions}
-        held[path] = (position, excluded, [decoded[start:stop].replace("\0", REPLACEMENT)
-                                           for start, stop in zip(starts, stops)])
-    return held, found
-
-
-def answer(graph: briefing.Graph, findings: list[Diagnostic], untracked: list[Link]) -> dict[str, Any]:
+def answer(graph: briefing.Graph, findings: list[Diagnostic], untracked: list[Link],
+           foreign: foreign_scopes.Judged) -> dict[str, Any]:
     """The Knowledge graph of `graph`'s tree, less its stamp (`Knowledge`)."""
-    return Knowledge(graph, findings, untracked).answer()
+    return Knowledge(graph, findings, untracked, foreign).answer()
 

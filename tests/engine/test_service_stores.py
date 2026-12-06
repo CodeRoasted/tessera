@@ -375,8 +375,6 @@ PURE_MEMOS = {
     "tessr.config.wildmatch._compiled": "a function of its pattern alone",
     "tessr.config.positions.string_positions": "a function of its bytes alone",
     "tessr.engine.bounds.ranges": "the published schema's bounds; no git",
-    "tessr.foundation.slug._code_points": "every Unicode scalar value; no git",
-    "tessr.foundation.slug.ignorecase_class": "a function of its character and of the interpreter's re alone",
     "tessr.foundation.words.shipped_words": "the package's shipped words file, read once; no git",
 }
 """Memoised functions (`functools.cache`, `lru_cache`): each answer a function of its arguments and of files the

@@ -7101,11 +7101,11 @@ criterion says.
 
 On the view fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
-- exits 0, and its answer holds `"format": 3` (decided, not built: the build answers 2), `coordinate` that commit,
+- exits 0, and its answer holds `"format": 3`, `coordinate` that commit,
   `fetched` `null`, `project`, `slugs`, and `configuration`, `ledger_digest` and `engine_version` equal to those of
   `tessr brief ADR-1 --tree <commit> --json` run next;
 - holds `scope`, equal to `project.scope` of the fixture's configuration, and `scopes` `{}`; every citation's `scope`
-  is that scope and its `verdict` `null` (decided, not built);
+  is that scope and its `verdict` `null`;
 - holds one node per number `tessr status <key> --tree <commit> --json` lists, for every declared key, the Global
   registry's included, with the same `title`, `state`, `path` and line, each followed by one node per section of it,
   `kind` `section`, `parent` its enclosing node; every root's `text` equals `node.text` of its brief at that commit,
@@ -7120,28 +7120,27 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
   `path` and `range`, equal the citers `/v1/citers` gives at that commit, less those outside every Registry;
 - holds one `link` citation for the inline link and one for the reference definition, each with its `destination`,
   and `to` `ADR-2`;
-- `names` holds `Ledger` with its alias, and `Vault`; no node holds a key `case_variants` (decided, not built: the
-  build answers each Global entry's, equal to its brief's `coverage.case_variants`);
+- `names` holds `Ledger` with its alias, and `Vault`; no node holds a key `case_variants`;
 - with one byte `0xFF` written before the Citation of `JOB-2` in `ADR-1`'s file, `ADR-1`'s `text` holds U+FFFD
   there as its brief's does, and every `within` and `destination` of `ADR-1`'s citations slices its span from the
   UTF-8 of that `text`;
 - on a copy of the fixture declaring 70 names over 100 files, run serially with no other test running, as the
   suite's slow criteria are, a warm `tessr system graph` takes at most 3 times a warm `tessr check --tree <commit>`,
   each the median of 5 runs;
-- without `--json`, prints one line `format 3: <n> nodes, <n> citations, <n> names` (decided, not built: the build
-  prints its own number), the counts of its answer, then the stamp `tessr check` prints; with `.tessera/registries.toml` made invalid in the working tree, `--tree worktree`
+- without `--json`, prints one line `format 3: <n> nodes, <n> citations, <n> names`, the counts of its answer, then
+  the stamp `tessr check` prints; with `.tessera/registries.toml` made invalid in the working tree, `--tree worktree`
   prints the findings `tessr check --tree worktree` prints, exits as it does, and answers no graph;
 - run twice, prints the same bytes; run with the fixture's ledgers moved by a mint on `origin` and not fetched, prints
   the same bytes again; afterwards `git status --porcelain`, every ref under `refs/` and every file under the clone's
   `$GIT_DIR/tessera/` but the engine's own (`engine.json`, its lock, its log, the Derived index) are unchanged;
 - sent with the header `X-Tessera-Door: mcp`, is refused `E-MCP-READONLY` before it is queued.
 
-**The scoped fixture** (decided, not built), which the second floor's criteria share: the view fixture, and a second
+**The scoped fixture**, which the second floor's criteria share: the view fixture, and a second
 repository of scope `lib` whose default branch holds a directory Registry `dec` with `DEC-1` "Shared rule". The view
 fixture's configuration declares `[scopes.lib]` with that repository's URL. `ADR-1` cites `lib::DEC-1` and
 `lib::DEC-9` in its section 1, and `ADR-2` cites `lib::DEC-1`. The scope is fetched by `tessr system fetch`.
 
-On the scoped fixture (decided, not built), `tessr system graph --tree <the default branch's commit> --json`:
+On the scoped fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
 - holds `scopes` with one key, `lib`, whose value holds `tip` and `ledgers` and no other key, both equal to those
   `tessr check --tree <commit> --json` gives under `scopes.lib`;
