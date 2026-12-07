@@ -63,6 +63,11 @@ def run_next(world: World, repo: Path, tmp_path: Path, line: str) -> str:
 
 def test_ac515_the_declaration_keeps_the_template_excludes_the_file_that_states_0_and_says_why(world):
     repo = clone_of(world, FILES)
+    verbose = world.tessr(repo, "setup", "declare", FOLDER, "--prefix", "ADR", "--plan", "--verbose")
+    assert verbose.code == 0, shown(verbose)
+    each = verbose.out.splitlines()
+    assert each.index(f"  {FOLDER}/0000-use-records.md\texcluded (states 0, and an id's number is at least 1)") < \
+        each.index(RENAME_LINE), shown(verbose)
     declared = world.tessr(repo, "setup", "declare", FOLDER, "--prefix", "ADR")
     assert declared.code == 0, shown(declared)
     assert storage(repo) == {"kind": "directory", "path": FOLDER, "file_name": TEMPLATE,
@@ -81,6 +86,10 @@ def test_ac515_init_s_plan_proposes_the_same_template_and_exclusion(world):
     drafted = planned.out.splitlines()
     assert f'file_name = "{TEMPLATE}"' in drafted and 'exclude = ["0000-use-records.md"]' in drafted, shown(planned)
     assert not any(line.lstrip().startswith("not proposed:") for line in drafted), shown(planned)
+    written = world.tessr(repo, "init", "--defaults")
+    assert written.code == 0, shown(written)
+    assert any(line.startswith(f"drafted decisions at {FOLDER}: 3 files, {TEMPLATE}") for line in written.out.splitlines()), \
+        shown(written)
 
 
 def test_ac515_the_declaration_run_as_printed_adopts_adr_1_to_3_and_the_tokens_of_0_cite_nothing(world, tmp_path):
@@ -116,6 +125,10 @@ def test_ac515_a_file_stating_0_added_later_is_refused_with_a_next_that_works_an
     assert finding["message"].startswith(ZERO_MESSAGE), finding
     assert (finding["expected"], finding["found"]) == ("a number of 1 or more", "the digits 0000"), finding
     assert finding["next"] == ZERO_NEXT, finding
+    adopted = world.tessr(repo, "adopt", f"{FOLDER}/0000-other.md", "--plan")
+    assert adopted.code == 1 and adopted.err.startswith(
+        f"tessr: error[E-FORM-NAME]: {FOLDER}/0000-other.md: {ZERO_MESSAGE}"), shown(adopted)
+    assert adopted.err.splitlines()[-1] == f"  next: {ZERO_NEXT}", shown(adopted)
     text = (repo / CONFIG).read_text("utf-8")
     write_lf(repo / CONFIG, text.replace("counter_start = 1", "counter_start = 0"))
     validated = world.tessr(repo, "setup", "validate", "--worktree")
