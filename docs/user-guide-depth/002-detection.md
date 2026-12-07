@@ -39,11 +39,17 @@ any equal to the incumbent:
 8. `p-{n:0W}.md`
 9. `p-{n:0W}-{title}.md`
 10. `p-{n}-{title}.md`
+11. `{n:0W}-{title}/README.md`
+12. `{n}-{title}/README.md`
 
 In 7 to 10, `p` is the Registry's prefix in lowercase, written in the template as text. adr-tools and other tools
 name records that way: `adr-001-use-adrs.md` gives `adr-{n:03}-{title}.md` for the prefix `ADR`. Such a template does
 not follow a
 change of the prefix.
+
+In 11 and 12, each Entry is a folder, and its document is the folder's `README.md`: `753-sidecar-containers/README.md`
+gives `{n}-{title}/README.md`, as kubernetes/enhancements names its proposals. A `README.md` such a template numbers is a
+candidate like any other file (section 3).
 
 Each padded candidate has its own W. W is read from the digits that its unpadded twin's number field reads in the
 names, and never from a run elsewhere in a name. It is the length shared by every such run that begins with `0`. When

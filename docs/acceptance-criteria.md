@@ -731,7 +731,11 @@ clones at different absolute paths; `tessr init --defaults --preset decisions` w
 empty diff; adding `0003-c.md` still gives an empty diff (no zero-refusal challenger numbers
 more than 2 files). Over `adr-001-use-adrs.md`, `adr-002-configuration.md`, `adr-017-simplify.md` and `README.md`, a
 Registry of prefix `ADR` is proposed `file_name = "adr-{n:03}-{title}.md"`, numbering the three as `ADR-1`, `ADR-2` and
-`ADR-17`; `ADR-001-a.md` and `ADR-002-b.md` are proposed `{PREFIX}-{n:03}-{title}.md`. Neither `--plan` nor the write fetches: with the remote's default branch and the Registry's
+`ADR-17`; `ADR-001-a.md` and `ADR-002-b.md` are proposed `{PREFIX}-{n:03}-{title}.md`. `tessr setup declare keps/sig-node
+--prefix KEP --plan` over `24-quotas/README.md` (beside a `kep.yaml`), `753-sidecar/README.md` and
+`1287-resize/README.md` proposes `file_name = "{n}-{title}/README.md"`, numbering `KEP-24`, `KEP-753` and `KEP-1287`,
+and no `exclude`; over `0001-a/README.md`, `0002-b/README.md` and `0010-c/README.md` it proposes
+`{n:04}-{title}/README.md`. Neither `--plan` nor the write fetches: with the remote's default branch and the Registry's
 Ledger each one commit ahead of what the clone last fetched, every `refs/remotes/*` and `refs/tessera/fetched/*` ref
 is byte-unchanged after each.
 
