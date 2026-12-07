@@ -1085,12 +1085,14 @@ def a_drafts_check(identifier, conclusion, count="0", slug=None, status="complet
 
 
 class FakeApi:
-    """The host's answers a test gives, and the writes the code makes."""
+    """The host's answers a test gives, and the writes the code makes. `validations` maps a commit to the check runs
+    `validation` on it."""
 
-    def __init__(self, module, check_runs=(), comments=()):
+    def __init__(self, module, check_runs=(), comments=(), validations=None):
         self.module = module
         self.check_runs = list(check_runs)
         self.comments = [dict(comment) for comment in comments]
+        self.validations = dict(validations or {})
         self.writes: list[tuple[str, str, dict]] = []
         self.repository = "o/r"
 
@@ -1099,6 +1101,8 @@ class FakeApi:
 
     def pages(self, path, key=None):
         if "/check-runs?" in path:
+            if "check_name=validation" in path:
+                return list(self.validations.get(path.split("/commits/")[1].split("/")[0], ()))
             assert "check_name=drafts" in path, path
             return list(self.check_runs)
         assert path.endswith("/comments"), path
@@ -1138,42 +1142,232 @@ def test_a_plan_names_its_grants_and_endings_and_a_plan_of_another_shape_or_head
         assert module.sound_plan(bad, head) is None, bad
 
 
+def the_apps_comment(module, identifier, body):
+    return {"id": identifier, "user": {"login": f"{module.APP_SLUG}[bot]"}, "body": body}
+
+
+PLANTED = {"id": 1, "user": {"login": "someone"}, "body": "<!-- tessera: what this pull request drafts -->\nplanted"}
+
+
 @pytest.mark.reads_repository
-def test_the_apps_one_comment_says_what_the_head_drafts_and_is_edited_in_place(monkeypatch):
+def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_place(monkeypatch):
     module = validator_module()
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     monkeypatch.setenv("GITHUB_RUN_ID", "4242")
     head = "c0ffee" + "0" * 34
-    plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4"], "text": ""}
+    plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"], "text": ""}
     body = module.drafts_comment(plan)
-    assert body.startswith(module.MARK + "\nThis pull request drafts 1 act. Approving it validates it: "
-                           "`ZZ-draft-0a0a0a-1 \u2192 ZZ-4`. Until then, checks that refuse provisional ids are expected"
-                           " to fail"), body
+    assert body == (module.MARK + "\nThis pull request drafts 1 act. Approving it validates it: "
+                    "`ZZ-draft-0a0a0a-1 → ZZ-4`. Until then, checks that refuse provisional ids are expected to"
+                    " fail, and the tests run after the validation.\n\nAt `c0ffee000000`. The numbers are the plan's as"
+                    " the Ledger stands now: if another pull request takes them first, the validation grants the next"
+                    " free ones."), body
     first = FakeApi(module)
-    module.say_drafts(first, 7, plan)
+    module.say_drafts(first, plan)
+    module.say_comment(first, 7, plan)
     (check, comment) = first.writes
     assert check[1] == "repos/o/r/check-runs" and check[2]["conclusion"] == "neutral" and check[2]["external_id"] == "1"
     assert check[2]["details_url"] == "https://github.com/o/r/actions/runs/4242", "the run that posted it, not the homepage"
     assert check[2]["output"]["title"] == "1 drafted act: approving the head validates it", check
-    assert comment == ("POST", "repos/o/r/issues/7/comments", {"body": body})
-    bot = {"login": f"{module.APP_SLUG}[bot]"}
-    planted = {"id": 1, "user": {"login": "someone"}, "body": module.MARK + "\nplanted"}
-    standing = {"id": 5, "user": bot, "body": body}
-    again = FakeApi(module, comments=[planted, standing])
-    module.say_drafts(again, 7, plan)
-    assert [write[0] for write in again.writes] == ["POST"], "the same words are not written again"
-    validated = {"head": "d" * 40, "state": "none", "lines": [], "text": ""}
-    after = FakeApi(module, comments=[planted, standing])
-    module.say_drafts(after, 7, validated)
-    assert after.writes[0][2]["conclusion"] == "success" and after.writes[0][2]["external_id"] == "0"
-    assert after.writes[1] == ("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(validated)})
-    assert module.drafts_comment(validated).endswith("This pull request drafts no act at `dddddddddddd`: the tests run in"
-                                                     " full.")
-    for quiet in (validated, {**validated, "state": "refused", "text": "tessr system fetch: HTTP 502"}):
-        never = FakeApi(module, comments=[planted])
-        module.say_drafts(never, 7, quiet)
-        assert [write[0] for write in never.writes] == ["POST"], "no comment is started for a head that drafts nothing"
+    assert comment == ("POST", "repos/o/r/issues/7/comments", {"body": body}), "a drafting head starts the comment"
+    standing = the_apps_comment(module, 5, body)
+    again = FakeApi(module, comments=[PLANTED, standing])
+    module.say_comment(again, 7, plan)
+    assert again.writes == [], "the same words are not written again"
+    redrafted = {**plan, "head": "e" * 40}
+    moved = FakeApi(module, comments=[PLANTED, standing])
+    module.say_comment(moved, 7, redrafted)
+    assert moved.writes == [("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(redrafted)})], \
+        "one comment, the App's own, edited in place: the planted one is never touched"
+
+
+@pytest.mark.reads_repository
+def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_its_check_run(tmp_path, monkeypatch):
+    """After the validation the head drafts nothing, and the comment says what each validation on its first-parent
+    line granted, as the summary `apply` wrote on the App's own check run `validation` records it. A check run of that
+    name anyone else posts, or one naming another commit than the parent, grants nothing; a later clean update of the
+    branch keeps the grants and names its own head."""
+    module = validator_module()
+    repo = str(tmp_path)
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    run_bounded(["git", "init", "-q", "-b", "main", repo], check=True)
+
+    def commit(path, text, message):
+        write_lf(tmp_path / path, text)
+        module.git(repo, "add", path)
+        module.git(repo, "commit", "-q", "-m", message, env=env)
+        return module.git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    commit("base.txt", "base\n", "base")
+    module.git(repo, "switch", "-q", "-c", "work")
+    approved = commit("docs.md", "ZZ-draft-0a0a0a-1 ZZ-draft-0a0a0a-2\n", "the approved head")
+    validation = commit("docs.md", "ZZ-512 ZZ-513\n", "Validate the draft")
+    forged = commit("docs.md", "ZZ-514\n", "Validate the draft")
+    module.git(repo, "switch", "-q", "main")
+    commit("other.txt", "main moved\n", "main moves")
+    module.git(repo, "update-ref", "refs/validator/main", "main")
+    module.git(repo, "switch", "-q", "work")
+    module.git(repo, "reset", "-q", "--hard", validation)
+    module.git(repo, "merge", "-q", "--no-edit", "main", env=env)
+    update = module.git(repo, "rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    chosen = {"login": "owner", "approved": approved, "review": 9,
+              "grants": ["ZZ-draft-0a0a0a-1 -> ZZ-512", "adopt docs/x.md -> ZZ-513"]}
+    attested = {"id": 2, "conclusion": "success", "external_id": approved, "app": {"slug": module.APP_SLUG},
+                "output": {"summary": module.attestation_summary(chosen, "f" * 40)}}
+    host = FakeApi(module, validations={
+        validation: [{**attested, "id": 1, "app": {"slug": "github-actions"}}, attested],
+        forged: [{**attested, "external_id": approved}]})
+    found = module.validations(host, repo, 7, validation)
+    assert found == [(validation, ["ZZ-draft-0a0a0a-1 → ZZ-512", "adopt docs/x.md → ZZ-513"])], found
+    assert module.validations(host, repo, 7, forged) == found, "an attestation of another commit than the parent"
+    assert module.validations(FakeApi(module, validations={validation: [{**attested, "app": {"slug": "x"}}]}),
+                              repo, 7, validation) == [], "a check run the App did not post"
+    short = validation[:12]
+    none = {"head": validation, "state": "none", "lines": [], "text": ""}
+    assert module.drafts_comment(none, found) == (
+        f"{module.MARK}\nThis pull request was validated at `{short}`: `ZZ-draft-0a0a0a-1 → ZZ-512`,"
+        " `adopt docs/x.md → ZZ-513`; the tests run in full.")
+    later = module.validations(host, repo, 7, update)
+    assert later == found, "a clean update of the branch keeps the validation on its first-parent line"
+    assert module.drafts_comment({**none, "head": update}, later).endswith(
+        f"; the tests run in full at `{update[:12]}`, which drafts no act.")
+    twice = [(approved, []), *found]
+    assert module.drafts_comment(none, twice) == (
+        f"{module.MARK}\nThis pull request was validated at `{approved[:12]}`: no number granted; then at `{short}`:"
+        " `ZZ-draft-0a0a0a-1 → ZZ-512`, `adopt docs/x.md → ZZ-513`; the tests run in full.")
+    drafting = module.drafts_comment({"head": approved, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"],
+                                      "text": ""})
+    edited = FakeApi(module, comments=[PLANTED, the_apps_comment(module, 5, drafting)])
+    module.say_comment(edited, 7, none, found)
+    assert edited.writes == [("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(none, found)})]
+    module.git(repo, "switch", "-q", "-c", "again", validation)
+    redrafted = commit("docs.md", "ZZ-512 ZZ-513 ZZ-draft-0a0a0a-3\n", "a draft after the validation")
+    second = commit("docs.md", "ZZ-512 ZZ-513 ZZ-514\n", "Validate the draft")
+    host.validations[second] = [{**attested, "external_id": redrafted, "output": {"summary": module.attestation_summary(
+        {**chosen, "approved": redrafted, "grants": ["ZZ-draft-0a0a0a-3 -> ZZ-514"]}, "e" * 40)}}]
+    assert module.validations(host, repo, 7, second) == [*found, (second, ["ZZ-draft-0a0a0a-3 \u2192 ZZ-514"])], \
+        "each validation of the pull request, oldest first"
+    answer = {"sync": {"grants": [{"draft": "ZZ-draft-0a0a0a-1", "id": "ZZ-512", "path": "docs/a.md"},
+                                  {"adopt": "docs/x.md", "id": "ZZ-513", "path": "docs/x.md"}]}}
+    assert module.grants(answer, "->") == chosen["grants"], "what `apply` records is what the comment reads back"
+
+
+@pytest.mark.reads_repository
+def test_a_validation_records_the_grants_of_the_plan_it_applied_when_the_ledger_moved(tmp_path, monkeypatch):
+    """Another pull request took the planned numbers first: `apply` plans again and applies that plan, and the commit
+    message and the App's `validation`, which the comment reads, name the numbers it granted, not the first plan's."""
+    module = validator_module()
+    approved = "b" * 40
+    chosen = {"outcome": "apply", "number": 7, "ref": "work", "head": approved, "approved": approved, "login": "owner",
+              "review": 9, "node": "N", "digest": "first", "grants": ["ZZ-draft-0a0a0a-1 -> ZZ-512"]}
+    write_lf(tmp_path / "validation.json", json.dumps(chosen))
+    for name, value in {"RUNNER_TEMP": str(tmp_path), "WORK": str(tmp_path / "work"), "APP_TOKEN": "a",
+                        "GITHUB_REPOSITORY": "o/r"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    stops = []
+
+    def tessr(arguments, cwd, extra=None):
+        if arguments[:2] == ["draft", "stop"]:
+            stops.append(arguments[-1])
+            moved = len(stops) == 1
+            return subprocess.CompletedProcess(arguments, 1 if moved else 0, "error[E-SYNC-MOVED]" if moved else "", "")
+        assert arguments == ["check"], arguments
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    moved = {"sync": {"grants": [{"draft": "ZZ-draft-0a0a0a-1", "id": "ZZ-513", "path": "docs/a.md"}]}}
+    posted, made = [], []
+
+    class App:
+        repository = "o/r"
+
+        def __init__(self, token, repository):
+            pass
+
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def get(self, path):
+            return {"head": {"sha": approved}} if path.endswith("pulls/7") else {"tree": {"sha": "t" * 40}}
+
+        def graphql(self, query, variables):
+            made.append(variables["input"]["message"]["body"])
+            return {"createCommitOnBranch": {"commit": {"oid": "c" * 40}}}
+
+    monkeypatch.setattr(module, "Api", App)
+    monkeypatch.setattr(module, "tessr", tessr)
+    monkeypatch.setattr(module, "plan_json", lambda work: (moved, "second"))
+    monkeypatch.setattr(module, "file_changes", lambda work, commit: {"additions": [{"path": "docs/a.md"}],
+                                                                      "deletions": []})
+    monkeypatch.setattr(module, "git", lambda git_dir, *args, **options: subprocess.CompletedProcess(args, 0,
+                                                                                                    "t" * 40 + "\n", ""))
+    monkeypatch.setattr(module, "post_check", lambda api, name, head, status, conclusion, title, text, external_id="":
+                        posted.append((name, head, text)))
+    monkeypatch.setattr(module, "arm", lambda app, chosen, validated: 0)
+    assert module.apply() == 0
+    assert stops == ["first", "second"]
+    assert made == [f"Validated-by: owner, review 9, on {approved}\nGranted: ZZ-draft-0a0a0a-1 -> ZZ-513\n"]
+    ((name, head, text),) = posted
+    assert (name, head) == ("validation", "c" * 40)
+    assert module.recorded_grants({"output": {"summary": text}}) == ["ZZ-draft-0a0a0a-1 → ZZ-513"]
+
+
+@pytest.mark.reads_repository
+def test_verdict_refreshes_the_comment_on_a_validated_head_read_already_and_leaves_a_code_only_one_alone(
+        tmp_path, monkeypatch):
+    """`verdict` runs after each workflow of a head, and the App attests its validation commit after the push that
+    starts them: a run on a head whose `drafts` was read already still writes what the validation granted. A head
+    that drafts nothing and was never validated, a code-only pull request, gets no comment."""
+    module = validator_module()
+    head = "a" * 40
+    event = tmp_path / "event.json"
+    write_lf(event, json.dumps({"workflow_run": {"pull_requests": [{"number": 7}]}}))
+    for name, value in {"GITHUB_REPOSITORY": "o/r", "READ_TOKEN": "r", "APP_TOKEN": "a", "TRUSTED": str(tmp_path),
+                        "GITHUB_EVENT_PATH": str(event), "PLANS": "{}"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    pull = {"number": 7, "state": "open", "head": {"sha": head}}
+    written: list = []
+
+    class Host(FakeApi):
+        def __init__(self, token, repository):
+            super().__init__(module, check_runs=[a_drafts_check(3, "success")])
+
+        def get(self, path):
+            assert path == "repos/o/r/pulls/7", path
+            return pull
+
+        def call(self, method, path, body=None):
+            written.append((method, path, body))
+            return (201 if method == "POST" else 200), {}
+
+    monkeypatch.setattr(module, "Api", Host)
+    monkeypatch.setattr(module, "judge", lambda api, git_dir, pull, drafts, dismiss: ("completed", "success", "ok", []))
+    monkeypatch.setattr(module, "run_url", lambda: "https://github.com/o/r/actions/runs/1")
+    granted = [(head, ["ZZ-draft-0a0a0a-1 → ZZ-512"])]
+    monkeypatch.setattr(module, "validations", lambda api, git_dir, number, commit: granted if commit == head else [])
+    assert module.verdict() == 0
+    none = {"head": head, "state": "none", "lines": [], "text": ""}
+    assert [write[:2] for write in written] == [("POST", "repos/o/r/check-runs"), ("POST", "repos/o/r/issues/7/comments")]
+    assert written[1][2] == {"body": module.drafts_comment(none, granted)}
+    assert written[1][2]["body"].endswith("validated at `aaaaaaaaaaaa`: `ZZ-draft-0a0a0a-1 → ZZ-512`; the tests"
+                                          " run in full.")
+    written.clear()
+    granted = []
+    assert module.verdict() == 0
+    assert [write[:2] for write in written] == [("POST", "repos/o/r/check-runs")], "a code-only head: no comment"
+    code_only = FakeApi(module, comments=[PLANTED])
+    module.say_comment(code_only, 7, none)
+    assert code_only.writes == [], "no comment is started for a head that drafts nothing and was never validated"
+    for quiet in (none, {**none, "state": "refused", "text": "tessr system fetch: HTTP 502"}):
+        once = FakeApi(module, comments=[PLANTED, the_apps_comment(module, 5, module.MARK + "\nearlier")])
+        module.say_comment(once, 7, quiet)
+        assert once.writes == [("PATCH", "repos/o/r/issues/comments/5", {"body": module.drafts_comment(quiet)})]
+    assert module.drafts_comment(none) == (module.MARK + "\nThis pull request drafts no act at `aaaaaaaaaaaa`: the"
+                                           " tests run in full.")
 
 
 @pytest.mark.reads_repository
