@@ -211,6 +211,16 @@ def test_ac513_reused_writes_the_table_and_its_next_lands_and_init_adopts_every_
     assert reused_table(clone) == {"2": c["delete 2"], "5": c["delete 5"]}, (clone / CONFIG).read_text("utf-8")
     declared = world.tessr(clone, *DECLARE, "--reused", "NOTE-2", "--reused", "NOTE-5")
     assert declared.code == 1, "a second declaration of notes is refused as known"
+    partly = world.clone(fixture.remote, "partly")
+    refused = world.tessr(partly, *DECLARE, "--reused", "NOTE-2")
+    assert refused.code == 1 and not (partly / ".tessera").exists(), refused.out + refused.err
+    assert refused.err.splitlines() == [
+        finding(world, partly, 5, c["delete 5"], c["add 5 again"]),
+        "  next: tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5",
+        f"history: 1 number of notes was given to two documents; the horizon that clears it is {c['delete 5'][:12]}, "
+        f"which leaves 1 of 10 commits read: tessr setup horizon {c['delete 5']}"], (
+        f"a number named by a finding and by no --reused keeps the refusal, its next: naming every --reused\n"
+        f"{refused.err}")
     padded = world.tessr(world.clone(fixture.remote, "padded"), *DECLARE, "--reused", "NOTE-02", "--reused", "NOTE-05",
                          "--plan", "--json")
     assert padded.code == 0, padded.out + padded.err
@@ -310,12 +320,13 @@ def test_ac513_a_number_reused_twice_is_read_from_its_last_deletion(world):
     planned = world.tessr(world.clone(fixture.remote, "twice-plan"), *DECLARE, "--plan")
     assert finding(world, fixture.seed, 2, c["delete 2 again"], c["add 2 a third time"]) in planned.err.splitlines(), \
         planned.err
-    early = hand_table(world, fixture, "twice-early", {2: c["delete 2"], 5: c["delete 5"]})
+    early = hand_table(world, fixture, "twice-early", {2: c["delete 2"], 5: c["delete 5"].upper()})
     landed_past_the_hook(world, early)
     refused = world.tessr(early, "setup", "converge")
     assert refused.code == 1, refused.out + refused.err
     assert finding(world, early, 2, c["delete 2 again"], c["add 2 a third time"]) in refused.err.splitlines(), refused.err
-    assert "E-HISTORY-NUMBER]: NOTE-5" not in refused.err, refused.err
+    assert "E-HISTORY-NUMBER]: NOTE-5" not in refused.err and "E-HISTORY-REUSED" not in refused.err, (
+        f"a table's commit written in capitals names the same commit\n{refused.err}")
     world.git(early, "reset", "-q", "--hard", "HEAD~1")
     world.git(early, "push", "-q", "-f", "origin", "main")
     late = declared_with_reused(world, fixture, "twice-late", "--reused", "NOTE-2", "--reused", "NOTE-5")
