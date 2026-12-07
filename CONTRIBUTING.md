@@ -36,7 +36,10 @@ approving review of its head is the validation, and nobody types a command:
 2. **The validator validates.** `.github/workflows/validator.yml` reads the pull request again from the API. It acts
    only when an account that the Default branch's `.github/CODEOWNERS` names for every owned path the change touches
    has a standing approval of the present head, the branch is of this repository, and the change touches nothing
-   under `.github/`, `ci/` or `action.yml`. Such a pull request is validated at the desk: `tessr draft stop --plan`.
+   under `.github/`, `ci/` or `action.yml`, the gate, whose files decide what the App's key may do. A pull request
+   that changes the gate and drafts nothing has nothing to validate, and no check `validation` is posted on it; one
+   that changes the gate and drafts acts is refused: the gate change lands first in a pull request of its own, then
+   the branch, updated from `main`, is approved again and validated like any other.
    In a fresh clone of the approved commit it runs `tessr system fetch`, `tessr draft stop --plan`, `tessr draft stop
    --digest` of that plan and `tessr check`, with the build of `tessr` that the workflow pins (`TESSR_COMMIT`), never
    the Default branch's `src/`. It commits the result on the branch as the App, `Validate the draft`, signed by GitHub,

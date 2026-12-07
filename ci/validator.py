@@ -71,7 +71,8 @@ ATTESTATION = "validation"
 VERDICT = "verdict"
 WORKFLOWS = ".github/workflows/"
 GATE = (".github/", "action.yml", "ci/")
-"""A pull request that changes the gate is validated at the desk: these files decide what the App's key may do."""
+"""The gate: these files decide what the App's key may do, so the App never validates a pull request that changes one.
+Such a pull request that drafts nothing has nothing to validate; one that drafts acts is refused (`gate_change`)."""
 SKIP_CI = ("[skip ci]", "[ci skip]", "[no ci]", "[skip actions]", "[actions skip]")
 OWNERS_FILES = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 """The host reads the first of these that exists."""
@@ -939,11 +940,9 @@ def authorise(api: Api, trusted: str, number: int) -> dict:
         raise Refusal(f"#{number}: no owner's standing approval of its head {head[:12]}"
                       + (f" ({', '.join(stale)} approved an earlier head)" if stale else ""), "nothing")
     gate = sorted(path for path in paths if path == "action.yml" or path.startswith(GATE))
-    if gate:
-        raise Refusal(f"#{number} changes the gate ({gate[0]}), so it is validated at the desk: tessr draft stop --plan")
     login, approved, review = chosen
     return {"number": number, "ref": pull["head"]["ref"], "head": head, "approved": approved, "login": login,
-            "review": review, "node": pull["node_id"], "stage": stage}
+            "review": review, "node": pull["node_id"], "stage": stage, "gate": gate[0] if gate else ""}
 
 
 def fetch_build(trusted: str) -> None:
@@ -994,7 +993,7 @@ def plan() -> int:
         number, refusal = failed[0]
         pull = api.get(api.repo(f"pulls/{number}"))
         return decide({"number": number, "head": pull["head"]["sha"]}, "refuse", str(refusal))
-    if chosen["stage"] == "arm":
+    if chosen["stage"] == "arm" and not chosen["gate"]:
         say("validator", f"#{chosen['number']}: {chosen['head']} is the attested validation of {chosen['approved']}")
         return decide(chosen, "arm")
     fetch_build(trusted)
@@ -1011,10 +1010,29 @@ def plan() -> int:
         return decide(chosen, "refuse", str(refusal))
     finally:
         stop_engine(work)
+    if chosen["gate"]:
+        return gate_change(chosen, answer)
     chosen.update(digest=digest, grants=grants(answer, "->"))
     say("validator", f"#{chosen['number']}: {chosen['login']} approved {chosen['approved']} (review {chosen['review']})")
     say("validator", f"plan {digest}: " + (", ".join(chosen["grants"]) or "grants nothing"))
     return decide(chosen, "apply")
+
+
+def gate_change(chosen: dict, answer: dict) -> int:
+    """A pull request that changes the gate, whose plan is `answer`. Drafting nothing, it has nothing to validate: no
+    check is posted, as for any head that drafts nothing, and `verdict` alone decides whether it lands. Drafting acts,
+    it is refused on its head with the route that validates them: the gate change lands on its own first."""
+    number, path, acts = chosen["number"], chosen["gate"], drafted(answer)
+    if not acts:
+        say("validator", f"#{number} changes the gate ({path}) and drafts no act: nothing to validate")
+        summary(f"#{number}: changes the gate ({code(path)}) and drafts no act: nothing to validate")
+        return 0
+    return decide(chosen, "refuse",
+                  f"#{number} changes the gate ({path}) and drafts {quantity(len(acts), 'act', 'acts')}: the App never"
+                  " validates a change to the files that decide what its key may do. Split it: land the gate change in"
+                  " a pull request of its own, which drafts nothing, then update this branch from"
+                  f" {os.environ['DEFAULT_BRANCH']} so that it changes nothing under .github/, ci/ or action.yml, and"
+                  " approve its new head: the App validates it.")
 
 
 def refusal_check(chosen: dict, text: str) -> int:
