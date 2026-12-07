@@ -1315,19 +1315,23 @@ def test_a_validation_records_the_grants_of_the_plan_it_applied_when_the_ledger_
     assert module.recorded_grants({"output": {"summary": text}}) == ["ZZ-draft-0a0a0a-1 → ZZ-513"]
 
 
-def authorised(module, monkeypatch, paths):
-    """What `authorise` returns for pull request 7, its head approved by its one owner, when it changes `paths`."""
+def authorised(module, monkeypatch, paths, base="main", approved_at="2026-12-07T12:00:00Z", events=()):
+    """What `authorise` returns for pull request 7 into `base`, its head approved by its one owner at `approved_at`,
+    when it changes `paths` and the host lists `events` on it."""
     head = "a" * 40
 
     class Host:
         def get(self, path):
             assert path == "repos/o/r/pulls/7", path
-            return {"state": "open", "base": {"ref": "main"}, "head": {"sha": head, "ref": "work", "repo":
+            return {"state": "open", "base": {"ref": base}, "head": {"sha": head, "ref": "work", "repo":
                     {"full_name": "o/r"}}, "node_id": "N"}
 
         def pages(self, path, key=None):
+            if path == "repos/o/r/issues/7/events":
+                return list(events)
             assert path == "repos/o/r/pulls/7/reviews", path
-            return [{"state": "APPROVED", "user": {"login": "Owner"}, "commit_id": head, "id": 9}]
+            return [{"state": "APPROVED", "user": {"login": "Owner"}, "commit_id": head, "id": 9,
+                     "submitted_at": approved_at}]
 
         def repo(self, path):
             return f"repos/o/r/{path}"
@@ -1400,6 +1404,137 @@ def test_a_change_to_the_gate_that_drafts_nothing_posts_nothing_and_one_that_dra
                     " request of its own, which drafts nothing, then update this branch from main so that it changes"
                     " nothing under .github/, ci/ or action.yml, and approve its new head: the App validates it.\n```")
     assert "desk" not in text and "draft stop" not in text
+
+
+BASE_CHANGED = "2026-12-07T11:36:31Z"
+
+
+def a_retargeted_host(module, tmp_path, monkeypatch, reviews, runs_at):
+    """A pull request #5 into `main` whose base changed at `BASE_CHANGED`, its required jobs green in runs created at
+    `runs_at`, and the host's answers about it."""
+    repo = str(tmp_path)
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+               GIT_COMMITTER_EMAIL="t@t")
+    run_bounded(["git", "init", "-q", "-b", "main", repo], check=True)
+    write_lf(tmp_path / "base.txt", "base\n")
+    module.git(repo, "add", "base.txt")
+    module.git(repo, "commit", "-q", "-m", "base", env=env)
+    module.git(repo, "switch", "-q", "-c", "work")
+    write_lf(tmp_path / "docs.md", "owned\n")
+    module.git(repo, "add", "docs.md")
+    module.git(repo, "commit", "-q", "-m", "an owned change", env=env)
+    head = module.git(repo, "rev-parse", "HEAD").stdout.strip()
+    module.git(repo, "update-ref", "refs/validator/main", "main")
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [("/docs.md", ("owner",))])
+    monkeypatch.setattr(module, "required_jobs", lambda api, git_dir, branch, commit: REQUIRED_NOW)
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+    pull = {"number": 5, "head": {"sha": head, "ref": "work", "repo": {"full_name": "o/r", "owner": {"login": "o"}}},
+            "base": {"ref": "main", "repo": {"full_name": "o/r"}}}
+    paths = {1: ".github/workflows/tessera.yml", 2: ".github/workflows/tests.yml", 3: ".github/workflows/identity.yml"}
+    names = {1: ["tessera"], 2: ["linux", "windows"], 3: ["identity"]}
+
+    class Host:
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def get(self, path):
+            if path == "repos/o/r/pulls/5":
+                return pull
+            assert path.startswith("repos/o/r/check-suites/"), path
+            return {"app": {"id": 15368}}
+
+        def pages(self, path, key=None):
+            if path.startswith("repos/o/r/pulls?"):
+                return [pull]
+            if path == "repos/o/r/issues/5/events":
+                return [{"event": "review_requested", "created_at": "2026-12-07T10:44:40Z"},
+                        {"event": "base_ref_changed", "created_at": BASE_CHANGED}]
+            if "/reviews" in path:
+                return [dict(review, commit_id=head) for review in reviews]
+            if path.startswith("repos/o/r/actions/runs?"):
+                # The host names the present base in every run, whatever base it ran against.
+                return [{"id": number, "event": "pull_request", "head_sha": head, "status": "completed",
+                         "check_suite_id": number, "created_at": runs_at, "path": path_of,
+                         "pull_requests": [{"number": 5, "base": {"ref": "main"}}]} for number, path_of in paths.items()]
+            assert "/jobs?" in path, path
+            return [{"name": name, "status": "completed", "conclusion": "success"}
+                    for name in names[int(path.split("/runs/")[1].split("/")[0])]]
+
+    return Host(), repo, pull
+
+
+@pytest.mark.reads_repository
+def test_a_stacked_pull_request_waits_for_its_base_and_drafts_and_validates_nothing(tmp_path, monkeypatch):
+    """While its base is another branch, `verdict` is in progress, never a failure that asks for a fix and never a
+    success the ruleset would read as passing once the base changes; `drafts` reads no plan of it, and an approval of
+    it is no validation, said in plain words."""
+    module = validator_module()
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+
+    class Silent:
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def get(self, path):
+            raise AssertionError(path)
+
+        pages = get
+
+    pull = {"number": 63, "head": {"sha": "d" * 40, "ref": "fix/draft-shapes", "repo": {"full_name": "o/r"}},
+            "base": {"ref": "fix/drafted-entry-registry", "repo": {"full_name": "o/r"}}}
+    status, conclusion, title, lines = module.judge(Silent(), str(tmp_path), pull, 3)
+    assert (status, conclusion) == ("in_progress", None)
+    assert title == "waiting for its base, fix/drafted-entry-registry, to land on main"
+    assert lines == ["stacked: judged once its base is main; when the base's pull request lands, change this one's base"
+                     " to main, and update its branch if main moved",
+                     "review: an approval given now validates nothing; approve the head once the base is main"]
+    with pytest.raises(module.Refusal) as refused:
+        authorised(module, monkeypatch, ["docs/a.md"], base="fix/drafted-entry-registry")
+    assert refused.value.state == "nothing"
+    assert str(refused.value) == ("#7 is stacked on fix/drafted-entry-registry: approving it validates nothing until"
+                                  " its base is main; approve its head then")
+
+    class Stacked(Silent):
+        def get(self, path):
+            assert path == "repos/o/r/pulls/63", path
+            return dict(pull, state="open")
+
+    for name, value in {"READ_TOKEN": "r", "GITHUB_REPOSITORY": "o/r", "TRUSTED": str(tmp_path),
+                        "GITHUB_OUTPUT": str(tmp_path / "output")}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(module, "Api", lambda token, repository: Stacked())
+    monkeypatch.setattr(module, "pulls_of_event", lambda api: [63])
+    assert module.drafts() == 0
+    assert (tmp_path / "output").read_text("utf-8") == "plans={}\n"
+
+
+@pytest.mark.reads_repository
+def test_after_its_base_changes_nothing_made_for_the_old_base_counts(tmp_path, monkeypatch):
+    """The host names a run's present base, not the one it ran against, so a run created before the base last
+    changed is not read: the required jobs wait for a run on the new base. An approval submitted before then
+    covers nothing and validates nothing; one submitted after does both."""
+    module = validator_module()
+    before, after = "2026-12-07T10:50:00Z", "2026-12-07T11:40:00Z"
+    owner = {"id": 9, "user": {"login": "owner"}, "state": "APPROVED"}
+    host, repo, pull = a_retargeted_host(module, tmp_path, monkeypatch, [dict(owner, submitted_at=before)], before)
+    status, conclusion, title, lines = module.judge(host, repo, pull, 0)
+    assert (status, conclusion, title) == ("in_progress", None, "waiting for the required jobs")
+    assert ("waiting: tessera: no run of .github/workflows/tessera.yml for this head since its base became main at"
+            f" {BASE_CHANGED}: push a commit, or close and reopen the pull request") in lines
+    assert f"review: owner approved before the base became main at {BASE_CHANGED}, which covers nothing: approve" \
+           f" {pull['head']['sha'][:12]} again" in lines
+    host, repo, pull = a_retargeted_host(module, tmp_path / "later", monkeypatch, [dict(owner, submitted_at=before)],
+                                         after)
+    assert module.judge(host, repo, pull, 0)[:3] == ("in_progress", None, "waiting for the owner's review")
+    host, repo, pull = a_retargeted_host(module, tmp_path / "again", monkeypatch, [dict(owner, submitted_at=after)],
+                                         after)
+    assert module.judge(host, repo, pull, 0)[:3] == ("completed", "success", "judged, and covered by the owner's approval")
+    base_changed = [{"event": "base_ref_changed", "created_at": BASE_CHANGED}]
+    with pytest.raises(module.Refusal) as refused:
+        authorised(module, monkeypatch, ["docs/a.md"], approved_at=before, events=base_changed)
+    assert refused.value.state == "nothing" and "no owner's standing approval" in str(refused.value)
+    assert authorised(module, monkeypatch, ["docs/a.md"], approved_at=after, events=base_changed)["approved"] == "a" * 40
 
 
 @pytest.mark.reads_repository
@@ -1502,6 +1637,8 @@ def test_verdict_holds_back_a_drafting_head_and_reads_a_skipped_linux_as_failed_
                 return [pull]
             if "/reviews" in path:
                 return self.reviews
+            if path.endswith("/events"):
+                return []
             if path.startswith("repos/o/r/actions/runs?"):
                 return [{"id": number, "event": "pull_request", "head_sha": head, "status": "completed",
                          "check_suite_id": number,

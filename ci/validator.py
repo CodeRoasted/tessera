@@ -42,6 +42,14 @@ the ruleset reads as passing. `verdict` never does: on a head that drafts acts i
 other head a skipped `linux` is a failed one. So a short-circuited run counts for nothing but the head it was meant
 for, which `verdict` keeps from landing, and the drafts fact can only withhold a success, never grant one.
 
+A stacked pull request. While a pull request's base is another branch than the Default branch, `verdict` is in
+progress, "waiting for its base, <branch>, to land on <Default branch>": never a success, and never a failure that
+asks for a fix. Nothing reads what it drafts and nothing validates it: `drafts` and the validator read only a pull
+request into the Default branch. A change of its base (the `pull_request` event `edited`, which the bell
+`base.yml` rings on) runs `verdict` again. Nothing made for another base counts: a workflow run created, or a review
+submitted, before the base last changed (the pull request's event `base_ref_changed`) is not read, so an approval
+given while the pull request was stacked validates nothing, and the required jobs must run again on it.
+
 A stale approval. When a push lands after an approval and the new head is not one it covers, `verdict` dismisses
 that approval as the App, its message naming the head, so the pull request shows what `verdict` reads. Coverage is
 `covered`'s, so the App's attested validation commit and a clean "Update branch" never dismiss one, and a head that
@@ -237,11 +245,15 @@ def read_owners(git_dir: str, commit: str) -> list[tuple[str, tuple[str, ...]]]:
 
 # -- reviews ------------------------------------------------------------------------------------------------------------
 
-def standing_approvals(reviews: list[dict]) -> dict[str, tuple[str, int]]:
+def standing_approvals(reviews: list[dict], since: str = "") -> dict[str, tuple[str, int]]:
     """Each account whose latest deciding review approves: its login, lowercased, the commit it approved and the
-    review's id. A comment decides nothing; a request for changes or a dismissal withdraws an earlier approval."""
+    review's id. A comment decides nothing; a request for changes or a dismissal withdraws an earlier approval. A
+    review submitted before `since`, when the pull request's base last changed, was given for another base and decides
+    nothing."""
     latest: dict[str, tuple[str, str, int]] = {}
     for review in reviews:
+        if since and str(review.get("submitted_at") or "") < since:
+            continue
         state = review.get("state")
         login = str((review.get("user") or {}).get("login", "")).lower()
         if login and state in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
@@ -403,18 +415,23 @@ def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tupl
 
 def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str,
                required: list[tuple[str, str, int | None]],
-               integration_of: Callable[[dict], int | None]) -> tuple[list, list]:
+               integration_of: Callable[[dict], int | None], since: str = "") -> tuple[list, list]:
     """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. Each is judged
     as a job of the latest run of its own workflow file, of this pull request, on this head: it counts once it has
     completed, whatever the run's other jobs still do, so a job no check requires never holds the verdict. A job
     skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts. `required` holds
-    each job's workflow file, name and the integration its rule names (None: any)."""
+    each job's workflow file, name and the integration its rule names (None: any). A run created before `since`, when
+    the pull request's base last changed, ran against another base and is not read: the host names its present base
+    in every run's `pull_requests`, whatever base it ran against (measured on #66, 2026-12-07)."""
     waiting, failed = [], []
     for path, job, integration in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
-                and str(run.get("path", "")).split("@", 1)[0] == path and of_this_pull_request(run, pull)]
+                and str(run.get("path", "")).split("@", 1)[0] == path and of_this_pull_request(run, pull)
+                and str(run.get("created_at") or "") >= since]
         if not mine:
-            waiting.append(f"{job}: no run of {path} for this head yet")
+            waiting.append(f"{job}: no run of {path} for this head since its base became {pull['base']['ref']} at"
+                           f" {since}: push a commit, or close and reopen the pull request" if since else
+                           f"{job}: no run of {path} for this head yet")
             continue
         run = max(mine, key=lambda found: found["id"])
         if integration is not None and integration_of(run) != integration:
@@ -432,6 +449,16 @@ def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: di
         elif any(found.get("conclusion") != "success" for found in named):
             failed.append(f"{job}: run {run['id']} concluded {', '.join(str(f.get('conclusion')) for f in named)}")
     return waiting, failed
+
+
+BASE_CHANGES = ("base_ref_changed", "automatic_base_change_succeeded")
+"""The pull request's events that change its base: by hand, or by the host when the base's branch is deleted."""
+
+
+def based_since(api: Api, number: int) -> str:
+    """When the pull request's base last changed, as the host stamps its events, or "" when it never did."""
+    return max((str(event.get("created_at") or "") for event in api.pages(api.repo(f"issues/{number}/events"))
+                if event.get("event") in BASE_CHANGES), default="")
 
 
 # -- git ----------------------------------------------------------------------------------------------------------------
@@ -673,7 +700,10 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
     default = os.environ["DEFAULT_BRANCH"]
     lines: list[str] = []
     if pull["base"]["ref"] != default:
-        return "completed", "failure", f"the base is {pull['base']['ref']}, not {default}", lines
+        return "in_progress", None, f"waiting for its base, {pull['base']['ref']}, to land on {default}", [
+            f"stacked: judged once its base is {default}; when the base's pull request lands, change this one's base to"
+            f" {default}, and update its branch if {default} moved",
+            "review: an approval given now validates nothing; approve the head once the base is " + default]
     owner = pull["head"]["repo"]["owner"]["login"] if pull["head"].get("repo") else ""
     siblings = api.pages(api.repo(f"pulls?state=open&head={owner}:{pull['head']['ref']}")) if owner else []
     elsewhere = sorted({sibling["base"]["ref"] for sibling in siblings if sibling["base"]["ref"] != default})
@@ -682,6 +712,7 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
             f"the branch is also proposed into {', '.join(elsewhere)}, whose runs cannot be told from this one's;"
             " close that pull request"]
     fetch_pull(git_dir, pull["number"])
+    since = based_since(api, pull["number"])
     message = git(git_dir, "log", "-1", "--format=%B", head).stdout
     runs = api.pages(api.repo(f"actions/runs?head_sha={head}&event=pull_request"), "workflow_runs")
     every = required_jobs(api, git_dir, default, "refs/validator/main")
@@ -689,7 +720,7 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
     waiting, failed = judge_jobs(runs, lambda run: api.pages(api.repo(f"actions/runs/{run['id']}/jobs?filter=latest"),
                                                              "jobs"), pull, head, required,
                                  lambda run: (api.get(api.repo(f"check-suites/{run['check_suite_id']}")).get("app")
-                                              or {}).get("id"))
+                                              or {}).get("id"), since)
     lines.append("required: " + ", ".join(job for _, job, _ in every))
     if drafts:
         later = [job for _, job, _ in every if job in AFTER_VALIDATION]
@@ -700,7 +731,12 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
                       " not")
     rules = read_owners(git_dir, "refs/validator/main")
     owned = owned_paths(changed_paths(git_dir, head), rules)
-    approvals = standing_approvals(api.pages(api.repo(f"pulls/{pull['number']}/reviews")))
+    reviews = api.pages(api.repo(f"pulls/{pull['number']}/reviews"))
+    approvals = standing_approvals(reviews, since)
+    earlier = sorted(set(standing_approvals(reviews)) - set(approvals))
+    if earlier:
+        lines.append(f"review: {', '.join(earlier)} approved before the base became {default} at {since}, which"
+                     f" covers nothing: approve {head[:12]} again")
     graph = Graph(git_dir, "refs/validator/main", lambda commit: attested_parent(api, commit))
     behind = left_behind(approvals, head, graph)
     if dismiss and behind and not attesting(head, approvals, graph) and \
@@ -914,13 +950,14 @@ def authorise(api: Api, trusted: str, number: int) -> dict:
     if pull["state"] != "open":
         raise Refusal(f"#{number} is {pull['state']}", "nothing")
     if pull["base"]["ref"] != default:
-        raise Refusal(f"#{number} is into {pull['base']['ref']}, not {default}", "nothing")
+        raise Refusal(f"#{number} is stacked on {pull['base']['ref']}: approving it validates nothing until its base is"
+                      f" {default}; approve its head then", "nothing")
     if (pull["head"].get("repo") or {}).get("full_name") != repository:
         raise Refusal(f"#{number} comes from another repository: a fork's change is validated at the desk", "nothing")
     head = pull["head"]["sha"]
     fetch_pull(trusted, number)
     parents = Graph(trusted, "refs/validator/main", lambda commit: None).parents(head)
-    approvals = standing_approvals(api.pages(api.repo(f"pulls/{number}/reviews")))
+    approvals = standing_approvals(api.pages(api.repo(f"pulls/{number}/reviews")), based_since(api, number))
     rules = read_owners(trusted, "refs/validator/main")
     paths = changed_paths(trusted, head)
     owned = owned_paths(paths, rules)

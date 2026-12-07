@@ -54,6 +54,18 @@ approving review of its head is the validation, and nobody types a command:
    Default branch. So a push after the approval, a status a branch posts, and a head whose message skips CI all leave
    `verdict` short of success. Then auto-merge lands the pull request.
 
+A pull request may be stacked on another one's branch. While its base is not `main`, `verdict` is in progress,
+"waiting for its base, <branch>, to land on main": nothing reads what it drafts, and approving it validates nothing.
+When the base's pull request lands, change the stacked one's base to `main` (the repository does not delete a merged
+branch, so the host never does it by itself). The change rings `.github/workflows/base.yml`, and `verdict` runs again.
+Nothing made for the old base counts after it: a workflow run created or a review submitted before the base changed
+is not read, so the required jobs run again on a push (an update of the branch from `main`, which the ruleset's
+up-to-date rule asks for anyway once `main` moved) and the owner approves the head again, which validates it. A base
+that landed by squash leaves its commits on the stacked branch, unknown to `main`: until the branch is rebased onto
+`main`, its diff repeats the base's change, a gate file among it is refused as a change to the gate, and an update
+from `main` conflicts wherever the stacked branch changed the same lines; landing the base with a merge commit keeps
+the stack's history and avoids all three.
+
 What a head drafts is said on the pull request before anyone reviews it. On each new head, when its first workflow
 completes (`tessera`, within about a minute of the push), `verdict.yml` reads the head's plan with the pinned build, in
 a job that holds no credential, and the App posts it twice: its check `drafts` on the head, and one comment on the pull
