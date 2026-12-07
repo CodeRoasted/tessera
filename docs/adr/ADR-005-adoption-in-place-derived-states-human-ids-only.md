@@ -214,6 +214,42 @@ guessing which file a vanished one became.
     not hold. The template follows, `or declare <template> as registries.<key>.storage.file_name, which takes effect
     once .tessera/registries.toml lands on the default branch`, then `or exclude it (…)`. The template is also withheld
     when a Ledger row, as last fetched, holds the number it would read, which would lead to `E-ADOPT-NUMBER-TAKEN`.
+  - *Amended* on 2026-12-07 (to sign; not built): **a name that states an id of another numbering is adopted only by
+    its own path.** From the adoption of a public proposals repository on 2026-12-07, whose folder `ERCS` held 699
+    records named `erc-{n}.md` and `eip-1.md`, its own copy of a document of another numbering: the plan of `tessr adopt
+    ERCS` listed `would adopt ERC-8528 ERCS/eip-1.md` among 700 lines, with no word, and the `next:` that ends the plan
+    and `init` both lead to that grant. The rules above read a name only for the Registry's own prefix.
+    - **What the name states.** Under `candidates = "all"`, a candidate the template does not number states an id of
+      another numbering when its name begins with 1 to 8 ASCII letters and digits, the first a letter, written all in
+      uppercase or all in lowercase, then `-`, `_` or a space, then digits reading a number of 1 or more, then `.md`,
+      or `-`, `_` or a space and a title, and when those letters, uppercased, are neither the Registry's prefix nor
+      a Former prefix of it. `eip-1.md` states `EIP-1`, `RFC_7231-notes.md` states `RFC-7231`; `v2-plan.md`,
+      `rfc7231.md` and `notes.md` state nothing. A name stating the Registry's own prefix keeps the rules above.
+      Under `"named"` the file is no candidate, and nothing here applies.
+    - **No adoption of a folder takes it.** `tessr adopt <folder>`, with `--plan` or without, and the commit hook's
+      adoption under `policy.adopt_on_commit` pass over it, write no row for it, and print it after their `adopted`
+      lines: `withheld<TAB><path><TAB>(the name states <ID>, an id of another numbering; if it is a record of <key>,
+      adopt it by its path)`; `--json`'s item is `{"registry", "path", "states"}`.
+    - **Its own path adopts it.** `tessr adopt <path>` naming the file gives it the counter's next number, as for
+      any unnumbered file, and its plan line reads `would adopt <id><TAB><path><TAB>(not numbered: the name states
+      <ID>)`, as a date's does.
+    - **Every report of it says what it states and names both ways out.** C3's `E-ENTRY-UNREGISTERED` at the file
+      ends its message `; the name states <ID>, an id of another numbering`, and its `next:` is `if it is no record
+      of <key>, exclude it (registries.<key>.storage.exclude); if it is: tessr adopt <path> --plan`. `init` prints
+      the file on its own `not adopted:` line with that `next:`, and the `tessr adopt <path>… --plan` of its last
+      line names no folder for it, so no `next:` printed for the file leads back to the adoption of its folder. The
+      coverage of `tessr setup detect` and `tessr setup declare` lists it on its `not numbered` line as `<path>
+      (states <ID>)`.
+    - **Why withheld, and not refused.** Read from the name alone, `part-2.md` or `utf-8.md` states an id as
+      `eip-1.md` does, and may be a record of the Registry. Refused, such a record could be adopted only after a
+      rename the owner never needed. Withheld, it costs one command naming its path, which every line above prints.
+      The rule reads the name and nothing else, so a file's status never changes when another file is added
+      (ADR-1.4).
+    - **What breaks if this is wrong.** Without it, following the `next:` of the folder's plan grants a copy of
+      another numbering's document, for good, a number its name denies; in a repository whose numbers are also given
+      outside Tessera, as the proposals repository gives a proposal its pull request's number, the next number is one
+      that numbering may give to another document, and the id then names two documents. What it costs: a record of
+      the Registry whose name reads so, `part-2.md`, is adopted by its own path, never by its folder's.
 - **`setup detect` proposes the renames as commands that run, or withholds them** (2026-10-30). Each line is
   the command the file needs: `git mv` for a file the git index holds, `mv` for an untracked one (which
   `git mv` refuses, and which is the commonest file in a folder not yet committed), `mkdir -p` first when the

@@ -188,8 +188,11 @@ so every clone that judges that tree gives the same finding.
 #### 1.3.4. A Registry whose links are not judged
 
 C5 leaves out every link written in the files of a Registry that declares `check_links = false` (UGD-15). For a
-directory Registry that means every file under its storage path, and for a File registry its one file. A link written
-anywhere else that points into those files is judged as usual, target and anchor.
+directory Registry under `candidates = "all"` that means every file under its storage path, and for a File registry
+its one file. Under `candidates = "named"` it means the files the template names and the entries' files: a file under
+the storage path that the template does not name, a `README.md` included, shares the folder, and its links are judged
+as any other file's. A link written anywhere else that points into the Registry's files is judged as usual, target and
+anchor.
 
 The key is read with the configuration C2 to C4 use. So the commit that declares a Registry with it is judged
 by its own configuration, and is not refused for that Registry's old links.

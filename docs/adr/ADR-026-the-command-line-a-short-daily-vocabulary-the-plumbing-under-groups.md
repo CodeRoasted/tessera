@@ -2392,6 +2392,14 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     Ledger view, since equal stamps mean equal answers. The second command, `check --fetched`, states the fetch, so
     its answer is the second row's, and the route ends. When the fetch fails, `&&` stops the line at the fetch's own
     refusal.
+    - *Amended* on 2026-12-07 (to sign; not built): **a debt finding's route lists debt.** From the adoption of a
+      public proposals repository on 2026-12-07, where `tessr check --debt` listed an id above the view in a debt
+      file, a closed pull request's number in a vendored script, with `next: tessr system fetch && tessr check
+      --fetched`: that second command lists no debt finding, so the route ended on a verdict that did not name the
+      number, and the finding read as gone. A debt finding's `next:` of this row is `tessr system fetch && tessr check
+      --fetched --debt`, with the `--tree` of the run, wherever it is printed. The second command then lists the
+      finding as fetched, with `correct the id` when the number was never granted. **What breaks if this is wrong:**
+      the owner of a debt file follows a `next:` and gets no answer about the number it was given for.
   - **No near id is named in the `next:`.** `correct the id` names no id. A near number that resolves is a
     suggestion, never an answer: written into a `next:`, it would be pasted, and a Citation of the wrong record
     verifies. *Amended* on 2026-11-28: the near ids are `did you mean:` lines (section 2.24.8), each `tessr
