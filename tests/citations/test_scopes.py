@@ -98,6 +98,28 @@ def test_ac426_a_deleted_store_fetched_again_gives_the_same_verdicts(world):
 
 # -- AC-427 -----------------------------------------------------------------------------------------------------------
 
+def test_ac69_a_foreign_number_its_scopes_counter_skipped_is_said_skipped(world):
+    """ADR-26.2.24.7, amended: a foreign Citation reads a skipped number as an own one does. `pub` adopts `@-5`, its
+    counter moving past `@-3` and `@-4`; `priv`'s Citation of `pub::@-4` is refused with the skip and an id the
+    Ledger holds, its Citation of `pub::@-9`, above the counter, with the range up to it."""
+    scopes = scopes_fixture(world)
+    write_lf(scopes.pub / spelled("docs/adr/@-5.md"), spelled("# @-5 — Five\n"))
+    ok(world.tessr(scopes.pub, "adopt", spelled("docs/adr/@-5.md")), "adopt in pub")
+    landed(world, scopes.pub, {}, "pub: a numbered file")
+    landed(world, scopes.priv, {CITING: "# Notes\n\nSee pub::@-1, pub::@-4 and pub::@-9.\n"}, "priv: notes")
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    found = world.tessr(scopes.priv, "check", "--json")
+    refused = sorted((error["found"], error["message"].rsplit(", in scope pub at ", 1)[0], error["expected"])
+                     for error in found.json()["errors"]
+                     if error["code"] == "E-CITE-UNKNOWN")
+    assert refused == [
+        (spelled("pub::@-4"), spelled("pub::@-4: @-4 was never allocated in pub's registry adr, whose counter skipped "
+                                      "it"), "an id the adr ledger holds"),
+        (spelled("pub::@-9"), spelled("pub::@-9: @-9 was never allocated in pub's registry adr"),
+         spelled("an id up to @-5"))], \
+        f"the foreign refusals of check, exit {found.code}:\n{found.out}"
+
+
 def test_ac427_each_foreign_citation_is_verified_or_refused_at_the_fetched_tip_which_the_stamp_names(world):
     scopes = scopes_fixture(world)
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")

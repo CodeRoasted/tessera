@@ -2322,6 +2322,18 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   reads `it was never allocated`. Both rows state one fact, so two verbs read as two acts;
   `granted` stays the word of a mint's act.
 
+  *Amended* (proposed on 2026-12-06, from the adoption of five public repositories, to sign): **a number the counter
+  skipped is said skipped.** In the third row, a number from `counter_start` to the counter that no row holds is one
+  the counter moved past without granting it, as an adoption's `skipped` line says (ADR-5.2). Its message adds `,
+  whose counter skipped it`: `ADR-7 was never allocated in registry adr, whose counter skipped it`;
+  `E-RESOLVE-UNKNOWN` of such a number adds the same clause to its message. Any number at or below the counter, one
+  below `counter_start` included, which was never in the numbering and takes no clause, expects `an id the adr ledger
+  holds`, in place of `an id up to ADR-<counter>` and of `E-RESOLVE-UNKNOWN`'s `an allocated id of adr (counter <n>)`,
+  since that range holds the number refused. A foreign Citation (ADR-33) reads the same. A number above the counter
+  keeps its words. **What breaks if this is wrong:** ethereum/EIPs, adopted with 762 skipped ranges
+  between EIP-1 and EIP-8530, refuses `EIP-90` with `expected an id up to EIP-8530`, a range that holds `EIP-90`: the
+  reader is told the number is in range and is left to guess why it is refused.
+
   The first row's message always names a head: no Citation is judged against a Ledger this clone never fetched.
   With no Ledger of its Registry in the clone, `check` stops at `E-CHECK-LEDGER` before any Citation's verdict; a
   number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` refuse

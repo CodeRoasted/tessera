@@ -1045,6 +1045,17 @@ is `E-ENTRY-UNREGISTERED`, its `next:` `tessr system fetch && tessr check --fetc
 `--fetched`, `ADR-4 was never allocated, though the ledgers were just fetched: claim it: tessr adopt
 docs/adr/ADR-4-x.md --plan`.
 
+(Amended on 2026-12-06, to sign.) In a Local-mode fixture whose adoption of `DEC-1` and `DEC-5` moves the counter to 5,
+a Citation of `DEC-3`, a number the counter skipped, is refused `E-CITE-UNKNOWN` with `DEC-3 was never allocated in
+registry dec, whose counter skipped it; expected an id the dec ledger holds, found DEC-3.`, while a Citation of `DEC-9`,
+above the counter, keeps `expected an id up to DEC-5`; `brief DEC-3` is refused `E-RESOLVE-UNKNOWN` with `the id was
+never allocated in registry dec, whose counter skipped it; expected an id the dec ledger holds, found DEC-3.`, and
+`brief DEC-9` keeps `expected an allocated id of dec (counter 5)`. A foreign Citation reads the same: where the scope
+`pub` adopts its `ADR-5` above a counter of 2, `pub::ADR-4` is refused `ADR-4 was never allocated in pub's registry adr,
+whose counter skipped it`, expecting `an id the adr ledger holds`, and `pub::ADR-9` keeps `an id up to ADR-5`. In a
+Registry whose `counter_start` is 10, adopting `DEC-10` and `DEC-12`, `DEC-3` is refused `DEC-3 was never allocated in
+registry dec; expected an id the dec ledger holds`, with no skip, and `DEC-11` with the skip.
+
 ## AC-70 — One verdict per Citation
 
 Over AC-26's, AC-55's, AC-56's and AC-69's fixtures, no Citation
