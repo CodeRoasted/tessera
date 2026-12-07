@@ -11881,9 +11881,6 @@ On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.m
 
 ## AC-517 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
 
-Decided, not built: the link edge in `brief`, in the citers and cites answers and on both doors, and the links the
-graph answer lists where C5 does not judge them.
-
 On a fixture whose registry `notes` (prefix `NOTE`, storage `docs/notes`) holds `NOTE-1.md`, with the headings `##
 Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - `NOTE-1.md` holds `[below](#limits)`;
@@ -11898,7 +11895,8 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
   `NOTE-1.limits`, the line of the definition in `NOTE-4` once, and the line of `README.md`, each ending `· link`; it
   lists `NOTE-3` once, on a line that does not end `· link`; it lists no line for the link `NOTE-1.md` holds, and
   none for the two links of `NOTE-5.md`;
-- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, and `--json` gives each `"kind": "link"`;
+- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, and `--json` gives each `"kind": "link"`
+  (decided, not built: the `kind`, since the decision on names states that a cites item carries none);
 - the answer of `/v1/citers` for `NOTE-1`, the MCP door's `citers` for it and the language server's references on
   its title hold the same four places with the kind `link`, and `NOTE-3`'s with the kind `address`;
 - `tessr check` exits 1 with two findings, `E-LINK-ANCHOR` for `#nowhere` and `E-LINK-TARGET` for `NOTE-9.md`, and
@@ -11906,7 +11904,8 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - with `check_links = false` declared for `notes`, `tessr check` exits 0 and `tessr brief NOTE-1` prints the same
   cited by lines; `tessr system graph --json` lists the two links of `NOTE-2.md` with `to` `NOTE-1` and
   `NOTE-1.limits`, `code` `null` and `judged` `false`, the two of `NOTE-5.md` with `to` `null` and `judged` `false`,
-  and the link of `README.md` with `judged` `true`;
+  and the link of `README.md` with `judged` `true` (decided, not built: the graph answer lists the citations inside a
+  root's text alone, and `README.md` is no Entry's document);
 - with `NOTE-2.md` matched by `citations.history`, its two lines in the brief of `NOTE-1` end as a history Citer's
   line ends, and `tessr check` gives no finding for the file; matched by `citations.exclude`, it has no line;
 - on a variant where the shape of `notes` declares `cited_from = ["notes"]`, the link of `README.md` is no finding,
@@ -11914,7 +11913,7 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - on a variant where `README.md` also links a File registry's file, with the anchor of one of its heading rows, no
   brief of that Registry's entries lists the link;
 - with `check_links = false` declared for `notes`, `tessr find notes --n 2 --follow cites` holds `NOTE-1` in
-  `followed`, reached as `cites NOTE-1`;
+  `followed`, reached as `cites NOTE-1` (decided, not built: `tessr find`, AC-496);
 - two runs of each command print the same bytes.
 
 ## AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies

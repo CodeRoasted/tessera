@@ -3187,10 +3187,12 @@ def _cited_line(cited: dict[str, Any], payload: dict[str, Any]) -> str:
 
 
 def _citer_line(item: dict[str, Any], payload: dict[str, Any]) -> str:
-    """One citer of the long brief's `== cited by` blocks (UGD-4), under its cited Address."""
+    """One citer of the long brief's `== cited by` blocks (UGD-4), under its cited Address; a link edge's ends
+    `· link`, before a history Citer's `· history` (ADR-7.2)."""
     return ((f'  {_shown_entry(payload, item["address"], None, item["title"])} · {item["path"]}:{item["line"]}'
              if item["address"] else f"  {item['path']}:{item['line']} · {UNNUMBERED_CITER}")
             + (f' · by name "{shown_span(item["span"])}"' if item["kind"] == "name" else "")
+            + (" · link" if item["kind"] == "link" else "")
             + (" · history" if item["history"] else ""))
 
 

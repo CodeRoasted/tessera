@@ -470,8 +470,9 @@ is the refusal code of a cite that does not resolve, else `null`.
 The request is a position, or `{"address"}`, with `"include_declaration"`. The answer is `{"address", "declaration",
 "citers": [{"path", "address", "kind", "span"?, "range"}]}`.
 
-`kind` is `address` or `name`. `span` is a name Citation's text as written. A range that ends on a later line, as a name
-crossing a line ending does, carries `end_line`.
+`kind` is `address`, `name` or `link` (a link edge, UGD-4: its range is the whole link). `span` is a name Citation's
+text as written. A range that ends on a later line, as a name or a link crossing a line ending does, carries
+`end_line`.
 
 ### 13.9. `POST /v1/brief`
 
@@ -517,8 +518,12 @@ The request is `{"tree"}`. No door may call it.
 The answer is `{"format", "coordinate", "configuration", "ledger_digest", "fetched", "engine_version", "scope",
 "scopes", "project", "slugs", "kinds", "nodes", "citations", "names"}`: one Judged tree's Knowledge graph under one
 Ledger view and one stamp. Its `format` is 3. Every node has the fields `list`, `resolve` and `brief` give it, a Global
-entry's case variants aside, and every Citation and judged link has its place. `fetched` is always `null`, since it
+entry's case variants aside, and every Citation and link has its place. `fetched` is always `null`, since it
 never fetches.
+
+- A link carries `judged`: `true` where `check` judges its file's links, `false` in a record file or a file of a
+  Registry that declares `check_links = false`, whose `code` is then `null`. A link `links.untracked` leaves unjudged is
+  not listed.
 
 - `scope` is the repository's own, `project.scope`, `null` where it declares none.
 - Every Citation carries the `scope` its target belongs to, and `verdict`. A Citation of a scope the configuration

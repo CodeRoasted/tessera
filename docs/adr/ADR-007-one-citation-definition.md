@@ -87,9 +87,10 @@ be missing from the brief.
   Citation or a zero-padded lookalike, and the link is judged by C5 alone (ADR-8.2), which says whether it
   lands. The link's text stays in the scope, so `[NOTE-11](notes/NOTE-11.md)` cites `NOTE-11` once, by its
   text. It landed with C5, so the scope never had a part that nothing judges.
-  - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link that lands on an Entry's document is an edge
-    to that Entry, and still no Citation.** The graph answer already lists it, with the kind `link` and the node it
-    names (ADR-30.2.1). The other readers of the Citation table list it too.
+  - *Amended* on 2026-12-06 (RUL-200; built on 2026-12-07, but for the walk of `tessr find`, which is not built):
+    **a link that lands on an Entry's document is an edge to that Entry, and still no Citation.** The graph answer
+    already lists it, with the kind `link` and the node it names (ADR-30.2.1). The other readers of the Citation table
+    list it too.
     - **The edge.** A link C5 reads (ADR-8.2: an inline link, an image or a reference definition, relative, outside
       code, in a markdown file of the Citation scope) whose destination resolves to the document of one Entry of a
       directory Registry is a link edge to that Entry. With a fragment that is the anchor of a heading, the edge is to
