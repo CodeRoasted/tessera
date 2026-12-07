@@ -4,6 +4,8 @@ row form); the citation, link and move clauses through the CLI on the fixture of
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from support.front_matter import DEC_1, GUIDE, MISREAD, SPEC_1, front_matter_repo
@@ -263,3 +265,103 @@ def test_the_fixture_is_the_criterion_s():
         lines = data.split("\n")
         assert lines[:4] == ["---", "status: accepted", f"see: {other}", "---"], lines
         assert lines[4].startswith(f"# {entry_id} — ") and lines[6].endswith("Decision"), lines
+
+
+# -- a title the front matter states ----------------------------------------------------------------------------------
+
+FRONT_TITLED = "---\neip: 1559\ntitle: Fee market change\nstatus: Final\n---\n\n## Abstract\n\nA fee.\n"
+"""ethereum/EIPs's shape: the title in the front matter, no level-1 heading, the sections at level 2."""
+
+
+@pytest.mark.parametrize("front, title", [
+    pytest.param("title: Fee market change", "Fee market change", id="plain"),
+    pytest.param("title:\tFee market change   # a comment", "Fee market change", id="plain-tab-comment"),
+    pytest.param("title: 'It''s a fee'", "It's a fee", id="single-quoted"),
+    pytest.param('title: "A \\"fee\\" # kept" # dropped', 'A "fee" # kept', id="double-quoted-escape-comment"),
+    pytest.param('title: "back\\\\slash \\/ tab\\tend"', "back\\slash / tab\tend", id="double-quoted-escapes"),
+    pytest.param("title: 5 rules", "5 rules", id="plain-digits"),
+    pytest.param("title: C# and F#", "C# and F#", id="plain-hash-inside-a-word"),
+    pytest.param("title: 'back\\slash'", "back\\slash", id="single-quoted-backslash-literal"),
+    pytest.param("title: Fee\ntitle: Again", "", id="two-title-lines"),
+    pytest.param("title: Fee market\n  change", "", id="continued"),
+    pytest.param("title: |\n  Fee market change", "", id="block-scalar"),
+    pytest.param("title: [Fee, market]", "", id="flow-collection"),
+    pytest.param("title: ~", "", id="null-tilde"),
+    pytest.param("title: null", "", id="null-word"),
+    pytest.param("title:", "", id="no-value"),
+    pytest.param("title: Fee: market", "", id="plain-holding-colon-space"),
+    pytest.param("title: Fee market:", "", id="plain-ending-colon"),
+    pytest.param("title: - Fee", "", id="sequence-entry"),
+    pytest.param('title: "Fee \\x41"', "", id="unknown-escape"),
+    pytest.param('title: "Fee', "", id="unclosed-double"),
+    pytest.param("title: 'Fee", "", id="unclosed-single"),
+    pytest.param('title: "Fee" market', "", id="text-after-quote"),
+    pytest.param('title: "Fee"# no space', "", id="comment-without-space"),
+    pytest.param('title: "  "', "", id="blank-quoted"),
+    pytest.param("  title: Nested", "", id="indented-key"),
+    pytest.param("titles: Fee", "", id="other-key"),
+    pytest.param("title:Fee", "", id="no-space-after-colon"),
+])
+def test_ac221_a_document_with_no_title_heading_takes_its_front_matter_title(front, title):
+    """UGD-8.1.6: the front matter's one top-level `title`, a scalar on its line alone, is the root's title when the
+    document has no title heading; a value a YAML reader would have to be guessed for gives none. Both forms read it,
+    and it declares nothing: the root's `text_line` stays 0 and no node is added."""
+    data = f"---\nstatus: Final\n{front}\nauthor: someone\n---\n\n## 1 Abstract\n\nA fee.\n"
+    for found in (table(data, "DEC-1"), table(data, "SPEC-1")):
+        assert found.root.title == title, \
+            f"front matter {front!r} under {found.root.address}: expected title {title!r}, got {found.root.title!r}"
+        assert found.root.text_line == 0, f"a front-matter title declares no id: text_line {found.root.text_line}"
+        assert [node.title.split()[-1] for node in found.nodes] == ["Abstract"], \
+            f"the front matter holds no node: {[node.title for node in found.nodes]}"
+
+
+def test_ac221_a_title_heading_wins_over_the_front_matter_title():
+    data = "---\ntitle: From the front matter\n---\n# DEC-1 — From the heading\n\n## Decision\n\nWe decide.\n"
+    found = table(data, "DEC-1")
+    assert (found.root.title, found.root.text_line) == ("DEC-1 — From the heading", 4), \
+        f"the heading is the title and declares the id: {(found.root.title, found.root.text_line)}"
+
+
+def test_ac221_a_heading_row_takes_no_front_matter_title():
+    """A File registry's heading row is read alone (UGD-12): a front matter above it in the file is no row's."""
+    data = "---\ntitle: The file\n---\n\nText before any row.\n"
+    assert default_table(data.encode("utf-8"), "DEC-1", row=True).root.title == "", \
+        "a heading row reads its title from its row heading alone"
+
+
+def test_ac221_brief_status_and_the_mcp_door_name_the_front_matter_title(world):
+    from support.mcp import Mcp, declare_mcp
+
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": FRONT_TITLED, "docs/spec/.keep": ""}, name="titled",
+                           adopt=("docs/dec",))
+    briefed = _brief(world, repo, "DEC-1")
+    assert briefed["node"]["title"] == "Fee market change", \
+        f"brief names the front matter's title: {briefed['node']}"
+    listed = world.tessr(repo, "status", "dec", "--json")
+    assert listed.code == 0, listed.out + listed.err
+    titles = {entry["address"]: entry["title"] for entry in listed.json()["entries"]}
+    assert titles == {"DEC-1": "Fee market change"}, f"status lists the front matter's title: {titles}"
+    declare_mcp(world, repo)
+    session = Mcp(world, repo)
+    served = session.data("brief", {"address": "DEC-1"})
+    assert served["node"]["title"] == "Fee market change", f"the MCP door's brief: {served['node']}"
+    assert session.close() == 0
+
+
+def test_ac221_move_renders_the_front_matter_title_into_the_name(world):
+    """UG-16.2: the name title a `registry move --template` renders is the Entry's title; a document with neither a
+    title heading nor a front-matter title is still refused `E-MOVE-TITLE`, alone."""
+    untitled = "---\nstatus: Final\n---\n\nNo title anywhere.\n"
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": FRONT_TITLED, "docs/dec/DEC-2.md": untitled,
+                                   "docs/spec/.keep": ""}, name="moved", adopt=("docs/dec",))
+    refused = world.tessr(repo, "registry", "move", "dec", "--template", "{PREFIX}-{n}-{title}.md", "--plan")
+    found = re.findall(r"^tessr: error\[(E-[A-Z-]+)\]: ([^:]+):", refused.err, re.MULTILINE)
+    assert (refused.code, found) == (1, [("E-MOVE-TITLE", "docs/dec/DEC-2.md")]), \
+        f"only DEC-2, titled nowhere, is refused: exit {refused.code}, {found}\n{refused.out}{refused.err}"
+    write_lf(repo / "docs/dec/DEC-2.md", "# Second\n\nNow headed.\n")
+    world.commit_all(repo, "DEC-2 titled")
+    plan = world.tessr(repo, "registry", "move", "dec", "--template", "{PREFIX}-{n}-{title}.md", "--plan", "--json")
+    assert plan.code == 0, plan.out + plan.err
+    moves = {move["from"]: move["to"] for move in plan.json()["moves"]}
+    assert moves == {"docs/dec/DEC-1.md": "docs/dec/DEC-1-fee-market-change.md",
+                     "docs/dec/DEC-2.md": "docs/dec/DEC-2-second.md"}, f"the rendered names: {moves}"

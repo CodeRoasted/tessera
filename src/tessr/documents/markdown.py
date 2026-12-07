@@ -171,6 +171,78 @@ def front_matter_end(lines: list[SourceLine]) -> int:
     return next((line.number for line in lines[1:] if _FRONT_MATTER_CLOSE.match(line.text)), 0)
 
 
+_FRONT_MATTER_TITLE = re.compile(r"title:(?:[ \t]+(.*))?\Z")
+_PLAIN_INDICATORS = "[]{}&*!|>%@`\"'#,"
+"""The characters a YAML plain scalar may not begin with (YAML 1.2.2, 7.3.3): a value opening with one is no plain
+title (`front_matter_title`)."""
+_ESCAPES = {"\\": "\\", '"': '"', "/": "/", "t": "\t"}
+"""The escapes a double-quoted title may hold: a backslash, a quote, a slash and a tab; any other escape makes it no
+title (`front_matter_title`)."""
+
+
+def _comment_free(rest: str) -> bool:
+    """Whether `rest`, what follows a quoted scalar on its line, is spaces and tabs, then possibly a comment."""
+    stripped = rest.lstrip(" \t")
+    return not stripped or (stripped.startswith("#") and stripped != rest)
+
+
+def _quoted(value: str) -> str | None:
+    """The text of a one-line YAML quoted scalar `value`, followed by nothing but spaces, tabs and a comment; None
+    for any other value."""
+    quote, out, index = value[0], [], 1
+    while index < len(value):
+        char = value[index]
+        if char == quote and quote == "'" and value[index + 1:index + 2] == "'":
+            out.append("'")
+            index += 2
+            continue
+        if char == quote:
+            return "".join(out) if _comment_free(value[index + 1:]) else None
+        if char == "\\" and quote == '"':
+            escaped = _ESCAPES.get(value[index + 1:index + 2])
+            if escaped is None:
+                return None
+            out.append(escaped)
+            index += 2
+            continue
+        out.append(char)
+        index += 1
+    return None
+
+
+def _plain(value: str) -> str | None:
+    """The text of a one-line YAML plain scalar `value`, its comment removed; None when it opens with an indicator,
+    holds `: ` or ends with `:` (a mapping, no scalar), or reads as YAML's null."""
+    if value[0] in _PLAIN_INDICATORS or value[:2] in ("- ", "? ", ": ") or value in ("-", "?", ":"):
+        return None
+    cut = re.search(r"[ \t]#", value)
+    text = (value[:cut.start()] if cut is not None else value).rstrip(" \t")
+    if ": " in text or ":\t" in text or text.endswith(":") or text in ("~", "null", "Null", "NULL"):
+        return None
+    return text
+
+
+def front_matter_title(lines: list[SourceLine]) -> str | None:
+    """The title the front matter states (UGD-8.1.6), None when it states none: the value of its one top-level
+    `title` key, written at the start of its line, when that value is a YAML scalar on that line alone, plain,
+    single-quoted or double-quoted, whose text, trimmed of spaces and tabs, is not empty. A front matter holding two
+    `title` lines, a value continued on the next line, a block scalar (`|`, `>`), a flow collection or an escape
+    other than `\\\\`, `\\"`, `\\/` and `\\t` states none: the reader never guesses which line or what text a
+    YAML reader would take."""
+    end = front_matter_end(lines)
+    found = [(index, match.group(1)) for index, line in enumerate(lines[1:end - 1], 1)
+             if (match := _FRONT_MATTER_TITLE.match(line.text)) is not None]
+    if len(found) != 1:
+        return None
+    index, value = found[0]
+    following = lines[index + 1].text if index + 1 < end - 1 else ""
+    value = (value or "").strip(" \t")
+    if not value or following[:1] in (" ", "\t"):
+        return None
+    text = _quoted(value) if value[0] in "'\"" else _plain(value)
+    return text.strip(" \t") or None if text is not None else None
+
+
 def _decode(raw: bytes) -> str:
     return raw.decode("utf-8", "replace").replace("\0", REPLACEMENT)
 

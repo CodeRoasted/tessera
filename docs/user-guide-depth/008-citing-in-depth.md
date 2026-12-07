@@ -24,6 +24,7 @@ is not one. ATX and setext headings both count.
 
 If the document has exactly one level-1 heading and it is the first heading, that heading is the Entry's title, and
 its content is the Entry root. Otherwise every heading is a section, level 1 included.
+A document with no such heading takes the title its front matter states, if any (section 1.6).
 
 A section's parent is the nearest preceding heading of lower level. Skipped levels are allowed: an H4 under an H2 is
 the H2's child.
@@ -131,6 +132,12 @@ For addresses, front matter is not markdown:
 - Lines and bytes keep their numbers in the file, and the front matter belongs to the root (A17).
 - No line of it is a field, a key or a `**<Name>:**` line, since an Entry's lead starts after its title heading
   (UGD-14).
+- It may state the Entry's title. When the document has no title heading (section 1.1), the value of the front
+  matter's `title` key is the Entry's title, as `brief`, `status`, the doors and a rename read it: one line
+  `title: <value>` at the start of its line, the value a YAML scalar written on that line alone, plain
+  (`title: Fee market change`), single-quoted or double-quoted. Front matter holding two `title` lines, a value
+  continued on the next line, a block scalar (`|`, `>`), a flow collection, `~` or `null`, or a double-quoted escape
+  other than `\\`, `\"`, `\/` and `\t`, states no title. A title heading wins over it, and it declares no id.
 
 For citations, front matter is read whole, as a YAML file is (UGD-8.2):
 
