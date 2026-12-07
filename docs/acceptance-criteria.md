@@ -11831,8 +11831,6 @@ On a fixture with a remote and no configuration landed, holding `proposals/0001-
 
 ## AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 
-Decided, not built: what the drafts and `E-FORM-NAME` say of a name that states 0.
-
 On a fixture with a remote and no configuration landed, holding `docs/decisions/0000-use-records.md` and `0001-a.md`
 to `0003-c.md` beside it, no file citing another:
 - `tessr setup declare docs/decisions --prefix ADR` writes `file_name = "{n:04}-{title}.md"` and an `exclude` that

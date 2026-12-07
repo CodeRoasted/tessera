@@ -12,7 +12,7 @@ from typing import Any, Iterable
 from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
-from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, is_year, parse_template,
+from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
                                unportable)
 from ..documents.rows import LOCATOR_MARK
 from ..foundation.errors import Diagnostic, TesseraError, fail, operand
@@ -85,6 +85,25 @@ class AdoptionPlan:
 def _error(code: str, location: str, message: str, expected: str, found: str, next_action: str,
            path: str | None = None) -> Diagnostic:
     return Diagnostic(code, location, message, expected, found, next_action, path=path)
+
+
+def refused_name_error(registry: Registry, path: str, outcome: Outcome, located: str | None = None) -> Diagnostic:
+    """`E-FORM-NAME` of a file whose name `registry`'s template refuses (UG-16.1), `located` its `path`. A name that
+    states 0 holds no number, since an id's number is at least 1 (ADR-4.2): its message says so, and its `next:` names
+    the exclusion and a rename to a number no file states, never the template's rendering of 0, which is the name the
+    file has; any other refused name is renamed to the template's rendering of its number, or owned by a template."""
+    if outcome.states_zero:
+        return _error("E-FORM-NAME", path,
+                      "the file name states 0, and an id's number is at least 1, so the file holds no number",
+                      "a number of 1 or more", f"the digits {outcome.digits}",
+                      f"if it is no record, exclude it (registries.{registry.key}.storage.exclude); if it is one, "
+                      "rename it so that its name states a number no file states", located)
+    return _error("E-FORM-NAME", path,
+                  f"the file name states a number the file-name template of `{registry.key}` cannot own",
+                  f"a name the template {registry.template.source} renders from a number >= 1",
+                  f"the digits {outcome.digits}",
+                  "rename the file to the template's rendering of its number, or declare a template that owns it",
+                  located)
 
 
 def known_next(registry: Registry, path: str, number: int, retired: bool, tracked: bool, successor: str | None,
@@ -760,12 +779,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
     for path in paths:
         outcome = registry.template.parse(registry.locator(path))
         if outcome.kind == REFUSED:
-            errors.append(_error("E-FORM-NAME", path,
-                                 f"the file name states a number the file-name template of `{registry.key}` cannot own",
-                                 f"a name the template {registry.template.source} renders from a number >= 1",
-                                 f"the digits {outcome.digits}",
-                                 "rename the file to the template's rendering of its number, or declare a template "
-                                 "that owns it"))
+            errors.append(refused_name_error(registry, path, outcome))
         elif outcome.kind == NOT_NUMBERED:
             stated = stated_number(registry.template.source, registry.prefix, registry.locator(path))
             if stated is not None:
