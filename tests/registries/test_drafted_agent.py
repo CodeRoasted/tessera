@@ -278,6 +278,50 @@ def test_ac476_the_validation_and_the_drafting_sync_refuse_a_tree_a_commit_refus
     assert check_codes(world, a, "--tree", "HEAD")[:2] == (0, [])
 
 
+SHAPED = ('\n[registries.decisions.shape]\nmax_lines = 6\nenforce = "new"\n'
+          '\n[[registries.decisions.shape.fields]]\nname = "Granted"\nvalue = "granted"\n')
+"""A shape for the decisions on new entries only: at most 6 lines, and a `granted` field, which DEC-1 to DEC-5, landed
+before it, lack."""
+
+
+def test_ac476_a_draft_its_shape_refuses_is_refused_before_its_grant_and_one_it_admits_validates(world):
+    """A draft is judged by its Registry's shape as the Entry its grant makes it, `enforce = "new"` judging it
+    (ADR-34.2.11.1): an 18-line draft of decisions under `max_lines = 6` is `E-SHAPE-LINES` in the staged tree, and
+    `draft stop --plan` refuses `E-DRAFT-FINDINGS`, so the grant is never followed by a commit the hook refuses; cut to
+    fit, its `granted` line left empty for the grant, the validation grants it and its commit passes."""
+    remote, a = cache(world, start=False)
+    world.git(a, "checkout", "-q", "main")
+    config = a / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace("\n[global]\n", SHAPED + "\n[global]\n", 1))
+    land(world, a, "decisions take a shape on new entries")
+    world.git(a, "checkout", "-q", "cache")
+    world.git(a, "merge", "-q", "--ff-only", "main")
+    ok(world.tessr(a, "draft", "start"), "draft start")
+    world.commit_all(a, "Draft every act")
+    minted = ok(world.tessr(a, "mint", "decisions", "Long one", "--json"), "mint").json()
+    draft, path = minted["id"], minted["path"]
+    skeleton = (a / path).read_text("utf-8")
+    assert skeleton == f"# {draft} — Long one\n\n**Granted:**\n", skeleton
+    write_lf(a / path, skeleton + "".join(f"\nLine {n}.\n" for n in range(1, 6)) + "\n## A\n\nx\ny\n")
+    assert len((a / path).read_text("utf-8").splitlines()) == 18
+    world.git(a, "add", "-A")
+    code, errors, _ = check_codes(world, a, "--tree", "staged")
+    assert (code, errors) == (1, [("E-SHAPE-LINES", f"{path}:1:3")]), \
+        f"the draft is new, so its shape judges it, but for its empty granted line: {errors}"
+    before = untouched(world, remote, a)
+    plan = world.tessr(a, "draft", "stop", "--plan")
+    assert plan.code == 1 and plan.err.splitlines()[0].startswith("tessr: error[E-DRAFT-FINDINGS]: tessr draft stop:"), \
+        plan.err
+    assert untouched(world, remote, a) == before
+    write_lf(a / path, skeleton + "\nOne line.\n")
+    world.git(a, "add", "-A")
+    assert check_codes(world, a, "--tree", "staged")[:2] == (0, [])
+    planned = ok(world.tessr(a, "draft", "stop", "--plan", "--json"), "the plan").json()
+    stopped = ok(world.tessr(a, "draft", "stop", "--digest", planned["sync"]["digest"]), "the validation")
+    committed_as_named(world, a, stopped.out.splitlines()[-1])
+    assert check_codes(world, a, "--tree", "HEAD")[:2] == (0, [])
+
+
 def test_ac476_over_fifty_seeded_trees_a_plan_that_prints_is_followed_by_a_commit_that_passes(world):
     remote, a, _, _ = agent_repo(world)
     world.git(a, "reset", "-q", "--hard")

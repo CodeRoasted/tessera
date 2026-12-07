@@ -50,6 +50,7 @@ import copy
 import hashlib
 import os
 import posixpath
+import re
 import tomllib
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -70,7 +71,7 @@ from ..config.template import DEFAULT_TEMPLATE, NUMBERED, REFUSED, Folded
 from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE
-from ..documents.shapes import EntryFacts, Shape, judge_entry, shape_of, tightens
+from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, judge_entry, shape_of, tightens
 from ..foundation.errors import (EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite, TesseraError,
                                  operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
@@ -2859,7 +2860,6 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
     of table rows has none (UG-14.1). The caller decides by tree kind."""
     if not judges_entries(registry):
         return {}
-    shape = registry.shape
     entries = [judgement.entries[number] for number in sorted(judgement.entries)
                if judgement.entries[number].resolves and numbers(number)]
     contents = {} if registry.is_file else tree.read_many(sorted({entry.path for entry in entries}))
@@ -2878,17 +2878,25 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
             piece = contents.get(entry.path)
             if piece is None:
                 continue
-        cited = tuple((citation.line, citation.start, citation.end, citation.address)
-                      for citation in scan_bytes(entry.path, piece, pattern))
-        facts = EntryFacts(entry.entry_id, registry.key, granted.get(entry.row.number), cited, owners)
-        found = [Diagnostic(finding.code, f"{entry.path}:{finding.line}:{finding.column}", finding.message,
-                            finding.expected, finding.found, finding.next,
-                            rewrites=() if finding.rewrite is None else (Rewrite(entry.path, *finding.rewrite),),
-                            path=entry.path)
-                 for finding in judge_entry(shape, outline(piece, registry.form, row=registry.is_file), facts, shift)]
+        found = shaped_document(registry, entry.path, piece, shift, EntryFacts(
+            entry.entry_id, registry.key, granted.get(entry.row.number), (), owners), pattern)
         if found:
             out[entry.row.number] = found
     return out
+
+
+def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, facts: EntryFacts,
+                    pattern: re.Pattern[str]) -> list[Diagnostic]:
+    """C6's findings of one document of `registry` (UG-14.1 to UG-14.4): `piece`, the bytes of the file at `path` or
+    of a row of it starting `shift` lines below its first, judged by the registry's shape through its form, `facts`
+    completed with the citations `pattern` scans in it."""
+    cited = tuple((citation.line, citation.start, citation.end, citation.address)
+                  for citation in scan_bytes(path, piece, pattern))
+    return [Diagnostic(finding.code, f"{path}:{finding.line}:{finding.column}", finding.message, finding.expected,
+                       finding.found, finding.next,
+                       rewrites=() if finding.rewrite is None else (Rewrite(path, *finding.rewrite),), path=path)
+            for finding in judge_entry(registry.shape, outline(piece, registry.form, row=registry.is_file),
+                                       replace(facts, citations=cited), shift)]
 
 
 def judged_shapes(git: Git, index: DerivedIndex, state: DesiredState, registry: Registry, judgement: Judgement,
@@ -2973,23 +2981,34 @@ def shape_notices(git: Git, index: DerivedIndex, state: DesiredState,
 
 
 def count_error(registry: Registry, judgement: Judgement, tree: Tree) -> Diagnostic | None:
-    """`E-SHAPE-COUNT` (UG-14.4): the judged tree holds more entries of a registry than its shape's `max_entries`,
-    once, at the first entry past the cap in the tree's order (file order for rows, path order for files)."""
+    """`E-SHAPE-COUNT` (UG-14.4): the judged tree holds more entries of a registry than its shape's `max_entries`, its
+    drafts counted as the entries their grant makes them (`counted_members`), once, at the first entry past the cap in
+    the tree's order (file order for rows, path order for files)."""
     cap = registry.shape.max_entries if registry.shape is not None else None
-    if cap is None or len(judgement.candidates) <= cap:
+    members = counted_members(registry, judgement)
+    if cap is None or len(members) <= cap:
         return None
-    past = judgement.candidates[cap]
+    past = members[cap]
     location = past
     if registry.is_file:
         row = judgement.rows.find(registry.locator(past)[1:])
         location = f"{registry.path}:{row.key_line}:{row.key_column}"
-    count = len(judgement.candidates)
+    count = len(members)
     return Diagnostic("E-SHAPE-COUNT", location,
                       f"registry {registry.key} holds {quantity(count, 'entry', 'entries')} in the {tree.label} tree, "
                       "over its shape's max_entries", f"at most {quantity(cap, 'entry', 'entries')}",
                       quantity(count, "entry", "entries"),
                       f"close entries of {registry.key} (remove each finished one, UG-13.2) until at most {cap} stand",
                       path=registry.path if registry.is_file else past)
+
+
+def counted_members(registry: Registry, judgement: Judgement) -> list[str]:
+    """The members `E-SHAPE-COUNT` counts, in the tree's order: the candidates and the drafts, each draft the entry its
+    grant makes it (ADR-34.2.11.1); a file registry's every row, in file order, a directory registry's candidate and
+    draft files, in path order."""
+    if registry.is_file:
+        return [registry.repo_path(row.locator) for row in (judgement.rows.rows if judgement.rows is not None else ())]
+    return sorted([*judgement.candidates, *judgement.drafts], key=lambda path: path.encode("utf-8", "surrogateescape"))
 
 
 # -- C4 ------------------------------------------------------------------------------------------------------
@@ -3464,6 +3483,12 @@ class Drafts:
     as its final id's will be, never `E-CITE-STALE`; a Citation of a granted id whose draft the tree does not state is
     then `E-CITE-PROVISIONAL`, a refusal still."""
 
+    shaped: Callable[[str], list[Diagnostic]] = lambda entry_id: []
+    """C6's findings of a draft of `stated` (UG-14.1 to UG-14.4), judged as the entry its grant makes it
+    (ADR-34.2.11.1): an entry the grant adds is new, so `enforce = "new"` judges it, but in the tree standing for the
+    registry's adoption commit, whose every entry is grandfathered (ADR-21.2); its `granted` lines as the grant leaves
+    them (`EntryFacts.drafted`)."""
+
     def stale(self, head: str) -> bool:
         """Whether a Citation of the Provisional id `head` is `E-CITE-STALE` (`entry_verdict`): a `map` grants it, outside
         the validation's judgement (`validating`), where it is judged as a draft's Citation, refused when the tree states
@@ -3509,12 +3534,27 @@ def draft_facts(state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                     for error in table["errors"]), tuple(node[0] for node in table["nodes"]))
         return documents[entry_id]
 
+    def shaped(entry_id: str) -> list[Diagnostic]:
+        draft = by_id[entry_id]
+        registry = draft.registry
+        if not judges_entries(registry) or rollout.staged(registry) and rollout.baseline(
+                tree.git, state.coordinate, registry.key, state.horizon) == rollout.JUDGED:
+            return []
+        data = tree.read(draft.path)
+        if data is None:
+            return []
+        piece, shift = (data, 0) if draft.row is None else (data[draft.row.start:draft.row.end], draft.row.line - 1)
+        facts = EntryFacts(entry_id, registry.key, None, (), owner_keys(state),
+                           DRAFT_FILLED if draft.member is None else DRAFT_ADOPTED)
+        return shaped_document(registry, draft.path, piece, shift, facts,
+                               token_pattern(state.prefixes(), state.relaxed()))
+
     return Drafts(granted, frozenset(by_id),
                   frozenset((draft.path, draft.row.line if draft.row is not None else 1) for draft in found
                             if draft.member is None), document,
                   frozenset(draft.entry_id for draft in found if draft.member is not None),
                   {draft.registry.entry_id(number): draft.entry_id for draft in found if draft.member is not None
-                   for number in [stated_number(draft)] if number is not None}, validating)
+                   for number in [stated_number(draft)] if number is not None}, validating, shaped)
 
 
 def stated_number(draft: Draft) -> int | None:
@@ -4468,6 +4508,8 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     shaped = [error for key, registry in state.registries.items()
               for error in shape_errors(git, index, state, registry, judgements[key], tree, heads[key],
                                         judged_entry)]
+    shaped += [error for entry_id in sorted(drafted().stated, key=lambda entry_id: entry_id.encode("utf-8"))
+               for error in drafted().shaped(entry_id)]
     errors = [error for error in errors + shaped if in_scope(error)]
     if flown:
         on_default: dict[str, frozenset[str]] = {}
@@ -4489,7 +4531,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     for key, registry in state.registries.items():
         counted = count_error(registry, judgements[key], tree)
         if counted is not None and (changed is None or in_scope(counted) or base_tree is None
-                                    or judge_tree(registry, base_tree).candidates != judgements[key].candidates):
+                                    or counted_members(registry, judge_tree(registry, base_tree)) != counted_members(registry, judgements[key])):
             errors.append(counted)
     if changed is not None:
         nodes = changed_nodes(index, state, tree, base_tree, changed, judgements, judge_tree) if only is None else set()

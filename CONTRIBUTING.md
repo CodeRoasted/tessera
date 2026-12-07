@@ -36,7 +36,10 @@ approving review of its head is the validation, and nobody types a command:
 2. **The validator validates.** `.github/workflows/validator.yml` reads the pull request again from the API. It acts
    only when an account that the Default branch's `.github/CODEOWNERS` names for every owned path the change touches
    has a standing approval of the present head, the branch is of this repository, and the change touches nothing
-   under `.github/`, `ci/` or `action.yml`. Such a pull request is validated at the desk: `tessr draft stop --plan`.
+   under `.github/`, `ci/` or `action.yml`, the gate, whose files decide what the App's key may do. A pull request
+   that changes the gate and drafts nothing has nothing to validate, and no check `validation` is posted on it; one
+   that changes the gate and drafts acts is refused: the gate change lands first in a pull request of its own, then
+   the branch, updated from `main`, is approved again and validated like any other.
    In a fresh clone of the approved commit it runs `tessr system fetch`, `tessr draft stop --plan`, `tessr draft stop
    --digest` of that plan and `tessr check`, with the build of `tessr` that the workflow pins (`TESSR_COMMIT`), never
    the Default branch's `src/`. It commits the result on the branch as the App, `Validate the draft`, signed by GitHub,
@@ -50,6 +53,18 @@ approving review of its head is the validation, and nobody types a command:
    approved commit itself, the App's attested validation commit on top of it, or a clean "Update branch" merge of the
    Default branch. So a push after the approval, a status a branch posts, and a head whose message skips CI all leave
    `verdict` short of success. Then auto-merge lands the pull request.
+
+A pull request may be stacked on another one's branch. While its base is not `main`, `verdict` is in progress,
+"waiting for its base, <branch>, to land on main": nothing reads what it drafts, and approving it validates nothing.
+When the base's pull request lands, change the stacked one's base to `main` (the repository does not delete a merged
+branch, so the host never does it by itself). The change rings `.github/workflows/base.yml`, and `verdict` runs again.
+Nothing made for the old base counts after it: a workflow run created or a review submitted before the base changed
+is not read, so the required jobs run again on a push (an update of the branch from `main`, which the ruleset's
+up-to-date rule asks for anyway once `main` moved) and the owner approves the head again, which validates it. A base
+that landed by squash leaves its commits on the stacked branch, unknown to `main`: until the branch is rebased onto
+`main`, its diff repeats the base's change, a gate file among it is refused as a change to the gate, and an update
+from `main` conflicts wherever the stacked branch changed the same lines; landing the base with a merge commit keeps
+the stack's history and avoids all three.
 
 What a head drafts is said on the pull request before anyone reviews it. On each new head, when its first workflow
 completes (`tessera`, within about a minute of the push), `verdict.yml` reads the head's plan with the pinned build, in

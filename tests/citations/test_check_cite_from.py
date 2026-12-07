@@ -183,3 +183,88 @@ def test_ac161_the_refusal_names_each_admitted_place_once_the_registry_first(wor
     refusal = errors_of(staged)[0]
     assert refusal["expected"] == "DEC-1 cited from the entries of adr or notes", \
         f"adr, listed in its own cited_from, is named once and first: {refusal}"
+
+
+MEMOS = """
+[registries.memos]
+prefix = "MEMO"
+title = "Memos"
+counter_start = 1
+
+[registries.memos.storage]
+kind = "directory"
+path = "docs/memos"
+"""
+
+
+def drafting(world, repo: Path) -> None:
+    """`repo` on the branch `work`, drafting every act, its line `drafting` committed (UG-3)."""
+    world.git(repo, "checkout", "-q", "-b", "work")
+    started = world.tessr(repo, "draft", "start")
+    assert started.code == 0, started.out
+    world.commit_all(repo, "Draft every act")
+
+
+def minted(world, repo: Path, registry: str, title: str) -> str:
+    """The Provisional id `tessr mint` prints for a draft of `registry` in a drafting tree."""
+    result = world.tessr(repo, "mint", registry, title, "--json")
+    assert result.code == 0, result.out
+    provisional = result.json()["id"]
+    assert "-draft-" in provisional, f"a drafting tree mints a Provisional id: {result.out}"
+    return provisional
+
+
+def test_ac161_a_draft_is_judged_from_its_registry(world):
+    """A draft is the entry of its registry its final id will be (ADR-34.2.11.1): a draft of notes, a file named after
+    its Provisional id, cites DEC-1 as NOTE-1 does, which adr's policy admits; a draft of memos and a drafted row of
+    tasks cite it from places that policy does not admit, each refused under its Provisional id (UG-14.4)."""
+    repo = repo_with(world, REGISTRIES + MEMOS, name="drafted")
+    drafting(world, repo)
+    note, memo = minted(world, repo, "notes", "Drafted note"), minted(world, repo, "memos", "Drafted memo")
+    task = minted(world, repo, "tasks", "Drafted task")
+    note_text = f"# {note} — Drafted note\n\nBuilds on DEC-1.\n"
+    memo_text = f"# {memo} — Drafted memo\n\nBuilds on DEC-1.\n"
+    tasks_text = (repo / "docs/tasks.md").read_text(encoding="utf-8") + "\nAs DEC-1 says.\n"
+    assert f"## {task} — Drafted task\n" in tasks_text, tasks_text
+    write(repo, {f"docs/notes/{note}.md": note_text, f"docs/memos/{memo}.md": memo_text, "docs/tasks.md": tasks_text})
+    world.git(repo, "add", "-A")
+    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    memo_at = f"docs/memos/{memo}.md:" + position(memo_text, "DEC-1")
+    task_at = f"docs/tasks.md:{tasks_text.count(chr(10))}:{len('As ') + 1}"
+    assert (staged.code, located(staged)) == (1, [("E-CITE-FROM", memo_at), ("E-CITE-FROM", task_at)]), \
+        f"the draft of notes is admitted, the draft of memos and the drafted row of tasks are not: {staged.out}"
+    said = [(error["message"], error["found"], error["next"]) for error in errors_of(staged)]
+    assert said == [
+        (f"{memo} cites DEC-1, an entry of registry adr, which may be cited only from the entries of adr or notes",
+         f"it cited from {memo}", 'move the citation, or add "memos" to cited_from in [registries.adr.shape]'),
+        (f"{task} cites DEC-1, an entry of registry adr, which may be cited only from the entries of adr or notes",
+         f"it cited from {task}", 'move the citation, or add "tasks" to cited_from in [registries.adr.shape]')], \
+        f"each draft is named by its Provisional id, and the place to add is its registry: {said}"
+    brief = world.tessr(repo, "brief", "DEC-1", "--tree", "staged", "--json").json()
+    marked = {item["path"]: item["outside_policy"] for group in brief["cited_by"] for item in group["citers"]}
+    assert marked == {"docs/adr/DEC-2.md": False, "docs/notes/NOTE-1.md": False, f"docs/notes/{note}.md": False,
+                      f"docs/memos/{memo}.md": True, "docs/tasks.md": True}, \
+        f"brief reads each draft's citation from its registry: {marked}"
+
+
+def test_ac161_a_draft_written_in_a_former_prefix_is_refused_under_its_declared_id(world):
+    """A drafted row of tasks whose heading writes the prefix tasks had before its change, JOB, is read in the declared
+    one, WORK (ADR-1.2, ADR-2.2): its citation of DEC-1, from a place adr's policy does not admit, names the citer by
+    the Provisional id in WORK, the id its validation grants from (UG-14.4)."""
+    repo = repo_with(world, name="former")
+    drafting(world, repo)
+    task = minted(world, repo, "tasks", "Drafted task")
+    tasks_text = (repo / "docs/tasks.md").read_text(encoding="utf-8") + "\nAs DEC-1 says.\n"
+    write(repo, {"docs/tasks.md": tasks_text})
+    world.commit_all(repo, "a drafted task citing DEC-1")
+    world.git(repo, "checkout", "-q", "main")
+    world.write_config(repo, REGISTRIES.replace('prefix = "JOB"', 'prefix = "WORK"'), remote="")
+    world.commit_all(repo, "tasks takes WORK")
+    assert world.tessr(repo, "setup", "converge").code == 0
+    world.git(repo, "checkout", "-q", "work")
+    world.git(repo, "merge", "-q", "--no-edit", "main")
+    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    declared = "WORK" + task[len("JOB"):]
+    refused = [(error["location"], error["found"]) for error in errors_of(staged) if error["code"] == "E-CITE-FROM"]
+    assert refused == [(f"docs/tasks.md:{tasks_text.count(chr(10))}:{len('As ') + 1}", f"it cited from {declared}")], \
+        f"{task}, written in the former prefix JOB, is the draft {declared}: {staged.out}"

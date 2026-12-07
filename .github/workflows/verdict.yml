@@ -4,7 +4,7 @@
 # override it. Only a run that holds the App's key can post `verdict`, and the key lives in the environment
 # `validation`, which only the Default branch's workflows enter. This file runs as the Default branch holds it, on
 # `workflow_run` alone: when a workflow of the event `pull_request` completes, since any of its jobs is a check the
-# ruleset may require, or when the review bell does. tests/system/test_action.py refuses a list that misses one, or
+# ruleset may require, or when the review bell or the base bell (base.yml, a change of the pull request's base) does. tests/system/test_action.py refuses a list that misses one, or
 # names a workflow that is not. A new head's `verdict` and `drafts` are first posted when its fastest workflow,
 # `tessera`, completes, within about a minute of the push; until then the ruleset reads `verdict` as expected, which
 # blocks a merge as a pending check does. There is no `pull_request_target` trigger: GitHub refuses it on a public
@@ -21,8 +21,9 @@
 # the build of `tessr` that TESSR_COMMIT pins (the same commit as validator.yml's) on the pull request's tree, which is
 # data to it, never code. A step that ran code on the runner could read every secret its job was given, so the App's
 # key stays in the job `verdict`, which never runs `tessr`. That job posts what `drafts` read as the App's check run
-# `drafts` and as one comment on the pull request, edited in place; the tests workflow reads the check run and runs no
-# test on a head that drafts acts, and on such a head `verdict` is in progress at best (ci/validator.py, "What a head
+# `drafts` and as one comment on the pull request, edited in place, which after the App's validation says what it
+# granted, read from the App's check run `validation`; the tests workflow reads the check run `drafts` and runs no test
+# on a head that drafts acts, and on such a head `verdict` is in progress at best (ci/validator.py, "What a head
 # drafts").
 #
 # When a push lands after an approval and the new head is not one it covers, the job `verdict` dismisses that approval
@@ -30,7 +31,7 @@
 name: verdict
 on:
   workflow_run:
-    workflows: [identity, review, tessera, tests, tests-macos, tests-windows]
+    workflows: [base, identity, review, tessera, tests, tests-macos, tests-windows]
     types: [completed]
 permissions:
   actions: read

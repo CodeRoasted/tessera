@@ -97,6 +97,9 @@ class Judgement:
     entries: dict[int, EntryState] = field(default_factory=dict)
     unregistered: list[str] = field(default_factory=list)
     candidates: list[str] = field(default_factory=list)
+    drafts: dict[str, str] = field(default_factory=dict)
+    """Each draft file of a directory registry (UG-3), by its path, with the Provisional id it is named after in the
+    declared prefix: no candidate, yet a file of the registry, so a line it holds lies in the registry's place."""
     shallow_reason: str | None = None
     rows: RowTable | None = None
     data: bytes | None = None
@@ -183,6 +186,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
     judgement = Judgement(registry, head, tree)
     judgement.candidates = sorted((path for path in files if registry.is_candidate(path)),
                                   key=lambda path: path.encode("utf-8", "surrogateescape"))
+    judgement.drafts = {path: entry_id for path in files if (entry_id := registry.draft_of(path)) is not None}
     rows = tuple(row for row in head.rows if row.state not in VACATED) if head is not None else ()
     _vacated(git, registry, head, judgement, index)
     absent: list[Row] = []
@@ -690,8 +694,9 @@ def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex
 
 def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]:
     """The place a line of the judged tree lies in, as a cite-from policy names it (UG-14.4): the key of the registry
-    whose entry holds it (a candidate file of a directory registry, or a row of a file registry, registered or not),
-    None outside every entry (source code, a file of no registry, a file registry's preamble)."""
+    whose entry holds it (a candidate file of a directory registry or a draft's file, or a row of a file registry,
+    registered, drafted or neither), None outside every entry (source code, a file of no registry, a file registry's
+    preamble). A draft is judged as the entry of its final id will be (ADR-34.2.11.1)."""
     files: dict[str, str] = {}
     rows: dict[str, tuple[str, list[tuple[int, int]]]] = {}
     for judgement in judgements.values():
@@ -700,7 +705,7 @@ def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]
             table = judgement.rows.rows if judgement.rows is not None else []
             rows[judgement.registry.path] = (key, [(row.line, row.last_line) for row in table])
         else:
-            files.update((path, key) for path in judgement.candidates)
+            files.update((path, key) for path in [*judgement.candidates, *judgement.drafts])
 
     def place(path: str, line: int) -> str | None:
         if path in files:
@@ -713,8 +718,9 @@ def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]
 
 def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
     """Who holds a line of the judged tree, as `E-CITE-FROM` names its subject (UG-14.4): the entry whose file or row
-    holds it, by its id (the entry a ledger row resolves to, else the number its file name or row states), else
-    `the preamble of <file>` for a file registry's text outside every row, else the file's path."""
+    holds it, by its id (the entry a ledger row resolves to, else the number its file name or row states, else the
+    Provisional id a draft's file name or row writes, in the declared prefix), else `the preamble of <file>` for a
+    file registry's text outside every row, else the file's path."""
     files: dict[str, str] = {}
     rows: dict[str, list[tuple[int, int, str | None]]] = {}
     for judgement in judgements.values():
@@ -723,8 +729,10 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
             held: list[tuple[int, int, str | None]] = []
             for row in judgement.rows.rows if judgement.rows is not None else ():
                 owner = judgement.owner_of(registry.repo_path(row.locator))
+                drafted = row_draft(registry, row)
                 name = (owner.entry_id if owner is not None else
-                        registry.entry_id(row.number) if row.number is not None else None)
+                        registry.entry_id(row.number) if row.number is not None else
+                        registry.declared_form(drafted[0]) if drafted is not None else None)
                 held.append((row.line, row.last_line, name))
             rows[registry.path] = held
             continue
@@ -733,6 +741,7 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
             outcome = registry.template.parse(registry.locator(path)) if owner is None else None
             files[path] = (owner.entry_id if owner is not None else
                            registry.entry_id(outcome.number) if outcome.kind == NUMBERED else path)
+        files.update(judgement.drafts)
 
     def citer(path: str, line: int) -> str:
         if path in files:
