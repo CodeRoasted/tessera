@@ -2020,3 +2020,39 @@ The decisions rest on the adoption measurement of six public repositories, Decem
 the drafts and the refusal of point 5, are decided and not built.
 
 **Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.
+
+## RUL-200 — A link to an Entry's document is an edge its readers list and no Citation; the first day has one order, and init names what is left to adopt
+
+**Date:** 2026-12-06.
+
+**Decision:**
+
+1. **A link is no Citation.** A Citation stays one token, judged by `check`'s citations arm and rewritten by the
+   exact-token rewriter. Nothing of that arm judges a link, and a link's destination is still read as a path.
+2. **A link that lands on an Entry's document is an edge to that Entry, of the kind `link`.** With a fragment that is
+   the anchor of a heading, the edge is to the node that heading declares. The graph answer already holds this edge.
+   `brief`, the citers and cites answers, the MCP door and the LSP door list it too, between two entries, each marked
+   by its kind. A link whose own text cites the Entry it lands on is listed once, as that Citation.
+3. **The edge is read wherever a Citation is read, judged or not.** In history, and in the files of a Registry that
+   leaves its links unjudged, a link is read and never judged. What a tree's readers list does not depend on what its
+   configuration judges.
+4. **A link has the two findings of the links arm, and no other.** It is given no verdict of a Citation, the Cite-from
+   policy's included, and it records no identity of the section it names.
+5. **A link is rewritten as a path.** An act of Tessera that renames a file rewrites the links to it, as built. A link
+   left dead because its Entry's file moved, where git proves the move, has one rewrite, which `tessr fix` applies. A
+   link's fragment is never rewritten: a section that moves is followed by its citations, and its links are repaired
+   by hand.
+6. **Four limits stand.** A link into a File registry's file is no edge. A link to an HTML `id` is no edge. A declared
+   field that cites, and the `cites` predicate of `tessr find`, read citations alone. A link whose text cites one
+   Entry and whose destination lands on another has no finding.
+7. **The first day has one order: land the configuration, then `tessr init`.** While the Default branch holds no
+   configuration, every `next:` ends on that command, the one `tessr setup declare` prints included.
+8. **`tessr init` names the adoption plan while a document of a declared Registry has no number**, and it answers
+   that nothing is left to run only when none remains. It grants no number to a file that states none: such a grant
+   is for good, and its owner reads the plan first.
+
+The decisions rest on the adoption measurement of six public repositories, December 2026, read again on three of the
+pinned clones and on a fixture for this ruling. Points 2 and 3, the rewrite of point 5 that `tessr fix` applies, and
+points 7 and 8 are decided and not built.
+
+**Informs:** RUL-113; RUL-125; ADR-7.2; ADR-7.5; ADR-8.2; ADR-26.2.3; ADR-26.2.21; ADR-30.2.1; ADR-36.2.9.

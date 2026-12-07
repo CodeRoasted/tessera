@@ -251,6 +251,50 @@ may filter on and what each filter leaves, with no text.
   landing no convergence has run, and the chain is what creates the ledgers and validates what landed. **What breaks
   if this is wrong:** `land .tessera/registries.toml on the default branch`, the line these commands printed, names
   no command to run, and a line per command would give one state as many routes as there are commands.
+- *Amended* on 2026-12-06 (RUL-200; decided, not built): **a declaration's line is that line too, and `init`
+  names what is left to adopt.**
+  - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
+    `next:` of `tessr setup declare` is the row of the table above for the branch checked out, with the `git add`
+    operands of section 2.21: `.tessera/registries.toml`, then each declared folder that holds an untracked document.
+    On `main` with a remote it is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" &&
+    git push origin main && tessr init`. It names no adoption. The declaration, the commit hook's `notice[config]`,
+    the draft and every refusal then end on one command.
+  - **`init` reports the documents that have no number.** After step 3, the chain reads the Default branch's commit
+    for the candidates no Ledger row resolves to, the files `tessr check --tree default` refuses
+    `E-ENTRY-UNREGISTERED`. For each Registry that holds one, in key order, it prints `not adopted: <n> files of
+    <path> are not numbered (<first> …); if they are not records, declare candidates = "named"`, and `1 file of
+    <path> is not numbered (<file>); if it is not a record, …` for one. Its last line is then `next: tessr adopt
+    <path>… --plan; then, once adopted: tessr init`, the paths in that order.
+  - **The order of the last line.** The commit of `.gitattributes` comes first, as above, then the adoption, then
+    `tessr setup agents`. `--json` gives the same `next`, and the answer of the step `converge` lists the files under
+    `unregistered`, each `{"registry", "path"}`. `next` is null only when no such file remains and the agents' files
+    are as this build writes them, so null keeps its one meaning.
+  - **`init` grants no number to a file that states none.** The first convergence adopts the files whose names state
+    a number (ADR-5.2): it grants what the documents already say. A file that states none takes a new number, for
+    good, so its adoption is named by its plan (section 2.21).
+  - **Once a configuration has landed**, a further declaration's line is section 2.21's, unchanged: it ends on the
+    plan of its adoption, and on `tessr init` after it in a clone with no hook.
+  - **What breaks if this is wrong.** On a fixture of 2026-12-06, a folder of two numbered documents and one that
+    states no number, with a remote and no configuration landed, `tessr setup declare` prints `… && git push origin
+    main && tessr adopt docs/specs --plan; then, once adopted: tessr init`, and the commit that line names prints
+    `next: git push origin main && tessr init`: two orders for one state, seconds apart. Both orders reach the same
+    Ledger, three entries bound to the same three files, so neither order is a constraint. After the second, `init`
+    ends `next: tessr setup agents`, and once the agents' files are written `tessr init --json` answers `"next":
+    null`, while `tessr check --tree default` refuses the third document `E-ENTRY-UNREGISTERED`: a set-up reported
+    complete over a tree the gate refuses.
+    - **With the adoption added to the hook's line**, the two lines agree, and a user who types `tessr init`, the
+      command every other line names, still ends in that state. The line would also name an adoption where every
+      file is numbered and the first convergence leaves nothing to adopt, as in four of the five public repositories
+      adopted on 2026-12-06. In the fifth, rust-lang/rfcs, `init` ended `next: tessr setup agents` with nine files
+      unregistered.
+    - **With the declaration's line made conditional**, the lines agree only where no file is unnumbered, and the
+      condition is read from the working tree at the declaration, which the commit that lands need not match.
+    - **With `init` adopting such files**, each takes a number for good with no plan read. On rust-lang/rfcs as
+      adopted that day, nine annexes of one record would have taken `RFC-4017` to `RFC-4025`. A second run of `init`
+      would number whatever unnumbered file had landed since, so the chain would no longer be harmless to run twice.
+  - **When built:** the clauses of AC-299 and AC-318 that state a declaration's line while the Default branch holds
+    no configuration are restated to this line, with section 2.21's table, row 2, and the guide's first chapters.
+    AC-519 holds the test.
 - **`tessr init --json` answers the chain, not its last step.** `steps` lists each step that ran, in order, each
   `{"step", "answer"}` with the answer its own command gives; a draft that kept the file answers `{"drafted": false,
   "path"}`. A step that refuses adds `refused`, that step's name, then `error` and `exit` as every refusal carries
@@ -1631,6 +1675,10 @@ marked decided, not built.
       `tessr setup agents`; in a clone with no hook it also installs them. **What breaks if this is wrong:** keyed
       on the hook alone, the declaration that writes the first configuration also writes the hook, so its `next:`
       drops `tessr init`: the route ends with no validation of what landed and no `next: tessr setup agents`.
+    - *Amended* on 2026-12-06 (RUL-200; decided, not built): **before the first landing the line names no
+      adoption.** While the Default branch, as last fetched, holds no configuration, the line ends `&& tessr init`
+      straight after the landing, and `init` names the adoption plan of whatever the first convergence leaves
+      unnumbered (section 2.3). Once a configuration has landed, the line is as above.
   - **One rule for `check_links`, one writer** (built on 2026-11-17; amended and built on 2026-11-17). Whatever writes a
     Registry's table, the draft of `init`, `tessr setup declare`, `tessr setup detect` for a Registry the default
     branch does not declare, or `tessr registry move` of a Registry with no entry (ADR-8.2), writes `check_links =
@@ -3808,3 +3856,4 @@ which change only where their output is quoted.
 - AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised
 - AC-467 — Every next: line of the guide and the manual follows the grammar
 - AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
+- AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
