@@ -112,7 +112,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     gives it; `span` its text as written; `node` the deepest node holding it; `within` its bytes inside its root's
     text, and for a link `destination`, its destination's bytes there; `range` its place in the file as
     `/v1/citers` answers it with `"units": "utf-32"`.
-    - *Amended* on 2026-12-06 (RUL-draft-77604f-1; decided, not built): **a link is listed whether or not C5 judges it.**
+    - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link is listed whether or not C5 judges it.**
       `citations` also lists a relative markdown link written in a history file, or in a file of a Registry that
       declares `check_links = false`. Such a link carries `to` as above, `code` `null` and `judged` `false`, and
       `history` as a Citation carries it. Every other link carries `judged` `true`. A link `links.untracked` leaves

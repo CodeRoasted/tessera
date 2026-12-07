@@ -409,7 +409,7 @@ with, including on the commits that change the configuration itself.
     excludes, so the message is a function of the tree the stamp names. **What breaks if this is wrong:** 73 of
     a private repository's 114 dead links point into ignored sibling checkouts, and each was told to correct a path that is
     right.
-  - *Amended* on 2026-12-06 (RUL-draft-77604f-1; decided, not built): **a link left dead by a move git proves has one
+  - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link left dead by a move git proves has one
     rewrite.** When the resolved path is the path a Ledger row records for an Entry, and the Judged tree holds that
     Entry at another path, followed as `resolve` follows it (ADR-5.2), the finding is still `E-LINK-TARGET`. Its
     message is `the link to <destination> resolves to <path>, the recorded path of <id>, which git shows moved to
@@ -1015,4 +1015,4 @@ with, including on the commits that change the configuration itself.
 - AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
 - AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
-- AC-draft-77604f-3 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
+- AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies

@@ -11830,7 +11830,7 @@ On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.m
   none, `tessr setup declare proposals --prefix SE` writes `id_width = 4` and prints the line that begins `ids:
   written at 4 digits`; with one token of four digits and three with none, it writes no `id_width` line.
 
-## AC-draft-77604f-2 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
+## AC-517 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
 
 Decided, not built: the link edge in `brief`, in the citers and cites answers and on both doors, and the links the
 graph answer lists where C5 does not judge them.
@@ -11868,7 +11868,7 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
   `followed`, reached as `cites NOTE-1`;
 - two runs of each command print the same bytes.
 
-## AC-draft-77604f-3 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
+## AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
 
 Decided, not built: the message and the `next:` of `E-LINK-TARGET` for such a link, and the rewrite `tessr fix` plans.
 
@@ -11894,7 +11894,7 @@ holds `[wire](./SPEC-1-wire-format.md)`, after `git mv docs/specs/SPEC-1-wire-fo
   leaves it, and the two links of `NOTES.md` are rewritten as above;
 - two runs of `tessr fix --plan` print the same bytes.
 
-## AC-draft-77604f-4 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
+## AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
 
 Decided, not built: a declaration's line before the first landing, and what `tessr init` reports and names after the
 first convergence.

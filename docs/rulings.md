@@ -2021,7 +2021,7 @@ the drafts and the refusal of point 5, are decided and not built.
 
 **Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.
 
-## RUL-draft-77604f-1 — A link to an Entry's document is an edge its readers list and no Citation; the first day has one order, and init names what is left to adopt
+## RUL-200 — A link to an Entry's document is an edge its readers list and no Citation; the first day has one order, and init names what is left to adopt
 
 **Date:** 2026-12-06.
 

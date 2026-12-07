@@ -87,7 +87,7 @@ be missing from the brief.
   Citation or a zero-padded lookalike, and the link is judged by C5 alone (ADR-8.2), which says whether it
   lands. The link's text stays in the scope, so `[NOTE-11](notes/NOTE-11.md)` cites `NOTE-11` once, by its
   text. It landed with C5, so the scope never had a part that nothing judges.
-  - *Amended* on 2026-12-06 (RUL-draft-77604f-1; decided, not built): **a link that lands on an Entry's document is an edge
+  - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link that lands on an Entry's document is an edge
     to that Entry, and still no Citation.** The graph answer already lists it, with the kind `link` and the node it
     names (ADR-30.2.1). The other readers of the Citation table list it too.
     - **The edge.** A link C5 reads (ADR-8.2: an inline link, an image or a reference definition, relative, outside
@@ -297,7 +297,7 @@ be missing from the brief.
 - **Count a declaration as a Citation.** A self-edge on every Entry.
 - **A link destination equal to an Entry's bound path as a Citation of that Entry.** The Citation table
   would depend on the Ledger's locators, a second definition beside the token. Such a link is an edge of its own
-  kind, which the readers list and C4 never judges (section 2; RUL-draft-77604f-1).
+  kind, which the readers list and C4 never judges (section 2; RUL-200).
 - **A link edge only where links are judged.** A Registry found over existing documents is drafted with its links
   unjudged, so the repositories that link most would show no link edge.
 - **Rewriting a link's fragment when its section moves.** The fragment is a heading's text, read by another rule than
@@ -319,7 +319,7 @@ be missing from the brief.
 - AC-78.a — A declaration is not a Citation
 - AC-160 — History citations are resolved, listed and never failed
 - AC-175 — A link destination is not a Citation
-- AC-draft-77604f-2 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
+- AC-517 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
 - AC-369 — In text read whole, a padded id may be a fixture: E-CITE-PADDED names the exclusion and tessr fix plans no rewrite there, and E-CITE-UNKNOWN's next line is one action that names no exemption
 - AC-221 — Front matter is not markdown
 - AC-235 — A refusal's advice offers a code span only where a code span exempts
