@@ -2840,10 +2840,10 @@ start plus 15 s, never later. With the engine's own start, the same command star
 
 A setting the engine reads that is not a value of its kind is refused before any engine starts: with
 `TESSR_ENGINE_IDLE_SECONDS` set to `bogus`, to `inf`, to `nan` and to `0`, with `TESSR_MINT_RETRY_SECONDS` set to `-1`
-and with `TESSR_RECORD_CACHE_BYTES` set to `1.5`, `tessr status` exits 1 within 1 s with `E-CONFIG-ENV` located at the
-variable's name, its `found` the value and its `next` naming the variable and its default, and no engine process of the
-clone runs; an engine started directly under such a value writes that refusal to `engine.log` as one line and exits
-without taking the lock.
+and with `TESSR_RECORD_CACHE_BYTES` set to `1.5`, `tessr status` exits 1 with `E-CONFIG-ENV` located at the variable's
+name, its `found` the value and its `next` naming the variable and its default, no engine process of the clone runs and
+`engine.log` gains no line; an engine started directly under such a value writes that refusal to `engine.log` as one
+line and exits without taking the lock.
 
 A client that cannot create its socket fails at once. In a client process where the creation of a
 socket is refused (a shim whose `socket.socket` raises `OSError`), `tessr status`, with an engine of the clone running
