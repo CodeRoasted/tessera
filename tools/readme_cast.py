@@ -65,7 +65,7 @@ class Step:
 
 SCREENS = (
     (Step("tessr brief DEC-1", 0),),
-    (Step("sed -i 's/^## Decision$/## Store/' docs/decisions/DEC-1.md", 0),
+    (Step("sed -i.bak 's/^## Decision$/## Store/' docs/decisions/DEC-1.md", 0),
      Step('git commit -am "Rename the decision"', 1),
      Step("tessr fix", 0),
      Step('git commit -am "Rename the decision"', 0)),

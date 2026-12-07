@@ -1,0 +1,252 @@
+# The test suite's macOS leg: the parts tests.yml runs on Linux, the same selection by event and the same pytest step,
+# on hosted macOS runners, with no `continue-on-error`. Its verdict `macos` reads its parts as `linux` reads the Linux
+# ones (tools/tests_ran.py). It is not a required check; the README and the guide say Tessera runs on macOS, and this
+# leg is the run that carries that claim. It is a workflow of its own so that `verdict`, which a `tests` run's
+# completion starts, never waits for it; its own completion starts `verdict` again (verdict.yml).
+# The runner is macos-26, the image `macos-latest` names on 2026-12-06 (macOS 26, arm64, 3 M1 vCPUs, 7 GB), pinned as
+# the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
+# unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
+# an account on any plan below Enterprise runs at most 5 macOS jobs at once, so the parallel half is cut in 5 slices,
+# the most that run together; the nightly's slow part waits for a free one.
+# Measured on macos-26 (macOS 26.7.2, arm64, 3 vCPUs, Python 3.12.10), the parallel half in 5 slices (runs 47686641146
+# and 47690634957, 2026-12-06): the slices' pytest times 1453 s to 2310 s, their jobs 25 min 22 s to 39 min 28 s from
+# start to end, each job's tools about 2 min. Each part's `timeout-minutes` is 60, the longest job measured and a half
+# again. The slow part has not run on macOS yet; the Linux one takes 522 s to 638 s.
+# A head that drafts acts runs no test here either: the job `drafting` is tests.yml's.
+# No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
+name: tests-macos
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      marks:
+        description: The tests to run, by pytest mark.
+        type: choice
+        options: ["all", "slow"]
+        default: "all"
+      python:
+        description: The Python version.
+        type: choice
+        options: ["3.12", "3.13", "3.14"]
+        default: "3.12"
+  schedule:
+    - cron: "23 3 * * *"
+permissions:
+  contents: read
+env:
+  MARKS: ${{ github.event_name == 'schedule' && 'all' || inputs.marks || 'not slow' }}
+  PYTHON: ${{ inputs.python || '3.12' }}
+  # A test whose tool the parts install fails there when the tool is missing, instead of skipping (CONTRIBUTING.md).
+  TESSERA_TESTS_REQUIRE: claude pre-commit
+  # The tools' versions, the same as tests.yml's (tests/system/test_install.py checks it); each platform's sha256
+  # stays beside its download.
+  CLAUDE_CODE_VERSION: "2.1.327"
+  NODE_VERSION: "22.23.5"
+  NODE_OLD_VERSION: "20.20.2"
+  VSCODE_VERSION: "1.146.0"
+concurrency:
+  group: tests-macos-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+jobs:
+  # Whether the head drafts acts, on the App's word alone: the Default branch's reader, never this tree's.
+  drafting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      drafting: ${{ steps.drafting.outputs.drafting }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: ci
+          persist-credentials: false
+      - name: does this head draft acts
+        id: drafting
+        shell: bash
+        env:
+          READ_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # A reader that cannot answer (a Default branch whose ci/validator.py predates `drafting`) runs every test.
+        run: |
+          python3 -I ci/validator.py drafting || {
+            echo "::warning title=tests::the Default branch's reader did not answer, so every test runs"
+            echo "drafting=false" >> "$GITHUB_OUTPUT"
+          }
+  # The macOS leg: the same parts as the Linux leg, on hosted macOS runners, in parallel with it. Every tool the Linux
+  # parts install is installed here from its macOS arm64 download, checked against its sha256; zsh is the system's.
+  macos-part:
+    name: macos part ${{ matrix.part }}
+    needs: [drafting]
+    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "slow"]' || '["1", "2", "3", "4", "5"]') }}
+    env:
+      PART: ${{ matrix.part }}
+      SHARDS: "5"
+      DISABLE_AUTOUPDATER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON }}
+      - name: install the test tools
+        shell: bash
+        run: >-
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
+          -r .github/test-requirements.txt
+      # The darwin-arm64 `claude` of the same channel and version as the Linux part's: its sha256 read from the
+      # release manifest, from the npm package @anthropic-ai/claude-code-darwin-arm64 at that version (whose tarball
+      # matched its registry integrity) and from the downloaded bytes, the three agreeing (2026-12-06).
+      - name: install Claude Code
+        shell: bash
+        env:
+          CLAUDE_CODE_SHA256: 76d48205c926c8a6978cfc2171b631bcd01e20bbadd085638bb2ec57bea91c5b
+        run: |
+          bin="$RUNNER_TEMP/claude-code"
+          mkdir -p "$bin"
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$bin/claude" \
+            "https://downloads.claude.ai/claude-code-releases/$CLAUDE_CODE_VERSION/darwin-arm64/claude"
+          echo "$CLAUDE_CODE_SHA256  $bin/claude" | shasum -a 256 --check --strict -
+          chmod +x "$bin/claude"
+          test "$("$bin/claude" --version | cut -d' ' -f1)" = "$CLAUDE_CODE_VERSION"
+          echo "$bin" >> "$GITHUB_PATH"
+      # Node's darwin-arm64 archives, each sha256 read from its SHASUMS256.txt.asc, whose signature verifies against a
+      # key of github.com/nodejs/release-keys, and from the downloaded bytes, the two agreeing (2026-12-06). Node 20 is
+      # the Linux part's, accepted and contained as there: never first on the PATH, never given the job token, offline.
+      - name: install Node, Node 20 for AC-218's refusal, and the extension's dependencies
+        shell: bash
+        env:
+          NODE_SHA256: d0c68c321161bb2c6483efea9a343010dea8e5e7f60d73c6a7eba140016d662f
+          NODE_OLD_SHA256: 6375a1d4421bc04ab284ba89459df788a78c49c89e83c463d0eede47e2efc07b
+        run: |
+          for pair in "node $NODE_VERSION $NODE_SHA256" "node-old $NODE_OLD_VERSION $NODE_OLD_SHA256"; do
+            set -- $pair
+            curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$1.tar.xz" \
+              "https://nodejs.org/dist/v$2/node-v$2-darwin-arm64.tar.xz"
+            echo "$3  $RUNNER_TEMP/$1.tar.xz" | shasum -a 256 --check --strict -
+            mkdir -p "$RUNNER_TEMP/$1"
+            tar -xJf "$RUNNER_TEMP/$1.tar.xz" -C "$RUNNER_TEMP/$1" --strip-components=1
+            test "$("$RUNNER_TEMP/$1/bin/node" --version)" = "v$2"
+          done
+          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
+          (cd editors/vscode && PATH="$RUNNER_TEMP/node/bin:$PATH" npm ci --ignore-scripts --no-audit --no-fund)
+      # VS Code 1.146.0's darwin-arm64 archive: its sha256 read from the update service's release record and from the
+      # downloaded bytes, the two agreeing (2026-12-06). `ditto` unpacks it with the app's symbolic links, and the PATH
+      # gets a link to its `code`, which resolves its app through the link, as VS Code's own shell command does.
+      # Proprietary, used under Microsoft's terms, never redistributed.
+      - name: install VS Code
+        shell: bash
+        env:
+          VSCODE_SHA256: 6e8d27ee0c5a8f2aa3c43e373407eecd11c270c3fe7f46100ef682aac14bb648
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/vscode.zip" \
+            "https://update.code.visualstudio.com/$VSCODE_VERSION/darwin-arm64/stable"
+          echo "$VSCODE_SHA256  $RUNNER_TEMP/vscode.zip" | shasum -a 256 --check --strict -
+          ditto -x -k "$RUNNER_TEMP/vscode.zip" "$RUNNER_TEMP/vscode"
+          mkdir -p "$RUNNER_TEMP/vscode-bin"
+          ln -s "$RUNNER_TEMP/vscode/Visual Studio Code.app/Contents/Resources/app/bin/code" "$RUNNER_TEMP/vscode-bin/code"
+          test "$("$RUNNER_TEMP/vscode-bin/code" --version | head -1)" = "$VSCODE_VERSION"
+          echo "$RUNNER_TEMP/vscode-bin" >> "$GITHUB_PATH"
+      # fish runs AC-365's completion in that shell (tests/doors/test_cli_completion.py), as on Linux: fish 4.9.3's
+      # signed macOS app, its sha256 read from the GitHub release's asset digest and from the downloaded bytes, the two
+      # agreeing (2026-12-06). zsh is the one macOS ships; the versions are printed with the suite's header.
+      - name: install fish
+        shell: bash
+        env:
+          FISH_VERSION: "4.9.3"
+          FISH_SHA256: 3619fa92d540ed0dff4816594429290550d21b92226e0523457e5f0242c5e9a8
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors -o "$RUNNER_TEMP/fish.zip" \
+            "https://github.com/fish-shell/fish-shell/releases/download/$FISH_VERSION/fish-$FISH_VERSION.app.zip"
+          echo "$FISH_SHA256  $RUNNER_TEMP/fish.zip" | shasum -a 256 --check --strict -
+          ditto -x -k "$RUNNER_TEMP/fish.zip" "$RUNNER_TEMP/fish"
+          bin="$RUNNER_TEMP/fish/fish-$FISH_VERSION.app/Contents/Resources/base/usr/local/bin"
+          test "$("$bin/fish" --version)" = "fish, version $FISH_VERSION"
+          echo "$bin" >> "$GITHUB_PATH"
+      # The Linux part's pytest step, less what macOS has no use for (the open-file limit, the user namespaces, which
+      # AC-251 and AC-269 read on Linux alone). The runner's bash is macOS's own 3.2, which has no `mapfile`: the
+      # refspecs are read line by line.
+      - name: pytest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$basic"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
+          unset GH_TOKEN
+          remote="$(python -c 'import tomllib; print(tomllib.load(open(".tessera/registries.toml", "rb"))["allocator"]["remote"])')"
+          specs=()
+          while IFS= read -r spec; do specs+=("$spec"); done < <(PYTHONPATH=src python -c 'import sys; from tessr.registries.ledger import fetch_refspecs; print("\n".join(fetch_refspecs(sys.argv[1])))' "$remote")
+          git fetch -q --no-tags "$remote" "${specs[@]}"
+          git remote set-head "$remote" --auto
+          export PATH="$PATH:$RUNNER_TEMP/node-old/bin"
+          test "$(node --version)" = "v$NODE_VERSION"
+          echo "tests: macos $(sw_vers -productVersion) $(uname -m), python $(python --version | cut -d' ' -f2), git $(git --version | cut -d' ' -f3), bash ${BASH_VERSION}, claude $(claude --version | cut -d' ' -f1), code $(code --version | head -1), node $(node --version), fish $(fish --version | cut -d' ' -f3), zsh $(zsh --version | cut -d' ' -f2), marks ${MARKS}, part ${PART} (shards ${SHARDS}), cores $(sysctl -n hw.ncpu), open files $(ulimit -Sn)/$(ulimit -Hn)"
+          while IFS= read -r program; do echo "node on the PATH: $program $("$program" --version)"; done < <(which -a node)
+
+          if [ "$PART" = slow ]; then
+            set -- -m slow
+          else
+            set -- -n auto --dist worksteal -m "not slow" --shard "$PART/$SHARDS"
+          fi
+          python -m pytest -p no:cacheprovider -rfEs --durations=25 --junitxml="$RUNNER_TEMP/junit.xml" "$@"
+      - name: record the tests that ran
+        shell: bash
+        run: python tools/tests_ran.py record "$RUNNER_TEMP/junit.xml" "$RUNNER_TEMP/ran/part-$PART.tsv"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ran-macos-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/ran/part-${{ matrix.part }}.tsv
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+  # The macOS leg's verdict, as `linux` is the Linux leg's, over the macOS parts alone, so neither leg waits for the
+  # other. It is not a required check.
+  macos:
+    if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    needs: [drafting, macos-part]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SHARDS: "5"
+    steps:
+      - name: every part passed
+        shell: bash
+        env:
+          PARTS: ${{ needs.macos-part.result }}
+        run: |
+          echo "parts: $PARTS"
+          test "$PARTS" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON }}
+      - name: install the test tools
+        shell: bash
+        run: >-
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all:
+          -r .github/test-requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ran-macos-part-*
+          path: ${{ runner.temp }}/ran
+          merge-multiple: true
+      - name: every collected test ran exactly once
+        shell: bash
+        run: python tools/tests_ran.py verify "$RUNNER_TEMP/ran"

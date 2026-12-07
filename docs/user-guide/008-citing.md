@@ -87,7 +87,7 @@ When Tessera can follow the change, each Citation left behind is refused with it
 "Decision" becomes "What we decided", and its text stays:
 
 <!-- replay
-sed -i 's/^## Decision$/## What we decided/' docs/decisions/DEC-1.md
+sed -i.orig 's/^## Decision$/## What we decided/' docs/decisions/DEC-1.md && rm docs/decisions/DEC-1.md.orig
 -->
 <!-- replay: shows tessr check 2>&1 | grep -A1 E-CITE-STALE -->
 
@@ -111,7 +111,7 @@ happened. Here the heading is reworded and its first item rewritten in the same 
 
 <!-- replay
 git checkout -q -- docs
-sed -i -e 's/^## Decision$/## Storage/' -e 's/^- Store jobs in Postgres.$/- Store every job in Postgres./' docs/decisions/DEC-1.md
+sed -i.orig -e 's/^## Decision$/## Storage/' -e 's/^- Store jobs in Postgres.$/- Store every job in Postgres./' docs/decisions/DEC-1.md && rm docs/decisions/DEC-1.md.orig
 -->
 <!-- replay: shows tessr check 2>&1 | grep -A1 E-CITE-IDENTITY -->
 

@@ -44,6 +44,9 @@ def _append(path, text):
 
 def _path_of(fd):
     if os.name != "nt":
+        import fcntl
+        if hasattr(fcntl, "F_GETPATH"):  # macOS has no /proc: the path the kernel holds for the descriptor
+            return os.fsdecode(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).split(b"\\0", 1)[0])
         return os.readlink(f"/proc/self/fd/{fd}")
     import ctypes
     import msvcrt

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -14,7 +15,8 @@ import sysconfig
 import threading
 import time
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeVar
@@ -301,6 +303,23 @@ sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
 """
 """A `git` shim's source: `--version` answers `version`, every other call runs the real git at `real`; with `calls` a
 path, each call's arguments are appended to it as one line."""
+
+
+@contextmanager
+def refusing_port() -> Iterator[int]:
+    """A loopback port a connect to is refused at once, while the block runs. Linux and Windows refuse a port bound and
+    not listening, which no other socket takes while it is held; macOS drops the SYN to such a port, and a connect waits
+    out its timeout (hosted macOS 26 runner, 2026-12-06: a client's 15 s wait and git's 10 s spent), so there the port is
+    bound only to draw a free one, then let go, and refused while nothing binds it."""
+    held = socket.socket()
+    try:
+        held.bind(("127.0.0.1", 0))
+        port = held.getsockname()[1]
+        if sys.platform == "darwin":
+            held.close()
+        yield port
+    finally:
+        held.close()
 
 
 def command_shim(directory: Path, name: str, source: str) -> Path:

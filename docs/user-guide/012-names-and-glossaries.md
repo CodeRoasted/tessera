@@ -91,8 +91,8 @@ TERM-2	docs/glossary.md
 ```
 
 <!-- replay
-sed -i -e 's/^| Knowledge base |  |  |$/| Knowledge base |  | What Tessera derives from your documents. |/' docs/glossary.md
-sed -i -e 's/^| Acceptance criteria | AC |  |$/| Acceptance criteria | AC | What a design must prove. |/' docs/glossary.md
+sed -i.orig -e 's/^| Knowledge base |  |  |$/| Knowledge base |  | What Tessera derives from your documents. |/' docs/glossary.md && rm docs/glossary.md.orig
+sed -i.orig -e 's/^| Acceptance criteria | AC |  |$/| Acceptance criteria | AC | What a design must prove. |/' docs/glossary.md && rm docs/glossary.md.orig
 -->
 <!-- replay: shows cat docs/glossary.md -->
 

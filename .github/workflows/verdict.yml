@@ -31,7 +31,7 @@
 name: verdict
 on:
   workflow_run:
-    workflows: [base, identity, review, tessera, tests, tests-windows]
+    workflows: [base, identity, review, tessera, tests, tests-macos, tests-windows]
     types: [completed]
 permissions:
   actions: read
