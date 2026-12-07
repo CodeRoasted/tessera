@@ -71,7 +71,9 @@ command closes a gap or numbers a Registry from 1 again. You choose two things: 
 (`counter_start`), and a file you name yourself with a number nobody holds, which `tessr adopt` then claims.
 
 Two clones that mint at the same moment get two different numbers: the one that loses the race retries at once. A
-clone that keeps losing retries for 30 seconds, then refuses `E-ALLOC-CONTENTION`.
+clone that keeps losing goes on until 30 seconds have passed and eight of its attempts have lost, then refuses
+`E-ALLOC-CONTENTION`. On a slow machine those eight attempts can outlast the 30 seconds; the command keeps telling the
+engine's clients it is still working, so none of them gives up meanwhile.
 
 ## 3. What leaves your machine
 

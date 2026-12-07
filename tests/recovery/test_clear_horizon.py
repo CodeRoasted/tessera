@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import TESSR_SHIM, command_shim, git_shell, path_first, run_bounded, write_lf
+from support.world import TESSR_SHIM, command_shim, git_shell, path_first, run_bounded, utc_day, write_lf
 
 HEAD = """\
 schema = 14
@@ -221,8 +221,16 @@ def test_ac354_a_reinstall_from_the_root_refuses_a_number_given_to_two_documents
     printed(world, repo, last_next(drafted.out))
     ok(world.tessr(repo, "setup", "converge"), "converge the reinstall")
     if "registries.plan" not in (repo / ".tessera/registries.toml").read_text("utf-8"):
-        declared = printed(world, repo, "tessr setup declare docs/plan --key plan --prefix PLN")
-        landing = printed(world, repo, last_next(declared.stdout), code=1)
+        declared = printed(world, repo, "tessr setup declare docs/plan --key plan --prefix PLN", code=1)
+        assert "error[E-HISTORY-NUMBER]: PLN-1:" in declared.stderr, declared.stdout + declared.stderr
+        assert "next: tessr setup declare docs/plan --key plan --prefix PLN --reused PLN-1" in declared.stderr, \
+            declared.stderr
+        with (repo / ".tessera/registries.toml").open("a", encoding="utf-8", newline="\n") as configuration:
+            configuration.write('\n[registries.plan]\nprefix = "PLN"\ntitle = "Plan"\ncounter_start = 1\n\n'
+                                '[registries.plan.storage]\nkind = "directory"\npath = "docs/plan"\n'
+                                'file_name = "{PREFIX}-{n}-{title}.md"\n')
+        world.git(repo, "add", "-A")
+        landing = printed(world, repo, 'git commit -q -m "declare plan"', code=1)
         assert "E-HISTORY-NUMBER at PLN-1" in landing.stdout + landing.stderr, landing.stdout + landing.stderr
         (repo / ".git/hooks/pre-commit").unlink()
         world.git(repo, "add", "-A")
@@ -232,9 +240,10 @@ def test_ac354_a_reinstall_from_the_root_refuses_a_number_given_to_two_documents
     assert converged.code == 1, converged.out + converged.err
     lines = [line for line in converged.err.splitlines() if line.startswith(("tessr: error", "  next:"))]
     assert lines == [
-        f"tessr: error[E-HISTORY-NUMBER]: PLN-1: docs/plan/PLN-1-old.md stated 1 until commit {deleted[:12]} deleted "
-        f"it, and docs/plan/PLN-1-new.md, another document, states it from commit {added[:12]}; expected one document "
-        "per number in the history from the root, found two.",
+        f"tessr: error[E-HISTORY-NUMBER]: PLN-1: docs/plan/PLN-1-old.md stated 1 until commit {deleted[:12]} of "
+        f"{utc_day(world, repo, deleted)} deleted it, and docs/plan/PLN-1-new.md, another document, states it from "
+        f"commit {added[:12]} of {utc_day(world, repo, added)}; expected one document per number in the history from "
+        "the root, found two.",
         f"  next: move the horizon past the deletion: tessr setup horizon {deleted}"], converged.err
     moved = printed(world, repo, lines[1][len("  next: "):].split(": ", 1)[1])
     assert "wrote the working-tree configuration (not committed)" in moved.stdout, moved.stdout

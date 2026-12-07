@@ -32,9 +32,11 @@ tessr: error[<CODE>]: <where>: <what is wrong>; expected <x>, found <y>.
 - `<where>` is a file with its line and column, a key of the configuration, a ref, or an argument.
 - `did you mean:` names near candidates. A suggestion is never the answer: read it before you write it in.
 - `next:` is the action to take first. UG-7 says how to read one.
+- A refusal of a history read that finds numbers given to two documents ends with a `history:` line, which names the
+  Horizon that would clear them all and what it leaves read.
 
 With `--json`, the same refusal is an `error` object, beside `exit`, `coordinate` and `engine_version`, with `code`,
-`location`, `message`, `expected`, `found`, `next` and `suggestions`. `tessr check --json` lists its findings under
+`location`, `message`, `expected`, `found`, `next` and `suggestions`, and `after` when a `history:` line follows it. `tessr check --json` lists its findings under
 `errors`, each such an object.
 
 ## 2. Exit codes

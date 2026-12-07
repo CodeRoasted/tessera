@@ -146,7 +146,7 @@ discover it at merge.
     same commit, holds the commit named: the push lands on the head the remote holds, which is what every guard
     reads.
   - **Contention.**
-    - **The bound** (decided on 2026-12-07, not built; AC-520). One push that no fetch precedes, then
+    - **The bound** (decided on 2026-12-07; built on 2026-12-07; AC-520). One push that no fetch precedes, then
       the retries of a mint that fetches first, at once, each from what the last read-back brought. An attempt is
       one push and its read-back, with what the engine builds before them. A write that has just lost an attempt is
       refused `E-ALLOC-CONTENTION` once both of these hold, and goes on until they do:

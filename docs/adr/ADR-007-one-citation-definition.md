@@ -102,9 +102,17 @@ be missing from the brief.
       read. The edges of a tree are then a function of its documents and its ledgers, never of what its configuration
       judges. A link edge in a history file is marked as a history Citer is.
     - **Who lists it.** `brief`, in its cites and its cited by, the citers and cites answers, the MCP door and the
-      language server's references list a link edge beside the citations, with the kind `link`; the text form ends
-      its line `· link`. The Knowledge base file carries it as the graph answer does, and `tessr find --follow` walks
-      it (ADR-36.2.9). Completion inside a destination still answers nothing (ADR-25.2.14).
+      language server's references list a link edge beside the citations. The Knowledge base file carries it as the
+      graph answer does, and `tessr find --follow` walks it (ADR-36.2.9). Completion inside a destination still
+      answers nothing (ADR-25.2.14).
+      - *Amended* on 2026-12-07 (RUL-200): **the kind is carried by each occurrence, never by a cites item.** The
+        kind `link` is carried where each occurrence is listed: in `brief`'s cited by, the citers answers, the MCP
+        door's `citers` and the language server's references, and the text form ends that line `· link`. `brief`'s
+        cites and the cites answers list the node an edge lands on as they list any cited node, once, with no `kind`
+        and no marker, as ADR-23.2.1 rules a cites item: one node a document cites by a token and by a link is one
+        item, and a `kind` on it would be false of one of the two. **What breaks if this is wrong:** carried on the
+        cites item, the kind either splits that node into two items, so a cites answer lists one Entry twice, or
+        names one way of citing it and hides the other.
     - **Listed between two entries, and once.** These readers list no link edge whose two ends are in one Entry: a
       document's links to its own headings are its table of contents. They list no link whose own text holds a
       Citation of the Entry it lands on, or of a node of it: `[NOTE-11](notes/NOTE-11.md)` is one Citer, by its text.

@@ -28,6 +28,15 @@ from .ledger import FETCHED_FLOOR_PREFIX, FETCHED_RESET_PREFIX, FLOOR_PREFIX, RE
 
 T = TypeVar("T")
 
+CONTENTION_ATTEMPTS = 8
+"""How many attempts of one Ledger write must have lost before it is refused `E-ALLOC-CONTENTION`, the retry budget
+having passed as well (ADR-2.2, *The bound*): a floor on the races the refusal speaks of, never the limit. A constant
+with no setting; it changes by a measurement (RUL-201)."""
+
+
+def nobody_told() -> None:
+    """What a lost attempt tells where no client waits on the write (`Allocator`'s `lost`): nothing."""
+
 
 class ConvergenceRefusal(TesseraError):
     """A refusal of convergence about one registry, `registry` its key, so a side effect converging every registry
@@ -190,10 +199,12 @@ class Allocator:
                  retry_seconds: float = DEFAULT_RETRY_SECONDS, pace: dict[str, Pace] | None = None,
                  rng: random.Random | None = None, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic, today: Callable[[], str] = ledger.today,
-                 seen: dict[str, str] | None = None):
+                 seen: dict[str, str] | None = None, lost: Callable[[], None] = nobody_told):
         """`seen`, where the heads the current command read are recorded (`marked`), None when no mark moves by what
-        it reads (a plan, the MCP door, the language server)."""
+        it reads (a plan, the MCP door, the language server). `lost`, called once each attempt of a write has lost and
+        the write goes on, so the engine tells the clients waiting on it (ADR-3.4)."""
         self.git = git
+        self.lost = lost
         self.seen = seen
         self.runtime = runtime
         self.state = state
@@ -729,6 +740,8 @@ class Allocator:
         won, read = self._settle(key, built.commit, parent)
         now = self._clock()
         pace.cycle, pace.ended = now - started, now
+        if not won:
+            self.lost()
         minted = [Minted(number, registry.entry_id(number), commit, 1, day) for number, commit in granted]
         return First(minted if won else None, read, started)
 
@@ -785,13 +798,15 @@ class Allocator:
               prefetched: dict[str, str] | None = None, started: float | None = None) -> tuple[T, int]:
         """Write one ledger commit computed from the head by `compute`, with the protocol of ADR-2.2 (how a mint wins):
         build the child, push it naming its parent (`push`), confirm the win by reading back, retry at once on loss
-        from the heads the read-back brought, until `retry_seconds` have passed since the first cycle began
-        (E-ALLOC-CONTENTION), or since `started`, a first push that lost (`mint_first`), whose read-back `prefetched`
-        is: the retries then go on from it at once, with no turn taken, since the clone that lost never waits, and
-        that push counts as the first cycle.
+        from the heads the read-back brought (ADR-2.2, *The bound*). An attempt is one push and its read-back, with
+        what is built before them. A write that has just lost an attempt is refused E-ALLOC-CONTENTION once both hold:
+        `retry_seconds` have passed since its first attempt began, and `CONTENTION_ATTEMPTS` attempts have lost. Each
+        lost attempt the write goes on from is told to `lost`. `started`, a first push that lost (`mint_first`), whose
+        read-back `prefetched` is: the retries then go on from it at once, with no turn taken, since the clone that
+        lost never waits, and that push is the first attempt, the budget and the count both starting at it.
         `compute` may refuse (raise) against the head it is given, or find nothing to write (no commit); a
         refusal is never retried. Returns what `compute` returned for the winning head, and the number of
-        cycles it took.
+        attempts it took.
 
         The random wait of at most one measured cycle is taken by the clone that granted the current head
         while another clone is known to be writing (`_yield_turn`), never by the loser: a loser that waits
@@ -823,11 +838,13 @@ class Allocator:
             pace.cycle, pace.ended = now - cycle_started, now
             if won:
                 return result, attempt
-            if now - started >= self.retry_seconds:
+            if now - started >= self.retry_seconds and attempt >= CONTENTION_ATTEMPTS:
                 raise fail("E-ALLOC-CONTENTION", ledger.ledger_ref(key),
                            f"every attempt lost the race for the ledger for {now - started:.1f} s",
-                           f"a won push within the retry budget of {self.retry_seconds:g} s", f"{attempt} lost attempts",
+                           f"a won push within the retry budget of {self.retry_seconds:g} s or within "
+                           f"{CONTENTION_ATTEMPTS} attempts", f"{attempt} lost attempts",
                            f"retry the command, or raise {RETRY_ENV} for this user")
+            self.lost()
 
     def head(self, key: str, heads: dict[str, str]) -> ledger.LedgerHead | None:
         """The ledger head of `key` among `heads`, read and checked; None when the registry has no ledger."""

@@ -117,7 +117,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       declares `check_links = false`. Such a link carries `to` as above, `code` `null` and `judged` `false`, and
       `history` as a Citation carries it. Every other link carries `judged` `true`. A link `links.untracked` leaves
       unjudged stays out: its target is no tracked file, so it names no node. The field is added, so the format
-      number stays. **What breaks if this is wrong:** a file exported from a repository adopted with its links
+      number stays. A link written in a file that is no Entry's document, `README.md` at the repository root, is
+      listed by no item, as no Citation of such a file is: `citations` holds what lies inside a root's text, and every
+      item names its `root` (amended on 2026-12-07). **What breaks if this is wrong:** an item with no root is a
+      value of `root` no reader has met, a field whose meaning changes, so the format number would be raised for every
+      published file; and it would list a file's links while leaving out the Citations beside them. A reader of the
+      file therefore lists no Citer outside the entries' documents, of either kind, while a `brief` asked of the
+      engine lists both. **What breaks if this is wrong:** a file exported from a repository adopted with its links
       unjudged holds no link, so a reader of it follows none (ADR-7.2). Listed with no `judged`, a dead link that
       nothing judged reads as a link `check` passed.
   - Every Citation carries the `scope` its target belongs to. For a Citation written without a scope it is this

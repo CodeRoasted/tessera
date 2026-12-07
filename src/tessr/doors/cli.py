@@ -1132,6 +1132,9 @@ def _parser() -> _Parser:
     declared.add_argument("--record", action="append", default=[], metavar="file",
                           help="of the files that state one number, the record: kept a candidate, the others "
                                "excluded", kind=FILES)
+    declared.add_argument("--reused", action="append", default=[], metavar="id",
+                          help="a number history gave to two documents, declared reused: read from the deletion of "
+                               "its earlier document", kind=NONE)
     moved = commands["setup horizon"]
     moved.add_argument("commit", help="the new horizon: a first-parent commit of the default branch, any revision git "
                                       "resolves", kind=REVISION)
@@ -1683,7 +1686,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
             "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
-            "record": [_path_from_cwd(path, worktree) for path in args.record], "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
+            "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
 def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) -> int:

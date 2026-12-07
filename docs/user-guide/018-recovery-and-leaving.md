@@ -68,6 +68,14 @@ tessr setup horizon <commit> --plan
 The plan prints what the move frees. Run it without `--plan`, then commit and land the configuration as its `next:`
 says. Before the change lands, git undoes it. Once it has landed, the Horizon never moves back.
 
+When history gave one number to two documents, one deleted and another written later under the same number, the
+first adoption refuses `E-HISTORY-NUMBER`, one finding per number, then a `history:` line that names the Horizon that
+would clear them all and how many commits it leaves read. Moving the Horizon gives up the history of every number
+behind it. To keep it, declare those numbers reused instead: `tessr setup declare <folder> --reused <id>` writes
+`[registries.<key>.reused]`, each number with the commit that deleted its earlier document, and the read takes that
+number from there on. `tessr setup declare` makes the read before it writes, and its `next:` names every `--reused`
+the folder needs.
+
 ## 6. Leaving Tessera
 
 <!-- replay: not run: a synopsis; a red button the replay does not press -->

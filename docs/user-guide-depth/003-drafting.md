@@ -296,7 +296,7 @@ it can before it grants, and handles registries in the order of their keys.
 | a file to rewrite has a git conversion that changes more than its line endings | `E-REWRITE-FILTER` | nothing, in any Registry |
 | another file holds a final path, the template's rendering of a number the Registry's grant would give | `E-SYNC-CONFLICT` | the registries before this one; nothing in it or after it |
 | a final path holds a component over 255 bytes | `E-MINT-TITLE` | the registries before this one; nothing in it or after it |
-| the remote is unreachable, the race is lost for the whole retry budget, or the Ledger moved backwards | `E-ALLOC-*` | the registries before this one; nothing in it or after it |
+| the remote is unreachable, the race is lost until the retry budget has passed and eight attempts have lost, or the Ledger moved backwards | `E-ALLOC-*` | the registries before this one; nothing in it or after it |
 
 Fix the cause, then run `tessr sync` again. A write can fail after a Registry's numbers are granted, by a file system
 error or a file that appeared at a final path meanwhile. Those numbers stay its drafts': the next `tessr sync`

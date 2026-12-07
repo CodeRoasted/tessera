@@ -1,11 +1,12 @@
 """AC-472, AC-473: a mint pushes first, with no fetch, on the Ledger head its clone wrote with that head's parent, and
 loses one push and nothing else when the remote moved. AC-474: the winner's wait is taken only on evidence that another
-clone is writing now.
+clone is writing now. AC-520: a write that keeps losing is refused only once the retry budget has passed and eight of
+its attempts have lost.
 
 Each clone's engine is a `Service` of the test's process, driven as the engine drives one: an operation begun, the
 mint served, then the marks its reads moved. Its clock, its sleep and its random source are the test's: the clock
-moves only when the test moves it, when a push is sent (`CYCLE`, the time a write cycle takes) and when the engine
-sleeps. Every git command it runs is traced (`GIT_TRACE2_EVENT`), and a mint's fetches and pushes are counted from the
+moves only when the test moves it, when a push is sent (`CYCLE` by default, the time a write cycle takes) and when the
+engine sleeps. Every git command it runs is traced (`GIT_TRACE2_EVENT`), and a mint's fetches and pushes are counted from the
 trace, the processes the engine started alone, not git's own children."""
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import pytest
 from support.recovery import cleared
 from support.world import EXAMPLE_REGISTRIES, local_repo_with, write_lf
 from tessr.engine.service import MintRequest, Service
+from tessr.foundation.errors import TesseraError
 
 REF = "refs/tessera/alloc/dec"
 CYCLE = 0.4
@@ -47,15 +49,18 @@ class Engine:
     """One clone's engine in the test's process: its service, its clock, and the trace of every git it runs. `before`
     runs before each push, `after` after it, given what the push answered."""
 
-    def __init__(self, clone: Path, monkeypatch, trace: Path, before=None, after=None):
+    def __init__(self, clone: Path, monkeypatch, trace: Path, before=None, after=None, cycle: float = CYCLE):
         self.clone = clone
         self.clock = Clock()
+        self.cycle = cycle
+        self.told: list[float] = []
         self.trace = trace
         self.before_push = before
         self.after_push = after
         monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
         self.service = Service(clone, clock=self.clock, sleep=self.clock.sleep, rng=random.Random(474))
         monkeypatch.delenv("GIT_TRACE2_EVENT")
+        self.service.lost = lambda: self.told.append(self.clock.now)
         built = self.service.allocator
 
         def allocator(state):
@@ -65,7 +70,7 @@ class Engine:
             def timed(commit, registry, expected):
                 if self.before_push is not None:
                     self.before_push()
-                self.clock.now += CYCLE
+                self.clock.now += self.cycle
                 pushed = push(commit, registry, expected)
                 if self.after_push is not None:
                     self.after_push(pushed)
@@ -129,6 +134,25 @@ def two_clones(world) -> tuple[Path, Path, Path]:
 def b_mints(world, b: Path, title: str) -> None:
     assert world.tessr(b, "mint", "dec", title).code == 0
     world.tessr(b, "system", "engine", "stop")
+
+
+class Rival:
+    """Clone `b`'s engine in the test's process, on the real clock, as the engine serves a mint: `mints` grants `b` the
+    next number of `dec`, `limit` times at most, so that a push of `a` it runs before loses."""
+
+    def __init__(self, b: Path, limit: int | None = None):
+        self.service = Service(b)
+        self.limit = limit
+        self.minted = 0
+
+    def mints(self) -> None:
+        if self.limit is not None and self.minted >= self.limit:
+            return
+        self.minted += 1
+        self.service.begin_operation()
+        (outcome,) = self.service.mint([MintRequest("dec", f"b {self.minted}", provisional=False)])
+        self.service.advance(self.service.seen())
+        assert isinstance(outcome, dict), f"b's mint {self.minted} was refused: {outcome}"
 
 
 def no_fetch_twice(network: list[str]) -> bool:
@@ -460,15 +484,24 @@ def test_ac473_an_unreachable_remote_is_refused_as_a_fetch_first_mint_is(world, 
     as_a_fetch_first_ends(world, a, engine, outcome)
 
 
-def test_ac473_the_retries_after_a_lost_first_push_share_one_budget_counted_from_it(world, monkeypatch, tmp_path):
+@pytest.mark.parametrize(("budget", "attempts"), [(0.0, 8), (9.5 * CYCLE, 10)], ids=["the count", "the budget"])
+def test_ac473_the_retries_after_a_lost_first_push_share_one_budget_counted_from_it(world, monkeypatch, tmp_path,
+                                                                                    budget, attempts):
+    """AC-520's lost first push: the push is the first lost attempt, and the budget and the count both start at it.
+    With no budget the eighth lost attempt refuses, the first push among the eight; with a budget of 9.5 cycles the
+    tenth does, the first to end 9.5 cycles after that push began."""
     _, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
-    engine.service.retry_seconds = 3.5 * CYCLE
-    engine.before_push = lambda: b_mints(world, b, "b always first")
+    engine.service.retry_seconds = budget
+    rival = Rival(b)
+    engine.before_push = rival.mints
     outcome, network = engine.attempt("always beaten")
     engine.before_push = None
     error = outcome.diagnostics[0]
-    assert (error.code, outcome.exit_code, error.found) == ("E-ALLOC-CONTENTION", 2, "4 lost attempts"), outcome
-    assert network == ["push", "fetch"] * 4, f"one push no fetch precedes, then the retries: {network}"
+    assert (error.code, outcome.exit_code, error.found) == ("E-ALLOC-CONTENTION", 2, f"{attempts} lost attempts"), (
+        f"at a budget of {budget:g} s: {outcome}, after {rival.minted} mints of b")
+    assert network == ["push", "fetch"] * attempts, f"one push no fetch precedes, then the retries: {network}"
+    assert len(engine.told) == attempts - 1, (
+        f"each lost attempt the mint went on from, the first push's among them, is told: {engine.told}")
 
 
 def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_mint_and_leaves_a_gap(
@@ -520,3 +553,114 @@ def test_ac473_every_ledger_cleared_by_another_clone_takes_no_ref(world, monkeyp
     assert outcome["id"] == "DEC-3", outcome
     created = {f"refs/tessera/alloc/{key}" for key in ("acceptance", "dec", "design-notes", "roadmap", "rulings", "wip")}
     assert set(world.remote_refs(remote)) == {*left, *created}, world.remote_refs(remote)
+
+
+# -- AC-520: a lost race is refused only once the retry budget has passed and eight attempts have lost ----------------
+
+CONTENDED = "a against b"
+"""The title `a` mints while `b` mints before its pushes."""
+EXPECTED = "a won push within the retry budget of {budget:g} s or within 8 attempts"
+NEXT = "retry the command, or raise TESSR_MINT_RETRY_SECONDS for this user"
+
+
+def contended(world, monkeypatch, tmp_path, cycle: float, rivals: int | None = None,
+              budget: float = BUDGET) -> tuple[Path, Path, Engine, Rival]:
+    """Clones `a` and `b` of one bare remote: `a`'s engine, each of its attempts taking `cycle` on its clock, at the
+    retry budget `budget`; `b` minting before each of `a`'s pushes, `rivals` of them at most. Answers the remote, `a`,
+    `a`'s engine and `b`'s."""
+    remote, a, b = two_clones(world)
+    engine = Engine(a, monkeypatch, tmp_path / "a.trace", cycle=cycle)
+    engine.service.retry_seconds = budget
+    rival = Rival(b, rivals)
+    engine.before_push = rival.mints
+    return remote, a, engine, rival
+
+
+def titles_granted(world, remote: Path) -> list[str]:
+    """Every title the remote's `dec` Ledger ever granted, from the operation each of its commits records."""
+    granted = []
+    for commit in world.git(remote, "rev-list", REF).split():
+        for line in (world.ledger_file(remote, commit, "op") or "").splitlines():
+            if line.startswith("mint "):
+                granted.append(line.split(" ", 2)[2])
+    return granted
+
+
+def refused(outcome, attempts: int, seconds: float, budget: float = BUDGET) -> None:
+    """`outcome` is AC-520's refusal after `attempts` lost attempts over `seconds` at the retry budget `budget`, every
+    field of it."""
+    assert not isinstance(outcome, dict), f"granted, where {attempts} lost attempts refuse: {outcome}"
+    error = outcome.diagnostics[0]
+    assert (error.code, outcome.exit_code, error.location) == ("E-ALLOC-CONTENTION", 2, REF), outcome
+    assert (error.message, error.expected, error.found, error.next) == (
+        f"every attempt lost the race for the ledger for {seconds:.1f} s", EXPECTED.format(budget=budget),
+        f"{attempts} lost attempts",
+        NEXT), outcome
+
+
+def test_ac520_eight_attempts_of_12_8_s_outlast_the_budget_and_the_eighth_wins(world, monkeypatch, tmp_path):
+    _, a, engine, rival = contended(world, monkeypatch, tmp_path, cycle=12.8, rivals=7)
+    began = engine.clock.now
+    (outcome,), network, slept = engine.serve(MintRequest("dec", CONTENDED, provisional=False))
+    took = engine.clock.now - began
+    assert outcome == {"id": "DEC-8", "number": 8, "address": "DEC-8", "path": "docs/dec/DEC-8.md",
+                       "provisional": False}, f"after {took:.1f} s and {rival.minted} mints of b: {outcome}"
+    assert (a / "docs/dec/DEC-8.md").read_bytes() == entry_file(a, 8, CONTENDED)
+    assert took == pytest.approx(102.4), f"the eighth attempt won {took:.1f} s after the mint began, not 102.4 s"
+    assert network == ["fetch"] + ["push", "fetch"] * 8, f"seven lost attempts, then the won eighth: {network}"
+    assert slept == [], f"a's engine slept between two attempts: {slept}"
+    assert len(engine.told) == 7, f"each of the seven lost attempts is told, the won one is not: {engine.told}"
+
+
+def test_ac520_eight_lost_attempts_of_12_8_s_refuse_and_no_ninth_push(world, monkeypatch, tmp_path):
+    remote, a, engine, rival = contended(world, monkeypatch, tmp_path, cycle=12.8)
+    (outcome,), network, slept = engine.serve(MintRequest("dec", CONTENDED, provisional=False))
+    refused(outcome, 8, 102.4)
+    assert network.count("push") == 8 and rival.minted == 8, f"no ninth push: {network}, {rival.minted} mints of b"
+    assert not any(CONTENDED in path.read_text("utf-8") for path in (a / "docs/dec").iterdir()), \
+        f"an Entry file holds a's title: {sorted(path.name for path in (a / 'docs/dec').iterdir())}"
+    assert CONTENDED not in titles_granted(world, remote), titles_granted(world, remote)
+    assert slept == [], f"a's engine slept between two attempts: {slept}"
+    assert len(engine.told) == 7, f"the refused eighth attempt is not told: {engine.told}"
+
+
+def test_ac520_attempts_of_0_4_s_are_refused_by_the_budget_not_at_the_eighth(world, monkeypatch, tmp_path):
+    _, a, engine, rival = contended(world, monkeypatch, tmp_path, cycle=0.4)
+    began = now = engine.clock.now
+    attempts = 0
+    while not (attempts >= 8 and now - began >= BUDGET):
+        attempts, now = attempts + 1, now + 0.4
+    (outcome,), network, slept = engine.serve(MintRequest("dec", CONTENDED, provisional=False))
+    assert attempts > 8, attempts
+    refused(outcome, attempts, now - began)
+    assert network.count("push") == attempts, f"the first lost attempt ending 30 s on refuses: {network}"
+    assert slept == [], f"a's engine slept between two attempts: {slept}"
+
+
+@pytest.mark.parametrize("cycle", [0.4, 12.8])
+def test_ac520_a_budget_of_0_refuses_at_the_eighth_lost_attempt(world, monkeypatch, tmp_path, cycle):
+    _, a, engine, rival = contended(world, monkeypatch, tmp_path, cycle=cycle, budget=0.0)
+    (outcome,), network, slept = engine.serve(MintRequest("dec", CONTENDED, provisional=False))
+    refused(outcome, 8, 8 * cycle, budget=0.0)
+    assert network.count("push") == 8, f"refused at the eighth lost attempt and at no other: {network}"
+    assert slept == [], f"a's engine slept between two attempts: {slept}"
+
+
+def test_ac520_a_retirement_whose_pushes_all_lose_is_refused_by_the_same_rule(world, monkeypatch, tmp_path):
+    remote, a, engine, rival = contended(world, monkeypatch, tmp_path, cycle=12.8)
+    engine.before_push = None
+    engine.mint("to retire")
+    engine.clock.now += BUDGET
+    engine.before_push = rival.mints
+    ran = len(engine.commands())
+    engine.service.begin_operation()
+    try:
+        retired = engine.service.retire("DEC-1", "withdrawn", force=True, now=True)
+    except TesseraError as refusal:
+        retired = refusal
+    refused(retired, 8, 102.4)
+    pushes = engine.commands()[ran:].count("push")
+    assert pushes == 8 and rival.minted == 8, f"no ninth push: {pushes} pushes, {rival.minted} mints of b"
+    rows = world.ledger_file(remote, REF, "entries").splitlines()
+    assert [row.split("\t")[:2] for row in rows if row.startswith("1\t")] == [["1", "active"]], rows
+    assert engine.clock.sleeps == [], f"a's engine slept between two attempts: {engine.clock.sleeps}"
