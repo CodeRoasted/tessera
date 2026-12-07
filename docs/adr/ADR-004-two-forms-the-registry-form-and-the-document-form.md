@@ -60,6 +60,79 @@ Tessera must work on their documents as they are, without guessing.
   as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
 - **The id never carries padding.** An Address is `<PREFIX>-<n>`, the number without leading
   zeros; zero padding exists only in file names (`ADR-001-<title>.md` is the file of `ADR-1`).
+  - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry may declare the width its ids are
+    written at.** `registries.<key>.id_width` is an integer from 2 to 9, optional; with no key an id is written
+    without leading zeros, as above. With `id_width = 4`, Tessera writes the id of number 296 as `SE-0296`, and a
+    number with more digits whole, as `{n:0W}` writes a file name. A section's Address takes the same id before its
+    segments: `SE-0296.motivation`.
+    - **Identity is the number.** `SE-296` and `SE-0296` are one Entry, as ADR-7.2's `relaxed` policy reads them.
+      Inside Tessera an Address holds the number: the Ledger, the Citation table, the Derived index and every
+      comparison are unchanged, and the width is applied where an id leaves Tessera.
+    - **Where it applies: every id Tessera prints or writes.** The text and the `--json` answer of every command, a
+      finding's message and its `next:`, both doors, the Knowledge base file, the id `tessr mint` prints and the lead
+      it writes, and the number a validation writes over a Provisional id. At one Coordinate an Entry's id is written
+      one way in every answer, so two answers are compared by their id strings as before.
+    - **What it never changes.** A token a document already holds: under `relaxed` both spellings are citations,
+      neither is a finding, and a rewriter that changes a token's prefix or segments keeps its digits as written
+      (ADR-7.2). A file's name, which the template writes. An address given as an argument, read whatever its padding.
+    - **Independent of the template's padding.** Tessera's own source repository names its files with three digits and
+      writes its ids with none, so a template's width decides no id.
+    - **Refused with `cite_policy = "strict"`** (`E-CONFIG-SEMANTIC`): `strict` refuses the padded token that the
+      width has Tessera write.
+    - **A change of the key is an outcome-only change of the configuration** (ADR-8.2): it needs no Ledger act and
+      moves no file. Every id of the Registry is printed at the new width from the commit that lands it.
+    - **The drafts propose it from the tree.** `init` and `setup declare` write `id_width = W` for a Registry whose
+      template pads to W digits when, among the tokens of its prefix in the Citation scope whose number is below
+      10^(W−1), more are written with exactly W digits than with no leading zero. They print `ids: written at <W>
+      digits, as <an id>: <p> of <t> tokens of <PREFIX> in the tree write them so`. The line can be changed like any
+      of the draft.
+    - **The key arrives as ADR-1.2 rules a key added**: absorbed by a schema no release has carried, else with a bump
+      of its own.
+    - **Alternatives rejected.** *Take the width from the template*: the paragraph above. *Print each Citation as its
+      writer wrote it*: one Entry would be printed two ways in one answer, and an id with no Citation has no writer to
+      copy. *Leave it a limit*: reads would hold, and every id Tessera prints, and every id an agent copies from it,
+      would be spelled as no document of that repository spells one.
+    - **What breaks if this is wrong.** Without the key, Tessera is the source of a second spelling in a repository
+      that had one: a search for the community's spelling stops finding the citations its agents write, and tools of
+      that community that read the padded form miss them. Built with a gap, a surface that misses the width prints the
+      other spelling beside the first; the criterion reads every answer of a fixture for an id written off the width.
+- **An id's number is at least 1** (RUL-199, a stated limit). A file whose name states 0 under its
+  Registry's template, `0000-use-markdown-architectural-decision-records.md` under `{n:04}-{title}.md`, holds no
+  number: it is refused `E-FORM-NAME`, `counter_start` is at least 1, and a token whose digits are all `0` cites
+  nothing (ADR-7.2).
+  - **Why 0 stays out.** A Ledger's counter is the highest number granted, and it starts one below the first number.
+    A number 0 needs a counter that starts below 0, in the Ledger and in every record that keeps a counter for a
+    prefix: its floor, the witness of a clear, a reset (ADR-2.2, ADR-13.2). Those are the records that keep a number
+    from being granted twice. In the adoption measurement of six public repositories, December 2026, one repository
+    held one such record.
+  - *Amended* on 2026-12-06 (RUL-199; decided, not built): **the drafts keep the template, and the refusal
+    names an action that works.**
+    - `init`, `setup declare` and `setup detect` no longer count a name that states 0 against a candidate template:
+      the template is judged on the folder's other files. A draft that proposes it writes each such file into
+      `exclude`, and its coverage reads `excluded (states 0, and an id's number is at least 1)`, then, once per
+      Registry, `to give such a document an id, rename it to a number no file states before you declare`. The line
+      built reads `not proposed: {n:04}-{title}.md numbers 18 files and refuses 1`, after which the draft falls back
+      to the default template and proposes to rename every record.
+    - `E-FORM-NAME` for such a name says what it found: `<path>: the file name states 0, and an id's number is at
+      least 1, so the file holds no number; expected a number of 1 or more, found the digits <digits>`. Its `next:`
+      reads `if it is no record, exclude it (registries.<key>.storage.exclude); if it is one, rename it so that its
+      name states a number no file states`. The line built offers the template's rendering of the number, which is the
+      name the file has, or a template that owns it, which no template does.
+  - **What breaks if this is wrong.** The limit leaves one record of such a repository without an id, and a Citation
+    of it inert. Lifted wrongly, it changes what an empty counter means in every Ledger.
+- **One Registry is one folder and one template** (RUL-199, a stated limit). A Registry's storage is one
+  path, its template holds at most one `{title}`, and a prefix belongs to one Registry (UGD-15.8, S1). So one
+  numbering whose documents lie in several sibling folders, `keps/<group>/<n>-<title>/README.md`, is not one Registry.
+  A Registry declared over one of those folders holds that folder's numbers, and a Citation of a number another folder
+  holds is `E-CITE-UNKNOWN` there.
+  - **No template field that matches a folder is decided.** In the adoption measurement of six public repositories,
+    December 2026, one repository had this layout. A field that matches one folder name would have numbered 649 of its
+    686 numbered folders: 37 lie two folders down, 7 older records are files beside the folders, and one number is
+    stated in two folders. Where `tessr mint` writes a new Entry among the folders has no answer the declaration
+    gives. A template's grammar is permanent once a configuration is written to it, and a limit is lifted when a
+    design answers the depth and the mint.
+  - **What breaks while it stands.** Such a repository adopts one of its folders, or none. With one folder adopted,
+    a Citation of a number another folder holds is a finding: 819 of the 900 unknown citations of the folder measured.
 - **Slugs are one project-wide policy** (RUL-21, RUL-22): `project.slugs`, `"ascii"` when absent,
   `"unicode"` for a project written without Latin letters, with Unicode 15.0.0 tables fixed by
   Tessera and carried by it, never taken from the runtime.
@@ -77,6 +150,21 @@ Tessera must work on their documents as they are, without guessing.
   A name proposal is shown on a plan before anything moves; `brief`'s title, which is served as the
   document's own, strips only the lead `tessr mint` writes. A four-digit number reading 1900 to 2099 is a
   year to the rename proposal, never proposed as an id.
+- **A document with no root title heading takes the title its front matter states** (2026-12-06, from the adoption of
+  ethereum/EIPs, whose 989 records keep their title in front matter and hold no level-1 heading). The front matter's one
+  top-level `title` key, written at the start of its line, whose value is a YAML scalar on that line alone, plain or
+  quoted, is the Entry's title wherever the root title heading is read: `brief`, `status`, the doors, the Prompt hint,
+  the equal titles, and the name title a rename or a `registry move --template` renders. It is still front matter: it
+  declares no id, it is no node, and its tokens are Citations as before. A root title heading wins over it. A value
+  the reader would have to guess, two `title` lines, a value continued on the next line, a block scalar, a flow
+  collection, YAML's null or an escape other than `\\`, `\"`, `\/` and `\t`, gives no title.
+  - **Not chosen.** A front-matter title over a heading: the heading is what a reader of the page sees. A YAML
+    parser: a title is one line, and a parser's reading of the rest of the block would decide nothing here. The
+    other fields of front matter (ADR-36) stay unread.
+  - **What breaks if this is wrong.** Without it, every Entry of such a Registry has an empty title: `brief` and
+    `status` name nothing, the Prompt hint matches no title, and `registry move` to a template with `{title}`
+    refuses every Entry `E-MOVE-TITLE`. With a guessed multi-line value, a title would differ from what the
+    site that renders the document shows.
 - **A date lead is never a number** (from the build of ADR-26.2.21; built on 2026-11-17). Where a
   template's number field would read a **date lead**, four digits from 1900 to 2099, then `-` and two digits from 01
   to 12, optionally `-` and two digits from 01 to 31, as in `2026-08-18-v1.md` or `2026-01-standup.md`, that template
@@ -253,3 +341,5 @@ Tessera must work on their documents as they are, without guessing.
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
+- AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
+- AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before

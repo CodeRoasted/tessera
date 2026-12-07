@@ -128,6 +128,12 @@ CATALOG: dict[str, Code] = {
          "tessr setup declare would bring findings in folders whose outcome no option answers, and has no "
          "terminal to ask, or its input ended before every folder was answered. Nothing is written."),
         "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
+    "E-DECLARE-RECORD": Code(
+        EXIT_REFUSED,
+        (
+         "tessr setup declare --record names a file that holds no number two files of the folder state, or two "
+         "files of one number. Nothing is written."),
+        "docs/user-guide/002-existing-documents-and-debt.md#1-adopting-what-is-there"),
     "E-CONVERGE-PATH": Code(
         EXIT_REFUSED,
         (

@@ -31,6 +31,8 @@ be missing from the brief.
     `ADR-0` does today.
   - **`strict`**: today's rules, unchanged. The token's number has no leading zero, and every bullet of this section
     on padded tokens, lookalikes and their exemptions applies under `strict` alone.
+    *Amended* on 2026-12-06 (RUL-199; decided, not built): a Registry that declares `id_width` (ADR-4.2) is
+    refused `strict`, `E-CONFIG-SEMANTIC`.
   - **The policy is the prefix's Registry's.** A token in a Former prefix reads under its Registry's policy, so under
     `relaxed` `DEC-005`, after `DEC` became `DR`, is `E-CITE-STALE`, its one rewrite `DR-005`. A foreign token reads
     under the foreign Registry's policy, from that scope's configuration, as ADR-33.2.4 judges every foreign token. A
@@ -85,6 +87,55 @@ be missing from the brief.
   Citation or a zero-padded lookalike, and the link is judged by C5 alone (ADR-8.2), which says whether it
   lands. The link's text stays in the scope, so `[NOTE-11](notes/NOTE-11.md)` cites `NOTE-11` once, by its
   text. It landed with C5, so the scope never had a part that nothing judges.
+  - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link that lands on an Entry's document is an edge
+    to that Entry, and still no Citation.** The graph answer already lists it, with the kind `link` and the node it
+    names (ADR-30.2.1). The other readers of the Citation table list it too.
+    - **The edge.** A link C5 reads (ADR-8.2: an inline link, an image or a reference definition, relative, outside
+      code, in a markdown file of the Citation scope) whose destination resolves to the document of one Entry of a
+      directory Registry is a link edge to that Entry. With a fragment that is the anchor of a heading, the edge is to
+      the node that heading declares. With a fragment the file does not hold, or one that names an HTML `id` or
+      `name`, there is no edge: no node is declared by it. A reference definition is one edge, at its own line,
+      however many links use its label.
+    - **Read wherever a Citation is read, judged or not.** A link in a history file, or in a file of a Registry that
+      declares `check_links = false`, is read as an edge and never judged; a file `citations.exclude` matches is not
+      read. The edges of a tree are then a function of its documents and its ledgers, never of what its configuration
+      judges. A link edge in a history file is marked as a history Citer is.
+    - **Who lists it.** `brief`, in its cites and its cited by, the citers and cites answers, the MCP door and the
+      language server's references list a link edge beside the citations, with the kind `link`; the text form ends
+      its line `· link`. The Knowledge base file carries it as the graph answer does, and `tessr find --follow` walks
+      it (ADR-36.2.9). Completion inside a destination still answers nothing (ADR-25.2.14).
+    - **Listed between two entries, and once.** These readers list no link edge whose two ends are in one Entry: a
+      document's links to its own headings are its table of contents. They list no link whose own text holds a
+      Citation of the Entry it lands on, or of a node of it: `[NOTE-11](notes/NOTE-11.md)` is one Citer, by its text.
+      The graph answer lists every link, as built.
+    - **Judged by C5 alone.** A link edge has `E-LINK-TARGET` and `E-LINK-ANCHOR` and no verdict of C4. A destination
+      whose file is gone is a dead path, never `E-CITE-REMOVED`; a fragment whose heading was reworded is
+      `E-LINK-ANCHOR`, never `E-CITE-IDENTITY`, since no identity is recorded for a link (ADR-6); the Cite-from policy
+      (ADR-21.2) judges citations alone. A link edge is no numbering evidence (ADR-2.2) and no declaration.
+    - **Rewritten as a path.** The exact-token rewriter never reads a destination. An act that renames a file rewrites
+      the links that resolve to it: `sync` for the file of a draft it grants (ADR-2.2), `registry move` for the files
+      it moves (ADR-8.2). A link left dead by a move git proves has one rewrite, which `tessr fix` applies
+      (ADR-8.2). A fragment is rewritten by nothing: `tessr fix renumber` rewrites the citations of a section that
+      moved, and a link to that section's heading is `E-LINK-ANCHOR` until a person corrects it.
+    - **What reads citations alone.** A declared field that cites (ADR-21.2) and the `cites` predicate of `tessr
+      find` (ADR-36.2.3) hold an Address the shape judges, and a link in such a value cites nothing.
+    - **Why an edge and not a Citation.** A Citation is a token: read with no Ledger, judged by C4, rewritten byte for
+      byte when its Address changes. Made a Citation, a link would make the Citation table depend on the ledgers'
+      locators (section 5), and would need a verdict and a rewrite for each case above, each a second rule beside
+      C5's. As an edge it is read by one join, a path C5 already resolved against the path an Entry is bound at, and
+      it keeps the one judge it has.
+    - **What breaks if this is wrong.** On the pinned clones of three public repositories adopted on 2026-12-06, read
+      with the graph answer and their links judged, a link alone joins 117 of the 1 707 pairs of entries that
+      ethereum/EIPs joins, 28 of the 523 of swiftlang/swift-evolution and 17 of the 22 of rust-lang/rfcs: without the
+      edge, `brief` omits a Citer for each. Every one of the three is adopted with `check_links = false`, and the
+      graph answer then lists no link at all, so an edge read only where links are judged would be read in none of
+      them. Listed with a document's own links, a section's citers would be buried under its table of contents: 669,
+      1 199 and 3 492 links land on a section of their own document, against 62, 8 and 1 on a section of another.
+      Listed beside the Citation in its text, every `[EIP-1559](./eip-1559.md)` would be two citers: a link joins
+      1 593 of those 1 707 pairs. **Accepted:** a link passes where a Citation would be refused `E-CITE-FROM`; a
+      fragment that still lands after its document was restructured names whichever heading now makes that anchor,
+      with no finding; a link whose text cites one Entry and whose destination lands on another has no finding; and a
+      link into a File registry's file is no edge, its file being the document of no single Entry.
 - **One table.** The Derived index computes one Citation table with this definition, and every
   consumer reads it: `check`, the exact-token rewriter (`registry migrate`, `fix`, `fix renumber`, `sync`), the identity
   judge, `brief`, the language server and the MCP door.
@@ -245,8 +296,12 @@ be missing from the brief.
 - **Never read a segment equal to a file extension.** A list someone must keep.
 - **Count a declaration as a Citation.** A self-edge on every Entry.
 - **A link destination equal to an Entry's bound path as a Citation of that Entry.** The Citation table
-  would depend on the Ledger's locators, a second definition beside the token; a team that links instead
-  of citing gets no brief edge from its links, and writes the id as the link's text to get one.
+  would depend on the Ledger's locators, a second definition beside the token. Such a link is an edge of its own
+  kind, which the readers list and C4 never judges (section 2; RUL-200).
+- **A link edge only where links are judged.** A Registry found over existing documents is drafted with its links
+  unjudged, so the repositories that link most would show no link edge.
+- **Rewriting a link's fragment when its section moves.** The fragment is a heading's text, read by another rule than
+  an Address, and the anchor a moved heading had is in no record: the rewrite would be a guess.
 - **Lifting the destination out of the scope before links are judged.** When it was weighed, C5 was not built,
   and a dead destination would have been judged by nothing.
 - **History as `exclude`.** Its citers would disappear from `brief`, and a Citation of a removed task
@@ -264,6 +319,7 @@ be missing from the brief.
 - AC-78.a — A declaration is not a Citation
 - AC-160 — History citations are resolved, listed and never failed
 - AC-175 — A link destination is not a Citation
+- AC-517 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
 - AC-369 — In text read whole, a padded id may be a fixture: E-CITE-PADDED names the exclusion and tessr fix plans no rewrite there, and E-CITE-UNKNOWN's next line is one action that names no exemption
 - AC-221 — Front matter is not markdown
 - AC-235 — A refusal's advice offers a code span only where a code span exempts

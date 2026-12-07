@@ -7,6 +7,8 @@ import json
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from support.world import EXAMPLE_REGISTRIES, write_lf
 
 CONFIG = ".tessera/registries.toml"
@@ -280,3 +282,40 @@ def test_ac191_init_writes_its_configuration_with_lf_only(world):
     assert b"\r" not in data and data.endswith(b"\n"), f"{CONFIG}: {data[:200]!r}"
     assert sorted(path.name for path in (repo / ".tessera").iterdir()) == ["registries.toml"], \
         f"init writes one configuration file: {sorted((repo / '.tessera').iterdir())}"
+
+
+def declare_plan(world, files: dict[str, str], folder: str, prefix: str, name: str) -> dict:
+    """`tessr setup declare <folder> --prefix <prefix> --plan --json` in a clone whose default branch holds `files`
+    and no configuration."""
+    remote = world.bare(f"{name}.git")
+    seed = world.repo(f"{name}-seed")
+    for rel, text in files.items():
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(seed / rel, text)
+    world.commit_all(seed, "documents")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    world.record_default(seed, remote)
+    planned = world.tessr(world.clone(remote, name), "setup", "declare", folder, "--prefix", prefix, "--plan", "--json")
+    assert planned.code == 0, planned.out + planned.err
+    return planned.json()
+
+
+@pytest.mark.parametrize("files, template, ids", [
+    pytest.param({"keps/sig-node/24-quotas/README.md": "# KEP-24: Quotas\n", "keps/sig-node/24-quotas/kep.yaml": "x\n",
+                  "keps/sig-node/753-sidecar/README.md": "# KEP-753: Sidecar containers\n",
+                  "keps/sig-node/1287-resize/README.md": "# KEP-1287: Resize\n"},
+                 "{n}-{title}/README.md", ["KEP-1287", "KEP-24", "KEP-753"], id="unpadded"),
+    pytest.param({"keps/sig-node/0001-a/README.md": "# A\n", "keps/sig-node/0002-b/README.md": "# B\n",
+                  "keps/sig-node/0010-c/README.md": "# C\n"},
+                 "{n:04}-{title}/README.md", ["KEP-1", "KEP-2", "KEP-10"], id="padded"),
+])
+def test_ac45_one_folder_per_entry_is_proposed_its_readme_template(world, files, template, ids):
+    """kubernetes/enhancements' layout (UGD-2.1): one folder per Entry, `<n>-<slug>/README.md`, rows in path order. The proposal is the
+    folder candidate, which numbers every README.md, and its `exclude` leaves none of them out."""
+    payload = declare_plan(world, files, "keps/sig-node", "KEP", "keps-" + template[1:3].strip(":}"))
+    diff = payload["diff"]
+    assert f'+file_name = "{template}"' in diff.splitlines(), diff
+    assert "exclude" not in diff, diff
+    report = next(item for item in payload["registries"] if item["registry"] == "sig-node")
+    assert [row["id"] for row in report["files"]] == ids, json.dumps(report["files"], indent=1)
