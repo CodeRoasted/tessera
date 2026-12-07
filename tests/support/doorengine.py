@@ -6,6 +6,8 @@ the engines that prove it, whatever the machine's load."""
 from __future__ import annotations
 
 import os
+import select
+import socket
 import socketserver
 import sys
 import threading
@@ -111,10 +113,22 @@ class FakeEngine:
                 self.end_headers()
                 return True
 
+            def _peer_left(self) -> bool:
+                """Whether the door closed its connection: its end of input is ready to read. A write to it does not
+                say so on every system: on macOS the answer's writes to a door gone succeed (hosted macOS 26 runner,
+                2026-12-06), where Linux raises EPIPE and Windows WSAECONNABORTED."""
+                ready, _, _ = select.select([self.connection], [], [], 0)
+                try:
+                    return bool(ready) and self.connection.recv(1, socket.MSG_PEEK) == b""
+                except ConnectionResetError:
+                    return True
+
             def do_POST(self):
                 asked.append(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                 if held:
                     release.wait(WAIT_SECONDS)
+                    if self._peer_left():
+                        raise PEER_LEFT(f"the door hung up before its answer was written ({sys.platform})")
                 self.send_response(status)
                 self.send_header(PROOF_HEADER, engine_proof(KEY, self.headers[NONCE_HEADER], clone[0], self.headers[GIT_DIR_HEADER]))
                 self.send_header("Content-Type", "application/json")
