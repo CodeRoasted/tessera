@@ -30,7 +30,7 @@ from ..registries.entries import REMOVED, RETIRED, EntryState, places, removal_a
 from ..registries.ledger import ACTIVE, VACATED
 from ..registries.trees import WORKTREE, Tree
 from . import check, ignore, naming
-from .brief import Graph, Span, lead_paragraph, row_meaning
+from .brief import Cited, Graph, LinkEdge, Span, lead_paragraph, row_meaning
 from .citations import (Citation, NameCitation, cited, other_width, padded_line, padded_pattern, rewrite, scan_line,
                         scope_key, token_pattern)
 from .resolution import global_row
@@ -104,9 +104,13 @@ class Lines:
         return {"line": line, "start": to_units(text, start, units), "end_line": end_line,
                 "end": to_units(self.text(path, end_line), end, units)}
 
-    def token(self, citation: Citation | NameCitation, units: str) -> dict[str, Any]:
+    def token(self, citation: Cited, units: str) -> dict[str, Any]:
         """A citation's token range: an address's on its line; a name's from its first code point to its last,
-        across the line endings it crosses (ADR-23.2.1)."""
+        across the line endings it crosses (ADR-23.2.1); a link edge's the link's whole, from its first character to
+        just after its last (ADR-7.2)."""
+        if isinstance(citation, LinkEdge):
+            link = citation.link
+            return self.range(link.path, link.line, link.start, link.end, units, link.end_line)
         if isinstance(citation, NameCitation):
             end_line, end = citation.last
             return self.range(citation.path, citation.line, citation.start, end, units, end_line)
@@ -581,9 +585,9 @@ def citations(graph: Graph, path: str, units: str, reach: check.Reach, definitio
 
 
 def citers(graph: Graph, address: str, include_declaration: bool, units: str) -> dict[str, Any]:
-    """References (UG-5.1): every citation of the address or of an address inside it (the brief's citers), by path
-    (UTF-8 bytes), line, column, each with its `kind`, `address` or `name`, a name's with its `span` as written, at its
-    token's range (`Lines.token`); with
+    """References (UG-5.1): every citation of the address or of an address inside it (the brief's citers, its link
+    edges included), by path (UTF-8 bytes), line, column, each with its `kind`, `address`, `name` or `link`, a name's
+    with its `span` as written, at its token's range (`Lines.token`); with
     `include_declaration`, the node's own first line first, a global entry's its definition site, its declaring row's
     line (`opening`)."""
     lines = Lines(graph.tree)

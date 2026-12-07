@@ -10,12 +10,14 @@ every node at once, under the one Ledger view and the one stamp the caller read.
   none of them. A Global entry's case variants are not in the answer (format 3): a brief asked of the engine still
   answers them. A section, listed only under a root whose text the tree shows, holds no text and its `within`, its
   bytes inside its root's text.
-- **Citations**: every address and name Citation, and every link `check`'s arm C5 judges, inside a root's text, by
-  root in node order then by their bytes there. `to` is the Address a brief's cites name for it when it resolves,
-  else `null`; for a link, the node of the file its destination names (`_link_target`). `code` is the finding
-  `check` locates at its first character, a link's being one of C5's. `within` and `destination` count bytes of the
-  UTF-8 of the root's text as served, never of the file (`_Offsets`); `range` is the file's, as `/v1/citers` answers
-  it in UTF-32 units. Every Citation carries its `scope`: this repository's own (`project.scope`) for one written
+- **Citations**: every address and name Citation, and every relative link of the citation table, inside a root's
+  text, by root in node order then by their bytes there: a link C5 judges carries `judged` true, one written in
+  history or in a file of a Registry that declares `check_links = false` `judged` false, and one C5 leaves unjudged
+  under `links.untracked` is not listed (ADR-30.2.1). `to` is the Address a brief's cites name for it when it
+  resolves, else `null`; for a link, the node of the file its destination names (`Graph.link_target`). `code` is the
+  finding `check` locates at its first character, a link's being one of C5's. `within` and `destination` count bytes
+  of the UTF-8 of the root's text as served, never of the file (`_Offsets`); `range` is the file's, as `/v1/citers`
+  answers it in UTF-32 units. Every Citation carries its `scope`: this repository's own (`project.scope`) for one written
   without a scope; for a foreign one (ADR-33.2.2, ADR-33.2.11), the scope it writes and `verdict`, the verdict `check`
   gave it (`scopes.Judged`), `to` the Address it resolves to in that scope when verified, `code` its refusal's when
   refused; a foreign Citation of a scope the configuration does not declare holds `verdict` `null` and the code
@@ -30,7 +32,6 @@ import codecs
 from typing import Any
 
 from ..config.config import Registry
-from ..documents.anchors import heading_anchors
 from ..documents.markdown import SourceLine, split_lines
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
@@ -104,7 +105,7 @@ class _Offsets:
 
 
 Written = Citation | NameCitation | Link | ForeignCitation | ForeignName
-"""A token `_written` lists: a local Citation, a judged link, or a foreign Citation of an Address or a name."""
+"""A token `_written` lists: a local Citation, a link, or a foreign Citation of an Address or a name."""
 
 
 class Knowledge:
@@ -128,11 +129,10 @@ class Knowledge:
         self.owner = briefing.registry_of(self.state)
         self._sources: dict[str, list[SourceLine]] = {}
         self._described: dict[tuple[str, str | None], dict[str, Any]] = {}
-        self._anchors: dict[str, list[tuple[int, str]]] = {}
         self._registries: dict[str, Registry | None] = {}
         self._slugs: dict[str, str] = {}
         self._by_path: dict[str, list[tuple[Written, int, int, str]]] | None = None
-        self.judged_link = linking.unjudged(self.state)
+        self.unjudged = linking.unjudged(self.state)
         self.titled = self._titled()
 
     # -- the answer ------------------------------------------------------------------------------------------------
@@ -310,8 +310,8 @@ class Knowledge:
     def _citations_of(self, node: dict[str, Any], own: tuple[str, int, int], spans: list[briefing.Span],
                       offsets: _Offsets) -> list[dict[str, Any]]:
         """The citations inside a root's text, on the lines `own` its brief reads its cites on (path, first and last
-        line): its address and name Citations, local and foreign, and the links C5 judges, by their bytes in that
-        text."""
+        line): its address and name Citations, local and foreign, and its links, each with whether C5 judges it, by
+        their bytes in that text."""
         path, first, last = own
         place = self.place_of(path, first)
         historic = self.state.in_history(path)
@@ -329,10 +329,12 @@ class Knowledge:
                 item["outside_policy"] = False
             else:
                 if kind == LINK:
-                    to = self._link_target(written)
+                    target = self.graph.link_target(written)
+                    to = target[1] if target is not None else None
                     item["destination"] = [offsets.at(written.destination_line, written.destination_start),
                                            offsets.at(written.destination_line, written.destination_end)]
                     item["code"] = self._code(written.location, True)
+                    item["judged"] = not self.unjudged(written.path)
                 else:
                     described = self._describe(written.address, place)
                     to = described["address"] if described["code"] is None else None
@@ -346,8 +348,9 @@ class Knowledge:
         return sorted(out, key=lambda item: (item["within"][0], item["within"][1], item["kind"]))
 
     def _written(self) -> dict[str, list[tuple[Written, int, int, str]]]:
-        """Every address Citation, bound name Citation, judged link and foreign Citation of the tree, by path, each
-        with the line and character just after it and its kind: read once, so each root reads only its own file's."""
+        """Every address Citation, bound name Citation, listed link (`_listed`) and foreign Citation of the tree, by
+        path, each with the line and character just after it and its kind: read once, so each root reads only its own
+        file's."""
         if self._by_path is None:
             table = self.graph.table
             self._by_path = {}
@@ -357,7 +360,7 @@ class Knowledge:
                 if named.address is not None:
                     self._by_path.setdefault(named.path, []).append((named, *named.last, NAME))
             for link in table.links:
-                if self._judged(link):
+                if self._listed(link):
                     self._by_path.setdefault(link.path, []).append((link, link.end_line, link.end, LINK))
             for foreign in table.foreign:
                 self._by_path.setdefault(foreign.path, []).append((foreign, foreign.line, foreign.end, ADDRESS))
@@ -431,38 +434,10 @@ class Knowledge:
                 return finding.code
         return None
 
-    def _judged(self, link: Link) -> bool:
-        """Whether C5 judges `link` (UGD-7.1): written in a file it reads, relative, and not left unjudged under
-        `links.untracked`."""
-        return (not self.judged_link(link.path) and linking.resolve(link.path, link.destination) is not None
-                and link not in self.untracked)
-
-    def _link_target(self, link: Link) -> str | None:
-        """The node a judged link's destination names: the Entry whose document is the file it lands on, or, with
-        a fragment, the node of that file whose heading has that anchor; None when no Entry's document is that file,
-        or the fragment is no heading's anchor of one."""
-        resolved = linking.resolve(link.path, link.destination)
-        held = [(registry, entry) for registry, entry in self.graph.by_path.get(resolved.path, [])
-                if not registry.is_file]
-        if len(held) != 1:
-            return None
-        spans = self.graph.spans(*held[0])
-        if not spans:
-            return None
-        if not resolved.fragment:
-            return spans[0].address
-        line = next((line for line, anchor in self._heading_anchors(spans[0].path) if anchor == resolved.fragment),
-                    None)
-        if line is None:
-            return None
-        return next((span.address for span in spans if (span.declared_line if span is spans[0] else span.line) == line),
-                    None)
-
-    def _heading_anchors(self, path: str) -> list[tuple[int, str]]:
-        if path not in self._anchors:
-            data = self.graph.tree.shown(path)
-            self._anchors[path] = heading_anchors(data) if data is not None else []
-        return self._anchors[path]
+    def _listed(self, link: Link) -> bool:
+        """Whether the answer lists `link` (ADR-30.2.1): relative, and not left unjudged by C5 under
+        `links.untracked`, whether or not C5 reads its file (UGD-7.1)."""
+        return linking.resolve(link.path, link.destination) is not None and link not in self.untracked
 
 
 def _range(line: int, start: int, end_line: int, end: int) -> dict[str, int]:

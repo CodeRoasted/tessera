@@ -3460,7 +3460,8 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
   <c>)`, in the commit notice's form (ADR-8.2), before the questions.
   - *Amended* (built on 2026-12-07; AC-395): **a file already debt that the declaration pays leaves the
     list in the same diff.** The other half of the line above: each `citations.debt` entry the check this section
-    computes finds paid, its file holding no finding that check judges, is dropped from the list the declaration
+    computes finds paid, its file holding no finding that check judges, or whose file present the written
+    configuration's own `citations.exclude` or `citations.history` matches, is dropped from the list the declaration
     writes, and the run prints `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a
     declaration drops the entries it pays*). Without it, a second declaration whose `check_links = false` leaves
     the first one's debt files with no finding names a commit the gate refuses `E-DEBT-STALE`.
