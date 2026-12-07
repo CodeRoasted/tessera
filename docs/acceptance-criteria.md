@@ -11841,7 +11841,7 @@ On a fixture with a remote and no configuration landed, holding `proposals/0001-
 - on a folder holding `0001-a.md`, `0002-b.md` and `notes.md` alone, the command writes no `candidates` line and
   prints the hint, which ends with the command as typed and `--candidates named`; with `--candidates named` it writes
   the line and counts `notes.md` as no candidate; on a folder holding `0001-a.md` and `notes.md` alone, one record,
-  it prints no hint (ADR-5.2);
+  it prints no hint;
 - `--candidates some`, and `--candidates named` with `--global`, are `E-CLI-USAGE`.
 
 ## AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
@@ -11876,7 +11876,7 @@ On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.m
   `cites`, `citers`, `status` and `check`, in each tool's answer on the MCP door, in the hover and the completion of
   the LSP door, and in the Knowledge base file: a search of those outputs for `SE-` followed by fewer than four digits
   finds only text quoted from the document and the tokens a rewriter plans from it, which keep their digits as
-  written, as ADR-7.2 rules (amended on 2026-12-07);
+  written (amended on 2026-12-07);
 - on a variant where `OLD` is a Former prefix of `proposals` and a document writes `OLD-296` and `OLD-0296`, `tessr
   check` refuses each `E-CITE-STALE`, the one rewrite of `OLD-296` being `SE-296` and that of `OLD-0296` being
   `SE-0296`, as each finding states it; `tessr fix` writes them so; a finding that names the Entry, and a
@@ -11989,7 +11989,7 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
   then, once adopted: tessr init`;
 - in Local mode the declaration ends `next: git add .tessera/registries.toml && git commit -m "Declare Tessera
   registries" && tessr init`; on another branch it ends `; then land that commit on main (merge or pull request), and
-  set up this clone: git fetch origin && tessr init`, the line of ADR-26.2.3's table;
+  set up this clone: git fetch origin && tessr init`;
 - once the configuration has landed, in a clone whose hook Tessera wrote, the declaration of a further folder
   `docs/rfcs` ends `&& git push origin main && tessr adopt docs/rfcs --plan`;
 - no run of `tessr init` in this criterion grants a number to a file whose name states none;
