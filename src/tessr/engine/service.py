@@ -4011,6 +4011,7 @@ class Service:
             viewed = checking.names_head(self.git, state, heads)
         judgement = naming_rows.judge_names(self.git, judging, viewed, reading.tree, self.index)
         created, members = _created_rows(creating, viewed, judging, judgement, members)
+        previewing = self._previewer(judging, reading.tree, judgement)
         acts = []
         for member, row in _declaring_rows(viewed, judgement, members):
             unbound = [declared.name for declared in row.names if viewed.binding(declared.name) is None]
@@ -4032,9 +4033,10 @@ class Service:
                      or naming_rows.tree_refusal(judging, judgement, unbound, row))
             if taken is not None:
                 raise TesseraError(taken)
-            previews, coordinate = self._previews(judging, reading.tree, judgement, unbound)
+            previews, coordinate = previewing(unbound)
             acts.append((row, unbound, number, previews, coordinate))
         adopted = []
+        author = None if plan_only else self._signer()
         for row, unbound, number, previews, coordinate in acts:
             path = row.path
             item = {"path": path, "row": row.line, "names": [preview.to_json() for preview in previews]}
@@ -4042,7 +4044,6 @@ class Service:
                 adopted.append({**item, "id": registry.entry_id(number) if number is not None else None,
                                 "number": number})
                 continue
-            author = self._signer()
             day = allocator.today()
             data = self._worktree_bytes(path)
             source = split_lines(data)[row.line - 1]
@@ -4086,7 +4087,6 @@ class Service:
 
             (granted, commit), _ = allocator.write(registry.key, compute, heads)
             heads = None
-            viewed = checking.names_head(self.git, state, allocator.local_view())
             adopted.append({**item, "id": registry.entry_id(granted), "number": granted, "ledger": commit})
         return {"plan": plan_only, "registries": [], "names": created + adopted,
                 **({"configuration": checking.selected_configuration(self.git, state, reading.form)}
@@ -4261,17 +4261,36 @@ class Service:
 
     def _previews(self, state: DesiredState, tree: WorktreeTree, judgement: naming_rows.NamesJudgement,
                   wanted: list[str]) -> tuple[list[naming.Preview], str]:
-        """Each name's preview in the working tree (ADR-23.2.2): the name scan `check` runs, over the working tree's
-        citation table, with the names to bind added to the tree's name set (`naming.name_set`), and the working
-        tree's coordinate stamp."""
-        (table,) = self._name_tables(state, tree, [naming.name_set(state, judgement).adding(wanted)])
-        return naming.preview(self.git, table, wanted), coordinate_text(checking.stamp(self.git, tree, state))
+        """Each name's preview in the working tree (ADR-23.2.2), `_previewer`'s for `wanted`."""
+        return self._previewer(state, tree, judgement)(wanted)
+
+    def _previewer(self, state: DesiredState, tree: WorktreeTree, judgement: naming_rows.NamesJudgement
+                   ) -> Callable[[list[str]], tuple[list[naming.Preview], str]]:
+        """The preview of each name of a list to bind, in the working tree (ADR-23.2.2): the name scan `check` runs,
+        over the working tree's citation table, with that list added to the tree's name set (`naming.name_set`), and
+        the working tree's coordinate stamp. The table and the stamp are read once, at the first list, and serve every
+        list after it: an adoption previews each row of a file against the one tree it judged (ADR-23.2.2), so a file
+        of many rows costs one scan of the tree and one stamp, not one per row."""
+        read: list[tuple[CitationTable, str]] = []
+
+        def previews(wanted: list[str]) -> tuple[list[naming.Preview], str]:
+            if not read:
+                read.append((self._name_base(state, tree), coordinate_text(checking.stamp(self.git, tree, state))))
+            table, coordinate = read[0]
+            named = naming.with_names(self.git, self.index, table, state.prefixes(),
+                                      naming.name_set(state, judgement).adding(wanted))
+            return naming.preview(self.git, named, wanted), coordinate
+        return previews
+
+    def _name_base(self, state: DesiredState, tree: Tree) -> CitationTable:
+        """The citation table of `tree` that a name scan matches names in, the foreign scopes' names included."""
+        return foreign_scopes.with_foreign_names(self.git, self.index, state,
+                                                 citation_table(self.git, tree, state, self.index, {}))
 
     def _name_tables(self, state: DesiredState, tree: Tree, sets: list[naming.NameSet]) -> list[CitationTable]:
         """The citation table of `tree`, read once, with its name rows matched with each name set of `sets`: the one
         name scan `check` runs (ADR-23.2.2), never a second matcher."""
-        table = foreign_scopes.with_foreign_names(self.git, self.index, state,
-                                                  citation_table(self.git, tree, state, self.index, {}))
+        table = self._name_base(state, tree)
         return [naming.with_names(self.git, self.index, table, state.prefixes(), names) for names in sets]
 
     def _worktree_bytes(self, path: str) -> bytes | None:
