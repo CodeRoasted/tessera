@@ -54,7 +54,7 @@ def write(repo: Path, files: dict[str, str]) -> None:
 
 
 def snapshot(world, repo: Path) -> dict[str, object]:
-    files = {str(path.relative_to(repo)): path.read_bytes() for path in sorted(repo.rglob("*"))
+    files = {path.relative_to(repo).as_posix(): path.read_bytes() for path in sorted(repo.rglob("*"))
              if path.is_file() and ".git" not in path.relative_to(repo).parts}
     return {"files": files, "index": (repo / ".git/index").read_bytes(),
             "refs": world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)")}
