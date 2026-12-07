@@ -200,6 +200,82 @@ def test_ac162_sync_writes_the_grant_day_on_a_drafts_empty_granted_line(world):
     assert (passed.code, errors_of(passed)) == (0, []), passed.out
 
 
+def test_ac162_a_draft_is_judged_by_its_shape_as_the_entry_its_grant_makes_it(world):
+    """A draft is judged as its final id will be (ADR-34.2.11.1): a provisional row and a provisional file, their
+    skeletons unfilled, are refused at commit as JOB-1 and NOTE-1 are, but for their empty `granted` line, which the
+    grant fills (UGD-14.4); filled, they pass. A `granted` value written in a draft is the author's, and no grant day is
+    recorded yet, so it is refused."""
+    repo = fields_repo(world)
+    row = world.tessr(repo, "mint", "tasks", "--provisional", "Ship it", "--json")
+    note = world.tessr(repo, "mint", "notes", "--provisional", "A note", "--json")
+    assert (row.code, note.code) == (0, 0), row.out + note.out
+    task, path = row.json()["id"], note.json()["path"]
+    shape_codes = ("E-SHAPE-FIELD", "E-SHAPE-LINES", "E-SHAPE-SECTION", "E-SHAPE-COUNT")
+
+    def shaped(result) -> list[tuple[str, str, str]]:
+        return [(error["code"], error["location"], error["message"]) for error in errors_of(result)
+                if error["code"] in shape_codes]
+
+    refused = staged(world, repo, TASKS, path)
+    note_id = note.json()["id"]
+    assert shaped(refused) == [
+        ("E-SHAPE-FIELD", f"{path}:3:1", f"{note_id}'s field Owner holds no value"),
+        ("E-SHAPE-FIELD", f"{path}:5:1", f"{note_id}'s field Done when holds no value"),
+        ("E-SHAPE-FIELD", f"{TASKS}:5:1", f"{task}'s field Owner holds no value"),
+        ("E-SHAPE-FIELD", f"{TASKS}:7:1", f"{task}'s field Done when holds no value")], refused.out
+    for rel in (TASKS, path):
+        text = (repo / rel).read_text("utf-8")
+        write(repo, rel, text.replace("**Owner:**\n", "**Owner:** Ana\n")
+              .replace("**Done when:**\n", "**Done when:** CRIT-1 passes\n"))
+    filled = staged(world, repo, TASKS, path)
+    assert shaped(filled) == [], f"the empty Minted line is the grant's to write: {filled.out}"
+    write(repo, path, (repo / path).read_text("utf-8").replace("**Minted:**\n", "**Minted:** 2001-01-01\n"))
+    dated = staged(world, repo, path)
+    assert [(code, location) for code, location, _ in shaped(dated)] == [("E-SHAPE-FIELD", f"{path}:4:1")], dated.out
+
+
+def test_ac162_a_drafted_adoption_is_judged_by_its_shape_but_for_its_granted_line(world):
+    """A drafted adoption is judged by its shape as the entry its grant makes it (ADR-34.2.11.1), but its `granted`
+    line, which the grant never edits and whose day only the grant records (UGD-14.4), is not judged before it."""
+    repo = fields_repo(world)
+    loose = "docs/notes/loose.md"
+    write(repo, loose, "# Loose\n\n**Owner:**\n**Minted:** 2001-01-01\n**Done when:** CRIT-1 passes\n")
+    adopted = world.tessr(repo, "adopt", "--provisional", loose, "--json")
+    assert adopted.code == 0, adopted.out + adopted.err
+    refused = staged(world, repo, loose, ".tessera")
+    assert [(error["code"], error["location"]) for error in errors_of(refused) if error["code"].startswith("E-SHAPE")] \
+        == [("E-SHAPE-FIELD", f"{loose}:3:1")], f"Owner holds no value; Minted is the grant's: {refused.out}"
+
+
+def test_ac164_a_draft_in_the_tree_standing_for_the_adoption_commit_is_grandfathered_with_every_entry(world):
+    """In the tree that first declares a registry under `enforce = "new"`, every entry is grandfathered (ADR-21.2), and
+    so is a draft, the entry its grant makes it: under `"all"` both are judged."""
+    repo = world.repo("first")
+    found = {}
+    for enforce in ("new", "all"):
+        write(repo, ".tessera/registries.toml", "schema = 14\n\n[allocator]\nremote = \"\"\n\n[project]\nname = \"first\"\n"
+              "default_branch = \"main\"\n\n[registries.adr]\nprefix = \"DEC\"\ntitle = \"Decisions\"\n"
+              "counter_start = 1\n\n[registries.adr.storage]\nkind = \"directory\"\npath = \"docs/adr\"\n\n"
+              f"[registries.adr.shape]\nmax_lines = 2\nenforce = \"{enforce}\"\n")
+        write(repo, "docs/adr/DEC-1.md", "# DEC-1 — One\n\na\nb\nc\n")
+        write(repo, "docs/adr/DEC-draft-0a1b2c-1.md", "# DEC-draft-0a1b2c-1 — Two\n\na\nb\nc\n")
+        checked = staged(world, repo, ".")
+        found[enforce] = [location for code, location in located(checked) if code == "E-SHAPE-LINES"]
+    assert found == {"new": [], "all": ["docs/adr/DEC-1.md:1:3", "docs/adr/DEC-draft-0a1b2c-1.md:1:3"]}, found
+
+
+def test_ac163_a_draft_counts_as_the_entry_its_grant_makes_it(world):
+    """At the cap of 3, a fourth entry that is a draft, a file or a row, is refused `E-SHAPE-COUNT` at itself, as the
+    entry its grant makes it (ADR-34.2.11.1)."""
+    repo = capped_repo(world)
+    draft_file = "docs/drafts/DRAFT-draft-0a1b2c-1.md"
+    write(repo, draft_file, "# DRAFT-draft-0a1b2c-1 — Fourth\n\nText.\n")
+    write(repo, TASKS, (repo / TASKS).read_text("utf-8") + "## JOB-draft-0a1b2c-2 — Fourth\n\nDo it.\n")
+    over = staged(world, repo, draft_file, TASKS)
+    counted = [(error["location"], error["found"]) for error in errors_of(over) if error["code"] == "E-SHAPE-COUNT"]
+    assert counted == [(draft_file, "4 entries"), (f"{TASKS}:15:4", "4 entries")], over.out
+
+
 # -- AC-162: each value kind, its address type and the field rules ----------------------------------------------
 
 ROW = ("## JOB-1 — Ship it\n\n**Owner:** Ana\n**Minted:** {day}\n**Done when:** CRIT-1 passes\n\nThe body.\n\n"
@@ -456,6 +532,20 @@ def test_ac163_the_count_is_judged_under_changed_on_every_change_of_the_entry_se
     counted = [(error["code"], error["location"]) for error in errors_of(over) if error["code"] == "E-SHAPE-COUNT"]
     assert counted == [("E-SHAPE-COUNT", "docs/drafts/DRAFT-3.md")], \
         f"--changed keeps the count finding though DRAFT-3.md did not change: {over.out}"
+
+
+def test_ac163_under_changed_a_draft_added_at_the_cap_is_a_change_of_the_entry_set(world):
+    """A draft staged at the cap changes the entry set its grant makes (ADR-34.2.11.1), so `--changed` keeps the count
+    finding though the first entry past the cap, `zz.md` after the draft in path order, did not change."""
+    files = {f"docs/drafts/DRAFT-{number}.md": f"# DRAFT-{number} — Draft {number}\n\nText.\n" for number in (1, 2)}
+    files["docs/drafts/zz.md"] = "# Last\n\nText.\n"
+    repo = local_repo_with(world, files, registries=CAPPED_REGISTRIES, name="cap-changed", adopt=("docs/drafts",))
+    draft_file = "docs/drafts/DRAFT-draft-0a1b2c-1.md"
+    write(repo, draft_file, "# DRAFT-draft-0a1b2c-1 — Fourth\n\nText.\n")
+    world.git(repo, "add", draft_file)
+    over = world.tessr(repo, "check", "--tree", "staged", "--changed", "--json")
+    counted = [(error["location"], error["found"]) for error in errors_of(over) if error["code"] == "E-SHAPE-COUNT"]
+    assert counted == [("docs/drafts/zz.md", "4 entries")], over.out
 
 
 # -- AC-164: the entry line cap ---------------------------------------------------------------------------------
