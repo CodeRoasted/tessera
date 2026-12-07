@@ -11895,9 +11895,6 @@ On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.m
 
 ## AC-517 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
 
-Decided, not built: the link edge in `brief`, in the citers and cites answers and on both doors, and the links the
-graph answer lists where C5 does not judge them.
-
 On a fixture whose registry `notes` (prefix `NOTE`, storage `docs/notes`) holds `NOTE-1.md`, with the headings `##
 Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - `NOTE-1.md` holds `[below](#limits)`;
@@ -11931,7 +11928,7 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - on a variant where `README.md` also links a File registry's file, with the anchor of one of its heading rows, no
   brief of that Registry's entries lists the link;
 - with `check_links = false` declared for `notes`, `tessr find notes --n 2 --follow cites` holds `NOTE-1` in
-  `followed`, reached as `cites NOTE-1`;
+  `followed`, reached as `cites NOTE-1` (decided, not built: `tessr find`, AC-496);
 - two runs of each command print the same bytes.
 
 ## AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
