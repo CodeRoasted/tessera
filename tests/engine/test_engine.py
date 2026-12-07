@@ -18,7 +18,7 @@ from support.builds import (CLI_MODULES, CLIENT_MODULES, HELP_MODULES, build_env
                             loaded_modules, version_bumped)
 from support.serving import STUB_CLONE, credential, local_clone, run_engine, stop_engine
 from support.world import clone_of, path_first, shortened_client_waits, write_sitecustomize
-from tessr.doors.client import START_INTERVAL_SECONDS
+from tessr.doors.client import START_INTERVAL_SECONDS, START_TIMEOUT_SECONDS
 from tessr.foundation.lock import held
 from tessr.foundation.runtime import lock_holder_step
 
@@ -769,11 +769,12 @@ def test_ac183_one_engine_start_that_never_answers_is_named_in_the_singular(worl
 
 
 
-LATE_DEADLINE = 4
-"""The start deadline the late first start is read under: long enough for an engine to start and answer once started."""
-HELD_SECONDS = 3
-"""How long an engine the client did not start holds the lock without answering: past `LATE_DEADLINE` less the 2 s
-interval, so a first start held to the interval rule would never come."""
+HELD_SECONDS = START_TIMEOUT_SECONDS - START_INTERVAL_SECONDS / 2
+"""How long an engine the client did not start holds the lock without answering: past the start deadline less the 2 s
+interval, so a first start held to the interval rule would never come, and short of the deadline, so the first start
+comes within it. The deadline is the real one: the engine the client then starts has the whole start timeout to
+answer, as the product gives it. Under a shortened deadline of 4 s it did not: on a 16-CPU Windows desk under a
+16-worker suite, an engine answered 2.33 s to 5.98 s after its start, 12 of 31 starts past 4 s (2026-12-07)."""
 
 _LATE_FIRST_START = """
 import json, subprocess, sys, time
@@ -808,21 +809,22 @@ request's beginning: its first start then sets the deadline afresh, so it is nev
 def test_ac183_a_first_start_late_in_the_wait_gets_the_whole_deadline(world):
     """UGD-21.9's deadline is the request's beginning, then its first start, plus the start timeout; only a later start
     must fit its 2 s interval before it. An engine the client did not start holds the lock and answers nothing for
-    `HELD_SECONDS`, then exits: the client starts its first engine about then, which answers."""
+    `HELD_SECONDS`, then exits: the client starts its first engine about then, which answers. A client that sees no
+    live engine 2 s after its first start starts a second (UGD-21.9's interval), so the test counts starts from one: a
+    loaded machine can take that long (2 of 12 runs on a 16-CPU Windows desk under a 16-worker suite, 2026-12-07)."""
     repo = world.clone(world.seeded_remote(), "clone")
     fake = _SHORT_LIVED_ENGINES.split("FAKE = '''", 1)[1].split("'''", 1)[0]
     script = _LATE_FIRST_START.format(fake=fake.replace("time.sleep(0.8)", f"time.sleep({HELD_SECONDS})"))
     assert f"time.sleep({HELD_SECONDS})" in script
-    waits = shortened_client_waits(world.root / "late-waits", LATE_DEADLINE)
     world.clones.append(repo)
-    proc = subprocess.run([sys.executable, "-c", script, str(repo)], cwd=repo, env={**world.env, **waits},
-                          capture_output=True, encoding="utf-8", timeout=60)
+    proc = subprocess.run([sys.executable, "-c", script, str(repo)], cwd=repo, env=world.env, capture_output=True,
+                          encoding="utf-8", timeout=60)
     assert proc.returncode == 0, f"the client did not answer:\n{proc.stdout}\n{proc.stderr}"
     outcome = json.loads(proc.stdout)
-    assert outcome["status"] == 200 and outcome["starts"] == 1, outcome
-    assert outcome["first_after"] >= LATE_DEADLINE - START_INTERVAL_SECONDS, (
+    assert outcome["status"] == 200 and outcome["starts"] >= 1, outcome
+    assert outcome["first_after"] >= START_TIMEOUT_SECONDS - START_INTERVAL_SECONDS, (
         f"the first start came {outcome['first_after']:.2f} s into the wait; the premise is a start later than the "
-        f"deadline less the interval, {LATE_DEADLINE - START_INTERVAL_SECONDS} s")
+        f"deadline less the interval, {START_TIMEOUT_SECONDS - START_INTERVAL_SECONDS} s")
 
 
 SOCKET_REFUSED_SHIM = """
