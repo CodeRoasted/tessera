@@ -8071,8 +8071,8 @@ other bytes):
 - X and Y both deleted by commit 4, `NOTE-7` held by no file of B: the read still refuses `E-HISTORY-NUMBER`;
 - with `[horizon] start` at commit 2, the read sees Y alone and adopts it.
 
-The comparison is exact (RUL-199): a document restored with an edit is another document, which its owner declares
-reused (AC-513).
+The comparison is exact: a document restored with an edit is another document, which its owner declares reused
+(AC-513).
 
 ## AC-356 — tessr system lists completion and complete, and the short help's system line names shells
 
