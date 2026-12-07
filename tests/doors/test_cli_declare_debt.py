@@ -255,3 +255,76 @@ def test_ac395_a_debt_file_inside_the_declared_folder_is_named_after_its_questio
     question = f"docs/specs: 1 finding in 1 file (E-CITE-UNKNOWN 1). {ASKED}"
     assert plan.code == 0 and question in lines and lines[lines.index(question) + 1] == candidate, \
         plan.out + plan.err
+
+
+FIRST = {"text/0001-one.md": "# One\n", "text/0002-two.md": "# Two\n",
+         "README.md": "# Proposals\n\nSee [the template](0000-template.md).\n",
+         "process/guide.md": "Read [the rules](rules.md).\n"}
+"""rust-lang/rfcs's and swiftlang/swift-evolution's day one, small: a remote holding no configuration, the records in
+`text`, and two files outside it that each hold a link to a file no tree holds, findings that exist before any
+declaration."""
+FIRST_ASK = ("tessr: error[E-DECLARE-ASK]: text: declaring rfcs gives findings in 2 folders whose outcome its owner "
+             "decides, and no terminal is here to ask")
+
+
+def test_ac395_the_first_declaration_asks_the_findings_no_configuration_judged_so_check_passes_after_the_adoption(
+        world, tmp_path):
+    """ADR-26.2.25.2: while the default branch holds no configuration, `setup declare` asks about every debt finding
+    of the check the declaration would give, its Registry's or not, as `init`'s draft does: none of them was
+    classified when it arose, since no configuration judged it. Answered, the declaration lands, the Ledger's creation
+    adopts the records, and `check` exits 0 on the very next run."""
+    seed = world.repo("first-seed")
+    for rel, text in FIRST.items():
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(seed / rel, text)
+    world.commit_all(seed, "documents")
+    remote = world.bare("first.git")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    world.record_default(seed, remote)
+    clone = world.clone(remote, "first")
+    declare = ("setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC")
+    planned = world.tessr(clone, *declare, "--plan", "--json")
+    assert planned.code == 0, planned.out + planned.err
+    units = [(unit["unit"], unit["codes"]) for unit in planned.json()["debt"]["units"]]
+    assert units == [("README.md", {"E-LINK-TARGET": 1}), ("process", {"E-LINK-TARGET": 1})], (
+        f"the plan of the first declaration must ask about the findings outside the folder it declares, found the "
+        f"units {units}\n{planned.out}")
+    refused = world.tessr(clone, *declare)
+    assert refused.code == 1 and refused.err.startswith(FIRST_ASK), (
+        f"with no terminal, the first declaration must refuse E-DECLARE-ASK for the two units it leaves unanswered, "
+        f"exit {refused.code}\n{refused.out}{refused.err}")
+    assert not (clone / CONFIG).exists(), "a refused declaration wrote the configuration"
+    answered = world.tessr(clone, *declare, "--debt", "README.md", "--debt", "process")
+    assert answered.code == 0, answered.out + answered.err
+    assert citations(clone)["debt"] == ["README.md", "process/guide.md"], citations(clone)
+    (clone / "guides").mkdir()
+    write_lf(clone / "guides/one.md", "# One\n")
+    second = world.tessr(clone, "setup", "declare", "guides", "--prefix", "GUIDE", "--plan", "--json")
+    assert second.code == 0 and second.json()["debt"]["units"] == [], (
+        f"a second declaration before the landing must not ask again about the files the first one wrote into "
+        f"citations.debt\n{second.out}{second.err}")
+    landed = run_bounded(["sh", "-c", 'git add .tessera/registries.toml && git commit -q -m "Declare Tessera registries" '
+                          "&& git push -q origin main && tessr init"], cwd=clone,
+                         env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
+    assert landed.returncode == 0, landed.stdout + landed.stderr
+    assert world.tessr(clone, "resolve", "RFC-2").code == 0, "the Ledger's creation did not adopt the records"
+    checked = world.tessr(clone, "check")
+    assert checked.code == 0, (f"check right after a clean adoption must pass, every finding answered at the "
+                               f"declaration; exit {checked.code}\n{checked.out}{checked.err}")
+
+
+def test_ac395_once_a_configuration_landed_a_finding_outside_the_declared_registry_is_not_asked(world, tmp_path):
+    """ADR-26.2.25.2: once the default branch holds a configuration, `setup declare` asks only about its own
+    Registry's findings; a dead link written in another folder of the working tree is not its to ask."""
+    clone = declaring_clone(world, tmp_path, "landed-other")
+    (clone / "docs/other").mkdir()
+    write_lf(clone / "docs/other/page.md", "Read [the rules](rules.md).\n")
+    world.git(clone, "add", "docs/other/page.md")
+    judged = world.tessr(clone, "check", "--json")
+    assert [error["code"] for error in judged.json()["errors"]] == ["E-LINK-TARGET"], judged.out
+    planned = world.tessr(clone, *DECLARE, "--plan", "--json")
+    assert planned.code == 0, planned.out + planned.err
+    units = [unit["unit"] for unit in planned.json()["debt"]["units"]]
+    assert units == ["README.md", "docs/guides"], (
+        f"the declaration of specs must ask only about the findings it brings, found the units {units}")

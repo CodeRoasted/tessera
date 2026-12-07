@@ -113,6 +113,32 @@ def test_ac167_a_target_removed_in_the_judged_tree_is_refused_and_changed_finds_
             f"--tree {tree} --changed keeps a link whose target the change removed, and nothing else: {changed}"
 
 
+FOOTNOTED = """\
+# Footnotes
+
+A claim.[^1] A note.[^2] A source.[^3]
+
+[^1]: [CVE-2020-8554](https://nvd.nist.gov/vuln/detail/cve-2020-8554)
+[^2]: missing-note.md
+[^3]: [gone](gone.md)
+
+[r]: missing-ref.md
+"""
+"""kubernetes/enhancements' footnote, `[^1]: [CVE-…](https://…)`, beside two more: a footnote whose text is a bare
+file name, and one holding a relative link to a missing file. Under CommonMark alone each line is a link reference
+definition whose destination is the text after the colon."""
+
+
+def test_ac167_a_github_footnote_is_no_reference_definition_and_its_own_link_is_judged(world):
+    """A line opening `[^` is a GitHub footnote definition (UGD-8.1): its text is no link destination, so neither
+    `[CVE-…](https://…)` nor `missing-note.md` is judged as a path, while the inline link the third footnote holds is
+    judged at its own column, and a reference definition in a paragraph of its own still is."""
+    repo = local_repo_with(world, {"notes/NOTE-11.md": NOTE_11, "docs/notes.md": FOOTNOTED}, REGISTRIES,
+                           name="footnotes")
+    judged(world, repo, [("E-LINK-TARGET", "docs/notes.md:7:7", "docs/gone.md"),
+                         ("E-LINK-TARGET", "docs/notes.md:9:1", "docs/missing-ref.md")])
+
+
 # -- AC-168: anchors land ------------------------------------------------------------------------------------------
 
 ANCHORED = """\

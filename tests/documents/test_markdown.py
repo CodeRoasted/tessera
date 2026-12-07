@@ -83,3 +83,14 @@ def test_a_line_no_delimiter_row_holds_is_refused_before_its_cells_are_split(tex
     monkeypatch.setattr(markdown, "split_row", lambda row: split.append(row) or [])
     assert delimiter_columns(text) is None
     assert split == [], f"{text!r} was split into cells"
+
+
+@pytest.mark.parametrize("tables, definitions", [pytest.param(False, ["x.md"], id="commonmark"),
+                                                 pytest.param(True, [], id="github")])
+def test_a_footnote_definition_is_a_reference_definition_under_commonmark_alone(tables, definitions):
+    """CommonMark 0.31.2 reads `[^1]: x.md` as a link reference definition of the label `^1`, which a document form's
+    reading keeps; with the GitHub extensions (`tables`) it is a footnote definition, the paragraph's text (UGD-8.1)."""
+    document = markdown.parse(b"Text.[^1]\n\n[^1]: x.md\n", tables=tables)
+    assert [link.destination for link in document.definitions] == definitions, document.definitions
+    paragraphs = [block for block in document.root.children if block.kind == "paragraph"]
+    assert len(paragraphs) == (2 if tables else 1), [block.kind for block in document.root.children]

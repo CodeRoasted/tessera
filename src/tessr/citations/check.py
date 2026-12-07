@@ -100,7 +100,7 @@ from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignC
 from .links import Untracked, judge_links, unjudged
 from .resolution import (FIXTURE_CLAUSE, above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, refetch, superseded_by,
-                         uncommitted, unknown_message, unknown_next, vacant_next)
+                         uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
@@ -3941,7 +3941,7 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
         if code == "E-CITE-UNKNOWN":
             current = heads[registry.key]
             counter = current.counter if current is not None else registry.counter_start - 1
-            highest = f"an id up to {registry.entry_id(counter)}" if counter >= registry.counter_start else "no id yet"
+            highest = unknown_expected(registry, counter, parsed.number)
             if registry.key not in vacancies:
                 vacancies[registry.key] = vacant_next(state, registry, judgements[registry.key])
             vacant = vacancies[registry.key]

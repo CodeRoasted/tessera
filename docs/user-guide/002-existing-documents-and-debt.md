@@ -114,7 +114,8 @@ of scope later.
 
 Debt is held per file: the answer writes each file holding a finding into `citations.debt` in
 `.tessera/registries.toml`. `tessr setup declare` asks the same question when the Registry it declares brings
-findings.
+findings. While your Default branch holds no configuration, it asks about every finding, in its folder or not, as
+`init` does.
 
 ## 3. Living with debt, and paying it down
 

@@ -1386,7 +1386,7 @@ section "Two towers".
 1. **Two acts are destructive**: moving the horizon forward (RUL-158), and clearing Tessera. **One act frees numbers**: moving the horizon. Clearing removes Tessera's state and frees none: a reinstall rebuilds the same numbers from history, and the clear's plan names the move that would free them. Retiring an entry, withdrawing a registry, purging a withdrawn registry's ledger and resetting a registry's bindings stay, and none of them frees a number.
 2. **Clearing Tessera is one verb**, `tessr setup clear`, run by a human, its plan shown first. It removes what Tessera installed in the repository and on the remote, and leaves one witness ref recording the clear and the horizon in force. Nobody has to uninstall and reinstall Tessera to reset its state. The horizon moves with `tessr setup horizon`.
 3. **A reinstall starts from the newest horizon ever declared** on the default branch, read from git history, never from the first commit. Only a rewrite of git history can take it further back.
-4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is to declare the horizon past the deletion. A document restored with an edit counts as another document until a replay on a private dogfood repository counts such cases; the comparison is then decided again.
+4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is the owner's: declare the number reused, which keeps the history of every other number, or declare the horizon past the deletion (RUL-199). A document restored with an edit counts as another document: the comparison is exact, and stays so (RUL-199).
 
 5. **Built with RUL-158's horizon.** A purge's `--forget-numbers` left with it: moving the horizon is the only act that frees numbers.
 
@@ -1991,3 +1991,68 @@ The decisions rest on the briefing measurements of December 2026, made with four
 records and on a public corpus of numbered documents. Nothing here is built.
 
 **Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+
+## RUL-199 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
+
+**Date:** 2026-12-06.
+
+**Decision:**
+
+1. **A number that history gave to two documents is adopted once its owner declares it reused.** The declaration names
+   the number and the commit that deleted its earlier document, and the history read then looks behind that commit for
+   no part of that number. Every other number keeps its history, which a move of the Horizon gives up. The Horizon
+   stays, for an owner who wants no history behind a commit.
+2. **A history read reports every such number at once**, with the Horizon that would clear them all and what it leaves
+   read. `tessr setup declare` makes that read before it writes, and refuses with all of them.
+3. **The comparison of RUL-159's point 4 is decided: it stays exact.** A document restored with an edit is another
+   document, and the declaration of point 1 covers it. RUL-159.4 is rewritten to say so.
+4. **A Registry may sit inside another's folder**, as RUL-182's point 1 already allows where the outer Registry holds
+   only the files its template names. `tessr setup declare` writes that setting on request, and by itself where the
+   folder holds another numbering, so no such configuration is written by hand.
+5. **An id's number is at least 1.** A file whose name states 0 holds no number. The drafts keep the template that
+   numbers the folder's other files and exclude that file, and its refusal names an action that works.
+6. **One Registry is one folder and one file-name template.** One numbering spread over several folders is a stated
+   limit, and no template field is decided for it.
+7. **A Registry may declare the width its ids are written at.** Its identity stays the number, read whatever its
+   padding; Tessera then prints and writes every id of that Registry at the declared width.
+
+The decisions rest on the adoption measurement of six public repositories, December 2026. Points 1, 2, 4 and 7, and
+the drafts and the refusal of point 5, are decided and not built.
+
+**Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.
+
+## RUL-200 — A link to an Entry's document is an edge its readers list and no Citation; the first day has one order, and init names what is left to adopt
+
+**Date:** 2026-12-06.
+
+**Decision:**
+
+1. **A link is no Citation.** A Citation stays one token, judged by `check`'s citations arm and rewritten by the
+   exact-token rewriter. Nothing of that arm judges a link, and a link's destination is still read as a path.
+2. **A link that lands on an Entry's document is an edge to that Entry, of the kind `link`.** With a fragment that is
+   the anchor of a heading, the edge is to the node that heading declares. The graph answer already holds this edge.
+   `brief`, the citers and cites answers, the MCP door and the LSP door list it too, between two entries, each marked
+   by its kind. A link whose own text cites the Entry it lands on is listed once, as that Citation.
+3. **The edge is read wherever a Citation is read, judged or not.** In history, and in the files of a Registry that
+   leaves its links unjudged, a link is read and never judged. What a tree's readers list does not depend on what its
+   configuration judges.
+4. **A link has the two findings of the links arm, and no other.** It is given no verdict of a Citation, the Cite-from
+   policy's included, and it records no identity of the section it names.
+5. **A link is rewritten as a path.** An act of Tessera that renames a file rewrites the links to it, as built. A link
+   left dead because its Entry's file moved, where git proves the move, has one rewrite, which `tessr fix` applies. A
+   link's fragment is never rewritten: a section that moves is followed by its citations, and its links are repaired
+   by hand.
+6. **Four limits stand.** A link into a File registry's file is no edge. A link to an HTML `id` is no edge. A declared
+   field that cites, and the `cites` predicate of `tessr find`, read citations alone. A link whose text cites one
+   Entry and whose destination lands on another has no finding.
+7. **The first day has one order: land the configuration, then `tessr init`.** While the Default branch holds no
+   configuration, every `next:` ends on that command, the one `tessr setup declare` prints included.
+8. **`tessr init` names the adoption plan while a document of a declared Registry has no number**, and it answers
+   that nothing is left to run only when none remains. It grants no number to a file that states none: such a grant
+   is for good, and its owner reads the plan first.
+
+The decisions rest on the adoption measurement of six public repositories, December 2026, read again on three of the
+pinned clones and on a fixture for this ruling. Points 2 and 3, the rewrite of point 5 that `tessr fix` applies, and
+points 7 and 8 are decided and not built.
+
+**Informs:** RUL-113; RUL-125; ADR-7.2; ADR-7.5; ADR-8.2; ADR-26.2.3; ADR-26.2.21; ADR-30.2.1; ADR-36.2.9.

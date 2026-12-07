@@ -39,11 +39,17 @@ any equal to the incumbent:
 8. `p-{n:0W}.md`
 9. `p-{n:0W}-{title}.md`
 10. `p-{n}-{title}.md`
+11. `{n:0W}-{title}/README.md`
+12. `{n}-{title}/README.md`
 
 In 7 to 10, `p` is the Registry's prefix in lowercase, written in the template as text. adr-tools and other tools
 name records that way: `adr-001-use-adrs.md` gives `adr-{n:03}-{title}.md` for the prefix `ADR`. Such a template does
 not follow a
 change of the prefix.
+
+In 11 and 12, each Entry is a folder, and its document is the folder's `README.md`: `753-sidecar-containers/README.md`
+gives `{n}-{title}/README.md`, as kubernetes/enhancements names its proposals. A `README.md` such a template numbers is a
+candidate like any other file (section 3).
 
 Each padded candidate has its own W. W is read from the digits that its unpadded twin's number field reads in the
 names, and never from a run elsewhere in a name. It is the length shared by every such run that begins with `0`. When
@@ -82,6 +88,16 @@ Ledger binds to one of those files is that file's, and no duplicate. So five dat
   <id>. Which one is the record? [neither]`, each file on its own line below it, numbered from 1. Answer a number, and
   the other files alone go to `exclude`; answer `neither`, or press Enter, and every one does. `--defaults` and
   `--plan` take `neither`, and `tessr setup detect` asks nothing.
+- Without a terminal, `tessr setup declare --record <path>` answers the question: the file named stays a candidate and
+  the other files of its number go to `exclude`. `--record` may be given once per number. A file that holds no such
+  number, or a second file of one number, is refused `E-DECLARE-RECORD`, and nothing is written. Under `--plan`, while
+  a number has no record named, the coverage ends with `record: when one file of a duplicate is the record, name it:
+  <the command as run> --record <path>`.
+- When every file whose name states no number lies in an Entry's own folder, a folder of the storage named as an
+  Entry's file less `.md` (`text/3392-leadership-council/` beside `text/3392-leadership-council.md`), the proposal
+  declares `candidates = "named"` and prints `candidates "named": every file the template does not name lies in an
+  entry's own folder (<first folder>/ …)` in place of the hint of section 2.3. Those files are the Entry's annexes and
+  translations, no records. It is proposed only while the Registry has no Ledger.
 - A winner equal to the default is written as the removal of `file_name`.
 - The choice is stable: the next `--plan` is empty.
 

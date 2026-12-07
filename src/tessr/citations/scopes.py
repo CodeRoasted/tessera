@@ -29,6 +29,7 @@ from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, judge_names
 from ..registries.trees import CommitTree
 from . import naming
+from .resolution import SKIPPED, skipped, unknown_expected
 from .citations import (BINARY_PROBE, SCOPE, UNMATCHED, CitationTable, ForeignCitation, ForeignName,
                         NameCitation, markdown_scope, scope_key)
 
@@ -798,10 +799,10 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
     head = judgement.head
     if entry is None:
         counter = head.counter if head is not None else registry.counter_start - 1
-        highest = f"an id up to {registry.entry_id(counter)}" if counter >= registry.counter_start else "no id yet"
         return _refusal("E-CITE-UNKNOWN", citation, view,
-                        f"{parsed.entry_id} was never allocated in {citation.scope}'s registry {registry.key}",
-                        highest, citation.written,
+                        f"{parsed.entry_id} was never allocated in {citation.scope}'s registry {registry.key}"
+                        + (SKIPPED if skipped(registry, counter, parsed.number) else ""),
+                        unknown_expected(registry, counter, parsed.number), citation.written,
                         _newer(citation, view, fetched, f"correct it to an address {citation.scope} allocated"))
     moved = section_move(citation, view, parsed)
     if moved is not None:
