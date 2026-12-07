@@ -9019,6 +9019,12 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
   exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
   of `docs/specs`.
+- (amended on 2026-12-07, to sign) with standard input not a terminal, on a fixture whose `text` folder's history
+  gives the number 5 to two documents one after the other and whose `README.md` holds a dead link, `tessr setup
+  declare text --key rfcs --prefix RFC --title RFCs --reused RFC-5` refuses `E-DECLARE-ASK`, and each of the three
+  commands of its `next:` is that command as typed, `--reused RFC-5` and `--title RFCs` kept, with `--plan` or the
+  `--debt README.md` answer added; with `--record` or `--candidates named` typed, each is kept the same way; the last
+  command, run as printed, exits 0.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 
