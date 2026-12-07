@@ -2056,3 +2056,28 @@ pinned clones and on a fixture for this ruling. Points 2 and 3, the rewrite of p
 points 7 and 8 are decided and not built.
 
 **Informs:** RUL-113; RUL-125; ADR-7.2; ADR-7.5; ADR-8.2; ADR-26.2.3; ADR-26.2.21; ADR-30.2.1; ADR-36.2.9.
+
+## RUL-draft-ad01d4-2 — A lost race is refused on time and tries together, a write that retries sends interim answers, and the winner's wait is unchanged
+
+**Date:** 2026-12-07.
+
+**Decision:**
+
+1. **A lost race is refused on time and tries together.** A write of a Ledger that keeps losing is refused
+   `E-ALLOC-CONTENTION` only once the retry budget has passed, 30 s by default, and eight of its attempts have lost.
+   Until both hold, it retries at once. This amends RUL-19, whose budget was a time alone, and ADR-2.2.
+2. **Eight is a constant, with no setting.** The budget stays the user's, `TESSR_MINT_RETRY_SECONDS`. The number
+   changes by a measurement.
+3. **A write that retries tells its clients.** Each request it serves, and each request waiting behind it on the
+   engine's queue, receives an interim answer once an attempt has ended lost, at most every 10 s. The answer bound
+   keeps its value and its formula, and no longer has to cover a whole write that retries. This amends ADR-3.4.
+4. **The winner's wait is not changed,** and is not sized on the slower clone. The question reopens on a
+   measurement of two clones of unequal speed in which the slower one loses retries.
+5. **AC-8 is not eased.** Its two series keep 500 mints each, the default budget and no retry by the harness, on
+   every platform, and its test checks the budget.
+
+The decisions rest on AC-8's refusal on a hosted Windows runner, 3 lost attempts in 38.5 s, and on its two series
+measured on a Windows desk under load, both on 2026-12-07. Points 1 and 3, and the check of point 5, are decided and
+not built.
+
+**Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-draft-ad01d4-1.

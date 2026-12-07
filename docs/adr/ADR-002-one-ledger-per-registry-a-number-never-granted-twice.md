@@ -55,10 +55,11 @@ discover it at merge.
   remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
   Entry is never committed is a gap, never a reuse.
-- **Contention** (RUL-19): every request waiting in the engine's queue when a cycle starts is
+- **Contention** (RUL-19, RUL-draft-ad01d4-2): every request waiting in the engine's queue when a cycle starts is
   granted in one Ledger commit (group commit), so a burst of mints costs one push; a lost race is
-  retried at once within a time budget (30 s by default) before `E-ALLOC-CONTENTION`; the winner,
-  not the loser, takes a random turn-taking wait, so a slower clone is not starved.
+  retried at once, and refused `E-ALLOC-CONTENTION` only once the retry budget has passed (30 s by default) and
+  eight attempts have lost (*The bound*, below); the winner, not the loser, takes a random turn-taking wait, so a
+  slower clone is not starved.
 - **A push names the head it was built on, and a mint pushes first where its clone wrote the Ledger's last two
   commits** (decided on 2026-12-02; AC-471, AC-472, AC-473, AC-474, AC-475). Against a hosted remote a
   mint is three git operations, each a connection of its own: a fetch, the push and the read-back, 3.3 s at the
@@ -145,9 +146,43 @@ discover it at merge.
     same commit, holds the commit named: the push lands on the head the remote holds, which is what every guard
     reads.
   - **Contention.**
-    - **The bound.** One push that no fetch precedes, then the retries of a mint that fetches first, at once, each
-      from what the last read-back brought, within the one budget of 30 s counted from that push, then
-      `E-ALLOC-CONTENTION`.
+    - **The bound** (decided on 2026-12-07, not built; AC-draft-ad01d4-1). One push that no fetch precedes, then
+      the retries of a mint that fetches first, at once, each from what the last read-back brought. An attempt is
+      one push and its read-back, with what the engine builds before them. A write that has just lost an attempt is
+      refused `E-ALLOC-CONTENTION` once both of these hold, and goes on until they do:
+      1. **the retry budget has passed**, 30 s by default (`TESSR_MINT_RETRY_SECONDS`), counted from that push, or
+         from the start of the first attempt of a write that fetches first;
+      2. **eight attempts have lost**, that push among them.
+
+      Every write of a Ledger retries by this rule, as every one is pushed and read back alike: a mint, an act, a
+      creation, a publication.
+      - **Why both.** The refusal states a fact about the other clones, that they won every race for the whole
+        budget, and that fact needs races. Seconds alone count the machine: a clone whose attempt takes 12.8 s is
+        refused after 3 of them, where a clone against GitHub has 12, at the 2.6 s that section 4's mint leaves
+        once its first fetch is taken off, and a clone against a bare repository on local disk has more than a
+        hundred. Three lost races say little about the others: where 9 first attempts in 100 lose, three losses in
+        a row happen by chance. The seconds stay, since a count alone refuses a clone on a fast machine within two
+        seconds of a burst, which is the fixed count section 5 rejects. The count is a floor on the sample, never
+        the limit.
+      - **The figures** (2026-12-07, AC-8's two series). On a hosted Windows runner, one mint of 606 was refused
+        after 3 lost attempts in 38.5 s, where the two clones' mints took 1.6 s and 3.0 s at the median. On a
+        Windows 11 desk under load, two clones minting 50 each, an attempt took 7.3 s at the median and 11.5 s at
+        most over 109 attempts, 9 of 100 first attempts lost, and every retry won. With one clone's engine run at
+        a lower priority, over 26 mints, 6 first attempts lost and every retry won: 15 retries in all, none lost.
+      - **Why eight.** Fifteen retries with no loss bound the rate at which a retry loses below 18 in 100, at 95 %.
+        At that rate for every retry, and at 23 in 100 for the first attempt, the worst measured, eight losses in a
+        row happen by chance in fewer than 2 mints in a million, about one run of AC-8 in 700. Eight is also below
+        the 12 attempts the budget buys against GitHub, so the count decides nothing where an attempt takes less
+        than 3.75 s: there the seconds decide, as before. The number came from these measurements, and changes by
+        one.
+      - **What it costs.** Where an attempt takes more than 3.75 s, a write that loses every race lasts eight
+        attempts and no longer 30 s: 58 s at the desk's median, 102 s at 12.8 s each. Its clients are told while it
+        lasts (ADR-3.4), so the answer bound no longer has to cover it.
+      - **No setting.** The budget is the user's, since a contended remote is theirs to judge; the count has no
+        variable, and a budget of 0 refuses at the eighth lost attempt.
+      - **What it does not cure.** A clone that loses every race because another clone is several times faster and
+        mints without a pause is refused after eight attempts, and its refusal is true. Only the wait below acts on
+        that, and it is not changed here.
     - **A clone waits its turn only on evidence that another clone is writing now**: a read of the remote, a fetch or
       a read-back, brings a head that another clone granted and that the engine's previous read, less than the retry
       budget before, did not hold. For the budget after it, a mint that fetches and finds its own grant at the head
@@ -161,6 +196,15 @@ discover it at merge.
       on it is not ruled here. Two clones minting at once took 6.0 to 6.2 s a mint against GitHub
       (2026-12-02) and each completed its series; the same model makes two clones 21 % faster at a cap of 0.5 s, and
       refuses 2 % of the mints of three. The rule came from a measurement, and changes by one.
+    - **Nor is the wait sized on the slower clone** (decided on 2026-12-07). The last cycle is the winner's own,
+      the one cycle a clone can measure. A clone that keeps losing writes nothing to the remote, so the winner
+      reads nothing of it: the only writes of another clone it could time are those that landed, which are the
+      ones short enough to land. A wait sized on them would claim to cover a clone it cannot see. By the protocol
+      alone, a retry lands when it is pushed before the winner's next push, which follows the last by one to two of
+      the winner's cycles; this is a model, not a measurement. The measurement at hand does not accuse the wait:
+      with one clone's engine at a lower priority (2026-12-07, the desk above), that clone was granted 12 of the 26
+      mints and lost no retry. The question reopens on a measurement of two clones of unequal speed in which the
+      slower one loses retries.
   - **The edges.**
     - **Local mode** has no fetch and no push: the write is `git update-ref` with its old value, as before.
     - **A fork, and several remotes.** A mint pushes to the remote `allocator.remote` names, on the view kept under
@@ -196,6 +240,11 @@ discover it at merge.
     - Without condition 4, a clone minting in a loop keeps the others losing until they are refused
       `E-ALLOC-CONTENTION`.
     - Without the evidence, the daily mint the budget names waits its turn behind nobody.
+    - With the budget counted in seconds alone, a clone is refused for its machine's speed: three lost races on a
+      loaded runner, and a refusal that blames other clones for it.
+    - With the count alone, a burst of a few seconds refuses a clone on a fast machine.
+    - With eight too low, AC-8 fails on a slow runner with nobody starved; with eight too high, a clone that
+      cannot win waits longer for a refusal that was already true.
     - With a win read by identity alone, a push that landed and was built upon before its read-back counts as lost:
       the Ledger keeps the rows of a grant no command returned, the mint takes other numbers, and a name's declaration
       is refused `E-NAME-TAKEN` against its own binding.
@@ -589,6 +638,8 @@ discover it at merge.
 - **Two clones that both ran Local mode and then add one remote** hold two histories; publishing
   refuses, and a human decides which history is kept.
 - **Gaps are allowed** in every Registry's numbering: an abandoned branch's numbers stay owned.
+- **A write that loses every race lasts as long as eight attempts take**, where that is more than the retry budget:
+  the time before `E-ALLOC-CONTENTION` follows the machine, and has no bound in seconds.
 - **Recovering a bad Ledger** (an adoption gone wrong, a lost or divergent history) is the reset
   red button's decision, which keeps this ADR's invariant: never twice.
 - **Two clones whose clone parts match** (6 hexadecimal digits, 24 bits) and whose drafts share `k` in one
@@ -607,6 +658,14 @@ discover it at merge.
   its own repository.
 - **A fixed count of retries, with the wait on the loser.** Measured to starve one clone; replaced
   by a time budget with the winner's wait.
+- **A time budget alone.** It grants a slow machine fewer tries than a fast one, 3 at 12.8 s an attempt, and
+  refuses mints the design grants (section 2, *The bound*).
+- **A count of attempts alone.** On a fast machine eight attempts pass in under two seconds: a burst refuses a
+  clone, as the fixed count did.
+- **A higher default budget, or a budget raised for the Windows tests.** It moves the figure to the next slower
+  machine, and a test that raises it no longer proves what a user's mint does.
+- **The winner's wait sized on another clone's cycle.** A clone that loses every race writes nothing the winner
+  can time (section 2, *Contention*).
 - **A mint that pushes first whenever its clone holds a head.** Where several clones write a Registry, most mints
   then lose a push, and a mint costs more than one that fetches: modelled on GitHub's medians, 3.7 s against 3.3 s
   for four clones sharing a Registry, at any pace.
@@ -661,3 +720,4 @@ discover it at merge.
 - AC-474 — The winner's wait is taken only while another clone is writing: a head another clone granted earlier starts none
 - AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
 - AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
+- AC-draft-ad01d4-1 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client

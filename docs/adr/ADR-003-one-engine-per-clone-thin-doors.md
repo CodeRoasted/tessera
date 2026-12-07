@@ -436,10 +436,34 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
   fetch has no total bound, `tessr system fetch` and `tessr sync`, receives an interim answer, `102 Processing`, each
   time the fetch has received bytes since the last one, at most every 10 s, and each resets the client's wait. It
   commits no final status, and a hang sends none.
+- **A Ledger write that retries is progress too** (decided on 2026-12-07, not built; AC-draft-ad01d4-1). A write
+  that goes on after a lost attempt has no total bound in seconds: it is refused at its eighth lost attempt at the
+  earliest, whatever each attempt took (ADR-2.2, *The bound*). Every request that write serves, and every request
+  waiting behind it on the serial queue, receives `102 Processing` each time an attempt has ended lost since the
+  last one, at most every 10 s, and each resets the client's wait. An attempt that ended lost is an outcome, read
+  back from the remote: it commits no final status, a push that hangs ends no attempt and sends none, and a write
+  that wins its first attempt sends none.
+  - **What the bound then covers.** Its value and its formula stand. It no longer has to hold a whole write that
+    retries, only the longest silence of an engine that is not hung: the 10 s after an interim answer, the attempt
+    in flight when they end, then, for a request queued behind that write, the wait and the first attempt of its
+    own. That is 10 s and three attempts, so the default 90 s leaves an attempt 26 s. The slowest measured took
+    12.8 s (a hosted Windows runner, 2026-12-07).
+  - **Why not a longer margin.** The 15 s stand for two cycles of the machine and the Entry's write. At 12.8 s an
+    attempt, a write that retries until the budget is crossed lasts 51 s where one operation is given 45 s, and
+    eight attempts after a wait last 115 s. A margin sized for that would be a constant of 85 s, measured on one
+    runner and wrong on the next slower one, and every client would wait almost four minutes for an engine that
+    hangs, instead of 90 s. Seconds that stand for a count of attempts are the defect this replaces.
+  - **What it leaves.** An attempt that alone lasts longer than the bound leaves it reads as a hang: its client
+    fails `E-ENGINE-LOST` while the engine serves it, the false alarm below. No signal tells a slow push from a
+    hung one before either ends.
+  - **What breaks if this is wrong.** With no interim answer, the count of ADR-2.2 moves a clean refusal, which
+    wrote nothing, to `E-ENGINE-LOST` on a mint that may have been granted, on the machines the count was meant
+    for. With an interim answer sent before an attempt's outcome, a hung push keeps every client waiting for ever.
 - **What it does not bound.** A side effect behind more than one long operation, or whose own operation holds several
   Ledger writes that each wait out the budget (a group of mints to several registries, a `sync` of several drafts),
   can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
-  the state read clear.
+  the state read clear. Once a write that retries sends its interim answers, neither case outlasts the bound by
+  losing races: what stays unbounded is an operation that is long without losing an attempt.
 - **What breaks if this is wrong.** Unbounded, a client waits for ever on an engine that hangs; bounded below the
   queue's worst case, a client reports lost a side effect the engine is about to serve.
 
