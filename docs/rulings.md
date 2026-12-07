@@ -2057,7 +2057,7 @@ points 7 and 8 are decided and not built.
 
 **Informs:** RUL-113; RUL-125; ADR-7.2; ADR-7.5; ADR-8.2; ADR-26.2.3; ADR-26.2.21; ADR-30.2.1; ADR-36.2.9.
 
-## RUL-draft-ad01d4-2 — A lost race is refused on time and tries together, a write that retries sends interim answers, and the winner's wait is unchanged
+## RUL-201 — A lost race is refused on time and tries together, a write that retries sends interim answers, and the winner's wait is unchanged
 
 **Date:** 2026-12-07.
 
@@ -2080,4 +2080,4 @@ The decisions rest on AC-8's refusal on a hosted Windows runner, 3 lost attempts
 measured on a Windows desk under load, both on 2026-12-07. Points 1 and 3, and the check of point 5, are decided and
 not built.
 
-**Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-draft-ad01d4-1.
+**Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.

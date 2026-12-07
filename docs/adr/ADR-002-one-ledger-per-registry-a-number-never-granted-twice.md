@@ -55,7 +55,7 @@ discover it at merge.
   remote's Ledger, and the mint returns it. The push's exit status never decides. Only after a won
   mint is the Entry written, so a number is never on disk before it is owned; a won number whose
   Entry is never committed is a gap, never a reuse.
-- **Contention** (RUL-19, RUL-draft-ad01d4-2): every request waiting in the engine's queue when a cycle starts is
+- **Contention** (RUL-19, RUL-201): every request waiting in the engine's queue when a cycle starts is
   granted in one Ledger commit (group commit), so a burst of mints costs one push; a lost race is
   retried at once, and refused `E-ALLOC-CONTENTION` only once the retry budget has passed (30 s by default) and
   eight attempts have lost (*The bound*, below); the winner, not the loser, takes a random turn-taking wait, so a
@@ -146,7 +146,7 @@ discover it at merge.
     same commit, holds the commit named: the push lands on the head the remote holds, which is what every guard
     reads.
   - **Contention.**
-    - **The bound** (decided on 2026-12-07, not built; AC-draft-ad01d4-1). One push that no fetch precedes, then
+    - **The bound** (decided on 2026-12-07, not built; AC-520). One push that no fetch precedes, then
       the retries of a mint that fetches first, at once, each from what the last read-back brought. An attempt is
       one push and its read-back, with what the engine builds before them. A write that has just lost an attempt is
       refused `E-ALLOC-CONTENTION` once both of these hold, and goes on until they do:
@@ -720,4 +720,4 @@ discover it at merge.
 - AC-474 — The winner's wait is taken only while another clone is writing: a head another clone granted earlier starts none
 - AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
 - AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
-- AC-draft-ad01d4-1 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
+- AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client

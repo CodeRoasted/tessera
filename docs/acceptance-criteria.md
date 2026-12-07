@@ -10783,7 +10783,7 @@ conditions and holds the head `H` of `adr`. Each change below is made on the rem
 
 In every case the mint runs at most one push that no fetch of the same mint precedes; the retries that follow share
 one retry budget and (decided, not built) one count of lost attempts, both counted from that push, then
-`E-ALLOC-CONTENTION`, exit 2, as AC-draft-ad01d4-1 states.
+`E-ALLOC-CONTENTION`, exit 2, as AC-520 states.
 
 Never twice: with `a` and `b` each holding a head whose last two commits it wrote, as AC-472 asks of each, AC-8's
 two series give 1 000 distinct numbers; the remote's Ledger holds a row for each and no row that no mint returned,
@@ -10812,7 +10812,7 @@ by the test, and the git commands the engine runs are traced:
 - a mint whose push lost to another clone's, its own fetch made less than the retry budget before, holds the
   evidence by its read-back;
 - the clone that lost never waits: it retries at once from what its read-back brought, until it wins or (decided,
-  not built) is refused as AC-draft-ad01d4-1 states;
+  not built) is refused as AC-520 states;
 - AC-8 holds, and each of its two clones is granted its 500 numbers.
 
 ## AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
@@ -11979,7 +11979,7 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
 - no run of `tessr init` in this criterion grants a number to a file whose name states none;
 - two runs of each command print the same bytes.
 
-## AC-draft-ad01d4-1 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
+## AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
 
 Decided, not built: the count of lost attempts, the `expected` of `E-ALLOC-CONTENTION`, and the interim answers of a
 write that retries.

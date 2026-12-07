@@ -436,7 +436,7 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
   fetch has no total bound, `tessr system fetch` and `tessr sync`, receives an interim answer, `102 Processing`, each
   time the fetch has received bytes since the last one, at most every 10 s, and each resets the client's wait. It
   commits no final status, and a hang sends none.
-- **A Ledger write that retries is progress too** (decided on 2026-12-07, not built; AC-draft-ad01d4-1). A write
+- **A Ledger write that retries is progress too** (decided on 2026-12-07, not built; AC-520). A write
   that goes on after a lost attempt has no total bound in seconds: it is refused at its eighth lost attempt at the
   earliest, whatever each attempt took (ADR-2.2, *The bound*). Every request that write serves, and every request
   waiting behind it on the serial queue, receives `102 Processing` each time an attempt has ended lost since the
