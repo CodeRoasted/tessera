@@ -8857,11 +8857,11 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   among those it left;
 - `tessr setup detect`, on a change of template that leaves a listed file with no finding debt takes, removes that entry
   in the diff it proposes and writes.
-- (decided, not built) before the first landing, `tessr fix` judges as `tessr check` does: on a fixture with a remote
+- before the first landing, `tessr fix` judges as `tessr check` does: on a fixture with a remote
   whose default branch holds no configuration, whose working tree declares `notes` over `docs/notes` and lists
   `citations.debt = ["a.md"]`, `a.md` holding no finding, `tessr check` exits 1 with that entry's `E-DEBT-STALE` and
-  `next: tessr fix`; `tessr fix --plan` prints the entry's removal and `fix: 1 planned, 0 not planned`, and exits 0;
-  `tessr fix` writes it and prints `fixed: 1 rewritten, 0 left`; with `.tessera/registries.toml` staged, `tessr check
+  `next: tessr fix`; `tessr fix --plan` prints the entry's removal and `fix: 1 planned, 0 not planned`, and exits 1,
+  as `tessr check` judges the tree it leaves unwritten; `tessr fix` writes it and prints `fixed: 1 rewritten, 0 left`; with `.tessera/registries.toml` staged, `tessr check
   --tree staged` exits 0. On that fixture with no debt entry, which `tessr check` passes, `tessr fix --plan` prints
   `fix: 0 planned, 0 not planned` and exits 0.
 
@@ -8983,7 +8983,7 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
   exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
   of `docs/specs`.
-- (decided, not built) a declaration drops each debt entry it pays: on a fixture with a remote whose default branch
+- a declaration drops each debt entry it pays: on a fixture with a remote whose default branch
   holds no configuration and holds `README.md` linking `old.md`, `docs/0001-one.md` linking `gone.md`,
   `docs/0002-two.md`, `docs/inner/0001-x.md` linking `0003-missing.md` and `docs/inner/0002-y.md`, no linked file
   present, with standard input not a terminal:

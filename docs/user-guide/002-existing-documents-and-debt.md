@@ -190,7 +190,13 @@ tessr: error[E-DEBT-STALE]: .tessera/registries.toml:24:3: journal.md is listed 
   next: tessr fix
 ```
 
-The file is then judged like any other.
+The file is then judged like any other. `tessr fix` removes such an item before your configuration's first landing
+too.
+
+A declaration that leaves a debt file with no finding the gate judges drops its item in its own diff, and says so:
+`dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`. That happens when a second `tessr setup
+declare` writes `check_links = false` over a folder holding a file the first one listed, or when its `--history` or
+`--exclude` answer matches a listed file. `tessr setup detect` drops such an item the same way.
 
 ## 4. What debt does not cover
 

@@ -255,3 +255,58 @@ def test_ac392_tessr_fix_removes_a_paid_entry_and_leaves_one_it_cannot_prove(wor
     gone = world.tessr(clone, "fix")
     assert gone.code == 1 and "1 left" in gone.out, gone.out + gone.err
     assert b'debt = ["b.md"]' in (clone / CONFIG).read_bytes()
+
+
+def first_day_clone(world, name: str, debt: str) -> Path:
+    """AC-392's first-day fixture: a remote whose default branch holds `docs/notes/NOTE-1.md` and `a.md`, which holds no
+    finding, and no configuration; the clone's working tree declares `notes` over `docs/notes`, its `citations.debt`
+    line `debt`."""
+    seed = world.repo(f"{name}-seed")
+    for rel, text in {"docs/notes/NOTE-1.md": FILES["docs/notes/NOTE-1.md"], "a.md": "No finding here.\n"}.items():
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(seed / rel, text)
+    world.commit_all(seed, "documents")
+    remote = world.bare(f"{name}.git")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    world.record_default(seed, remote)
+    clone = world.clone(remote, name)
+    world.write_config(clone, REGISTRIES.replace(DEBT, debt))
+    return clone
+
+
+def test_ac392_before_the_first_landing_tessr_fix_judges_the_tree_by_its_own_configuration(world, tmp_path):
+    """ADR-8.2, *a declaration drops the entries it pays*: before the first landing, `tessr fix` judges the working tree
+    by its own first configuration, as `check --tree worktree` does, so the `next: tessr fix` that check prints for a
+    paid entry removes it, and the commit then passes."""
+    clone = first_day_clone(world, "first-day", 'debt = ["a.md"]\n')
+    checked = world.tessr(clone, "check", "--json")
+    payload = checked.json()
+    assert checked.code == 1 and [(item[2], item[3]) for item in stale_items(payload)] == [
+        ("a file with no such finding", FIXED_NEXT)], (
+        f"check must refuse the paid entry with its next: tessr fix, exit {checked.code}\n{checked.out}{checked.err}")
+    before = (clone / CONFIG).read_bytes()
+    planned = world.tessr(clone, "fix", "--plan")
+    assert planned.code == 1 and "fix: 1 planned, 0 not planned" in planned.out.splitlines(), (
+        f"fix --plan before the first landing must plan the removal the check names and exit as check judges the "
+        f"tree, which still lists the entry, exit {planned.code}\n"
+        f"{planned.out}{planned.err}")
+    assert '-debt = ["a.md"]\n+debt = []\n' in planned.out, planned.out
+    assert (clone / CONFIG).read_bytes() == before, "a plan wrote the configuration"
+    fixed = world.tessr(clone, "fix")
+    assert fixed.code == 0 and "fixed: 1 rewritten, 0 left" in fixed.out, fixed.out + fixed.err
+    assert (clone / CONFIG).read_bytes() == before.replace(b'debt = ["a.md"]', b"debt = []")
+    world.git(clone, "add", CONFIG)
+    staged = world.tessr(clone, "check", "--tree", "staged")
+    assert staged.code == 0, (f"the commit fix's write leaves must pass the gate, exit {staged.code}\n"
+                              f"{staged.out}{staged.err}")
+
+
+def test_ac392_before_the_first_landing_tessr_fix_plans_nothing_on_a_tree_check_passes(world, tmp_path):
+    clone = first_day_clone(world, "first-day-clean", "")
+    checked = world.tessr(clone, "check")
+    assert checked.code == 0, checked.out + checked.err
+    planned = world.tessr(clone, "fix", "--plan")
+    assert planned.code == 0 and "fix: 0 planned, 0 not planned" in planned.out.splitlines(), (
+        f"fix --plan on a first-day tree check passes must plan nothing and exit 0, exit {planned.code}\n"
+        f"{planned.out}{planned.err}")

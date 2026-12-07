@@ -3458,7 +3458,7 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
   order; a unit that an earlier answer's pattern covers whole is not asked. A finding in a file that is already debt
   is not asked about either: `setup declare` prints, per such file, `adds <a> findings to the debt of <path> (<b> →
   <c>)`, in the commit notice's form (ADR-8.2), before the questions.
-  - *Amended* (decided on 2026-12-07, not built; AC-395): **a file already debt that the declaration pays leaves the
+  - *Amended* (built on 2026-12-07; AC-395): **a file already debt that the declaration pays leaves the
     list in the same diff.** The other half of the line above: each `citations.debt` entry the check this section
     computes finds paid, its file holding no finding that check judges, is dropped from the list the declaration
     writes, and the run prints `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a
@@ -3622,7 +3622,7 @@ Every answer has a written form (RUL-164.4).
   history: the owner pays debt down with it. A rewrite it withholds onto a removed or retired Entry stays withheld in
   a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next full check,
   whose `next:` removes the entry.
-  - *Amended* (decided on 2026-12-07, not built; AC-392): **before the first landing, `fix` judges the tree by its
+  - *Amended* (built on 2026-12-07; AC-392): **before the first landing, `fix` judges the tree by its
     own first configuration**, as `check --tree worktree` does (ADR-8.2), so a `next: tessr fix` printed before the
     landing does what it says. Its judgement stopped at C1, `E-CONFIG-SOURCE`, and a tree `check` passed got `fix:
     0 planned, 1 not planned`, exit 1.
