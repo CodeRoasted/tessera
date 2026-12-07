@@ -25,7 +25,7 @@ In Claude Code, the Prompt hint points the agent at what your prompt names, and 
 ## Quickstart
 
 You need a git repository whose remote `origin` holds at least one commit on its Default branch (`main` below),
-Python 3.12 or later and git 2.34.1 or later, on Linux or macOS (on Windows, inside WSL):
+Python 3.12 or later and git 2.34.1 or later, on Linux, macOS or Windows (with Git for Windows):
 
 ```
 uv tool install git+https://github.com/CodeRoasted/tessera
@@ -136,8 +136,9 @@ Pin it by commit, never by a moving tag. Its inputs are `remote` (default `origi
 
 ## Status
 
-Tessera is pre-alpha, and nothing is released. It runs on Linux and macOS as a Python package, and on Windows
-through WSL. Its own User guide, user cases and command examples are Tessera registries.
+Tessera is pre-alpha on every platform, and nothing is released. It runs as a Python package on Linux, macOS and
+Windows, where it needs Git for Windows. Its test suite runs on Linux and on Windows for every pull request. Its
+own User guide, user cases and command examples are Tessera registries.
 
 ## Licence
 

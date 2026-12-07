@@ -14,6 +14,7 @@ import json
 import os
 import secrets
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -57,6 +58,12 @@ WRITE_PIECE_BYTES = 64 * 1024
 """The most an answer's body puts to its socket in one write: Windows queues one send of any size whole, past every
 buffer, so an answer written in one piece to a peer that reads nothing never waits and the write bound bounds nothing;
 in pieces, the OS's send buffer fills and the next piece waits, on every OS."""
+REFUSED_BODY_BYTES = 64 * 1024
+"""The longest body the engine reads after refusing its request at the head, when the client sent it without waiting
+for the go-ahead (UG-21.1): read and dropped, so the connection's close follows the refusal with nothing unread. A
+socket closed with bytes unread is reset, and macOS drops on a reset what its peer had not read yet, the refusal with
+it (hosted macOS 26 runner, 2026-12-06); Linux keeps it. A longer body is not read, and its connection closed as
+before."""
 ANSWER_MARGIN_SECONDS = 15.0
 """What one ledger write takes beyond the mint retry budget, counted in the answer bound (UG-21.1): the cycle that
 crosses the budget, the yield wait of at most one cycle, and the entry's write."""
@@ -1048,9 +1055,34 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                 self.gone = True
 
         def _refuse(self, status: int, code: str, message: str, expected: str, found: str, next_action: str) -> None:
+            """The refusal written, its connection to close, then the body the client sent unasked read (`_drain`)."""
             diag = Diagnostic(code, "engine", message, expected, found, next_action)
             self._reply(status, {"error": diag.to_json(), "exit": CATALOG[code].exit,
                                  "coordinate": None, "engine_version": product_version()}, unread=True)
+            self._drain()
+
+        def _drain(self) -> None:
+            """The body of a request refused at its head, read and dropped when the client sent it without asking for
+            the go-ahead and it is `REFUSED_BODY_BYTES` long at most: whole within `PEER_WAIT_SECONDS` of the refusal,
+            the connection then closes with nothing unread; cut short, it closes as before, its refusal written and
+            nothing counted. A request that asked for the go-ahead sends no body after a refusal, and none is waited
+            for. The refusal said `Connection: close`, so nothing is read on the connection after it."""
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return
+            if self.awaiting or length > REFUSED_BODY_BYTES:
+                return
+            until = time.monotonic() + PEER_WAIT_SECONDS
+            try:
+                while length > 0 and (left := until - time.monotonic()) > 0:
+                    self.connection.settimeout(left)
+                    piece = self.rfile.read1(length)
+                    if not piece:
+                        return
+                    length -= len(piece)
+            except OSError:
+                return
 
         def _handle(self, method: str) -> None:
             if self.headers.get("Host") != f"127.0.0.1:{engine.port}":
@@ -1335,9 +1367,14 @@ class _Server(ThreadingHTTPServer):
         super().server_close()
 
     def server_bind(self) -> None:
+        """The bind, and the server named by its address. `HTTPServer.server_bind` names it by `socket.getfqdn` of
+        that address, a reverse lookup of 127.0.0.1 that no answer reads and that waits on the host's resolver before
+        the engine serves: on a hosted macOS 26 runner that lookup took 35.02 s, longer than the client's
+        15 s wait for an answer (2026-12-06), so every command there failed `E-ENGINE-UNREACHABLE`."""
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def take_engine_lock(fd: int) -> bool:

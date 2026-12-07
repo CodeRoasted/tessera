@@ -409,6 +409,24 @@ with, including on the commits that change the configuration itself.
     excludes, so the message is a function of the tree the stamp names. **What breaks if this is wrong:** 73 of
     a private repository's 114 dead links point into ignored sibling checkouts, and each was told to correct a path that is
     right.
+  - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a link left dead by a move git proves has one
+    rewrite.** When the resolved path is the path a Ledger row records for an Entry, and the Judged tree holds that
+    Entry at another path, followed as `resolve` follows it (ADR-5.2), the finding is still `E-LINK-TARGET`. Its
+    message is `the link to <destination> resolves to <path>, the recorded path of <id>, which git shows moved to
+    <new path>`, and its `next:` is `tessr fix`.
+    - `tessr fix` plans one rewrite for it: the destination's path replaced by the Entry's present path, in the
+      link's own form, its fragment and its title kept, as `tessr registry move` writes a destination (RUL-125).
+    - In a debt file the rewrite is planned as every rewrite there is, only when a path names the file (ADR-7.2). A
+      link in a history file, or in a file whose links are not judged, is no finding and has no rewrite.
+    - A dead link to any other path keeps the message and the `next:` above: no proof names the file it meant.
+    - The fragment is kept as written. Where the moved file no longer holds it, the rewritten link is
+      `E-LINK-ANCHOR`, as it would be had the file not moved.
+    - **What breaks if this is wrong.** On a fixture of 2026-12-06, a document links an Entry's file and that file is
+      renamed with `git mv`, as a template that holds `{title}` asks at each retitle. `check` refuses the link with
+      `correct the link's path, or add the file it names`, and `tessr fix --plan` answers `0 planned, 1 not planned`,
+      while `resolve` answers the new path from the same proof. Every Citation of that Entry follows the move, and
+      every link to it is repaired by hand. A rewrite offered for a path git does not prove moved would guess which
+      file the writer meant.
 - **A link to a built file** (from a review of UG-7.1). `links.untracked`
   lists git wildmatch patterns of repository paths that a build writes and git does not track (`site/**`,
   `coverage/**`, `dist/*.pdf`). A link whose resolved destination matches one, and is no tracked path of the
@@ -997,3 +1015,4 @@ with, including on the commits that change the configuration itself.
 - AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
 - AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
+- AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies

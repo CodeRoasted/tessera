@@ -741,9 +741,9 @@ def read_drafts(trusted: str, number: int, pull: dict) -> dict:
 
 
 def drafts() -> int:
-    """The plan of each head the event names whose drafts are not read yet: a new head (`pull_request_target`), or
-    one with no `drafts` of the App, which a run cancelled while it waited may have left. Holds no credential, posts
-    nothing, and hands what it read to `verdict` as the job's output `plans`."""
+    """The plan of each head the event names that has no `drafts` of the App yet: a new head, whose first completed
+    workflow reads it, or one a run cancelled while it waited left unread. Holds no credential, posts nothing, and
+    hands what it read to `verdict` as the job's output `plans`."""
     api = Api(os.environ["READ_TOKEN"], os.environ["GITHUB_REPOSITORY"])
     trusted = os.environ["TRUSTED"]
     found: dict[str, dict] = {}
@@ -753,7 +753,7 @@ def drafts() -> int:
         head = pull["head"]["sha"]
         if pull["state"] != "open" or pull["base"]["ref"] != os.environ["DEFAULT_BRANCH"]:
             continue
-        if os.environ["GITHUB_EVENT_NAME"] != "pull_request_target" and drafts_check(api, head):
+        if drafts_check(api, head):
             say("drafts", f"#{number} at {head}: read already")
             continue
         fetch_pull(trusted, number)

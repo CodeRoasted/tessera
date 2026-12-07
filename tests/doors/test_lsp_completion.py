@@ -88,18 +88,20 @@ DIRECTORY_REGISTRY = ("[registries.{key}]\nprefix = \"{prefix}\"\ntitle = \"{tit
                       "[registries.{key}.storage]\nkind = \"directory\"\npath = \"docs/{key}\"\n\n")
 
 
-def names_repo(world, name: str, names: list[str], registries: list[tuple[str, str, str]]) -> Path:
-    """A clone of its own whose Global registry `names` binds `names`, each meaning `A <name>.`, beside the directory
-    registries `registries`, each `(key, prefix, title)`; `docs/notes.md` holds `BODY`."""
+def names_repo(world, name: str, rows: list[list[str]], registries: list[tuple[str, str, str]]) -> Path:
+    """A clone of its own whose Global registry `names` binds the names of `rows`, each row a primary name then its
+    aliases, meaning `A <primary>.`, beside the directory registries `registries`, each `(key, prefix, title)`;
+    `docs/notes.md` holds `BODY`. Its adoption writes one Ledger commit per row (ADR-23.2.2), each of several git
+    processes, so a fixture that needs many names binds them in few rows."""
     config = (f"schema = 14\n\n[project]\nname = \"{name}\"\n\n"
               + "".join(DIRECTORY_REGISTRY.format(key=key, prefix=prefix, title=title)
                         for key, prefix, title in registries)
               + "[global]\nkey = \"names\"\nfiles = [\"docs/names.md\"]\nprefix = \"NAME\"\ntitle = \"Names\"\n\n"
-                "[global.rows]\non = \"table\"\ncolumn = \"Name\"\n")
-    repo = local_repo_with(world, {"docs/names.md": "# Names\n\n| Name | Meaning |\n|---|---|\n", NOTES: BODY},
-                           config, name)
-    rows = "".join(f"| {declared} | A {declared}. |\n" for declared in names)
-    write_lf(repo / "docs/names.md", "# Names\n\n| Name | Meaning |\n|---|---|\n" + rows)
+                "[global.rows]\non = \"table\"\ncolumn = \"Name\"\naliases = \"Aliases\"\n")
+    header = "# Names\n\n| Name | Aliases | Meaning |\n|---|---|---|\n"
+    repo = local_repo_with(world, {"docs/names.md": header, NOTES: BODY}, config, name)
+    write_lf(repo / "docs/names.md", header + "".join(f"| {primary} | {', '.join(aliases)} | A {primary}. |\n"
+                                                      for primary, *aliases in rows))
     world.commit_all(repo, "the names")
     adopted = world.tessr(repo, "adopt", "docs/names.md", "--json")
     assert adopted.code == 0, adopted.out + adopted.err
@@ -107,7 +109,7 @@ def names_repo(world, name: str, names: list[str], registries: list[tuple[str, s
 
 
 def test_ac441_the_cap_of_200_then_incomplete(world):
-    repo = names_repo(world, "terms", [f"Term{number}" for number in range(1, 251)],
+    repo = names_repo(world, "terms", [[f"Term{number}" for number in range(1, 251)]],
                       [("decisions", "DEC", "Decisions")])
     session = Session(world, repo)
     capped = answered(session, "a t")
@@ -122,7 +124,7 @@ def test_ac441_the_cap_of_200_then_incomplete(world):
 def test_ac441_stems_by_their_bytes_and_a_name_answered_once(world):
     """The order within a typed text puts the prefix stems by their UTF-8 bytes; a name that two word starts of the line
     begin, the longer typed text and the shorter, is answered once, at the longer."""
-    repo = names_repo(world, "stems", ["Tip to tip", "Dock"],
+    repo = names_repo(world, "stems", [["Tip to tip"], ["Dock"]],
                       [("documents", "DOC", "Documents"), ("decisions", "DEC", "Decisions"), ("drafts", "D2", "Drafts")])
     session = Session(world, repo)
     assert labels(answered(session, "see d")) == ["D2-", "DEC-", "DOC-", "Dock"]
