@@ -8860,8 +8860,8 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
 - (decided, not built) before the first landing, `tessr fix` judges as `tessr check` does: on a fixture with a remote
   whose default branch holds no configuration, whose working tree declares `notes` over `docs/notes` and lists
   `citations.debt = ["a.md"]`, `a.md` holding no finding, `tessr check` exits 1 with that entry's `E-DEBT-STALE` and
-  `next: tessr fix`; `tessr fix --plan` prints the entry's removal and `fix: 1 planned, 0 not planned`, and exits 0;
-  `tessr fix` writes it and prints `fixed: 1 rewritten, 0 left`; with `.tessera/registries.toml` staged, `tessr check
+  `next: tessr fix`; `tessr fix --plan` prints the entry's removal and `fix: 1 planned, 0 not planned`, and exits 1,
+  as `tessr check` judges the tree it leaves unwritten; `tessr fix` writes it and prints `fixed: 1 rewritten, 0 left`; with `.tessera/registries.toml` staged, `tessr check
   --tree staged` exits 0. On that fixture with no debt entry, which `tessr check` passes, `tessr fix --plan` prints
   `fix: 0 planned, 0 not planned` and exits 0.
 
