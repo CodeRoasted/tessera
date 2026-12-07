@@ -1236,6 +1236,41 @@ a file.
   `--key`, it is refused `E-DECLARE-PREFIX`, its `next:` naming both `--key` and `--prefix`, since the root has no
   last component to take a key from. `E-DECLARE-PATH` is no longer raised for the root, and stays for a file, a
   missing folder, `.git`, `.tessera`, a tab and a line break.
+- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--candidates`, and the folder that holds
+  another numbering.** `tessr setup declare <path> --candidates named` writes `candidates = "named"` in the storage
+  table (ADR-5.2), and `--candidates all` writes no line, whatever the draft would propose. A value other than the
+  two, or the option with `--global`, is `E-CLI-USAGE`.
+  - **Without the option, the draft writes `"named"` in two cases**: the root, as above, and a folder that holds below
+    it another Registry's storage, declared or drafted, or a sub-folder that holds a numbering of its own, as `init`'s
+    draft reads one (section 2.14). It prints `candidates: named, since <sub-folder> holds a numbering of its own`,
+    and the files of that sub-folder are in no `not numbered` count. So a nested numbering is declared by two
+    commands, in either order: the outer folder, then `tessr setup declare <sub-folder> --key <key> --prefix
+    <PREFIX>`, which S3 then accepts.
+  - **The hint names the option.** The line built reads `hint: <n> files of <key> are not numbered; if they are not
+    records, declare candidates = "named"`, which names an edit by hand. It becomes `hint: <n> files of <key> are not
+    numbered; if they are not records: tessr setup declare <path> … --candidates named`, the command as typed with the
+    option added.
+  - **A Registry already declared keeps its line**: changing `candidates` on a landed Registry is an edit of the
+    configuration, as it is today, and no command is decided for it.
+  - **What breaks if this is wrong.** Written by default wherever a file is unnumbered, `"named"` would leave out a
+    record that waits for its number, in silence; the two cases above are those where the tree itself shows that the
+    other files belong to another numbering.
+- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--reused`, and the history read before the
+  write.** `tessr setup declare` makes the history read of the Registry it declares (ADR-5.2) before it writes. Where
+  the read finds numbers given to two documents, the command refuses with every `E-HISTORY-NUMBER` finding and the
+  `history:` line, writes nothing, and exits 1; `--plan` prints the same and exits 1.
+  - **Its `next:` is the declaration that keeps the history**: the command as typed, with `--reused <id>` once for
+    each number the findings name, ascending: `tessr setup declare proposals --key proposals --prefix SE --reused
+    SE-50 --reused SE-87`. The move of the Horizon stands in the `history:` line, with what it leaves read.
+  - **`--reused <id>`** (repeatable) takes an id of the Registry being declared, read whatever its padding. For each,
+    the command writes the number and the commit that deleted its earlier document into `[registries.<key>.reused]`,
+    in the same write as the declaration. A number the history read gave to one document is refused
+    `E-HISTORY-REUSED`, nothing written: `<id>: the history read gives <n> to one document; expected a number
+    E-HISTORY-NUMBER names, found <id>`. A number named by a finding and by no option keeps the refusal above.
+  - **`init` refuses the same way** for a folder its draft would declare: it leaves that folder undeclared, prints the
+    findings and the `history:` line, and names the command above on the folder's `not declared:` line.
+  - **What breaks if this is wrong.** A declaration written over such a history is refused at its commit, and its
+    `next:`, which names that commit, leads to an error (section 2.24.2).
 - **The key, the prefix and the title.**
   - A folder `init`'s draft recognises (section 2.14) takes the draft's key, prefix and title: `docs/rulings` is
     `rulings`, `RUL`, `Rulings`.
@@ -3772,3 +3807,4 @@ which change only where their output is quoted.
 - AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 - AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised
 - AC-467 — Every next: line of the guide and the manual follows the grammar
+- AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone

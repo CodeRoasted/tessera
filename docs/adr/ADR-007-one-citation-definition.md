@@ -31,6 +31,8 @@ be missing from the brief.
     `ADR-0` does today.
   - **`strict`**: today's rules, unchanged. The token's number has no leading zero, and every bullet of this section
     on padded tokens, lookalikes and their exemptions applies under `strict` alone.
+    *Amended* on 2026-12-06 (RUL-199; decided, not built): a Registry that declares `id_width` (ADR-4.2) is
+    refused `strict`, `E-CONFIG-SEMANTIC`.
   - **The policy is the prefix's Registry's.** A token in a Former prefix reads under its Registry's policy, so under
     `relaxed` `DEC-005`, after `DEC` became `DR`, is `E-CITE-STALE`, its one rewrite `DR-005`. A foreign token reads
     under the foreign Registry's policy, from that scope's configuration, as ADR-33.2.4 judges every foreign token. A
