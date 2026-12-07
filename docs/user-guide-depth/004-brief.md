@@ -202,8 +202,8 @@ who relies on it.
 |---|---|
 | the node line | the node's Address, title, Registry key and title, path and line range, and state (UGD-9) |
 | `== text ==` | the node's full text, the bytes of its range (UG-8.2); for a table row, its table's header and delimiter rows, then its line |
-| `== cites (n) ==` | every Citation inside the node, by Address or by name, once per Address, in order of first occurrence |
-| `== cited by (n) ==` | every Citation of the node or of an Address inside it, grouped by the Address cited |
+| `== cites (n) ==` | every Citation inside the node, by Address or by name, and every link edge from it, once per Address, in order of first occurrence |
+| `== cited by (n) ==` | every Citation of the node or of an Address inside it, and every link edge to them, grouped by the Address cited |
 | `== cited from outside its cite-from policy (n) ==` | for an Entry whose Registry has a Cite-from policy, the places its entries may be cited from (UG-14.4), the citers that policy does not allow; a Temporary registry has one by default (UGD-13); printed only when there are any |
 | `== coverage ==` | what the brief does not contain, as counts and locations |
 
@@ -229,6 +229,12 @@ quote the node from that line.
 A cited node's state is `bound` or `retired`. A Citation that leads nowhere cannot reach the brief of a tree `check`
 passes. In any other tree, it is printed with its error code.
 
+A link edge is a relative markdown link whose destination lands on another Entry's document: on the Entry, or with a
+fragment that is a heading's anchor, on the node that heading declares (UGD-8). It is no Citation: `check` gives it the
+two findings of links and no other, and the Cite-from policy does not judge it. It is listed whether or not `check`
+judges links in its file. A link inside the Entry it lands on is no edge, nor is a link whose own text cites that
+Entry, which is listed once, as that Citation. A reference definition is one edge, at its own line.
+
 ### 4.4. Cited by
 
 - The node's own Address comes first, then the addresses under it in document order.
@@ -236,7 +242,8 @@ passes. In any other tree, it is printed with its error code.
 - A Citer is the smallest node that holds the Citation.
 - A Citation written as a declared name ends `· by name "<span>"` (UGD-12). Each run of spaces, tabs and line endings in
   the span is shown as one space.
-- A Citation in a record file ends `· history` (UGD-8.2).
+- A link edge ends `· link`.
+- A Citation or a link edge in a record file ends `· history` (UGD-8.2).
 - A line that cites a node by Address and by name is listed twice.
 
 ### 4.5. Coverage
@@ -388,7 +395,7 @@ bound on a table row's `node.text` and `node.table_header` (UGD-6).
 | `node.table_header` | for a table row, `{"lines": [h, h + 1], "text"}`: its table's header and delimiter rows and their bytes with their line endings; `null` for every other node and for a retired row |
 | `node.superseded_by` | for a retired node whose Ledger names a successor, the chain, one `{"address", "title", "state"}` per hop |
 | `cites[].code` | `null`, or the error code of a Citation that leads nowhere |
-| a Citer's `kind` | `address` or `name`; a name Citer carries `span`, exactly as written, a line ending included |
+| a Citer's `kind` | `address`, `name` or `link`; a name Citer carries `span`, exactly as written, a line ending included |
 | a Citer's `address`, `title` | `null` for a Citer outside every Registry |
 | `registry`, on every item of `cites` and every Citer | the key of the Registry whose Entry it is, the Global registry's for a name; `null` for a file of no Registry |
 | a Citer's `outside_policy` | `true` for a Citer the cited Entry's Cite-from policy does not allow (UGD-13) |

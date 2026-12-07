@@ -147,11 +147,11 @@ def test_ac285_in_local_mode_on_another_branch_the_next_lands_the_commit_on_the_
     assert world.tessr(repo, "init", "--defaults", "--preset", "decisions").code == 0
     world.git(repo, "switch", "-q", "-c", "feature")
     assert refused_next(world, repo) == ('git add .tessera && git commit -m "Declare Tessera registries"; then land '
-                                         "that commit on main (merge or cherry-pick), and run it again: tessr init")
+                                         "that commit on main (merge or cherry-pick), and set up this clone: tessr init")
     world.git(repo, "add", ".tessera")
     world.git(repo, "commit", "-q", "-m", "Declare Tessera registries")
-    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or cherry-pick), and run it "
-                                         "again: tessr init")
+    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or cherry-pick), and set up "
+                                         "this clone: tessr init")
     world.git(repo, "switch", "-q", "main")
     world.git(repo, "merge", "-q", "feature")
     world.git(repo, "switch", "-q", "feature")
@@ -166,8 +166,8 @@ def test_ac285_a_configuration_committed_and_not_landed_gets_a_next_with_no_comm
     world.git(repo, "commit", "-q", "-m", "Declare Tessera registries")
     assert refused_next(world, repo) == "git push origin main && tessr init"
     world.git(repo, "switch", "-q", "-c", "feature")
-    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or pull request), and run it "
-                                         "again: git fetch origin && tessr init")
+    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or pull request), and set up "
+                                         "this clone: git fetch origin && tessr init")
     world.git(repo, "push", "-q", "origin", "feature:main")
     world.git(repo, "fetch", "-q", "origin")
     assert world.tessr(repo, "init").code == 0

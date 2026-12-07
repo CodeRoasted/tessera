@@ -316,3 +316,4 @@ def test_ac434_the_language_server_gives_a_foreign_name_one_token(world, scopes)
         tokens.append((line, column, length))
     assert (2, 5, len("pub::Desired State")) in tokens and not [item for item in tokens if item[0] == 2
                                                                 and item != (2, 5, len("pub::Desired State"))], tokens
+

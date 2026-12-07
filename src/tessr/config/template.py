@@ -177,6 +177,12 @@ class Outcome:
     digits: str | None = None
     dated: bool = False
 
+    @property
+    def states_zero(self) -> bool:
+        """Whether the name is refused for stating 0, its digits all `0` (ADR-4.2): an id's number is at least 1, so
+        the file holds no number, whatever the template's padding."""
+        return self.kind == REFUSED and self.digits is not None and self.digits.strip("0") == ""
+
 
 YEAR_DIGITS = 4
 YEAR_FIRST = 1900

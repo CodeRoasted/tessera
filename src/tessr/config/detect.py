@@ -38,6 +38,9 @@ EXCLUDE_KEY = "exclude"
 CANDIDATES_KEY = "candidates"
 EXCLUDED = "excluded"
 """The coverage outcome of a file the proposed `exclude` covers (UGD-2), judged by no template."""
+ZERO = "zero"
+"""The coverage outcome of a file the proposed `exclude` covers whose name states 0 under the proposed template
+(ADR-4.2): it holds no number, since an id's number is at least 1."""
 WIDTH_MAX = 9
 FORM_CANDIDATES = (
     LabelRule("heading", "token", " {{#{label}}}", "end"),
@@ -312,9 +315,11 @@ class Proposal:
         a date lead is `date`, its `stated` None: no template reads a date as a number (ADR-4.2)."""
         judged = dict(self.rows)
         out = []
+        bound = parse_template(self.template).bind(registry.prefix)
         for path in paths:
             if registry.excluded(registry.locator(path)):
-                out.append({"path": path, "outcome": EXCLUDED, "id": None, "stated": None})
+                zero = bound.parse(registry.locator(path)).states_zero
+                out.append({"path": path, "outcome": ZERO if zero else EXCLUDED, "id": None, "stated": None})
                 continue
             outcome = judged[path]
             locator = registry.locator(path)
@@ -356,10 +361,11 @@ def _judge(source: str, prefix: str, locators: list[str], challenger: bool,
     """One template over `locators` (ADR-26.2.21). The incumbent numbers each file it reads a number in. A
     `challenger` numbers neither file of a number it reads in two files or more, a duplicate, and refuses neither: a
     number a Ledger row binds to one of those files (`held`, number to locator) is that file's, and no duplicate, the
-    other file numbered by neither. A dated name is simply not numbered (ADR-4.2)."""
+    other file numbered by neither. A dated name is simply not numbered (ADR-4.2), and a name that states 0 counts
+    against no template: it holds no number, and the proposal excludes it (`propose_exclude`, ADR-4.2)."""
     bound = parse_template(source).bind(prefix)
     outcomes = [(locator, bound.parse(locator)) for locator in locators]
-    refused = [locator for locator, outcome in outcomes if outcome.kind == REFUSED]
+    refused = [locator for locator, outcome in outcomes if outcome.kind == REFUSED and not outcome.states_zero]
     holders: dict[int, list[str]] = {}
     for locator, outcome in outcomes:
         if outcome.kind == NUMBERED:
@@ -419,13 +425,15 @@ def propose_exclude(registry: Registry, paths: list[str], template: str, duplica
                     records: dict[int, str] | None = None) -> tuple[str, ...]:
     """The declared patterns, then, sorted: the files among README.md, index.md, template.md and _template.md at any
     depth that `template` does not number (their locators), when no declared pattern covers them, none for a
-    `"named"` storage, whose template names no such file a candidate (ADR-5.2); and each file of each of
-    `duplicates` but the one its owner named the record (`records`, number to locator), each as a pattern matching it
-    alone (`wildmatch.literal`): no file is chosen for the owner, and the number stays free (ADR-26.2.21)."""
+    `"named"` storage, whose template names no such file a candidate (ADR-5.2); each file whose name states 0 under
+    `template`, which holds no number (ADR-4.2); and each file of each of `duplicates` but the one its owner named the
+    record (`records`, number to locator); each as a pattern matching it alone (`wildmatch.literal`): no file is
+    chosen for the owner, and the number stays free (ADR-26.2.21)."""
     bound = parse_template(template).bind(registry.prefix)
     found = set() if registry.named else {
         registry.locator(path) for path in paths
         if path.rsplit("/", 1)[-1] in NEVER_ENTRIES and bound.parse(registry.locator(path)).kind != NUMBERED}
+    found.update(registry.locator(path) for path in paths if bound.parse(registry.locator(path)).states_zero)
     found.update(locator for item in duplicates for locator in item.locators
                  if (records or {}).get(item.number) != locator)
     return registry.exclude + tuple(wildmatch.literal(locator)

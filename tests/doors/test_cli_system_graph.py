@@ -273,7 +273,8 @@ def test_ac323_citations_equal_the_briefs_cites_and_the_citers(world, fixture):
         expected = sorted((item["path"], json.dumps(item["range"], sort_keys=True))
                           for item in citers["citers"] if item["path"] in {node["path"] for node in nodes.values()})
         found = sorted((nodes[citation["root"]]["path"], json.dumps(citation["range"], sort_keys=True))
-                       for citation in answer["citations"] if citation["kind"] != "link" and citation["to"]
+                       for citation in answer["citations"] if citation["to"]
+                       and (citation["kind"] != "link" or citation["to"].split(".")[0] != citation["root"])
                        and (citation["to"] == address or citation["to"].startswith(address + ".")))
         assert found == expected, address
     links = [citation for citation in answer["citations"] if citation["kind"] == "link"]

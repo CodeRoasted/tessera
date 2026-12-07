@@ -39,10 +39,11 @@ from typing import Any, Callable
 from .. import quantity
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
+from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.errors import COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git, Memo, kept_property
+from ..foundation.gitio import Git, Memo, failed, kept_property
 from ..foundation.slug import slug, word_character
 from ..foundation.words import found as explained_word, shipped_words
 from ..registries import ledger
@@ -52,12 +53,14 @@ from ..registries.entries import (DRAFT, REMOVED, RETIRED, EntryState, Judgement
 from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, judge_names, name_key, name_state
 from ..registries.trees import Tree, WorktreeTree
-from . import check, identity, naming, scopes, suggestions
-from .citations import BINARY_PROBE, Citation, CitationTable, NameCitation, citation_table, tree_contents
+from . import check, identity, links as linking, naming, scopes, suggestions
+from .citations import BINARY_PROBE, Citation, CitationTable, Link, NameCitation, citation_table, tree_contents
 from .resolution import global_row, padded_error, resolve, root_title, superseded_by, undeclared_error, unpadded
 
 ADDRESSED = "address"
 NAMED = "name"
+LINKED = "link"
+"""The `kind` of a link edge (`LinkEdge`) where a reader lists it beside the citations (ADR-7.2)."""
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,35 @@ class Span:
 
     def holds(self, path: str, line: int) -> bool:
         return path == self.path and self.line <= line <= self.last_line
+
+
+@dataclass(frozen=True)
+class LinkEdge:
+    """A link edge (ADR-7.2, RUL-200): a link of the citation table, judged by C5 or not, whose destination lands on the
+    document of one Entry of a Directory registry, to that Entry, or with a fragment that is a heading's anchor to the
+    node that heading declares (`address`). No Citation: it has no verdict of C4 and no rewrite of a token; the readers
+    of citers and cites list it beside the citations, with the kind `link`."""
+
+    link: Link
+    address: str
+
+    kind = LINKED
+
+    @property
+    def path(self) -> str:
+        return self.link.path
+
+    @property
+    def line(self) -> int:
+        return self.link.line
+
+    @property
+    def start(self) -> int:
+        return self.link.start
+
+
+Cited = Citation | NameCitation | LinkEdge
+"""What a reader of an address's citers lists (`Graph.citers`): a Citation of an address or a name, or a link edge."""
 
 
 INDEX = "index"
@@ -144,6 +176,7 @@ class Graph:
         self._ignore_lists: Memo[str, check.IgnoreLists] = Memo()
         self._routed: Memo[tuple[Citation, ...], list[Diagnostic]] = Memo()
         self._classifications: Memo[tuple[str, str], list[dict[str, Any]]] = Memo()
+        self._anchors: Memo[str, list[tuple[int, str]]] = Memo()
         self.by_path: dict[str, list[tuple[Registry, EntryState]]] = {}
         for key, registry in state.registries.items():
             for number in sorted(self.judgements[key].entries):
@@ -204,12 +237,78 @@ class Graph:
                                  naming.name_set(self.state, self.names))
 
     @kept_property
-    def citers(self) -> dict[str, list[Citation | NameCitation]]:
-        """Each cited address and its citations, by address then by name (`CitationTable.citers`): the one map every
-        reader of an address's citers reads. A global entry's number written in prose cites nothing
-        (`numbers_a_name`, ADR-23.2.10): it is a finding, never a citer."""
-        return {address: kept for address, citations in self.table.citers().items()
-                if (kept := [citation for citation in citations if not self.numbers_a_name(citation)])}
+    def citers(self) -> dict[str, list[Cited]]:
+        """Each cited address and its citations, by address then by name (`CitationTable.citers`), then its link edges
+        in table order (`link_edges`): the one map every reader of an address's citers reads. A global entry's number
+        written in prose cites nothing (`numbers_a_name`, ADR-23.2.10): it is a finding, never a citer."""
+        out: dict[str, list[Cited]] = {
+            address: kept for address, citations in self.table.citers().items()
+            if (kept := [citation for citation in citations if not self.numbers_a_name(citation)])}
+        for edge in self.link_edges:
+            out.setdefault(edge.address, []).append(edge)
+        return out
+
+    @kept_property
+    def link_edges(self) -> list[LinkEdge]:
+        """The link edges of the tree, in table order (ADR-7.2): each link of the citation table, whatever C5 judges of
+        its file, that lands on a node of another Entry (`link_target`). A link whose own text holds a Citation of
+        the Entry it lands on, or of a node of it, is that Citation alone; a link inside the Entry it lands on is
+        its table of contents, and no edge."""
+        written: dict[tuple[str, int], list[Citation]] = {}
+        for citation in self.table.citations:
+            written.setdefault((citation.path, citation.line), []).append(citation)
+        out = []
+        for link in self.table.links:
+            target = self.link_target(link)
+            if target is None or target[2] == link.path:
+                continue
+            entry_id, address = target[:2]
+            if any(_under(citation.address, entry_id) and (link.line, link.start) <= (citation.line, citation.start)
+                   and (citation.line, citation.end) <= (link.end_line, link.end)
+                   for line in range(link.line, link.end_line + 1) for citation in written.get((link.path, line), [])):
+                continue
+            out.append(LinkEdge(link, address))
+        return out
+
+    def link_target(self, link: Link) -> tuple[str, str, str] | None:
+        """The Entry whose document is the file `link`'s destination lands on, the node it names and that file's
+        path: the Entry itself, or with a fragment the node of that file whose heading has that anchor; None for an
+        external destination, a file that is no single Entry's document (a File registry's, ADR-7.2), and a fragment
+        that is no heading's anchor of it. Only a fragment reads the file."""
+        resolved = linking.resolve(link.path, link.destination)
+        if resolved is None:
+            return None
+        held = [(registry, entry) for registry, entry in self.by_path.get(resolved.path, []) if not registry.is_file]
+        if len(held) != 1:
+            return None
+        entry_id = held[0][1].entry_id
+        if not resolved.fragment:
+            return entry_id, entry_id, resolved.path
+        spans = self.spans(*held[0])
+        line = next((line for line, anchor in self._heading_anchors(resolved.path) if anchor == resolved.fragment),
+                    None)
+        address = next((span.address for span in spans
+                        if (span.declared_line if span is spans[0] else span.line) == line), None)
+        return (entry_id, address, resolved.path) if address is not None else None
+
+    def _heading_anchors(self, path: str) -> list[tuple[int, str]]:
+        """The anchor of each heading of the file at `path`, with its line, read once per graph and kept in the
+        derived index by the file's content (`heading-anchors`), as C5 keeps a target's anchors; nothing kept once the
+        request's reader has failed (ADR-29.2.2)."""
+        if path in self._anchors:
+            return self._anchors[path]
+        oid = self.table.blobs.get(path)
+        key = {"object": oid}
+        cached = self.index.get("heading-anchors", key) if oid is not None else None
+        if cached is not None:
+            return self._anchors.keep(path, [(line, anchor) for line, anchor in cached])
+        data = self.tree.shown(path)
+        found = heading_anchors(data) if data is not None else []
+        if failed():
+            return found
+        if oid is not None and data is not None:
+            self.index.put("heading-anchors", key, [[line, anchor] for line, anchor in found])
+        return self._anchors.keep(path, found)
 
     def numbers_a_name(self, citation: Citation | NameCitation) -> bool:
         """Whether `citation` writes a global entry's number, in the Global registry's prefix or a former one, which
@@ -422,8 +521,9 @@ class Graph:
             return None
         return next((span for span in self.spans(*found) if span.address == address), None)
 
-    def citer(self, citation: Citation | NameCitation) -> Span | None:
-        """The smallest addressable node holding the citation, when the citing file is an entry's (a Citer)."""
+    def citer(self, citation: Cited | Link) -> Span | None:
+        """The smallest addressable node holding the citation, or the link, when the citing file is an entry's (a
+        Citer)."""
         holding = [span for registry, entry in self.by_path.get(citation.path, [])
                    for span in self.spans(registry, entry) if span.holds(citation.path, citation.line)]
         if not holding:
@@ -438,7 +538,7 @@ class Graph:
         return [named for named in self.table.names
                 if named.address is not None and named.path == path and first <= named.line <= last]
 
-    def citations_of(self, node: str) -> list[Citation | NameCitation]:
+    def citations_of(self, node: str) -> list[Cited]:
         return [citation for address, found in self.citers.items() if _under(address, node) for citation in found]
 
 
@@ -616,16 +716,17 @@ def describe(graph: Graph, address: str, place: str | None) -> dict[str, Any]:
 
 
 def cites_on(graph: Graph, lines: tuple[str, int, int] | None) -> list[dict[str, Any]]:
-    """What the node on `lines` (its path, first and last line) cites, one hop out, by address and by name, in
-    first-occurrence order (UG-4 item 2), each foreign Citation with its scope (`scopes.cited`, ADR-33.2.9); nothing
-    for no node."""
+    """What the node on `lines` (its path, first and last line) cites, one hop out, by address, by name and by link
+    edge (ADR-7.2), in first-occurrence order (UG-4 item 2), each foreign Citation with its scope (`scopes.cited`,
+    ADR-33.2.9); nothing for no node. An item carries no `kind` (ADR-23.2.1)."""
     if lines is None:
         return []
     path, first, last = lines
-    found: list[Citation | NameCitation] = [citation for citation in graph.table.citations
-                                            if citation.path == path and first <= citation.line <= last
-                                            and not graph.numbers_a_name(citation)]
+    found: list[Cited] = [citation for citation in graph.table.citations
+                          if citation.path == path and first <= citation.line <= last
+                          and not graph.numbers_a_name(citation)]
     found += graph.names_in(path, first, last)
+    found += [edge for edge in graph.link_edges if edge.path == path and first <= edge.line <= last]
     place = places(graph.judgements)(path, first)
     foreign = scopes.cited(graph, [citation for citation in [*graph.table.foreign, *graph.table.foreign_names]
                                    if citation.path == path and first <= citation.line <= last])
@@ -930,12 +1031,13 @@ def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
     return {"resolved": resolved, "node": node, "cites": cites, "cited_by": cited_by, "coverage": coverage}
 
 
-def outside_policy(graph: Graph, registry: Registry | None, citation: Citation | NameCitation | Any,
+def outside_policy(graph: Graph, registry: Registry | None, citation: Cited | Any,
                    place_of: Callable[[str, int], str | None], historic: bool) -> bool:
     """Whether a citation of a node of `registry` (None for a global entry, or a citation that resolves to no node)
     stands outside that Registry's cite-from policy, `historic` whether it stands in history (UG-8.1), which no
-    policy judges: a brief's citer's `outside_policy` (UG-4, UG-14.4)."""
-    return (not historic and registry is not None
+    policy judges: a brief's citer's `outside_policy` (UG-4, UG-14.4). A link, an edge or not, is never outside it:
+    the policy judges citations alone (ADR-7.2)."""
+    return (not historic and registry is not None and not isinstance(citation, (Link, LinkEdge))
             and not admitted(registry, place_of(citation.path, citation.line), graph.state.registries))
 
 

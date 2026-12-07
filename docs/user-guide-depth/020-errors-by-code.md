@@ -56,7 +56,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-HISTORY-REUSED` | `registries.<key>.reused` names for a number a commit that deletes no file stating it, or no first-parent commit of the Default branch; or `tessr setup declare --reused` names a number the history read gives to one document; location = `.tessera/registries.toml#registries.<key>.reused.<n>`, or the id given | 1 |
 | `E-CONVERGE-DUPLICATE` | two adopted files carry the same number (UGD-2) | 1 |
 | `E-CONVERGE-PATH` | a storage path exists as a file, or cannot be created | 1 |
-| `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1); location = the path | 1 |
+| `E-FORM-NAME` | a file name matches its Registry's template but states a number the template cannot render (UGD-16.1), or states 0, which is no id's number; location = the path | 1 |
 | `E-FORM-PORTABLE` | a candidate's or a bound Entry's Locator is not a portable name, or collides with another tracked path of its storage under case folding and NFC (UGD-16.1); location = the path | 1 |
 | `E-DETECT-MIXED` | `tessr setup detect`, without `--plan`, would add its proposal to a configuration change in flight and make it a mixed change `tessr check` refuses; nothing is written, and `next` names the change to land first (UG-15.1) | 1 |
 | `E-DECLARE-PATH` | `tessr setup declare` names a path that is no folder, the root of the working tree, a path under `.git` or `.tessera`, or a path holding a tab or a line break; with `--global`, a folder, or a file whose first table holds no `Name` or `Term` cell, nor the `--column` cell in any table (UG-12.1) | 1 |

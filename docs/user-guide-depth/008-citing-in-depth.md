@@ -848,8 +848,9 @@ from `notes/NOTE-11.md`.
 
 ### 2.6. A link's destination cites nothing
 
-Only a link's text cites. A link written `[see](docs/decisions/DEC-1-use-postgres.md)` gives `DEC-1` no Citer, so
-`tessr brief DEC-1` never lists it. Here a `README.md` at the root of the repository holds a title and two links:
+Only a link's text cites. A link written `[see](docs/decisions/DEC-1-use-postgres.md)` is no Citation of `DEC-1`:
+`check` judges it as a link alone, and no Cite-from policy applies to it. `tessr brief DEC-1` still lists it, as a link
+edge, its line ending `· link` (UGD-4). Here a `README.md` at the root of the repository holds a title and two links:
 
 <!-- replay
 cd ../acme
@@ -868,17 +869,16 @@ The cache: [DEC-2](docs/decisions/DEC-2-cache-reads.md).
 ```
 
 `check` passes, and judges both destinations as links. Once you commit it, `README.md` is a Citer of `DEC-2`, by the
-second link's text, and no Citer of `DEC-1`:
+second link's text, listed once, and `DEC-1` lists the first link as a link edge:
 
 ```
 $ git add README.md
 $ git commit -m "README: link the decisions"
 $ tessr brief DEC-2 | grep README
   README.md:4 · not in a numbered document
-$ tessr brief DEC-1 | grep README  # exits 1
+$ tessr brief DEC-1 | grep README
+  README.md:3 · not in a numbered document · link
 ```
-
-The last command prints nothing: `grep` finds no line, and the exit code 1 is `grep`'s.
 
 ### 2.7. Writing an id that cites nothing
 
