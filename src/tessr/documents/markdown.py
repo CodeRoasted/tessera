@@ -12,8 +12,9 @@ and image, and each link reference definition, is also kept with where its desti
 (`written_links`), for `tessr registry move`'s link rewrites (UG-16.2), the links arm of `check` (UGD-7.1) and the citation
 scope that leaves a destination out (UG-8.1).
 
-With `tables = True` the reader also recognises the GitHub table extension (GFM 0.29, tables only, UG-12.5): a paragraph's last line followed by a delimiter row with as many cells opens a table,
-which runs to the first blank line or the first line that starts another block (`TableCell`, `table_rows`).
+With `tables = True` the reader also recognises the GitHub table extension (GFM 0.29, UG-12.5): a paragraph's last line followed by a delimiter row with as many cells opens a table,
+which runs to the first blank line or the first line that starts another block (`TableCell`, `table_rows`); and a
+GitHub footnote definition, a line opening `[^`, is never taken for a link reference definition (UGD-8.1).
 Directory registries' documents are read without it, as CommonMark 0.31.2 (the document forms' version).
 
 A file that opens with **front matter** (UG-8.2: a first line `---`, through the first later line `---` or `...`, each
@@ -425,8 +426,12 @@ class _BlockParser:
 
     def _take_references(self, block: Block) -> None:
         """Remove the link reference definitions that open a paragraph; they consume whole lines. Each is kept in
-        `definitions` with its source position."""
+        `definitions` with its source position. With the GitHub extensions (`tables`), a line opening `[^` is a
+        footnote definition, never a link reference definition: it and the lines after it stay the paragraph's text,
+        so a link written in a footnote is an inline link."""
         while block.lines and block.lines[0].text.lstrip(" ").startswith("["):
+            if self.tables and block.lines[0].text.lstrip(" ").startswith("[^"):
+                return
             content = "".join(line.text + "\n" for line in block.lines)
             reference = parse_reference(content, self.refmap)
             if reference is None:
