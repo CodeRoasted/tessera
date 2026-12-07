@@ -316,9 +316,10 @@ class DerivedIndex:
             for path in self.root.glob(pattern):
                 path.unlink(missing_ok=True)
 
-    def prune(self, started: float) -> threading.Thread | None:
+    def prune(self, started: int) -> threading.Thread | None:
         """Prune the index (ADR-6.2), run by the engine at its start, once it holds the clone's engine lock and before
-        its first request; `started` is the wall-clock time the engine started. Every entry of `index/` other than the
+        its first request; `started` is the wall-clock time the engine started, in integer nanoseconds
+        (`time.time_ns()`), as every time the pass compares is (`_age_pass_due`). Every entry of `index/` other than the
         build's directory is renamed at once to `index/.prune-<random hex>`; then a background thread, returned
         started, deletes every `.prune-*` entry and, when the age pass is due (`_age_pass_due`), every record of the
         build whose modification time is more than `PRUNE_AGE_SECONDS` before both `started` and the pass's start,
@@ -363,7 +364,7 @@ class DerivedIndex:
             return True
         return not 0 <= time.time_ns() - written < PRUNE_INTERVAL_SECONDS * 1_000_000_000
 
-    def _pruned(self, doomed: list[Path], due: bool, started: float) -> None:
+    def _pruned(self, doomed: list[Path], due: bool, started: int) -> None:
         """The background half of `prune`: the renamed entries deleted, a file among them as a directory is, then the
         age pass when it is due, `PRUNED` written last (`_mark_pruned`)."""
         for path in doomed:
@@ -373,10 +374,10 @@ class DerivedIndex:
                 path.unlink(missing_ok=True)
         if not due:
             return
-        cutoff = min(started, time.time()) - PRUNE_AGE_SECONDS
+        cutoff = min(started, time.time_ns()) - PRUNE_AGE_SECONDS * 1_000_000_000
         for record in self.root.glob("*/*.json"):
             try:
-                if record.stat().st_mtime < cutoff:
+                if record.stat().st_mtime_ns < cutoff:
                     record.unlink()
             except FileNotFoundError:
                 continue

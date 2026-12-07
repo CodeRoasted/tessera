@@ -1450,7 +1450,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
         print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr,
               flush=True)
         return 1
-    started = time.time()
+    started = time.time_ns()
     retry_seconds = settings.retry_seconds
     service = Service(worktree, retry_seconds, settings.cache_bytes)
     runtime = service.runtime
