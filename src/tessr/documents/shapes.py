@@ -329,17 +329,27 @@ class Finding:
     decoded line; a `granted` field's day only."""
 
 
+DRAFT_FILLED = "filled"
+"""`EntryFacts.drafted` of a draft its validation grants: the grant writes the day on each empty `granted` line."""
+DRAFT_ADOPTED = "adopted"
+"""`EntryFacts.drafted` of a drafted adoption: its file is never edited, and only its grant records a day."""
+
+
 @dataclass(frozen=True)
 class EntryFacts:
     """What judging an entry needs besides its bytes: its id, its registry key, the grant day its ledger records
-    (None when it records none), the citations of its bytes as (line, start, end, address), and each declared
-    prefix's registry key (`owners`)."""
+    (None when it records none), the citations of its bytes as (line, start, end, address), each declared
+    prefix's registry key (`owners`), and, for a draft judged as the entry its grant makes it (ADR-34.2.11.1), what its
+    grant does to its `granted` field lines (`drafted`): `DRAFT_FILLED`, a draft its validation grants writes the day
+    on each empty one (UGD-14.4); `DRAFT_ADOPTED`, a drafted adoption's file is never edited and its day is recorded
+    only by the grant, so no such line is judged before it."""
 
     entry_id: str
     registry: str
     granted: str | None
     citations: tuple[tuple[int, int, int, str], ...]
     owners: Mapping[str, str]
+    drafted: str | None = None
 
     def prefix_of(self, key: str) -> str | None:
         """The prefix registry `key` declares, None when no declared prefix is its."""
@@ -548,6 +558,9 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
             continue
         seen[field.name] = field
         empty = _empty(field, rule)
+        if rule.value == GRANTED and (facts.drafted == DRAFT_ADOPTED or
+                                      facts.drafted == DRAFT_FILLED and empty is not None):
+            continue
         if empty is not None:
             out.append(Finding("E-SHAPE-FIELD", field.line + shift, field.column,
                                f"{facts.entry_id}'s field {field.name} holds no value", _expected(rule, facts), empty,
