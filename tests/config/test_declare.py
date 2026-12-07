@@ -9,7 +9,7 @@ import pytest
 from tessr.config.declare import (Folder, command, declaring_next, derived_key, derived_title, discover, home,
                                   move_command, numbered_names, recognised, rerun, root_prefix, root_records, root_registry,
                                   scope_of_url, second_numbering,
-                                  suggested_prefix, title_prefix, undeclarable)
+                                  suggested_prefix, title_prefix, typed, undeclarable)
 from tessr.config.detect import propose
 from tessr.config.config import make_registry
 from tessr.foundation.slug import DEFAULT_POLICY
@@ -262,3 +262,13 @@ def test_ac423_the_scope_is_the_urls_last_path_segment_a_windows_paths_included(
     """A remote a Windows clone names by its path separates its segments with a backslash: its last one is the scope,
     as a URL's or a POSIX path's is."""
     assert scope_of_url(url) == "my-repo"
+
+
+def test_ac513_the_command_as_typed_keeps_each_answer_and_each_record_in_the_order_given():
+    """ADR-26.2.19: a `next:` naming `tessr setup declare` as typed keeps `--debt`, `--history`, `--exclude`, `--fix`
+    and `--record`, each operand quoted as UG-20.1 writes it, so it declares what the command declared."""
+    given = {"debt": ["docs/a", "docs/b"], "history": ["docs/notes/old *.md"], "exclude": [], "fix": ["docs/c"]}
+    assert typed("tessr setup declare docs/notes --prefix NOTE", given, ["docs/notes/NOTE-2.md"]) == (
+        "tessr setup declare docs/notes --prefix NOTE --debt docs/a --debt docs/b --history \"docs/notes/old *.md\" "
+        "--fix docs/c --record docs/notes/NOTE-2.md")
+    assert typed("tessr setup declare docs/notes", {}, []) == "tessr setup declare docs/notes"

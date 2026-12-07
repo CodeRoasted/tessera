@@ -1132,6 +1132,10 @@ def _parser() -> _Parser:
     declared.add_argument("--record", action="append", default=[], metavar="file",
                           help="of the files that state one number, the record: kept a candidate, the others "
                                "excluded", kind=FILES)
+    declared.add_argument("--candidates", choices=["named", "all"],
+                          help="named: the folder's candidates are the files its template names; all: every markdown "
+                               "file (the default, but for the root and a folder holding a numbering of its own)",
+                          kind=CHOICE)
     declared.add_argument("--reused", action="append", default=[], metavar="id",
                           help="a number history gave to two documents, declared reused: read from the deletion of "
                                "its earlier document", kind=NONE)
@@ -1360,6 +1364,10 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             raise fail("E-CLI-USAGE", "tessr setup declare", "--column names the global registry's column of names",
                        "--column with --global", "--column without --global",
                        "add --global to declare the global registry, or drop --column")
+        if args.candidates is not None and args.declares_global:
+            raise fail("E-CLI-USAGE", "tessr setup declare", "--candidates names a folder's candidates",
+                       "--candidates without --global", "--candidates with --global",
+                       "drop --candidates: the global registry's names are the rows of its file's table")
         return "POST", "/v1/declare", _declare_body(args, worktree, None)
     if command == "setup horizon":
         return "POST", "/v1/horizon", {"commit": args.commit, "plan": args.plan}
@@ -1686,7 +1694,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
             "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
-            "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
+            "record": [_path_from_cwd(path, worktree) for path in args.record], "reused": args.reused, "candidates": args.candidates, "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
 def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
@@ -2374,9 +2382,12 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
     plain = report.get("not_numbered", ())
     if plain:
         one = len(plain) == 1
+        named = report.get("candidates_next")
         lines.append(f"  hint: {quantity(len(plain), 'file', 'files')} of {report['path']} {'is' if one else 'are'} "
-                     f"not numbered; if {'it is not a record' if one else 'they are not records'}, declare candidates = "
-                     '"named"')
+                     f"not numbered; if {'it is not a record' if one else 'they are not records'}"
+                     + (f": {named}" if named is not None else ', declare candidates = "named"'))
+    if "named_since" in report:
+        lines.append(f"  candidates: named, since {report['named_since']} holds a numbering of its own")
     folders = report.get("entry_folders", ())
     if folders:
         lines.append(f'  candidates "named": every file the template does not name lies in an entry\'s own folder '

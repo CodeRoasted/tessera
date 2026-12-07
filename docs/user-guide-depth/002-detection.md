@@ -111,7 +111,8 @@ its template names. It prints the others on one line, `not candidates: <n> files
 For a folder `tessr init` does not recognise by name, all of its files are candidates. When files whose names state no
 number stand beside two or more records that all match the template, the coverage prints `hint: <n> files of <folder>
 are not numbered; if they are not records, declare candidates = "named"`. Each such file is adopted under the
-counter's next number unless you declare `"named"`. The hint changes nothing.
+counter's next number unless you declare `"named"`. The hint changes nothing. `tessr setup declare` ends its hint with
+the command as typed and `--candidates named` instead, which writes the setting.
 
 A template change on a Registry that already has a Ledger changes no recorded Entry. Its files are then judged under
 the new template. To rename them to it, use `tessr registry move --template` (UG-16.2).

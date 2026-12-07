@@ -713,6 +713,17 @@ def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
     return plain if numbered and len(stating) >= declaring.NUMBERED_LEAST else []
 
 
+def _beside_numberings(report: dict[str, Any], numberings: list[str]) -> dict[str, Any]:
+    """`report` with no file of `numberings`, the folders below its Registry's that hold a numbering of their own
+    (ADR-26.2.19), among its `not_candidates`: they are another numbering's records, no file the Registry leaves
+    out."""
+    if "not_candidates" not in report:
+        return report
+    kept = [path for path in report["not_candidates"] if not any(path.startswith(folder + "/") for folder in numberings)]
+    rest = {name: value for name, value in report.items() if name != "not_candidates"}
+    return {**rest, "not_candidates": kept} if kept else rest
+
+
 def _entry_folders(registry: Registry, files: list[str], plain: list[str]) -> list[str]:
     """The folders that hold every file of `plain` (`_plain_beside_records`), when each lies in a folder of its own
     Entry (ADR-5.2): a folder directly in the storage whose name, `.md` added, is a file of `files`, which the
@@ -8336,7 +8347,8 @@ class Service:
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
                          plan_only: bool, outcomes: dict[str, list[str]] | None = None,
                          answers: list[str] | None = None, ended: str | None = None,
-                         recorded: list[str] | None = None, reused: list[str] | None = None) -> dict[str, Any]:
+                         recorded: list[str] | None = None, reused: list[str] | None = None,
+                         candidates: str | None = None) -> dict[str, Any]:
         """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan] [--record]` (ADR-26.2.19): `init`'s draft for the
         folder `path`, relative to the repository root. It appends one directory registry at `path` to the working
         tree's configuration, then what `detect` proposes for it, in one write, and touches no other file. In a working
@@ -8374,16 +8386,26 @@ class Service:
         Before it asks or writes, it makes the history read of the Registry it declares (ADR-5.2, ADR-26.2.19,
         `_declared_history`): a number the read finds given to two documents and no `reused` names refuses, with every
         such number at once, under `plan_only` too. `reused`, the command line's `--reused`, each an id of the Registry
-        whatever its padding, writes `[registries.<key>.reused]` with the declaration."""
+        whatever its padding, writes `[registries.<key>.reused]` with the declaration.
+
+        `candidates`, the command line's `--candidates` (ADR-5.2, ADR-26.2.19): `"named"` writes `candidates = "named"`
+        in the storage table, `"all"` writes no line; any other value is `E-CLI-USAGE`. Without it, the draft writes
+        `"named"` for the root, and for a folder that holds a numbering of its own below it (`_numbering_below`), which
+        the report names, `named_since`; a folder whose hint names unnumbered files gets the command as typed with
+        `--candidates named`, `candidates_next`."""
+        if candidates not in (None, CANDIDATES_ALL, CANDIDATES_NAMED):
+            raise fail("E-CLI-USAGE", "tessr setup declare --candidates", "--candidates takes named or all",
+                       f"{CANDIDATES_NAMED} or {CANDIDATES_ALL}", sent(candidates),
+                       f"{declaring.rerun(path or ROOT, key, prefix, title)} --candidates {CANDIDATES_NAMED}")
         try:
             return self._declare_registry(path, key, prefix, title, plan_only, outcomes or {}, answers, ended,
-                                          recorded or [], reused or [])
+                                          recorded or [], reused or [], candidates)
         except _Asking as exc:
             return {"ask": exc.to_json()}
 
     def _declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None, plan_only: bool,
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
-                          recorded: list[str], reused: list[str]) -> dict[str, Any]:
+                          recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
         path = path or ROOT
         present = (self.worktree / REGISTRIES_FILE).is_file()
@@ -8431,8 +8453,11 @@ class Service:
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT else None
         chosen, chosen_prefix, chosen_title = self._declaration(path, key, prefix, title, taken, stated)
         self._untaken(taken, chosen, chosen_prefix, path, title)
+        numberings = self._numberings_below(path, state) if path != ROOT else []
+        since = numberings[0] if candidates is None and numberings else None
+        named = candidates == CANDIDATES_NAMED or candidates is None and (path == ROOT or since is not None)
         text = detect.append_registry(base, chosen, chosen_prefix, chosen_title, path,
-                                      CANDIDATES_NAMED if path == ROOT else None)
+                                      CANDIDATES_NAMED if named else None)
         given = _Answers(None if plan_only or answers is None else answers)
         records = {chosen: dict(self._records(given, make_registry(chosen, chosen_prefix, chosen_title, 1, path, None,
                                                                    DEFAULT_POLICY), recorded))}
@@ -8440,11 +8465,17 @@ class Service:
         text, first = self._detection(declared, [chosen], text, commit, records)
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)
-        reports = [{**report, "duplicates": found["duplicates"],
-                    **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {})}
-                   for report, found in zip(reports, first)]
         rerun = declaring.rerun(path, key, prefix, title)
-        waived = self._declared_history(proposed.registries[chosen], commit, reused, rerun)
+        command = declaring.typed(rerun, outcomes, recorded)
+        given_reused = "".join(f" --reused {operand(given)}" for given in reused)
+        reports = [{**_beside_numberings(report, numberings), "duplicates": found["duplicates"],
+                    **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {}),
+                    **({"named_since": since} if since is not None else {}),
+                    **({"candidates_next": f"{command}{given_reused} --candidates {CANDIDATES_NAMED}"}
+                       if "not_numbered" in report else {})}
+                   for report, found in zip(reports, first)]
+        waived = self._declared_history(proposed.registries[chosen], commit, reused,
+                                        command + (f" --candidates {candidates}" if candidates is not None else ""))
         text, debt, grown = self._declare_debt(text, chosen, path, rerun, plan_only, outcomes, answers, held, branch,
                                                 ended, given)
         if waived:
@@ -8468,28 +8499,44 @@ class Service:
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
 
+    def _numberings_below(self, path: str, state: DesiredState) -> list[str]:
+        """The folders below `path` that hold a numbering of its own (ADR-26.2.19), in byte order: each other
+        Registry's storage that `state` declares there, and each folder `init`'s draft reads as one (ADR-26.2.14,
+        ADR-26.2.21), the draft recognising it or two of its markdown files being numbered."""
+        below = path + "/"
+        folders = {registry.path for registry in state.registries.values()
+                   if not registry.is_file and registry.path.startswith(below)}
+        folders |= {found.path for found in declaring.discover(self._candidate_paths()) if found.path.startswith(below)
+                    and (found.recognised is not None or found.numbered >= declaring.NUMBERED_LEAST)}
+        return sorted(folders, key=lambda folder: folder.encode("utf-8", "surrogateescape"))
+
     def _declared_history(self, registry: Registry, commit: str | None, reused: list[str],
                           rerun: str) -> list[tuple[int, str]]:
         """`setup declare`'s history read of the Registry it declares (ADR-5.2, ADR-26.2.19), from the default branch's
         commit `commit` down to the horizon: each number of `reused` (ids of `registry` whatever their padding) with the
-        commit that deleted its earlier document, the last deletion the read finds, ascending. Refused
-        `E-HISTORY-REUSED` for a number the read gives to one document, `E-CLI-USAGE` for no id of the Registry, and,
-        when a number given to two documents is left that `reused` does not name, with every `E-HISTORY-NUMBER` and the
-        `history:` line, each `next:` the command as typed with `--reused` for every such number, ascending."""
+        commit that deleted its earlier document, the last deletion the read finds, ascending. Refused `E-CLI-USAGE`,
+        before the read, for each `--reused` that is no id of the Registry, its `next:` the command as typed less each
+        of them (ADR-26.2.19); `E-HISTORY-REUSED` for a number the read gives to one document, its `next:` the command
+        as typed with `--reused` for exactly the numbers the read gives to two documents, ascending; and, when a number
+        given to two documents is left that `reused` does not name, with every `E-HISTORY-NUMBER` and the `history:`
+        line, each `next:` the command as typed with `--reused` for every such number, ascending."""
+        parsed = [(given, registry.id_number(re.sub(r"-0+(?=[0-9])", "-", given))) for given in reused]
+        foreign = [given for given, number in parsed if number is None]
+        if foreign:
+            kept = "".join(f" --reused {operand(given)}" for given, number in parsed if number is not None)
+            raise _single([Diagnostic("E-CLI-USAGE", "tessr setup declare --reused",
+                                      f"--reused takes an id of the registry {registry.key}", f"{registry.prefix}-<n>",
+                                      sent(given), f"{rerun}{kept}") for given in foreign])
         numbers: dict[int, str] = {}
-        for given in reused:
-            number = registry.id_number(re.sub(r"-0+(?=[0-9])", "-", given))
-            if number is None:
-                raise fail("E-CLI-USAGE", "tessr setup declare --reused",
-                           f"--reused takes an id of the registry {registry.key}",
-                           f"{registry.prefix}-<n>", sent(given), f"{rerun} --reused {registry.prefix}-<n>")
+        for given, number in parsed:
             numbers.setdefault(number, given)
         if commit is None:
             conflicts: dict[int, tuple[str, str, str, str]] = {}
         else:
             conflicts = converge.stated_history(self.git, self.index, registry, commit, registry.horizon)["conflicts"]
+        needed = "".join(f" --reused {registry.entry_id(number)}" for number in sorted(conflicts))
         refused = [Diagnostic("E-HISTORY-REUSED", given, f"the history read gives {number} to one document",
-                              "a number E-HISTORY-NUMBER names", given, rerun)
+                              "a number E-HISTORY-NUMBER names", given, f"{rerun}{needed}")
                    for number, given in sorted(numbers.items()) if number not in conflicts]
         if refused:
             raise _single(refused)
