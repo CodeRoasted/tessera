@@ -1129,6 +1129,9 @@ def _parser() -> _Parser:
                           help="record the files the pattern matches as history: read, never judged", kind=FILES)
     declared.add_argument("--exclude", action="append", default=[], metavar="pattern",
                           help="exclude the files the pattern matches: not read", kind=FILES)
+    declared.add_argument("--record", action="append", default=[], metavar="file",
+                          help="of the files that state one number, the record: kept a candidate, the others "
+                               "excluded", kind=FILES)
     moved = commands["setup horizon"]
     moved.add_argument("commit", help="the new horizon: a first-parent commit of the default branch, any revision git "
                                       "resolves", kind=REVISION)
@@ -1680,7 +1683,7 @@ def _declare_body(args: argparse.Namespace, worktree: Path, answers: list[str] |
     answers so far, None with no terminal (ADR-26.2.25.4), and `ended`, the question its input ended at."""
     return {"path": _path_from_cwd(args.path, worktree), "key": args.key, "prefix": args.prefix, "title": args.title,
             "plan": args.plan, "debt": args.debt, "fix": args.fix, "history": args.history, "exclude": args.exclude,
-            "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
+            "record": [_path_from_cwd(path, worktree) for path in args.record], "answers": answers, **({"ended": ended} if ended is not None else {}), **({"global": True, "column": args.column} if args.declares_global else {})}
 
 
 def _asked_declare(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
@@ -2371,6 +2374,10 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
         lines.append(f"  hint: {quantity(len(plain), 'file', 'files')} of {report['path']} {'is' if one else 'are'} "
                      f"not numbered; if {'it is not a record' if one else 'they are not records'}, declare candidates = "
                      '"named"')
+    folders = report.get("entry_folders", ())
+    if folders:
+        lines.append(f'  candidates "named": every file the template does not name lies in an entry\'s own folder '
+                     f"({folders[0]}/{' …' if len(folders) > 1 else ''})")
     unnamed = report.get("not_candidates", ())
     if unnamed:
         first = unnamed[0] if report["path"] == "." else unnamed[0][len(report["path"]) + 1:]
@@ -2772,6 +2779,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
             lines.append("wrote the working-tree configuration (not committed)")
         for report in payload["registries"]:
             lines.extend(_detected_lines(report, paint, verbose))
+        if "record_next" in payload:
+            lines.append(f"  record: when one file of a duplicate is the record, name it: {payload['record_next']}")
         lines.append(f"configuration: {_configured(payload)}")
         hooks = payload.get("hooks")
         if hooks is not None:

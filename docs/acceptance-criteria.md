@@ -7734,7 +7734,21 @@ files under `text/3392-x/` whose names state no number:
   proposed for either file;
 - a first configuration that declares `{n:04}-{title}.md` with both files left candidates: the commit is refused with
   one `next:`, `if both are records, rename one to a name stating no number: git mv text/2071-b.md <new path>; if one is
-  not: exclude it in registries.rfc.storage.exclude`, and prints no `notice[config]`.
+  not: exclude it in registries.rfc.storage.exclude`, and prints no `notice[config]`;
+- with no terminal, `tessr setup declare text --prefix RFC --plan` ends its coverage with `record: when one file of a
+  duplicate is the record, name it: tessr setup declare text --prefix RFC --record <path>`; given `--record
+  text/2071-b.md`, or `--record 2071-b.md` run from `text/`, the proposal is `exclude = ["2071-a.md"]`, prints no `record:` line, and the first `tessr setup
+  converge` after it lands adopts `text/2071-b.md` as `RFC-2071`; `--record` naming a file of no duplicated number, or
+  both files of `RFC-2071`, exits 1 with `E-DECLARE-RECORD` and writes no file.
+
+An Entry's own folder holds no records. On a folder `text` holding `0001-one.md`, `0002-two.md`, `0003-council.md` and,
+under `text/0003-council/`, `motivation.md` and `council-ja.md`, `tessr setup declare text --prefix RFC --plan` proposes
+`candidates = "named"` beside `file_name = "{n:04}-{title}.md"`, prints `candidates "named": every file the template
+does not name lies in an entry's own folder (text/0003-council/)` and `not candidates: 2 files the template does not
+name (0003-council/council-ja.md …)`, and no `hint:`; once declared and landed, `tessr setup converge` adopts the three
+entries and `tessr check --tree default` exits 0. With `text/drafts/idea.md` or `text/0009-orphan/idea.md` added (no
+`0009-orphan.md`), the proposal keeps every file a candidate and prints the hint; so does `tessr setup detect --plan` on
+the same folder once its Registry, declared without `candidates`, has a Ledger.
 
 ## AC-348 — A changed configuration names the agent files it leaves stale
 
