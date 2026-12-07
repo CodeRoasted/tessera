@@ -34,7 +34,8 @@ class Fixture:
 
 def history(world, steps=BASE, name: str = "notes") -> Fixture:
     """A remote whose default branch holds no configuration and one first-parent commit per step, `(message,
-    written, deleted)`; the commits by message."""
+    written, deleted)`, each committed on a day of its own, so that a finding's two days differ; the commits by
+    message."""
     seed = world.repo(f"{name}-seed")
     write_lf(seed / "README.md", "# Notes\n")
     world.commit_all(seed, "readme")
@@ -45,7 +46,12 @@ def history(world, steps=BASE, name: str = "notes") -> Fixture:
             write_lf(seed / rel, text)
         for rel in deleted:
             world.git(seed, "rm", "-q", rel)
-        commits[message] = world.commit_all(seed, message)
+        world.git(seed, "add", "-A")
+        day = f"2026-01-{len(commits) + 1:02d}T12:00:00Z"
+        committed = run_bounded(["git", "commit", "-q", "-m", message], cwd=seed, capture_output=True, encoding="utf-8",
+                                env={**world.env, "GIT_COMMITTER_DATE": day, "GIT_AUTHOR_DATE": day})
+        assert committed.returncode == 0, committed.stderr
+        commits[message] = world.git(seed, "rev-parse", "HEAD")
     remote = world.bare(f"{name}.git")
     world.git(seed, "remote", "add", "origin", str(remote))
     world.git(seed, "push", "-q", "origin", "main")
@@ -287,7 +293,11 @@ def test_ac513_a_table_naming_a_commit_that_deletes_no_file_stating_its_number_i
         for command in (("adopt", "docs/notes", "--plan"), ("setup", "converge")):
             refused = world.tessr(clone, *command)
             assert refused.code == 1, refused.out + refused.err
-            assert line in refused.err.splitlines(), f"tessr {' '.join(command)}\n{refused.err}"
+            lines = refused.err.splitlines()
+            assert line in lines, f"tessr {' '.join(command)}\n{refused.err}"
+            assert lines[lines.index(line) + 1] == (
+                f'  next: set registries.notes.reused.5 = "{c["delete 5"]}", the commit that deleted its earlier '
+                "document"), refused.err
         assert not world.git(clone, "for-each-ref", "refs/tessera/alloc/notes"), "a Ledger was written"
         world.git(clone, "reset", "-q", "--hard", "HEAD~1")
         world.git(clone, "push", "-q", "-f", "origin", "main")
