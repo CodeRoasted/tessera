@@ -60,8 +60,9 @@ LAZY_SECONDS = 60.0
 """How long the lazy fetch of a command-line `check`, `brief` or `resolve` fetches scopes in all (ADR-33.2.3); `tessr
 system fetch` and `tessr sync` have no total bound."""
 INTERIM_SECONDS = 10.0
-"""How often at most a request whose scope fetch has no total bound, `tessr system fetch` and `tessr sync`, is sent an
-interim answer while the fetch receives bytes (`Pulse`, ADR-33.2.3, ADR-3.4)."""
+"""How often at most a request is sent an interim answer while the engine progresses on it (`Pulse`, ADR-3.4): a scope
+fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving bytes (ADR-33.2.3), or a Ledger write that
+retries (ADR-2.2)."""
 LOCK_LOOK_SECONDS = 1.0
 """How often a fetch waiting for its scope's lock (`Slot`) looks whether the fetch holding it received bytes."""
 NO_ANSWER = f"the remote did not answer within {ANSWER_SECONDS:g} s"
@@ -136,11 +137,13 @@ class Fetch:
 
 
 class Pulse:
-    """What a request whose scope fetch has no total bound, `tessr system fetch` or `tessr sync`, tells its client while
-    the fetch receives bytes (ADR-33.2.3, ADR-3.4): `send`, the request's interim answer, at most every
-    `INTERIM_SECONDS` and only once bytes arrived since the last one (`received`), asked at each look (`tick`). The
-    first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was written. A hung fetch
-    receives nothing and sends nothing."""
+    """What a request tells its client while the engine progresses on it (ADR-3.4): `send`, the request's interim
+    answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one (`received`), asked at
+    each look (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was
+    written. Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync`
+    (ADR-33.2.3), and each lost attempt of a Ledger write that goes on, for every request the write serves or that
+    waits behind it on the engine's queue (`Engine.lost`, ADR-2.2). A hung fetch or push makes no progress and sends
+    nothing."""
 
     def __init__(self, send: Callable[[], None]):
         self.send = send

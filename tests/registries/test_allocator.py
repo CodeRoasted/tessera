@@ -206,6 +206,8 @@ def rival_mint(rival):
 
 
 def test_contention_gives_up_when_the_retry_budget_is_spent(world):
+    """At 1.5 s an attempt and a budget of 10 s, the seventh lost attempt spends the budget and the eighth refuses
+    (AC-520): the refusal waits for both."""
     remote = world.seeded_remote()
     clone = converged_clone(world, remote, "clone")
     rival = converged_clone(world, remote, "rival")
@@ -225,12 +227,14 @@ def test_contention_gives_up_when_the_retry_budget_is_spent(world):
     except Exception as exc:
         diag = exc.diagnostics[0]
         assert diag.code == "E-ALLOC-CONTENTION", diag
-        assert diag.found == "7 lost attempts", diag
+        assert diag.found == "8 lost attempts", diag
+        assert diag.expected == "a won push within the retry budget of 10 s or within 8 attempts", diag
+        assert diag.message == "every attempt lost the race for the ledger for 12.0 s", diag
         assert "TESSR_MINT_RETRY_SECONDS" in diag.next, diag
     else:
         raise AssertionError("expected E-ALLOC-CONTENTION")
     assert clock.sleeps == [], f"a loser retries at once, it waited {clock.sleeps}"
-    assert world.ledger_file(remote, REF, "counter") == "7\n", "one rival mint per lost attempt"
+    assert world.ledger_file(remote, REF, "counter") == "8\n", "one rival mint per lost attempt"
 
 
 def test_a_loss_retries_at_once_from_the_heads_read_back(world):

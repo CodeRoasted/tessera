@@ -45,7 +45,7 @@ Three environment variables, set per user and read when the engine starts:
 | Variable | Default | Sets |
 |---|---|---|
 | `TESSR_ENGINE_IDLE_SECONDS` | `600` | the idle period after which the engine stops |
-| `TESSR_MINT_RETRY_SECONDS` | `30` | how long a mint retries when other clones keep winning |
+| `TESSR_MINT_RETRY_SECONDS` | `30` | how long a mint retries when other clones keep winning, at least eight attempts; `0` refuses at the eighth lost attempt |
 | `TESSR_RECORD_CACHE_BYTES` | `67108864` | the memory the engine's cache of records may use |
 
 Run `tessr system engine stop` after changing one.

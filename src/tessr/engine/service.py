@@ -63,7 +63,8 @@ from ..foundation.wire import coordinate_text, ledger_digest
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day
-from ..registries.allocator import Allocator, ConvergenceRefusal, Fetched, First, Minted, Pace, TitleRefused
+from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Minted, Pace, TitleRefused,
+                                    nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   final_removals, judge, relink_path, removing_commit, shallow_error, stated_numbers)
@@ -1436,8 +1437,10 @@ class Service:
                  sleep: Callable[[float], None] = time.sleep, rng: random.Random | None = None):
         """`clock`: the monotonic clock the lazy fetch's pause is counted on (`lazy_fetch_paused`), and every Ledger
         write's pace (`Pace`); `sleep` and `rng`, what the winner's wait sleeps with and draws its length from
-        (`Allocator`)."""
+        (`Allocator`). `lost`, what each lost attempt of a Ledger write that goes on tells (`Allocator`): nothing,
+        until an engine serving this service names its own (`Engine.lost`)."""
         self.git = Git(worktree)
+        self.lost: Callable[[], None] = nobody_told
         self.clock = clock
         self.sleep = sleep
         self.rng = rng
@@ -1532,7 +1535,7 @@ class Service:
         if seen is not None:
             seen = seen.setdefault((state.local_mode, state.remote), {})
         return Allocator(self.git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
-                         sleep=self.sleep, clock=self.clock, seen=seen)
+                         sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost)
 
     def seen(self) -> list[Any]:
         """The marks the current operation's reads move (ADR-2.2, rule 2): each Ledger head it read that is not its
