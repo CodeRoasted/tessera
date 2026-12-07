@@ -1315,6 +1315,93 @@ def test_a_validation_records_the_grants_of_the_plan_it_applied_when_the_ledger_
     assert module.recorded_grants({"output": {"summary": text}}) == ["ZZ-draft-0a0a0a-1 → ZZ-513"]
 
 
+def authorised(module, monkeypatch, paths):
+    """What `authorise` returns for pull request 7, its head approved by its one owner, when it changes `paths`."""
+    head = "a" * 40
+
+    class Host:
+        def get(self, path):
+            assert path == "repos/o/r/pulls/7", path
+            return {"state": "open", "base": {"ref": "main"}, "head": {"sha": head, "ref": "work", "repo":
+                    {"full_name": "o/r"}}, "node_id": "N"}
+
+        def pages(self, path, key=None):
+            assert path == "repos/o/r/pulls/7/reviews", path
+            return [{"state": "APPROVED", "user": {"login": "Owner"}, "commit_id": head, "id": 9}]
+
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+    class Line:
+        def __init__(self, *args):
+            pass
+
+        def parents(self, commit):
+            return ["m" * 40]
+
+    for name, value in {"GITHUB_REPOSITORY": "o/r", "DEFAULT_BRANCH": "main"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    monkeypatch.setattr(module, "Graph", Line)
+    monkeypatch.setattr(module, "read_owners", lambda git_dir, commit: [(f"/{top}/", ("owner",))
+                                                                    for top in ("docs", ".github", "ci")])
+    monkeypatch.setattr(module, "changed_paths", lambda git_dir, commit: list(paths))
+    return module.authorise(Host(), "trusted", 7)
+
+
+GATE_PLANS = {
+    "none": {"sync": {"digest": "d", "grants": [], "endings": []}},
+    "drafts": {"sync": {"digest": "d", "grants": [{"draft": "ZZ-draft-0a0a0a-1", "id": "ZZ-513", "path": "docs/a.md"}],
+                        "endings": [{"act": "retire", "key": "ZZ-4"}]}},
+}
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("state", sorted(GATE_PLANS))
+@pytest.mark.parametrize("stage", ["validate", "arm"])
+def test_a_change_to_the_gate_that_drafts_nothing_posts_nothing_and_one_that_drafts_is_refused_with_its_route(
+        tmp_path, monkeypatch, state, stage):
+    """The App never validates a pull request that changes the gate. Drafting nothing, it has nothing to validate:
+    `plan` hands nothing to `apply`, so no check `validation`, failed or not, is posted, and `verdict` alone decides.
+    Drafting acts, it is refused on its head, the check naming the route that works: the gate lands on its own first,
+    never a desk validation, whose commit the identity check refuses on an agent's branch. A head that looks like
+    a validation to arm is planned all the same: the App arms no merge of a change to the gate."""
+    module = validator_module()
+    assert authorised(module, monkeypatch, ["docs/a.md"])["gate"] == ""
+    chosen = authorised(module, monkeypatch, ["docs/a.md", ".github/workflows/verdict.yml", "ci/validator.py"])
+    assert (chosen["gate"], chosen["stage"]) == (".github/workflows/verdict.yml", "validate")
+    for name, value in {"READ_TOKEN": "r", "TRUSTED": str(tmp_path), "DISPATCHED": "7", "WORK": str(tmp_path / "work"),
+                        "RUNNER_TEMP": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "output"), "APP_TOKEN": "a",
+                        "GITHUB_SERVER_URL": "https://github.com"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(module, "authorise", lambda api, trusted, number: dict(chosen, stage=stage))
+    monkeypatch.setattr(module, "fetch_build", lambda trusted: None)
+    monkeypatch.setattr(module, "subprocess", type("Clone", (), {"run": staticmethod(lambda *args, **options: None)}))
+    monkeypatch.setattr(module, "git", lambda git_dir, *args, **options: None)
+    monkeypatch.setattr(module, "stop_engine", lambda work: None)
+    monkeypatch.setattr(module, "tessr", lambda arguments, cwd, extra=None:
+                        subprocess.CompletedProcess(arguments, 0, "", ""))
+    monkeypatch.setattr(module, "plan_json", lambda work: (GATE_PLANS[state], "d"))
+    posted = []
+    monkeypatch.setattr(module, "post_check", lambda api, name, head, status, conclusion, title, text, external_id="":
+                        posted.append((name, head, conclusion, text)))
+    assert module.plan() == 0
+    if state == "none":
+        assert not (tmp_path / "output").exists() and not module.state_path().exists()
+        assert posted == []
+        return
+    assert (tmp_path / "output").read_text("utf-8") == "next=app\n"
+    assert module.apply() == 1
+    ((name, head, conclusion, text),) = posted
+    assert (name, head, conclusion) == ("validation", "a" * 40, "failure")
+    assert text == ("```\n#7 changes the gate (.github/workflows/verdict.yml) and drafts 2 acts: the App never validates"
+                    " a change to the files that decide what its key may do. Split it: land the gate change in a pull"
+                    " request of its own, which drafts nothing, then update this branch from main so that it changes"
+                    " nothing under .github/, ci/ or action.yml, and approve its new head: the App validates it.\n```")
+    assert "desk" not in text and "draft stop" not in text
+
+
 @pytest.mark.reads_repository
 def test_verdict_refreshes_the_comment_on_a_validated_head_read_already_and_leaves_a_code_only_one_alone(
         tmp_path, monkeypatch):
