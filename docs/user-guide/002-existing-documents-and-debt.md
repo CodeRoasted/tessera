@@ -91,8 +91,9 @@ tessr setup declare <folder> --prefix <PREFIX> --plan
 ```
 
 It proposes the naming that fits your files and lists those with no number. Once the declaration is on your Default
-branch, `tessr adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives
-them. An adopted number is the document's for good, so read the plan.
+branch, `tessr init` adopts the files whose names state a number and lists the others on a `not adopted:` line; `tessr
+adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives them. An
+adopted number is the document's for good, so read the plan.
 
 ## 2. What debt is
 

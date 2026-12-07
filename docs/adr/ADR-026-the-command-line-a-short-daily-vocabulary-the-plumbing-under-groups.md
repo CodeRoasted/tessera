@@ -263,7 +263,7 @@ may filter on and what each filter leaves, with no text.
     and nothing pastes. Written `run it again`, the words a reader refused `tessr mint` reads name the mint, and the
     command after them is `tessr init`: an agent that trusts the words re-runs the mint, refused again until the
     chain has run.
-- *Amended* on 2026-12-06 (RUL-200; decided, not built): **a declaration's line is that line too, and `init`
+- *Amended* on 2026-12-06 (RUL-200): **a declaration's line is that line too, and `init`
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
     `next:` of `tessr setup declare` is the row of the table above for the branch checked out, with the `git add`

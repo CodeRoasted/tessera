@@ -6571,13 +6571,11 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   --defaults` writes nothing and exits 1 with `E-INIT-EMPTY`, that same `next:`, whose last command, run as one shell
   command, exits 0 and declares `adr` at `docs/adr`.
 - Following that refusal's last command, with a remote `origin` and `main` checked out, in a clone with no hook, the
-  declaration's `next:` reads `git add
-  .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr
-  --plan; then, once adopted: tessr init`; its command lines run in turn, the plan's own last line between them, each
-  exits 0, `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold
-  Tessera's scripts, and its last line is `next: tessr setup agents`. That declaration, which creates the
-  configuration file, writes both hooks, and its `next:` still ends `&& tessr adopt docs/adr --plan; then, once
-  adopted: tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
+  declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git
+  push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it exits 0,
+  `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
+  setup agents`. That declaration, which creates the configuration file, writes both hooks, and its `next:` still ends
+  `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
   further declaration's `next:` ends `&& tessr adopt <path> --plan` in a clone whose hook Tessera wrote, and `&& tessr
   adopt <path> --plan; then, once adopted: tessr init` in a clone with no hook.
 - In a repository made by `git init` with no commit and no remote, holding untracked `technical_docs/adr/001-a.md`,
@@ -8446,8 +8444,9 @@ On a fixture with a remote whose default branch holds no `.tessera/registries.to
 and `docs/rfc/RFC-1.md`:
 - `tessr setup declare docs/dn --key dn --prefix DN` exits 0 and writes the file; `tessr setup declare docs/rfc --key
   rfc --prefix RFC`, run next with the file untracked, exits 0, appends the `rfc` tables, changes no other byte, and
-  its `next:` names both storage paths after `tessr adopt`; the same holds with the file staged;
-- that `next:`, run as one shell command, exits 0;
+  its `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin
+  main && tessr init` (amended on 2026-12-07); the same holds with the file staged;
+- that `next:`, run as one shell command, exits 0 and adopts `DN-1` and `RFC-1`;
 - on a fixture whose default branch declares `adr`, with `[project] name` changed in the working tree,
   `tessr setup declare docs/rfc --key rfc --prefix RFC` is refused `E-DECLARE-MIXED`, writes nothing, and its `next:`
   is `see the configuration change in flight: git diff origin/main -- .tessera/registries.toml; then land it or undo
@@ -11956,9 +11955,6 @@ holds `[wire](./SPEC-1-wire-format.md)`, after `git mv docs/specs/SPEC-1-wire-fo
 - two runs of `tessr fix --plan` print the same bytes.
 
 ## AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
-
-Decided, not built: a declaration's line before the first landing, and what `tessr init` reports and names after the
-first convergence.
 
 On a fixture with a remote `origin` whose Default branch `main` holds no configuration, with `main` checked out, where
 `docs/specs` holds `SPEC-1-wire-format.md`, `SPEC-2-retry-budget.md` and `auth-handshake.md`:
