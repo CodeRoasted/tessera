@@ -15,6 +15,9 @@ import re
 import secrets
 import shutil
 import socket
+import struct
+import sys
+import threading
 from urllib.parse import quote
 
 import pytest
@@ -23,6 +26,7 @@ from support.serving import credential, local_clone, proven_by, serve_in_thread
 from support.world import SYMLINKS
 from tessr import API_VERSION
 from tessr.engine import connections as connections_module
+from tessr.engine import engine as engine_module
 from tessr.foundation.wire import (BUILD_HEADER, GIT_DIR_HEADER, NONCE_HEADER, PROOF_HEADER, PROOF_SCHEME,
                                    build_digest, client_proof, engine_proof, git_dir_header)
 
@@ -241,6 +245,136 @@ def test_a_bearer_credential_is_refused_shutdown_included(world, monkeypatch):
     sent = credential(served.engine.key, served.engine.clone, "GET", "/v1/status")
     _, answer = _exchange(port, _head(port, "GET", "/v1/status", sent))
     assert _status(answer) == 200, f"the engine stopped serving after the bearer requests: {answer[:400]!r}"
+
+
+def _recording_closes(monkeypatch) -> tuple[list[int | str], list[BaseException], threading.Event]:
+    """The bytes left unread on each connection the engine closes, peeked as its socket is closed, and every error a
+    connection's thread raised: a socket closed with bytes unread is reset, and on macOS a reset drops what its peer had
+    not read yet, the refusal before it included."""
+    unread: list[int | str] = []
+    errors: list[BaseException] = []
+    closed = threading.Event()
+    close = engine_module._Server.close_request
+
+    def recording(self, request):
+        request.setblocking(False)
+        try:
+            unread.append(len(request.recv(65536, socket.MSG_PEEK)))
+        except BlockingIOError:
+            unread.append(0)
+        except OSError as exc:
+            unread.append(repr(exc))
+        close(self, request)
+        closed.set()
+
+    monkeypatch.setattr(engine_module._Server, "close_request", recording)
+    monkeypatch.setattr(engine_module._Server, "handle_error", lambda self, request, address: errors.append(
+        sys.exc_info()[1]))
+    return unread, errors, closed
+
+
+def _byte_by_byte(monkeypatch) -> None:
+    """The engine's reads of a connection given one byte at a time, as a socket may deliver them."""
+    readinto = connections_module.Prefixed.readinto
+    monkeypatch.setattr(connections_module.Prefixed, "readinto", lambda self, buffer: readinto(self, buffer[:1]))
+
+
+@pytest.mark.parametrize("pieces", ["as sent", "byte by byte"])
+def test_a_refusal_at_the_head_reads_the_body_sent_unasked_before_its_connection_closes(world, monkeypatch, pieces):
+    """A request refused at its head, its body of `REFUSED_BODY_BYTES` sent at once without asking for the go-ahead,
+    gets its 403, then its connection closed with no byte of that body unread, so it ends with the refusal and no reset
+    (UG-21.1): the body, longer than what the engine read with the head, is read and dropped after the refusal is
+    written, in whatever pieces the socket gives it."""
+    unread, errors, closed = _recording_closes(monkeypatch)
+    if pieces == "byte by byte":
+        _byte_by_byte(monkeypatch)
+    repo = local_clone(world)
+    served = serve_in_thread(world, monkeypatch, repo)
+    port = served.engine.port
+    body = b"x" * engine_module.REFUSED_BODY_BYTES
+    with socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as sock:
+        sock.sendall(_head(port, "POST", "/v1/list", {}, len(body)) + body)
+        answer = _to_close(sock)
+        assert closed.wait(SECONDS), "the engine never closed the refused connection"
+    assert _status(answer) == 403, answer[:400]
+    assert (unread, errors) == ([0], []), (
+        f"the engine closed the refused connection with {unread} bytes of its {len(body)}-byte body unread, "
+        f"its thread raising {errors}")
+
+
+def test_a_refusal_at_the_head_waits_for_no_body_past_its_bound_unasked_for_cut_short_or_of_no_length(world,
+                                                                                                    monkeypatch):
+    """After a 403 at the head, the engine waits for no body longer than `REFUSED_BODY_BYTES`, none of a request that
+    asked for the go-ahead, which its client does not send, none past its client's end of sending, and none whose
+    `Content-Length` is no number: each connection closes once the 403 is written. The engine's waits for a peer's next
+    byte and for an unadmitted head are longer here than the test's socket waits, so a wait for any of these bodies
+    fails the test."""
+    unread, errors, closed = _recording_closes(monkeypatch)
+    monkeypatch.setattr(engine_module, "PEER_WAIT_SECONDS", 4 * SECONDS)
+    monkeypatch.setattr(connections_module, "HEAD_DEADLINE_SECONDS", 4 * SECONDS)
+    repo = local_clone(world)
+    served = serve_in_thread(world, monkeypatch, repo)
+    port = served.engine.port
+    cases = {"past the bound": _head(port, "POST", "/v1/list", {}, engine_module.REFUSED_BODY_BYTES + 1),
+             "asking for the go-ahead": _head(port, "POST", "/v1/list", {}, 16, expect=True),
+             "cut short": _head(port, "POST", "/v1/list", {}, 16),
+             "no number": _head(port, "POST", "/v1/list", {"Content-Length": "sixteen"})}
+    for case, head in cases.items():
+        closed.clear()
+        with socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as sock:
+            sock.sendall(head)
+            if case == "cut short":
+                sock.shutdown(socket.SHUT_WR)
+            answer = _to_close(sock)
+            assert closed.wait(SECONDS), f"{case}: the engine never closed the refused connection"
+        assert _status(answer) == 403, (case, answer[:400])
+    assert (unread, errors) == ([0] * len(cases), []), (unread, errors)
+
+
+def _answer(sock: socket.socket) -> bytes:
+    """One whole answer read, its head and the body its `Content-Length` names, the connection left open."""
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = sock.recv(65536)
+        assert chunk, f"the connection closed within the answer's head: {data!r}"
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    length = int(re.search(rb"(?im)^Content-Length: *([0-9]+)", head).group(1))
+    while len(body) < length:
+        chunk = sock.recv(65536)
+        assert chunk, f"the connection closed within the answer's body: {data!r}"
+        body += chunk
+    return head + b"\r\n\r\n" + body
+
+
+def test_a_refusal_at_the_head_waits_for_its_body_within_its_bound_and_counts_no_peer_gone(world, monkeypatch):
+    """A body sent unasked after a 403 at the head is waited for `PEER_WAIT_SECONDS` at most: a client that declares
+    one and sends none sees its connection closed at that bound, with its 403. One that resets its connection instead
+    ends the wait. Neither is counted gone before its refusal, which was written (UG-21.3)."""
+    unread, errors, closed = _recording_closes(monkeypatch)
+    gone: list[connections_module.Connection] = []
+    record_gone = connections_module.Connections.gone
+    monkeypatch.setattr(connections_module.Connections, "gone",
+                        lambda self, connection: (gone.append(connection), record_gone(self, connection))[1])
+    monkeypatch.setattr(engine_module, "PEER_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(connections_module, "HEAD_DEADLINE_SECONDS", 4 * SECONDS)
+    repo = local_clone(world)
+    served = serve_in_thread(world, monkeypatch, repo)
+    port = served.engine.port
+    with socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as sock:
+        sock.sendall(_head(port, "POST", "/v1/list", {}, 16))
+        answer = _to_close(sock)
+        assert closed.wait(SECONDS), "the engine never closed the refused connection"
+    assert _status(answer) == 403, answer[:400]
+    monkeypatch.setattr(engine_module, "PEER_WAIT_SECONDS", 4 * SECONDS)
+    closed.clear()
+    with socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as sock:
+        sock.sendall(_head(port, "POST", "/v1/list", {}, 16))
+        reset = _answer(sock)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    assert closed.wait(SECONDS), "the engine never closed the refused connection its client reset"
+    assert _status(reset) == 403, reset[:400]
+    assert (len(unread), errors, gone) == (2, [], []), (unread, errors, gone)
 
 
 def _recording_nodelay(monkeypatch, seen: list[int]) -> None:
