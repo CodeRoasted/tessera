@@ -4,7 +4,7 @@
 # override it. Only a run that holds the App's key can post `verdict`, and the key lives in the environment
 # `validation`, which only the Default branch's workflows enter. This file runs as the Default branch holds it, on
 # `workflow_run` alone: when a workflow of the event `pull_request` completes, since any of its jobs is a check the
-# ruleset may require, or when the review bell does. tests/system/test_action.py refuses a list that misses one, or
+# ruleset may require, or when the review bell or the base bell (base.yml, a change of the pull request's base) does. tests/system/test_action.py refuses a list that misses one, or
 # names a workflow that is not. A new head's `verdict` and `drafts` are first posted when its fastest workflow,
 # `tessera`, completes, within about a minute of the push; until then the ruleset reads `verdict` as expected, which
 # blocks a merge as a pending check does. There is no `pull_request_target` trigger: GitHub refuses it on a public
@@ -31,7 +31,7 @@
 name: verdict
 on:
   workflow_run:
-    workflows: [identity, review, tessera, tests, tests-windows]
+    workflows: [base, identity, review, tessera, tests, tests-windows]
     types: [completed]
 permissions:
   actions: read
