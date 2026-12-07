@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -567,11 +568,11 @@ TEMPLATE_LEFT_BEHIND = frozenset({"engine.json", "engine.lock", "engine.log", "i
 
 _ERROR_LINE = re.compile(r"^(?:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z tessr (?:lsp|mcp) \d+: (?=  )"
                          r"|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z tessr (?:lsp|mcp) \d+: error (?=tessr: ))?"
-                         r"(tessr: error\[E-[A-Z-]+\]: .+|  did you mean: .+| {16}[\"(].+|  next: .+)$")
+                         r"(tessr: error\[E-[A-Z-]+\]: .+|  did you mean: .+| {16}[\"(].+|  next: .+|history: .+)$")
 """An error's line on standard error: the CLI's as it prints it, or a door's as its log writes it, each line after
 the door's prefix (`<time> tessr <door> <pid>: `), the first after `error ` (UGD-5). The line of sixteen spaces is
 the one under a `did you mean:` item, which says what its command names: a title in double quotes, a state in
-parentheses (ADR-26.2.24.8)."""
+parentheses (ADR-26.2.24.8). A `history:` line follows a history read's last `E-HISTORY-NUMBER` (ADR-5.2)."""
 _DIAGNOSTIC_LINE = re.compile(r"^(?:tessr: (?P<said>[a-z]+)|(?:tessr: )?(?P<coded>[a-z]+)\[(?P<code>[^\]]*)\]:)", re.I)
 """A line printed as a diagnostic, in the two shapes tessr prints one: `tessr: <severity>...` and `<word>[<code>]:`
 (`error[E-...]`, `ignored[E-...]`, `notice[age]`). Document text tessr echoes (a title, an excerpt, a path) is not a
@@ -1156,3 +1157,9 @@ def local_repo_with(world: World, files: dict[str, str], registries: str = FORMS
         adopted = world.tessr(repo, "adopt", *adopt, "--json")
         assert adopted.code == 0, adopted.out
     return repo
+
+
+def utc_day(world, repo: Path, commit: str) -> str:
+    """The UTC day of `commit`'s committer date, as a history read's finding names it (ADR-5.2)."""
+    stamp = int(world.git(repo, "show", "-s", "--format=%ct", commit))
+    return datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc).date().isoformat()

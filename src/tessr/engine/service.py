@@ -8333,7 +8333,7 @@ class Service:
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
                          plan_only: bool, outcomes: dict[str, list[str]] | None = None,
                          answers: list[str] | None = None, ended: str | None = None,
-                         recorded: list[str] | None = None) -> dict[str, Any]:
+                         recorded: list[str] | None = None, reused: list[str] | None = None) -> dict[str, Any]:
         """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan] [--record]` (ADR-26.2.19): `init`'s draft for the
         folder `path`, relative to the repository root. It appends one directory registry at `path` to the working
         tree's configuration, then what `detect` proposes for it, in one write, and touches no other file. In a working
@@ -8366,16 +8366,21 @@ class Service:
         two files of the folder state (ADR-26.2.21): it answers that number's question, as a terminal would, so that
         file stays a candidate and the others go to `exclude`; refused `E-DECLARE-RECORD`, nothing written, for a file
         no such number holds, or two given for one number (`_records`). Under `plan_only`, a number no `--record`
-        answers is named with the command that answers it (`record_next`)."""
+        answers is named with the command that answers it (`record_next`).
+
+        Before it asks or writes, it makes the history read of the Registry it declares (ADR-5.2, ADR-26.2.19,
+        `_declared_history`): a number the read finds given to two documents and no `reused` names refuses, with every
+        such number at once, under `plan_only` too. `reused`, the command line's `--reused`, each an id of the Registry
+        whatever its padding, writes `[registries.<key>.reused]` with the declaration."""
         try:
             return self._declare_registry(path, key, prefix, title, plan_only, outcomes or {}, answers, ended,
-                                          recorded or [])
+                                          recorded or [], reused or [])
         except _Asking as exc:
             return {"ask": exc.to_json()}
 
     def _declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None, plan_only: bool,
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
-                          recorded: list[str]) -> dict[str, Any]:
+                          recorded: list[str], reused: list[str]) -> dict[str, Any]:
         self._declarable(path)
         path = path or ROOT
         present = (self.worktree / REGISTRIES_FILE).is_file()
@@ -8436,8 +8441,12 @@ class Service:
                     **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {})}
                    for report, found in zip(reports, first)]
         rerun = declaring.rerun(path, key, prefix, title)
+        waived = self._declared_history(proposed.registries[chosen], commit, reused, rerun)
         text, debt, grown = self._declare_debt(text, chosen, path, rerun, plan_only, outcomes, answers, held, branch,
                                                 ended, given)
+        if waived:
+            text += f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived)
+            self._worktree_state(text)
         if not plan_only:
             if present:
                 self._write_configuration(detect.with_ending(text, ending))
@@ -8455,6 +8464,39 @@ class Service:
                 **({"record_next": f"{rerun} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
+
+    def _declared_history(self, registry: Registry, commit: str | None, reused: list[str],
+                          rerun: str) -> list[tuple[int, str]]:
+        """`setup declare`'s history read of the Registry it declares (ADR-5.2, ADR-26.2.19), from the default branch's
+        commit `commit` down to the horizon: each number of `reused` (ids of `registry` whatever their padding) with the
+        commit that deleted its earlier document, the last deletion the read finds, ascending. Refused
+        `E-HISTORY-REUSED` for a number the read gives to one document, `E-CLI-USAGE` for no id of the Registry, and,
+        when a number given to two documents is left that `reused` does not name, with every `E-HISTORY-NUMBER` and the
+        `history:` line, each `next:` the command as typed with `--reused` for every such number, ascending."""
+        numbers: dict[int, str] = {}
+        for given in reused:
+            number = registry.id_number(re.sub(r"-0+(?=[0-9])", "-", given))
+            if number is None:
+                raise fail("E-CLI-USAGE", "tessr setup declare --reused",
+                           f"--reused takes an id of the registry {registry.key}",
+                           f"{registry.prefix}-<n>", sent(given), f"{rerun} --reused {registry.prefix}-<n>")
+            numbers.setdefault(number, given)
+        if commit is None:
+            conflicts: dict[int, tuple[str, str, str, str]] = {}
+        else:
+            conflicts = converge.stated_history(self.git, self.index, registry, commit, registry.horizon)["conflicts"]
+        refused = [Diagnostic("E-HISTORY-REUSED", given, f"the history read gives {number} to one document",
+                              "a number E-HISTORY-NUMBER names", given, rerun)
+                   for number, given in sorted(numbers.items()) if number not in conflicts]
+        if refused:
+            raise _single(refused)
+        left = {number: found for number, found in conflicts.items() if number not in numbers}
+        if left:
+            named = " ".join(f"--reused {registry.entry_id(number)}" for number in sorted({*numbers, *left}))
+            refusal = converge.history_refusal(self.git, registry, commit, left, registry.horizon)
+            findings = [replace(diag, next=f"{rerun} {named}") for diag in refusal.diagnostics]
+            raise TesseraError(findings if len(findings) > 1 else findings[0], refusal.extra)
+        return [(number, conflicts[number][1]) for number in sorted(numbers)]
 
     def declare_global(self, path: str, key: str | None, prefix: str | None, title: str | None, column: str | None,
                        plan_only: bool, outcomes: dict[str, list[str]] | None = None) -> dict[str, Any]:

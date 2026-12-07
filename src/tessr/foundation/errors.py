@@ -1024,6 +1024,10 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         "The first adoption's history read finds a number stated by one document, deleted, then stated by another, so the number would name two documents.",
         "docs/user-guide-depth/020-errors-by-code.md"),
+    "E-HISTORY-REUSED": Code(
+        EXIT_REFUSED,
+        "A number declared reused names no deletion of its earlier document: the reused table's commit deletes no file stating it, or setup declare's --reused names a number the history read gives to one document.",
+        "docs/user-guide-depth/020-errors-by-code.md"),
     "E-CONVERGE-START": Code(
         EXIT_REFUSED,
         "The default branch's configuration declares an older horizon than a Ledger records, or none beside one.",
@@ -1116,6 +1120,9 @@ class Diagnostic:
     """The message and `next:` `check --fetched` writes for this finding, when they depend on whether the ledgers were
     just fetched (ADR-26.2.8): what a lazy fetch that moves nothing answers in place of a second judgement
     (`as_fetched`). Never on the wire."""
+    after: str = ""
+    """A line printed after its `next:` line, on the wire as `after` when it holds one: the `history:` line that
+    follows a history read's last `E-HISTORY-NUMBER` (ADR-5.2)."""
     exit: int | None = field(default=None, compare=False)
     """The exit code this finding gives when it is not its code's (`CATALOG`): `E-CHECK-START` gives 2 when the
     records of the horizon are not one chain (ADR-6.2), 1 otherwise. Never on the wire."""
@@ -1148,6 +1155,8 @@ class Diagnostic:
         }
         if self.suggestions:
             out["suggestions"] = [dict(item) for item in self.suggestions]
+        if self.after:
+            out["after"] = self.after
         return out
 
     @staticmethod
@@ -1160,6 +1169,7 @@ class Diagnostic:
             found=data["found"],
             next=data["next"],
             suggestions=tuple(data.get("suggestions", ())),
+            after=data.get("after", ""),
         )
 
     def render(self, command: str | None = None) -> str:
@@ -1185,6 +1195,8 @@ class Diagnostic:
                 if named:
                     lines.append(" " * SUGGESTION_INDENT + named)
         lines.append(f"  next: {self.next}")
+        if self.after:
+            lines.append(self.after)
         return "\n".join(lines)
 
 
@@ -1268,11 +1280,13 @@ def _named(item: dict[str, Any]) -> str:
 
 
 class TesseraError(Exception):
-    """A refusal carrying one diagnostic, or a list for validation."""
+    """A refusal carrying one diagnostic, or a list for validation; `extra`, what the answer holds beside `error`
+    (a history read's report under `history`, ADR-5.2)."""
 
-    def __init__(self, diagnostics: Diagnostic | list[Diagnostic]):
+    def __init__(self, diagnostics: Diagnostic | list[Diagnostic], extra: dict[str, Any] | None = None):
         self.is_list = isinstance(diagnostics, list)
         self.diagnostics = diagnostics if isinstance(diagnostics, list) else [diagnostics]
+        self.extra = extra or {}
         super().__init__("\n".join(diag.render() for diag in self.diagnostics))
 
     @property

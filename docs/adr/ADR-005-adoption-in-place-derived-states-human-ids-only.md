@@ -279,7 +279,7 @@ guessing which file a vanished one became.
     - What changes in the first adoption: it adopted every number B's tree states; it now adopts such a number only
       when the read finds no other identity for it, refuses the whole initialisation otherwise, and records a removed
       number only when its documents across every gap are one.
-    - *Amended* on 2026-12-06 (RUL-199; decided, not built): **the read reports every such number at
+    - *Amended* on 2026-12-06 (RUL-199): **the read reports every such number at
       once.** It reads the whole history it covers before it refuses, and its refusal holds one `E-HISTORY-NUMBER`
       finding per number, ascending, then one line that names the Horizon that clears them all. That Horizon is the
       newest of the deleting commits the findings name, and the line states how many first-parent commits of the
@@ -293,7 +293,7 @@ guessing which file a vanished one became.
       more history at each step without having seen what the last step costs. In the adoption measurement of six
       public repositories, December 2026, one repository met six refusals in a row, and its Horizon ended where 1,458
       of the 4,720 first-parent commits of its default branch are read.
-    - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a number its owner declares reused is read
+    - *Amended* on 2026-12-06 (RUL-199): **a number its owner declares reused is read
       from its last deletion on.** `registries.<key>.reused` is a table of a directory Registry, each key a number of
       1 or more and each value the 40 hexadecimal digits of a commit:
 

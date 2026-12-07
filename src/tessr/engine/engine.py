@@ -826,7 +826,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
             str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"), _optional(body, "title"),
             body["plan"], {answer: [str(item) for item in body.get(answer, [])] for answer in DECLARE_ANSWERS},
             None if body.get("answers") is None else [str(item) for item in body["answers"]],
-            _optional(body, "ended"), [str(item) for item in body.get("record", [])])),
+            _optional(body, "ended"), [str(item) for item in body.get("record", [])],
+            [str(item) for item in body.get("reused", [])])),
     ("POST", "/v1/horizon"): lambda engine, body, door, build: lambda: engine.service.setup_horizon(
         str(body.get("commit", "")), body["plan"]),
     ("POST", "/v1/relink"): lambda engine, body, door, build: lambda: engine.service.relink(
@@ -1222,7 +1223,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits)
             except TesseraError as exc:
                 status = 422 if exc.exit_code == EXIT_REFUSED else 503
-                payload = {"error": exc.to_json(), "exit": exc.exit_code}
+                payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra}
             except Exception as exc:
                 status, payload = _failed_payload(exc, progress)
             if "coordinate" not in payload:
