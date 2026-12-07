@@ -712,6 +712,22 @@ def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
     return plain if numbered and len(stating) >= declaring.NUMBERED_LEAST else []
 
 
+def _entry_folders(registry: Registry, files: list[str], plain: list[str]) -> list[str]:
+    """The folders that hold every file of `plain` (`_plain_beside_records`), when each lies in a folder of its own
+    Entry (ADR-5.2): a folder directly in the storage whose name, `.md` added, is a file of `files`, which the
+    template numbers, since `plain` lies beside records the template numbers alone, as `text/3392-leadership-council/` beside `text/3392-leadership-council.md`. Those files are that Entry's
+    companions, its translations and annexes, no records. Their folders in byte order; none when `plain` is empty or
+    one of its files lies elsewhere."""
+    folders = set()
+    for path in plain:
+        locator = registry.locator(path)
+        own = locator.split("/", 1)[0] + ".md"
+        if "/" not in locator or registry.repo_path(own) not in files:
+            return []
+        folders.add(registry.repo_path(locator.split("/", 1)[0]))
+    return sorted(folders, key=lambda folder: folder.encode("utf-8"))
+
+
 def drafted_count(folder: str, key: str, prefix: str, files: list[str]) -> int:
     """The files of a recognised `folder`'s `drafted` line (ADR-26.2.23), which its question counts too: its markdown
     `files` less those the `exclude` detection proposes for a registry `key` of `prefix` there leaves out, a
@@ -7793,6 +7809,12 @@ class Service:
         the report names each duplicate, `duplicates`, and the challenger not proposed, `not_proposed` (ADR-26.2.21)."""
         files = self._markdown_files(registry.path)
         naming, exclude, judged = _naming(registry, files, held, records)
+        companions = _entry_folders(judged, files, _plain_beside_records(judged, files)) if held is None else []
+        if companions:
+            registry = replace(registry, candidates=CANDIDATES_NAMED)
+            texts = {**texts, REGISTRIES_FILE: detect.set_storage_key(texts[REGISTRIES_FILE], registry.key,
+                                                                      detect.CANDIDATES_KEY, CANDIDATES_NAMED)}
+            naming, exclude, judged = _naming(registry, files, held, records)
         documents = [(path, (self.worktree / path).read_bytes()) for path in files if judged.is_candidate(path)]
         form = detect.propose_form(judged, documents)
         registries = texts[REGISTRIES_FILE]
@@ -7812,6 +7834,7 @@ class Service:
         report = {"registry": registry.key, "path": registry.path, "declared": registry.template.source,
                   "template": naming.template, "file_name": naming.file_name, "files": naming.rows_json(judged, named),
                   **({"not_candidates": unnamed} if unnamed else {}), **({"not_numbered": plain} if plain else {}),
+                  **({"entry_folders": companions} if companions else {}),
                   "exclude": list(exclude), "declared_exclude": list(registry.exclude),
                   "document": form.form.to_json() if form.form is not None else None,
                   "declared_document": registry.form.to_json() if registry.form is not None else None,
@@ -8015,15 +8038,36 @@ class Service:
             out.append((name, node_table(full.read_bytes(), "X-1", None).root.title if full.is_file() else None))
         return out
 
-    def _records(self, answers: _Answers, registry: Registry) -> tuple[tuple[int, str], ...]:
+    def _records(self, answers: _Answers, registry: Registry, recorded: tuple[str, ...] | list[str] = ()
+                 ) -> tuple[tuple[int, str], ...]:
         """The file answered the record of each number two files of `registry`'s folder state (ADR-26.2.21): once per
         such number, in the order of the ids, `<folder>: <k> files state <id>. Which one is the record? [neither]`,
         each file on its own line below it, numbered from 1; the answer one of those numbers, or `neither`, the
         default, which leaves each file to the proposed `exclude`. Any other answer is asked again, its reason on its
-        own line."""
+        own line. A number one of the `recorded` files holds (`setup declare --record`, paths from the repository
+        root) is answered by it, unasked; a file of `recorded` no such number holds, or a second one for a number, is
+        refused `E-DECLARE-RECORD`."""
         naming = detect.propose(registry, self._markdown_files(registry.path))
+        holders = {registry.repo_path(locator): (item.number, locator)
+                   for item in naming.duplicates for locator in item.locators}
+        chosen: dict[int, str] = {}
+        for path in recorded:
+            if path not in holders:
+                stated = ", ".join(registry.entry_id(item.number) for item in naming.duplicates) or "none"
+                raise fail("E-DECLARE-RECORD", path, f"{path} is no file of a number two files of {registry.path} "
+                           f"state", f"a file of a duplicate: line ({stated})", path,
+                           f"see the duplicates: {declaring.rerun(registry.path, None, registry.prefix, None)} --plan")
+            number, locator = holders[path]
+            if chosen.get(number, locator) != locator:
+                raise fail("E-DECLARE-RECORD", path, f"--record names two files of {registry.entry_id(number)}",
+                           "one record per number", f"{registry.repo_path(chosen[number])} and {path}",
+                           "keep one --record for it")
+            chosen[number] = locator
         out = []
         for item in naming.duplicates:
+            if item.number in chosen:
+                out.append((item.number, chosen[item.number]))
+                continue
             listed = "\n".join(f"  {at} {registry.repo_path(locator)}" for at, locator in enumerate(item.locators, 1))
             count = len(item.locators)
 
@@ -8288,8 +8332,9 @@ class Service:
 
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
                          plan_only: bool, outcomes: dict[str, list[str]] | None = None,
-                         answers: list[str] | None = None, ended: str | None = None) -> dict[str, Any]:
-        """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan]` (ADR-26.2.19): `init`'s draft for the
+                         answers: list[str] | None = None, ended: str | None = None,
+                         recorded: list[str] | None = None) -> dict[str, Any]:
+        """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan] [--record]` (ADR-26.2.19): `init`'s draft for the
         folder `path`, relative to the repository root. It appends one directory registry at `path` to the working
         tree's configuration, then what `detect` proposes for it, in one write, and touches no other file. In a working
         tree holding no configuration, it writes the file as `init` drafts it: the `schema` line, the `[project]` and
@@ -8315,15 +8360,22 @@ class Service:
         no terminal (`answers` None), refused `E-DECLARE-ASK`, nothing written; `ended`, the question a terminal's
         input ended at, refuses it with the end of input's message, as `init` does (ADR-26.2.25.3). The entries the answers add to the
         three lists are written with the declaration, in one write: they are the declaration's own, so the configuration
-        in flight they leave is no `E-DECLARE-MIXED` either."""
+        in flight they leave is no `E-DECLARE-MIXED` either.
+
+        `recorded`, the command line's `--record`, each a file, relative to the repository root, that holds a number
+        two files of the folder state (ADR-26.2.21): it answers that number's question, as a terminal would, so that
+        file stays a candidate and the others go to `exclude`; refused `E-DECLARE-RECORD`, nothing written, for a file
+        no such number holds, or two given for one number (`_records`). Under `plan_only`, a number no `--record`
+        answers is named with the command that answers it (`record_next`)."""
         try:
-            return self._declare_registry(path, key, prefix, title, plan_only, outcomes or {}, answers, ended)
+            return self._declare_registry(path, key, prefix, title, plan_only, outcomes or {}, answers, ended,
+                                          recorded or [])
         except _Asking as exc:
             return {"ask": exc.to_json()}
 
     def _declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None, plan_only: bool,
-                          outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None
-                          ) -> dict[str, Any]:
+                          outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
+                          recorded: list[str]) -> dict[str, Any]:
         self._declarable(path)
         path = path or ROOT
         present = (self.worktree / REGISTRIES_FILE).is_file()
@@ -8375,12 +8427,14 @@ class Service:
                                       CANDIDATES_NAMED if path == ROOT else None)
         given = _Answers(None if plan_only or answers is None else answers)
         records = {chosen: dict(self._records(given, make_registry(chosen, chosen_prefix, chosen_title, 1, path, None,
-                                                                   DEFAULT_POLICY)))}
+                                                                   DEFAULT_POLICY), recorded))}
         declared = self._worktree_state(text)
         text, first = self._detection(declared, [chosen], text, commit, records)
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)
-        reports = [{**report, "duplicates": found["duplicates"]} for report, found in zip(reports, first)]
+        reports = [{**report, "duplicates": found["duplicates"],
+                    **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {})}
+                   for report, found in zip(reports, first)]
         rerun = declaring.rerun(path, key, prefix, title)
         text, debt, grown = self._declare_debt(text, chosen, path, rerun, plan_only, outcomes, answers, held, branch,
                                                 ended, given)
@@ -8398,6 +8452,8 @@ class Service:
                 "horizon": horizon, "default_branch": branch,
                 "declared": {"key": chosen, "prefix": chosen_prefix, "title": chosen_title, "path": path},
                 "debt": debt, "grown": grown,
+                **({"record_next": f"{rerun} --record <path>"}
+                   if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
 
     def declare_global(self, path: str, key: str | None, prefix: str | None, title: str | None, column: str | None,

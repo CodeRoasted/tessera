@@ -1046,6 +1046,17 @@ is `E-ENTRY-UNREGISTERED`, its `next:` `tessr system fetch && tessr check --fetc
 `--fetched`, `ADR-4 was never allocated, though the ledgers were just fetched: claim it: tessr adopt
 docs/adr/ADR-4-x.md --plan`.
 
+(Amended on 2026-12-06, to sign.) In a Local-mode fixture whose adoption of `DEC-1` and `DEC-5` moves the counter to 5,
+a Citation of `DEC-3`, a number the counter skipped, is refused `E-CITE-UNKNOWN` with `DEC-3 was never allocated in
+registry dec, whose counter skipped it; expected an id the dec ledger holds, found DEC-3.`, while a Citation of `DEC-9`,
+above the counter, keeps `expected an id up to DEC-5`; `brief DEC-3` is refused `E-RESOLVE-UNKNOWN` with `the id was
+never allocated in registry dec, whose counter skipped it; expected an id the dec ledger holds, found DEC-3.`, and
+`brief DEC-9` keeps `expected an allocated id of dec (counter 5)`. A foreign Citation reads the same: where the scope
+`pub` adopts its `ADR-5` above a counter of 2, `pub::ADR-4` is refused `ADR-4 was never allocated in pub's registry adr,
+whose counter skipped it`, expecting `an id the adr ledger holds`, and `pub::ADR-9` keeps `an id up to ADR-5`. In a
+Registry whose `counter_start` is 10, adopting `DEC-10` and `DEC-12`, `DEC-3` is refused `DEC-3 was never allocated in
+registry dec; expected an id the dec ledger holds`, with no skip, and `DEC-11` with the skip.
+
 ## AC-70 — One verdict per Citation
 
 Over AC-26's, AC-55's, AC-56's and AC-69's fixtures, no Citation
@@ -2574,7 +2585,9 @@ holding tracked files counts); `[e](missing.md)` and `[f](../../outside.md)` are
 (exit 1, in every tree) at the link's line and column, naming the resolved path; `[g](https://example.com/x)`,
 `[h](mailto:a@b)`, a link inside a code span or a fenced block, and every link in an excluded or history file are
 not judged; a reference definition `[r]: missing.md` is judged like an inline link; a percent-encoded
-`my%20file.md` resolves to `my file.md`.
+`my%20file.md` resolves to `my file.md`. A GitHub footnote definition is no reference definition: neither
+`[^1]: [CVE-2020-8554](https://nvd.nist.gov/vuln/detail/cve-2020-8554)` nor `[^2]: missing-note.md` is judged, and
+`[^3]: [gone](gone.md)` is refused `E-LINK-TARGET` at its inline link's column, naming `gone.md`'s resolved path.
 
 ## AC-168 — Anchors land
 
@@ -3591,6 +3604,12 @@ first lines are `---`, `status: accepted`, `see: <id of another entry>` and `---
 - through the LSP door, the Entry's own id on its title heading line is its definition token (AC-220), every Address
   in the front matter, the Entry's own id included, a Citation token (AC-217), references on the title heading line
   answer the root, and hover and definition there answer `null` (AC-83).
+- an Entry document with no title heading whose front matter holds `title: Fee market change` has that title in
+  `brief`, in `status <registry>` and in the MCP door's `brief`; so does one holding the title single-quoted, or
+  double-quoted with an escaped quote and a comment after it, and one holding a title heading keeps the heading's
+  text; front matter holding two `title` lines, a value continued on the next line, a block scalar, `title: ~` or a
+  plain value holding `: ` gives an empty title; and `registry move --template` to a template with `{title}` renders
+  the front matter's title, where it refuses `E-MOVE-TITLE` for a document with neither.
 
 ## AC-222 — The editor stays silent outside a Tessera clone
 
@@ -7716,7 +7735,21 @@ files under `text/3392-x/` whose names state no number:
   proposed for either file;
 - a first configuration that declares `{n:04}-{title}.md` with both files left candidates: the commit is refused with
   one `next:`, `if both are records, rename one to a name stating no number: git mv text/2071-b.md <new path>; if one is
-  not: exclude it in registries.rfc.storage.exclude`, and prints no `notice[config]`.
+  not: exclude it in registries.rfc.storage.exclude`, and prints no `notice[config]`;
+- with no terminal, `tessr setup declare text --prefix RFC --plan` ends its coverage with `record: when one file of a
+  duplicate is the record, name it: tessr setup declare text --prefix RFC --record <path>`; given `--record
+  text/2071-b.md`, or `--record 2071-b.md` run from `text/`, the proposal is `exclude = ["2071-a.md"]`, prints no `record:` line, and the first `tessr setup
+  converge` after it lands adopts `text/2071-b.md` as `RFC-2071`; `--record` naming a file of no duplicated number, or
+  both files of `RFC-2071`, exits 1 with `E-DECLARE-RECORD` and writes no file.
+
+An Entry's own folder holds no records. On a folder `text` holding `0001-one.md`, `0002-two.md`, `0003-council.md` and,
+under `text/0003-council/`, `motivation.md` and `council-ja.md`, `tessr setup declare text --prefix RFC --plan` proposes
+`candidates = "named"` beside `file_name = "{n:04}-{title}.md"`, prints `candidates "named": every file the template
+does not name lies in an entry's own folder (text/0003-council/)` and `not candidates: 2 files the template does not
+name (0003-council/council-ja.md …)`, and no `hint:`; once declared and landed, `tessr setup converge` adopts the three
+entries and `tessr check --tree default` exits 0. With `text/drafts/idea.md` or `text/0009-orphan/idea.md` added (no
+`0009-orphan.md`), the proposal keeps every file a candidate and prints the hint; so does `tessr setup detect --plan` on
+the same folder once its Registry, declared without `candidates`, has a Ledger.
 
 ## AC-348 — A changed configuration names the agent files it leaves stale
 

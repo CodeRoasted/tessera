@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..foundation.slug import DEFAULT_POLICY, slug
-from .markdown import Block, Document, parse, plain_text
+from .markdown import Block, Document, front_matter_title, parse, plain_text
 
 ANCHOR_GRAMMAR = re.compile(r"[A-Za-z][A-Za-z0-9-]{0,31}\Z")
 _ANCHOR_SHAPED = re.compile(r"\{#\S*\}\Z")
@@ -458,14 +458,16 @@ def _after_line(document: Document, line: int) -> int:
     return document.source[line - 1].end_with_newline if document.source else 0
 
 
-def _root(document: Document, entry_id: str, title: _Heading | None) -> Node:
-    """The entry root; its title is the root title heading's text on one line, empty without one; its
-    `text_line`, the root title heading's first line (0 without one), where an entry declares its id
-    (UGD-8.2)."""
+def _root(document: Document, entry_id: str, title: _Heading | None, row: bool) -> Node:
+    """The entry root; its title is the root title heading's text on one line, else, for a document (never a
+    heading row), the title its front matter states (UGD-8.1.6), else empty; its `text_line`, the root title
+    heading's first line (0 without one), where an entry declares its id (UGD-8.2): a front matter's title declares
+    nothing."""
     if not document.source:
         return Node(entry_id, "root", 1, 0, 0, 0)
     root = Node(entry_id, "root", 1, len(document.source), 0, document.size)
-    root.title = _one_line(title.text) if title is not None else ""
+    stated = None if row or title is not None else front_matter_title(document.source)
+    root.title = _one_line(title.text) if title is not None else stated or ""
     root.text_line = title.block.start_line if title is not None else 0
     return root
 
@@ -618,7 +620,7 @@ def default_table(data: bytes, entry_id: str, slugs: str = DEFAULT_POLICY, row: 
         seen.setdefault(folded, anchor)
     nodes.sort(key=lambda node: node.line)
     errors.sort(key=lambda error: (error.line, error.column))
-    return NodeTable(entry_id, _root(document, entry_id, title), nodes, errors, document)
+    return NodeTable(entry_id, _root(document, entry_id, title, row), nodes, errors, document)
 
 
 # -- declared forms ---------------------------------------------------------------------------------------
@@ -757,7 +759,7 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         seen.setdefault(folded, node)
     nodes.sort(key=lambda node: node.line)
     errors.sort(key=lambda error: (error.line, error.column))
-    return NodeTable(entry_id, _root(document, entry_id, title), nodes, errors, document)
+    return NodeTable(entry_id, _root(document, entry_id, title, row), nodes, errors, document)
 
 
 def _keep_default(default: NodeTable, read: set[tuple[str, int]], nodes: list[Node], errors: list[FormError]) -> None:
