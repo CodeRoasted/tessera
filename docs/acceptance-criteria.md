@@ -731,7 +731,11 @@ clones at different absolute paths; `tessr init --defaults --preset decisions` w
 empty diff; adding `0003-c.md` still gives an empty diff (no zero-refusal challenger numbers
 more than 2 files). Over `adr-001-use-adrs.md`, `adr-002-configuration.md`, `adr-017-simplify.md` and `README.md`, a
 Registry of prefix `ADR` is proposed `file_name = "adr-{n:03}-{title}.md"`, numbering the three as `ADR-1`, `ADR-2` and
-`ADR-17`; `ADR-001-a.md` and `ADR-002-b.md` are proposed `{PREFIX}-{n:03}-{title}.md`. Neither `--plan` nor the write fetches: with the remote's default branch and the Registry's
+`ADR-17`; `ADR-001-a.md` and `ADR-002-b.md` are proposed `{PREFIX}-{n:03}-{title}.md`. `tessr setup declare keps/sig-node
+--prefix KEP --plan` over `24-quotas/README.md` (beside a `kep.yaml`), `753-sidecar/README.md` and
+`1287-resize/README.md` proposes `file_name = "{n}-{title}/README.md"`, numbering `KEP-24`, `KEP-753` and `KEP-1287`,
+and no `exclude`; over `0001-a/README.md`, `0002-b/README.md` and `0010-c/README.md` it proposes
+`{n:04}-{title}/README.md`. Neither `--plan` nor the write fetches: with the remote's default branch and the Registry's
 Ledger each one commit ahead of what the clone last fetched, every `refs/remotes/*` and `refs/tessera/fetched/*` ref
 is byte-unchanged after each.
 
@@ -8936,6 +8940,15 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   alone keeps that line; each line passes the `next:` grammar's test; and `"docs/guides/a.md"` added by hand to
   `citations.debt` on `main`, committed alone, passes the commit hook, and `tessr check --tree default` reports its
   finding as debt and no `E-DEBT-STALE`.
+- (amended on 2026-12-06, to sign) on a fixture with a remote whose default branch holds no configuration, where
+  `text` holds `0001-one.md` and `0002-two.md`, and `README.md` and `process/guide.md` each hold a link to a file no
+  tree holds, with standard input not a terminal: `tessr setup declare text --key rfcs --prefix RFC --plan --json`
+  holds the units `README.md` and `process`, each `{"E-LINK-TARGET": 1}`; the same command without `--plan` writes
+  nothing and refuses `E-DECLARE-ASK`; with `--debt README.md --debt process` it writes both files into
+  `citations.debt`; a second declaration before the landing, of a folder `guides` holding no finding, asks about no
+  unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
+  exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
+  of `docs/specs`.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 
@@ -11719,3 +11732,224 @@ of a foreign scope:
 - `--follow sideways` exits 1 with `E-FIND-FOLLOW`, its `next:` naming `cites`, `citers` and `both`; `--plan
   --follow both` prints the plan and follows nothing;
 - two runs print the same bytes.
+
+## AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
+
+Decided, not built: the history read's report, and the refusal of `setup declare`.
+
+On a fixture with a remote and no configuration landed, whose default branch's first-parent history holds under
+`docs/notes`, in order: `NOTE-2.md` added, deleted, and added again with other content; `NOTE-5.md` added, deleted by
+a commit D5, the newest deletion of the fixture, and added again with other content; `NOTE-7.md` added, deleted, and
+restored with the same bytes:
+- `tessr setup declare docs/notes --prefix NOTE` exits 1 and writes no file. It prints two `E-HISTORY-NUMBER`
+  findings, `NOTE-2` then `NOTE-5`, each naming both paths, both commits at 12 characters and the day of each, and
+  none for `NOTE-7`;
+- after them it prints one line that begins `history: 2 numbers of notes were given to two documents`, names D5 at 12
+  characters as the Horizon that clears them all, states how many first-parent commits are read after D5 out of the
+  branch's count, and ends with `tessr setup horizon <D5, 40 hex>`;
+- its `next:` is `tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5`;
+- with `--plan` the same lines are printed, the exit is 1 and no file is written;
+- `--json` lists the two under `history`, each with its id, both paths, both commits in full and both days, and holds
+  that commit and the two counts;
+- on a variant where a configuration that declares `notes` with no `reused` table is committed by hand, the commit
+  hook refuses once, with both findings and the `history:` line; landed past the hook, `tessr adopt docs/notes --plan`
+  and `tessr setup converge --plan` print both findings and the line, and no Ledger is written;
+- two runs of each command print the same bytes.
+
+## AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
+
+Decided, not built: the `reused` table, and what the history read does with it.
+
+On the fixture of the criterion before this one:
+- `tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5` exits 0 and writes
+  `[registries.notes.reused]` with the keys `2` and `5`, each value the 40 hexadecimal digits of the commit that
+  deleted the number's earlier document, D5 for `5`; `--reused NOTE-05` writes the same key `5`;
+- its `next:`, run as printed, passes the commit hook; `tessr init` then creates the Ledger, whose rows for 2, 5 and 7
+  hold the paths and the blobs of the default branch's tree, and whose `op` holds no `remove` line for any of the
+  three; `tessr check` exits 0;
+- on a variant where `NOTE-3.md` is added, then deleted before both deletions, `NOTE-3` is recorded removed, as
+  without the table;
+- `--reused NOTE-7`, and `--reused NOTE-9`, a number no file ever stated, each exit 1 with `E-HISTORY-REUSED` and
+  write nothing;
+- a configuration whose table names for `5` a first-parent commit that deletes no file stating 5, or a commit of a
+  merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by `tessr
+  adopt docs/notes --plan` and by `tessr setup converge`, and by the commit hook, whose `E-CHECK-LEDGER` carries it;
+  no Ledger is written;
+- on a variant where `NOTE-2.md` is deleted and added with other content a second time, a table that names the first
+  deletion is refused `E-HISTORY-NUMBER` for `NOTE-2`, naming the second deletion, and a table that names the second
+  is adopted;
+- with the Horizon declared at D5, the entry for `5` is read by nothing and refused by nothing;
+- a `reused` table on a File registry is refused `E-CONFIG-SEMANTIC`; a key that is no number of 1 or more, or a value
+  that is not 40 hexadecimal digits, `E-CONFIG-SCHEMA`;
+- no row, no `op` line and no file of the Ledger created differs from those of a fixture whose history never held the
+  two earlier documents, but for the commits and the days it records.
+
+## AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
+
+Decided, not built: the `--candidates` option of `setup declare`, the draft's own `named`, and the `next:` of rule S3.
+
+On a fixture with a remote and no configuration landed, holding `proposals/0001-a.md`, `proposals/0002-b.md`,
+`proposals/testing/0001-t.md` and `proposals/testing/0002-u.md`, where `0002-b.md` writes `SE-0001` and `ST-0001`:
+- `tessr setup declare proposals --prefix SE` writes `candidates = "named"` in the storage table of `proposals`,
+  prints `candidates: named, since proposals/testing holds a numbering of its own`, counts 2 numbered files and no
+  file not numbered;
+- `tessr setup declare proposals/testing --key testing --prefix ST` then exits 0, and `tessr setup validate
+  --worktree` prints `valid (worktree)`;
+- the `next:` of the second command, run as printed, lands the declaration; `tessr init` creates both Ledgers and
+  adopts `SE-1`, `SE-2`, `ST-1` and `ST-2`; `tessr check` exits 0; `tessr brief SE-2` lists one Citation of each
+  Registry; no document differs from the fixture;
+- run in the other order, the inner folder first, the two commands exit 0 and the configuration holds the same keys
+  and values;
+- `tessr setup declare proposals --prefix SE --candidates all` writes no `candidates` line, and the declaration of
+  `proposals/testing` is then refused `E-CONFIG-SEMANTIC` with the `next:` `give each registry its own directory, or
+  have registries.proposals hold only the files its template names: candidates = "named" in its storage table`;
+- on a folder holding `0001-a.md` and `notes.md` alone, the command writes no `candidates` line and prints the hint,
+  which ends with the command as typed and `--candidates named`; with `--candidates named` it writes the line and
+  counts `notes.md` as no candidate;
+- `--candidates some`, and `--candidates named` with `--global`, are `E-CLI-USAGE`.
+
+## AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
+
+Decided, not built: what the drafts and `E-FORM-NAME` say of a name that states 0.
+
+On a fixture with a remote and no configuration landed, holding `docs/decisions/0000-use-records.md` and `0001-a.md`
+to `0003-c.md` beside it, no file citing another:
+- `tessr setup declare docs/decisions --prefix ADR` writes `file_name = "{n:04}-{title}.md"` and an `exclude` that
+  holds `0000-use-records.md`; it counts 3 numbered files, `ADR-1` to `ADR-3`, prints `excluded (states 0, and an id's
+  number is at least 1)` for the file and the line that begins `to give such a document an id`, and prints no
+  `rename:` line and no `not proposed:` line;
+- `tessr init --plan` proposes the same template for the folder;
+- the `next:` of the declaration, run as printed, lands it; `tessr init` adopts `ADR-1` to `ADR-3`, and `tessr check`
+  exits 0;
+- a document that writes `ADR-0` and `ADR-0000` gets no finding, and `tessr brief ADR-0` is refused as before;
+- a file `docs/decisions/0000-other.md` added afterwards is refused `E-FORM-NAME`, its message holding `the file name
+  states 0, and an id's number is at least 1`, and its `next:` naming the exclusion and the rename, never the
+  template's rendering of 0;
+- `counter_start = 0` is refused `E-CONFIG-SCHEMA`.
+
+## AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
+
+Decided, not built: the key `id_width`.
+
+On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.md`, cite policy `relaxed`) declares
+`id_width = 4` and holds the entries 1 and 296, and where a document writes `SE-0296`, `SE-296` and
+`SE-0296.motivation`:
+- `tessr brief SE-296` and `tessr brief SE-0296` print the same bytes, which name the Entry `SE-0296` and list the
+  three tokens among its citers, the third under `SE-0296.motivation`;
+- every id of the Registry is written with four digits in the text and in the `--json` answer of `brief`, `resolve`,
+  `cites`, `citers`, `status` and `check`, in each tool's answer on the MCP door, in the hover and the completion of
+  the LSP door, and in the Knowledge base file: a search of those outputs for `SE-` followed by fewer than four digits
+  finds only text quoted from the document;
+- `tessr check` names a token `SE-0999` of no Entry as `SE-0999`, and exits 1 for it alone: neither `SE-296` nor
+  `SE-0296` is a finding, and `tessr fix --plan` plans no rewrite of either;
+- `tessr mint proposals "Next"` prints `SE-0297` and writes `proposals/0297-next.md`; a draft of the Registry,
+  validated, has its Provisional id rewritten as `SE-0298` in every file that cited it;
+- a number of five digits is written whole, `SE-12345`;
+- the Ledger of the fixture is byte for byte the Ledger of the same fixture without the key;
+- removing the key in a commit of its own passes the commit hook, and every id is then printed without leading zeros;
+  no Ledger commit is written;
+- `id_width = 4` beside `cite_policy = "strict"` is refused `E-CONFIG-SEMANTIC`; `id_width = 1` and `id_width = 10`
+  are refused `E-CONFIG-SCHEMA`;
+- on a fixture with no configuration whose files write three tokens of `SE` below 1000 with four digits and one with
+  none, `tessr setup declare proposals --prefix SE` writes `id_width = 4` and prints the line that begins `ids:
+  written at 4 digits`; with one token of four digits and three with none, it writes no `id_width` line.
+
+## AC-517 — A link that lands on another Entry's document is listed by brief, the citers and cites answers, both doors and the graph answer as an edge of the kind link, judged or not, and is no Citation
+
+Decided, not built: the link edge in `brief`, in the citers and cites answers and on both doors, and the links the
+graph answer lists where C5 does not judge them.
+
+On a fixture whose registry `notes` (prefix `NOTE`, storage `docs/notes`) holds `NOTE-1.md`, with the headings `##
+Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
+- `NOTE-1.md` holds `[below](#limits)`;
+- `NOTE-2.md` holds `[the first note](NOTE-1.md)`, and under its heading `## Background` `[its
+  limits](NOTE-1.md#limits)`;
+- `NOTE-3.md` holds `[NOTE-1](NOTE-1.md)` and nothing else that names `NOTE-1`;
+- `NOTE-4.md` holds the reference definition `[one]: NOTE-1.md` and two links `[this][one]`;
+- `NOTE-5.md` holds `[gone](NOTE-1.md#nowhere)` and `[other](NOTE-9.md)`;
+- `README.md`, at the root, holds `[a note](docs/notes/NOTE-1.md)`:
+
+- `tessr brief NOTE-1` lists, among its cited by, `NOTE-2` under `NOTE-1` and `NOTE-2.background` under
+  `NOTE-1.limits`, the line of the definition in `NOTE-4` once, and the line of `README.md`, each ending `· link`; it
+  lists `NOTE-3` once, on a line that does not end `· link`; it lists no line for the link `NOTE-1.md` holds, and
+  none for the two links of `NOTE-5.md`;
+- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, and `--json` gives each `"kind": "link"`;
+- the answer of `/v1/citers` for `NOTE-1`, the MCP door's `citers` for it and the language server's references on
+  its title hold the same four places with the kind `link`, and `NOTE-3`'s with the kind `address`;
+- `tessr check` exits 1 with two findings, `E-LINK-ANCHOR` for `#nowhere` and `E-LINK-TARGET` for `NOTE-9.md`, and
+  no finding whose code begins `E-CITE-`;
+- with `check_links = false` declared for `notes`, `tessr check` exits 0 and `tessr brief NOTE-1` prints the same
+  cited by lines; `tessr system graph --json` lists the two links of `NOTE-2.md` with `to` `NOTE-1` and
+  `NOTE-1.limits`, `code` `null` and `judged` `false`, the two of `NOTE-5.md` with `to` `null` and `judged` `false`,
+  and the link of `README.md` with `judged` `true`;
+- with `NOTE-2.md` matched by `citations.history`, its two lines in the brief of `NOTE-1` end as a history Citer's
+  line ends, and `tessr check` gives no finding for the file; matched by `citations.exclude`, it has no line;
+- on a variant where the shape of `notes` declares `cited_from = ["notes"]`, the link of `README.md` is no finding,
+  and `NOTE-1` written in the prose of `README.md` is `E-CITE-FROM`;
+- on a variant where `README.md` also links a File registry's file, with the anchor of one of its heading rows, no
+  brief of that Registry's entries lists the link;
+- with `check_links = false` declared for `notes`, `tessr find notes --n 2 --follow cites` holds `NOTE-1` in
+  `followed`, reached as `cites NOTE-1`;
+- two runs of each command print the same bytes.
+
+## AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
+
+Decided, not built: the message and the `next:` of `E-LINK-TARGET` for such a link, and the rewrite `tessr fix` plans.
+
+On a fixture with a remote whose registry `specs` (prefix `SPEC`, storage `docs/specs`, template
+`{PREFIX}-{n}-{title}.md`) holds `SPEC-1-wire-format.md`, with a heading `## Header`, and `SPEC-2-retry.md`, both
+adopted and landed, where `NOTES.md` at the root holds `[the wire format](docs/specs/SPEC-1-wire-format.md)`, `[its
+header](docs/specs/SPEC-1-wire-format.md#header "Header")` and `[lost](docs/specs/missing.md)`, and `SPEC-2-retry.md`
+holds `[wire](./SPEC-1-wire-format.md)`, after `git mv docs/specs/SPEC-1-wire-format.md docs/specs/SPEC-1-wire.md`:
+- `tessr check` exits 1 with four `E-LINK-TARGET` findings; three hold `the recorded path of SPEC-1, which git shows
+  moved to docs/specs/SPEC-1-wire.md` and the `next:` `tessr fix`; the one for `docs/specs/missing.md` keeps the
+  `next:` `correct the link's path, or add the file it names`;
+- `tessr fix --plan` lists three rewrites and writes nothing; `tessr fix` writes `docs/specs/SPEC-1-wire.md`,
+  `docs/specs/SPEC-1-wire.md#header "Header"` and `./SPEC-1-wire.md` in place of the three destinations and changes
+  no other byte; `tessr check` then exits 1 with the one finding for `docs/specs/missing.md`, and `tessr resolve
+  SPEC-1` answers `docs/specs/SPEC-1-wire.md`;
+- on a variant where the moved file no longer holds the heading `## Header`, the second link is rewritten the same
+  way and is then `E-LINK-ANCHOR`;
+- on a variant where the file is moved and edited in one step, so that `SPEC-1` is unbound, the three findings keep
+  the `next:` `correct the link's path, or add the file it names`, and `tessr fix` plans no rewrite of a link;
+- with `NOTES.md` listed in `citations.debt`, `tessr fix` leaves it and `tessr fix NOTES.md` rewrites its two
+  links;
+- with `check_links = false` declared for `specs`, the link of `SPEC-2-retry.md` is no finding and `tessr fix`
+  leaves it, and the two links of `NOTES.md` are rewritten as above;
+- two runs of `tessr fix --plan` print the same bytes.
+
+## AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
+
+Decided, not built: a declaration's line before the first landing, and what `tessr init` reports and names after the
+first convergence.
+
+On a fixture with a remote `origin` whose Default branch `main` holds no configuration, with `main` checked out, where
+`docs/specs` holds `SPEC-1-wire-format.md`, `SPEC-2-retry-budget.md` and `auth-handshake.md`:
+- `tessr setup declare docs/specs --prefix SPEC` ends `next: git add .tessera/registries.toml && git commit -m
+  "Declare Tessera registries" && git push origin main && tessr init`;
+- the commit that line names, made through the hook, prints the `notice[config]` of a first configuration with
+  `next: git push origin main && tessr init`;
+- the line, run as one shell command, exits 0; `tessr init` prints `adopted 2 in specs`, then `not adopted: 1 file of
+  docs/specs is not numbered (docs/specs/auth-handshake.md); if it is not a record, declare candidates = "named"`, and
+  its last line is `next: tessr adopt docs/specs --plan; then, once adopted: tessr init`; `tessr status specs` lists
+  two entries, and the counter of `specs` is 2;
+- `tessr init --json` gives that line as `next`, and the answer of its step `converge` holds `"unregistered":
+  [{"registry": "specs", "path": "docs/specs/auth-handshake.md"}]`;
+- after `tessr adopt docs/specs`, which prints `adopted SPEC-3`, `tessr init` prints no `not adopted:` line and ends
+  `next: tessr setup agents`; after `tessr setup agents` and the commit its `next:` names, `tessr init --json` gives
+  `"next": null`, and `tessr check --tree default` exits 0;
+- on a second clone of the fixture where `tessr adopt docs/specs` is run after the push and before `tessr init`, the
+  Ledger holds the same three rows, each with the same path;
+- on a variant where the declaration is given `candidates = "named"` in the storage table before the commit, and on
+  one where `auth-handshake.md` is absent, `tessr init` prints no `not adopted:` line and ends `next: tessr setup
+  agents`;
+- on a variant where `docs/notes`, holding `first-note.md`, is declared with `--prefix NOTE` before the commit, `tessr
+  init` prints two `not adopted:` lines, `docs/notes` first, and ends `next: tessr adopt docs/notes docs/specs --plan;
+  then, once adopted: tessr init`;
+- in Local mode the declaration ends `next: git add .tessera/registries.toml && git commit -m "Declare Tessera
+  registries" && tessr init`; on another branch it ends `then land that commit on main (merge or pull request), then
+  git fetch origin && tessr init`;
+- once the configuration has landed, in a clone whose hook Tessera wrote, the declaration of a further folder
+  `docs/rfcs` ends `&& git push origin main && tessr adopt docs/rfcs --plan`;
+- no run of `tessr init` in this criterion grants a number to a file whose name states none;
+- two runs of each command print the same bytes.
