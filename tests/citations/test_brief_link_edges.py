@@ -105,6 +105,7 @@ def test_ac517_brief_lists_a_link_to_another_entry_s_document_as_a_link_edge(wor
     assert block(text, "== cited by") == CITED_BY_TEXT, text
     second = brief_json(world, repo, "NOTE-2")
     assert [cited["address"] for cited in second["cites"]] == ["NOTE-1", "NOTE-1.limits"], second["cites"]
+    assert all("kind" not in cited for cited in second["cites"]), f"a cites item carries no kind: {second['cites']}"
     cites_text = block(same_bytes(world, repo, "brief", "NOTE-2"), "== cites")
     assert cites_text.splitlines()[1:] == ['NOTE-1 "First" · notes · docs/notes/NOTE-1.md:1 · bound',
                                            'NOTE-1.limits "Limits" · notes · docs/notes/NOTE-1.md:7 · bound'], \
@@ -134,6 +135,7 @@ def test_ac517_citers_cites_and_both_doors_list_the_link_edges(world):
     status, data = engine_post(world, repo, "POST", "/v1/cites", {"address": "NOTE-2"}, door=False)
     assert status == 200, data
     assert [item["address"] for item in json.loads(data)["cites"]] == ["NOTE-1", "NOTE-1.limits"], data
+    assert all("kind" not in item for item in json.loads(data)["cites"]), f"a cites item carries no kind: {data}"
     mcp = Mcp(world, repo)
     try:
         door = mcp.data("citers", {"address": "NOTE-1"})
