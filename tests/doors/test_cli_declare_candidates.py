@@ -113,6 +113,7 @@ def test_ac514_candidates_all_writes_no_line_and_s3_then_names_both_configuratio
     declared = world.tessr(repo, *OUTER, "--candidates", "all")
     assert declared.code == 0, shown(declared)
     assert "candidates" not in storage(repo, "proposals"), (repo / CONFIG).read_text("utf-8")
+    assert not any(line.startswith("  candidates: ") for line in declared.out.splitlines()), shown(declared)
     before = (repo / CONFIG).read_bytes()
     refused = world.tessr(repo, *INNER)
     assert refused.code == 1 and refused.err.startswith("tessr: error[E-CONFIG-SEMANTIC]: "), shown(refused)
