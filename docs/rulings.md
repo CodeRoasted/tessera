@@ -1386,7 +1386,7 @@ section "Two towers".
 1. **Two acts are destructive**: moving the horizon forward (RUL-158), and clearing Tessera. **One act frees numbers**: moving the horizon. Clearing removes Tessera's state and frees none: a reinstall rebuilds the same numbers from history, and the clear's plan names the move that would free them. Retiring an entry, withdrawing a registry, purging a withdrawn registry's ledger and resetting a registry's bindings stay, and none of them frees a number.
 2. **Clearing Tessera is one verb**, `tessr setup clear`, run by a human, its plan shown first. It removes what Tessera installed in the repository and on the remote, and leaves one witness ref recording the clear and the horizon in force. Nobody has to uninstall and reinstall Tessera to reset its state. The horizon moves with `tessr setup horizon`.
 3. **A reinstall starts from the newest horizon ever declared** on the default branch, read from git history, never from the first commit. Only a rewrite of git history can take it further back.
-4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is to declare the horizon past the deletion. A document restored with an edit counts as another document until a replay on a private dogfood repository counts such cases; the comparison is then decided again.
+4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is the owner's: declare the number reused, which keeps the history of every other number, or declare the horizon past the deletion (RUL-199). A document restored with an edit counts as another document: the comparison is exact, and stays so (RUL-199).
 
 5. **Built with RUL-158's horizon.** A purge's `--forget-numbers` left with it: moving the horizon is the only act that frees numbers.
 
@@ -1991,6 +1991,35 @@ The decisions rest on the briefing measurements of December 2026, made with four
 records and on a public corpus of numbered documents. Nothing here is built.
 
 **Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
+
+## RUL-199 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
+
+**Date:** 2026-12-06.
+
+**Decision:**
+
+1. **A number that history gave to two documents is adopted once its owner declares it reused.** The declaration names
+   the number and the commit that deleted its earlier document, and the history read then looks behind that commit for
+   no part of that number. Every other number keeps its history, which a move of the Horizon gives up. The Horizon
+   stays, for an owner who wants no history behind a commit.
+2. **A history read reports every such number at once**, with the Horizon that would clear them all and what it leaves
+   read. `tessr setup declare` makes that read before it writes, and refuses with all of them.
+3. **The comparison of RUL-159's point 4 is decided: it stays exact.** A document restored with an edit is another
+   document, and the declaration of point 1 covers it. RUL-159.4 is rewritten to say so.
+4. **A Registry may sit inside another's folder**, as RUL-182's point 1 already allows where the outer Registry holds
+   only the files its template names. `tessr setup declare` writes that setting on request, and by itself where the
+   folder holds another numbering, so no such configuration is written by hand.
+5. **An id's number is at least 1.** A file whose name states 0 holds no number. The drafts keep the template that
+   numbers the folder's other files and exclude that file, and its refusal names an action that works.
+6. **One Registry is one folder and one file-name template.** One numbering spread over several folders is a stated
+   limit, and no template field is decided for it.
+7. **A Registry may declare the width its ids are written at.** Its identity stays the number, read whatever its
+   padding; Tessera then prints and writes every id of that Registry at the declared width.
+
+The decisions rest on the adoption measurement of six public repositories, December 2026. Points 1, 2, 4 and 7, and
+the drafts and the refusal of point 5, are decided and not built.
+
+**Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.
 
 ## RUL-draft-77604f-1 — A link to an Entry's document is an edge its readers list and no Citation; the first day has one order, and init names what is left to adopt
 
