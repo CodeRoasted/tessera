@@ -352,12 +352,16 @@ class DerivedIndex:
 
     def _age_pass_due(self) -> bool:
         """Whether the age pass runs at this start: no `PRUNED`, or one written `PRUNE_INTERVAL_SECONDS` or more ago,
-        or one dated after now (a clock set back)."""
+        or one dated after now (a clock set back). Both times are read in integer nanoseconds: as floats, one instant
+        is two values, `st_mtime` and `time.time()` rounding its nanoseconds each their own way, and on Windows, whose
+        clock and file times advance by the same tick, a start in the tick that wrote `PRUNED` read its `st_mtime` up
+        to a float's last digit after `time.time()`, a clock set back, in 1573 of 20000 writes (CPython 3.12.10,
+        Windows 10.0.26300, 2026-12-07)."""
         try:
-            written = (self.root / PRUNED_FILE).stat().st_mtime
+            written = (self.root / PRUNED_FILE).stat().st_mtime_ns
         except (FileNotFoundError, NotADirectoryError):
             return True
-        return not 0 <= time.time() - written < PRUNE_INTERVAL_SECONDS
+        return not 0 <= time.time_ns() - written < PRUNE_INTERVAL_SECONDS * 1_000_000_000
 
     def _pruned(self, doomed: list[Path], due: bool, started: float) -> None:
         """The background half of `prune`: the renamed entries deleted, a file among them as a directory is, then the

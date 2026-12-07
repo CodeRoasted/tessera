@@ -474,6 +474,38 @@ def test_ac295_prune_renames_at_once_and_the_age_pass_keeps_what_was_used(tmp_pa
     assert index.reading().prune(time.time()) is None, "a view pruned"
 
 
+def test_ac295_a_prune_in_the_instant_pruned_was_written_runs_no_age_pass(tmp_path, monkeypatch):
+    """A start whose clock reads the very instant `PRUNED`'s time records, as on Windows a start in the tick that
+    wrote it does (its clock and its file times advance by the same tick): within 24 hours of `PRUNED`, so no age
+    pass. The instant is one whose two float renderings differ, `st_mtime` after `time.time()`, so a comparison of
+    floats reads it as a clock set back and runs the pass."""
+    index = DerivedIndex(tmp_path)
+    marker = index.root / index_module.PRUNED_FILE
+    plant(marker)
+    base = (time.time_ns() // 1_000_000_000) * 1_000_000_000
+    tried = []
+    for step in range(1, 100_000):
+        instant = base + step * 100
+        os.utime(marker, ns=(instant, instant))
+        stat = marker.stat()
+        tried.append(instant)
+        if stat.st_mtime_ns == instant and stat.st_mtime > instant / 1e9:
+            break
+    else:
+        pytest.fail(f"no instant in {len(tried)} tried, {tried[0]} to {tried[-1]} by 100 ns, has an st_mtime after "
+                    f"its time.time() rendering: this file system keeps no 100 ns time")
+    monkeypatch.setattr(time, "time_ns", lambda: instant)
+    monkeypatch.setattr(time, "time", lambda: instant / 1e9)
+    old = plant(index.root / "nodes" / f"{'1' * 64}.json")
+    os.utime(old, ns=(instant - 31 * DAY * 1_000_000_000,) * 2)
+    thread = index.prune(instant / 1e9)
+    thread.join(WAIT_SECONDS)
+    assert not thread.is_alive(), "the prune thread did not end"
+    assert old.exists(), (f"a prune at {instant} ns, PRUNED's own time (st_mtime {stat.st_mtime!r}, time.time() "
+                          f"{instant / 1e9!r}), ran the age pass and deleted a record 31 days old")
+    assert marker.stat().st_mtime_ns == instant, "a prune within 24 hours of PRUNED rewrote it"
+
+
 def test_a_rebuild_s_clear_waits_for_the_prune_pass_so_nothing_is_left_after_it(tmp_path, monkeypatch):
     """`clear`, as `tessr system index rebuild` runs it, while the prune thread of the engine's start is held: it returns
     only once that thread has written `PRUNED`, then deletes the build's directory, so nothing of the build is left;
