@@ -154,8 +154,8 @@ def test_ac347_a_folder_that_is_no_entry_s_keeps_the_hint(world, folder):
     clone = clone_of(world, {**COUNCIL, f"text/{folder}/idea.md": "# Idea\n"}, f"council-{folder}")
     planned = world.tessr(clone, "setup", "declare", "text", "--prefix", "RFC", "--plan")
     assert planned.code == 0 and '+candidates = "named"' not in planned.out.splitlines(), planned.out
-    assert "  hint: 3 files of text are not numbered; if they are not records, declare candidates = \"named\"" in \
-        planned.out.splitlines(), planned.out
+    assert ("  hint: 3 files of text are not numbered; if they are not records: tessr setup declare text --prefix RFC "
+            "--candidates named") in planned.out.splitlines(), planned.out
 
 
 def test_ac347_without_a_terminal_record_names_the_record(world):

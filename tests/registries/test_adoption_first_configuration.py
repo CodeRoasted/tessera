@@ -149,7 +149,7 @@ def test_ac421_until_the_push_every_refusal_names_the_landing_and_a_provisional_
         assert refused_next(world, repo, *argv) == PUSH_NEXT, argv
     assert hover(world, repo) is None, "the editor answered from a configuration no default branch holds"
     world.git(repo, "switch", "-q", "-c", "feature")
-    landing = "land the commit of .tessera on main (merge or pull request), and run it again: git fetch origin && tessr init"
+    landing = "land the commit of .tessera on main (merge or pull request), and set up this clone: git fetch origin && tessr init"
     for argv in (("mint", "adr", "X"), ("sync",), ("adopt", "docs/adr"), ("retire", "--now", "ADR-1"), ("status",)):
         assert refused_next(world, repo, *argv) == landing, argv
     drafted = world.tessr(repo, "mint", "adr", "Draft", "--provisional", "--json")
@@ -246,10 +246,10 @@ def test_ac421_in_local_mode_each_refusal_names_the_commit_or_the_landing_where_
     world.git(repo, "switch", "-q", "-c", "feature")
     assert refused_next(world, repo, "mint", "adr", "X") == (
         'git add .tessera && git commit -m "Declare Tessera registries"; then land that commit on main (merge or '
-        "cherry-pick), and run it again: tessr init")
+        "cherry-pick), and set up this clone: tessr init")
     world.git(repo, "add", ".tessera")
     done = committed(world, repo, tmp_path, "-q", "-m", "Declare Tessera registries")
-    landing = "land the commit of .tessera on main (merge or cherry-pick), and run it again: tessr init"
+    landing = "land the commit of .tessera on main (merge or cherry-pick), and set up this clone: tessr init"
     assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}{done.stderr}"
     assert (done.stdout + done.stderr).splitlines() == [FIRST_NOTICE, f"  next: {landing}"], done.stdout + done.stderr
     assert refused_next(world, repo, "mint", "adr", "X") == landing

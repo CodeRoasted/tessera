@@ -2016,8 +2016,8 @@ records and on a public corpus of numbered documents. Nothing here is built.
 7. **A Registry may declare the width its ids are written at.** Its identity stays the number, read whatever its
    padding; Tessera then prints and writes every id of that Registry at the declared width.
 
-The decisions rest on the adoption measurement of six public repositories, December 2026. Points 4 and 7, and the
-drafts and the refusal of point 5, are decided and not built.
+The decisions rest on the adoption measurement of six public repositories, December 2026. Point 7, and the drafts
+and the refusal of point 5, are decided and not built.
 
 **Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.
 
