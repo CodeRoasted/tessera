@@ -74,7 +74,7 @@ guessing which file a vanished one became.
     at `.` with `adr-{n:03}-{title}.md` and `rulings` at `docs/rulings` both validate, `{title}/{PREFIX}-{n}.md` at
     `.` beside `docs/rulings` is refused, and two storages at one path stay refused, as today. S8 already reads a
     candidate; S14 reads one too: a Declaring file lies inside a named storage only when its template names it.
-    - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry nested in another's folder is
+    - *Amended* on 2026-12-06 (RUL-199): **a Registry nested in another's folder is
       this rule, and it is reached by commands.** A folder that holds a numbering of its own inside a Registry's
       folder, `proposals/testing` under `proposals`, each numbered from 1, is two registries: the outer one declares
       `candidates = "named"`, and its template names no first component of the inner path. The rule stands as built:

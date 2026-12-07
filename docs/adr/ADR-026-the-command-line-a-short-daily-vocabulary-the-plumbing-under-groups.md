@@ -251,7 +251,7 @@ may filter on and what each filter leaves, with no text.
   landing no convergence has run, and the chain is what creates the ledgers and validates what landed. **What breaks
   if this is wrong:** `land .tessera/registries.toml on the default branch`, the line these commands printed, names
   no command to run, and a line per command would give one state as many routes as there are commands.
-- *Amended* on 2026-12-07 (RUL-200; decided, not built): **the two rows off the Default branch are lines of
+- *Amended* on 2026-12-07 (RUL-200): **the two rows off the Default branch are lines of
   section 2.24.7's grammar, and their words name what `tessr init` does.** The rows read as the table above writes
   them. After a command line, `, then ` reads `; then `, and the command the landing leads to follows `: `, as row 1
   of section 2.24.7's table of 2026-11-27 rules every landing line. The words before that `: ` are `set up this
@@ -1292,7 +1292,7 @@ a file.
   `--key`, it is refused `E-DECLARE-PREFIX`, its `next:` naming both `--key` and `--prefix`, since the root has no
   last component to take a key from. `E-DECLARE-PATH` is no longer raised for the root, and stays for a file, a
   missing folder, `.git`, `.tessera`, a tab and a line break.
-- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--candidates`, and the folder that holds
+- *Amended* on 2026-12-06 (RUL-199): **`--candidates`, and the folder that holds
   another numbering.** `tessr setup declare <path> --candidates named` writes `candidates = "named"` in the storage
   table (ADR-5.2), and `--candidates all` writes no line, whatever the draft would propose. A value other than the
   two, or the option with `--global`, is `E-CLI-USAGE`.
@@ -1323,7 +1323,7 @@ a file.
     in the same write as the declaration. A number the history read gave to one document is refused
     `E-HISTORY-REUSED`, nothing written: `<id>: the history read gives <n> to one document; expected a number
     E-HISTORY-NUMBER names, found <id>`. A number named by a finding and by no option keeps the refusal above.
-    - *Amended* on 2026-12-07 (RUL-199; decided, not built): **each refusal of an option names a command that
+    - *Amended* on 2026-12-07 (RUL-199): **each refusal of an option names a command that
       runs.**
       - **`E-HISTORY-REUSED`'s `next:`** is the line of the refusal above: the command as typed with `--reused`
         once for each number the read gives to two documents, ascending, and for no other; with none, the command

@@ -583,11 +583,15 @@ def _semantic(reg: dict[str, Any] | None, schema_errors: list[Diagnostic]) -> li
                             f"{describe(other_path)}",
                             "move the file registry's file out of the directory registry")
                         continue
+                    outer = other_key if _below(folded, other_folded) else key
+                    every = folded != other_folded and storage[outer].get("candidates", CANDIDATES_ALL) != CANDIDATES_NAMED
                     sem(REGISTRIES_FILE, _storage_path(key, "path"), "S3", "storage paths overlap",
                         "a path disjoint from every other storage path",
                         f"{describe(path)}, which {relation} {dotted(_storage_path(other_key, 'path'))} "
                         f"{describe(other_path)}",
-                        "give each registry its own directory, neither inside the other")
+                        f"give each registry its own directory, or have {dotted(('registries', outer))} hold only the "
+                        'files its template names: candidates = "named" in its storage table' if every
+                        else "give each registry its own directory, neither inside the other")
 
     if isinstance(glob, dict) and isinstance(glob.get("files"), list):
         stored = [(key, entry.get("path"), entry.get("kind")) for key, entry in sorted(storage.items())
@@ -1833,12 +1837,17 @@ def recorded_head(git: Git, remote: str) -> str:
                next_action)
 
 
+SET_UP = "and set up this clone"
+"""The words of a landing line off the default branch before the `tessr init` it names (ADR-26.2.3): what `tessr init`
+does there, whichever command printed the line, none of which is the command it names."""
+
+
 def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: bool, folders: list[str],
                  empty: bool = False, merge: str = "") -> str:
     """The `next` of a configuration in the working tree that the default branch does not hold yet (ADR-26.2.3): its
     commit, when `git add .tessera` has a change to stage, then its landing on `branch`, then `tessr init` again. Run on
     `branch`, the commit lands it in Local mode and its push does with a remote; run elsewhere, a commit lands only on
-    the branch checked out, so the `next` names its merge onto `branch`. Before a first commit, the commit also adds
+    the branch checked out, so the `next` names its merge onto `branch`, then `SET_UP`. Before a first commit, the commit also adds
     `folders`, each declared folder holding an untracked document, so the first adoption finds them (ADR-26.2.21).
     `empty`, an empty remote (`remote_empty`): its push records no remote `HEAD`, so `git remote set-head
     <remote> --auto` follows it (ADR-26.2.3). `merge`, on the default branch, the merge that integrates it first
@@ -1850,8 +1859,8 @@ def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: b
         recorded = f"git remote set-head {operand(remote)} --auto" if remote and empty else ""
         return merge + " && ".join(command for command in (commit, push, recorded, "tessr init") if command)
     landing = f"land {'that commit' if to_commit else 'the commit of .tessera'} on {branch} " + (
-        "(merge or pull request), and run it again: git fetch " + operand(remote) + " && tessr init" if remote
-        else "(merge or cherry-pick), and run it again: tessr init")
+        f"(merge or pull request), {SET_UP}: git fetch {operand(remote)} && tessr init" if remote
+        else f"(merge or cherry-pick), {SET_UP}: tessr init")
     return f"{commit}; then {landing}" if commit else landing
 
 
