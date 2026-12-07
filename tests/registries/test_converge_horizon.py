@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from support.world import utc_day
 from tessr.foundation.gitio import Git
 
 REGISTRIES = """\
@@ -83,11 +84,12 @@ def declare(world, repo: Path, horizon: str | None = None) -> None:
     world.git(repo, "add", "-A")
 
 
-def refusal(commits: dict[int, str], since: str = "the root") -> list[str]:
+def refusal(world, repo: Path, commits: dict[int, str], since: str = "the root") -> list[str]:
     """`E-HISTORY-NUMBER` of AC-355's fixture, as convergence prints it, and its `next:`."""
     return [f"tessr: error[E-HISTORY-NUMBER]: NOTE-7: docs/notes/NOTE-7-a.md stated 7 until commit {commits[2][:12]} "
-            f"deleted it, and docs/notes/NOTE-7-b.md, another document, states it from commit {commits[3][:12]}; "
-            f"expected one document per number in the history from {since}, found two.",
+            f"of {utc_day(world, repo, commits[2])} deleted it, and docs/notes/NOTE-7-b.md, another document, states it "
+            f"from commit {commits[3][:12]} of {utc_day(world, repo, commits[3])}; expected one document per number in "
+            f"the history from {since}, found two.",
             f"  next: move the horizon past the deletion: tessr setup horizon {commits[2]}"]
 
 
@@ -119,7 +121,7 @@ def test_ac355_convergence_refuses_two_documents_of_one_number_and_writes_no_led
     clone = fixture.clone(world, "converging")
     converged = world.tessr(clone, "setup", "converge")
     assert converged.code == 1, converged.out + converged.err
-    assert errors_of(converged.err) == refusal(fixture.commits), converged.err
+    assert errors_of(converged.err) == refusal(world, clone, fixture.commits), converged.err
     assert "refs/tessera/alloc/notes" not in world.remote_refs(fixture.remote), world.remote_refs(fixture.remote)
 
 

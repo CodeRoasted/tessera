@@ -86,6 +86,7 @@ file_name = "{PREFIX}-{n:03}-{title}.md"
 | `registries.<key>.shape` | what each document must hold (UG-14) |
 | `registries.<key>.document` | your own section labels as addresses (UG-16) |
 | `registries.<key>.check_links` | `false` leaves the relative links of this Registry's files unjudged |
+| `registries.<key>.reused` | the numbers history gave to two documents, each read from the commit that deleted its earlier document; `tessr setup declare --reused` writes it (UG-18) |
 | `citations.exclude`, `citations.history`, `citations.debt` | files not read, files read and never judged, files judged and never blocking (UG-2) |
 | `links.untracked` | patterns of link targets that only your build writes |
 | `global` | the glossary of declared names (UG-12) |

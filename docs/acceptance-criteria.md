@@ -8071,8 +8071,8 @@ other bytes):
 - X and Y both deleted by commit 4, `NOTE-7` held by no file of B: the read still refuses `E-HISTORY-NUMBER`;
 - with `[horizon] start` at commit 2, the read sees Y alone and adopts it.
 
-The comparison's strictness is provisional: the replay on a real documentation repository counts the documents restored with an edit before
-this is built, and this criterion's restore bullet is ruled again then.
+The comparison is exact: a document restored with an edit is another document, which its owner declares reused
+(AC-513).
 
 ## AC-356 — tessr system lists completion and complete, and the short help's system line names shells
 
@@ -11760,8 +11760,6 @@ of a foreign scope:
 
 ## AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 
-Decided, not built: the history read's report, and the refusal of `setup declare`.
-
 On a fixture with a remote and no configuration landed, whose default branch's first-parent history holds under
 `docs/notes`, in order: `NOTE-2.md` added, deleted, and added again with other content; `NOTE-5.md` added, deleted by
 a commit D5, the newest deletion of the fixture, and added again with other content; `NOTE-7.md` added, deleted, and
@@ -11782,8 +11780,6 @@ restored with the same bytes:
 - two runs of each command print the same bytes.
 
 ## AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
-
-Decided, not built: the `reused` table, and what the history read does with it.
 
 On the fixture of the criterion before this one:
 - `tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5` exits 0 and writes
