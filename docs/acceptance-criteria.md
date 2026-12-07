@@ -8032,7 +8032,7 @@ block:
   for `PLN-1`, naming the deletion and the re-addition, then the `history:` line, which ends `tessr setup horizon
   <deletion, 40 hex>`, and writes nothing; its `next:` is `tessr setup declare docs/plan --key plan --prefix PLN
   --reused PLN-1`, which, run as printed, writes `[registries.plan.reused]` with the key `1`; the `history:` line's
-  command, run as printed instead, writes the move (amended on 2026-12-07);
+  command, run as printed instead, writes the move (amended on 2026-12-07; decided, not built);
 - in Local mode the remote part is one `git update-ref --stdin` transaction, the clone's `refs/tessera/cleared` is
   kept and its `start` file holds S1, and the apply's last line is `next: git commit -m "Clear Tessera"`, which runs
   as printed;
@@ -11796,20 +11796,20 @@ On the fixture of the criterion before this one:
   without the table;
 - `--reused NOTE-7`, and `--reused NOTE-9`, a number no file ever stated, each exit 1 with `E-HISTORY-REUSED` and
   write nothing; given beside `--reused NOTE-2 --reused NOTE-5`, its `next:` is `tessr setup declare docs/notes
-  --prefix NOTE --reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07);
+  --prefix NOTE --reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07; decided, not built);
 - `--reused NOTE-2` alone exits 1 with the `E-HISTORY-NUMBER` of `NOTE-5` and the line `history: 1 number of notes
   was given to two documents; the horizon that clears it is <D5 sha12>, which leaves <a> of <b> commits read: tessr
-  setup horizon <D5, 40 hex>`, its `next:` the command above (amended on 2026-12-07);
-- `--reused SE-2`, and `--reused NOTE2`, beside `--reused NOTE-5`, each exit 1 with `E-CLI-USAGE`, `--reused takes
-  an id of the registry notes; expected NOTE-<n>, found <given>`, write nothing, and read no history; the `next:` is
-  `tessr setup declare docs/notes --prefix NOTE --reused NOTE-5`, which, run as printed, exits 1 with the
-  `E-HISTORY-NUMBER` of `NOTE-2`, its `next:` naming `--reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07);
+  setup horizon <D5, 40 hex>`, its `next:` the command above (amended on 2026-12-07, as built);
+- `--reused SE-2`, and `--reused NOTE2`, beside `--reused NOTE-5`, each exit 1 with `E-CLI-USAGE`, `--reused takes an id
+  of the registry notes; expected NOTE-<n>, found <given>`, write nothing, and read no history; the `next:` is `tessr
+  setup declare docs/notes --prefix NOTE --reused NOTE-5`, which, run as printed, exits 1 with the `E-HISTORY-NUMBER` of
+  `NOTE-2`, its `next:` naming `--reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07; decided, not built);
 - a configuration whose table names for `5` a first-parent commit that deletes no file stating 5, or a commit of a
   merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by `tessr adopt
   docs/notes --plan` and by `tessr setup converge`, and by the commit hook, whose `E-CHECK-LEDGER` carries it; no Ledger
   is written; its `next:` is `set registries.notes.reused.5 = "<D5, 40 hex>", the commit that deleted its earlier
   document`, and for an entry `7` naming a commit that deletes no file stating 7, `remove registries.notes.reused.7: the
-  history read gives 7 to one document` (amended on 2026-12-07);
+  history read gives 7 to one document` (amended on 2026-12-07, as built);
 - on a variant where `NOTE-2.md` is deleted and added with other content a second time, a table that names the first
   deletion is refused `E-HISTORY-NUMBER` for `NOTE-2`, naming the second deletion, and a table that names the second
   is adopted;

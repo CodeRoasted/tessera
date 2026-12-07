@@ -286,7 +286,7 @@ guessing which file a vanished one became.
       Default branch are read after it, out of how many: `history: <k> numbers of <key> were given to two documents;
       the horizon that clears them all is <sha12>, which leaves <a> of <b> commits read: tessr setup horizon <sha40>`;
       for one number, `history: 1 number of <key> was given to two documents; the horizon that clears it is <sha12>,
-      …`, the rest unchanged (amended on 2026-12-07).
+      …`, the rest unchanged (amended on 2026-12-07, as built).
       Each finding names the day of both commits, the committer's, in UTC: `… until commit <del sha12> of <day>
       deleted it, and <path Y>, another document, states it from commit <add sha12> of <day>; …`. Every surface that
       runs the read prints the same findings: the commit hook's projection, `adopt`, `setup converge`, `init`, `setup
@@ -315,7 +315,7 @@ guessing which file a vanished one became.
         read runs: `<PREFIX>-<n>: commit <sha12> deletes no file that states <n>; expected the commit that deleted the
         number's earlier document, found <sha12>`. A table that named any commit would cut a number's history at a
         place nobody chose. Its `next:` is an edit of the configuration, which changes a landed table as it changes
-        any key (amended on 2026-12-07): where the read finds N given to two documents, `set
+        any key (amended on 2026-12-07, as built): where the read finds N given to two documents, `set
         registries.<key>.reused.<n> = "<sha40>", the commit that deleted its earlier document`, the last deletion it
         finds; else `remove registries.<key>.reused.<n>: the history read gives <n> to one document`. **What breaks
         if this is wrong:** a `next:` that named `tessr setup declare`, the one command that writes the table, is
