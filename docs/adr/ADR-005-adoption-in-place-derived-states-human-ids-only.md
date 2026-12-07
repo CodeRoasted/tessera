@@ -284,7 +284,9 @@ guessing which file a vanished one became.
       finding per number, ascending, then one line that names the Horizon that clears them all. That Horizon is the
       newest of the deleting commits the findings name, and the line states how many first-parent commits of the
       Default branch are read after it, out of how many: `history: <k> numbers of <key> were given to two documents;
-      the horizon that clears them all is <sha12>, which leaves <a> of <b> commits read: tessr setup horizon <sha40>`.
+      the horizon that clears them all is <sha12>, which leaves <a> of <b> commits read: tessr setup horizon <sha40>`;
+      for one number, `history: 1 number of <key> was given to two documents; the horizon that clears it is <sha12>,
+      …`, the rest unchanged (amended on 2026-12-07).
       Each finding names the day of both commits, the committer's, in UTC: `… until commit <del sha12> of <day>
       deleted it, and <path Y>, another document, states it from commit <add sha12> of <day>; …`. Every surface that
       runs the read prints the same findings: the commit hook's projection, `adopt`, `setup converge`, `init`, `setup
@@ -312,7 +314,12 @@ guessing which file a vanished one became.
         `E-CHECK-LEDGER` in a projection), at `.tessera/registries.toml#registries.<key>.reused.<n>`, wherever the
         read runs: `<PREFIX>-<n>: commit <sha12> deletes no file that states <n>; expected the commit that deleted the
         number's earlier document, found <sha12>`. A table that named any commit would cut a number's history at a
-        place nobody chose.
+        place nobody chose. Its `next:` is an edit of the configuration, which changes a landed table as it changes
+        any key (amended on 2026-12-07): where the read finds N given to two documents, `set
+        registries.<key>.reused.<n> = "<sha40>", the commit that deleted its earlier document`, the last deletion it
+        finds; else `remove registries.<key>.reused.<n>: the history read gives <n> to one document`. **What breaks
+        if this is wrong:** a `next:` that named `tessr setup declare`, the one command that writes the table, is
+        refused `E-DECLARE-KNOWN` on a folder already declared (ADR-26.2.19).
       - **A number history reused twice** names its last deletion. Named at an earlier one, the read still finds two
         documents after it and refuses `E-HISTORY-NUMBER`, naming the later deletion.
       - **An entry at or behind the Horizon is not read**, and nothing refuses it: a Horizon moved past D already says
