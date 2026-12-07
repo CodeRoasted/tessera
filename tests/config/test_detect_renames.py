@@ -86,7 +86,9 @@ def test_detect_proposes_renames_and_adopt_lists_the_creation(world):
     plan = world.tessr(repo, "setup", "detect", "dec", "--plan", "--json")
     assert plan.code == 0, plan.out + plan.err
     report = dec_report(plan.json())
-    assert report["template"] == "{PREFIX}-{n}-{title}.md" and plan.json()["diff"] == "", report
+    assert report["template"] == "{PREFIX}-{n}-{title}.md", report
+    added = [line for line in plan.json()["diff"].splitlines() if line.startswith("+") and not line.startswith("+++")]
+    assert added == ['+exclude = ["DEC-0-zero.md"]'], f"a name that states 0 is excluded (ADR-4.2)\n{plan.json()['diff']}"
     assert (report["renames"], report["withheld"]) == (RENAMES, WITHHELD), (
         f"renames\n  actual   {report['renames']}\n  expected {RENAMES}\n"
         f"withheld\n  actual   {report['withheld']}\n  expected {WITHHELD}")
@@ -94,9 +96,17 @@ def test_detect_proposes_renames_and_adopt_lists_the_creation(world):
     assert human.code == 0 and rename_lines(human.out) == LINES, "\n".join(
         ["actual:", *rename_lines(human.out), "expected:", *LINES])
     coverage_end = max(index for index, line in enumerate(human.out.splitlines()) if line.startswith("  docs/dec/"))
-    assert human.out.splitlines()[coverage_end + 1] == LINES[0], "the rename lines follow the registry's coverage"
+    assert human.out.splitlines()[coverage_end + 1:coverage_end + 3] == [
+        "  to give such a document an id, rename it to a number no file states before you declare", LINES[0]], \
+        "the rename lines follow the registry's coverage, whose last line is said of DEC-0-zero.md (ADR-4.2)"
     applied = world.tessr(repo, "setup", "detect", "dec", "--json")
     assert applied.code == 0 and dec_report(applied.json())["renames"] == RENAMES, applied.out
+    applied_state = snapshot(world, repo)
+    written = applied_state["files"][".tessera/registries.toml"]
+    assert written == untouched["files"][".tessera/registries.toml"].replace(
+        b'file_name = "{PREFIX}-{n}-{title}.md"\n', b'file_name = "{PREFIX}-{n}-{title}.md"\nexclude = ["DEC-0-zero.md"]\n',
+        1), "the apply writes the exclusion of the name that states 0 (ADR-4.2), and nothing else"
+    (repo / ".tessera/registries.toml").write_bytes(untouched["files"][".tessera/registries.toml"])
     assert snapshot(world, repo) == untouched, "neither --plan nor --apply may move a file"
 
     adopt_plan = world.tessr(repo, "adopt", "docs/dec/DEC-1-one.md", "--plan", "--json")
