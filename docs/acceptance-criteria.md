@@ -11914,7 +11914,9 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
   `NOTE-1.limits`, the line of the definition in `NOTE-4` once, and the line of `README.md`, each ending `· link`; it
   lists `NOTE-3` once, on a line that does not end `· link`; it lists no line for the link `NOTE-1.md` holds, and
   none for the two links of `NOTE-5.md`;
-- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, and `--json` gives each `"kind": "link"`;
+- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, each once and on a line that does not end
+  `· link`, and `--json` gives neither item a `kind`: the kind of each is in the citers of `NOTE-1`, as above
+  (amended on 2026-12-07);
 - the answer of `/v1/citers` for `NOTE-1`, the MCP door's `citers` for it and the language server's references on
   its title hold the same four places with the kind `link`, and `NOTE-3`'s with the kind `address`;
 - `tessr check` exits 1 with two findings, `E-LINK-ANCHOR` for `#nowhere` and `E-LINK-TARGET` for `NOTE-9.md`, and
@@ -11922,7 +11924,8 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - with `check_links = false` declared for `notes`, `tessr check` exits 0 and `tessr brief NOTE-1` prints the same
   cited by lines; `tessr system graph --json` lists the two links of `NOTE-2.md` with `to` `NOTE-1` and
   `NOTE-1.limits`, `code` `null` and `judged` `false`, the two of `NOTE-5.md` with `to` `null` and `judged` `false`,
-  and the link of `README.md` with `judged` `true`;
+  and no item for the link of `README.md`, a file that is no Entry's document, as it lists no Citation of that file;
+  without `check_links = false`, it lists the two links of `NOTE-2.md` with `judged` `true` (amended on 2026-12-07);
 - with `NOTE-2.md` matched by `citations.history`, its two lines in the brief of `NOTE-1` end as a history Citer's
   line ends, and `tessr check` gives no finding for the file; matched by `citations.exclude`, it has no line;
 - on a variant where the shape of `notes` declares `cited_from = ["notes"]`, the link of `README.md` is no finding,
