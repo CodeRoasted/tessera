@@ -592,6 +592,35 @@ with, including on the commits that change the configuration itself.
       listed and its next regression never blocks; refused with one hand edit each, the commit that pays debt down is
       the one Tessera makes hardest; with `fix` listing a folder's files, a rewriter accepts debt its owner was never
       asked about.
+    - *Amended* (decided on 2026-12-07, not built; AC-392, AC-395): **a declaration drops the entries it pays, and
+      `tessr fix` removes a paid entry before the first landing too.** A Registry nested in another's folder, as
+      `proposals/testing` in `proposals` on swiftlang/swift-evolution, is declared by a second `setup declare`. Before
+      the first landing, the first declaration asks about every finding of the tree (ADR-26.2.25.2) and lists as debt
+      files holding dead links in the other folder; the second writes `check_links = false` over that folder, as its
+      one writer does (ADR-26.2.21), so those files hold no finding left, and the commit the second declaration's
+      `next:` names is refused `E-DEBT-STALE`: 1 entry with `proposals` declared first, 19 with `proposals/testing`
+      first, 1 with `proposals/testing` declared after `proposals` had landed. Before the landing, the `next:` of each,
+      `tessr fix`, wrote nothing (`fixed: 0 rewritten, 1 left`): its judgement stopped at C1, `E-CONFIG-SOURCE`, where
+      `check` judged the tree by its own first configuration. After the landing it removed the entry.
+      - **`setup declare` drops each entry its declaration pays**, as `setup detect` does, under the same rule
+        (ADR-26.2.21: a `next:` of the route names a command that passes). In the diff that declares, `--plan`
+        included, it drops each `citations.debt` entry that the check its declaration would give (ADR-26.2.25.2) finds
+        `E-DEBT-STALE` with a reason `tessr fix` removes: `a file with no such finding`, `a file citations.exclude
+        matches` or `a file citations.history matches`, the patterns its own answers write included. It prints
+        `dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`, one line per entry in the list's
+        order, in `setup detect`'s form, since the file holds no finding the gate judges whatever the reason; `--json`
+        lists the paths as `"debt_dropped"`, as `detect` does. An entry found `no such file` or `a folder` is kept:
+        each is a choice. With the same answers, the two declarations then write the same `citations.debt` in either
+        order.
+      - **`tessr fix` judges as `check --tree worktree` does, the first configuration included** (*The commit that adds
+        the first configuration*, below). Its write is to the working tree, never to a Ledger, so it is no side effect
+        that waits for the landing, and every `next: tessr fix` a check prints before the landing does what it says.
+      - **What breaks if this is wrong.** Without the drop, the `next:` a declaration prints is a commit the gate
+        refuses, and the owner who answered every question learns of it from the hook, one refusal per entry. Without
+        the first-day judgement, the line that refusal prints, `tessr fix`, writes nothing, and the one way out is a
+        hand edit per entry, the act the amendment above removed. The drop never hides debt: its predicate is the
+        gate's own, so a file whose entry it dropped and that later gains a finding has that finding refused, never
+        new debt in a file that holds none, which RUL-168.2 refuses.
   - **A debt file moved whole keeps its debt.** An entry the Judged tree rewrites from an old path to a new one, where
     the Judged tree no longer holds the old path and the new path's blob equals the old path's blob at the base
     (below), is read from the tree: the same text at a new place is the same debt. A move that also edits is two
@@ -719,7 +748,8 @@ with, including on the commits that change the configuration itself.
 - **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
   default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
   carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
-  --tree staged`, `check --tree worktree` and the commit hook judge a tree whose configuration validates by that
+  --tree staged`, `check --tree worktree`, the commit hook and (decided on 2026-12-07, not built; AC-392) the
+  judgement `tessr fix` plans from judge a tree whose configuration validates by that
   configuration, each Registry it declares as its initialisation, its start judged against the start a
   reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear with an older start
   is refused `E-CHECK-START`, the witness fetched or not), and print `tessr: notice[config]: the default
