@@ -34,11 +34,13 @@ It is in progress while a job runs or an owned change waits for its approval, an
 What a head drafts. `drafts`, holding no credential, runs the pinned build's `tessr draft stop --plan` on each head
 whose plan is not read yet, and `verdict` posts what it found as the App's check run `drafts` on the head (`neutral`
 and the count of drafted acts when it drafts some, `success` when none, `failure` when the plan is refused) and as
-one comment on the pull request, edited in place. The tests workflow reads that check run (`drafting`) and runs no
-test on a head that drafts acts: its jobs `linux` and `windows` are then skipped, which the ruleset reads as passing.
-`verdict` never does: on a head that drafts acts it is in progress at best, and on any other head a skipped `linux`
-is a failed one. So a short-circuited run counts for nothing but the head it was meant for, which `verdict` keeps
-from landing, and the drafts fact can only withhold a success, never grant one.
+one comment on the pull request, edited in place. On a head that drafts nothing after the App validated the pull
+request, the comment says what each validation granted, read from the App's own check run `validation` on the
+validation commit, which `apply` writes from the plan it applied. The tests workflow reads the check run `drafts`
+(`drafting`) and runs no test on a head that drafts acts: its jobs `linux` and `windows` are then skipped, which
+the ruleset reads as passing. `verdict` never does: on a head that drafts acts it is in progress at best, and on any
+other head a skipped `linux` is a failed one. So a short-circuited run counts for nothing but the head it was meant
+for, which `verdict` keeps from landing, and the drafts fact can only withhold a success, never grant one.
 
 A stale approval. When a push lands after an approval and the new head is not one it covers, `verdict` dismisses
 that approval as the App, its message naming the head, so the pull request shows what `verdict` reads. Coverage is
@@ -52,6 +54,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -453,13 +456,58 @@ def changed_paths(git_dir: str, head: str) -> list[str]:
 
 # -- the App's check runs -----------------------------------------------------------------------------------------------
 
-def attested_parent(api: Api, commit: str) -> str | None:
-    """The approved commit the App's validation commit `commit` validates, read from the App's check run on it."""
+def attestation(api: Api, commit: str) -> dict | None:
+    """The App's successful check run `validation` on `commit`, which names the approved commit it validates, or
+    None. A check run of that name that anyone else posts is not read."""
     runs = api.pages(api.repo(f"commits/{commit}/check-runs?check_name={ATTESTATION}&filter=all"), "check_runs")
     for run in runs:
         if (run.get("app") or {}).get("slug") == APP_SLUG and run.get("conclusion") == "success" and run.get("external_id"):
-            return run["external_id"]
+            return run
     return None
+
+
+def attested_parent(api: Api, commit: str) -> str | None:
+    """The approved commit the App's validation commit `commit` validates, read from the App's check run on it."""
+    run = attestation(api, commit)
+    return run["external_id"] if run else None
+
+
+def attestation_summary(chosen: dict, tree: str) -> str:
+    """The summary of the App's `validation`: who approved what, the validated tree, then one line per grant, which
+    `recorded_grants` reads back."""
+    return (f"{chosen['login']} approved {chosen['approved']} (review {chosen['review']}); this commit is its"
+            f" validation, tree {tree}.\n\n" + "\n".join(f"- {code(grant)}" for grant in chosen["grants"]))
+
+
+GRANTED = re.compile(r"- `([^`]+) -> ([^`]+)`")
+"""One grant as `apply` records it in the summary of the App's `validation`: `- `<draft or adoption> -> <id>``."""
+
+
+def recorded_grants(run: dict) -> list[str]:
+    """The grants the App's `validation` check run records, in its order, each `<draft> \u2192 <id>`."""
+    text = str((run.get("output") or {}).get("summary") or "")
+    return [f"{found[1]} \u2192 {found[2]}" for found in map(GRANTED.fullmatch, text.splitlines()) if found]
+
+
+def validations(api: Api, git_dir: str, number: int, head: str) -> list[tuple[str, list[str]]]:
+    """The App's attested validation commits on `head`'s first-parent line since it left the Default branch, oldest
+    first, each with the grants its `validation` check run records: one parent, headed `Validate the draft` as `apply`
+    heads it, and the App's check run on it names that parent, as `covered` reads it. Only such a commit costs a call
+    to the host."""
+    fetch_pull(git_dir, number)
+    base = git(git_dir, "merge-base", "refs/validator/main", head).stdout.strip()
+    listed = git(git_dir, "log", "--first-parent", f"--max-count={COVER_DEPTH}", "--format=%H %P%x00%s",
+                 f"{base}..{head}").stdout
+    found = []
+    for line in listed.splitlines():
+        hashes, _, headline = line.partition("\0")
+        commit, *parents = hashes.split()
+        if headline != "Validate the draft" or len(parents) != 1:
+            continue
+        run = attestation(api, commit)
+        if run and run["external_id"] == parents[0]:
+            found.append((commit, recorded_grants(run)))
+    return found[::-1]
 
 
 def run_url() -> str:
@@ -501,12 +549,17 @@ def quantity(count: int, one: str, many: str) -> str:
     return f"{count} {one if count == 1 else many}"
 
 
+def grants(answer: dict, arrow: str) -> list[str]:
+    """Each grant of a plan, its Provisional id (or the adoption) `arrow` the id it gets."""
+    return [f"{grant['draft'] if 'draft' in grant else 'adopt ' + str(grant.get('adopt'))} {arrow} {grant['id']}"
+            for grant in answer["sync"].get("grants", [])]
+
+
 def drafted(answer: dict) -> list[str]:
     """The acts a plan drafts, one line each: each grant, its Provisional id (or the adoption) and the id it would
     get now, then each drafted ending, its act and its entry or name."""
     sync = answer["sync"]
-    lines = [f"{grant['draft'] if 'draft' in grant else 'adopt ' + str(grant.get('adopt'))} \u2192 {grant['id']}"
-             for grant in sync.get("grants", [])]
+    lines = grants(answer, "\u2192")
     for ending in sync.get("endings", []):
         successor = f", superseded by {ending['successor']}" if ending.get("successor") else ""
         lines.append(f"{ending['act']} {ending['key']}{successor}")
@@ -531,8 +584,10 @@ def listed(lines: list[str]) -> str:
     return shown + (f" and {len(lines) - LISTED} more" if len(lines) > LISTED else "")
 
 
-def drafts_comment(plan: dict) -> str:
-    """The App's comment on a pull request, in plain words: what its head drafts and what approving it does."""
+def drafts_comment(plan: dict, validated: list[tuple[str, list[str]]] = ()) -> str:
+    """The App's comment on a pull request, in plain words: what its head drafts and what approving it does, or, on a
+    head that drafts nothing after the App validated the pull request, what each validation granted, as the App's
+    `validation` on it records."""
     head, lines = plan["head"], plan["lines"]
     if plan["state"] == "drafts":
         them = "it" if len(lines) == 1 else "them"
@@ -544,13 +599,16 @@ def drafts_comment(plan: dict) -> str:
         first = (plan["text"].strip().splitlines() or ["refused"])[0]
         return (f"{MARK}\nThe draft's plan is refused at {code(head[:12])}, so approving this head validates nothing:"
                 f" {code(first)}")
+    if validated:
+        said = "; then ".join(f"at {code(commit[:12])}: {listed(granted) if granted else 'no number granted'}"
+                              for commit, granted in validated)
+        where = "" if validated[-1][0] == head else f" at {code(head[:12])}, which drafts no act"
+        return f"{MARK}\nThis pull request was validated {said}; the tests run in full{where}."
     return f"{MARK}\nThis pull request drafts no act at {code(head[:12])}: the tests run in full."
 
 
-def say_drafts(app: Api, number: int, plan: dict) -> None:
-    """Post what the head drafts: the App's check run `drafts` on it, and the App's one comment on the pull request,
-    edited in place. Only a head that drafts acts starts the comment: a pull request that never drafted gets none,
-    and one whose plan is refused for a reason of the host's own (a fetch that failed) gets no new one."""
+def say_drafts(app: Api, plan: dict) -> None:
+    """Post what the head drafts as the App's check run `drafts` on it."""
     head, lines = plan["head"], plan["lines"]
     if plan["state"] == "drafts":
         post_check(app, DRAFTS, head, "completed", "neutral",
@@ -563,7 +621,13 @@ def say_drafts(app: Api, number: int, plan: dict) -> None:
     else:
         post_check(app, DRAFTS, head, "completed", "success", "no drafted act: the tests run in full", "",
                    external_id="0")
-    body = drafts_comment(plan)
+
+
+def say_comment(app: Api, number: int, plan: dict, validated: list[tuple[str, list[str]]] = ()) -> None:
+    """Write the App's one comment on the pull request, edited in place. Only a head that drafts acts, or one the App
+    validated, starts it: a pull request that never drafted gets none, and one whose plan is refused for a reason of
+    the host's own (a fetch that failed) gets no new one."""
+    body = drafts_comment(plan, validated)
     mine = [comment for comment in app.pages(app.repo(f"issues/{number}/comments"))
             if (comment.get("user") or {}).get("login") == f"{APP_SLUG}[bot]"
             and str(comment.get("body", "")).startswith(MARK)]
@@ -574,7 +638,7 @@ def say_drafts(app: Api, number: int, plan: dict) -> None:
         status, answer = app.call("PATCH", app.repo(f"issues/comments/{comment['id']}"), {"body": body})
         if status != 200:
             raise RuntimeError(f"PATCH issues/comments/{comment['id']}: HTTP {status}: {answer}")
-    elif plan["state"] == "drafts":
+    elif plan["state"] == "drafts" or validated:
         status, answer = app.call("POST", app.repo(f"issues/{number}/comments"), {"body": body})
         if status != 201:
             raise RuntimeError(f"POST issues/{number}/comments: HTTP {status}: {answer}")
@@ -691,9 +755,10 @@ def verdict() -> int:
         head = pull["head"]["sha"]
         plan = sound_plan(plans.get(str(number)) if isinstance(plans, dict) else None, head)
         if plan:
-            say_drafts(poster, number, plan)
+            say_drafts(poster, plan)
             say("verdict", f"#{number} at {head}: {plan['state']}: " + (", ".join(plan["lines"]) or "no drafted act"))
-        drafts = len(plan["lines"]) if plan else drafted_count(drafts_check(reader, head))
+        check = None if plan else drafts_check(reader, head)
+        drafts = len(plan["lines"]) if plan else drafted_count(check)
 
         def dismiss(review: int, message: str, number: int = number) -> str | None:
             status, answer = poster.call("PUT", poster.repo(f"pulls/{number}/reviews/{review}/dismissals"),
@@ -710,6 +775,14 @@ def verdict() -> int:
             say("verdict", f"  {line}")
         summary(f"**#{number}** at {code(head)}: **{conclusion or status}**: {code(title)}")
         summary("\n".join(f"- {code(line)}" for line in lines))
+        # A head that drafts nothing says what the App's validations on it granted, read at each run: the App attests
+        # its validation commit after the push that starts this run, so a later run reads what an earlier one missed.
+        nothing = plan["state"] == "none" if plan else (check or {}).get("conclusion") == "success"
+        validated = validations(reader, git_dir, number, head) if nothing else []
+        if plan or validated:
+            say_comment(poster, number, plan or {"head": head, "state": "none", "lines": [], "text": ""}, validated)
+        for commit, granted in validated:
+            say("verdict", f"#{number}: validated at {commit}: " + (", ".join(granted) or "no number granted"))
     return 0
 
 
@@ -938,10 +1011,9 @@ def plan() -> int:
         return decide(chosen, "refuse", str(refusal))
     finally:
         stop_engine(work)
-    grants = [f"{grant['draft']} -> {grant['id']}" for grant in answer["sync"].get("grants", [])]
-    chosen.update(digest=digest, grants=grants)
+    chosen.update(digest=digest, grants=grants(answer, "->"))
     say("validator", f"#{chosen['number']}: {chosen['login']} approved {chosen['approved']} (review {chosen['review']})")
-    say("validator", f"plan {digest}: " + (", ".join(grants) or "grants nothing"))
+    say("validator", f"plan {digest}: " + (", ".join(chosen["grants"]) or "grants nothing"))
     return decide(chosen, "apply")
 
 
@@ -1009,10 +1081,13 @@ def apply() -> int:
                 return refusal_check(chosen, "the validation is refused; its numbers may be granted already, and"
                                      " running the validator again finishes it:\n" + done.stdout + done.stderr)
             try:
-                _, digest = plan_json(work)
+                answer, digest = plan_json(work)
             except Refusal as refusal:
                 return refusal_check(chosen, str(refusal))
-            say("validator", f"the Ledger moved: plan {digest}")
+            # The plan applied now is the one this run records: the commit message and the App's `validation` name
+            # its grants, and the pull request's comment reads them from there.
+            chosen["grants"] = grants(answer, "->")
+            say("validator", f"the Ledger moved: plan {digest}: " + (", ".join(chosen["grants"]) or "grants nothing"))
         changes = file_changes(work, chosen["approved"])
         if not changes["additions"] and not changes["deletions"]:
             say("validator", f"#{chosen['number']}: nothing to validate at {chosen['approved']}")
@@ -1045,9 +1120,7 @@ def apply() -> int:
         return refusal_check(chosen, f"the commit {validated} holds tree {remote_tree}, not the validation's {tree}:"
                              " it is not attested, so no approval covers it")
     post_check(app, ATTESTATION, validated, "completed", "success", f"validated {chosen['approved'][:12]}",
-               f"{chosen['login']} approved {chosen['approved']} (review {chosen['review']}); this commit is its"
-               f" validation, tree {tree}.\n\n" + "\n".join(f"- {code(grant)}" for grant in chosen["grants"]),
-               external_id=chosen["approved"])
+               attestation_summary(chosen, tree), external_id=chosen["approved"])
     say("validator", f"#{chosen['number']}: validated {chosen['approved']} as {validated}")
     summary(f"#{chosen['number']}: validated {code(chosen['approved'])} as {code(validated)}\n\n"
             + "\n".join(f"- {code(grant)}" for grant in chosen["grants"]))

@@ -21,8 +21,9 @@
 # the build of `tessr` that TESSR_COMMIT pins (the same commit as validator.yml's) on the pull request's tree, which is
 # data to it, never code. A step that ran code on the runner could read every secret its job was given, so the App's
 # key stays in the job `verdict`, which never runs `tessr`. That job posts what `drafts` read as the App's check run
-# `drafts` and as one comment on the pull request, edited in place; the tests workflow reads the check run and runs no
-# test on a head that drafts acts, and on such a head `verdict` is in progress at best (ci/validator.py, "What a head
+# `drafts` and as one comment on the pull request, edited in place, which after the App's validation says what it
+# granted, read from the App's check run `validation`; the tests workflow reads the check run `drafts` and runs no test
+# on a head that drafts acts, and on such a head `verdict` is in progress at best (ci/validator.py, "What a head
 # drafts").
 #
 # When a push lands after an approval and the new head is not one it covers, the job `verdict` dismisses that approval
