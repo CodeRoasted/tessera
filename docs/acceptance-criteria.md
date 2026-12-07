@@ -63,7 +63,7 @@ the same counter-ref commit SHAs, and byte-identical `status --json` and
 ## AC-8 — Atomic mint, two clones
 
 (no retry by the test harness: every call succeeds; each clone's engine runs at the default retry budget, which
-the test checks (decided, not built), on every platform the suite runs on). Two clones on two branches, each minting
+the test checks, on every platform the suite runs on). Two clones on two branches, each minting
 500 entries in one Registry concurrently against one remote, receive 1 000 distinct numbers; after both
 branches merge into the default branch the Registry holds 1 000 files with the ids 1 to 1 000, and the
 Ledger's counter is 1 000.
@@ -10782,7 +10782,7 @@ conditions and holds the head `H` of `adr`. Each change below is made on the rem
 - the remote unreachable: exit 2, `E-ALLOC-REMOTE`, no file, as a mint that fetches first.
 
 In every case the mint runs at most one push that no fetch of the same mint precedes; the retries that follow share
-one retry budget and (decided, not built) one count of lost attempts, both counted from that push, then
+one retry budget and one count of lost attempts, both counted from that push, then
 `E-ALLOC-CONTENTION`, exit 2, as AC-520 states.
 
 Never twice: with `a` and `b` each holding a head whose last two commits it wrote, as AC-472 asks of each, AC-8's
@@ -10811,8 +10811,8 @@ by the test, and the git commands the engine runs are traced:
   engine's first read of the remote, starts no wait;
 - a mint whose push lost to another clone's, its own fetch made less than the retry budget before, holds the
   evidence by its read-back;
-- the clone that lost never waits: it retries at once from what its read-back brought, until it wins or (decided,
-  not built) is refused as AC-520 states;
+- the clone that lost never waits: it retries at once from what its read-back brought, until it wins or is refused as
+  AC-520 states;
 - AC-8 holds, and each of its two clones is granted its 500 numbers.
 
 ## AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
@@ -11980,9 +11980,6 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
 - two runs of each command print the same bytes.
 
 ## AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
-
-Decided, not built: the count of lost attempts, the `expected` of `E-ALLOC-CONTENTION`, and the interim answers of a
-write that retries.
 
 A write of a Ledger that loses a race retries at once. It is refused `E-ALLOC-CONTENTION`, exit 2, only once the
 retry budget has passed (`TESSR_MINT_RETRY_SECONDS`, 30 s by default) and eight of its attempts have lost, an

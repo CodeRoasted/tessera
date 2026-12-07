@@ -50,7 +50,8 @@ def _header(head: bytes, name: str) -> str | None:
 class Interjecting:
     """The proxy for the engine serving `repo`: `interjected`, the interim answers it writes before each status line the
     engine sends, the go-ahead included; `requests`, each request line relayed; `interims` and `finals`, the
-    `time.monotonic()` instants an interim answer of the engine's and a final status line came through, by request."""
+    `time.monotonic()` instants an interim answer of the engine's and a final status line came through, by request;
+    `heads`, by request, each status line's code and the instant it came through, the go-ahead included."""
 
     def __init__(self, repo: Path, interjected: int = 0):
         self.endpoint_path = repo / ".git/tessera/engine.json"
@@ -62,6 +63,7 @@ class Interjecting:
         self.requests: list[bytes] = []
         self.interims: list[list[float]] = []
         self.finals: list[float] = []
+        self.heads: list[list[tuple[bytes, float]]] = []
         self.written = 0
         self.errors: list[BaseException] = []
         self.stopped = False
@@ -100,6 +102,7 @@ class Interjecting:
             self.requests.append(request.split(b"\r\n", 1)[0])
             index = len(self.requests) - 1
             self.interims.append([])
+            self.heads.append([])
             nonce, git_dir = _header(request, NONCE_HEADER), _header(request, GIT_DIR_HEADER)
             proof = engine_proof(self.key, nonce, self.clone_id, git_dir) if nonce and git_dir else None
             engine = socket.create_connection(("127.0.0.1", self.upstream), timeout=SECONDS)
@@ -132,6 +135,7 @@ class Interjecting:
                                    + b"\r\n")
                     self.written += 1
                 code = head.split(b" ", 2)[1]
+                self.heads[index].append((code, time.monotonic()))
                 if code == b"102":
                     self.interims[index].append(time.monotonic())
                 elif code != b"100":

@@ -156,8 +156,8 @@ CATALOG: dict[str, Code] = {
     "E-ALLOC-CONTENTION": Code(
         EXIT_ENVIRONMENT,
         (
-         "Other clones won every race for the next number for the whole retry budget. Run the command "
-         "again."),
+         "Other clones won every race for the next number until the retry budget had passed and eight attempts had "
+         "lost. Run the command again."),
         "docs/user-guide/010-working-in-a-team.md#2-numbers-do-not-live-on-branches"),
     "E-ALLOC-ABSENT": Code(
         EXIT_REFUSED,
