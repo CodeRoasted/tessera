@@ -62,8 +62,9 @@ the same counter-ref commit SHAs, and byte-identical `status --json` and
 
 ## AC-8 — Atomic mint, two clones
 
-(no retry by the test harness: every call succeeds). Two clones on two branches, each minting 500 entries in
-one Registry concurrently against one remote, receive 1 000 distinct numbers; after both
+(no retry by the test harness: every call succeeds; each clone's engine runs at the default retry budget, which
+the test checks (decided, not built), on every platform the suite runs on). Two clones on two branches, each minting
+500 entries in one Registry concurrently against one remote, receive 1 000 distinct numbers; after both
 branches merge into the default branch the Registry holds 1 000 files with the ids 1 to 1 000, and the
 Ledger's counter is 1 000.
 
@@ -10781,7 +10782,8 @@ conditions and holds the head `H` of `adr`. Each change below is made on the rem
 - the remote unreachable: exit 2, `E-ALLOC-REMOTE`, no file, as a mint that fetches first.
 
 In every case the mint runs at most one push that no fetch of the same mint precedes; the retries that follow share
-one retry budget, counted from that push, then `E-ALLOC-CONTENTION`, exit 2.
+one retry budget and (decided, not built) one count of lost attempts, both counted from that push, then
+`E-ALLOC-CONTENTION`, exit 2, as AC-520 states.
 
 Never twice: with `a` and `b` each holding a head whose last two commits it wrote, as AC-472 asks of each, AC-8's
 two series give 1 000 distinct numbers; the remote's Ledger holds a row for each and no row that no mint returned,
@@ -10809,7 +10811,8 @@ by the test, and the git commands the engine runs are traced:
   engine's first read of the remote, starts no wait;
 - a mint whose push lost to another clone's, its own fetch made less than the retry budget before, holds the
   evidence by its read-back;
-- the clone that lost never waits: it retries at once from what its read-back brought, within the retry budget;
+- the clone that lost never waits: it retries at once from what its read-back brought, until it wins or (decided,
+  not built) is refused as AC-520 states;
 - AC-8 holds, and each of its two clones is granted its 500 numbers.
 
 ## AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
@@ -11975,3 +11978,47 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
   `docs/rfcs` ends `&& git push origin main && tessr adopt docs/rfcs --plan`;
 - no run of `tessr init` in this criterion grants a number to a file whose name states none;
 - two runs of each command print the same bytes.
+
+## AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
+
+Decided, not built: the count of lost attempts, the `expected` of `E-ALLOC-CONTENTION`, and the interim answers of a
+write that retries.
+
+A write of a Ledger that loses a race retries at once. It is refused `E-ALLOC-CONTENTION`, exit 2, only once the
+retry budget has passed (`TESSR_MINT_RETRY_SECONDS`, 30 s by default) and eight of its attempts have lost, an
+attempt being one push and its read-back. Two clones `a` and `b` of one bare remote, Registry `adr`. The clock and
+the sleep of `a`'s engine are injected by the test: the clock moves by a stated time at each push of `a` and at no
+other moment, and `b` mints before a stated number of `a`'s pushes, each of which then loses:
+
+- attempts of 12.8 s, `b` minting before the first seven pushes: `a`'s mint is not refused once 30 s have passed;
+  its eighth attempt wins, 102.4 s after the mint began; it exits 0, its number the one after `b`'s seventh, and
+  its output and its Entry file are those of an uncontended mint;
+- attempts of 12.8 s, `b` minting before every push: `a`'s mint is refused after its eighth lost attempt and makes
+  no ninth push; the error is located at `refs/tessera/alloc/adr`, its message `every attempt lost the race for the
+  ledger for 102.4 s`, its `expected` `a won push within the retry budget of 30 s or within 8 attempts`, its `found`
+  `8 lost attempts`, its `next` `retry the command, or raise TESSR_MINT_RETRY_SECONDS for this user`; no Entry file
+  is written, and no row of the remote's Ledger holds `a`'s title;
+- attempts of 0.4 s, `b` minting before every push: `a`'s mint is not refused at its eighth lost attempt, 3.2 s
+  after it began; it is refused by the first lost attempt that ends 30 s or more after it began, and its `found`
+  names more than eight lost attempts;
+- `TESSR_MINT_RETRY_SECONDS` set to `0`: the mint is refused at its eighth lost attempt and at no earlier one,
+  whatever each attempt took;
+- a mint that pushes first and loses that push (AC-473): the push is its first lost attempt, and the budget and the
+  count both start at it;
+- a retirement in `a` whose pushes all lose is refused by the same rule, at the same attempt, and retires nothing;
+- in none of these does `a`'s engine sleep between two attempts (AC-474).
+
+A write that goes on after a lost attempt tells its clients. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS`
+set to `0`, so the answer bound it names is 30 s (AC-238), and serves requests over its socket; the test holds each
+of `a`'s pushes for 5 s of the wall clock, and `b` mints before the first seven:
+
+- the client of `a`'s mint receives the interim answer `102 Processing`, carrying the engine's proof, after a lost
+  attempt has ended and never before the first has; no two of them are less than 10 s apart, and no silence between
+  its go-ahead, two of them, or the last and the final answer lasts 30 s;
+- the mint is answered `200` with its grant, 40 s or more after it was sent, longer than the answer bound: its
+  client exits 0 and reports no `E-ENGINE-LOST`;
+- a second `tessr mint adr` sent while the first retries waits behind it on the engine's queue: it receives interim
+  answers by the same rule, and is granted its own number, exit 0;
+- a mint that wins its first attempt receives no interim answer, however long that attempt took;
+- a mint whose first push never ends receives no interim answer: its client fails `E-ENGINE-LOST` once the answer
+  bound has passed (AC-238).
