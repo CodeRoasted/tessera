@@ -16,7 +16,7 @@ from ..documents.rows import read_rows
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git
 from . import ledger
-from .adoption import floor_error, portability_error
+from .adoption import floor_error, portability_error, refused_name_error
 from .allocator import Allocator, ConvergenceRefusal, converging
 from .entries import judge, shallow_error, stated_numbers
 from .granted import committer_day, next_commit_day
@@ -45,12 +45,8 @@ def judge_files(registry: Registry, paths: list[str]) -> list[tuple[str, Outcome
 
 
 def form_name_error(registry: Registry, path: str, outcome: Outcome) -> Diagnostic:
-    return Diagnostic("E-FORM-NAME", path,
-                      f"the file name states a number the file-name template of `{registry.key}` cannot own",
-                      f"a name the template {registry.template.source} renders from a number >= 1",
-                      f"the digits {outcome.digits}",
-                      "rename the file to the template's rendering of its number, or declare a template that owns it",
-                      path=path)
+    """`E-FORM-NAME` of a file whose name the template refuses (`refused_name_error`), located at its path."""
+    return refused_name_error(registry, path, outcome, path)
 
 
 def scan_adoption(tree: Tree, registry: Registry, floor: int | None = None, undo: str | None = None) -> list[ledger.Row]:

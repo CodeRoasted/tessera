@@ -105,8 +105,8 @@ Tessera must work on their documents as they are, without guessing.
     prefix: its floor, the witness of a clear, a reset (ADR-2.2, ADR-13.2). Those are the records that keep a number
     from being granted twice. In the adoption measurement of six public repositories, December 2026, one repository
     held one such record.
-  - *Amended* on 2026-12-06 (RUL-199; decided, not built): **the drafts keep the template, and the refusal
-    names an action that works.**
+  - *Amended* on 2026-12-06 (RUL-199; built on 2026-12-07, AC-515): **the drafts keep the template, and the
+    refusal names an action that works.**
     - `init`, `setup declare` and `setup detect` no longer count a name that states 0 against a candidate template:
       the template is judged on the folder's other files. A draft that proposes it writes each such file into
       `exclude`, and its coverage reads `excluded (states 0, and an id's number is at least 1)`, then, once per

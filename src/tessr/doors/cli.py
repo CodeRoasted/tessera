@@ -2720,7 +2720,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                              f"{quantity(count, 'numbered document', 'numbered documents')} named by "
                              f"{proposal['template']}; the root's other markdown files are not candidates{unjudged}")
             else:
-                count = sum(1 for row in proposal["files"] if row["outcome"] != "excluded")
+                count = sum(1 for row in proposal["files"] if row["outcome"] not in ("excluded", "zero"))
                 lines.append(f"drafted {proposal['registry']} at {proposal['path']}{how}: "
                              f"{quantity(count, 'file', 'files')}, {proposal['template']}{unjudged}")
                 lines.extend(_coverage(proposal["files"], verbose))
@@ -3809,17 +3809,21 @@ def _naming_lines(report: dict[str, Any]) -> list[str]:
 
 
 COVERAGE_LABELS = {"numbered": "numbered", "not-numbered": "not numbered (unregistered until adopted)",
-                   "refused": "refused (E-FORM-NAME)", "excluded": "excluded", "date": "not numbered (a date)"}
+                   "refused": "refused (E-FORM-NAME)", "excluded": "excluded", "date": "not numbered (a date)",
+                   "zero": "excluded (states 0, and an id's number is at least 1)"}
 """Each outcome of a file as a coverage prints it (UGD-2)."""
+ZERO_RENAME = "  to give such a document an id, rename it to a number no file states before you declare"
+"""What a coverage prints once after the files it excludes for stating 0 (ADR-4.2)."""
 
 
 def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     """A coverage (UGD-2, ADR-26.2.24.12): under `verbose`, one line per file, its id or its outcome; else one line
     per outcome that holds a file, in the table's order, with its count: the ids numbered, first to last, a count
     alone for the files excluded, and the first path of every other outcome, ` …` after it when it counts more than
-    one."""
+    one. Either way, a coverage that excludes a file for stating 0 ends with `ZERO_RENAME` (ADR-4.2)."""
+    renamed = [ZERO_RENAME] if any(row["outcome"] == "zero" for row in rows) else []
     if verbose:
-        return [f"  {row['path']}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows]
+        return [f"  {row['path']}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows] + renamed
     numbered = sorted((row["id"] for row in rows if row["id"]), key=lambda found: int(found.rsplit("-", 1)[1]))
     lines = []
     if numbered:
@@ -3827,7 +3831,7 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     excluded = sum(1 for row in rows if row["outcome"] == "excluded")
     if excluded:
         lines.append(f"  {excluded} excluded")
-    for outcome in ("not-numbered", "date", "refused"):
+    for outcome in ("not-numbered", "date", "refused", "zero"):
         found = [row["path"] for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
         if found:
             lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {found[0]}{' …' if len(found) > 1 else ''}")
@@ -3835,7 +3839,7 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     if stated:
         lines.append(f"  {len(stated)} numbered by another template, not by the proposed "
                      f"{stated[0]['stated']['proposed']}: {stated[0]['path']}{' …' if len(stated) > 1 else ''}")
-    return lines
+    return lines + renamed
 
 
 _SHELL_SAFE = re.compile(r"[A-Za-z0-9._/-]+")
