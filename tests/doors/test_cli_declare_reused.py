@@ -266,6 +266,54 @@ def test_ac513_reused_naming_a_number_of_one_document_or_of_none_is_refused_and_
         assert not (clone / ".tessera").exists(), refused.err
 
 
+def test_ac513_reused_of_one_document_names_the_command_with_exactly_the_numbers_given_to_two_and_it_runs(world):
+    fixture = history(world)
+    clone = world.clone(fixture.remote, "one-document-next")
+    named = "tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5"
+    for given in ("NOTE-7", "NOTE-9"):
+        refused = world.tessr(clone, *DECLARE, "--reused", "NOTE-2", "--reused", given, "--reused", "NOTE-5")
+        assert refused.code == 1, refused.out + refused.err
+        assert refused.err.splitlines()[1] == f"  next: {named}", (
+            f"E-HISTORY-REUSED's next: must be the command as typed with --reused for exactly the numbers the read "
+            f"gives to two documents, ascending, and for {given} none\n{refused.err}")
+    landed = printed(world, clone, named)
+    assert reused_table(clone) == {"2": fixture.commits["delete 2"], "5": fixture.commits["delete 5"]}, landed.stdout
+    clean = history(world, [("add 7", {"docs/notes/NOTE-7.md": N7}, ())], "single")
+    alone = world.clone(clean.remote, "single-next")
+    refused = world.tessr(alone, *DECLARE, "--reused", "NOTE-7")
+    assert refused.code == 1, refused.out + refused.err
+    assert refused.err.splitlines()[1] == "  next: tessr setup declare docs/notes --prefix NOTE", (
+        f"with no number given to two documents, the next: is the command as typed with no --reused\n{refused.err}")
+    printed(world, alone, "tessr setup declare docs/notes --prefix NOTE")
+    assert reused_table(alone) == {}, (alone / CONFIG).read_text("utf-8")
+
+
+def test_ac513_reused_that_is_no_id_of_the_registry_is_a_usage_error_naming_the_command_less_it(world):
+    fixture = history(world)
+    clone = world.clone(fixture.remote, "foreign")
+    kept = "tessr setup declare docs/notes --prefix NOTE --reused NOTE-5"
+    for given in ("SE-2", "NOTE2"):
+        refused = world.tessr(clone, *DECLARE, "--reused", given, "--reused", "NOTE-5")
+        assert refused.code == 1, refused.out + refused.err
+        assert refused.err.splitlines() == [
+            f'tessr: error[E-CLI-USAGE]: tessr setup declare --reused: --reused takes an id of the registry notes; '
+            f'expected NOTE-<n>, found "{given}".', f"  next: {kept}"], (
+            f"--reused {given} is refused before the history read, its next: the command as typed less it\n"
+            f"{refused.err}")
+        assert not (clone / ".tessera").exists(), refused.err
+    two = world.tessr(clone, *DECLARE, "--reused", "SE-2", "--reused", "NOTE-5", "--reused", "XX-9")
+    assert [line for line in two.err.splitlines() if line.startswith("  next: ")] == [f"  next: {kept}"] * 2, two.err
+    other = world.tessr(clone, *DECLARE, "--history", "docs/notes/NOTE-7.md", "--reused", "NOTE2", "--reused", "NOTE-5")
+    assert other.err.splitlines()[-1] == (
+        "  next: tessr setup declare docs/notes --prefix NOTE --history docs/notes/NOTE-7.md --reused NOTE-5"), (
+        f"every other option is kept as typed\n{other.err}")
+    ran = printed(world, clone, kept, code=1)
+    c = fixture.commits
+    assert ran.stderr.splitlines()[:2] == [
+        finding(world, clone, 2, c["delete 2"], c["add 2 again"]),
+        "  next: tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5"], ran.stderr
+
+
 def hand_table(world, fixture: Fixture, name: str, table: dict[int, str], horizon: str | None = None) -> Path:
     """A clone whose configuration, written by hand and landed past the hook, declares `notes` with `table` as its
     reused table and, given, the horizon."""

@@ -111,7 +111,8 @@ its template names. It prints the others on one line, `not candidates: <n> files
 For a folder `tessr init` does not recognise by name, all of its files are candidates. When files whose names state no
 number stand beside two or more records that all match the template, the coverage prints `hint: <n> files of <folder>
 are not numbered; if they are not records, declare candidates = "named"`. Each such file is adopted under the
-counter's next number unless you declare `"named"`. The hint changes nothing.
+counter's next number unless you declare `"named"`. The hint changes nothing. `tessr setup declare` ends its hint with
+the command as typed and `--candidates named` instead, which writes the setting.
 
 A template change on a Registry that already has a Ledger changes no recorded Entry. Its files are then judged under
 the new template. To rename them to it, use `tessr registry move --template` (UG-16.2).
@@ -120,7 +121,9 @@ the new template. To rename them to it, use `tessr registry move --template` (UG
 
 Some files are no candidates, with or without an `exclude` (UGD-15): the files named `README.md`, `index.md`,
 `template.md` or `_template.md`, at any depth, that the proposed template does not number. The proposal keeps every
-pattern you declared. It appends, sorted, each such file that no declared pattern covers. A pattern you wrote is never
+pattern you declared. It appends, sorted, each such file that no declared pattern covers, and each file whose name
+states 0 under the proposed template, such as `0000-use-records.md` under `{n:04}-{title}.md`: an id's number is at
+least 1, so that file holds no number, and it counts against no candidate template. A pattern you wrote is never
 removed.
 
 ## 4. How the Document form is proposed
@@ -219,6 +222,7 @@ For each Registry, the coverage prints:
   |---|---|
   | `SPEC-1` | the proposed template numbers the file |
   | `excluded` | the proposed `exclude` covers the file, so no template judges it and it never becomes an Entry |
+  | `excluded (states 0, and an id's number is at least 1)` | the name states 0 under the proposed template, so it holds no number (UGD-16.1) and the proposed `exclude` covers it; the coverage then prints `to give such a document an id, rename it to a number no file states before you declare` once |
   | `not numbered (unregistered until adopted)` | the name holds no number the proposed template reads. `tessr adopt` gives it the counter's next number (`tessr help adopt`). |
   | `not numbered (a date)` | its name is led by a date, such as `2026-08-18-v1.md`, which no template numbers (section 2.2) |
   | `refused (E-FORM-NAME)` | the name states a number the proposed template cannot own (UGD-16.1) |

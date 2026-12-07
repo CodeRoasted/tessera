@@ -72,9 +72,15 @@ Tessera must work on their documents as they are, without guessing.
       finding's message and its `next:`, both doors, the Knowledge base file, the id `tessr mint` prints and the lead
       it writes, and the number a validation writes over a Provisional id. At one Coordinate an Entry's id is written
       one way in every answer, so two answers are compared by their id strings as before.
-    - **What it never changes.** A token a document already holds: under `relaxed` both spellings are citations,
-      neither is a finding, and a rewriter that changes a token's prefix or segments keeps its digits as written
-      (ADR-7.2). A file's name, which the template writes. An address given as an argument, read whatever its padding.
+    - **What it never changes.** A token a document already holds: under `relaxed` both spellings are citations, neither
+      is a finding, and a rewriter that changes a token's prefix or segments keeps its digits as written (ADR-7.2):
+      `OLD-296`, `OLD` a Former prefix, becomes `SE-296`, and a finding or a `next:` that states that rewrite states it
+      so, while one that names the Entry names `SE-0296` (amended on 2026-12-07). The width applies to the digits
+      Tessera chooses, never to those a writer chose. **What breaks if this is wrong:** a rewriter that padded the
+      tokens it touches would change digits no finding names, so a `registry migrate` would re-spell every unpadded
+      token of the repository along with its prefix, and each rewriter would read `id_width`, one more site of the build
+      the width already reaches. A file's name, which the template writes. An address given as an argument, read
+      whatever its padding.
     - **Independent of the template's padding.** Tessera's own source repository names its files with three digits and
       writes its ids with none, so a template's width decides no id.
     - **Refused with `cite_policy = "strict"`** (`E-CONFIG-SEMANTIC`): `strict` refuses the padded token that the
@@ -105,8 +111,8 @@ Tessera must work on their documents as they are, without guessing.
     prefix: its floor, the witness of a clear, a reset (ADR-2.2, ADR-13.2). Those are the records that keep a number
     from being granted twice. In the adoption measurement of six public repositories, December 2026, one repository
     held one such record.
-  - *Amended* on 2026-12-06 (RUL-199; decided, not built): **the drafts keep the template, and the refusal
-    names an action that works.**
+  - *Amended* on 2026-12-06 (RUL-199; built on 2026-12-07, AC-515): **the drafts keep the template, and the
+    refusal names an action that works.**
     - `init`, `setup declare` and `setup detect` no longer count a name that states 0 against a candidate template:
       the template is judged on the folder's other files. A draft that proposes it writes each such file into
       `exclude`, and its coverage reads `excluded (states 0, and an id's number is at least 1)`, then, once per
