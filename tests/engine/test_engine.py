@@ -637,24 +637,23 @@ UNREADABLE_SETTINGS = [("TESSR_ENGINE_IDLE_SECONDS", value, "a number of seconds
 def test_ac183_a_setting_of_no_value_of_its_kind_is_refused_before_any_engine_starts(world, variable, value, kind,
                                                                                     default):
     repo = world.clone(world.seeded_remote(), "clone")
-    began = time.monotonic()
+    log = repo / ".git/tessera/engine.log"
+    logged = log.read_bytes() if log.exists() else b""
     proc = subprocess.run([sys.executable, "-m", "tessr", "status", "--json"], cwd=repo,
                           env={**world.env, variable: value}, capture_output=True, encoding="utf-8", timeout=30)
-    elapsed = time.monotonic() - began
     assert proc.returncode == 1, (proc.returncode, proc.stdout, proc.stderr)
     error = json.loads(proc.stdout)["error"]
     assert (error["code"], error["location"], error["found"], error["next"]) == (
         "E-CONFIG-ENV", variable, value, f"set {variable} to {kind}, or unset it for the default ({default})"), error
-    assert elapsed <= 1.0, f"refused {elapsed:.2f} s after it started, expected within 1 s"
     assert _engines_of(repo) == [] and not held(repo / ".git/tessera/engine.lock"), "an engine of the clone runs"
-    log = repo / ".git/tessera/engine.log"
+    after = log.read_bytes() if log.exists() else b""
+    assert after == logged, f"tessr status wrote to engine.log, so it started an engine: {after[len(logged):]!r}"
     log.parent.mkdir(parents=True, exist_ok=True)
-    before = log.read_bytes() if log.exists() else b""
     with open(log, "ab") as appended:
         engine = subprocess.run([sys.executable, "-m", "tessr.engine.engine", "--repo", str(repo)], cwd=repo,
                                 env={**world.env, variable: value}, stdin=subprocess.DEVNULL, stdout=appended,
                                 stderr=appended, timeout=60)
-    written = log.read_bytes()[len(before):].decode("utf-8").splitlines()
+    written = log.read_bytes()[len(after):].decode("utf-8").splitlines()
     assert engine.returncode == 1 and len(written) == 1, (engine.returncode, written)
     assert f"error[E-CONFIG-ENV]: {variable}: " in written[0] and f"found {value}." in written[0], written
     assert not (repo / ".git/tessera/engine.json").exists(), "the engine wrote its endpoint, so it took its lock"
