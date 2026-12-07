@@ -357,6 +357,33 @@ def test_ac127_a_deleted_entry_file_of_a_temporary_directory_registry_is_removed
     assert ["2", "removed", "DEC-2.md"] in ledger_rows(world, repo, "adr")
 
 
+def test_ac127_a_draft_of_a_temporary_directory_registry_cites_a_removed_task(world):
+    """A draft of a temporary directory registry is that registry's entry (ADR-34.2.11.1): its citation of the removed
+    ITEM-2 resolves in the working tree, as the language server judges it, and in the staged tree, as a task's does,
+    and its brief lists ITEM-2 removed, with no code (UG-13.2)."""
+    registries = REGISTRIES.replace('title = "Decisions"\ncounter_start = 1\n',
+                                    'title = "Decisions"\ncounter_start = 1\nlifetime = "temporary"\n')
+    assert registries != REGISTRIES, REGISTRIES
+    repo = temporary_repo(world, registries)
+    remove_task_2(world, repo)
+    world.git(repo, "checkout", "-q", "-b", "work")
+    assert world.tessr(repo, "draft", "start").code == 0
+    world.commit_all(repo, "Draft every act")
+    minted = world.tessr(repo, "mint", "adr", "Follow-up", "--json")
+    assert minted.code == 0, minted.out
+    draft = minted.json()["id"]
+    write_lf(repo / f"docs/adr/{draft}.md", f"# {draft} — Follow-up\n\nFollows ITEM-2.\n")
+    world.git(repo, "add", "-A")
+    found = {tree: [(error["code"], error["location"]) for error in
+                    world.tessr(repo, "check", "--tree", tree, "--json").json()["errors"]]
+             for tree in ("worktree", "staged")}
+    assert found == {"worktree": [], "staged": []}, \
+        f"{draft}, a draft of the temporary registry adr, may cite the removed ITEM-2: {found}"
+    cites = world.tessr(repo, "brief", draft, "--json").json()["cites"]
+    assert [(cited["state"], cited["code"]) for cited in cites if cited["address"] == "ITEM-2"] == [("removed", None)], \
+        f"brief reads the draft's citation from its registry: {cites}"
+
+
 def removals_at(repo: Path, tip: str, index_dir: Path) -> dict[int, str]:
     """`entries.final_removals` of every ledger row of `tasks` at `tip`, read through the derived index at
     `index_dir`."""
