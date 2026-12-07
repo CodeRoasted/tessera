@@ -642,7 +642,7 @@ with, including on the commits that change the configuration itself.
     that `detect` writes no change the gate refuses, `detect` drops each `citations.debt` entry its proposed
     configuration leaves holding no finding, the file present, and prints `dropped debt: <path> (no finding left)`:
     a debt whose citations resolve once the records they cite are adopted is no debt. A file gone is not dropped: it is
-    carried over its move, or stays refused. (Decided on 2026-12-07, not built; AC-395: it also drops an entry naming
+    carried over its move, or stays refused. (Built on 2026-12-07; AC-395: it also drops an entry naming
     a file present that its proposed configuration's own `citations.exclude` or `citations.history` matches, by
     `setup declare`'s rule, above.)
   - **The base** of a Judged tree is the commit `--changed` measures it against: `HEAD` for the working tree and the
