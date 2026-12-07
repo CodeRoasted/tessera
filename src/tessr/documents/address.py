@@ -16,6 +16,8 @@ from ..foundation.slug import category_class
 
 _ID = re.compile(r"([A-Z][A-Z0-9]{0,7})-([1-9][0-9]*)\Z")
 _PROVISIONAL = re.compile(r"([A-Z][A-Z0-9]{0,7})-draft-[0-9a-f]{6}-[1-9][0-9]*\Z")
+PROVISIONAL_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Z][A-Z0-9]{0,7}-draft-[0-9a-f]{6}-[1-9][0-9]*")
+"""A provisional id written in a text, bounded as a Citation's token is (UG-8.1): what a grant rewrites."""
 _SEGMENT_CLASSES = frozenset("ncedNL")
 
 
