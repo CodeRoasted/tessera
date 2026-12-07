@@ -243,14 +243,26 @@ may filter on and what each filter leaves, with no text.
   |---|---|---|
   | on `main`, a change to stage | `git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init` | `git add .tessera && git commit -m "Declare Tessera registries" && tessr init` |
   | on `main`, committed | `git push origin main && tessr init` | none: the commit lands it |
-  | on another branch or a detached `HEAD`, a change to stage | `git add .tessera && git commit -m "Declare Tessera registries", then land that commit on main (merge or pull request), then git fetch origin && tessr init` | `git add .tessera && git commit -m "Declare Tessera registries", then land that commit on main (merge or cherry-pick), then tessr init` |
-  | on another branch or a detached `HEAD`, committed | `land the commit of .tessera on main (merge or pull request), then git fetch origin && tessr init` | `land the commit of .tessera on main (merge or cherry-pick), then tessr init` |
+  | on another branch or a detached `HEAD`, a change to stage | `git add .tessera && git commit -m "Declare Tessera registries"; then land that commit on main (merge or pull request), and set up this clone: git fetch origin && tessr init` | `git add .tessera && git commit -m "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr init` |
+  | on another branch or a detached `HEAD`, committed | `land the commit of .tessera on main (merge or pull request), and set up this clone: git fetch origin && tessr init` | `land the commit of .tessera on main (merge or cherry-pick), and set up this clone: tessr init` |
 
   The commit hook's `notice[config]` for the first configuration (ADR-8.2) prints the row the commit being made
   leaves: `.tessera` committed. The line ends with `tessr init`, never with the refused command: before the first
   landing no convergence has run, and the chain is what creates the ledgers and validates what landed. **What breaks
   if this is wrong:** `land .tessera/registries.toml on the default branch`, the line these commands printed, names
   no command to run, and a line per command would give one state as many routes as there are commands.
+- *Amended* on 2026-12-07 (RUL-200; decided, not built): **the two rows off the Default branch are lines of
+  section 2.24.7's grammar, and their words name what `tessr init` does.** The rows read as the table above writes
+  them. After a command line, `, then ` reads `; then `, and the command the landing leads to follows `: `, as row 1
+  of section 2.24.7's table of 2026-11-27 rules every landing line. The words before that `: ` are `set up this
+  clone`, which say what `tessr init` does there, whichever command printed the line. The line built says `and run it
+  again`, true of `tessr init` alone: `tessr setup declare`, the commit hook, and every command refused
+  `E-CONFIG-SOURCE` print the same line, and none of them is the command it names.
+  - **What breaks if this is wrong.** Written with `, then git fetch …`, the line is refused by AC-467's judge as a
+    command in its prose: its one clause opens with a command word and goes on in words, so it is no command line,
+    and nothing pastes. Written `run it again`, the words a reader refused `tessr mint` reads name the mint, and the
+    command after them is `tessr init`: an agent that trusts the words re-runs the mint, refused again until the
+    chain has run.
 - *Amended* on 2026-12-06 (RUL-200; decided, not built): **a declaration's line is that line too, and `init`
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
@@ -1311,6 +1323,20 @@ a file.
     in the same write as the declaration. A number the history read gave to one document is refused
     `E-HISTORY-REUSED`, nothing written: `<id>: the history read gives <n> to one document; expected a number
     E-HISTORY-NUMBER names, found <id>`. A number named by a finding and by no option keeps the refusal above.
+    - *Amended* on 2026-12-07 (RUL-199; decided, not built): **each refusal of an option names a command that
+      runs.**
+      - **`E-HISTORY-REUSED`'s `next:`** is the line of the refusal above: the command as typed with `--reused`
+        once for each number the read gives to two documents, ascending, and for no other; with none, the command
+        as typed with no `--reused`. It never drops a `--reused` the read needs: the command with none at all is
+        refused again, by `E-HISTORY-NUMBER`, for the numbers the owner had named rightly.
+      - **A `--reused` that is no id of the Registry**, `--reused SE50` or `--reused XX-50` under `SE`, is refused
+        `E-CLI-USAGE` before the read, nothing written: `--reused takes an id of the registry <key>; expected
+        <PREFIX>-<n>, found <given>`. Its `next:` is the command as typed less each `--reused` that is no id of the
+        Registry, every other option kept as typed. Run, it either writes the declaration, the history needing no
+        more, or is refused with the line above. It holds no placeholder: `--reused <PREFIX>-<n>` is refused by the
+        shell, which reads `<` and `>` as redirections.
+      - **What breaks if this is wrong.** A `next:` that drops a right `--reused` leads to a second refusal; one that
+        holds a placeholder fails as pasted.
   - **`init` refuses the same way** (decided, not built) for a folder its draft would declare: it leaves that folder undeclared, prints the
     findings and the `history:` line, and names the command above on the folder's `not declared:` line.
   - **What breaks if this is wrong.** A declaration written over such a history is refused at its commit, and its

@@ -5330,18 +5330,19 @@ Each clause starts from that fixture.
   `E-CONFIG-SOURCE` located at `refs/remotes/origin/HEAD`, its `next:` holding `git remote set-head origin --auto`,
   and writes no file. After `git remote set-head origin --auto`, each of the three runs writes no `default_branch`
   key, and the second line of its text output is `default branch: main`.
-- In A, `tessr init --defaults --preset decisions` run on `feature` writes no `default_branch` key; the second line of its
-  text output is `default branch: main`; its `next` is `git add .tessera && git commit -m "Declare Tessera
-  registries"; then land that commit on main (merge or pull request), and run it again: git fetch origin && tessr init`, and
-  holds no `git push`. Run on a detached `HEAD`, its `next` is the same. Run on `main`, its `next` is `git add
-  .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr init`.
+- In A, `tessr init --defaults --preset decisions` run on `feature` writes no `default_branch` key; the second line of
+  its text output is `default branch: main`; its `next` is `git add .tessera && git commit -m "Declare Tessera
+  registries"; then land that commit on main (merge or pull request), and set up this clone: git fetch origin && tessr
+  init` (amended on 2026-12-07), and holds no `git push`. Run on a detached `HEAD`, its `next` is the same. Run on
+  `main`, its `next` is `git add .tessera && git commit -m "Declare Tessera registries" && git push origin main && tessr
+  init`.
 - In a repository with no remote that holds no branch `main`, `master`, or the one git's `init.defaultBranch` names,
-  `tessr init --defaults --preset decisions` run on `feature` writes `default_branch = "feature"`, and the second
-  line of its text output is `default branch: feature`. With `main` held, the same run on `feature` writes
-  `default_branch = "main"`, the second line reads `default branch: main`, and its `next:` is `git add .tessera &&
-  git commit -m "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and run it again: tessr
-  init`; with `init.defaultBranch` set to `trunk` and both `trunk` and `main` held, it writes `trunk`; in a
-  repository with no commit, it writes the branch `HEAD` names.
+  `tessr init --defaults --preset decisions` run on `feature` writes `default_branch = "feature"`, and the second line
+  of its text output is `default branch: feature`. With `main` held, the same run on `feature` writes `default_branch =
+  "main"`, the second line reads `default branch: main`, and its `next:` is `git add .tessera && git commit -m "Declare
+  Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr init`; with
+  `init.defaultBranch` set to `trunk` and both `trunk` and `main` held, it writes `trunk`; in a repository with no
+  commit, it writes the branch `HEAD` names.
 - **Every verb reads the record.** In A, with a configuration naming no default branch and one Registry committed on
   `main`, pushed and converged, `tessr check --tree staged`, `tessr check --tree worktree`, `tessr status`, `tessr
   resolve <id>`, `tessr brief <id>`, `tessr mint <key> "<title>"`, `tessr adopt <path>`, `tessr setup converge
@@ -6021,10 +6022,10 @@ In a clone of a repository with a remote `origin` whose default branch `main` th
   commit hooks before that `next:` (AC-421);
 - with that file in the working tree and on no commit of `main`, `tessr init` exits 1, writes nothing, prints the line
   `unchanged .tessera/registries.toml`, and the same `next:`;
-- with that file committed on `main` and not pushed, `tessr init` exits 1, and its `next:` is `git push origin main
-  && tessr init`; with that commit on a branch `feature` checked out instead, its `next:` is `land the commit of
-  .tessera on main (merge or pull request), and run it again: git fetch origin && tessr init`; in each, the `next` of its `--json`
-  refusal is the same;
+- with that file committed on `main` and not pushed, `tessr init` exits 1, and its `next:` is `git push origin main &&
+  tessr init`; with that commit on a branch `feature` checked out instead, its `next:` is `land the commit of .tessera
+  on main (merge or pull request), and set up this clone: git fetch origin && tessr init` (amended on 2026-12-07); in
+  each, the `next` of its `--json` refusal is the same;
 - once the file is on `main`, `tessr init` exits 0 and prints, in this order, the line `unchanged
   .tessera/registries.toml`, then the output of the validation, of the convergence (each declared Registry's Ledger
   ref created on the remote, its storage folder created) and of the hook's installation; afterwards
@@ -6056,12 +6057,12 @@ init` exits 1, creates no ref and writes no hook, prints the line `unchanged .te
 is `git add .tessera && git commit -m "Declare Tessera registries" && tessr init`; once that commit is made, `tessr
 init` exits 0 and its second line is `valid (default)`.
 
-In a repository with no remote and one commit on `main`, after `tessr init --defaults --preset decisions` run on `main` and `git
-switch -c feature`, `tessr init` exits 1, and its `next:` is `git add .tessera && git commit -m "Declare Tessera
-registries"; then land that commit on main (merge or cherry-pick), and run it again: tessr init`; once that commit is made on
-`feature`, its `next:` is `land the commit of .tessera on main (merge or cherry-pick), and run it again: tessr init`; in each, the
-`next` of its `--json` refusal is the same. Once `main` holds that commit, `tessr init` run on `feature` exits 0 and
-its second line is `valid (default)`.
+In a repository with no remote and one commit on `main`, after `tessr init --defaults --preset decisions` run on `main`
+and `git switch -c feature`, `tessr init` exits 1, and its `next:` is `git add .tessera && git commit -m "Declare
+Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr init`; once that
+commit is made on `feature`, its `next:` is `land the commit of .tessera on main (merge or cherry-pick), and set up this
+clone: tessr init`; in each, the `next` of its `--json` refusal is the same. Once `main` holds that commit, `tessr init`
+run on `feature` exits 0 and its second line is `valid (default)`.
 
 `tessr init --plan` says what `tessr init` would do from the same state. On a fixture whose
 Default branch declares `decisions` and whose `docs/lexicon.md` holds one row, `Ledger`, cited once, in three states:
@@ -8027,8 +8028,11 @@ block:
   writes no `[horizon]` key, reads from the root, records `ADR-4` removed again, and `tessr mint adr "Six"` grants
   `ADR-6`, never `ADR-4`; `tessr adopt` of a new file stating 4 refuses `E-ADOPT-NUMBER-TAKEN`;
 - with the configuration's history rewritten so that no commit declares a start, the reinstall reads from the root,
-  and declaring `plan` again refuses `E-HISTORY-NUMBER` for `PLN-1`, naming the deletion and the re-addition, its
-  `next:` `move the horizon past the deletion: tessr setup horizon <deletion, 40 hex>`, which runs as printed;
+  and declaring `plan` again, `tessr setup declare docs/plan --key plan --prefix PLN`, refuses `E-HISTORY-NUMBER`
+  for `PLN-1`, naming the deletion and the re-addition, then the `history:` line, which ends `tessr setup horizon
+  <deletion, 40 hex>`, and writes nothing; its `next:` is `tessr setup declare docs/plan --key plan --prefix PLN
+  --reused PLN-1`, which, run as printed, writes `[registries.plan.reused]` with the key `1`; the `history:` line's
+  command, run as printed instead, writes the move (amended on 2026-12-07; decided, not built);
 - in Local mode the remote part is one `git update-ref --stdin` transaction, the clone's `refs/tessera/cleared` is
   kept and its `start` file holds S1, and the apply's last line is `next: git commit -m "Clear Tessera"`, which runs
   as printed;
@@ -9343,11 +9347,11 @@ On a fixture with a remote whose `main` holds three commits of `docs/adr/001-a.m
   each Registry it declares judged as its initialisation, the hook's adoption writes no Ledger, and the hook prints
   `tessr: notice[config]: the default branch holds no configuration, and this tree declares the first one: land
   it`, then `  next: git push origin main && tessr init`;
-- until that push, `tessr mint adr "X"`, `tessr sync`, `tessr adopt docs/adr`, `tessr retire ADR-1` and `tessr
-  status` are each refused `E-CONFIG-SOURCE`, exit 1, each `next:` `git push origin main && tessr init`; with a
-  branch `feature` at that commit checked out, each `next:` is `land the commit of .tessera on main (merge or pull
-  request), and run it again: git fetch origin && tessr init`; a provisional mint is not refused; the editor's reads in that
-  clone answer as AC-222 states for a default branch that holds no `.tessera/`;
+- until that push, `tessr mint adr "X"`, `tessr sync`, `tessr adopt docs/adr`, `tessr retire ADR-1` and `tessr status`
+  are each refused `E-CONFIG-SOURCE`, exit 1, each `next:` `git push origin main && tessr init`; with a branch `feature`
+  at that commit checked out, each `next:` is `land the commit of .tessera on main (merge or pull request), and set up
+  this clone: git fetch origin && tessr init` (amended on 2026-12-07); a provisional mint is not refused; the editor's
+  reads in that clone answer as AC-222 states for a default branch that holds no `.tessera/`;
 - until that push, no `next:` printed by `init`, the hook, `check` or `status` names the commit already made, and
   each one that names a command runs as printed (AC-39);
 - after `git push origin main && tessr init`, run as printed, `adr` holds `ADR-1` and `ADR-2` bound, `tessr mint adr
@@ -9416,10 +9420,10 @@ In a repository with no remote and three commits on `main`, holding the same two
 - `tessr init --defaults` writes both hooks; before the commit, `tessr mint adr "X"` is refused, its `next:` `git add
   .tessera && git commit -m "Declare Tessera registries" && tessr init`;
 - with a branch `feature` checked out and `.tessera` not committed, its `next:` is `git add .tessera && git commit -m
-  "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and run it again: tessr init`; once the
-  configuration is committed on `feature` through the hook, which exits 0 and prints the `notice[config]` line
-  above with this same `next:`, its `next:` is `land the commit of .tessera on main (merge or cherry-pick), and run it again:
-  tessr init`.
+  "Declare Tessera registries"; then land that commit on main (merge or cherry-pick), and set up this clone: tessr
+  init`; once the configuration is committed on `feature` through the hook, which exits 0 and prints the
+  `notice[config]` line above with this same `next:`, its `next:` is `land the commit of .tessera on main (merge or
+  cherry-pick), and set up this clone: tessr init`.
 
 In an unborn Local-mode repository, the first commit keeps the judgement AC-19 proves: its own configuration, its
 absent Ledger projected with the day of the commit. In such a repository holding untracked `docs/adr/0001-a.md` and
@@ -11791,11 +11795,21 @@ On the fixture of the criterion before this one:
 - on a variant where `NOTE-3.md` is added, then deleted before both deletions, `NOTE-3` is recorded removed, as
   without the table;
 - `--reused NOTE-7`, and `--reused NOTE-9`, a number no file ever stated, each exit 1 with `E-HISTORY-REUSED` and
-  write nothing;
+  write nothing; given beside `--reused NOTE-2 --reused NOTE-5`, its `next:` is `tessr setup declare docs/notes
+  --prefix NOTE --reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07; decided, not built);
+- `--reused NOTE-2` alone exits 1 with the `E-HISTORY-NUMBER` of `NOTE-5` and the line `history: 1 number of notes
+  was given to two documents; the horizon that clears it is <D5 sha12>, which leaves <a> of <b> commits read: tessr
+  setup horizon <D5, 40 hex>`, its `next:` the command above (amended on 2026-12-07, as built);
+- `--reused SE-2`, and `--reused NOTE2`, beside `--reused NOTE-5`, each exit 1 with `E-CLI-USAGE`, `--reused takes an id
+  of the registry notes; expected NOTE-<n>, found <given>`, write nothing, and read no history; the `next:` is `tessr
+  setup declare docs/notes --prefix NOTE --reused NOTE-5`, which, run as printed, exits 1 with the `E-HISTORY-NUMBER` of
+  `NOTE-2`, its `next:` naming `--reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07; decided, not built);
 - a configuration whose table names for `5` a first-parent commit that deletes no file stating 5, or a commit of a
-  merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by `tessr
-  adopt docs/notes --plan` and by `tessr setup converge`, and by the commit hook, whose `E-CHECK-LEDGER` carries it;
-  no Ledger is written;
+  merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by `tessr adopt
+  docs/notes --plan` and by `tessr setup converge`, and by the commit hook, whose `E-CHECK-LEDGER` carries it; no Ledger
+  is written; its `next:` is `set registries.notes.reused.5 = "<D5, 40 hex>", the commit that deleted its earlier
+  document`, and for an entry `7` naming a commit that deletes no file stating 7, `remove registries.notes.reused.7: the
+  history read gives 7 to one document` (amended on 2026-12-07, as built);
 - on a variant where `NOTE-2.md` is deleted and added with other content a second time, a table that names the first
   deletion is refused `E-HISTORY-NUMBER` for `NOTE-2`, naming the second deletion, and a table that names the second
   is adopted;
@@ -11824,9 +11838,10 @@ On a fixture with a remote and no configuration landed, holding `proposals/0001-
 - `tessr setup declare proposals --prefix SE --candidates all` writes no `candidates` line, and the declaration of
   `proposals/testing` is then refused `E-CONFIG-SEMANTIC` with the `next:` `give each registry its own directory, or
   have registries.proposals hold only the files its template names: candidates = "named" in its storage table`;
-- on a folder holding `0001-a.md` and `notes.md` alone, the command writes no `candidates` line and prints the hint,
-  which ends with the command as typed and `--candidates named`; with `--candidates named` it writes the line and
-  counts `notes.md` as no candidate;
+- on a folder holding `0001-a.md`, `0002-b.md` and `notes.md` alone, the command writes no `candidates` line and
+  prints the hint, which ends with the command as typed and `--candidates named`; with `--candidates named` it writes
+  the line and counts `notes.md` as no candidate; on a folder holding `0001-a.md` and `notes.md` alone, one record,
+  it prints no hint;
 - `--candidates some`, and `--candidates named` with `--global`, are `E-CLI-USAGE`.
 
 ## AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
@@ -11858,7 +11873,12 @@ On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.m
 - every id of the Registry is written with four digits in the text and in the `--json` answer of `brief`, `resolve`,
   `cites`, `citers`, `status` and `check`, in each tool's answer on the MCP door, in the hover and the completion of
   the LSP door, and in the Knowledge base file: a search of those outputs for `SE-` followed by fewer than four digits
-  finds only text quoted from the document;
+  finds only text quoted from the document and the tokens a rewriter plans from it, which keep their digits as
+  written (amended on 2026-12-07);
+- on a variant where `OLD` is a Former prefix of `proposals` and a document writes `OLD-296` and `OLD-0296`, `tessr
+  check` refuses each `E-CITE-STALE`, the one rewrite of `OLD-296` being `SE-296` and that of `OLD-0296` being
+  `SE-0296`, as each finding states it; `tessr fix` writes them so; a finding that names the Entry, and a
+  `next:` that names it as a command's argument, write `SE-0296`;
 - `tessr check` names a token `SE-0999` of no Entry as `SE-0999`, and exits 1 for it alone: neither `SE-296` nor
   `SE-0296` is a finding, and `tessr fix --plan` plans no rewrite of either;
 - `tessr mint proposals "Next"` prints `SE-0297` and writes `proposals/0297-next.md`; a draft of the Registry,
@@ -11892,7 +11912,9 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
   `NOTE-1.limits`, the line of the definition in `NOTE-4` once, and the line of `README.md`, each ending `· link`; it
   lists `NOTE-3` once, on a line that does not end `· link`; it lists no line for the link `NOTE-1.md` holds, and
   none for the two links of `NOTE-5.md`;
-- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, and `--json` gives each `"kind": "link"`;
+- `tessr brief NOTE-2` lists `NOTE-1` and `NOTE-1.limits` among its cites, each once and on a line that does not end
+  `· link`, and `--json` gives neither item a `kind`: the kind of each is in the citers of `NOTE-1`, as above
+  (amended on 2026-12-07);
 - the answer of `/v1/citers` for `NOTE-1`, the MCP door's `citers` for it and the language server's references on
   its title hold the same four places with the kind `link`, and `NOTE-3`'s with the kind `address`;
 - `tessr check` exits 1 with two findings, `E-LINK-ANCHOR` for `#nowhere` and `E-LINK-TARGET` for `NOTE-9.md`, and
@@ -11900,7 +11922,8 @@ Scope` and `## Limits`, and `NOTE-2.md` to `NOTE-5.md`, where:
 - with `check_links = false` declared for `notes`, `tessr check` exits 0 and `tessr brief NOTE-1` prints the same
   cited by lines; `tessr system graph --json` lists the two links of `NOTE-2.md` with `to` `NOTE-1` and
   `NOTE-1.limits`, `code` `null` and `judged` `false`, the two of `NOTE-5.md` with `to` `null` and `judged` `false`,
-  and the link of `README.md` with `judged` `true`;
+  and no item for the link of `README.md`, a file that is no Entry's document, as it lists no Citation of that file;
+  without `check_links = false`, it lists the two links of `NOTE-2.md` with `judged` `true` (amended on 2026-12-07);
 - with `NOTE-2.md` matched by `citations.history`, its two lines in the brief of `NOTE-1` end as a history Citer's
   line ends, and `tessr check` gives no finding for the file; matched by `citations.exclude`, it has no line;
 - on a variant where the shape of `notes` declares `cited_from = ["notes"]`, the link of `README.md` is no finding,
@@ -11966,8 +11989,8 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
   init` prints two `not adopted:` lines, `docs/notes` first, and ends `next: tessr adopt docs/notes docs/specs --plan;
   then, once adopted: tessr init`;
 - in Local mode the declaration ends `next: git add .tessera/registries.toml && git commit -m "Declare Tessera
-  registries" && tessr init`; on another branch it ends `then land that commit on main (merge or pull request), then
-  git fetch origin && tessr init`;
+  registries" && tessr init`; on another branch it ends `; then land that commit on main (merge or pull request), and
+  set up this clone: git fetch origin && tessr init`;
 - once the configuration has landed, in a clone whose hook Tessera wrote, the declaration of a further folder
   `docs/rfcs` ends `&& git push origin main && tessr adopt docs/rfcs --plan`;
 - no run of `tessr init` in this criterion grants a number to a file whose name states none;
