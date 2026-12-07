@@ -1299,7 +1299,7 @@ a file.
   - **What breaks if this is wrong.** Written by default wherever a file is unnumbered, `"named"` would leave out a
     record that waits for its number, in silence; the two cases above are those where the tree itself shows that the
     other files belong to another numbering.
-- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--reused`, and the history read before the
+- *Amended* on 2026-12-06 (RUL-199): **`--reused`, and the history read before the
   write.** `tessr setup declare` makes the history read of the Registry it declares (ADR-5.2) before it writes. Where
   the read finds numbers given to two documents, the command refuses with every `E-HISTORY-NUMBER` finding and the
   `history:` line, writes nothing, and exits 1; `--plan` prints the same and exits 1.
@@ -1311,7 +1311,7 @@ a file.
     in the same write as the declaration. A number the history read gave to one document is refused
     `E-HISTORY-REUSED`, nothing written: `<id>: the history read gives <n> to one document; expected a number
     E-HISTORY-NUMBER names, found <id>`. A number named by a finding and by no option keeps the refusal above.
-  - **`init` refuses the same way** for a folder its draft would declare: it leaves that folder undeclared, prints the
+  - **`init` refuses the same way** (decided, not built) for a folder its draft would declare: it leaves that folder undeclared, prints the
     findings and the `history:` line, and names the command above on the folder's `not declared:` line.
   - **What breaks if this is wrong.** A declaration written over such a history is refused at its commit, and its
     `next:`, which names that commit, leads to an error (section 2.24.2).

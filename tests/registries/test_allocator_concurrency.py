@@ -12,6 +12,7 @@ two clones' mints over a fixed real time, which the load of other tests would sk
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import statistics
@@ -34,6 +35,9 @@ AC9_PER_CLIENT = int(os.environ.get("TESSR_AC9_PER_CLIENT", "100"))
 SINGLE_MINTS = int(os.environ.get("TESSR_SINGLE_MINTS", "200"))
 FAIRNESS_SECONDS = float(os.environ.get("TESSR_FAIRNESS_SECONDS", "20"))
 REF = "refs/tessera/alloc/dec"
+AC8_ANSWER_SECONDS = 90.0
+"""The answer bound each of AC-8's engines names: the default retry budget's, twice the sum of 30 s and 15 s (UG-21.1),
+so the series runs at the default budget, which no environment of the harness raised."""
 
 
 def mint_many(clone, label, numbers, latencies, errors, count=None, seconds=None):
@@ -257,6 +261,11 @@ def test_ac8_two_clones_two_branches(world):
         assert results[clone][2] == [], f"{clone.name}: failed mint (the harness does not retry) {results[clone][2][:1]}"
     numbers = results[clones[0]][0] + results[clones[1]][0]
     assert len(numbers) == 2 * AC8_PER_CLONE and len(set(numbers)) == 2 * AC8_PER_CLONE, "duplicate numbers"
+    for clone in clones:
+        endpoint = json.loads((clone / ".git/tessera/engine.json").read_bytes())
+        assert endpoint.get("answer_seconds") == AC8_ANSWER_SECONDS, (
+            f"{clone.name}: engine.json names answer_seconds {endpoint.get('answer_seconds')!r}; the series ran at the "
+            f"default retry budget, whose answer bound is {AC8_ANSWER_SECONDS} s (RUL-201, AC-8 is not eased)")
     for clone in clones:
         world.commit_all(clone, f"entries from {clone.name}")
         world.git(clone, "push", "-q", "origin", "HEAD")

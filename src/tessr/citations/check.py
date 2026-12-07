@@ -1918,13 +1918,19 @@ class Undecided:
     found: str
     landed: str
     branch: str | None = None
+    after: str = ""
+    """The line the refusal printed after its last finding, the `history:` line of a history read (ADR-5.2)."""
 
 
 def _refusal(exc: TesseraError) -> Undecided:
     """A refusal convergence would make, decided the same way wherever the registry is declared: a file stating a
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
-    by its own `next:`."""
+    by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2)."""
     first = exc.diagnostics[0]
+    if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
+        found = "; ".join(f"{diag.code} at {diag.location}: {diag.message} (found {diag.found})"
+                          for diag in exc.diagnostics)
+        return Undecided(found, first.next, first.next, exc.diagnostics[-1].after)
     found = f"{first.code} at {first.location}: {first.message} (found {first.found})"
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then converge and adopt the "
@@ -2275,7 +2281,8 @@ def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None 
     return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key),
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
-                      ledger.undo_first(key, undo, item.branch if declared else item.landed), path=NOWHERE)
+                      ledger.undo_first(key, undo, item.branch if declared else item.landed), path=NOWHERE,
+                      after=item.after)
 
 
 STOP_SHALLOW = "shallow"

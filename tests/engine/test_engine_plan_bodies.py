@@ -56,7 +56,7 @@ def _planned(body: dict[str, Any]) -> dict[str, tuple[str, tuple[Any, ...]]]:
         "/v1/clear": ("clear", (body, True)),
         "/v1/detect": ("detect", (["dec"], True, False)),
         "/v1/declare": ("declare_registry", ("docs/elsewhere", None, None, "A title", True,
-                                              {"debt": [], "history": [], "exclude": [], "fix": []}, None, None, [])),
+                                              {"debt": [], "history": [], "exclude": [], "fix": []}, None, None, [], [])),
         "/v1/horizon": ("setup_horizon", ("HEAD", True)),
         "/v1/mint": ("mint_plan", (MintRequest("dec", "A title", False, (), None, True),)),
         "/v1/fetch": ("fetch", (True,)),

@@ -65,8 +65,9 @@ socket closed with bytes unread is reset, and macOS drops on a reset what its pe
 it (hosted macOS 26 runner, 2026-12-06); Linux keeps it. A longer body is not read, and its connection closed as
 before."""
 ANSWER_MARGIN_SECONDS = 15.0
-"""What one ledger write takes beyond the mint retry budget, counted in the answer bound (UG-21.1): the cycle that
-crosses the budget, the yield wait of at most one cycle, and the entry's write."""
+"""What one operation is given beyond the mint retry budget in the answer bound (UG-21.1, ADR-3.3.4): two cycles of
+the machine and the Entry's write. A Ledger write that retries past them sends interim answers (`Engine.lost`), so
+the margin never stands for a count of attempts."""
 SHUTDOWN_PATH = "/v1/shutdown"
 BEFORE = "before"
 READ = "read"
@@ -151,6 +152,11 @@ class SerialQueue:
             taken = list(self._items)
             self._items.clear()
             return taken
+
+    def waiting(self) -> list["Progress"]:
+        """The progress of every request waiting on the queue, in queue order."""
+        with self._ready:
+            return [progress for _, _, progress in self._items]
 
     def __len__(self) -> int:
         with self._ready:
@@ -242,6 +248,10 @@ class Engine:
         self.started = time.monotonic()
         self.port = 0
         self.queue = SerialQueue()
+        # The progress of each request the side effect on the worker serves, a mint group's every request, read and
+        # written on the worker's thread alone; empty between two side effects.
+        self.serving: list[Progress] = []
+        service.lost = self.lost
         # The connections being answered: each from its acceptance, or from its next request line once an answer
         # was written on it, until its answer is written. The stop waits for none to be left (`_stop_when_replied`),
         # woken by the answer that leaves none (`leave`).
@@ -279,10 +289,24 @@ class Engine:
             if isinstance(job, MintRequest):
                 self._mint_group([(job, future, progress)] + self.queue.take_while(_is_mint))
                 continue
+            self.serving = [progress]
             try:
                 future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
             except BaseException as exc:
                 future.set_exception(exc)
+            finally:
+                self.serving = []
+
+    def lost(self) -> None:
+        """Once an attempt of a Ledger write has lost and the write goes on (ADR-2.2, *The bound*): each request the
+        write serves and each request waiting behind it on the queue told that it progresses, and sent its interim
+        answer when one is due, at most every `scopes.INTERIM_SECONDS` (`scopes.Pulse`, ADR-3.4). Run on the worker's
+        thread, which alone answers a queued request's future, so no interim answer is written to a connection whose
+        final answer is being written; a request with no client to answer has no pulse."""
+        for progress in self.serving + self.queue.waiting():
+            if progress.pulse is not None:
+                progress.pulse.received()
+                progress.pulse.tick()
 
     def _run_side_effect(self, job: Callable[[], Any], progress: "Progress") -> Any:
         self.service.begin_operation()
@@ -300,12 +324,15 @@ class Engine:
                 progress.phase = AFTER
             return outcomes, self.service.coordinate_read()
 
+        self.serving = [progress for _, _, progress in group]
         try:
             outcomes, coordinate = _side_effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
                 future.set_exception(exc)
             return
+        finally:
+            self.serving = []
         for (_, future, _), outcome in zip(group, outcomes):
             if isinstance(outcome, BaseException):
                 future.set_exception(outcome)
@@ -826,7 +853,8 @@ HANDLERS: dict[tuple[str, str], Handler] = {
             str(body.get("path", "")), _optional(body, "key"), _optional(body, "prefix"), _optional(body, "title"),
             body["plan"], {answer: [str(item) for item in body.get(answer, [])] for answer in DECLARE_ANSWERS},
             None if body.get("answers") is None else [str(item) for item in body["answers"]],
-            _optional(body, "ended"), [str(item) for item in body.get("record", [])])),
+            _optional(body, "ended"), [str(item) for item in body.get("record", [])],
+            [str(item) for item in body.get("reused", [])])),
     ("POST", "/v1/horizon"): lambda engine, body, door, build: lambda: engine.service.setup_horizon(
         str(body.get("commit", "")), body["plan"]),
     ("POST", "/v1/relink"): lambda engine, body, door, build: lambda: engine.service.relink(
@@ -861,7 +889,7 @@ class Progress:
     """How far a request got (UG-20.1, amended): before its operation began, a read, a side effect while it runs on
     the queue, or a side effect that completed; a failure names the phase so that a non-idempotent request is never
     retried blind. `pulse`: what sends the request's interim answers while a foreign scope fetch it runs receives
-    bytes (`Then`, ADR-33.2.3). `memory`: what the request remembers on every thread that serves it
+    bytes (`Then`, ADR-33.2.3), or while a Ledger write it is served by or waits behind retries (`Engine.lost`). `memory`: what the request remembers on every thread that serves it
     (`gitio.remembering`), so a remote it asks is asked once (ADR-26.2.3)."""
 
     def __init__(self, verb: str, pulse: scopes.Pulse | None = None):
@@ -1222,7 +1250,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                     payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits)
             except TesseraError as exc:
                 status = 422 if exc.exit_code == EXIT_REFUSED else 503
-                payload = {"error": exc.to_json(), "exit": exc.exit_code}
+                payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra}
             except Exception as exc:
                 status, payload = _failed_payload(exc, progress)
             if "coordinate" not in payload:
@@ -1401,7 +1429,11 @@ def _place(directory: str | bytes) -> tuple[int, int] | None:
 
 def answer_seconds(retry_seconds: float) -> float:
     """The answer bound the engine names in `engine.json` (UG-21.1): twice the sum of its mint retry budget and
-    `ANSWER_MARGIN_SECONDS`, so a side effect behind one operation that waits out the budget is answered within it."""
+    `ANSWER_MARGIN_SECONDS`, the longest silence a client waits through (ADR-3.3.4). A side effect behind one operation
+    that waits out the budget is answered within it; a Ledger write that goes on past the budget, until its eighth
+    lost attempt (ADR-2.2, *The bound*), resets the wait of every client it serves or holds on the queue with each
+    interim answer (`Engine.lost`), so the bound holds the 10 s between two of them and the attempts in flight, never
+    the whole write."""
     return 2 * (retry_seconds + ANSWER_MARGIN_SECONDS)
 
 

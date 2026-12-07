@@ -63,7 +63,7 @@ the same counter-ref commit SHAs, and byte-identical `status --json` and
 ## AC-8 — Atomic mint, two clones
 
 (no retry by the test harness: every call succeeds; each clone's engine runs at the default retry budget, which
-the test checks (decided, not built), on every platform the suite runs on). Two clones on two branches, each minting
+the test checks, on every platform the suite runs on). Two clones on two branches, each minting
 500 entries in one Registry concurrently against one remote, receive 1 000 distinct numbers; after both
 branches merge into the default branch the Registry holds 1 000 files with the ids 1 to 1 000, and the
 Ledger's counter is 1 000.
@@ -8071,8 +8071,8 @@ other bytes):
 - X and Y both deleted by commit 4, `NOTE-7` held by no file of B: the read still refuses `E-HISTORY-NUMBER`;
 - with `[horizon] start` at commit 2, the read sees Y alone and adopts it.
 
-The comparison's strictness is provisional: the replay on a real documentation repository counts the documents restored with an edit before
-this is built, and this criterion's restore bullet is ruled again then.
+The comparison is exact: a document restored with an edit is another document, which its owner declares reused
+(AC-513).
 
 ## AC-356 — tessr system lists completion and complete, and the short help's system line names shells
 
@@ -10782,7 +10782,7 @@ conditions and holds the head `H` of `adr`. Each change below is made on the rem
 - the remote unreachable: exit 2, `E-ALLOC-REMOTE`, no file, as a mint that fetches first.
 
 In every case the mint runs at most one push that no fetch of the same mint precedes; the retries that follow share
-one retry budget and (decided, not built) one count of lost attempts, both counted from that push, then
+one retry budget and one count of lost attempts, both counted from that push, then
 `E-ALLOC-CONTENTION`, exit 2, as AC-520 states.
 
 Never twice: with `a` and `b` each holding a head whose last two commits it wrote, as AC-472 asks of each, AC-8's
@@ -10811,8 +10811,8 @@ by the test, and the git commands the engine runs are traced:
   engine's first read of the remote, starts no wait;
 - a mint whose push lost to another clone's, its own fetch made less than the retry budget before, holds the
   evidence by its read-back;
-- the clone that lost never waits: it retries at once from what its read-back brought, until it wins or (decided,
-  not built) is refused as AC-520 states;
+- the clone that lost never waits: it retries at once from what its read-back brought, until it wins or is refused as
+  AC-520 states;
 - AC-8 holds, and each of its two clones is granted its 500 numbers.
 
 ## AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
@@ -11760,8 +11760,6 @@ of a foreign scope:
 
 ## AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 
-Decided, not built: the history read's report, and the refusal of `setup declare`.
-
 On a fixture with a remote and no configuration landed, whose default branch's first-parent history holds under
 `docs/notes`, in order: `NOTE-2.md` added, deleted, and added again with other content; `NOTE-5.md` added, deleted by
 a commit D5, the newest deletion of the fixture, and added again with other content; `NOTE-7.md` added, deleted, and
@@ -11782,8 +11780,6 @@ restored with the same bytes:
 - two runs of each command print the same bytes.
 
 ## AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
-
-Decided, not built: the `reused` table, and what the history read does with it.
 
 On the fixture of the criterion before this one:
 - `tessr setup declare docs/notes --prefix NOTE --reused NOTE-2 --reused NOTE-5` exits 0 and writes
@@ -11978,9 +11974,6 @@ On a fixture with a remote `origin` whose Default branch `main` holds no configu
 - two runs of each command print the same bytes.
 
 ## AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
-
-Decided, not built: the count of lost attempts, the `expected` of `E-ALLOC-CONTENTION`, and the interim answers of a
-write that retries.
 
 A write of a Ledger that loses a race retries at once. It is refused `E-ALLOC-CONTENTION`, exit 2, only once the
 retry budget has passed (`TESSR_MINT_RETRY_SECONDS`, 30 s by default) and eight of its attempts have lost, an

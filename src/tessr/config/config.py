@@ -758,6 +758,11 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                         sem(REGISTRIES_FILE, _storage_path(key, name), "S5", f"`{name}` is set on a file storage",
                             "file_name, exclude and candidates on directory storages only", f"key `{name}`",
                             f"remove `{name}` from [registries.{key}.storage]")
+                if "reused" in decl:
+                    sem(REGISTRIES_FILE, ("registries", key, "reused"), "S5",
+                        "a reused table is set on a file registry, whose rows have no history read",
+                        "reused on directory registries only", "a reused table",
+                        f"remove [registries.{key}.reused]")
         if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
@@ -1025,6 +1030,9 @@ class Registry:
     """The prefixes its ledger records and does not own while another ledger records them too (ADR-1.2), as the
     desired state read them: never its former prefixes, so a judgement reading the registry's ledger head leaves them
     out."""
+    reused: tuple[tuple[int, str], ...] = ()
+    """The numbers declared reused (`registries.<key>.reused`, ADR-5.2, RUL-199), ascending, each with the commit that
+    deleted its earlier document: the history read reads no commit at or behind that commit for that number alone."""
     horizon: str | None = field(default=None, compare=False)
     """The repository's horizon (`DesiredState.horizon`, ADR-6.2), the same for every Registry of one state, carried
     here so that every read of its Entries' history starts there; no part of the declaration, so no comparison of two
@@ -1491,6 +1499,9 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                                         decl.get("check_links", True), tuple(decl.get("names", ())),
                                         decl.get("description"), where.get("candidates", CANDIDATES_ALL),
                                         decl.get("cite_policy", RELAXED))
+        if "reused" in decl:
+            registries[key] = replace(registries[key], reused=tuple(sorted(
+                (int(number), commit.lower()) for number, commit in decl["reused"].items())))
     horizon = reg.get("horizon", {}).get("start")
     if horizon is not None:
         registries = {key: replace(registry, horizon=horizon) for key, registry in registries.items()}
