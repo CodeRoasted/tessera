@@ -1386,7 +1386,7 @@ section "Two towers".
 1. **Two acts are destructive**: moving the horizon forward (RUL-158), and clearing Tessera. **One act frees numbers**: moving the horizon. Clearing removes Tessera's state and frees none: a reinstall rebuilds the same numbers from history, and the clear's plan names the move that would free them. Retiring an entry, withdrawing a registry, purging a withdrawn registry's ledger and resetting a registry's bindings stay, and none of them frees a number.
 2. **Clearing Tessera is one verb**, `tessr setup clear`, run by a human, its plan shown first. It removes what Tessera installed in the repository and on the remote, and leaves one witness ref recording the clear and the horizon in force. Nobody has to uninstall and reinstall Tessera to reset its state. The horizon moves with `tessr setup horizon`.
 3. **A reinstall starts from the newest horizon ever declared** on the default branch, read from git history, never from the first commit. Only a rewrite of git history can take it further back.
-4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is the owner's: declare the number reused, which keeps the history of every other number, or declare the horizon past the deletion (RUL-draft-85d0dc-6). A document restored with an edit counts as another document: the comparison is exact, and stays so (RUL-draft-85d0dc-6).
+4. **A history read never gives one number two identities.** If, within the history it reads, a number was held by one document, deleted, and later held by another, the read refuses and names the commits. Its next step is the owner's: declare the number reused, which keeps the history of every other number, or declare the horizon past the deletion (RUL-199). A document restored with an edit counts as another document: the comparison is exact, and stays so (RUL-199).
 
 5. **Built with RUL-158's horizon.** A purge's `--forget-numbers` left with it: moving the horizon is the only act that frees numbers.
 
@@ -1992,7 +1992,7 @@ records and on a public corpus of numbered documents. Nothing here is built.
 
 **Informs:** RUL-157; RUL-166; RUL-170; ADR-36; ADR-1.2; ADR-12.2; ADR-21.2; ADR-26.2.1; ADR-30; ADR-35.2.3.
 
-## RUL-draft-85d0dc-6 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
+## RUL-199 — Adopting public repositories: a reused number is declared so, a nested Registry is declared by commands, number 0 and one numbering across folders stay limits, and a Registry may declare its id width
 
 **Date:** 2026-12-06.
 

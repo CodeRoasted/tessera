@@ -11709,7 +11709,7 @@ of a foreign scope:
   --follow both` prints the plan and follows nothing;
 - two runs print the same bytes.
 
-## AC-draft-85d0dc-1 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
+## AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
 
 Decided, not built: the history read's report, and the refusal of `setup declare`.
 
@@ -11732,7 +11732,7 @@ restored with the same bytes:
   and `tessr setup converge --plan` print both findings and the line, and no Ledger is written;
 - two runs of each command print the same bytes.
 
-## AC-draft-85d0dc-2 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
+## AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
 
 Decided, not built: the `reused` table, and what the history read does with it.
 
@@ -11760,7 +11760,7 @@ On the fixture of the criterion before this one:
 - no row, no `op` line and no file of the Ledger created differs from those of a fixture whose history never held the
   two earlier documents, but for the commits and the days it records.
 
-## AC-draft-85d0dc-3 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
+## AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
 
 Decided, not built: the `--candidates` option of `setup declare`, the draft's own `named`, and the `next:` of rule S3.
 
@@ -11784,7 +11784,7 @@ On a fixture with a remote and no configuration landed, holding `proposals/0001-
   counts `notes.md` as no candidate;
 - `--candidates some`, and `--candidates named` with `--global`, are `E-CLI-USAGE`.
 
-## AC-draft-85d0dc-4 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
+## AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 
 Decided, not built: what the drafts and `E-FORM-NAME` say of a name that states 0.
 
@@ -11803,7 +11803,7 @@ to `0003-c.md` beside it, no file citing another:
   template's rendering of 0;
 - `counter_start = 0` is refused `E-CONFIG-SCHEMA`.
 
-## AC-draft-85d0dc-5 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
+## AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 
 Decided, not built: the key `id_width`.
 

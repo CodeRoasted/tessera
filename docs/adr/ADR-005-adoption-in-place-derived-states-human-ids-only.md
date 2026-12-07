@@ -74,7 +74,7 @@ guessing which file a vanished one became.
     at `.` with `adr-{n:03}-{title}.md` and `rulings` at `docs/rulings` both validate, `{title}/{PREFIX}-{n}.md` at
     `.` beside `docs/rulings` is refused, and two storages at one path stay refused, as today. S8 already reads a
     candidate; S14 reads one too: a Declaring file lies inside a named storage only when its template names it.
-    - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **a Registry nested in another's folder is
+    - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry nested in another's folder is
       this rule, and it is reached by commands.** A folder that holds a numbering of its own inside a Registry's
       folder, `proposals/testing` under `proposals`, each numbered from 1, is two registries: the outer one declares
       `candidates = "named"`, and its template names no first component of the inner path. The rule stands as built:
@@ -279,7 +279,7 @@ guessing which file a vanished one became.
     - What changes in the first adoption: it adopted every number B's tree states; it now adopts such a number only
       when the read finds no other identity for it, refuses the whole initialisation otherwise, and records a removed
       number only when its documents across every gap are one.
-    - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **the read reports every such number at
+    - *Amended* on 2026-12-06 (RUL-199; decided, not built): **the read reports every such number at
       once.** It reads the whole history it covers before it refuses, and its refusal holds one `E-HISTORY-NUMBER`
       finding per number, ascending, then one line that names the Horizon that clears them all. That Horizon is the
       newest of the deleting commits the findings name, and the line states how many first-parent commits of the
@@ -293,7 +293,7 @@ guessing which file a vanished one became.
       more history at each step without having seen what the last step costs. In the adoption measurement of six
       public repositories, December 2026, one repository met six refusals in a row, and its Horizon ended where 1,458
       of the 4,720 first-parent commits of its default branch are read.
-    - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **a number its owner declares reused is read
+    - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a number its owner declares reused is read
       from its last deletion on.** `registries.<key>.reused` is a table of a directory Registry, each key a number of
       1 or more and each value the 40 hexadecimal digits of a commit:
 
@@ -327,7 +327,7 @@ guessing which file a vanished one became.
       - **Why a declaration per number, and not the Horizon alone.** The Horizon is one commit for the repository:
         moved past a deletion, it gives up the history of every number and of every Registry behind that commit, to
         settle one number. The table gives up the history of the numbers it names, and of no other.
-      - **Why the comparison stays exact** (RUL-draft-85d0dc-6). RUL-159.4 kept the comparison provisional until a
+      - **Why the comparison stays exact** (RUL-199). RUL-159.4 kept the comparison provisional until a
         replay counted the documents restored with an edit. In the adoption measurement of six public repositories,
         December 2026, the read refused 7 numbers in 2 repositories. In 4, a document held the number for less than
         five minutes and was renumbered, and another document took the number later. In 3, the same proposal came back
@@ -798,5 +798,5 @@ guessing which file a vanished one became.
 - AC-355 — A history read never gives one number two documents: a number held again after a gap by another document is refused, and the same document restored is adopted
 - AC-386 — adopt --plan and setup converge --plan on a registry with no ledger list each removed number its creation records
 - AC-465 — A Registry shares its folder, the root included: its candidates are exactly the files its file-name template names, and init adopts the records at the root where they stand
-- AC-draft-85d0dc-1 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
-- AC-draft-85d0dc-2 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused
+- AC-512 — A history read reports at once every number given to two documents, with the Horizon that clears them all, and setup declare refuses with them before it writes
+- AC-513 — A number declared reused is adopted for the document that states it last, its earlier history unread, and an entry that waives nothing is refused

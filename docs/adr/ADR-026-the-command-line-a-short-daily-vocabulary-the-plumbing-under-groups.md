@@ -1236,7 +1236,7 @@ a file.
   `--key`, it is refused `E-DECLARE-PREFIX`, its `next:` naming both `--key` and `--prefix`, since the root has no
   last component to take a key from. `E-DECLARE-PATH` is no longer raised for the root, and stays for a file, a
   missing folder, `.git`, `.tessera`, a tab and a line break.
-- *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **`--candidates`, and the folder that holds
+- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--candidates`, and the folder that holds
   another numbering.** `tessr setup declare <path> --candidates named` writes `candidates = "named"` in the storage
   table (ADR-5.2), and `--candidates all` writes no line, whatever the draft would propose. A value other than the
   two, or the option with `--global`, is `E-CLI-USAGE`.
@@ -1255,7 +1255,7 @@ a file.
   - **What breaks if this is wrong.** Written by default wherever a file is unnumbered, `"named"` would leave out a
     record that waits for its number, in silence; the two cases above are those where the tree itself shows that the
     other files belong to another numbering.
-- *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **`--reused`, and the history read before the
+- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--reused`, and the history read before the
   write.** `tessr setup declare` makes the history read of the Registry it declares (ADR-5.2) before it writes. Where
   the read finds numbers given to two documents, the command refuses with every `E-HISTORY-NUMBER` finding and the
   `history:` line, writes nothing, and exits 1; `--plan` prints the same and exits 1.
@@ -3807,4 +3807,4 @@ which change only where their output is quoted.
 - AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 - AC-463 — A commit hook that finds no tessr on PATH refuses the commit with a next: that installs it, and every form a build wrote is still recognised
 - AC-467 — Every next: line of the guide and the manual follows the grammar
-- AC-draft-85d0dc-3 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
+- AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone

@@ -60,7 +60,7 @@ Tessera must work on their documents as they are, without guessing.
   as `E-FORM-NAME` is. The slug policy is unchanged: heading addresses keep their slugs.
 - **The id never carries padding.** An Address is `<PREFIX>-<n>`, the number without leading
   zeros; zero padding exists only in file names (`ADR-001-<title>.md` is the file of `ADR-1`).
-  - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **a Registry may declare the width its ids are
+  - *Amended* on 2026-12-06 (RUL-199; decided, not built): **a Registry may declare the width its ids are
     written at.** `registries.<key>.id_width` is an integer from 2 to 9, optional; with no key an id is written
     without leading zeros, as above. With `id_width = 4`, Tessera writes the id of number 296 as `SE-0296`, and a
     number with more digits whole, as `{n:0W}` writes a file name. A section's Address takes the same id before its
@@ -96,7 +96,7 @@ Tessera must work on their documents as they are, without guessing.
       that had one: a search for the community's spelling stops finding the citations its agents write, and tools of
       that community that read the padded form miss them. Built with a gap, a surface that misses the width prints the
       other spelling beside the first; the criterion reads every answer of a fixture for an id written off the width.
-- **An id's number is at least 1** (RUL-draft-85d0dc-6, a stated limit). A file whose name states 0 under its
+- **An id's number is at least 1** (RUL-199, a stated limit). A file whose name states 0 under its
   Registry's template, `0000-use-markdown-architectural-decision-records.md` under `{n:04}-{title}.md`, holds no
   number: it is refused `E-FORM-NAME`, `counter_start` is at least 1, and a token whose digits are all `0` cites
   nothing (ADR-7.2).
@@ -105,7 +105,7 @@ Tessera must work on their documents as they are, without guessing.
     prefix: its floor, the witness of a clear, a reset (ADR-2.2, ADR-13.2). Those are the records that keep a number
     from being granted twice. In the adoption measurement of six public repositories, December 2026, one repository
     held one such record.
-  - *Amended* on 2026-12-06 (RUL-draft-85d0dc-6; decided, not built): **the drafts keep the template, and the refusal
+  - *Amended* on 2026-12-06 (RUL-199; decided, not built): **the drafts keep the template, and the refusal
     names an action that works.**
     - `init`, `setup declare` and `setup detect` no longer count a name that states 0 against a candidate template:
       the template is judged on the folder's other files. A draft that proposes it writes each such file into
@@ -120,7 +120,7 @@ Tessera must work on their documents as they are, without guessing.
       name the file has, or a template that owns it, which no template does.
   - **What breaks if this is wrong.** The limit leaves one record of such a repository without an id, and a Citation
     of it inert. Lifted wrongly, it changes what an empty counter means in every Ledger.
-- **One Registry is one folder and one template** (RUL-draft-85d0dc-6, a stated limit). A Registry's storage is one
+- **One Registry is one folder and one template** (RUL-199, a stated limit). A Registry's storage is one
   path, its template holds at most one `{title}`, and a prefix belongs to one Registry (UGD-15.8, S1). So one
   numbering whose documents lie in several sibling folders, `keps/<group>/<n>-<title>/README.md`, is not one Registry.
   A Registry declared over one of those folders holds that folder's numbers, and a Citation of a number another folder
@@ -326,5 +326,5 @@ Tessera must work on their documents as they are, without guessing.
 - AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 - AC-347 — setup detect reads only what a template reads: padding from the number field, no date as a number, no number twice, and no proposal it would refuse
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
-- AC-draft-85d0dc-4 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
-- AC-draft-85d0dc-5 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
+- AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
+- AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
