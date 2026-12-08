@@ -3476,6 +3476,17 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, asks nothing about debt, and writes no list for it.
   The owner classifies later by an outcome-only change (ADR-8.2), which needs no question.
+  - *Amended* (proposed on 2026-12-08, to sign): **the line names the stop's cause, not only its code.** It is
+    `debt: not computed: <CODE>: <message>; found <found>`, the stop's three fields. When the stop wraps a
+    finding, it starts with that finding: an absent Ledger whose initialisation convergence would refuse
+    (UG-7.1) stops at `E-CHECK-LEDGER`, and its found is that refusal,
+    `<CODE> at <location>: <message> (found <found>)`, several joined by `; `. The line is then `debt: not
+    computed: <found>, so <CODE>: <message>`, with the wrapped code first. An absent Ledger left undecided by a
+    candidate or a citation wraps no finding and keeps the first form. Both forms stay one line. `--json`'s
+    `"reason"` holds what follows `debt: not computed: `. **What breaks if this is wrong:** on
+    swiftlang/swift-evolution the plan printed `debt: not computed: E-CHECK-LEDGER: the ledger of registry
+    proposals is not in this clone, …`, which points the owner at a fetch. The cause was six `E-HISTORY-NUMBER`
+    from the history read, and nothing on the line said so.
 
 #### 2.25.3. The question
 

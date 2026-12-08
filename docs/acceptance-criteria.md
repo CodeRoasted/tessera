@@ -8965,8 +8965,10 @@ which no commit holds; and `tessr init` run under a pseudo-terminal:
   1}, "paths": ["README.md"], "default": "debt"}`;
 - in a repository whose folders hold no finding, no `debt:` line is printed and no question asked;
 - a second numbering's folder, excluded at its own question, is not asked about and none of its files is in `debt`;
-- in a clone where the draft's check exits 2, the run prints `debt: not computed: <CODE>: <message>`, asks nothing
-  about debt, and writes no `debt` list;
+- in a clone where the draft's check exits 2, the run prints `debt: not computed: <CODE>: <message>; found <found>`
+  (amended on 2026-12-08, to sign: in a shallow clone, `debt: not computed: E-CHECK-SHALLOW: this clone is shallow,
+  so the identity of cited sections cannot be judged; found a shallow clone`), asks nothing about debt, and writes no
+  `debt` list;
 - the landing commit of the saved draft passes the commit hook, every one of those findings being debt;
 - with `docs/adr/notes.md`, citing `ADR-9`, also present (amended on 2026-12-01), the
   question for `docs/adr`, at the terminal and under `--plan`, is followed by `docs/adr/notes.md is a candidate of
@@ -9056,6 +9058,17 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   "reason": null, "units": []}` and `"debt_dropped": ["docs/rfcs/0001-one.md"]`, and its text prints no `debt: not
   computed` line; the same command without `--plan` writes `check_links = false` and `[registries.rfcs.reused]` and
   removes that entry in one diff; and the commit its `next:` names passes the commit hook.
+- (amended on 2026-12-08, to sign) a debt that cannot be computed is named by its cause: on a fixture with a remote
+  whose default branch declares `adr` at `docs/adr` and `specs` at `docs/specs`, the history of `docs/specs`
+  giving the number 5 to `0005-first.md`, then, once a commit deleted it, to `0005-second.md`, and no `reused`
+  table, where `docs/notes` holds `0001-one.md`, in a clone holding the Ledger of `adr` and no other, `tessr setup
+  declare docs/notes --key notes --prefix NOTE --plan` prints exactly one `debt:` line, `debt: not computed:
+  E-HISTORY-NUMBER at SPEC-5: docs/specs/0005-first.md stated 5 until commit <c1> of <d1> deleted it, and
+  docs/specs/0005-second.md, another document, states it from commit <c2> of <d2> (found two), so E-CHECK-LEDGER:
+  the ledger of registry specs is not in this clone, and its initialisation does not decide the judged tree`, where
+  `<c1>` and `<c2>` are the first 12 hex digits of the commit that deleted `0005-first.md` and the commit that added
+  `0005-second.md`, and `<d1>` and `<d2>` are their dates; its `--json` holds `"debt": {"computed": false,
+  "reason": <that line less "debt: not computed: ">, "units": []}`.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 
