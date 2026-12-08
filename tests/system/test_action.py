@@ -1057,16 +1057,22 @@ def the_tests_workflow(name: str = "tests") -> dict:
 @pytest.mark.reads_repository
 def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_never_skip_a_verdict_job_otherwise():
     """Every part waits for `drafting` and runs only on its `false`; `linux` and `windows` run unless it says `true`,
-    so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped. The Windows and macOS
-    legs are workflows of their own, so the `tests` run that holds `linux` completes, and starts `verdict`, without
-    waiting for them; each one's own completion starts `verdict` again, which judges `windows`, and `macos` once a rule
-    requires it."""
+    so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped. The Windows leg is a
+    workflow of its own, so the `tests` run that holds `linux` completes, and starts `verdict`, without waiting for
+    it; its own completion starts `verdict` again, which judges `windows`. The macOS leg runs on no pull request
+    (the Founder's decision of 2026-12-08: its parts held every macOS runner the account has), so it has no reader to
+    ask, since `drafting` answers a pull request alone, and a push's run is never cancelled by the next push, so the
+    default branch always gets a verdict from it."""
     linux, windows = the_tests_workflow()["jobs"], the_tests_workflow("tests-windows")["jobs"]
-    macos = the_tests_workflow("tests-macos")["jobs"]
+    loaded = the_tests_workflow("tests-macos")
+    macos = loaded["jobs"]
     assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
     assert set(windows) == {"drafting", "windows-part", "windows"}, sorted(windows)
-    assert set(macos) == {"drafting", "macos-part", "macos"}, sorted(macos)
-    assert linux["drafting"] == windows["drafting"] == macos["drafting"], "one reader, the same in every leg"
+    assert set(macos) == {"macos-part", "macos"}, sorted(macos)
+    assert set(loaded["on"]) == {"push", "schedule", "workflow_dispatch"}, loaded["on"]
+    assert loaded["concurrency"]["cancel-in-progress"] is False, loaded["concurrency"]
+    assert macos["macos"]["needs"] == ["macos-part"] and "needs" not in macos["macos-part"], macos
+    assert linux["drafting"] == windows["drafting"], "one reader, the same in every leg it gates"
     reader = linux["drafting"]
     checkout = reader["steps"][0]
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}", checkout
@@ -1074,10 +1080,10 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
     assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
     assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
-    for jobs, name in ((linux, "part"), (linux, "unicode-15"), (windows, "windows-part"), (macos, "macos-part")):
+    for jobs, name in ((linux, "part"), (linux, "unicode-15"), (windows, "windows-part")):
         assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
             "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, jobs[name]["if"])
-    for jobs, name in ((linux, "linux"), (windows, "windows"), (macos, "macos")):
+    for jobs, name in ((linux, "linux"), (windows, "windows")):
         assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
             "${{ always() && needs.drafting.outputs.drafting != 'true' && ("), (name, jobs[name]["if"])
 

@@ -137,8 +137,9 @@ Pin it by commit, never by a moving tag. Its inputs are `remote` (default `origi
 ## Status
 
 Tessera is pre-alpha on every platform, and nothing is released. It runs as a Python package on Linux, macOS and
-Windows, where it needs Git for Windows. Its test suite runs on Linux and on Windows for every pull request. Its
-own User guide, user cases and command examples are Tessera registries.
+Windows, where it needs Git for Windows. Its test suite runs on Linux and on Windows for every pull request, and on
+macOS for every change that lands and nightly. Its own User guide, user cases and command examples are Tessera
+registries.
 
 ## Licence
 
