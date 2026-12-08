@@ -2026,7 +2026,10 @@ class Service:
 
     def fix(self, plan_only: bool, paths: list[str] | None = None) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
-        working tree, with the plan of every finding whose `next:` names exactly one rewrite of its text and no other
+        working tree, the first configuration judged by its own while the default branch holds none, as the CLI's
+        `check` asks (`first`, ADR-8.2), so that a `next: tessr fix` printed before the first landing does what it
+        says, the notice that configuration's landing is owed being `check`'s and the commit hook's alone; with the
+        plan of every finding whose `next:` names exactly one rewrite of its text and no other
         choice (`_fix_plan`), written only in the run's scope: with no path, every file `citations.debt` does not
         list; with `paths`, repository paths the door resolved, the files they name alone, a folder naming every file
         under it, debt files included. A path that names no file or folder of the working tree, or lies outside it or
@@ -2041,8 +2044,8 @@ class Service:
         --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan."""
         named = [self._fix_path(path) for path in paths or []]
         judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
-                              _buffers(None), None, False, plan_shapes=True)
-        outcome = {**{key: value for key, value in judged.to_json().items() if key not in FINDING_LISTS},
+                              _buffers(None), None, False, plan_shapes=True, first=True)
+        outcome = {**{key: value for key, value in judged.to_json().items() if key not in (*FINDING_LISTS, "first")},
                    "exit": judged.findings_exit}
         scope = (lambda path: any(name in ("", ROOT) or path == name or path.startswith(name + "/") for name in named)) \
             if paths else self._outside_debt()
@@ -8230,17 +8233,28 @@ class Service:
                 "registries": reports, "configuration": configuration, "deferred": deferred, "next": landing,
                 "debt_renames": [{"from": old, "to": new} for old, new in carried], "debt_dropped": dropped}
 
-    def _debt_left_empty(self, text: str) -> list[str]:
-        """Each `citations.debt` path the working tree judged with the configuration `text` leaves holding no finding
-        (ADR-8.2, ADR-26.2.21: `detect` writes no change the gate refuses): its `E-DEBT-STALE` of a file present that
-        holds none, in the order the list writes them. A file gone is not one: it is carried over its exact rename
-        (`_debt_renames`), or stays refused. None when that check cannot judge."""
-        judged = self._judged_draft(text, None, True)
+    def _debt_left_empty(self, text: str, drafting: str | None = None) -> list[str]:
+        """Each `citations.debt` path the configuration `text` leaves holding no finding the gate judges (ADR-8.2,
+        ADR-26.2.21: `detect` and `setup declare` write no change the gate refuses), in the order the list writes
+        them: each entry the working tree judged with `text` finds `E-DEBT-STALE` for a file present that holds none
+        (`checking.NO_DEBT_FOUND`); and each entry naming a file present that `text`'s own `citations.exclude` or
+        `citations.history` matches, `E-DEBT-STALE`'s two other reasons `tessr fix` removes. Those two are read from
+        `text`'s lists, never from the check's: until `text` lands, the default branch's lists judge a finding already
+        there (AC-393), and once they are `text`'s that file is never judged, so its entry is stale whatever it holds,
+        while a pattern the default branch holds and `text` removes leaves the entry needed. A file gone is not one: it
+        is carried over its exact rename (`_debt_renames`), or stays refused; nor is a folder, whose `next:` names its
+        files. `drafting`, the default branch when it holds no configuration, `text` then
+        judged as `init`'s draft is (`_judged_draft`). None when that check cannot judge."""
+        judged = self._judged_draft(text, drafting, None if drafting is not None else True)
         if isinstance(judged, Diagnostic):
             return []
         outcome, _ = judged
-        return [error.message.split(checking.STALE_LISTED, 1)[0] for error in outcome.errors
-                if error.code == "E-DEBT-STALE" and error.found == checking.NO_DEBT_FOUND]
+        own = self._worktree_state(text)
+        stale = {error.message.split(checking.STALE_LISTED, 1)[0] for error in outcome.errors
+                 if error.code == "E-DEBT-STALE" and error.found == checking.NO_DEBT_FOUND}
+        return [path for path in own.citation_debt
+                if path in stale or (self.worktree / path).is_file()
+                and (own.citation_excluded(path) or own.in_history(path))]
 
     def _debt_renames(self, state: DesiredState) -> list[tuple[str, str]]:
         """Each `citations.debt` path the working tree no longer holds and holds unchanged at a new path, with that
@@ -8397,7 +8411,9 @@ class Service:
         no terminal (`answers` None), refused `E-DECLARE-ASK`, nothing written; `ended`, the question a terminal's
         input ended at, refuses it with the end of input's message, as `init` does (ADR-26.2.25.3). The entries the answers add to the
         three lists are written with the declaration, in one write: they are the declaration's own, so the configuration
-        in flight they leave is no `E-DECLARE-MIXED` either.
+        in flight they leave is no `E-DECLARE-MIXED` either. In that write, `debt_dropped`, each `citations.debt` entry
+        the check of the configuration written, answers included, finds paid (`_debt_left_empty`, ADR-8.2: a
+        declaration drops the entries it pays) leaves the list, so the commit its `next:` names passes.
 
         `recorded`, the command line's `--record`, each a file, relative to the repository root, that holds a number
         two files of the folder state (ADR-26.2.21): it answers that number's question, as a terminal would, so that
@@ -8500,6 +8516,9 @@ class Service:
                                         command + (f" --candidates {candidates}" if candidates is not None else ""))
         text, debt, grown = self._declare_debt(text, chosen, path, rerun, plan_only, outcomes, answers, held, branch,
                                                 ended, given)
+        dropped = self._debt_left_empty(text, branch if not held else None) \
+            if tomllib.loads(text).get("citations", {}).get("debt") else []
+        text = detect.drop_citation_entries(text, "debt", set(dropped))
         if waived:
             text += f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived)
             self._worktree_state(text)
@@ -8516,7 +8535,7 @@ class Service:
                 "registries": reports, "configuration": {"source": WORKTREE, "declared_from": commit},
                 "horizon": horizon, "default_branch": branch,
                 "declared": {"key": chosen, "prefix": chosen_prefix, "title": chosen_title, "path": path},
-                "debt": debt, "grown": grown,
+                "debt": debt, "grown": grown, "debt_dropped": dropped,
                 **({"record_next": f"{rerun} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}

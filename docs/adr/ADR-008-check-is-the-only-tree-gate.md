@@ -592,7 +592,7 @@ with, including on the commits that change the configuration itself.
       listed and its next regression never blocks; refused with one hand edit each, the commit that pays debt down is
       the one Tessera makes hardest; with `fix` listing a folder's files, a rewriter accepts debt its owner was never
       asked about.
-    - *Amended* (decided on 2026-12-07, not built; AC-392, AC-395): **a declaration drops the entries it pays, and
+    - *Amended* (built on 2026-12-07; AC-392, AC-395): **a declaration drops the entries it pays, and
       `tessr fix` removes a paid entry before the first landing too.** A Registry nested in another's folder, as
       `proposals/testing` in `proposals` on swiftlang/swift-evolution, is declared by a second `setup declare`. Before
       the first landing, the first declaration asks about every finding of the tree (ADR-26.2.25.2) and lists as debt
@@ -642,7 +642,7 @@ with, including on the commits that change the configuration itself.
     that `detect` writes no change the gate refuses, `detect` drops each `citations.debt` entry its proposed
     configuration leaves holding no finding, the file present, and prints `dropped debt: <path> (no finding left)`:
     a debt whose citations resolve once the records they cite are adopted is no debt. A file gone is not dropped: it is
-    carried over its move, or stays refused. (Decided on 2026-12-07, not built; AC-395: it also drops an entry naming
+    carried over its move, or stays refused. (Built on 2026-12-07; AC-395: it also drops an entry naming
     a file present that its proposed configuration's own `citations.exclude` or `citations.history` matches, by
     `setup declare`'s rule, above.)
   - **The base** of a Judged tree is the commit `--changed` measures it against: `HEAD` for the working tree and the
@@ -758,7 +758,7 @@ with, including on the commits that change the configuration itself.
 - **The commit that adds the first configuration is judged by its own configuration** (built on 2026-11-18 for a
   default branch with no commit yet; built on 2026-11-24 for a default branch with history; ADR-1.2, "a draft
   carries structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check
-  --tree staged`, `check --tree worktree`, the commit hook and (decided on 2026-12-07, not built; AC-392) the
+  --tree staged`, `check --tree worktree`, the commit hook and (built on 2026-12-07; AC-392) the
   judgement `tessr fix` plans from judge a tree whose configuration validates by that
   configuration, each Registry it declares as its initialisation, its start judged against the start a
   reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear with an older start

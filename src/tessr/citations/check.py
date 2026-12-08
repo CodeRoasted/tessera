@@ -4838,8 +4838,8 @@ def fixing_its_path(error: Diagnostic) -> Diagnostic:
 
 DEBT_NEXT = 'remove "{path}" from citations.debt in ' + REGISTRIES_FILE
 NO_DEBT_FOUND = "a file with no such finding"
-"""What `E-DEBT-STALE` found for a listed file it holds with no finding counted as debt (ADR-8.2): the case `tessr setup
-detect` drops in its write."""
+"""What `E-DEBT-STALE` found for a listed file it holds with no finding counted as debt, neither list matching it
+(ADR-8.2): a case `tessr setup detect` and `tessr setup declare` drop in their write."""
 STALE_LISTED = " is listed in citations.debt"
 """What follows the path in `E-DEBT-STALE`'s message."""
 DEBT_MOVED_NEXT = DEBT_NEXT + "; if the file moved, write its new path in place of the old one in the commit that moves it"
