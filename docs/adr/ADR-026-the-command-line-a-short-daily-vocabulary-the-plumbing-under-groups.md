@@ -3476,6 +3476,32 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, asks nothing about debt, and writes no list for it.
   The owner classifies later by an outcome-only change (ADR-8.2), which needs no question.
+  - *Amended* (proposed on 2026-12-08, to sign): **the line names the stop's cause, not only its code.** It is
+    `debt: not computed: <CODE>: <message>; found <found>`, the stop's three fields. When the stop wraps a
+    finding, it starts with that finding: an absent Ledger whose initialisation convergence would refuse
+    (UG-7.1) stops at `E-CHECK-LEDGER`, and its found is that refusal,
+    `<CODE> at <location>: <message> (found <found>)`, several joined by `; `. The line is then `debt: not
+    computed: <found>, so <CODE>: <message>`, with the wrapped code first. If the stop wraps several findings,
+    the line gives the first one in full and counts the rest: `debt: not computed: <first>, and <n> more, so
+    <CODE>: <message>; read them all: <command> --plan --json`. Here `<n>` is the number of the others, and
+    `<command>` is the run's command as typed, `--plan` written once. An absent Ledger left undecided by a
+    candidate or a citation wraps no finding and keeps the first form. Every form is one line. `--json`'s
+    `"reason"` holds what follows `debt: not computed: ` with every wrapped finding in full, and no count and
+    no `read them all:`. **What breaks if this is wrong:** on swiftlang/swift-evolution the plan printed `debt:
+    not computed: E-CHECK-LEDGER: the ledger of registry proposals is not in this clone, …`, which points the
+    owner at a fetch. The cause was six `E-HISTORY-NUMBER` from the history read, and nothing on the line said
+    so. Printing all six in full makes a line of 1,656 characters that nobody reads.
+    - **The debt record carries the stop as data, and the line is rendered from it.** When `computed` is false,
+      the record also holds `"stop"`, the stopping finding in the wire form of a finding (`code`, `location`,
+      `message`, `expected`, `found`, `next`); `"wrapped"`, each finding it wraps in that same form, in the
+      stop's order, `[]` when it wraps none; and, only when `"wrapped"` holds two or more,
+      `"wrapped_next"`, the command `<command> --plan --json` that lists them all. When `computed` is true the
+      record is unchanged: `computed`, `reason` and `units`. The text line and `"reason"` are each rendered
+      from `"stop"`, `"wrapped"` and `"wrapped_next"`, with a wrapped finding written `<code> at <location>:
+      <message> (found <found>)`. The line is never stored, and no reader parses `"reason"` to find the cause.
+      `"reason"` stays as the joined full form for the readers that already take it; it adds no fact the
+      structured keys lack. A stored `"line"` key was the other option. It would hold a second text of the
+      same fact, and a JSON reader would still have to parse a string to find the cause's code.
 
 #### 2.25.3. The question
 
