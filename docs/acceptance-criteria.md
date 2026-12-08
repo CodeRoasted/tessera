@@ -9713,8 +9713,8 @@ In `priv`:
   computes no attribution record again;
 - after a new commit is pushed to `pub`, `tessr check` from the command line, with a Citation of a section that
   commit added, fetches once and verifies it; the commit hook and `tessr check --fetched` fetch nothing and refuse it,
-  `next:` naming `tessr system fetch`; on a drafting branch whose tree holds a Citation of an Entry `pub` granted
-  after the store's fetch, refused so, running `tessr system fetch` makes `tessr check --fetched` verify it;
+  `next:` naming `tessr system fetch`; on a drafting branch, a Citation of an Entry `pub` granted after the store's
+  last fetch is refused with that `next:`, and once that command has run, `tessr check --fetched` verifies it;
 - deleting the store and running `tessr system fetch` gives the same verdicts;
 - after a fetch that moves `pub`'s tip, the store's `refs/tessera/previous/` holds the tip and Ledger heads the
   store held before it, and the store holds no object that neither its refs nor those reach; after two fetches that
