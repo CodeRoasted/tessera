@@ -4740,7 +4740,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
     kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed)
-    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched) \
+    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched, coordinate) \
         if only is None and debt is not None else None
     foreign_findings = foreign.findings
     allowed = [error for error in kept if allows_unfinished and allowed_unfinished(error, drafted)
@@ -4839,18 +4839,23 @@ def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> d
 
 def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                 reach: "Reach", tree: Tree, state: DesiredState, bump: Form | None, debt: list[Diagnostic],
-                tokens: dict[str, Any], changed: set[str] | None, fetched: bool) -> dict[str, Any] | None:
+                tokens: dict[str, Any], changed: set[str] | None, fetched: bool,
+                coordinate: dict[str, Any]) -> dict[str, Any] | None:
     """Debt that grows (ADR-8.2): with a base (`base_commit`), each debt file holding a debt finding the run judges,
     judged whole in the judged tree and at the base, both with the state and Ledger view that judge the judged tree,
     a file moved whole read at its old path there; the findings it adds are the multiset difference of their
     identities (`debt_identity`), the judged tree's less the base's. `{"base", "files"}`, `files` one `{"path",
     "added", "before", "after"}` per file that adds one, in path order; None with no base. Read from the trees on
-    every run, never stored."""
+    every run, never stored. A judged tree that reads as its base adds none, judged with the same state and view, and
+    the base is not judged again: a staged or working tree whose stamp, `coordinate`, counts no path differing from
+    `HEAD` (UG-4.3), a commit that changes no path of its first parent (`changed_paths`)."""
     base = base_commit(git, tree)
     if base is None:
         return None
     files = sorted({error.path for error in debt}, key=lambda path: path.encode("utf-8", "surrogateescape"))
-    if not files:
+    unchanged = coordinate.get("differ") == 0 if tree.kind in ("index", "worktree") \
+        else not changed_paths(git, tree, base)
+    if not files or unchanged:
         return {"base": base, "files": []}
     if changed is None:
         after: dict[str, Counter] = {path: Counter() for path in files}
