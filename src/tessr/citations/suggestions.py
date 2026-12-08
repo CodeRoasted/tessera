@@ -58,6 +58,7 @@ CASE = (0, 0)
 LABEL = (0,)
 TITLE = (1, 0)
 DISTANCE = 2
+DIGITS = "0123456789"
 TOKENS = (3, 0)
 REFUSALS = frozenset({"E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM"})
 CONDITIONED = frozenset({"E-BRIEF-TERM"})
@@ -122,13 +123,25 @@ def _title(graph: Graph, registry: Registry, entry: EntryState) -> str | None:
     return spans[0].title if spans else None
 
 
+def one_edit(number: int) -> set[int]:
+    """The numbers whose digit string is at Damerau–Levenshtein distance 1 from `number`'s (`distance`): one digit
+    inserted, deleted or replaced, or two adjacent digits swapped. A string that opens on a zero, or is empty, writes no
+    number, since `str` never writes one so. Spelled out rather than measured against every number held, so a lookup
+    of each costs the same whatever the Registry's size."""
+    digits = str(number)
+    spelled = {digits[:at] + digits[at + 1:] for at in range(len(digits))}
+    spelled |= {digits[:at] + digit + digits[at:] for at in range(len(digits) + 1) for digit in DIGITS}
+    spelled |= {digits[:at] + digit + digits[at + 1:] for at in range(len(digits)) for digit in DIGITS}
+    spelled |= {digits[:at] + digits[at + 1] + digits[at] + digits[at + 2:] for at in range(len(digits) - 1)}
+    return {int(text) for text in spelled if text != digits and text and text == str(int(text))}
+
+
 def near_entries(entries: Mapping[int, EntryState], number: int) -> list[tuple[int, EntryState]]:
     """The entries of one Registry, by number, that resolve or are retired, at Damerau–Levenshtein distance 1 from
-    `number` as a digit string, nearest number first, then the smaller, at most `LIMIT`: the candidates of
-    `E-RESOLVE-UNKNOWN` and of `E-CITE-UNKNOWN`, whose `did you mean:` names the id a typo most likely meant."""
-    digits = str(number)
-    found = sorted((abs(held - number), held) for held, entry in entries.items()
-                   if (entry.resolves or entry.state == RETIRED) and distance(str(held), digits) == 1)
+    `number` as a digit string (`one_edit`), nearest number first, then the smaller, at most `LIMIT`: the candidates
+    of `E-RESOLVE-UNKNOWN` and of `E-CITE-UNKNOWN`, whose `did you mean:` names the id a typo most likely meant."""
+    found = sorted((abs(held - number), held) for held in one_edit(number)
+                   if held in entries and (entries[held].resolves or entries[held].state == RETIRED))
     return [(held, entries[held]) for _, held in found[:LIMIT]]
 
 
@@ -150,10 +163,10 @@ def _unknown(graph: Graph, argument: str) -> list[tuple[Any, str, str | None, st
 def _unknown_global(graph: Graph, parsed: grammar.Address) -> list[tuple[Any, str, str | None, str]]:
     """The global registry's numbers at distance 1 from an unknown one, bound or retired, each titled by its row's
     primary name."""
-    digits = str(parsed.number)
     found = []
-    for number, state in graph.names.entries.items():
-        if state not in (BOUND, RETIRED) or distance(str(number), digits) != 1:
+    for number in one_edit(parsed.number):
+        state = graph.names.entries.get(number)
+        if state not in (BOUND, RETIRED):
             continue
         row = global_row(graph.tree, graph.names, number) if state == BOUND else None
         why = "distance 1" + (RETIRED_SUGGESTION if state == RETIRED else "")

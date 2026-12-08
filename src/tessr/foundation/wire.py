@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
-from .. import quantity, stated_version
-from .errors import TesseraError, fail, operand
+from .. import quantity, stated_version, version_witness
+from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 """The configuration's file (UG-15), which the engine reads and a door names: the configuration line of a working tree
@@ -496,6 +496,20 @@ def package_digest() -> str:
     return digest.hexdigest()
 
 
+def package_witness() -> tuple[object, ...] | None:
+    """What `package_digest` reads, as `os.stat` sees it, without reading a byte (ADR-3.3.15): every file the digest walks
+    (`package_files`), by its relative path, with its size, modification and change times, device and file id; then
+    what the version is read from (`version_witness`). A file written, renamed, added or removed makes another witness;
+    one touched or rewritten with its own bytes does too, and only the digest tells it changed nothing. None when the
+    package directory cannot be walked or a file it lists is gone before its stat."""
+    try:
+        files = tuple((relative, os.stat(path)) for relative, path in package_files(os.fspath(PACKAGE)))
+    except OSError:
+        return None
+    return (tuple((relative, found.st_size, found.st_mtime_ns, found.st_ctime_ns, found.st_dev, found.st_ino)
+                  for relative, found in files), version_witness())
+
+
 def canonical_json(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -557,6 +571,49 @@ DEBT_INIT_SUBJECT = "the registries declared above give"
 DEBT_UNKNOWN_HISTORY, DEBT_UNKNOWN_UNJUDGED = "history", "unjudged"
 """Why a debt file of `status` has no count at its adoption D_f (ADR-26.2.25.6 as amended on 2026-12-08), its `--json`
 `unknown`: D_f beyond this clone's history, or a commit no check can judge."""
+
+
+INIT_COMMAND = "tessr init"
+"""`init` as the debt record's `wrapped_next` names it, before `--plan --json` (ADR-26.2.25.2)."""
+
+
+def wrapped_finding(finding: Diagnostic | dict[str, Any]) -> str:
+    """A finding a stop wraps, as the stop's `found` and the debt line write it (ADR-26.2.25.2): `<code> at
+    <location>: <message> (found <found>)`; from the finding or its wire form."""
+    shown = finding.to_json() if isinstance(finding, Diagnostic) else finding
+    return f"{shown['code']} at {shown['location']}: {shown['message']} (found {shown['found']})"
+
+
+def debt_unjudged(stop: Diagnostic, command: str) -> dict[str, Any]:
+    """The debt record of a run whose check cannot judge (ADR-26.2.25.2): `computed` false, the stop as data,
+    `stop` and each finding it wraps, `wrapped`, in the wire form of a finding, in its order, and, when it wraps two
+    or more, `wrapped_next`, `command` (the run's command as typed, without `--plan`) with `--plan --json`, which
+    lists them all; `reason`, every wrapped finding in full (`debt_unjudged_text`)."""
+    record: dict[str, Any] = {"computed": False, "units": [], "stop": stop.to_json(),
+                              "wrapped": [finding.to_json() for finding in stop.wrapped]}
+    if len(stop.wrapped) > 1:
+        record["wrapped_next"] = f"{command} --plan --json"
+    return {**record, "reason": debt_unjudged_text(record, whole=True)}
+
+
+def debt_unjudged_text(debt: dict[str, Any], whole: bool = False) -> str:
+    """The cause a debt record that was not computed names, rendered from its `stop`, `wrapped` and `wrapped_next`
+    (ADR-26.2.25.2): `<code>: <message>; found <found>` for a stop that wraps no finding; else `<wrapped>, so <code>:
+    <message>`, the wrapped findings joined by `; `, or, unless `whole` (the record's `reason`), when it wraps several,
+    the first one and a count, `<first>, and <n> more, so <code>: <message>; read them all: <wrapped_next>`."""
+    stop, wrapped = debt["stop"], debt["wrapped"]
+    cause = f"{stop['code']}: {stop['message']}"
+    if not wrapped:
+        return f"{cause}; found {stop['found']}"
+    if whole or len(wrapped) == 1:
+        return f"{'; '.join(wrapped_finding(finding) for finding in wrapped)}, so {cause}"
+    return (f"{wrapped_finding(wrapped[0])}, and {len(wrapped) - 1} more, so {cause}; read them all: "
+            f"{debt['wrapped_next']}")
+
+
+def debt_unjudged_line(debt: dict[str, Any]) -> str:
+    """The text line of a debt record that was not computed (`debt_unjudged_text`)."""
+    return f"debt: not computed: {debt_unjudged_text(debt)}"
 
 
 def debt_root_file(unit: dict[str, Any]) -> bool:

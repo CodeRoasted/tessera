@@ -1124,6 +1124,10 @@ class Diagnostic:
     after: str = ""
     """A line printed after its `next:` line, on the wire as `after` when it holds one: the `history:` line that
     follows a history read's last `E-HISTORY-NUMBER` (ADR-5.2)."""
+    wrapped: tuple["Diagnostic", ...] = ()
+    """The findings this stop wraps, in its order, when its `found` is their join (ADR-26.2.25.2): an
+    `E-CHECK-LEDGER` whose initialisation convergence would refuse. The debt record carries them as data, never
+    parsed back out of `found`. Never on the wire of the stop itself."""
     exit: int | None = field(default=None, compare=False)
     """The exit code this finding gives when it is not its code's (`CATALOG`): `E-CHECK-START` gives 2 when the
     records of the horizon are not one chain (ADR-6.2), 1 otherwise. Never on the wire."""

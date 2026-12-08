@@ -216,10 +216,11 @@ record states why the door is built as it is, where a choice was made between de
   the move as an event of the git directory's refs above, and the clone's open buffers are judged again, with the
   tokens refreshed after, as for a change of the working tree. So that the editor reports them wherever the git
   directory lies, a linked worktree's outside the window's folders included, and whatever its watcher excludes under
-  `**/*`, the server registers with the `**/*` watcher one watcher per served clone, relative to the git directory that holds them (in a linked
-  worktree, git's common directory), of `refs/tessera/**`, `packed-refs` and `tessera/scopes/**`, when the client declares
-  `workspace.didChangeWatchedFiles.relativePatternSupport`. Both watchers may report one change; the quiet period makes
-  it one judgement. A client that declares neither registration judges the move at the next change of a buffer.
+  `**/*`, the server registers with the `**/*` watcher, per served clone, watchers relative to the git directory that
+  holds each path: `refs/tessera/**` and `packed-refs` relative to git's common directory, which holds the Ledger view
+  of every worktree of the clone, and `tessera/scopes/**` relative to the worktree's own git directory, which holds its
+  Scopes' stores (ADR-33.2.3), when the client declares `workspace.didChangeWatchedFiles.relativePatternSupport`. Both
+  watchers may report one change; the quiet period makes it one judgement. A client that declares neither registration judges the move at the next change of a buffer.
   - **Why the door does not fetch instead.** The diagnostics' lane would wait on the network: up to the 60 s a lazy
     fetch is allowed, on each quiet period of a buffer holding a Citation the fetch did not bring, such as an id being
     typed. The door has no terminal to ask for a credential, and the editor, like the MCP door, is promised never to

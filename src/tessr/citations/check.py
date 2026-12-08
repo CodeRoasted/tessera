@@ -75,7 +75,7 @@ from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, j
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move
+from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
@@ -1937,23 +1937,27 @@ class Undecided:
     branch: str | None = None
     after: str = ""
     """The line the refusal printed after its last finding, the `history:` line of a history read (ADR-5.2)."""
+    wrapped: tuple[Diagnostic, ...] = ()
+    """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
+    for a candidate or a citation left undecided (ADR-26.2.25.2)."""
 
 
 def _refusal(exc: TesseraError) -> Undecided:
     """A refusal convergence would make, decided the same way wherever the registry is declared: a file stating a
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
-    by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2)."""
+    by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2).
+    The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause."""
     first = exc.diagnostics[0]
     if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
-        found = "; ".join(f"{diag.code} at {diag.location}: {diag.message} (found {diag.found})"
-                          for diag in exc.diagnostics)
-        return Undecided(found, first.next, first.next, exc.diagnostics[-1].after)
-    found = f"{first.code} at {first.location}: {first.message} (found {first.found})"
+        wrapped = tuple(exc.diagnostics)
+        return Undecided("; ".join(wrapped_finding(diag) for diag in wrapped), first.next, first.next,
+                         exc.diagnostics[-1].after, wrapped)
+    found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then converge and adopt the "
                   "renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
-        return Undecided(found, remedy, remedy)
-    return Undecided(found, first.next, first.next)
+        return Undecided(found, remedy, remedy, wrapped=(first,))
+    return Undecided(found, first.next, first.next, wrapped=(first,))
 
 
 def _unadopted(registry: Registry, member: str) -> Undecided:
@@ -2321,7 +2325,7 @@ def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None 
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
                       ledger.undo_first(key, undo, item.branch if declared else item.landed), path=NOWHERE,
-                      after=item.after)
+                      after=item.after, wrapped=item.wrapped)
 
 
 STOP_SHALLOW = "shallow"
@@ -4740,7 +4744,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
     kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed)
-    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched) \
+    grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched, coordinate) \
         if only is None and debt is not None else None
     foreign_findings = foreign.findings
     allowed = [error for error in kept if allows_unfinished and allowed_unfinished(error, drafted)
@@ -4839,18 +4843,23 @@ def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> d
 
 def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                 reach: "Reach", tree: Tree, state: DesiredState, bump: Form | None, debt: list[Diagnostic],
-                tokens: dict[str, Any], changed: set[str] | None, fetched: bool) -> dict[str, Any] | None:
+                tokens: dict[str, Any], changed: set[str] | None, fetched: bool,
+                coordinate: dict[str, Any]) -> dict[str, Any] | None:
     """Debt that grows (ADR-8.2): with a base (`base_commit`), each debt file holding a debt finding the run judges,
     judged whole in the judged tree and at the base, both with the state and Ledger view that judge the judged tree,
     a file moved whole read at its old path there; the findings it adds are the multiset difference of their
     identities (`debt_identity`), the judged tree's less the base's. `{"base", "files"}`, `files` one `{"path",
     "added", "before", "after"}` per file that adds one, in path order; None with no base. Read from the trees on
-    every run, never stored."""
+    every run, never stored. A judged tree that reads as its base adds none, judged with the same state and view, and
+    the base is not judged again: a staged or working tree whose stamp, `coordinate`, counts no path differing from
+    `HEAD` (UG-4.3), a commit that changes no path of its first parent (`changed_paths`)."""
     base = base_commit(git, tree)
     if base is None:
         return None
     files = sorted({error.path for error in debt}, key=lambda path: path.encode("utf-8", "surrogateescape"))
-    if not files:
+    unchanged = coordinate.get("differ") == 0 if tree.kind in ("index", "worktree") \
+        else not changed_paths(git, tree, base)
+    if not files or unchanged:
         return {"base": base, "files": []}
     if changed is None:
         after: dict[str, Counter] = {path: Counter() for path in files}

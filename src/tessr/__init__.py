@@ -1,6 +1,7 @@
 """Tessera: registries, desired state and atomic minting for software projects."""
 
 import os
+import stat
 from functools import cache
 from pathlib import Path
 
@@ -55,6 +56,36 @@ def installed_version() -> str:
         except (OSError, UnicodeDecodeError):
             pass
     raise Uninstalled(PACKAGE_DIRECTORY)
+
+
+def version_witness() -> tuple[object, ...]:
+    """What `stated_version` reads, as `os.stat` sees it, without reading a byte (ADR-3.3.15): the source tree's
+    `pyproject.toml`, its size, modification and change times and file id, or None where it is not a file; and, where it
+    is not, each `tessr-*.dist-info` directory beside the package directory by name, with the same of its `METADATA`, or
+    None. Two equal witnesses mean the version was read from files no write has touched since."""
+    source = PACKAGE_DIRECTORY.parents[1] / "pyproject.toml"
+    stated = _stamp(source)
+    if stated is not None:
+        return stated, ()
+    try:
+        with os.scandir(PACKAGE_DIRECTORY.parent) as entries:
+            found = sorted(entry.name for entry in entries
+                           if entry.name.startswith("tessr-") and entry.name.endswith(".dist-info"))
+    except OSError:
+        found = []
+    return None, tuple((name, _stamp(PACKAGE_DIRECTORY.parent / name / "METADATA")) for name in found)
+
+
+def _stamp(path: os.PathLike[str] | str) -> tuple[int, int, int, int, int] | None:
+    """A regular file's size, modification and change times in nanoseconds, device and file id; None for a path that is
+    no regular file."""
+    try:
+        found = os.stat(path)
+    except OSError:
+        return None
+    if not stat.S_ISREG(found.st_mode):
+        return None
+    return found.st_size, found.st_mtime_ns, found.st_ctime_ns, found.st_dev, found.st_ino
 
 
 @cache

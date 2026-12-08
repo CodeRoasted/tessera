@@ -507,8 +507,10 @@ registers `workspace/didChangeWatchedFiles` with one watcher, `**/*`, every kind
 event for a path of its working tree. In the clone's git directory, it judges again only on an event below
 `refs/tessera/` or `tessera/scopes/`, or at `packed-refs`: there a fetch, a sync or a mint moves the ledgers and the
 Scopes' stores. It ignores every other path there, which the engine writes at each request. When the client also
-declares `workspace.didChangeWatchedFiles.relativePatternSupport`, the registration holds, per served clone, a
-watcher of `refs/tessera/**`, `packed-refs` and `tessera/scopes/**` relative to the git directory that holds them, git's common directory in a linked worktree.
+declares `workspace.didChangeWatchedFiles.relativePatternSupport`, the registration holds, per served clone, watchers
+of `refs/tessera/**` and `packed-refs` relative to git's common directory, which holds the Ledger view, and of
+`tessera/scopes/**` relative to the worktree's own git directory, which holds the Scopes' stores. The two are one
+directory except in a linked worktree.
 
 The server keeps the text of every open buffer, and judges the working tree with it. A buffer equal to the disk
 changes no answer.

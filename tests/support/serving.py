@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import socket
+import sys
 import threading
 import time
 import traceback
@@ -198,3 +200,29 @@ class SelfShutdownUnreported(connections.WATCHING):
         if ready and not reported:
             time.sleep(0.01)
         return reported
+
+
+def recording_closes(monkeypatch) -> tuple[list[int | str], list[BaseException], threading.Event]:
+    """The bytes left unread on each connection the engine closes, peeked as its socket is closed, and every error a
+    connection's thread raised: a socket closed with bytes unread is reset, and on macOS a reset drops what its peer had
+    not read yet, the refusal before it included."""
+    unread: list[int | str] = []
+    errors: list[BaseException] = []
+    closed = threading.Event()
+    close = engine_module._Server.close_request
+
+    def recording(self, request):
+        request.setblocking(False)
+        try:
+            unread.append(len(request.recv(65536, socket.MSG_PEEK)))
+        except BlockingIOError:
+            unread.append(0)
+        except OSError as exc:
+            unread.append(repr(exc))
+        close(self, request)
+        closed.set()
+
+    monkeypatch.setattr(engine_module._Server, "close_request", recording)
+    monkeypatch.setattr(engine_module._Server, "handle_error", lambda self, request, address: errors.append(
+        sys.exc_info()[1]))
+    return unread, errors, closed
