@@ -171,7 +171,7 @@ tessr: debt[E-CITE-UNKNOWN]: journal.md:3:10: DEC-8 is above this clone's view o
                 "Cache with Redis"
   did you mean: tessr brief DEC-1
                 "Use Postgres"
-  next: tessr system fetch && tessr check --fetched
+  next: tessr system fetch && tessr check --fetched --debt
 ```
 
 `tessr fix <path>` writes the repairs that have exactly one answer in that file. A bare `tessr fix` never touches a

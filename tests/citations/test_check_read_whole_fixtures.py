@@ -154,3 +154,41 @@ def test_ac369_with_the_scripts_excluded_no_file_of_them_gives_a_finding(world):
     written(world, repo, {"scripts/fixtures.py": 'PADDED = "@-006"\nFAKE = "@-9999"\n'})
     judged = world.tessr(repo, "check", "--json")
     assert (judged.code, judged.json()["errors"]) == (0, []), judged.out
+
+
+UNKNOWN_ABOVE_IN_DEBT = UNKNOWN_ABOVE + " --debt"
+"""The one action of an id above the Ledger view in a debt file before a fetch (ADR-26.2.24.7, AC-369 as amended on
+2026-12-07): the fetch, then the check that states it and lists debt, the one listing that names the finding."""
+
+
+def test_ac369_a_fake_id_above_the_view_in_a_debt_file_is_fetched_and_listed_as_debt_again(world):
+    debt = REGISTRIES + '\n[citations]\ndebt = ["scripts/fixtures.py"]\n'
+    remote = world.seeded_remote(debt, {**granted(range(1, 7)), "scripts/fixtures.py": spelled('FAKE = "@-9999"\n')})
+    clone = world.clone(remote, "clone")
+    adopted = world.tessr(clone, "adopt", "docs/adr", "--json")
+    assert adopted.code == 0, adopted.out + adopted.err
+    with offline(world, clone):
+        listed = world.tessr(clone, "check", "--debt")
+        payload = world.tessr(clone, "check", "--debt", "--json").json()
+        staged = world.tessr(clone, "check", "--tree", "staged", "--debt", "--json").json()
+    assert listed.code == 0, f"debt never refuses:\n{listed.out}{listed.err}"
+    shown = listed.out + listed.err
+    assert spelled("debt[E-CITE-UNKNOWN]: scripts/fixtures.py:1:9") in shown, shown
+    nexts = [line.strip() for line in shown.splitlines() if line.strip().startswith("next: ")]
+    assert nexts == [f"next: {UNKNOWN_ABOVE_IN_DEBT}"], \
+        f"the debt finding's one next: ends --fetched --debt:\n  actual:   {nexts!r}\n{shown}"
+    items = [(item["code"], item["location"], item["next"]) for item in payload["debt"]]
+    assert items == [("E-CITE-UNKNOWN", "scripts/fixtures.py:1:9", UNKNOWN_ABOVE_IN_DEBT)], \
+        f"--json's debt item holds the same next:\n  actual:   {items!r}"
+    assert payload["errors"] == [], payload["errors"]
+    routes = [item["next"] for item in staged["debt"]]
+    assert routes == ["tessr system fetch && tessr check --tree staged --fetched --debt"], \
+        f"the route keeps the --tree of the run:\n  actual:   {routes!r}"
+    fetched = world.tessr(clone, "system", "fetch")
+    assert fetched.code == 0, fetched.out + fetched.err
+    again = world.tessr(clone, "check", "--fetched", "--debt", "--json")
+    assert again.code == 0, f"the route, run as printed, exits 0:\n{again.out}{again.err}"
+    after = [(item["code"], item["location"], item["message"], item["next"]) for item in again.json()["debt"]]
+    assert after == [("E-CITE-UNKNOWN", "scripts/fixtures.py:1:9",
+                      spelled("@-9999 was never allocated, though the ledgers were just fetched"), "correct the id")], \
+        f"the route ends on the same finding, as fetched:\n  actual: {after!r}"

@@ -472,8 +472,9 @@ answer never mixes two states of your files.
 For a number above the fetched counter, `E-CITE-UNKNOWN` keeps its verdict. Its message names the head this clone
 last fetched: `<id> is above this clone's view of the <registry> ledger, last fetched at head <12 hex>`. Its `next:`
 is one command line, the fetch and then the same `check` stating it: `tessr system fetch && tessr check --fetched`,
-with the `--tree` of the run (`--tree staged` from the commit hook). Paste the line whole: the second `check` answers
-the number as fetched, and nothing is left to do.
+with the `--tree` of the run (`--tree staged` from the commit hook). For a finding in a debt file the line ends
+`--fetched --debt`, since only `--debt` lists it. Paste the line whole: the second `check` answers the number as
+fetched, and nothing is left to do.
 
 That message always names a head. With no Ledger of that Registry in the clone and none judged as its initialisation
 (section 1.19), `check` stops at `E-CHECK-LEDGER` before any Citation's verdict (UGD-7.2).
