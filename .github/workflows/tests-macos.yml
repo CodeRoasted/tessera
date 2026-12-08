@@ -2,18 +2,15 @@
 # on hosted macOS runners, with no `continue-on-error`. Its verdict `macos` reads its parts as `linux` reads the Linux
 # ones (tools/tests_ran.py). It is not a required check; the README and the guide say Tessera runs on macOS, and this
 # leg is the run that carries that claim.
-# What runs, by event (the Founder's decision of 2026-12-08): a push to the default branch runs `not slow`, the
-# nightly schedule runs `all`, and a dispatch runs what it is given,
-# on the branch it names (`gh workflow run tests-macos --ref <branch>`), which is how a pull request's author tests it
-# on macOS. A pull request starts no run: the parallel half is 5 jobs of 25 to 40 min on runners of which an account
-# runs at most 5 at once, so on every pull request push they held every macOS slot. No run is of the event
-# `pull_request`, so `verdict` never runs after this workflow (verdict.yml), and no head drafts here: the job
-# `drafting` that tests.yml and tests-windows.yml hold answers only a pull request.
-# A push's run is never cancelled by the next push: a newer one waits while the older one ends, so a run of merges
-# closer than a run's length still ends with a verdict on the default branch, and only a waiting run is replaced.
-# The nightly starts at 01:17 UTC (02:17 in Paris in winter), off the hour that GitHub's scheduler delays and about two
-# hours before the Linux and Windows nightlies (03:23 UTC), so its 6 jobs, 5 at once and the slow part after them,
-# never queue behind their 18 parts for the account's concurrent-job limit.
+# What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
+# runs what it is given, on the branch it names (`gh workflow run tests-macos --ref <branch>`), which is how a pull
+# request's author tests it on macOS. Neither a pull request nor a push starts a run: the parallel half is 5 jobs of
+# 25 to 40 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
+# macOS slot. No run is of the event `pull_request`, so `verdict` never runs after this workflow (verdict.yml), and no
+# head drafts here: the job `drafting` that tests.yml holds answers only a pull request.
+# The schedule starts at minute 37 of 00, 06, 12 and 18 UTC: off the hour that GitHub's scheduler delays, and 20 min
+# after tests-windows.yml's, so the two legs' first parts never compete for the account's concurrent-job limit at once.
+# A run is never cancelled: each ends with a verdict, and one 6 hours later never meets it.
 # The runner is macos-26, the image `macos-latest` names on 2026-12-06 (macOS 26, arm64, 3 M1 vCPUs, 7 GB), pinned as
 # the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
@@ -26,8 +23,6 @@
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       marks:
@@ -41,7 +36,7 @@ on:
         options: ["3.12", "3.13", "3.14"]
         default: "3.12"
   schedule:
-    - cron: "17 1 * * *"
+    - cron: "37 0,6,12,18 * * *"
 permissions:
   contents: read
 env:
@@ -59,17 +54,16 @@ concurrency:
   group: tests-macos-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  # The macOS leg: the same parts as the Linux leg, on hosted macOS runners, in parallel with it. Every tool the Linux
+  # The macOS leg: the same parts as the Linux leg, on hosted macOS runners. Every tool the Linux
   # parts install is installed here from its macOS arm64 download, checked against its sha256; zsh is the system's.
   macos-part:
     name: macos part ${{ matrix.part }}
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "slow"]' || '["1", "2", "3", "4", "5"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "slow"]') }}
     env:
       PART: ${{ matrix.part }}
       SHARDS: "5"
@@ -198,7 +192,7 @@ jobs:
   # The macOS leg's verdict, as `linux` is the Linux leg's, over the macOS parts alone, so neither leg waits for the
   # other. It is not a required check.
   macos:
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
+    if: ${{ always() }}
     needs: [macos-part]
     runs-on: ubuntu-24.04
     timeout-minutes: 15

@@ -37,7 +37,7 @@ and the count of drafted acts when it drafts some, `success` when none, `failure
 one comment on the pull request, edited in place. On a head that drafts nothing after the App validated the pull
 request, the comment says what each validation granted, read from the App's own check run `validation` on the
 validation commit, which `apply` writes from the plan it applied. The tests workflow reads the check run `drafts`
-(`drafting`) and runs no test on a head that drafts acts: its jobs `linux` and `windows` are then skipped, which
+(`drafting`) and runs no test on a head that drafts acts: its job `linux` is then skipped, which
 the ruleset reads as passing. `verdict` never does: on a head that drafts acts it is in progress at best, and on any
 other head a skipped `linux` is a failed one. So a short-circuited run counts for nothing but the head it was meant
 for, which `verdict` keeps from landing, and the drafts fact can only withhold a success, never grant one.
@@ -92,9 +92,10 @@ TEXT_LIMIT = 60000
 DRAFTS = "drafts"
 """The App's check run on a head that says what it drafts: `neutral`, `external_id` the count of drafted acts, when
 it drafts some; `success` when it drafts none; `failure` when its plan is refused."""
-AFTER_VALIDATION = ("tessera", "linux", "windows")
+AFTER_VALIDATION = ("tessera", "linux")
 """The jobs a head that drafts acts cannot pass, whether or not a rule requires them: `tessera` refuses its
-Provisional ids, and the tests of both legs run after the validation. `verdict` judges them on the validated head."""
+Provisional ids, and the Linux leg's tests run after the validation. `verdict` judges them on the validated head. The
+Windows and macOS legs run on no pull request, so no rule can require their jobs (`required_jobs`)."""
 DRAFTS_WAIT = 600
 """How many seconds the tests workflow waits for the App's `drafts` on its head before it runs every test."""
 DRAFTS_POLL = 15
@@ -389,6 +390,24 @@ def job_names(text: str) -> list[str]:
     return [name for name in names if name]
 
 
+def triggers(text: str) -> set[str]:
+    """The events a workflow file names under `on`, in the forms this repository's workflows use: `on:` at the margin
+    with each event indented two spaces, or `on: <event>` and `on: [<event>, ...]` on one line."""
+    events: set[str] = set()
+    in_on = False
+    for line in text.splitlines():
+        if line and not line.startswith((" ", "#")):
+            key, _, rest = line.partition(":")
+            rest = rest.split("#", 1)[0].strip()
+            in_on = key.strip() == "on" and not rest
+            if key.strip() == "on" and rest:
+                events.update(event.strip() for event in rest.strip("[]").split(",") if event.strip())
+            continue
+        if in_on and line.startswith("  ") and not line.startswith("   ") and not line.lstrip().startswith("#"):
+            events.add(line.strip().split(":", 1)[0])
+    return events
+
+
 def workflow_of(git_dir: str, commit: str) -> dict[str, list[str]]:
     """Each check name a job of the Default branch's workflows carries, and the files that define it."""
     listed = git(git_dir, "ls-tree", "--name-only", commit, WORKFLOWS).stdout.split("\n")
@@ -401,7 +420,8 @@ def workflow_of(git_dir: str, commit: str) -> dict[str, list[str]]:
 
 def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tuple[str, str, int | None]]:
     """The required checks as jobs: the one workflow file of `commit` that defines each, its name, its integration.
-    A Refusal when a check is no job of exactly one workflow file, so the verdict fails closed."""
+    A Refusal when a check is no job of exactly one workflow file, or of one that no pull request runs, so the verdict
+    fails closed and says which rule to change, never waits for a job that cannot come."""
     files = workflow_of(git_dir, commit)
     jobs = []
     for context, integration in required_checks(api, branch):
@@ -409,6 +429,9 @@ def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tupl
         if len(defined) != 1:
             raise Refusal(f"the required check {context} is a job of {len(defined)} workflow files of {branch}, not one:"
                           f" {', '.join(defined) or 'none'}")
+        if "pull_request" not in triggers(git(git_dir, "show", f"{commit}:{defined[0]}").stdout):
+            raise Refusal(f"the required check {context} is a job of {defined[0]}, which no pull request runs: remove"
+                          f" {context} from the required checks of {branch}'s rules")
         jobs.append((defined[0], context, integration))
     return jobs
 

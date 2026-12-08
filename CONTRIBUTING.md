@@ -71,11 +71,10 @@ completes (`tessera`, within about a minute of the push), `verdict.yml` reads th
 a job that holds no credential, and the App posts it twice: its check `drafts` on the head, and one comment on the pull
 request, edited in place on each push, that names the acts the head drafts and the numbers approving it grants
 (`AC-draft-386625-1 → AC-494`), or says that it drafts none. On a head that drafts acts, the `tests` workflow runs no
-test: its job `drafting` reads the App's `drafts` from the Default branch's `ci/validator.py`, and `linux` and `windows`
-(tests-windows.yml) are skipped, with the notice "drafting head, tests run after validation". `verdict` reads such a
-head as waiting for the owner's approval (`waiting for the owner's approval: 1 draft`), never as a success, and on any
-other head it reads a skipped `linux` as failed, so the tests that let a pull request land are always those of its
-validated head.
+test: its job `drafting` reads the App's `drafts` from the Default branch's `ci/validator.py`, and `linux` is skipped,
+with the notice "drafting head, tests run after validation". `verdict` reads such a head as waiting for the owner's
+approval (`waiting for the owner's approval: 1 draft`), never as a success, and on any other head it reads a skipped
+`linux` as failed, so the tests that let a pull request land are always those of its validated head.
 
 An approval that a later push leaves behind is dismissed. When the head is no longer the approved commit, the App's
 attested validation commit on it, or a clean "Update branch" merge, `verdict` dismisses the approval as the App, with
@@ -140,17 +139,19 @@ waiting at the head of the queue when the worker reaches the first of them run a
 
 ## The tests workflow
 
-`.github/workflows/tests.yml` runs Tessera's own test suite on GitHub-hosted runners, its Linux leg, and
-`.github/workflows/tests-windows.yml` its Windows leg in parallel, on every pull request and every push to the Default
-branch; the Linux leg's verdict `linux` is a required check, and so is the Windows leg's `windows`, and `verdict` runs
-again when either completes. `.github/workflows/tests-macos.yml`, the macOS leg, runs on every push to the Default
-branch, nightly, and on a dispatch, never on a pull request: its 5 parts of 25 to 40 minutes each would hold every macOS
-runner the account has. Its verdict `macos` is not a required check. To test a pull request's branch on macOS before it
-lands, dispatch the leg on it: `gh workflow run tests-macos --ref <branch>`. Each leg installs its tools pinned: the
-Python ones from `.github/test-requirements.txt` under `--require-hashes`, and Claude Code as the native binary at the
-version `tests/fixtures/validated-claude-code-version.json` records, checked against its sha256 before it runs. That
-fixture records the version `claude plugin validate --strict` last passed at, and the suite fails when the workflow
-installs another one.
+`.github/workflows/tests.yml` runs Tessera's own test suite on GitHub-hosted runners, its Linux leg, on every pull
+request and every push to the Default branch; its verdict `linux` is a required check.
+`.github/workflows/tests-windows.yml`, the Windows leg, and `.github/workflows/tests-macos.yml`, the macOS leg, run
+every 6 hours on the Default branch (from 00:17 UTC for Windows and 00:37 UTC for macOS) and on a dispatch, never on a
+pull request or a push: their parts, 10 of up to 38 minutes on Windows and 5 of up to 40 minutes on macOS, held the
+runners every pull request waited for. Their verdicts `windows` and `macos` are not required checks, and `verdict` never
+waits for them: a rule that requires either one makes `verdict` fail, naming the check to remove from the rule. To test
+a pull request's branch on Windows or macOS before it lands, dispatch the leg on it,
+`gh workflow run tests-windows --ref <branch>` or `gh workflow run tests-macos --ref <branch>`. Each leg installs its
+tools pinned: the Python ones from `.github/test-requirements.txt` under `--require-hashes`, and Claude Code as the
+native binary at the version `tests/fixtures/validated-claude-code-version.json` records, checked against its sha256
+before it runs. That fixture records the version `claude plugin validate --strict` last passed at, and the suite fails
+when the workflow installs another one.
 
 **The linter runs before the suite.** The workflow's first check is `ruff check src tests tools ci`, at the version
 `.github/test-requirements.txt` pins and with the rules `pyproject.toml` states: defects only (an unused import or

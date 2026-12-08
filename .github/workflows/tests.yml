@@ -1,6 +1,6 @@
-# The test suite on GitHub-hosted runners, its Linux leg; tests-windows.yml runs the Windows leg, the one RUL-116
-# schedules, in parallel, and tests-macos.yml the macOS leg, on a push to the default branch, nightly and on dispatch,
-# never on a pull request.
+# The test suite on GitHub-hosted runners, its Linux leg, the one that runs on every pull request. tests-windows.yml
+# runs the Windows leg, the one RUL-116 schedules, and tests-macos.yml the macOS leg, each every 6 hours and on
+# dispatch, never on a pull request or a push (the Founder's decision of 2026-12-08).
 # Collected on 2026-11-25: 5309 tests, of which 11 are marked `slow` and 5298 are not. The slow ones read time or the
 # CPUs (single-client latency, fairness between two clones, AC-250, AC-323, and the scope fetch's timing criteria
 # AC-426 and AC-428); a test that only takes long, AC-8, AC-9, AC-43 and AC-244 among them, is in the parallel half.
@@ -36,9 +36,7 @@
 # Split six ways (run 45585992480, 2026-11-25): the slices' pytest times 766 s to 1023 s, the slow part's 522 s, the
 # run 18 min 48 s from dispatch to verdict, and 110 billed minutes (each job rounded up to the minute) against 91 for
 # the unsplit run 45410669426. The public repository's runners have 4 vCPUs.
-# The Windows leg runs in tests-windows.yml, a workflow of its own: a run is complete, and its completion starts
-# `verdict`, only once every job of it ends, and the Windows parts take up to 40 min more than the Linux ones. The macOS
-# leg runs in tests-macos.yml, a workflow of its own since it runs on other events.
+# The Windows and macOS legs are workflows of their own, since they run on other events.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 # A pull request's head that drafts acts runs no test (CONTRIBUTING.md, "The owner's approval validates"): the job
 # `drafting` reads, from the Default branch's `ci/validator.py`, the App's check run `drafts` that verdict.yml posts on
