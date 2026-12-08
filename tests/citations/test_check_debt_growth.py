@@ -1,12 +1,13 @@
 """AC-389 (ADR-8.2): a commit that adds findings to a debt file passes and says so, `notice[debt]`, counting the findings
-it adds by identity against its base, never a stored count; `--json` carries `debt_grown`."""
+it adds by identity against its base, never a stored count; `--json` carries `debt_grown`. A judged tree that changes no
+path of its base adds none, and the base is not judged again."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from support.check import shim
-from support.world import index_root, remove_tree, run_bounded, write_lf
+from support.world import SRC, index_root, path_first, remove_tree, run_bounded, write_lf, write_sitecustomize
 from tessr.config.config import SCHEMA_VERSION
 
 JOURNAL = "technical_docs/journal.md"
@@ -54,8 +55,8 @@ def growth_clone(world, tmp_path: Path, name: str) -> Path:
     return clone
 
 
-def commit(world, clone: Path, tmp_path: Path, message: str):
-    return run_bounded(["git", "commit", "-q", "-m", message], cwd=clone, env={**world.env, **shim(tmp_path)},
+def commit(world, clone: Path, tmp_path: Path, message: str, *options: str):
+    return run_bounded(["git", "commit", "-q", *options, "-m", message], cwd=clone, env={**world.env, **shim(tmp_path)},
                        capture_output=True, encoding="utf-8")
 
 
@@ -141,3 +142,53 @@ def test_ac389_lines_moved_add_nothing_and_a_file_moved_whole_counts_its_old_pat
     world.git(clone, "add", "-A")
     moved = world.tessr(clone, "check", "--tree", "staged", "--json").json()
     assert (moved["errors"], moved["debt_grown"]["files"]) == ([], []), moved
+
+
+BASE_JUDGEMENTS_SHIM = """import os
+if os.environ.get("TESSR_TEST_DEBT_LOG"):
+    from tessr.citations import check as _check
+    _judge = _check._debt_judgement
+
+    def _logged(git, index, cache, view, reach, tree, *rest, **options):
+        with open(os.environ["TESSR_TEST_DEBT_LOG"], "a", encoding="utf-8") as log:
+            log.write(tree.label + "\\n")
+        return _judge(git, index, cache, view, reach, tree, *rest, **options)
+
+    _check._debt_judgement = _logged
+"""
+
+
+def judged_again(world, clone: Path, tmp_path: Path, *argv: str) -> tuple[dict, list[str]]:
+    """`check <argv> --json` answered by a fresh engine whose every judgement of debt files beside the run's own
+    (`_debt_judgement`) the shim logs by the label of the tree it judges: the answer's `debt_grown`, and the labels."""
+    directory, log = tmp_path / "debt-shim", tmp_path / "debt-judgements.log"
+    write_sitecustomize(directory, BASE_JUDGEMENTS_SHIM)
+    log.unlink(missing_ok=True)
+    world.tessr(clone, "system", "engine", "stop")
+    env = {"PYTHONPATH": path_first(directory, str(SRC)), "TESSR_TEST_DEBT_LOG": str(log)}
+    payload = world.tessr(clone, "check", *argv, "--json", env=env).json()
+    world.tessr(clone, "system", "engine", "stop")
+    return payload["debt_grown"], log.read_text("utf-8").splitlines() if log.exists() else []
+
+
+def test_ac389_a_tree_that_changes_nothing_of_its_base_is_not_judged_at_the_base(world, tmp_path):
+    clone = growth_clone(world, tmp_path, "unchanged")
+    hooked = commit(world, clone, tmp_path, "empty", "--allow-empty")
+    assert hooked.returncode == 0, hooked.stdout + hooked.stderr
+    head = world.git(clone, "rev-parse", "HEAD").strip()
+    parent = world.git(clone, "rev-parse", "HEAD^").strip()
+    for argv, base in (((), head), (("--tree", "staged"), head), (("--tree", head), parent)):
+        grown, judged = judged_again(world, clone, tmp_path, *argv)
+        assert (grown, judged) == ({"base": base, "files": []}, []), \
+            f"check {' '.join(argv)} on a tree equal to its base {base}: debt_grown {grown}, debt files judged " \
+            f"again in the trees {judged}"
+    write_lf(clone / "scratch.md", "An untracked file outside every storage, which no judgement reads: NOTE-300.\n")
+    grown, judged = judged_again(world, clone, tmp_path)
+    assert (grown, judged) == ({"base": head, "files": []}, []), \
+        f"a working tree whose stamp counts no path differing from HEAD reads as HEAD: debt_grown {grown}, debt " \
+        f"files judged again in the trees {judged}"
+    write_lf(clone / "other.md", "Still nothing cited.\n")
+    grown, judged = judged_again(world, clone, tmp_path)
+    assert (grown, judged) == ({"base": head, "files": []}, ["base"]), \
+        f"a working tree that changes other.md judges the debt file at its base once and finds no growth: " \
+        f"debt_grown {grown}, debt files judged again in the trees {judged}"

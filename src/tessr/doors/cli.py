@@ -4043,13 +4043,15 @@ AGENTS_GLOSS = "for coding agents: instructions, skills and the Claude Code plug
 
 
 def _debt_questions(debt: dict[str, Any] | None, subject: str) -> list[str]:
-    """The debt a plan prints (ADR-26.2.25.4): `debt: not computed: <CODE>: <message>` when it could not be computed;
+    """The debt a plan prints (ADR-26.2.25.4): `debt: not computed: ` and the stop's cause, rendered from the record's
+    `stop`, `wrapped` and `wrapped_next`, when it could not be computed (ADR-26.2.25.2, `wire.debt_unjudged_line`):
+    the stop and what it found, or the finding it wraps, or the first of several, the others counted and routed to;
     else, when a unit holds a finding, the debt line, then each unit's question with its default, in the order asked,
     each followed by the line of each of its files that stays an unregistered candidate (ADR-26.2.24.7)."""
     if debt is None:
         return []
     if not debt["computed"]:
-        return [f"debt: not computed: {debt['reason']}"]
+        return [wire.debt_unjudged_line(debt)]
     if not debt["units"]:
         return []
     return [wire.debt_stake_line(subject, debt["units"]),

@@ -313,8 +313,9 @@ the public half once the public repository exists.
   the floor, not the contract: section 2.9's listing with the scope is what the build owes, and a node's `cites` that
   leaves foreign Citations out is complete only once it lists them. What may follow, each a convenience whose absence
   leaves an answer true: foreign former-prefix citations (refused as unknown meanwhile, the citing text rewritten at the
-  split); the language server's `<scope>::` completion and colouring by verdict (the token stays one unmarked span);
-  and ignore entries and ranges for foreign findings (`citations.debt` holds such a file meanwhile).
+  split); the language server's `<scope>::` completion, and a grey token for a foreign Citation of a retired Entry
+  whose document the tip no longer holds (a refused one is red, ADR-25.2.6.1); and ignore entries and ranges for
+  foreign findings (`citations.debt` holds such a file meanwhile).
 - **Once the public repository exists** (decided, not built), this repository is the private half alone, and cites
   the public half through its scope (RUL-177.3):
   - **its configuration** declares `project.scope = "tessera-private"` and a `[scopes.tessera]` table naming the

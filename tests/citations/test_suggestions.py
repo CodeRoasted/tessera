@@ -134,6 +134,19 @@ def test_ac156_a_retired_number_is_labelled(world):
     assert f'  did you mean: tessr brief DEC-11\n{UNDER}"Number 11" (retired)\n' in refused(world, repo, "brief", "DEC-21").err
 
 
+def test_ac156_a_global_number_no_row_declares_is_never_suggested(world):
+    """NAME-4 allocated, its row then dropped: pending, neither bound nor retired, so of NAME-14's two numbers one
+    edit away only NAME-1 is suggested."""
+    repo = suggestion_repo(world)
+    minted = world.tessr(repo, "mint", "global", "Gate")
+    assert minted.code == 0 and minted.out.startswith("NAME-4\tdocs/names.md\n"), minted.out + minted.err
+    write_lf(repo / "docs/names.md", documents(THREE_TERMS, ALIASES)["docs/names.md"])
+    world.commit_all(repo, "the row of NAME-4 dropped")
+    assert refused(world, repo, "brief", "NAME-4").err.startswith("tessr: error[E-RESOLVE-PENDING]: NAME-4: ")
+    found = offered(world, repo, "resolve", "NAME-14")
+    assert [(item["address"], item["why"]) for item in found] == [("NAME-1", "distance 1")], found
+
+
 # -- AC-39 ----------------------------------------------------------------------------------------------------------
 
 def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
@@ -548,3 +561,22 @@ def test_near_entries_are_the_five_nearest_numbers_one_edit_away_retired_kept_un
     assert [number for number, _ in suggesting.near_entries(entries, 15)] == [5, 1]
     assert [suggesting.near_why(entry) for _, entry in suggesting.near_entries(entries, 5)][:2] == [
         "distance 1; retired", "distance 1"]
+
+
+ONE_EDIT_NUMBERS = (0, 1, 5, 9, 10, 11, 19, 20, 90, 99, 100, 101, 110, 120, 121, 211, 900, 909, 990, 999)
+"""Numbers of one to three digits, zeros and repeated digits among them, where a swap or a replacement can write the
+number itself or a string that opens on a zero."""
+
+
+def test_one_edit_spells_exactly_the_numbers_at_distance_one():
+    """`one_edit`, which `near_entries` and the global registry's `E-RESOLVE-UNKNOWN` look up instead of measuring every
+    number held: for each of `ONE_EDIT_NUMBERS`, exactly the numbers below 10 000 whose digit string `distance` puts at
+    1 from its own, which holds every number one edit can write from three digits."""
+    wrong = {}
+    for number in ONE_EDIT_NUMBERS:
+        measured = {held for held in range(10_000) if distance(str(held), str(number)) == 1}
+        spelled = suggesting.one_edit(number)
+        if spelled != measured:
+            wrong[number] = (sorted(spelled - measured), sorted(measured - spelled))
+    assert wrong == {}, "\n".join(f"{number}: spelled but not at distance 1 {extra}; at distance 1 but not spelled "
+                                  f"{missing}" for number, (extra, missing) in wrong.items())
