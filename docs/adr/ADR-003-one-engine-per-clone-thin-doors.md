@@ -142,7 +142,8 @@ working tree), and each read must answer the same question the same way whicheve
   package files and writes it to `engine.json`; every client sends its own digest. A client of
   another build stops the engine and starts its own instead of being refused; `shutdown` is
   accepted from a client of any build. Only an engine that will not stop makes the client fail,
-  `E-ENGINE-VERSION`, its `next` the step that finds the lock's holder, never a pid (AC-242, section 3.6). The
+  `E-ENGINE-VERSION`, its `next` the step that finds the lock's holder, never a pid (AC-242, section 3.6). An
+  engine whose package on disk is no longer of its build serves no request and stops (section 3.15). The
   digest is of the package's bytes as installed, so
   tessr's own repository declares a `.gitattributes` that makes a checkout hold its commit's bytes on
   every OS: `* text=auto eol=lf`, and `-text` on the test fixtures and the recorded evidence (the
@@ -662,6 +663,34 @@ engine's process has also ended.
   clone, fails whenever the removal comes before the process's end. Waited for with no bound, a process that never
   ends holds the stop for ever.
 
+### 3.15. An engine whose package changed on disk serves nothing
+
+Before it serves a request, the engine compares its build with its package on disk, the package directory it
+imported and the version its metadata states, by the build digest's own definition. When they differ, the package
+was upgraded, reinstalled or edited after the engine started: the engine refuses the request `E-ENGINE-VERSION`, 409,
+before the request's body is read, its `found` naming the package's build, and stops, its log's stop line naming the
+client's build, its own and the package's. `shutdown` is served as before.
+- **What follows.** A client of the engine's build is then stale (section 3.5): it fails `E-CLIENT-STALE` and starts
+  nothing, and a language server exits, which VS Code restarts as a server of the new build. A client of the new build
+  never reaches this engine: `engine.json` names another build, and it replaces the engine as before. So after an
+  upgrade no request is answered by the old code, whichever door sent it, and a long-lived door says so at its next
+  request.
+- **Who notices: the engine, at each request.** The engine is the one process every door's request reaches, and the
+  only one that knows which code serves it. A check in each door would cover only the doors that carry it. A check
+  when the engine is idle would change nothing: an idle engine answers no one.
+- **The definition is the digest; the cost is a stat.** The verdict is the build digest taken again from disk, which
+  costs 3.75 ms at the median for the 145 files of the installed package (measured on 2026-12-08, Python 3.12, WSL2,
+  page cache warm, median of 31). The engine may skip it while a witness shows no file changed: each file's path,
+  size, modification and change times and file id, and the metadata file's, taken once with the digest, read
+  again at each request (0.55 ms at the median, same run). A witness that differs takes the digest again; an equal
+  digest keeps the engine serving and the new witness, so a file touched or rewritten with its own bytes changes
+  nothing.
+- **Why a request is refused, not served with a notice.** An engine whose package changed on disk may run a mix of
+  builds: a module it imports after the change is the new one's. A notice would still answer with that code.
+- **What breaks if this is wrong.** A door and an engine both started before an upgrade keep answering from the old
+  code with no notice, until the idle exit or a client of another build replaces the engine; the editor shows
+  verdicts the installed build no longer gives. Refusing on a stat alone would stop an engine for a touched file.
+
 ## 4. Consequences
 
 - **Every command works with no engine running**: the first call starts one.
@@ -745,6 +774,9 @@ engine's process has also ended.
   canonical JSON) fall on routines that are not dominant in any measured row once the four fixes land, and
   each adds a compiled dependency to every platform the package runs on.
 - **The alternatives to each reason of sections 3.1 to 3.13** are stated beside it, under *Not chosen*.
+- **A stale engine found by each door, or by the engine when idle, or serving with a notice** (section 3.15): a
+  door's check covers only the doors that carry it, an idle engine answers no one, and a notice still answers
+  from the old code.
 - **Refusing an engine of another build** (the former rule). It served stale code until the idle
   timeout and its own fix could not run.
 
@@ -771,6 +803,7 @@ engine's process has also ended.
 - AC-233 — A check after an edit asks git once per tree and writes no object
 - AC-310 — Importing the CLI, and every command that ends before an engine request, loads only the CLI's own modules
 - AC-311 — The build digest is the package's bytes and version, taken without a search of the installed metadata
+- AC-draft-31f7d2-2 — An engine whose package changed on disk after it started serves no request and stops
 - AC-234 — A client whose package changed on disk stops no engine and fails once
 - AC-236 — A refused engine start retries the lock before it reports another engine
 - AC-237 — A lost answer is sent again only for a read, and a silent connection holds the stop 5 s at most

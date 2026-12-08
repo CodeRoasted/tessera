@@ -201,13 +201,33 @@ record states why the door is built as it is, where a choice was made between de
   no watcher of its own: after `initialized`, the server registers `workspace/didChangeWatchedFiles` with the client
   (`client/registerCapability`), one watcher of `**/*`, every kind, so the editor that already watches its folders
   reports each change. The door holds no platform code (inotify, polling, `ReadDirectoryChangesW`), which is the cost
-  ADR-15 refused. An event for a path in a clone's git directory is ignored: the engine and the door write there
-  (`engine.json`, the logs, the Derived index) at every request, and judging on those writes would judge forever. An
-  event for any other path of the working tree counts, a file `.gitignore` excludes included, since the door
+  ADR-15 refused. In a clone's git directory, an event counts only for the refs a judgement reads and only a
+  fetch or a write of a Ledger moves: `refs/tessera/` and `packed-refs`, which hold the Ledger view, and `tessera/scopes/`, which holds each
+  Scope's store. Every other path there is ignored: the engine and the door write there (`engine.json`, the logs, the
+  Derived index) at every request, and judging on those writes would judge forever. An event for any path of the
+  working tree outside the git directory counts, a file `.gitignore` excludes included, since the door
   judges no ignore rule (ADR-3.2); a build that writes many such files costs one judgement per quiet period. A client
   that declares no `workspace.didChangeWatchedFiles.dynamicRegistration` gets no registration, and its log's `client`
   line says the working tree is not watched: there, a change made outside the editor is judged at the next change of
   a buffer.
+- **The door never fetches, and follows a fetch made elsewhere.** A diagnostic is judged at the Ledger view and at
+  each Scope's store as they stand, and no request of the door fetches (ADR-33.2.3). A `tessr system fetch`, a
+  `tessr sync`, a mint or a command-line `check`'s lazy fetch, run in a terminal, moves those refs; the editor reports
+  the move as an event of the git directory's refs above, and the clone's open buffers are judged again, with the
+  tokens refreshed after, as for a change of the working tree. So that the editor reports them wherever the git
+  directory lies, a linked worktree's outside the window's folders included, and whatever its watcher excludes under
+  `**/*`, the server registers with the `**/*` watcher one watcher per served clone, relative to the git directory that holds them (in a linked
+  worktree, git's common directory), of `refs/tessera/**`, `packed-refs` and `tessera/scopes/**`, when the client declares
+  `workspace.didChangeWatchedFiles.relativePatternSupport`. Both watchers may report one change; the quiet period makes
+  it one judgement. A client that declares neither registration judges the move at the next change of a buffer.
+  - **Why the door does not fetch instead.** The diagnostics' lane would wait on the network: up to the 60 s a lazy
+    fetch is allowed, on each quiet period of a buffer holding a Citation the fetch did not bring, such as an id being
+    typed. The door has no terminal to ask for a credential, and the editor, like the MCP door, is promised never to
+    touch the network (UG-5.1).
+  - **What breaks if this is wrong.** Ignoring those refs, the editor keeps a refusal that `tessr check` and the
+    editor's own hover have stopped making, for as long as no buffer changes: a foreign Citation flagged as never
+    allocated for days after its Scope granted it. Fetching in the door, a slow remote freezes the squiggles of every
+    open buffer, and a keystroke can reach the network.
 - **A token is `refused` exactly where a diagnostic stands.** `refused` marks a Citation that opens nothing and
   at which a diagnostic of the same judgement stands; an ignored finding stands as no diagnostic and paints no
   token `refused`. A token is painted from the tree as it stands when the editor asks for it, a diagnostic from the
@@ -582,6 +602,7 @@ Each is stated beside the decision it lost to:
   definition span and a default colour under a theme name (section 2.5);
 - the extension deciding a line's clone, a path in place of a URI, and an OSC 8 hyperlink under the extension
   (section 2.6);
+- a fetch in the door, and ignoring every path of the git directory (section 2.6.1);
 - the end computed in the door, and an end in `tessr check --json` (section 2.7);
 - a log that resumes once writable again (section 2.8);
 - a plugin claiming more extensions than `.md`, a separate `.lsp.json`, and a `files` list (section 2.9).
@@ -618,3 +639,4 @@ Each is stated beside the decision it lost to:
 - AC-442 — Every completion item shows it is Tessera's, and resolves to the hover card
 - AC-443 — Completion answers nothing where no Citation is read
 - AC-444 — A word completion is answered from the warm graph
+- AC-draft-31f7d2-1 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches

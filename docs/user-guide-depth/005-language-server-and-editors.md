@@ -503,8 +503,12 @@ Text sync is full. `textDocument/documentLink` is not offered.
 ### 6.3. Watched files and open buffers
 
 After `initialized`, when the client declares `workspace.didChangeWatchedFiles.dynamicRegistration`, the server
-registers `workspace/didChangeWatchedFiles` with one watcher, `**/*`, every kind. It ignores an event for a path in
-a clone's git directory, and judges the clone again on any other.
+registers `workspace/didChangeWatchedFiles` with one watcher, `**/*`, every kind. It judges the clone again on an
+event for a path of its working tree. In the clone's git directory, it judges again only on an event below
+`refs/tessera/` or `tessera/scopes/`, or at `packed-refs`: there a fetch, a sync or a mint moves the ledgers and the
+Scopes' stores. It ignores every other path there, which the engine writes at each request. When the client also
+declares `workspace.didChangeWatchedFiles.relativePatternSupport`, the registration holds, per served clone, a
+watcher of `refs/tessera/**`, `packed-refs` and `tessera/scopes/**` relative to the git directory that holds them, git's common directory in a linked worktree.
 
 The server keeps the text of every open buffer, and judges the working tree with it. A buffer equal to the disk
 changes no answer.
@@ -531,7 +535,8 @@ Hover, definition, references, completion and semantic tokens answer `null` on a
 `window/showMessage`. Rename and `tessr.brief` answer a `ResponseError` carrying the error's code and message.
 
 A stale server exits. A server is stale when its package changed on disk after it started, as after an upgrade of
-`tessr`. No engine it can start is of its build, so it starts none. It answers the request that met it as a failure,
+`tessr`. The engine it used refuses it, since that engine's package changed too, and no engine it can start is of its
+build, so it starts none. It answers the request that met it as a failure,
 `E-CLIENT-STALE`, then exits with status 2. A client restarts it: VS Code does so on its own, and in another editor
 you restart the server. `tessr explain E-CLIENT-STALE` prints the code.
 

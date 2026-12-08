@@ -48,7 +48,9 @@ Purple, red and grey are the same in every theme. To change a style, add a rule 
 `editor.semanticTokenColorCustomizations`; the rule names are `enumMember:markdown`,
 `enumMember.declaration:markdown`, `enumMember.refused:markdown` and `enumMember.deprecated:markdown`.
 
-The editor never fetches. An id someone else just took stays marked until you run `tessr system fetch`. An id written
+The editor never fetches. An id someone else just took, or one another repository took after your last fetch of
+its Scope, stays marked until you run `tessr system fetch`. The mark then clears with no keystroke in an editor that
+watches files, VS Code among them, and at your next edit in another. An id written
 as code, or in a file Tessera does not read, is never marked.
 
 ## 2. Setting it up
@@ -121,8 +123,8 @@ a client that draws semantic tokens.
 ## 3. When the editor shows nothing
 
 Check that the folder you opened is the root of your clone, or in VS Code a folder above it, that the editor finds
-`tessr`, and that `tessr status` runs in your clone. After an upgrade of `tessr`, restart the editor: a server of the old build answers `E-CLIENT-STALE` until
-it restarts.
+`tessr`, and that `tessr status` runs in your clone. After an upgrade of `tessr`, the server of the old build answers its next request `E-CLIENT-STALE` and exits.
+VS Code restarts it; in another editor, restart the server.
 
 ## 4. Colour in the terminal
 

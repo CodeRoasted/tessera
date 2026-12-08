@@ -11631,8 +11631,13 @@ holds where `a` pushes first (AC-472). The same holds for `tessr mint lexicon "<
 number returned, the declaring file holds its row, and no `E-NAME-TAKEN` is printed. The same holds for every other
 act that writes a Ledger, `b` minting on top of it in the same Ledger: `tessr retire <id> --now`, `tessr retire --name
 "<name>" --now`, `tessr relink <id> <path> --now`, `tessr adopt <path>` and `tessr ledger restore <id> --now` each exit
-0, and the remote's Ledger records the act once, in the commit `a` pushed. Where the head read back is `b`'s commit
-built on the parent of `a`'s, `a`'s push is a loss, as AC-10 states.
+0, and the remote's Ledger records the act once, in the commit `a` pushed. The same holds (decided, not built) for `tessr ledger reset adr
+--confirm adr --digest <its plan's digest>` applied by `a`, `b` minting in `adr` on top of the reset commit before
+`a` reads its refs back: the apply exits 0 and answers the reset commit as its `ledger`; the remote's
+`refs/tessera/reset/adr/<k>` is the reset commit and its Ledger ref is `b`'s commit, whose parent is the reset commit;
+`a`'s next mint in `adr` exits 0 with the number after `b`'s. A reset ref read back at any other commit, or absent,
+is no win, whatever the Ledger ref reads. Where the head read back is `b`'s commit built on the parent of `a`'s, `a`'s
+push is a loss, as AC-10 states.
 
 ## AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
 
@@ -12229,3 +12234,53 @@ of `a`'s pushes for 5 s of the wall clock, and `b` mints before the first seven:
 - a mint that wins its first attempt receives no interim answer, however long that attempt took;
 - a mint whose first push never ends receives no interim answer: its client fails `E-ENGINE-LOST` once the answer
   bound has passed (AC-238).
+
+## AC-draft-31f7d2-1 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches
+
+Decided, not built: the judgement on an event below the git directory's Tessera refs and Scope stores.
+
+On the scopes fixture AC-423 describes, in `priv`, with `pub`'s store fetched and `pub` then granting `ADR-3`, a
+language server session whose client declares `workspace.didChangeWatchedFiles.dynamicRegistration`, its
+`relativePatternSupport` and `workspace.semanticTokens.refreshSupport` opens `docs/more.md`, a file of the working tree citing `pub::ADR-3`; the
+session publishes `E-CITE-UNKNOWN` at that Citation. A second clone of `priv`'s remote then mints `ADR-<n>`, the
+number after the last one `priv`'s Ledger view holds, and the buffer cites it too; the session publishes a finding at it.
+
+- The session's registration of watched files holds `**/*` and a watcher whose base is `priv`'s git directory and
+  whose patterns are `refs/tessera/**`, `packed-refs` and `tessera/scopes/**`; with a client that declares no
+  `relativePatternSupport`, it holds `**/*` alone.
+- No request of the session moves a ref of `priv` or of `pub`'s store: after a hover, a completion and a judgement,
+  `git for-each-ref` in each is byte-equal to its output before them.
+- `tessr system fetch` runs in `priv` outside the session, and the session is sent one
+  `workspace/didChangeWatchedFiles` notification holding every path the fetch created, changed or deleted in `priv`'s
+  git directory, as an editor watching `**/*` reports them. With no change of a buffer, the session publishes
+  `docs/more.md` again with no finding at either Citation, and sends `workspace/semanticTokens/refresh` after that
+  judgement.
+- The same holds when the notification holds only the paths below `$GIT_DIR/tessera/scopes/pub.git/`, for the
+  Citation of `pub`, and only those below `$GIT_DIR/refs/tessera/` and `$GIT_DIR/packed-refs`, for the Citation of
+  `ADR-<n>`.
+- A notification holding only `$GIT_DIR/tessera/engine.json`, the engine's log and the server's own log starts no
+  judgement; and once the judgement a fetch's notification started is published, the session judges nothing more
+  while no path changes outside it.
+- With a client that declares no dynamic registration of watched files, the findings stay until the next change of a
+  buffer, which publishes them gone.
+
+## AC-draft-31f7d2-2 — An engine whose package changed on disk after it started serves no request and stops
+
+Decided, not built: the engine's comparison of its build with its package on disk at each request.
+
+A clone's engine is started by a client of build `B`. One file of the imported package directory is then rewritten
+with other bytes, so the package on disk is of build `B'`.
+
+- The next request of a client of build `B` that reaches that engine, a read or a `tessr mint`, receives no
+  answer the engine computed: the engine refuses it `E-ENGINE-VERSION`, status 409, before it reads the request's
+  body, its `found` naming build `B'`; the client fails `E-CLIENT-STALE`, `expected` build `B`, `found` build `B'`, and
+  starts no engine; no Ledger ref of the clone or of its remote moved, and no file of the working tree changed.
+- The engine then stops: within 10 s of that refusal no process holds the engine lock, and the engine's log's stop
+  line names the client's build, the engine's and the package's, `B`, `B` and `B'`.
+- A language server session of build `B` whose open buffer was judged before the rewrite answers its next request
+  `E-CLIENT-STALE` with `window/showMessage`, and exits with status 2; a session of build `B'` started after it is
+  served by an engine of build `B'`.
+- A file of the package rewritten with its own bytes, or only touched, leaves the engine serving: its next request
+  is answered 200, by an engine of the same pid.
+- The engine refuses so where the rewritten file is a module no request had imported before the rewrite, and
+  where only the version its package's metadata states changed.

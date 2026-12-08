@@ -161,6 +161,11 @@ A client whose `engine.json` names another build, or whose request is refused so
 to stop, starts an engine of its own build and sends its request. It fails `E-ENGINE-VERSION` only if the old engine
 does not stop.
 
+The engine also refuses a request when its own package on disk is no longer of its build, after an upgrade, a
+reinstall or an edit of the package: `E-ENGINE-VERSION`, 409, before it reads the request's body, `found` naming the
+package's build. It then stops, and serves `shutdown` meanwhile. A file only touched, or rewritten with its own bytes,
+changes nothing.
+
 Before it stops or starts an engine, a client computes its package's digest afresh from disk. When that differs from its
 own build, the client is stale: it stops no engine, starts none, and fails `E-CLIENT-STALE`, `expected` its own build,
 `found` its package's.

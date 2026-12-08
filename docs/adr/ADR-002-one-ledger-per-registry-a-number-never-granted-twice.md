@@ -125,7 +125,10 @@ discover it at merge.
     was `C`: a head that descends from `C` proves that the push landed, as a head equal to `C` does. Every later commit
     counts from a counter at or above `C`'s, so none grants `C`'s numbers. A head that neither is `C` nor descends from
     it is a loss, whatever the push answered. The same reading decides every write of a Ledger: an act, a creation, the
-    declaration of a name. So the remote's Ledger moves only from a head to a child computed on that head, and two
+    declaration of a name, a reset's epoch. A reset also creates its reset ref, which no other write moves: that ref
+    must read back as the reset commit itself, and the Ledger ref as that commit or a commit that descends from it.
+    Judged by identity, a reset that landed and was minted on before its read-back would be reported as landed in
+    part, and its clone would not record it. So the remote's Ledger moves only from a head to a child computed on that head, and two
     children of one head cannot both land. What a clone believes about the remote decides which `P` it proposes, never
     what the remote accepts: a stale head, a head git wrote, another remote's head and a head the remote was forced back
     from are all refused, unless the remote holds exactly that commit, and then it is the remote's head, and a grant on
