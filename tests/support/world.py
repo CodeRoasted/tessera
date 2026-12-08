@@ -960,21 +960,23 @@ class World:
         return proc.stdout if proc.returncode == 0 else None
 
     def stop_all(self) -> None:
-        """Ends only once every engine of this world's clones has let its lock go, and no engine process its environment
-        started is still starting (`engine_starts`): one started while another held the lock tries it again for a
-        bounded while (UG-21.1) and serves when it frees, so an engine stopped here can be followed by one whose start
+        """Ends only once every engine of this world's clones has let its lock go, and no engine start its environment
+        made is in flight (`starts_in_flight`): an engine spawned whose interpreter has not run yet, by its spawn
+        record, and one still starting, by its own. One started while another held the lock tries it again for a
+        bounded while (UG-21.1) and serves when it frees, and one spawned by a process that did not wait for it can
+        still be starting when that process has exited, so an engine stopped here can be followed by one whose start
         was in flight; each such engine is stopped in turn (`_stop_engines`), within `START_TIMEOUT_SECONDS` of
         teardown's beginning. Every door process still running is ended first (`_end_doors`): a door is a client of
         those engines."""
         self._end_doors()
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
         while True:
-            starting = self.engine_starts()  # read before the sweep: one that takes its lock during it is swept next
+            starting = starts_in_flight(self.starts)  # read before the sweep: one that locks during it is swept next
             self._stop_engines()
             if not starting:
                 return
             assert time.monotonic() < deadline, (
-                f"engine processes {starting} still running {START_TIMEOUT_SECONDS:g} s after teardown began, holding "
+                f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after teardown began, holding "
                 "no engine lock of this world's clones")
             time.sleep(0.01)
 
