@@ -411,7 +411,7 @@ def test_ac351_check_leaves_exactly_the_findings_the_route_does_not_follow(repla
     assert Counter(findings(run, "E-CITE-UNKNOWN")) == Counter(
         [(shape.TEST_FIXTURE, shape.UNKNOWN_NOTE)] + [(shape.GATE_FIXTURES, fake) for fake in shape.GATE_FAKE]), shown
     unknown = [error["next"] for error in debt if error["code"] == "E-CITE-UNKNOWN"]
-    assert unknown == ["tessr system fetch && tessr check --fetched"] * 3, shown
+    assert unknown == ["tessr system fetch && tessr check --fetched --debt"] * 3, shown
 
 
 def test_ac351_a_bare_fix_plan_leaves_the_twelve_debt_files_and_counts_them(replayed):

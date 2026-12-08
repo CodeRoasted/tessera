@@ -100,8 +100,8 @@ from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignC
                         other_width, scan_bytes, token_pattern)
 from .links import Untracked, judge_links, unjudged
 from .resolution import (FIXTURE_CLAUSE, above_view, above_view_after, above_view_before, above_view_found,
-                         above_view_fresh, claim, fetched_unknown, former_reading, hop_title, refetch, superseded_by,
-                         uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
+                         above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
+                         superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
@@ -4602,7 +4602,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             and counted_as_debt(state.carried, error)
 
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
-    debt = [fixing_its_path(error) for error in kept if is_debt(error)] if holds_debt else None
+    debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
     kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed)
     grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched) \
@@ -4821,11 +4821,13 @@ FIX = "tessr fix"
 """The action that writes a finding's one rewrite (ADR-26.2.5)."""
 
 
-def fixing_its_path(error: Diagnostic) -> Diagnostic:
-    """A debt finding (ADR-26.2.25.7, RUL-184) whose `next:` ends on the action `tessr fix`, in both its forms
-    (`after_fetch`), with its path after it, as a shell word: a bare `tessr fix` leaves every debt file, so the line
-    names the file it is printed for. Any other finding as it is."""
+def as_debt(error: Diagnostic, tree: str) -> Diagnostic:
+    """A debt finding's `next:`, in both its forms (`after_fetch`): one that ends on the action `tessr fix` with its
+    path after it, as a shell word (ADR-26.2.25.7, RUL-184), since a bare `tessr fix` leaves every debt file; and the
+    fetch route of the check of `tree` listing debt (`listing_debt`, ADR-26.2.24.7), since `check --fetched` alone
+    lists no debt finding. Any other finding as it is."""
     def pathed(text: str) -> str:
+        text = listing_debt(text, tree)
         return f"{text} {operand(error.path)}" if text == FIX or text.endswith((f" {FIX}", f":{FIX}")) else text
 
     if error.path is None:
