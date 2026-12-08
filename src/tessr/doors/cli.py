@@ -2611,12 +2611,14 @@ of a Ledger that had granted no number."""
 def _adopted_line(plan: bool, row: dict[str, Any]) -> str:
     """One assignment of `adopt` (UG-2.1): a plan's assignment stating a number above the ledger view is `may adopt`,
     in the view notice's words, since the plan cannot tell a number granted since from one written by hand. A dated
-    name's assignment ends `(not numbered: a date)` (ADR-5.2)."""
+    name's assignment ends `(not numbered: a date)`, and one whose name states an id of another numbering `(not
+    numbered: the name states <ID>)` (ADR-5.2)."""
     if "above_view" in row:
         return f"may adopt {row['id']}\t{row['path']}\t({above_view(row['above_view'])})"
     verb = "would adopt" if plan else "adopted"
     return (f"{verb} {row['id']}\t{row['path']}" + (f"\t({AT_WORDS[row['at']]})" if row.get("at") else "")
-            + ("\t(not numbered: a date)" if row.get("dated") else ""))
+            + ("\t(not numbered: a date)" if row.get("dated") else "")
+            + (f"\t(not numbered: the name states {row['states']})" if row.get("states") else ""))
 
 
 def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = False, debt: str | None = None) -> str:
@@ -2811,7 +2813,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                               "wrote .tessera/moves (not committed); tessr sync binds each in its turn"])
         if payload.get("provisional") is True:
             return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}" for line in payload["lines"]),
-                              "wrote .tessera/moves (not committed); tessr sync adopts each in its turn"])
+                              "wrote .tessera/moves (not committed); tessr sync adopts each in its turn",
+                              *(f"withheld\t{item['path']}\t({withheld_reason(item)})"
+                                for item in payload.get("withheld", ()))])
         lines = []
         for item in payload.get("names", ()):
             entry = item["id"] or "the next number"
@@ -3832,14 +3836,22 @@ ZERO_RENAME = "  to give such a document an id, rename it to a number no file st
 """What a coverage prints once after the files it excludes for stating 0 (ADR-4.2)."""
 
 
+def _covered(row: dict[str, Any]) -> str:
+    """A file as a coverage names it: its path, then `(states <ID>)` when its name states an id of another numbering
+    (ADR-5.2)."""
+    return f"{row['path']} (states {row['states']})" if row.get("states") else row["path"]
+
+
 def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     """A coverage (UGD-2, ADR-26.2.24.12): under `verbose`, one line per file, its id or its outcome; else one line
     per outcome that holds a file, in the table's order, with its count: the ids numbered, first to last, a count
     alone for the files excluded, and the first path of every other outcome, ` …` after it when it counts more than
-    one. Either way, a coverage that excludes a file for stating 0 ends with `ZERO_RENAME` (ADR-4.2)."""
+    one; the `not numbered` line names every file whose name states an id of another numbering, each `<path>
+    (states <ID>)`, then the first other file (ADR-5.2). Either way, a coverage that excludes a file for stating 0
+    ends with `ZERO_RENAME` (ADR-4.2)."""
     renamed = [ZERO_RENAME] if any(row["outcome"] == "zero" for row in rows) else []
     if verbose:
-        return [f"  {row['path']}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows] + renamed
+        return [f"  {_covered(row)}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows] + renamed
     numbered = sorted((row["id"] for row in rows if row["id"]), key=lambda found: int(found.rsplit("-", 1)[1]))
     lines = []
     if numbered:
@@ -3848,9 +3860,12 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     if excluded:
         lines.append(f"  {excluded} excluded")
     for outcome in ("not-numbered", "date", "refused", "zero"):
-        found = [row["path"] for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
+        found = [row for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
         if found:
-            lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {found[0]}{' …' if len(found) > 1 else ''}")
+            shown = [row for row in found if row.get("states")]
+            shown += [row for row in found if not row.get("states")][:1]
+            lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {', '.join(_covered(row) for row in shown)}"
+                         f"{' …' if len(found) > len(shown) else ''}")
     stated = [row for row in rows if not row["id"] and row.get("stated")]
     if stated:
         lines.append(f"  {len(stated)} numbered by another template, not by the proposed "
@@ -4106,6 +4121,11 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print("\n".join([*_further(steps[0]["answer"]), colour.out.next(payload["next"])]))
         return EXIT_OK
     for item in payload.get("not_adopted", ()):
+        if "states" in item:
+            print(f"not adopted: {item['path']} is not numbered; the name states {item['states']}, an id of another "
+                  "numbering")
+            print(colour.out.next(item["next"], "  "))
+            continue
         files, one = item["files"], len(item["files"]) == 1
         print(f"not adopted: {quantity(len(files), 'file', 'files')} of {item['folder']} {'is' if one else 'are'} not "
               f"numbered ({files[0]}{'' if one else ' …'}); if {'it is not a record' if one else 'they are not records'}"
