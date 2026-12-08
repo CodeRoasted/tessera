@@ -165,6 +165,36 @@ class Session:
         self.proc.stderr.close()
 
 
+REFUSED_MODIFIER = 4
+"""The `refused` bit of a semantic token's modifiers, in the legend's order (`doors/lsp.py`, `TOKEN_MODIFIERS`)."""
+
+
+def semantic_tokens(session: Session, rel: str) -> list[tuple[int, int, int, int]]:
+    """The semantic tokens of `rel` (`textDocument/semanticTokens/full`), each as its 0-based line, its start, its
+    length and its modifiers."""
+    data = session.request("textDocument/semanticTokens/full", {"textDocument": {"uri": (session.repo / rel).as_uri()}})
+    decoded, line, column = [], 0, 0
+    for index in range(0, len(data["data"]), 5):
+        delta_line, delta_start, length, _, modifiers = data["data"][index:index + 5]
+        line, column = line + delta_line, (column + delta_start if delta_line == 0 else delta_start)
+        decoded.append((line, column, length, modifiers))
+    return decoded
+
+
+def tokens_and_diagnostics(world, repo: Path, rel: str,
+                           published: bool) -> tuple[list[tuple[int, int, int, int]], list[dict] | None]:
+    """`rel` opened in a session of `repo`: its semantic tokens (`semantic_tokens`) and, when `published` (a file
+    with no finding is published nothing), the diagnostics the session publishes for it first."""
+    session = Session(world, repo)
+    try:
+        uri = session.open(rel)
+        found = semantic_tokens(session, rel)
+        diagnostics = session.diagnostics(uri) if published else None
+    finally:
+        session.close()
+    return found, diagnostics
+
+
 def citations_of(repo: Path) -> list[tuple[str, int, int, str]]:
     """The AC-78 fixture's address citations (path, 0-based line, 0-based column, address): the two written in prose
     (the entry ids on the root headings of `NOTE-1` and `DEC-2` are declarations, UGD-8.2). The Ledger's number

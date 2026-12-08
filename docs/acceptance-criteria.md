@@ -3842,7 +3842,7 @@ same request on the same clone:
         `pub::Fresh`);
       - the store's tip ref alone moved, with `git update-ref` in the store, from the commit of `pub` before it declared
         `Fresh start` to the commit that declares it (*differs*: the same token);
-      - (decided, not built) one Ledger ref of the store alone moved, from the commit before `pub` granted `ADR-<k>` to the commit that
+      - one Ledger ref of the store alone moved, from the commit before `pub` granted `ADR-<k>` to the commit that
         grants it, the tip holding `ADR-<k>`'s document throughout (*differs*: the token at `pub::ADR-<k>` carries
         `refused`, then carries none);
       - the store's `shallow`, `info/grafts` and `objects/info/alternates`, and a value set in its configuration, each
@@ -9734,7 +9734,7 @@ In `priv` of the scopes fixture AC-423 describes, whose own `ADR-1` exists:
 - in markdown code, `pub::ADR-1` cites nothing; in a link destination it is a foreign Citation;
 - with a declared name `adrs`, `adrs::ADR-1` cites no name, and in prose `adrs` still cites its name;
 - the language server's semantic tokens give `pub::ADR-1.2` one range covering the scope, `::` and the Address;
-- (decided, not built) with `pub`'s store fetched, the token of `pub::ADR-9`, which `pub` never allocated, carries
+- with `pub`'s store fetched, the token of `pub::ADR-9`, which `pub` never allocated, carries
   `refused`, and the session publishes `E-CITE-UNKNOWN` at it; the tokens of `pub::ADR-1`, `pub::ADR-1.2` and
   `pub::ADR-2` carry no modifier; with `pub` never fetched, no token of the file carries `refused`.
 
@@ -9945,7 +9945,7 @@ On the names fixture of scopes AC-434 describes, in a markdown file of `priv`:
   `pub::Ledger` stays verified; after, a full `check` refuses it `E-CITE-NAME-RETIRED` with the rewrite to
   `pub::Journal`, and a commit of `priv` that does not change the citing file passes the commit hook;
 - with `pub` never fetched, each of these is unverified, a notice and no finding, and the exit is that of the rest;
-- (decided, not built) the language server's semantic tokens, with `pub` fetched, mark `refused` the token of
+- the language server's semantic tokens, with `pub` fetched, mark `refused` the token of
   `pub::Old name`, on each line it covers, and the token at `pub::Ledgr`, each under the diagnostic the session
   publishes there, and mark none of `pub::Ledger`, `pub::desired` and `pub::Knowledge base`; with `pub` never fetched,
   none of them.

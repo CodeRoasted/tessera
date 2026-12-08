@@ -55,7 +55,8 @@ from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, judge_names, name_key, name_state
 from ..registries.trees import Tree, WorktreeTree
 from . import check, identity, naming, scopes, suggestions
-from .citations import BINARY_PROBE, Citation, CitationTable, Link, NameCitation, citation_table, tree_contents
+from .citations import (BINARY_PROBE, Citation, CitationTable, ForeignCitation, ForeignName, Link, NameCitation,
+                        citation_table, tree_contents)
 from .resolution import global_row, padded_error, resolve, root_title, superseded_by, undeclared_error, unpadded
 
 ADDRESSED = "address"
@@ -237,6 +238,17 @@ class Graph:
             return table
         return naming.with_names(self.git, self.index, table, self.state.prefixes(),
                                  naming.name_set(self.state, self.names))
+
+    @kept_property
+    def foreign_refusals(self) -> dict[ForeignCitation | ForeignName, str]:
+        """Each foreign Citation and name of the tree that `check --tree worktree`, fetching nothing, refuses at its
+        store's coordinate, with its finding's code: `check`'s own verdicts (`scopes.judged`, ADR-25.2.6.1), read once
+        per graph from the stores, whose refs and configuration the graph's key holds, and from no record beside
+        them. One whose scope was never fetched is unverified, and absent."""
+        found = scopes.judged(self.git, self.index, self.state, self.table.foreign, False, check.fetch_dependent,
+                              self.table.foreign_names)
+        return {item.citation: item.finding.code for verdicts in found.verdicts.values() for item in verdicts
+                if item.verdict == scopes.REFUSED}
 
     @kept_property
     def citers(self) -> dict[str, list[Cited]]:

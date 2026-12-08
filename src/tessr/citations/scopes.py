@@ -990,8 +990,9 @@ class Judged:
                 or bool(self.findings))
 
     def recorded(self, git: Git) -> Judged:
-        """These verdicts with each scope's records read again (`last_failure`, `last_unread`): after a lazy fetch that
-        moved no coordinate, the verdicts stand and only what the fetch recorded is new (ADR-33.2.3)."""
+        """These verdicts with each scope's records read (`last_failure`, `last_unread`), which `check`'s notice alone
+        reads: `check` reads them after its verdicts, and again after a lazy fetch that moved no coordinate, where the
+        verdicts stand and only what the fetch recorded is new (ADR-33.2.3)."""
         failures = {scope: found for scope in self.views if (found := last_failure(git, scope)) is not None}
         unread = {scope: found for scope in self.views if (found := last_unread(git, scope)) is not None}
         return replace(self, failures=failures, unread=unread)
@@ -1026,7 +1027,9 @@ def judged(git: Git, index: DerivedIndex, state: DesiredState, citations: list[F
     ADR-33.2.11): unverified where its scope was never fetched or its configuration cannot be read at the tip, else as
     `verdict` or `name_verdict` gives it. `fetched`: this run fetched the scopes just before; `dependent`,
     `check.fetch_dependent`, carries a refusal's text after a fetch that moves nothing (ADR-26.2.8). A Citation of a
-    scope `state` does not declare is `E-CITE-SCOPE`'s, judged apart; a head after one is no token."""
+    scope `state` does not declare is `E-CITE-SCOPE`'s, judged apart; a head after one is no token. A function of each
+    store at its coordinate: no record beside a store is read (`Judged.recorded` adds them), so the language server's
+    tokens, which read these verdicts (ADR-25.2.6.1), read only what the warm graph's key holds."""
     out = Judged()
     statuses: dict[str, dict[str, NameStatus]] = {}
     for citation in sorted([*citations, *names], key=lambda item: (item.path.encode("utf-8", "surrogateescape"),
@@ -1035,11 +1038,6 @@ def judged(git: Git, index: DerivedIndex, state: DesiredState, citations: list[F
             continue
         if citation.scope not in out.views:
             out.views[citation.scope] = opened(git, index, citation.scope)
-            failure, unread = last_failure(git, citation.scope), last_unread(git, citation.scope)
-            if failure is not None:
-                out.failures[citation.scope] = failure
-            if unread is not None:
-                out.unread[citation.scope] = unread
         view = out.views[citation.scope]
         if view is None or view.state is None:
             out.verdicts.setdefault(citation.scope, []).append(Verdict(citation, UNVERIFIED))

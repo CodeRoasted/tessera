@@ -4692,7 +4692,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     errors += [former_error(state, citation, lambda: drafted().granted, named) for citation in table.former]
     errors += [scope_error(state, citation) for citation in table.foreign if citation.scope not in state.scopes]
     foreign = foreign_scopes.judged(git, index, state, table.foreign, snapshot is not None, fetch_dependent,
-                                    table.foreign_names)
+                                    table.foreign_names).recorded(git)
     errors += foreign.findings
     taken = replace(taken, scopes=foreign.coordinates()) if taken is not None else None
     errors += citation_verdicts(git, index, state, heads, tree, table, judgements, unaddressable, judge_tree, drafted,

@@ -839,6 +839,48 @@ def test_ac225_key_14_a_store_directory_without_head_is_listed_and_runs_no_git(w
     assert spawned_in(events, clone.path, store)[store] == []
 
 
+def address_refused(before: bool, after: bool) -> Callable[[bytes, bytes], None]:
+    """A check that the token at the buffer's foreign Address carries `refused` before the change as `before` says, and
+    after it as `after` says."""
+    def check(old: bytes, new: bytes) -> None:
+        marks = []
+        for answer in (old, new):
+            status, _, body = answer.partition(b" ")
+            assert status == b"200", answer
+            ranges = json.loads(body)["ranges"]
+            (token,) = [token for token in ranges if token["line"] == 3 and token["start"] == ranges[-1]["start"]]
+            marks.append(bool(token.get("refused")))
+        assert marks == [before, after], (marks, old, new)
+    return check
+
+
+def test_ac225_key_14_one_ledger_ref_of_a_scope_s_store_alone_moved(world, doors):
+    """`pub` grants `@-3`, its document landed with the grant; `priv` fetches it. The store's `adr` Ledger ref alone
+    moved with `git update-ref` in the store, from the commit before the grant to the commit that grants it, the tip
+    holding `@-3`'s document throughout: the token at `pub::@-3` carries `refused`, then carries none."""
+    fixture = names_fixture(world)
+    system_fetch(world, fixture.priv)
+    store = store_of(world, fixture.priv)
+    ledger = "refs/tessera/alloc/adr"
+    before = world.git(store, "rev-parse", ledger)
+    minted = ok(world.tessr(fixture.pub, "mint", "adr", "Third", "--json"), "mint Third").json()
+    assert minted["id"] == spelled("@-3"), minted
+    world.commit_all(fixture.pub, "pub: a third decision")
+    world.git(fixture.pub, "push", "-q", "origin", "main")
+    system_fetch(world, fixture.priv)
+    after = world.git(store, "rev-parse", ledger)
+    tip = world.git(store, "rev-parse", "refs/tessera/tip")
+    assert before != after and world.git(store, "cat-file", "-t", f"{tip}:{minted['path']}") == "blob"
+    world.git(store, "update-ref", ledger, before)
+
+    def move() -> None:
+        world.git(store, "update-ref", ledger, after)
+        assert world.git(store, "rev-parse", "refs/tessera/tip") == tip
+
+    walk(doors, fixture.priv, [(refs_unmoved(world, fixture.priv, move), {TOKENS: address_refused(True, False)})],
+         names_overlay(fixture.priv, spelled("@-3")), names_reads)
+
+
 def _shallow(world: World, store: Path) -> None:
     path = store / "shallow"
     path.write_bytes(path.read_bytes() + (world.git(store, "rev-parse", "refs/tessera/alloc/adr") + "\n").encode())

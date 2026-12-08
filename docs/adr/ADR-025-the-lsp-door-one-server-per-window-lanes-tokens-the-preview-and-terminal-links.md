@@ -235,7 +235,7 @@ record states why the door is built as it is, where a choice was made between de
   server sends `workspace/semanticTokens/refresh` to a client that declares `workspace.semanticTokens.refreshSupport`,
   so the token turns red with its diagnostic and no gesture. Once the judgement that follows the last change is
   published, no token is red without its reason in the Problems list. A foreign Citation and a foreign name are under
-  the same rule (decided, not built), whatever their Scope: `refused` where `check --tree worktree`, fetching nothing,
+  the same rule, whatever their Scope: `refused` where `check --tree worktree`, fetching nothing,
   refuses them at their store's coordinate, by the verdict `check` computes (ADR-33.2.4, ADR-33.2.11), never by a second
   rule of the door's; an unverified one, its Scope never fetched, carries none, as no diagnostic stands there. **What
   breaks if this is wrong:** a foreign Citation refused while its token stays plain reads as a link under a squiggle,
