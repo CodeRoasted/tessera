@@ -1952,7 +1952,9 @@ class Service:
         a commit that passes, or is refused for anything else, never reaches the network; never under `fetched`, with
         `propose`, or with editor buffers, nor with an index file but the staged tree's. A fetch that leaves every ref of the view where the judgement
         read it moved none of its inputs: the first judgement is answered as `--fetched` would give it
-        (`Outcome.as_fetched`), judged no second time, `"fetched": "run"`. A fetch that moved one, once the working
+        (`Outcome.as_fetched`), judged no second time, `"fetched": "run"`, unless it stopped because no Ledger of the
+        view showed a fetch (`Outcome.unobserved`): the fetch itself shows it, so a Ledger it found absent is
+        projected (ADR-8.2), and the tree is judged again as below. A fetch that moved one, once the working
         tree's stamp taken again is the first's (`checking.unwritten`), has the tree the first judgement read judged
         again, as `--fetched` judges it, under the first's stamp, and that second judgement alone is answered,
         `"fetched": "run"`; else the first is. The staged tree's answer carries `sync`, the count of
@@ -1991,7 +1993,7 @@ class Service:
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
                  or judged.projected_rows)
         fetch = refresh() if lazy and judged.snapshot is not None and wants else None
-        if fetch is not None and fetch.view == judged.snapshot.view and all(
+        if fetch is not None and not judged.unobserved and fetch.view == judged.snapshot.view and all(
                 fetch.scopes.get(scope) == held for scope, held in judged.snapshot.scopes.items()):
             judged = judged.as_fetched()
             if judged.foreign is not None:

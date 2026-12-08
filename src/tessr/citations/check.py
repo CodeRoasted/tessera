@@ -9,10 +9,10 @@ one verdict per citation, never a warning.
   (`E-CHECK-SHALLOW`) before any arm, for every tree, so the verdict never depends on which citations need history.
   A repository that is not shallow but holds `info/grafts` is judged, and C2 and C4 refuse what the grafts hide.
 - **The ledger is required** (UG-7.1): every declared registry's ledger as last fetched; an absent ref exits 2
-  (`E-CHECK-LEDGER`) before any arm judges a citation, unless the clone shows the ledgers were fetched (another
-  declared registry's ledger is present, or local mode) and the ledger's projection, the initial commit convergence
-  would write on this tree, decides everything the tree gives it (`project`): it is then judged against that
-  projection, and the stamp says so.
+  (`E-CHECK-LEDGER`) before any arm judges a citation, unless the ledgers were fetched (another declared registry's
+  ledger is present, local mode, or the run's own fetch found the ledger absent on the remote) and the ledger's
+  projection, the initial commit convergence would write on this tree, decides everything the tree gives it
+  (`project`): it is then judged against that projection, and the stamp says so.
 - **C2 entries**: every ledger row's state (`E-ENTRY-UNBOUND`, `E-RESOLVE-SHALLOW`), every file name
   (`E-FORM-NAME`, `E-FORM-PORTABLE`, `E-ENTRY-NAME`), every form rule of a resolving entry (`E-FORM-ANCHOR`,
   `E-FORM-LABEL`) and of a file registry's file (`E-FORM-ROWS`).
@@ -326,6 +326,10 @@ class Outcome:
     `DEBT_EXCEPT` aside, after the ignore list, in the order of `errors`; never among `errors`, so they change no exit
     code. None when the configuration lists no debt; on the wire whenever it lists one."""
     debt_grown: dict[str, Any] | None = None
+    unobserved: bool = False
+    """Whether the run stopped at `E-CHECK-LEDGER` because no declared Ledger of the view showed the ledgers were
+    fetched (`STOP_UNFETCHED`): the run's own fetch is then an input of the verdict, so a lazy fetch that moved no ref
+    judges again, never `as_fetched` (ADR-8.2). Never on the wire."""
     """The debt files whose debt the judged tree grows against its base (ADR-8.2, `debt_growth`): `{"base", "files"}`.
     None when there is no base or no debt; on the wire whenever it is not None, and never stored."""
     outcome_lists: str | None = None
@@ -371,7 +375,7 @@ class Outcome:
         """This outcome as the judgement after a lazy fetch that moved nothing gives it (ADR-26.2.8): the inputs are
         the same, so the verdicts are, and only the texts that depend on whether the ledgers were just fetched change,
         each finding's to its after-fetch form (`Diagnostic.as_fetched`), the ignored and the unfinished ones included;
-        the stamp says the run fetched."""
+        the stamp says the run fetched. Not for an `unobserved` outcome, whose inputs the fetch itself changed."""
         return replace(self, errors=[error.as_fetched() for error in self.errors],
                        ignored=None if self.ignored is None else [replace(item, finding=item.finding.as_fetched())
                                                                   for item in self.ignored],
@@ -2001,11 +2005,15 @@ def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry
 
 
 def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view: LedgerView,
-            declares: tuple[str, ...] = (), drafting: bool = False, redeclares: tuple[str, ...] = ()) -> Projection:
+            declares: tuple[str, ...] = (), drafting: bool = False, redeclares: tuple[str, ...] = (),
+            observed: bool = False) -> Projection:
     """The global registry's head as last fetched, or its creation on `tree` (`naming.creation`, ADR-23.2.6), the
     registries bound, undecided when convergence would refuse it; and each absent ledger
     judged as its initialisation (UG-7.1), once the clone shows the ledgers were fetched (another declared registry's
-    ledger is present, or local mode): the initial commit convergence would write on a working tree equal to `tree`,
+    ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2), save
+    where that fetch is all that shows it and the history shows a Ledger granted its numbers elsewhere
+    (`absent_evidence`, ADR-2.2), left undecided with `E-ALLOC-ABSENT`'s way out, since its projection would grant
+    them again: the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
     registry's storage is one of its rows, and every citation of its prefix (provisional ones aside) names one of its
     numbers, a number its history removed included (ADR-5.2), read from `adoption_base`, the newest commit of the
@@ -2050,16 +2058,22 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                  if first is not None}
     for key, first in grantless.items():
         heads[key] = replace(first.head(), decided=True)
-    if not absent or not (drafting or fetched(state, view.refs)):
+    if not absent or not (drafting or observed or fetched(state, view.refs)):
         return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded)
     guarded = prefix_guards(git, state, view.refs)
     base = adoption_base(git, state.coordinate, tree.commit)
     shallow: Diagnostic | None = None
+    shown = drafting or fetched(state, view.refs)
     for key in absent:
         registry = state.registries[key]
         refusal = prefix_error(key, registry.prefix, guarded)
         if refusal is not None:
             undecided[key] = _refusal(refusal)
+            continue
+        evidence = None if shown else absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                                      cleared_counter(git, state, registry.prefix))
+        if evidence is not None:
+            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence))
             continue
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
@@ -2301,13 +2315,16 @@ class Reach:
     def __init__(self, git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                  view: Callable[[DesiredState], LedgerView], overlay: dict[str, bytes] | None = None,
                  proposed: str | None = None, gate: bool = True, opened: Tree | None = None, drafting: bool = False,
-                 first: bool = False):
+                 first: bool = False, observed: bool = False):
         """`opened`: the tree an earlier judgement of the run read (`Snapshot`), read again rather than the disk;
         `drafting`, `tessr init`'s draft, every Registry of which is projected as its initialisation (`project`);
-        `first`, `check`'s reading, which judges the first configuration by its own (`configuration`)."""
+        `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
+        judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
+        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`). `--fetched`
+        states a fetch and observes none, so it never sets it."""
         self.git, self.index, self.tree_label, self.cache, self.view = git, index, tree_label, cache, view
         self.overlay, self.proposed, self.gate, self.opened = overlay, proposed, gate, opened
-        self.drafting, self.first_allowed = drafting, first
+        self.drafting, self.first_allowed, self.observed = drafting, first, observed
         self._viewed: tuple[tuple[Any, ...], LedgerView] | None = None
 
     def _view(self, state: DesiredState) -> LedgerView:
@@ -2369,19 +2386,19 @@ class Reach:
         tree, state, _, _, bump = self.configured
         return project(self.git, self.index, state, tree, self.ledgers,
                        bump.declares if isinstance(bump, Declaration) else (), self.drafting or self.first,
-                       bump.redeclares if isinstance(bump, Declaration) else ())
+                       bump.redeclares if isinstance(bump, Declaration) else (), self.observed)
 
     @kept_property
     def stop(self) -> str | None:
         """Where `check` stops before C4: `STOP_SHALLOW`, the run refused as a whole (`shallow_refusal`, UG-7.1);
         `STOP_CONFIGURATION`, C1 alone, the configuration unreadable (UGD-7.1); `STOP_UNFETCHED`, C1 and
-        `E-CHECK-LEDGER`, no declared ledger in the clone; `STOP_UNDECIDED`, an absent ledger whose initialisation
+        `E-CHECK-LEDGER`, no declared ledger in the clone and no fetch of the run's own (`observed`); `STOP_UNDECIDED`, an absent ledger whose initialisation
         does not decide the tree (UG-7.1). None where `check` judges citations."""
         if self.shallow:
             return STOP_SHALLOW
         if not self.readable:
             return STOP_CONFIGURATION
-        if not (self.drafting or self.first or fetched(self.configured[1], self.ledgers.refs)):
+        if not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs)):
             return STOP_UNFETCHED
         if self.projection.undecided:
             return STOP_UNDECIDED
@@ -4314,8 +4331,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     too, since the validation grants every one of them, a draft another clone's validation already recorded included
     (`Drafts.validating`); `first`, `check`'s own request, judges the first configuration by its own while the
     default branch holds none (`configuration`, ADR-8.2); `refreshed`, this run follows the request's own fetch, so a
-    Ledger still absent is absent on the remote, and its `E-CHECK-LEDGER` names `E-ALLOC-ABSENT`'s way out where the
-    history shows a Ledger granted its numbers (ADR-2.2), never a fetch that cannot bring it. With `proposed` (`check --propose`, UG-14.4), the working tree with that path's
+    Ledger still absent is absent on the remote: it is projected (`Reach.observed`, ADR-8.2), and where the projection
+    does not decide the tree, its `E-CHECK-LEDGER` names the `next:` of the item it does not decide, never a fetch that
+    cannot bring it. With `proposed` (`check --propose`, UG-14.4), the working tree with that path's
     bytes in `overlay` is judged as the staged tree would be once they were written and staged: no allowance of an unfinished finding
     (C3, C6 and `E-CITE-FROM` refused, a provisional id too), scoped as `--changed`, and, under
     `policy.adopt_on_commit` outside a schema bump, no unregistered candidate refused, since the commit would adopt
@@ -4338,7 +4356,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     debt entry and no growth of its own."""
     if reach is None:
         reach = Reach(git, index, tree_label, cache, view, overlay, proposed, gate,
-                      snapshot.tree if snapshot is not None else None, first=first)
+                      snapshot.tree if snapshot is not None else None, first=first, observed=refreshed)
     if reach.stop == STOP_SHALLOW:
         return shallow_refusal(git, tree_label, overlay)
     tree, state, configured, _, bump = reach.configured
@@ -4365,8 +4383,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if reach.stop == STOP_UNFETCHED:
         return Outcome(coordinate, ledgers, _sorted(errors + ledger_errors(git, index, state, reach.ledgers,
                                                                           reach.ledgers.undo, refreshed)), arms,
-                       judged, fetched=said,
-                       snapshot=taken)
+                       judged, fetched=said, snapshot=taken, unobserved=True)
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
         declares = bump.declares if isinstance(bump, Declaration) else ()

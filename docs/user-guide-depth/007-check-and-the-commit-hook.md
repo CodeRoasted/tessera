@@ -1124,9 +1124,10 @@ so they judge as `check` does in every case (`tessr help fix renumber`, `tessr h
 
 ### 1.19. An absent Ledger judged as its initialisation
 
-An absent Ledger is judged against its projection when the clone shows the ledgers were fetched: at least one
-declared Registry's Ledger is present, or the allocator runs in Local mode. An empty storage with no Citation of the
-prefix is the same case with nothing adopted.
+An absent Ledger is judged against its projection when the ledgers were fetched: at least one declared Registry's
+Ledger is present, the allocator runs in Local mode, or the run's own fetch of the ledgers found that Ledger absent on
+the remote. `--fetched` states a fetch and shows none, so it never meets this condition alone. An empty storage with no
+Citation of the prefix is the same case with nothing adopted.
 
 #### 1.19.1. What the projection is
 
