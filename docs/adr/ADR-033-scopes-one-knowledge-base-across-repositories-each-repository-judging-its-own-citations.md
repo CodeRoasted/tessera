@@ -96,7 +96,8 @@ the public half once the public repository exists.
   scope after the remote's Ledgers; a command-line `check`, `brief` or `resolve` fetches once lazily when its first
   judgement holds a foreign Citation unverified because its scope was never fetched, or refused at a fetched
   coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook, the doors and
-  `--fetched` never fetch. CI runs `tessr system fetch` first, as it does for the Ledgers.
+  `--fetched` never fetch. The language server follows a store that a fetch made elsewhere moved: its open buffers
+  are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for the Ledgers.
 - **An access failure is never an error.** A scope that cannot be fetched (no network, no right, a URL gone) leaves
   its last fetched coordinate in place, or none; its citations are judged against what is there, unverified when
   nothing is. `check` prints one notice per scope that failed, `notice[scope]: <scope>: <n> citations unverified:

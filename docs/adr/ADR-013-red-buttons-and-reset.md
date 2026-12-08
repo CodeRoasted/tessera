@@ -65,7 +65,8 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   Ledger: one commit whose parents are every known history (the remote head, the clone's last-seen
   head, each `--include` commit; RUL-54), pushed atomically with a create-only
   `refs/tessera/reset/<registry>/<k>` ref, both or neither, judged by an `ls-remote` read-back, never
-  by the push's per-ref report.
+  by the push's per-ref report: the reset ref at the reset commit, the Ledger ref at it or at a commit that descends
+  from it (ADR-2.2, never twice).
 - **The rows rule** (RUL-53): across those histories, a retired number stays retired; an active
   number whose locator **states the number** (a file the template numbers, an id-keyed row) is
   kept; an active number whose locator does not state it (an unnumbered file, a slug-keyed row), or

@@ -75,7 +75,9 @@ tree depends on its parents and the plan only.
 ## 5. How an apply judges its push
 
 The apply reads both refs back from the remote after the push. It reports what the read-back shows, never what git's
-report of the push says. It succeeds only when the push exits 0 and both refs read back at the reset commit.
+report of the push says. It succeeds only when the push exits 0, the reset ref reads back at the reset commit, and
+the Ledger reads back at the reset commit or at a commit built on it. Such a commit is another clone's mint that
+landed after your reset and before the read-back, counting from the reset's counter.
 
 A refused push to `refs/tessera/*` quotes git's words the same way for a mint, a publish, a reset and a purge:
 
