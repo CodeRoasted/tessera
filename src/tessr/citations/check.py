@@ -1940,8 +1940,19 @@ def _refusal(exc: TesseraError) -> Undecided:
 
 
 def _unadopted(registry: Registry, member: str) -> Undecided:
-    """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row."""
+    """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row. A file
+    whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
+    out, the exclusion and the adoption by its own path."""
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
+    foreign = None if registry.is_file else states_foreign(registry, member)
+    if foreign is not None:
+        path, excluded = operand(member), f"registries.{registry.key}.storage.exclude"
+        return Undecided(found + FOREIGN_SAID.format(id=foreign),
+                         f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: tessr setup converge "
+                         f"&& tessr adopt {path} --plan",
+                         f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
+                         f"land the declaration, then converge and adopt it: tessr setup converge && tessr adopt {path} "
+                         "--plan")
     if registry.is_file:
         path = operand(registry.path)
         return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",

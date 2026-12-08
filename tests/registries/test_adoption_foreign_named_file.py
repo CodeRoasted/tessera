@@ -146,3 +146,47 @@ def test_ac174_a_drafted_adoption_of_the_folder_withholds_it_too(world):
     assert withheld("ERCS/eip-1.md", "EIP-1") in lines, f"the drafted adoption names what it withheld:\n{drafted.out}"
     moves = (clone / ".tessera/moves").read_text("utf-8")
     assert "ERCS/notes.md" in moves and "eip-1.md" not in moves, f"no draft line for the withheld file:\n{moves}"
+
+
+def test_ac174_before_its_ledger_exists_the_initialisations_refusal_names_both_ways_out(world):
+    repo = world.repo("local")
+    world.write_config(repo, REGISTRIES, remote="")
+    for rel, text in {**RECORDS, "ERCS/eip-1.md": OTHERS["ERCS/eip-1.md"]}.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(repo / rel, text)
+    world.commit_all(repo, "a Local mode repository whose Ledger does not exist yet")
+    judged = world.tessr(repo, "check", "--tree", "default", "--json")
+    errors = judged.json()["errors"]
+    assert (judged.code, [error["code"] for error in errors]) == (2, ["E-CHECK-LEDGER"]), judged.out
+    assert "ERCS/eip-1.md" in errors[0]["found"] and errors[0]["found"].endswith(
+        "; the name states EIP-1, an id of another numbering"), errors[0]["found"]
+    expected = ("if it is no record of ercs, exclude it (registries.ercs.storage.exclude); if it is: tessr setup "
+                "converge && tessr adopt ERCS/eip-1.md --plan")
+    assert errors[0]["next"] == expected, f"next:\n  actual:   {errors[0]['next']!r}\n  expected: {expected!r}"
+
+
+def test_ac174_a_commit_that_declares_the_registry_names_both_ways_out_before_it_lands(world):
+    """AC-135's case: a commit declaring `ercs` beside a landed Registry `dec`, judged by its own configuration."""
+    landed = REGISTRIES.replace("[registries.ercs]", "[registries.dec]\nprefix = \"DEC\"\ntitle = \"Decisions\"\n"
+                                "counter_start = 1\n\n[registries.dec.storage]\nkind = \"directory\"\npath = "
+                                "\"docs/dec\"\n\n[registries.ercs]")
+    base = landed.split("\n[registries.ercs]")[0] + "\n"
+    remote = world.seeded_remote(base, {"docs/dec/DEC-1.md": "# DEC-1 — First\n\nBody.\n"})
+    seeded = world.clone(remote, "seeded")
+    assert world.tessr(seeded, "setup", "converge").code == 0
+    world.tessr(seeded, "system", "engine", "stop")
+    clone = world.clone(remote, "clone")
+    world.git(clone, "fetch", "-q", "origin", "+refs/tessera/alloc/*:refs/tessera/fetched/origin/*",
+              "+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*")
+    world.write_config(clone, landed)
+    for rel, text in {**RECORDS, "ERCS/eip-1.md": OTHERS["ERCS/eip-1.md"]}.items():
+        (clone / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(clone / rel, text)
+    commit = world.commit_all(clone, "declare ercs")
+    judged = world.tessr(clone, "check", "--tree", commit, "--json")
+    errors = judged.json()["errors"]
+    assert [error["code"] for error in errors] == ["E-CHECK-LEDGER"], judged.out
+    expected = ("if it is no record of ercs, land the declaration with it in registries.ercs.storage.exclude; if it "
+                "is: land the declaration, then converge and adopt it: tessr setup converge && tessr adopt "
+                "ERCS/eip-1.md --plan")
+    assert errors[0]["next"] == expected, f"next:\n  actual:   {errors[0]['next']!r}\n  expected: {expected!r}"
