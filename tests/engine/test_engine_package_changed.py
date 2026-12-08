@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import os
-import secrets
 import socket
 import subprocess
 import time
@@ -218,9 +217,10 @@ def answered(port: int, data: bytes) -> tuple[int, dict]:
 
 def test_ac522_the_refusal_is_409_before_the_body_is_read_its_found_the_package_s_build(
         world, monkeypatch):
-    """A read whose body is sent at once, without asking for the go-ahead: `E-ENGINE-VERSION`, status 409, its
-    `expected` the engine's build and its `found` the package's; its body read and dropped after the refusal, so the
-    connection closes with nothing unread (no reset, which macOS reads as a lost answer); then the engine stops."""
+    """A read whose body, `REFUSED_BODY_BYTES` long, more than the engine reads with the head, is sent at once,
+    without asking for the go-ahead: `E-ENGINE-VERSION`, status 409, its `expected` the engine's build and its `found`
+    the package's; its body read and dropped after the refusal, so the connection closes with nothing unread (no
+    reset, which macOS reads as a lost answer); then the engine stops."""
     package = copied_package(world, monkeypatch)
     unread, errors, closed = recording_closes(monkeypatch)
     repo = world.repo("local")
@@ -231,7 +231,7 @@ def test_ac522_the_refusal_is_409_before_the_body_is_read_its_found_the_package_
     rewritten = package / "engine/service.py"
     rewritten.write_bytes(rewritten.read_bytes() + b"# rewritten\n")
     found = wire.package_digest()
-    body = json.dumps({"registry": "dec", "tree": "worktree", "pad": secrets.token_hex(512)}).encode("utf-8")
+    body = b"x" * engine_module.REFUSED_BODY_BYTES
     status, payload = answered(engine.port, head(engine.port, "POST", "/v1/list",
                                                  credential(engine.key, engine.clone, "POST", "/v1/list"),
                                                  len(body)) + body)
