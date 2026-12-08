@@ -1627,7 +1627,7 @@ def test_ac222_a_changed_path_is_its_own_clone_s_never_an_outer_clone_s(tmp_path
     server = Server(BytesIO(), BytesIO(), outer)
     server._request("initialize", {"processId": None, "capabilities": {},
                                    "workspaceFolders": [{"uri": outer.as_uri(), "name": "outer"}]})
-    server.git_dirs.update({outer: outer / ".git", nested: nested / ".git"})
+    server.git_dirs.update({outer: (outer / ".git", outer / ".git"), nested: (nested / ".git", nested / ".git")})
 
     def judged(path: Path) -> list[Path]:
         server.dirty.clear()
@@ -1643,6 +1643,98 @@ def test_ac222_a_changed_path_is_its_own_clone_s_never_an_outer_clone_s(tmp_path
     assert judged(nested / "gone/x.md") == [nested], \
         "a deleted directory's path: its nearest existing directory's clone"
     assert judged(root / "elsewhere.md") == [], "outside every clone the window knows"
+
+
+def test_ac521_in_a_git_directory_only_the_ledger_view_and_the_scope_stores_judge_again(tmp_path):
+    """An event in a clone's git directory judges that clone again below `refs/tessera/`, at `packed-refs` and below
+    `tessera/scopes/`, and never for the engine's and the door's own writes there, nor for another ref; in a linked
+    worktree, the Ledger view is read in git's common directory and the stores in the worktree's own, so an event there
+    judges the worktree, and one of the main clone's stores does not."""
+    root = tmp_path.resolve()
+    main = tessera_repo(root / "main")
+    git = ["git", "-C", str(main), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    run_bounded([*git, "commit", "-q", "--allow-empty", "-m", "root"], check=True, capture_output=True)
+    linked = root / "linked"
+    run_bounded([*git, "worktree", "add", "-q", "--detach", str(linked)], check=True, capture_output=True)
+    (linked / ".tessera").mkdir()
+    write_lf(linked / ".tessera/registries.toml", "")
+    server = Server(BytesIO(), BytesIO(), main)
+    server._request("initialize", {"processId": None, "capabilities": {}, "workspaceFolders": [
+        {"uri": main.as_uri(), "name": "main"}, {"uri": linked.as_uri(), "name": "linked"}]})
+    own = Path(run_bounded(["git", "-C", str(linked), "rev-parse", "--absolute-git-dir"], check=True,
+                           capture_output=True, encoding="utf-8").stdout.strip())
+    assert server.git_dirs_of(main) == (main / ".git", main / ".git"), server.git_dirs_of(main)
+    assert server.git_dirs_of(linked) == (own, main / ".git"), server.git_dirs_of(linked)
+
+    def judged(path: Path) -> list[Path]:
+        server.dirty.clear()
+        server._files_changed([{"uri": path.as_uri(), "type": 2}])
+        return sorted(server.dirty)
+
+    both = sorted([main, linked])
+    for moved in (".git/refs/tessera/fetched/origin/adr", ".git/refs/tessera/alloc/adr", ".git/packed-refs"):
+        assert judged(main / moved) == both, f"{moved} moves the Ledger view of both clones"
+    assert judged(main / ".git/tessera/scopes/pub.git/refs/tessera/tip") == [main], "the main clone's store"
+    assert judged(own / "tessera/scopes/pub.git/objects/pack/x.pack") == [linked], "the linked worktree's store"
+    for written in (".git/tessera/engine.json", ".git/tessera/engine.log", ".git/tessera/lsp.log",
+                    ".git/tessera/high-water.json", ".git/refs/heads/main", ".git/refs/tessera", ".git/packed-refs.lock",
+                    ".git/tessera/scopes", ".git/index", ".git"):
+        assert judged(main / written) == [], f"{written} is no move of a Ledger view or a store"
+    assert judged(own / "tessera/engine.json") == [] and judged(own / "HEAD") == [], "the worktree's own writes"
+    assert judged(linked / "docs/x.md") == [linked], "the working tree still counts"
+
+
+def framed(data: bytes) -> list[bytes]:
+    """The bodies of the framed messages `data` holds, in order."""
+    bodies = []
+    while data:
+        header, _, data = data.partition(b"\r\n\r\n")
+        length = int(header.split(b"Content-Length: ")[1].split(b"\r\n")[0])
+        bodies.append(data[:length])
+        data = data[length:]
+    return bodies
+
+
+def test_ac521_the_git_directories_are_watched_only_with_relative_patterns(tmp_path):
+    """With `relativePatternSupport`, the registration after `initialized` holds `**/*` and, per served folder clone,
+    `refs/tessera/**` and `packed-refs` relative to its common git directory and `tessera/scopes/**` relative to its
+    own; without it, `**/*` alone. A clone shown later, by a document opened below a folder, or a folder added, is
+    registered once, on its own."""
+    root = tmp_path.resolve()
+    clone = tessera_repo(root / "clone")
+    below = tessera_repo(root / "folder/below")
+
+    added = tessera_repo(root / "added")
+
+    def registrations(relative: bool, *opened: Path) -> list[dict]:
+        out = BytesIO()
+        server = Server(BytesIO(), out, root)
+        watched = {"dynamicRegistration": True, **({"relativePatternSupport": True} if relative else {})}
+        server._request("initialize", {"processId": None, "capabilities": {"workspace": {
+            "didChangeWatchedFiles": watched}}, "workspaceFolders": [
+            {"uri": clone.as_uri(), "name": "clone"}, {"uri": (root / "folder").as_uri(), "name": "folder"}]})
+        server._notification("initialized", {})
+        for path in opened:
+            show(server, path)
+        server._notification("workspace/didChangeWorkspaceFolders", {"event": {
+            "added": [{"uri": added.as_uri(), "name": "added"}], "removed": []}})
+        return [json.loads(body)["params"]["registrations"] for body in framed(out.getvalue())]
+
+    def relative(git_dir: Path) -> list[dict]:
+        return [{"globPattern": {"baseUri": git_dir.as_uri(), "pattern": pattern}, "kind": 7}
+                for pattern in ("refs/tessera/**", "packed-refs", "tessera/scopes/**")]
+
+    assert registrations(False, below, below) == [[{"id": "workspace/didChangeWatchedFiles",
+                                                    "method": "workspace/didChangeWatchedFiles",
+                                                    "registerOptions": {"watchers": [{"globPattern": "**/*",
+                                                                                      "kind": 7}]}}]]
+    first, shown, folder = registrations(True, below, below)
+    assert first == [{"id": "workspace/didChangeWatchedFiles", "method": "workspace/didChangeWatchedFiles",
+                      "registerOptions": {"watchers": [{"globPattern": "**/*", "kind": 7},
+                                                       *relative(clone / ".git")]}}], first
+    assert [item["registerOptions"]["watchers"] for item in shown] == [relative(below / ".git")], shown
+    assert [item["registerOptions"]["watchers"] for item in folder] == [relative(added / ".git")], folder
+    assert len({item["id"] for item in [*first, *shown, *folder]}) == 3, "each registration has its own id"
 
 
 def test_ac222_a_submodule_declaring_tessera_is_served_from_its_own_clone(tmp_path):

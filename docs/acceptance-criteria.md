@@ -12238,8 +12238,6 @@ of `a`'s pushes for 5 s of the wall clock, and `b` mints before the first seven:
 
 ## AC-521 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches
 
-Decided, not built: the judgement on an event below the git directory's Tessera refs and Scope stores.
-
 On the scopes fixture AC-423 describes, in `priv`, with `pub`'s store fetched and `pub` then granting `ADR-3`, a
 language server session whose client declares `workspace.didChangeWatchedFiles.dynamicRegistration`, its
 `relativePatternSupport` and `workspace.semanticTokens.refreshSupport` opens `docs/more.md`, a file of the working tree citing `pub::ADR-3`; the
