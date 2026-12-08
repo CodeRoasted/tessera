@@ -1930,6 +1930,17 @@ door's hover agree with it; a relocation whose target already holds a file, trac
 
 The verb is `tessr registry move <registry> --path <path>` (AC-131); every clause above holds for it.
 
+(amended on 2026-12-07, to sign) On a fixture with a remote whose registry `ercs` (`file_name = "erc-{n}.md"`, `check_links
+= false`, no `candidates` key) binds `ERC-20` and `ERC-721`, and whose folder `ERCS` also holds `eip-1.md`, which links
+`./eip-5.md`, a path no tree holds, with the commit hook installed:
+- a commit that only adds `candidates = "named"` to `[registries.ercs.storage]` is refused by the hook and by
+  `tessr check --tree staged`, `E-LINK-TARGET` at `ERCS/eip-1.md`, its stamp's configuration naming `staged (relocates
+  ercs)`; with `ERCS/eip-1.md` listed in `citations.history` and landed first, the same commit passes, and `tessr check
+  --tree default` exits 0 once it lands;
+- the same change beside any other configuration change is refused `E-CHECK-RELOCATE`;
+- on the same fixture before its Ledger exists, the change is judged as a redeclaration, its stamp naming `staged
+  (redeclares ercs)`, and the projection is made under `candidates = "named"`.
+
 ## AC-126 — A directory Registry becomes a File registry
 
 Decided by the Founder, 2026-10-27.
@@ -2227,6 +2238,15 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   `tessr system fetch`, the one the view notice names (AC-216); after the Ledger step, the same run exits 0. After a reset on the remote,
   the Action's job holds `refs/tessera/fetched-reset/<remote>/*` and judges as a clone that fetched them does. Its
   judge step then runs `tessr check --tree <tree> --fetched`.
+- (amended on 2026-12-07, to sign) On a fixture with a remote whose `main` declares one registry, `ercs` (prefix
+  `ERC`, `file_name = "erc-{n}.md"`), over `ERCS/erc-20.md` and `ERCS/erc-721.md`, and whose remote holds no Ledger:
+  `tessr check --tree default --verbose`, run from the command line, fetches once, exits 0, and its stamp's lines read
+  `ledgers: fetched by this run` and `  ercs absent, judged as its initialisation: counter 721, adopted ERC-20,
+  ERC-721`; with `ERCS/notes.md` added to `main`, the same command exits 2 with one `E-CHECK-LEDGER` whose `found`
+  names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr adopt ERCS/notes.md --plan`; in neither run
+  is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
+  run; `tessr check --tree default --fetched` with no Ledger in the clone still exits 2 with `E-CHECK-LEDGER` and `next:
+  tessr system fetch`.
 
 ## AC-135 — A declaring commit is judged by its own configuration
 
@@ -2709,6 +2729,25 @@ criterion, run as printed, leads to `E-CONVERGE-DUPLICATE` or grants a year as a
 true`, a commit staging `ADR-5-retry-budget.md` is refused with the same code and no Ledger head moves; `tessr setup
 detect adr --plan`, when its proposal keeps the default template, labels the file `numbered 5 by
 {PREFIX}-{n}-{title}.md, a template this registry does not declare`.
+- (amended on 2026-12-07, to sign) On a fixture with a remote whose registry `ercs` (prefix `ERC`, `file_name =
+  "erc-{n}.md"`, no `candidates` key) has its Ledger and binds `ERC-20` and `ERC-721`, and whose folder `ERCS` also
+  holds `eip-1.md`, `RFC_7231-notes.md` and `notes.md`, all committed on `main`, these hold in turn:
+  - `tessr adopt ERCS --plan` lists `would adopt ERC-722 ERCS/notes.md` and, after it, `withheld ERCS/eip-1.md (the
+    name states EIP-1, an id of another numbering; if it is a record of ercs, adopt it by its path)`, and the same line
+    for `ERCS/RFC_7231-notes.md` naming `RFC-7231`, each field separated by a tab; `tessr adopt ERCS` adopts `ERC-722`
+    alone and writes no Ledger row for either withheld file; `--json` lists each under `withheld` as `{"registry":
+    "ercs", "path", "states"}`;
+  - `tessr check` gives `E-ENTRY-UNREGISTERED` at `ERCS/eip-1.md`, its message ending `; the name states EIP-1, an id
+    of another numbering`, its `next:` `if it is no record of ercs, exclude it (registries.ercs.storage.exclude); if it
+    is: tessr adopt ERCS/eip-1.md --plan`; `tessr init` prints that file on its own `not adopted:` line with that same
+    `next:`, and no line it prints names `tessr adopt ERCS --plan`, the withheld files being the only unnumbered
+    candidates left;
+  - `tessr adopt ERCS/eip-1.md --plan` lists `would adopt ERC-723 ERCS/eip-1.md (not numbered: the name states
+    EIP-1)`, and its apply adopts it so;
+  - under `policy.adopt_on_commit = true`, a commit staging `ERCS/eip-2.md` prints the `withheld` line naming `EIP-2`,
+    writes no row, and is refused `E-ENTRY-UNREGISTERED` with the `next:` above for that path;
+  - `tessr setup detect ercs --plan` lists `ERCS/eip-1.md (states EIP-1)` on its `not numbered` line;
+  - with `candidates = "named"` declared and landed, `ERCS/eip-1.md` is no candidate and none of these lines names it.
 
 ## AC-175 — A link destination is not a Citation
 
@@ -7872,7 +7911,7 @@ of the `technical_docs/history` unit deleted from `[citations] debt`, as its com
   15, the 3 of `scripts/gate/fixtures.py` each with `next: if it means ADR-6, write ADR-6; if it is a fixture, list
   its file in citations.exclude`, `E-CITE-WIDTH` exactly at the study's 2, `E-LINK-TARGET` 1, `E-CITE-REMOVED` exactly
   at the citers of drained notes outside history, and `E-CITE-UNKNOWN` exactly at `DN-9999` and the script's 2, each
-  of those 3 `next:` `tessr system fetch && tessr check --fetched`, the line AC-369 gives an id above the view before a fetch: the 3 are debt, and debt starts no fetch; `tessr fix --plan` plans none of the 12, each in a debt file,
+  of those 3 `next:` `tessr system fetch && tessr check --fetched --debt` (amended on 2026-12-07, to sign), the line AC-369 gives an id above the view in a debt file before a fetch: the 3 are debt, and debt starts no fetch; `tessr fix --plan` plans none of the 12, each in a debt file,
   and prints `fix: 0 planned, 0 not planned, 12 in debt not planned (each has one rewrite: tessr check --debt lists
   them)`; `tessr fix --plan .` at the repository root rewrites the 12 `E-CITE-PADDED` of markdown
   files alone, its diff touching no file under `technical_docs/history` and no line of `scripts/gate/fixtures.py`; these leftover findings are the replay's expected end state, none of them followed; `tessr resolve ADR-6.D1` resolves; `tessr brief DN-13` prints its last text;
@@ -8392,6 +8431,10 @@ On a fixture registry `adr` (`file_name = "{n:03}-{title}.md"`) granting `ADR-6`
 - `ADR-9999` in `scripts/fixtures.py` and in a markdown file's body, above the Ledger's view, both give
   `E-CITE-UNKNOWN` with `next: tessr system fetch && tessr check --fetched`; in Local mode, `ADR-5`, never granted
   below the counter, gives `next: correct the id`; neither names a fixture, an example or `tessr mint`;
+- (amended on 2026-12-07, to sign) with `scripts/fixtures.py` listed in `citations.debt` and landed, `tessr check
+  --debt` lists its `ADR-9999` as `debt[E-CITE-UNKNOWN]` with `next: tessr system fetch && tessr check --fetched
+  --debt`, `--json`'s `debt` item holds the same `next`, and that line, run as printed, exits 0 and lists the same
+  finding as `ADR-9999 was never allocated, though the ledgers were just fetched` with `next: correct the id`;
 - `tessr fix --plan` over these files counts the `E-CITE-PADDED` of `scripts/fixtures.py` not planned, its parenthesis
   `(each offers a choice or no rewrite: tessr check lists them)`, and its `fix_plan.rewrites` item `"planned": false`;
 - with `scripts/**` in `citations.exclude`, none of these files gives a finding;
@@ -8998,6 +9041,12 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   - on this criterion's first fixture with `docs/guides/old.md`, holding one dead link, added to the default branch's
     `citations.debt`, `--history "docs/guides/**" --debt README.md` removes that entry in its diff and prints
     `dropped debt: docs/guides/old.md (no finding left)`.
+- (amended on 2026-12-07, to sign) with standard input not a terminal, on a fixture whose `text` folder's history
+  gives the number 5 to two documents one after the other and whose `README.md` holds a dead link, `tessr setup
+  declare text --key rfcs --prefix RFC --title RFCs --reused RFC-5` refuses `E-DECLARE-ASK`, and each of the three
+  commands of its `next:` is that command as typed, `--reused RFC-5` and `--title RFCs` kept, with `--plan` or the
+  `--debt README.md` answer added; with `--record` or `--candidates named` typed, each is kept the same way; the last
+  command, run as printed, exits 0.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 

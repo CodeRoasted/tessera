@@ -8506,16 +8506,17 @@ class Service:
         rerun = declaring.rerun(path, key, prefix, title)
         command = declaring.typed(rerun, outcomes, recorded)
         given_reused = "".join(f" --reused {operand(given)}" for given in reused)
+        typed_candidates = f" --candidates {candidates}" if candidates is not None else ""
+        unanswered = f"{declaring.typed(rerun, {}, recorded)}{given_reused}{typed_candidates}"
         reports = [{**_beside_numberings(report, numberings), "duplicates": found["duplicates"],
                     **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {}),
                     **({"named_since": since} if since is not None else {}),
                     **({"candidates_next": f"{command}{given_reused} --candidates {CANDIDATES_NAMED}"}
                        if "not_numbered" in report else {})}
                    for report, found in zip(reports, first)]
-        waived = self._declared_history(proposed.registries[chosen], commit, reused,
-                                        command + (f" --candidates {candidates}" if candidates is not None else ""))
-        text, debt, grown = self._declare_debt(text, chosen, path, rerun, plan_only, outcomes, answers, held, branch,
-                                                ended, given)
+        waived = self._declared_history(proposed.registries[chosen], commit, reused, command + typed_candidates)
+        text, debt, grown = self._declare_debt(text, chosen, path, unanswered, plan_only, outcomes, answers, held,
+                                                branch, ended, given)
         dropped = self._debt_left_empty(text, branch if not held else None) \
             if tomllib.loads(text).get("citations", {}).get("debt") else []
         text = detect.drop_citation_entries(text, "debt", set(dropped))
@@ -8536,7 +8537,7 @@ class Service:
                 "horizon": horizon, "default_branch": branch,
                 "declared": {"key": chosen, "prefix": chosen_prefix, "title": chosen_title, "path": path},
                 "debt": debt, "grown": grown, "debt_dropped": dropped,
-                **({"record_next": f"{rerun} --record <path>"}
+                **({"record_next": f"{unanswered} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
 
@@ -8736,7 +8737,8 @@ class Service:
         for a unit that needs none, or a pattern that leaves a file of a unit with findings unmatched, and
         `E-DECLARE-ASK` a unit left unanswered with no terminal, or, `ended` naming the question, with a terminal whose
         input ended there (ADR-26.2.25.3). `given`, the terminal's answers, of which the questions asked before
-        (`_records`) took theirs."""
+        (`_records`) took theirs. `rerun`, the command as typed less its debt answers, `--record`, `--reused` and
+        `--candidates` kept (ADR-26.2.25.4): each route these refusals name keeps every option the owner typed."""
         found = self._declared_debt(text, key, branch if not held else None)
         if isinstance(found, Diagnostic):
             return text, {"computed": False, "reason": f"{found.code}: {found.message}", "units": []}, []
