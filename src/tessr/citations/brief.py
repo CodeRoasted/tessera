@@ -39,6 +39,7 @@ from typing import Any, Callable
 from .. import quantity
 from ..config.config import DesiredState, GlobalRegistry, Registry
 from ..documents import address as grammar
+from ..documents import destinations
 from ..documents.anchors import heading_anchors
 from ..documents.markdown import Block, line_bytes, parse, split_lines, split_row
 from ..documents.rows import LOCATOR_MARK, TABLE
@@ -53,7 +54,7 @@ from ..registries.entries import (DRAFT, REMOVED, RETIRED, EntryState, Judgement
 from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, judge_names, name_key, name_state
 from ..registries.trees import Tree, WorktreeTree
-from . import check, identity, links as linking, naming, scopes, suggestions
+from . import check, identity, naming, scopes, suggestions
 from .citations import BINARY_PROBE, Citation, CitationTable, Link, NameCitation, citation_table, tree_contents
 from .resolution import global_row, padded_error, resolve, root_title, superseded_by, undeclared_error, unpadded
 
@@ -275,7 +276,7 @@ class Graph:
         path: the Entry itself, or with a fragment the node of that file whose heading has that anchor; None for an
         external destination, a file that is no single Entry's document (a File registry's, ADR-7.2), and a fragment
         that is no heading's anchor of it. Only a fragment reads the file."""
-        resolved = linking.resolve(link.path, link.destination)
+        resolved = destinations.resolve(link.path, link.destination)
         if resolved is None:
             return None
         held = [(registry, entry) for registry, entry in self.by_path.get(resolved.path, []) if not registry.is_file]

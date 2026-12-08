@@ -395,8 +395,8 @@ def test_ac138_tests_mirror_the_domains():
     pytest.param("tests/support/test_helpers.py", "", "tests/support/test_helpers.py: support holds no test file",
                  id="test-in-support"),
     pytest.param("tests/documents/test_engine.py", "",
-                 "tests/documents/test_engine.py: names no module of documents (address, anchors, forms, markdown, "
-                 "rows, shapes)", id="module-of-another-domain"),
+                 "tests/documents/test_engine.py: names no module of documents (address, anchors, destinations, forms, "
+                 "markdown, rows, shapes)", id="module-of-another-domain"),
 ])
 def test_ac138_a_planted_test_file_fails(path, text, expected):
     paths, texts, modules, scripts = repository_layout(REPO)

@@ -32,6 +32,7 @@ import codecs
 from typing import Any
 
 from ..config.config import Registry
+from ..documents import destinations
 from ..documents.markdown import SourceLine, split_lines
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
@@ -437,7 +438,7 @@ class Knowledge:
     def _listed(self, link: Link) -> bool:
         """Whether the answer lists `link` (ADR-30.2.1): relative, and not left unjudged by C5 under
         `links.untracked`, whether or not C5 reads its file (UGD-7.1)."""
-        return linking.resolve(link.path, link.destination) is not None and link not in self.untracked
+        return destinations.resolve(link.path, link.destination) is not None and link not in self.untracked
 
 
 def _range(line: int, start: int, end_line: int, end: int) -> dict[str, int]:

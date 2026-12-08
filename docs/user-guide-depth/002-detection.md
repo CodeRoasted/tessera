@@ -92,7 +92,16 @@ Ledger binds to one of those files is that file's, and no duplicate. So five dat
   the other files of its number go to `exclude`. `--record` may be given once per number. A file that holds no such
   number, or a second file of one number, is refused `E-DECLARE-RECORD`, and nothing is written. Under `--plan`, while
   a number has no record named, the coverage ends with `record: when one file of a duplicate is the record, name it:
-  <the command as run> --record <path>`.
+  <the command as run> --record <path>`. Once a record is named, by `--record` or by the answer at a terminal, its
+  `duplicate:` line says `only <path> numbered` in place of `none numbered`.
+- A file of a duplicate whose body is a link to another file of it is marked a redirect: the `duplicate:` line, and
+  its numbered line under the question, follow its path with ` (a redirect to <path>)`, the file it links. Its body,
+  after the front matter it opens with, is one paragraph, link reference definitions aside, that writes at least one
+  link, and every link it writes resolves, as `tessr check` resolves a relative link, to that one other file of the
+  number. No word of the prose, no front-matter field, no size and no URL is read: a link to the file on its hosting
+  site is external and marks nothing. Two files that link only each other are both marked. The mark chooses nothing:
+  Enter, `--defaults` and `--plan` still answer `neither`, the proposed `exclude` still holds every file of the
+  number, and `--record` may name a marked file.
 - When every file whose name states no number lies in an Entry's own folder, a folder of the storage named as an
   Entry's file less `.md` (`text/3392-leadership-council/` beside `text/3392-leadership-council.md`), the proposal
   declares `candidates = "named"` and prints `candidates "named": every file the template does not name lies in an
@@ -228,8 +237,9 @@ For each Registry, the coverage prints:
   | `refused (E-FORM-NAME)` | the name states a number the proposed template cannot own (UGD-16.1) |
   | `numbered <n> by <template>, not by the proposed <proposed>` | another candidate of section 2.1 numbers it, and the proposed template does not. `tessr adopt` refuses it (`tessr help adopt`). |
 
-- `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>` for each number two files state, and `not
-  proposed:` for a challenger kept out (section 2.2);
+- `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>` for each number two files state, `only
+  <path> numbered` in place of `none numbered` once its record is named, each redirect's path followed by ` (a redirect
+  to <path>)`, and `not proposed:` for a challenger kept out (section 2.2);
 - the `rename:` lines (section 7);
 - each proposed `exclude` file;
 - `document form: the default (no document table)` when the proposal declares no Document form, else each proposed

@@ -1831,7 +1831,10 @@ marked decided, not built.
     options, `duplicate: <id> is stated by <k> files, none numbered: <path>, <path>`, in the order of the ids; and the
     proposed `exclude` holds each of those files, so the first convergence adopts neither and refuses nothing. No file
     is chosen for the user: a grant is for good (ADR-2.2), and byte order is no reason to give a number. The number
-    stays free, and the file later taken out of `exclude` is adopted at the number it states (ADR-5.2).
+    stays free, and the file later taken out of `exclude` is adopted at the number it states (ADR-5.2). Once the
+    owner names a number's record, by the answer at a terminal or by `--record`, its line reads `only <path> numbered`
+    in place of `none numbered` (amended on 2026-12-08, as built): the proposed template then numbers that file alone,
+    and the line still lists every file that states the number.
   - **`init` and `setup declare` ask, at a terminal** (section 2.23). After a folder's key, prefix and title, once per
     duplicated number, in the order of the ids: `<folder>: <k> files state <id>. Which one is the record? [neither]`,
     then each file on its own line, numbered from 1. The answer is one of those numbers, or `neither`. The file chosen
@@ -1843,7 +1846,9 @@ marked decided, not built.
     per number; the other files of that number go to `exclude`. A file that holds no duplicated number, or a second
     file of one number, refuses `E-DECLARE-RECORD`, nothing written. Under `--plan`, while a duplicated number has no
     record named, the coverage ends `record: when one file of a duplicate is the record, name it: <the command as
-    run> --record <path>`. A number with no `--record` still takes `neither`: no file is chosen for the user.
+    run> --record <path>`. A number with no `--record` still takes `neither`: no file is chosen for the user. A
+    record named turns that number's `duplicate:` line to `only <path> numbered`, and gives its `--json` item
+    `"record": "<path>"`, a field present only when a record is named.
     **What breaks if this is wrong:** without the option, the only route to the record from a script is a hand edit of
     `exclude` the `next:` never names; refusing a duplicate left unanswered, as `E-DECLARE-ASK` refuses debt, would
     stop every agent's declaration over a folder holding one pair.
@@ -1870,6 +1875,8 @@ marked decided, not built.
       <G>)`, G a path from the repository root; the question a terminal asks puts the same suffix after that file's
       numbered line. `--json` gives each item of a report's `duplicates`, `{"id", "paths"}`, a third field,
       `"redirects": [{"path", "to"}]`, one per marked file in the order of `paths`, and `[]` when none is marked.
+      With a record named, the line reads `only <path> numbered` and still carries every mark, so a redirect named
+      the record shows as `only <F> numbered: <G>, <F> (a redirect to <G>)`.
     - **It changes no default.** `neither` stays the answer of Enter, `--defaults` and `--plan`; the proposed
       `exclude` holds every file of the number; the `record:` line keeps `--record <path>`, naming no file; and
       `--record` naming a marked file is accepted, the mark printed on the `duplicate:` line of the same output.

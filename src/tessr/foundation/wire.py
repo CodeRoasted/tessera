@@ -216,6 +216,17 @@ def is_read(method: str, path: str, body: dict[str, Any] | None) -> bool:
     return isinstance(body, dict) and body.get("plan") is True and body.get("staged_if_policy", False) is not True
 
 
+REDIRECT_MARK = " (a redirect to {})"
+"""What follows a file of a duplicate that is a redirect to another file of it, that file's path from the repository
+root (ADR-26.2.21): on the `duplicate:` line of a coverage, and on its numbered line under the question `init` and
+`setup declare` ask."""
+
+
+def marked(path: str, redirects: dict[str, str]) -> str:
+    """`path`, followed by its redirect mark when `redirects` (each marked file to the file it links) holds it."""
+    return path + (REDIRECT_MARK.format(redirects[path]) if path in redirects else "")
+
+
 VALIDATION_NEXT = "once its owner has reviewed the draft: tessr draft stop --digest {}"
 """The last line of the validation's plan, its digest formatted in (ADR-34.2.9): the one `next:` that names the
 validation, which its owner reads; an agent's instructions name it as the `next:` it never follows (ADR-34.2.11.6)."""

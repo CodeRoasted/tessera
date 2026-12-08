@@ -201,3 +201,97 @@ def test_ac347_a_registry_with_a_ledger_is_proposed_no_change_of_candidates(worl
     planned = world.tessr(clone, "setup", "detect", "--plan")
     assert planned.code == 0 and "+candidates" not in planned.out and "entry's own folder" not in planned.out, \
         planned.out
+
+
+REDIRECTED = {"text/0001-one.md": "# One\n", "text/0002-two.md": "# Two\n", "text/0003-three.md": "# Three\n",
+              "text/2071-a.md": "# Impl trait type alias\n\nThe record.\n\nIts second paragraph.\n",
+              "text/2071-b.md": "Moved to [2071-a.md](2071-a.md).\n"}
+"""AC-347's redirect fixture, rust-lang/rfcs's RFC-2071, small: `2071-b.md` is one line linking `2071-a.md`."""
+MARKED = ("  duplicate: RFC-2071 is stated by 2 files, none numbered: text/2071-a.md, text/2071-b.md (a redirect to "
+          "text/2071-a.md)")
+DECLARE = ("setup", "declare", "text", "--prefix", "RFC")
+
+
+def _duplicates(result) -> list[dict]:
+    assert result.code == 0, result.out + result.err
+    (report,) = result.json()["registries"]
+    return report["duplicates"]
+
+
+def test_ac347_a_redirect_is_marked_on_the_duplicate_line_and_chooses_nothing(world):
+    """`setup declare --plan`, with `--verbose` and without, and `setup detect --plan` over a declaration with no
+    `exclude`, mark `2071-b.md` a redirect to `2071-a.md`; the proposal still excludes both files and the `record:`
+    line still names no file; `--json` gives the item its `redirects`."""
+    clone = clone_of(world, REDIRECTED, "redirect")
+    for verbose in ((), ("--verbose",)):
+        planned = world.tessr(clone, *DECLARE, "--plan", *verbose)
+        lines = planned.out.splitlines()
+        assert planned.code == 0 and MARKED in lines, f"--plan {verbose}: no marked duplicate: line\n" + planned.out
+        assert '+exclude = ["2071-a.md", "2071-b.md"]' in lines, f"--plan {verbose}: the mark chose\n" + planned.out
+        assert ("  record: when one file of a duplicate is the record, name it: tessr setup declare text --prefix RFC "
+                "--record <path>") in lines, \
+            f"--plan {verbose}: the record: line no longer ends --record <path>\n" + planned.out
+    assert _duplicates(world.tessr(clone, *DECLARE, "--plan", "--json")) == [
+        {"id": "RFC-2071", "paths": ["text/2071-a.md", "text/2071-b.md"],
+         "redirects": [{"path": "text/2071-b.md", "to": "text/2071-a.md"}]}]
+    world.write_config(clone, registries=(
+        'schema = 14\n\n[project]\nname = "redirect"\n\n[registries.text]\nprefix = "RFC"\ntitle = "Text"\n'
+        'counter_start = 1\n\n[registries.text.storage]\nkind = "directory"\npath = "text"\n'))
+    detected = world.tessr(clone, "setup", "detect", "--plan")
+    assert detected.code == 0 and MARKED in detected.out.splitlines(), detected.out + detected.err
+    assert '+exclude = ["2071-a.md", "2071-b.md"]' in detected.out.splitlines(), detected.out
+
+
+@pytest.mark.parametrize("variant, body", [
+    ("an https URL", "Moved to [2071-a.md](https://github.com/o/r/blob/main/text/2071-a.md).\n"),
+    ("a heading before its line", "# Moved\n\nMoved to [2071-a.md](2071-a.md).\n"),
+    ("a second paragraph", "Moved to [2071-a.md](2071-a.md).\n\nSee the discussion.\n"),
+    ("a second target", "Moved to [2071-a.md](2071-a.md), after [one](0001-one.md).\n"),
+    ("no link", "Moved to 2071-a.md.\n"),
+    ("front matter status: Moved", "---\nstatus: Moved\n---\nMoved.\n"),
+])
+def test_ac347_a_file_that_is_no_redirect_gets_no_mark(world, variant, body):
+    clone = clone_of(world, {**REDIRECTED, "text/2071-b.md": body}, "unmarked")
+    planned = world.tessr(clone, *DECLARE, "--plan", "--json")
+    assert _duplicates(planned)[0]["redirects"] == [], f"{variant}: 2071-b.md was marked\n" + planned.out
+    shown = world.tessr(clone, *DECLARE, "--plan")
+    assert "redirect" not in shown.out, f"{variant}: a line names a redirect\n" + shown.out
+
+
+def test_ac347_record_names_a_marked_file_and_the_line_names_the_record(world):
+    """`--record text/2071-b.md` is accepted: the proposal excludes `2071-a.md` alone, and the `duplicate:` line names
+    the record in place of `none numbered`, the mark kept (amended as built); the `--json` item adds `record`."""
+    clone = clone_of(world, REDIRECTED, "recorded")
+    named = world.tessr(clone, *DECLARE, "--record", "text/2071-b.md", "--plan")
+    lines = named.out.splitlines()
+    assert named.code == 0 and '+exclude = ["2071-a.md"]' in lines, named.out + named.err
+    assert ("  duplicate: RFC-2071 is stated by 2 files, only text/2071-b.md numbered: text/2071-a.md, text/2071-b.md "
+            "(a redirect to text/2071-a.md)") in lines, named.out
+    assert _duplicates(world.tessr(clone, *DECLARE, "--record", "text/2071-b.md", "--plan", "--json")) == [
+        {"id": "RFC-2071", "paths": ["text/2071-a.md", "text/2071-b.md"],
+         "redirects": [{"path": "text/2071-b.md", "to": "text/2071-a.md"}], "record": "text/2071-b.md"}]
+
+
+def test_ac347_two_files_that_link_each_other_are_both_marked(world):
+    clone = clone_of(world, {**REDIRECTED, "text/2071-a.md": "See [2071-b.md](2071-b.md).\n"}, "mutual")
+    planned = world.tessr(clone, *DECLARE, "--plan")
+    assert ("  duplicate: RFC-2071 is stated by 2 files, none numbered: text/2071-a.md (a redirect to text/2071-b.md), "
+            "text/2071-b.md (a redirect to text/2071-a.md)") in planned.out.splitlines(), planned.out
+
+
+def test_ac347_a_file_of_no_duplicate_is_never_marked(world):
+    clone = clone_of(world, {**REDIRECTED, "text/0001-one.md": "See [2071-a.md](2071-a.md).\n"}, "linking")
+    planned = world.tessr(clone, *DECLARE, "--plan")
+    assert MARKED in planned.out.splitlines(), planned.out
+    assert "0001-one.md (a redirect" not in planned.out, planned.out
+
+
+@POSIX_ONLY
+def test_ac347_the_question_marks_the_redirect_and_enter_chooses_neither(world):
+    clone = clone_of(world, REDIRECTED, "asked-redirect")
+    terminal = Asked(world, clone, *DECLARE)
+    terminal.answer("text: 2 files state RFC-2071. Which one is the record? [neither]\n  1 text/2071-a.md\n"
+                    "  2 text/2071-b.md (a redirect to text/2071-a.md)", "")
+    done = terminal.finish()
+    assert done.code == 0, done.shown()
+    assert 'exclude = ["2071-a.md", "2071-b.md"]' in (clone / CONFIG).read_text("utf-8")
