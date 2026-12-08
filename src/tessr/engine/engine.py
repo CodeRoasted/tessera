@@ -122,29 +122,36 @@ class OnDisk:
     only when the stat witness of the files it reads (`package_witness`) differs from the one taken before that digest:
     a witness that differs takes the digest again, and keeps it with itself, so a file touched or rewritten with its own
     bytes changes nothing but the next witness compared. The witness is taken first, so a write between it and the
-    digest makes the next witness differ, never a digest kept under a witness newer than its bytes. A package that
-    cannot be read, uninstalled or half rewritten, is of no build."""
+    digest makes the next witness differ, never a digest kept under a witness newer than its bytes. It starts as
+    `build`, the engine's own, with no witness, so the first request takes the digest. A package gone, a file or
+    directory of it absent or no version stated, is of no build; a read that fails otherwise (no descriptor left, an
+    I/O error) proves no change: the build and the witness stay, and the next request reads again."""
 
-    def __init__(self):
+    def __init__(self, build: str):
         self.lock = threading.Lock()
-        self.witness = package_witness()
-        self.build = self._digest()
+        self.witness: tuple[object, ...] | None = None
+        self.build = build
 
     def current(self) -> str:
         """The package's build now: one stat of each file, and one digest more only when they changed."""
         witness = package_witness()
         with self.lock:
             if witness is None or witness != self.witness:
-                self.build = self._digest()
-                self.witness = witness
+                found = self._digest()
+                if found is not None:
+                    self.build, self.witness = found, witness
             return self.build
 
     @staticmethod
-    def _digest() -> str:
+    def _digest() -> str | None:
         try:
             return package_digest()
-        except (OSError, Uninstalled) as unread:
-            return f"none, the package unreadable: {unread}"
+        except Uninstalled as gone:
+            return f"none, the package gone: {gone}"
+        except OSError as unread:
+            if unread.errno in (errno.ENOENT, errno.ENOTDIR):
+                return f"none, the package gone: {unread}"
+            return None
 
 
 class SerialQueue:
@@ -296,7 +303,7 @@ class Engine:
         self.server: ThreadingHTTPServer | None = None
         self.build = build_digest()
         # The package on disk, compared with `build` at each request (ADR-3.3.15).
-        self.on_disk = OnDisk()
+        self.on_disk = OnDisk(self.build)
         self.connections = Connections(service.limit)
         self.shortages = limits.Shortages(ACCEPT_RETRY_SECONDS)
         # Set once `serve`'s loop has returned: the watches end on it, so an engine served in a process that goes on

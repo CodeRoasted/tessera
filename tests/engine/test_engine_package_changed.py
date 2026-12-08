@@ -9,6 +9,7 @@ raw socket from the real engine served on a thread of the test (`support.serving
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import socket
@@ -22,7 +23,7 @@ import tessr
 from support.builds import Copy, STOP_ALLOWANCE_SECONDS, engine_left_serving, engine_serving, engine_stopped
 from support.brief import brief_repo
 from support.lsp import TIMEOUT, Session, citations_of
-from support.serving import credential, recording_closes, serve_in_thread
+from support.serving import credential, recording_closes, serve_in_thread, stop_served
 from support.world import EXAMPLE_REGISTRIES, INTERPRETER, INTERPRETER_ENV, package_copy
 from tessr import API_VERSION
 from tessr.engine import engine as engine_module
@@ -260,3 +261,32 @@ def test_ac522_shutdown_is_served_by_an_engine_whose_package_changed(world, monk
     served.thread.join(STOP_ALLOWANCE_SECONDS)
     assert not served.thread.is_alive(), f"the engine still serves {STOP_ALLOWANCE_SECONDS} s after its shutdown"
     assert not engine_serving(repo)
+
+
+def test_ac522_a_package_that_cannot_be_read_for_want_of_a_descriptor_leaves_the_engine_serving(world, monkeypatch):
+    """Measured on 2026-12-08 in the suite's AC-244 flood: out of descriptors, the digest's read of `pyproject.toml`
+    failed `EMFILE`, and the engine refused and stopped as if its package had changed. A read that fails for another
+    cause than a package gone proves no change: the request is answered, by the same engine, and the next one reads the
+    package again."""
+    copied_package(world, monkeypatch)
+    repo = world.repo("local")
+    world.write_config(repo, EXAMPLE_REGISTRIES, remote="")
+    world.commit_all(repo, "configuration")
+    served = serve_in_thread(world, monkeypatch, repo)
+    engine = served.engine
+    reads: list[int] = []
+
+    def exhausted() -> str:
+        reads.append(1)
+        raise OSError(errno.EMFILE, "Too many open files", "pyproject.toml")
+
+    digest = engine_module.package_digest
+    monkeypatch.setattr(engine_module, "package_digest", exhausted)
+    for _ in range(2):
+        status, payload = answered(engine.port, head(engine.port, "GET", "/v1/status",
+                                                     credential(engine.key, engine.clone, "GET", "/v1/status"), 0))
+        assert status == 200 and "error" not in payload, payload
+    assert len(reads) == 2, f"each request read the package again: {len(reads)} reads"
+    assert served.thread.is_alive(), "the engine stopped on a read that proves no change"
+    monkeypatch.setattr(engine_module, "package_digest", digest)
+    stop_served(repo, served.thread)
