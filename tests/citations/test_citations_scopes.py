@@ -291,6 +291,35 @@ def test_ac424_a_foreign_citation_in_a_history_file_carries_no_refused(world):
     modifiers, standing = foreign_tokens(world, fixture.priv, text, ["pub::@-9"], False)
     assert (modifiers, standing) == ({"pub::@-9": 0}, {}), (modifiers, standing)
 
+
+def test_ac424_a_citation_of_an_undeclared_scope_carries_refused_under_its_diagnostic(world):
+    """`other::@-1`, of a scope `priv` declares no table for: `E-CITE-SCOPE` stands at it and its token carries
+    `refused`, beside `pub::@-1`, never fetched, which carries none."""
+    from support.lsp import REFUSED_MODIFIER
+
+    fixture = scopes_fixture(world)
+    text = spelled("# Notes\n\nSee other::@-1 and pub::@-1 here.\n")
+    staged(world, fixture.priv, CITING, text)
+    modifiers, standing = foreign_tokens(world, fixture.priv, text, ["other::@-1", "pub::@-1"], True)
+    assert modifiers == {"other::@-1": REFUSED_MODIFIER, "pub::@-1": 0}, modifiers
+    assert standing == {(2, len("See ")): "E-CITE-SCOPE"}, standing
+
+
+def test_ac424_where_check_stops_before_judging_citations_no_foreign_token_is_refused(world):
+    """`pub` fetched and the working tree's configuration unreadable: `check` stops at C1 and locates no refusal at a
+    Citation, so neither `pub::@-9` nor `other::@-1` carries `refused`, read with the default branch's configuration."""
+    fixture = scopes_fixture(world)
+    ok(world.tessr(fixture.priv, "system", "fetch"), "fetch")
+    text = spelled("# Notes\n\nSee pub::@-9 and other::@-1 here.\n")
+    staged(world, fixture.priv, CITING, text)
+    write_lf(fixture.priv / ".tessera/registries.toml", "schema = [unreadable\n")
+    from support.lsp import tokens_and_diagnostics
+
+    found, _ = tokens_and_diagnostics(world, fixture.priv, CITING, False)
+    line = text.split("\n")[2]
+    on_line = {column: modifiers for at, column, _, modifiers in found if at == 2}
+    assert on_line == {line.index(spelled("pub::@-9")): 0, line.index(spelled("other::@-1")): 0}, found
+
 # -- AC-425 -----------------------------------------------------------------------------------------------------------
 
 def test_ac425_a_scope_the_configuration_does_not_declare_is_refused_and_nothing_is_fetched(world):

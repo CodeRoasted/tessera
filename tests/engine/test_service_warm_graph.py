@@ -839,6 +839,59 @@ def test_ac225_key_14_a_store_directory_without_head_is_listed_and_runs_no_git(w
     assert spawned_in(events, clone.path, store)[store] == []
 
 
+def test_ac225_key_14_a_store_renamed_is_a_store_of_another_scope(world, doors):
+    """`pub`'s store renamed, its bytes unchanged, to the store of a scope no configuration declares: the store's name
+    enters the key, so the next request builds, and `pub::Fresh start` is read as never fetched, its head alone."""
+    fixture = names_fixture(world)
+    declared_fresh_start(world, fixture.pub)
+    system_fetch(world, fixture.priv)
+    store = store_of(world, fixture.priv)
+    walk(doors, fixture.priv, [(refs_unmoved(world, fixture.priv, lambda: store.rename(store.with_name("zz.git"))),
+                                {TOKENS: fresh_start_token(len(FRESH), len("pub::Fresh"))})],
+         names_overlay(fixture.priv, spelled("@-1")), names_reads)
+
+
+def test_ac225_key_14_a_store_git_cannot_read_keeps_nothing(world, doors):
+    """A store whose `HEAD` git cannot read: its `for-each-ref` fails, so the key is None and every request builds,
+    each answering as a fresh engine."""
+    clone = Clone(world)
+    store = store_of(world, clone.path, "broken")
+    store.mkdir(parents=True)
+    (store / "HEAD").write_text("not a ref\n", "utf-8")
+    door = doors(clone.path)
+    batch = reads(BASE_OVERLAY)
+    first = door.answers(batch)
+    assert door.builds == len(batch), f"{door.builds} builds for {len(batch)} requests"
+    assert first == fresh(doors, clone.path, batch)
+
+
+def test_ac225_a_foreign_definition_reads_the_local_clone_s_file_per_request(world, doors):
+    """With `pub`'s clone setting set, `/v1/locate` at `pub::@-1` opens its heading in `pub`'s clone. Two lines then
+    written above it in that clone, which no key reads: the warm engine builds nothing and its definition follows the
+    heading, two lines down, as a fresh engine's does."""
+    fixture = scopes_fixture(world)
+    system_fetch(world, fixture.priv)
+    world.git(fixture.priv, "config", "tessera.scope.pub.clone", str(fixture.pub))
+    text = (fixture.priv / CITING).read_text("utf-8")
+    line = text.split("\n")[2]
+    batch = [("/v1/locate", {"path": CITING, "line": 3, "character": line.index(spelled("pub::@-1,")) + 1,
+                             "overlay": {CITING: text}})]
+    door = doors(fixture.priv)
+
+    def definition() -> dict:
+        status, _, body = door.post(*batch[0]).partition(b" ")
+        assert status == b"200", body
+        return json.loads(body)["definition"]
+
+    before = definition()
+    document = fixture.pub / spelled("docs/adr/@-1.md")
+    document.write_text("Preface.\n\n" + document.read_text("utf-8"), "utf-8")
+    after = definition()
+    assert door.builds == 1, f"the clone's file built {door.builds - 1} more graphs"
+    assert (after["path"], after["line"]) == (before["path"], before["line"] + 2), (before, after)
+    assert door.post(*batch[0]) == fresh(doors, fixture.priv, batch)[0]
+
+
 def address_refused(before: bool, after: bool) -> Callable[[bytes, bytes], None]:
     """A check that the token at the buffer's foreign Address carries `refused` before the change as `before` says, and
     after it as `after` says."""
