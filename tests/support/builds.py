@@ -114,6 +114,49 @@ def build_of(world, env: dict[str, str]) -> str:
                        check=True).stdout.strip()
 
 
+class Copy:
+    """The doors' and the engine's package, a copy of the sources on the world's `PYTHONPATH`, so a test edits no
+    source: `own` is its build before an edit, `edited` after the last one. Every `tessr` the world runs, and every
+    engine it starts, runs the copy."""
+
+    def __init__(self, world, monkeypatch):
+        self.world = world
+        self.package = package_copy(world.root / "build") / "tessr"
+        monkeypatch.setitem(world.env, "PYTHONPATH", str(self.package.parent))
+        self.own = build_of(world, {})
+        self.edited: str | None = None
+
+    def edit(self, relative: str = "doors/cli.py") -> None:
+        """The package's file at `relative` rewritten with one byte more: a build other than every earlier one."""
+        path = self.package / relative
+        path.write_bytes(path.read_bytes() + b"\n")
+        self._built()
+
+    def rewrite(self, relative: str) -> None:
+        """The package's file at `relative` rewritten with other bytes of the same length, its last one a space for a
+        line end, or the reverse: a build other than the earlier one that a witness of the files' sizes alone would
+        miss."""
+        path = self.package / relative
+        data = path.read_bytes()
+        path.write_bytes(data[:-1] + (b" " if data.endswith(b"\n") else b"\n"))
+        self._built()
+
+    def bump_version(self) -> None:
+        """The version the copy's `pyproject.toml` states raised, every file of the package directory unchanged
+        (ADR-3.2: the version lives outside it)."""
+        project = self.package.parents[1] / "pyproject.toml"
+        text = project.read_text("utf-8")
+        current = tomllib.loads(text)["project"]["version"]
+        stated = f'version = "{current}"\n'
+        assert text.count(stated) == 1, f"{project} states its version otherwise than {stated!r}"
+        write_lf(project, text.replace(stated, f'version = "{current}.post1"\n'))
+        self._built()
+
+    def _built(self) -> None:
+        self.edited = build_of(self.world, {})
+        assert self.edited != self.own, f"the edit left the copy of build {self.own}"
+
+
 def engine_serving(clone: Path) -> bool:
     """Whether an engine serves `clone` now, read as the client reads it: its engine lock held (ADR-3.2)."""
     return held(clone / ".git/tessera/engine.lock")

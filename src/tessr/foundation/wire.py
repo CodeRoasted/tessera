@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
-from .. import quantity, stated_version
+from .. import quantity, stated_version, version_witness
 from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
@@ -494,6 +494,20 @@ def package_digest() -> str:
         digest.update(relative + b"\0" + str(len(data)).encode("ascii") + b"\0")
         digest.update(data)
     return digest.hexdigest()
+
+
+def package_witness() -> tuple[object, ...] | None:
+    """What `package_digest` reads, as `os.stat` sees it, without reading a byte (ADR-3.3.15): every file the digest walks
+    (`package_files`), by its relative path, with its size, modification and change times, device and file id; then
+    what the version is read from (`version_witness`). A file written, renamed, added or removed makes another witness;
+    one touched or rewritten with its own bytes does too, and only the digest tells it changed nothing. None when the
+    package directory cannot be walked or a file it lists is gone before its stat."""
+    try:
+        files = tuple((relative, os.stat(path)) for relative, path in package_files(os.fspath(PACKAGE)))
+    except OSError:
+        return None
+    return (tuple((relative, found.st_size, found.st_mtime_ns, found.st_ctime_ns, found.st_dev, found.st_ino)
+                  for relative, found in files), version_witness())
 
 
 def canonical_json(value: Any) -> bytes:

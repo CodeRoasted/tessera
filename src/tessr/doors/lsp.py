@@ -26,9 +26,12 @@ Diagnostics are the findings `check --tree worktree` locates in a clone's open b
 changed paths (`/v1/check` with `changed` and the buffers, ADR-25.2.6.1), run once the buffers have been quiet for
 `DEBOUNCE_SECONDS`, one Error diagnostic per error; an error located in no file is shown as a message. A change of the
 working tree is one too: after `initialized`, a client that offers dynamic registration is asked to watch `**/*`
-(`workspace/didChangeWatchedFiles`), an event outside the clone's git directory judges its buffers again, and
-`workspace/semanticTokens/refresh` follows that judgement when the client supports it (ADR-25.2.6.1). Every
-message is written as canonical JSON, so a session replayed against the same tree answers the same bytes.
+(`workspace/didChangeWatchedFiles`), and, when it offers relative patterns, each served clone's Ledger view and Scope
+stores in its git directories; an event outside a clone's git directories judges its buffers again, and so does one
+that moves its Ledger view or a Scope's store, a fetch made outside the editor, while the engine's own writes there
+judge nothing; `workspace/semanticTokens/refresh` follows that judgement when the client supports it
+(ADR-25.2.6.1). Every message is written as canonical JSON, so a session replayed against the same tree answers the
+same bytes.
 
 Standard output carries the protocol alone. The process keeps a log for a person (`doorlog`, UGD-5): its start,
 its client, its folders, the engines it connects to or starts, each error, each request refused, failed or slower
@@ -39,6 +42,7 @@ and no traceback."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import threading
@@ -54,6 +58,7 @@ from urllib.request import url2pathname
 
 from .. import product_version, quantity
 from ..foundation.errors import TesseraError, fail, rendered
+from ..foundation.gitio import Git
 from ..foundation.runtime import is_terminal
 from ..foundation.wire import UNANSWERED, build_digest, canonical_json
 from .cli import UNPAINTED, brief_text
@@ -105,7 +110,13 @@ LANES = (EDITOR_LANE, TERMINAL_LANE, PREVIEW_LANE)
 BUFFER_CHANGES = ("textDocument/didOpen", "textDocument/didChange", "textDocument/didClose")
 WATCHED_FILES = "workspace/didChangeWatchedFiles"
 WATCHER = {"globPattern": "**/*", "kind": 7}
-"""The one watcher the server registers (ADR-25.2.6.1): every path of the window, created, changed or deleted."""
+"""The watcher of the window the server registers (ADR-25.2.6.1): every path of it, created, changed or deleted."""
+LEDGER_PATTERNS = ("refs/tessera/**", "packed-refs")
+"""The paths of a clone's common git directory a fetch, a sync or a write of a Ledger moves and a judgement reads, the
+Ledger view: what the server watches there, relative to it (ADR-25.2.6.1)."""
+STORES_PATTERN = "tessera/scopes/**"
+"""The paths of a clone's own git directory that hold each Scope's store (`scopes.STORES`), which a fetch moves and a
+judgement reads: what the server watches there, relative to it (ADR-25.2.6.1)."""
 REGISTER = "client/registerCapability"
 TOKENS_REFRESH = "workspace/semanticTokens/refresh"
 NOT_WATCHED = "working tree not watched"
@@ -134,6 +145,18 @@ def file_path(uri_path: str) -> Path:
     reads a drive only from a literal one (without it, both spellings gave no path on Windows 11, CPython 3.12.10,
     surveyed 2026-10-28)."""
     return Path(url2pathname(_ENCODED_DRIVE.sub(r"/\1:", uri_path)))
+
+
+def _moves_ledger_view(parts: tuple[str, ...]) -> bool:
+    """Whether a path of a common git directory, as its parts below it, holds the Ledger view: below `refs/tessera/`,
+    or `packed-refs`, where git packs those refs too."""
+    return parts == ("packed-refs",) or (len(parts) > 2 and parts[:2] == ("refs", "tessera"))
+
+
+def _moves_store(parts: tuple[str, ...]) -> bool:
+    """Whether a path of a clone's own git directory, as its parts below it, lies in a Scope's store: below
+    `tessera/scopes/`."""
+    return len(parts) > 2 and parts[:2] == ("tessera", "scopes")
 
 
 class ResponseError(Exception):
@@ -391,12 +414,17 @@ class Server:
         # The clones a working-tree change made dirty (`workspace/didChangeWatchedFiles`): their next judgement is
         # followed by `workspace/semanticTokens/refresh` (ADR-25.2.6.1).
         self.watched: set[Path] = set()
-        # What the client declared at `initialize`: dynamic registration of watched files, and token refresh.
+        # What the client declared at `initialize`: dynamic registration of watched files, its relative patterns, and
+        # token refresh.
         self.watching = False
+        self.relative = False
         self.refreshing = False
-        # The server's own requests to the client, by id, the method each sent; the git directory of each clone.
+        # The clones whose git directories' watchers are registered (`_watch_git_dirs`), each once.
+        self.git_watched: set[Path] = set()
+        # The server's own requests to the client, by id, the method each sent; each clone's own and common git
+        # directories (`git_dirs_of`).
         self.asked: dict[str, str] = {}
-        self.git_dirs: dict[Path, Path] = {}
+        self.git_dirs: dict[Path, tuple[Path, Path]] = {}
         self.due: float | None = None
         self.shutdown_requested = False
         # Set once `run` has written its last answer: every thread it started ends, the diagnostics thread at
@@ -965,6 +993,7 @@ class Server:
         self.units = "utf-32" if "utf-32" in offered else "utf-16"
         workspace = (params.get("capabilities") or {}).get("workspace") or {}
         self.watching = (workspace.get("didChangeWatchedFiles") or {}).get("dynamicRegistration") is True
+        self.relative = (workspace.get("didChangeWatchedFiles") or {}).get("relativePatternSupport") is True
         self.refreshing = (workspace.get("semanticTokens") or {}).get("refreshSupport") is True
         self.initialized = True
         info = params.get("clientInfo")
@@ -1174,14 +1203,15 @@ class Server:
     def _notification(self, method: str, params: dict[str, Any]) -> None:
         if method == "initialized":
             if self.watching:
-                self._ask(REGISTER, {"registrations": [{"id": WATCHED_FILES, "method": WATCHED_FILES,
-                                                        "registerOptions": {"watchers": [WATCHER]}}]})
+                self._ask(REGISTER, {"registrations": [{"id": WATCHED_FILES, "method": WATCHED_FILES, "registerOptions": {
+                    "watchers": [WATCHER, *self._git_watchers(self.folder_clones())]}}]})
             return
         if method == WATCHED_FILES:
             self._files_changed(params.get("changes") or [])
             return
         if method == "workspace/didChangeWorkspaceFolders":
             self._folders_changed(params.get("event") or {})
+            self._watch_git_dirs(self.folder_clones())
             return
         if method not in ("textDocument/didOpen", "textDocument/didChange", "textDocument/didClose",
                           "textDocument/didSave"):
@@ -1205,6 +1235,8 @@ class Server:
                 self.state_lock.notify()
         if found is not None and method in BUFFER_CHANGES:
             self._buffers_changed(found[0])
+        if found is not None and method == "textDocument/didOpen":
+            self._watch_git_dirs(self._serving([found[0]]))
 
     def _ask(self, method: str, params: Any) -> None:
         """A request of the server to the client: its id, `tessr/<n>`, never one the client's own requests use."""
@@ -1221,23 +1253,75 @@ class Server:
                 method = self.asked.get(message.get("id"), "an unknown request")
             self.log.event(f"client refused {method}: {error.get('message')}")
 
-    def git_dir(self, clone: Path) -> Path:
-        """A clone's git directory, as its client reads it, cached: the engine and the door write there at every
-        request, so a watched change there is none of the working tree's."""
+    def git_dirs_of(self, clone: Path) -> tuple[Path, Path]:
+        """A clone's own git directory and its common one, as git names them (`rev-parse --absolute-git-dir
+        --git-common-dir`, the second relative to the clone when git writes it so), cached: two paths for a linked
+        worktree, one twice for any other clone. The engine and the door write in the own one at every request; a
+        fetch moves the Ledger view in the common one and each Scope's store in the own one."""
         with self.state_lock:
             if clone in self.git_dirs:
                 return self.git_dirs[clone]
-        found = self._client(clone).runtime.dir.parent
+        own, common = Git(clone).check("rev-parse", "--absolute-git-dir", "--git-common-dir").text.splitlines()
+        found = Path(own), Path(os.path.normpath(clone / common))
         with self.state_lock:
             self.git_dirs[clone] = found
         return found
 
+    def _git_watchers(self, clones: list[Path]) -> list[dict[str, Any]]:
+        """The watchers of each of `clones`' git directories not watched yet (ADR-25.2.6.1), when the client declared
+        relative patterns: `refs/tessera/**` and `packed-refs` relative to its common git directory, `tessera/scopes/**`
+        relative to its own, every kind of change; none otherwise. Each clone is watched once: its watchers are then
+        registered, whatever the client answers."""
+        if not self.relative:
+            return []
+        watchers = []
+        for clone in clones:
+            with self.state_lock:
+                if clone in self.git_watched:
+                    continue
+                self.git_watched.add(clone)
+            own, common = self.git_dirs_of(clone)
+            watchers += [{"globPattern": {"baseUri": base.as_uri(), "pattern": pattern}, "kind": 7}
+                         for base, pattern in [*((common, pattern) for pattern in LEDGER_PATTERNS),
+                                               (own, STORES_PATTERN)]]
+        return watchers
+
+    def _watch_git_dirs(self, clones: list[Path]) -> None:
+        """A served clone the window shows after `initialized`, a folder's own or one of an opened document: the
+        watchers of its git directories registered, one registration of their own (`_git_watchers`)."""
+        if not self.watching:
+            return
+        watchers = self._git_watchers(clones)
+        if watchers:
+            with self.state_lock:
+                ident = f"{WATCHED_FILES}/{len(self.git_watched)}"
+            self._ask(REGISTER, {"registrations": [{"id": ident, "method": WATCHED_FILES,
+                                                    "registerOptions": {"watchers": watchers}}]})
+
+    def _git_change(self, path: Path, known: Iterable[Path]) -> tuple[bool, set[Path]]:
+        """Whether `path` lies in the git directory of a clone of `known`, own or common, and the clones whose
+        judgement it moves (ADR-25.2.6.1): below `refs/tessera/` or at `packed-refs` in the common one, below
+        `tessera/scopes/` in the own one. Every other path there is the engine's or the door's own write, and moves
+        none, so that judging on it does not judge for ever."""
+        inside = False
+        moved: set[Path] = set()
+        for clone in known:
+            own, common = self.git_dirs_of(clone)
+            for base, moves in ((common, _moves_ledger_view), (own, _moves_store)):
+                if path.is_relative_to(base):
+                    inside = True
+                    if moves(path.relative_to(base).parts):
+                        moved.add(clone)
+        return inside, moved
+
     def _files_changed(self, changes: list[Any]) -> None:
         """`workspace/didChangeWatchedFiles` (ADR-25.2.6.1): a changed path's own clone, the working tree its nearest
         existing directory is in (`toplevel`, as for a document), is judged again, once the buffers are quiet, and its
-        tokens refreshed after (`_diagnostics_loop`), when it is a folder's own clone or one the window shows and the
-        path lies outside its git directory. A path in no such clone is skipped before any git is run; one in a clone
-        nested in it is that nested clone's, never the outer one's."""
+        tokens refreshed after (`_diagnostics_loop`), when it is a folder's own clone or one the window shows. A path in
+        such a clone's git directory, own or common, judges each clone whose Ledger view or Scope stores it holds
+        (`_git_change`), and no other. A path in no such clone is skipped before any git is run but the one that
+        locates each known clone's git directories, once; one in a clone nested in it is that nested clone's, never the
+        outer one's."""
         known = {*self.folder_clones(), *self.shown_clones()}
         clones: set[Path] = set()
         for change in changes:
@@ -1245,11 +1329,15 @@ class Server:
             if parsed.scheme != "file":
                 continue
             path = file_path(parsed.path)
+            inside, moved = self._git_change(path, known)
+            if inside:
+                clones |= moved
+                continue
             if not any(path.is_relative_to(clone) for clone in known):
                 continue
             directory = next((parent for parent in path.parents if parent.is_dir()), None)
             clone = None if directory is None else self.toplevel(directory)
-            if clone in known and not path.is_relative_to(self.git_dir(clone)):
+            if clone in known:
                 clones.add(clone)
         if clones:
             with self.state_lock:
