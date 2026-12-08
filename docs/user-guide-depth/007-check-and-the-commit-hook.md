@@ -1161,7 +1161,11 @@ once the declaration lands it is adopted as for a Registry the Default branch de
 that declares a Registry over documents your Default branch already holds passes the commit hook (UGD-2).
 
 Third, every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, adopted or removed.
-A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists.
+A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists. A Citation in
+a file `citations.debt` lists is left out of this condition: convergence writes nothing from a Citation, so the
+projection is made without it, and the Citation is then judged against the projection as debt, `E-CITE-UNKNOWN` under
+`--debt` for a number it does not adopt. A candidate stays in the second condition even when `citations.debt` lists
+its file.
 
 The whole Judged tree counts, under `--changed` too, and a zero-padded lookalike is no Citation (UGD-8.2).
 

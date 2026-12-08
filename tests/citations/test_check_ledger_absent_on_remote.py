@@ -281,3 +281,69 @@ def test_ac286_status_after_a_failed_fetch_names_the_fetch_then_status(world, tm
                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert counter_row(ran.stdout)[:3] == ["ercs", "ERC", "721"], f"the route answers as the first status:\n{ran.stdout}"
+
+
+# -- AC-134 as amended on 2026-12-08: a Citation in a debt file never makes the initialisation undecided -----------
+
+DEBT_REGISTRIES = REGISTRIES + '\n[citations]\ndebt = ["ERCS/erc-721.md"]\n'
+CITING_791 = "# ERC-721 — NFT\n\nExtends ERC-791.\n"
+
+
+def test_ac134_a_debt_citation_of_a_number_the_projection_does_not_adopt_is_debt_not_undecided(world):
+    remote = Remote(world, world.seeded_remote(DEBT_REGISTRIES, {**FILES, "ERCS/erc-721.md": CITING_791}))
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    judged = world.tessr(clone, "check", "--tree", "default", "--verbose")
+    assert (judged.code, judged.err) == (0, ""), f"exit {judged.code}:\n{judged.out}{judged.err}"
+    assert stamp_block(judged.out).ledgers == {"ercs": PROJECTED}, f"the projection decides:\n{judged.out}"
+    listed = world.tessr(clone, "check", "--tree", "default", "--debt", "--json")
+    debt = [(item["code"], item["location"].split(":")[0], item["found"]) for item in listed.json()["debt"]]
+    assert listed.code == 0 and [(code, path) for code, path, _ in debt] == [("E-CITE-UNKNOWN", "ERCS/erc-721.md")], \
+        f"ERC-791 is listed as debt:\n  actual: {debt!r}\n{listed.out}"
+    assert "ERC-791" in listed.json()["debt"][0]["message"], listed.json()["debt"]
+    resolved = read(world, clone, "resolve", "ERC-20")
+    assert (resolved.code, resolved.json()["path"]) == (0, "ERCS/erc-20.md"), resolved.out + resolved.err
+    shown = world.tessr(clone, "status", "--color=never")
+    assert counter_row(shown.out)[:3] == ["ercs", "ERC", "721"] and PROJECTED_LINE in shown.out.splitlines(), shown.out
+
+
+def test_ac134_the_same_citation_outside_debt_keeps_the_initialisation_undecided(world):
+    files = {**FILES, "ERCS/erc-20.md": "# ERC-20 — Token\n\nSee ERC-791.\n", "ERCS/erc-721.md": CITING_791}
+    remote = Remote(world, world.seeded_remote(DEBT_REGISTRIES, files))
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    result = world.tessr(clone, "check", "--tree", "default", "--json")
+    finding = refusal(result)
+    assert (result.code, finding["code"]) == (2, "E-CHECK-LEDGER"), f"exit {result.code}, {finding!r}"
+    assert "ERC-791 at ERCS/erc-20.md" in finding["found"], f"found names the citation outside debt: {finding!r}"
+
+
+# -- ADR-26.2.4 as amended on 2026-12-08: an undecided Ledger beside a present one starts no fetch -------------------
+
+TWO_REGISTRIES = REGISTRIES + """
+[registries.eips]
+prefix = "EIP"
+title = "EIPs"
+counter_start = 1
+
+[registries.eips.storage]
+kind = "directory"
+path = "EIPS"
+file_name = "eip-{n}.md"
+"""
+
+
+def test_status_beside_a_present_ledger_starts_no_fetch_for_an_undecided_one(world):
+    remote = Remote(world, world.seeded_remote(TWO_REGISTRIES, {**FILES, "EIPS/eip-1.md": "# EIP-1 — Purpose\n"}))
+    first = world.clone(remote.path, "first")
+    converged = world.tessr(first, "setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    fetched = world.tessr(clone, "system", "fetch")
+    assert fetched.code == 0, fetched.out + fetched.err
+    write_lf(clone / "ERCS/notes.md", "# Notes\n\nNo number.\n")
+    world.commit_all(clone, "notes")
+    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/ercs")
+    with remote.count() as served:
+        shown = world.tessr(clone, "status", "--color=never")
+    assert served == [0], f"the eips Ledger shows a fetch, so status fetches nothing, served {served}:\n{shown.out}"
+    assert shown.code == 0 and counter_row(shown.out)[:3] == ["ercs", "ERC", "-"], shown.out
+    assert shown.out.splitlines()[-1] == f"next: {ADOPT_NOTES}", shown.out

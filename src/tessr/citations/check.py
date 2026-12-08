@@ -2028,7 +2028,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     (`absent_evidence`, ADR-2.2), left undecided with `E-ALLOC-ABSENT`'s way out, since its projection would grant
     them again: the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
-    registry's storage is one of its rows, and every citation of its prefix (provisional ones aside) names one of its
+    registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
+    `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
     numbers, a number its history removed included (ADR-5.2), read from `adoption_base`, the newest commit of the
     default branch's first-parent chain the judged tree contains, with the judged tree's files in place of its own; a
     clone lacking that history leaves it undecided by that read's refusal, `E-RESOLVE-SHALLOW`. A Registry of
@@ -2122,7 +2123,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         numbers = {row.number for row in first.rows}
         for citation in table.citations:
-            if grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None:
+            if grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None or state.in_debt(citation.path):
                 continue
             parsed = grammar.parse(citation.address)
             if parsed is not None and parsed.prefix == first.registry.prefix and parsed.number not in numbers:
