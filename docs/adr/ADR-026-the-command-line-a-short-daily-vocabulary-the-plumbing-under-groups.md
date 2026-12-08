@@ -1847,6 +1847,40 @@ marked decided, not built.
     **What breaks if this is wrong:** without the option, the only route to the record from a script is a hand edit of
     `exclude` the `next:` never names; refusing a duplicate left unanswered, as `E-DECLARE-ASK` refuses debt, would
     stop every agent's declaration over a folder holding one pair.
+  - **A file of a duplicate whose body is a link to another file of it is marked a redirect, and the mark chooses
+    nothing** (decided on 2026-12-08, to sign; from the adoption of rust-lang/rfcs, whose coverage listed both files
+    of RFC-2071 alike, so the one-line `text/2071-impl-trait-type-alias.md` was named the record and the number
+    granted to a one-line Entry with no finding; swiftlang/swift-evolution's SE-519 is the same pair, in four lines).
+    - **What makes a redirect.** A file F of a duplicated number is a redirect to G when all three hold: its body, read
+      in the working tree after the front matter it opens with, if any (UGD-8.1.6), holds exactly one block, a
+      paragraph, link reference definitions aside; that body writes at least one link; and every link it writes, an
+      image or a reference definition included, resolves as `check` resolves a relative link (ADR-8.2: the path
+      before `?` or `#`, percent-decoded, against F's folder, or against the root for a leading `/`) to one same file
+      G, another file of that duplicate. The mark is a function of F's path, F's bytes and the duplicate's list of
+      paths, with no other input and no threshold.
+    - **What it never reads, and so never claims.** No word of the prose ("Moved to", "renamed", "superseded"), no
+      front-matter field, no size, no history, and no URL: a link with a scheme, one to the same file on its hosting
+      site included, is external and marks nothing. A mark says what the file's body is. It never says which file is
+      the record, that F holds nothing worth keeping, or that G is no redirect itself: two files that link only each
+      other are both marked, and a chain is not followed. A number one file states, and a File registry's duplicate
+      rows, are never marked. A `status: Moved` stub, as ethereum/EIPs keeps by the hundred, is no duplicate in its
+      folder and links a URL of another repository: it gets no mark here. Where its proposal now lives is stated by
+      its owner against the scope that holds it, and is never read from its front matter.
+    - **How it is shown.** In every mode, the `duplicate:` line follows the marked file's path with ` (a redirect to
+      <G>)`, G a path from the repository root; the question a terminal asks puts the same suffix after that file's
+      numbered line. `--json` gives each item of a report's `duplicates`, `{"id", "paths"}`, a third field,
+      `"redirects": [{"path", "to"}]`, one per marked file in the order of `paths`, and `[]` when none is marked.
+    - **It changes no default.** `neither` stays the answer of Enter, `--defaults` and `--plan`; the proposed
+      `exclude` holds every file of the number; the `record:` line keeps `--record <path>`, naming no file; and
+      `--record` naming a marked file is accepted, the mark printed on the `duplicate:` line of the same output.
+    - **What breaks if this is wrong.** A mark that chose the record, or a `record:` line that named G, would grant a
+      number for good (ADR-2.2) on a reading of a file's shape, and an agent runs a `next:` as printed: a repository
+      whose record is one paragraph linking a companion of its number would see the companion take it. A threshold of
+      lines or bytes would mark a short record that links nothing, miss a redirect written as one long paragraph, and
+      give the reader a line that cannot tell the two apart. Reading words or a front-matter status would make one
+      repository's vocabulary Tessera's. With no mark, the owner choosing between two paths has their names alone,
+      which is how the redirect was named the record. A false mark costs a look at both files, and the suffix names
+      its target, so the owner sees what the mark rests on.
   - **An Entry's own folder holds no records** (decided on 2026-12-06, to sign; from rust-lang/rfcs, whose
     `text/3392-leadership-council/` holds nine annexes and translations of RFC-3392). When every markdown file of the
     folder whose name states no number lies in a folder of the storage named as a numbered file less `.md`, the
