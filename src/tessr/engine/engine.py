@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import API_VERSION, product_version, quantity
+from .. import API_VERSION, Uninstalled, product_version, quantity
 from ..citations import identity, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
@@ -41,7 +41,8 @@ from ..registries.allocator import Fetched
 from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER, Endpoint,
                                HINT_DOOR, KEY_BYTES, MCP_DOOR, NONCE_BYTES, NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, build_digest, canonical_json, client_proof, door_rows,
-                               engine_proof, is_hex, is_read, named_git_dir, package_digest, row_of, same_proof)
+                               engine_proof, is_hex, is_read, named_git_dir, package_digest, package_witness, row_of,
+                               same_proof)
 from . import bounds as bounding
 from . import limits
 from .connections import Connection, Connections, HeadReaders, Prefixed
@@ -114,6 +115,36 @@ thread, reading no desired state, so never queued behind a side effect and stamp
 def _stopping_error() -> TesseraError:
     return TesseraError(Diagnostic("E-ENGINE-UNREACHABLE", "engine", STOPPING_MESSAGE, "a serving engine",
                                    "an engine shutting down", "run the command again, which starts a new engine"))
+
+
+class OnDisk:
+    """The build of the package on disk (ADR-3.3.15), by the build digest's own definition (`package_digest`), taken again
+    only when the stat witness of the files it reads (`package_witness`) differs from the one taken before that digest:
+    a witness that differs takes the digest again, and keeps it with itself, so a file touched or rewritten with its own
+    bytes changes nothing but the next witness compared. The witness is taken first, so a write between it and the
+    digest makes the next witness differ, never a digest kept under a witness newer than its bytes. A package that
+    cannot be read, uninstalled or half rewritten, is of no build."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.witness = package_witness()
+        self.build = self._digest()
+
+    def current(self) -> str:
+        """The package's build now: one stat of each file, and one digest more only when they changed."""
+        witness = package_witness()
+        with self.lock:
+            if witness is None or witness != self.witness:
+                self.build = self._digest()
+                self.witness = witness
+            return self.build
+
+    @staticmethod
+    def _digest() -> str:
+        try:
+            return package_digest()
+        except (OSError, Uninstalled) as unread:
+            return f"none, the package unreadable: {unread}"
 
 
 class SerialQueue:
@@ -264,6 +295,8 @@ class Engine:
         self.activity_lock = threading.Condition(threading.Lock())
         self.server: ThreadingHTTPServer | None = None
         self.build = build_digest()
+        # The package on disk, compared with `build` at each request (ADR-3.3.15).
+        self.on_disk = OnDisk()
         self.connections = Connections(service.limit)
         self.shortages = limits.Shortages(ACCEPT_RETRY_SECONDS)
         # Set once `serve`'s loop has returned: the watches end on it, so an engine served in a process that goes on
@@ -414,6 +447,15 @@ class Engine:
         the package on disk (UG-21.1, the stale-client amendment)."""
         return Stop(f"asked by a client of build {client_build or 'none named'}; this engine is of build {self.build}, "
                     f"the package on disk of build {package_digest()}")
+
+    def stop_outdated(self, client_build: str | None, found: str) -> None:
+        """Once a request was refused because the package on disk is of build `found`, no longer the engine's (ADR-3.3.15):
+        the stop, its cause naming the builds of the client refused, of this engine and of the package on disk. Every
+        request admitted meanwhile is refused alike and asks it too: the first one the worker takes stops the engine,
+        and the queue it closes then refuses the others; `shutdown` is served."""
+        self.queue.put((Stop(f"the package on disk changed after this engine started: a client of build "
+                             f"{client_build or 'none named'} was refused; this engine is of build {self.build}, the "
+                             f"package on disk of build {found}"), Future(), Progress("shutdown")))
 
     def submit(self, job: Any, progress: "Progress") -> Any:
         """Run a side effect on the serial queue; its response carries the coordinate the operation read."""
@@ -1143,6 +1185,12 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
                              f"API {API_VERSION}, build {engine.build}",
                              f"API {self.headers.get('X-Tessera-API')}, build {self.headers.get(BUILD_HEADER)}",
                              "the client stops this engine and starts its own")
+                return
+            if self.path != SHUTDOWN_PATH and (found := engine.on_disk.current()) != engine.build:
+                self._refuse(409, "E-ENGINE-VERSION", "the engine's package changed on disk after it started",
+                             f"the package on disk of build {engine.build}", f"build {found}",
+                             "run the command again: a client of the package's build starts an engine of it")
+                engine.stop_outdated(self.headers.get(BUILD_HEADER), found)
                 return
             if self.awaiting:
                 if self._stopping():

@@ -23,11 +23,11 @@ from pathlib import Path
 import pytest
 
 from support.brief import brief_repo
-from support.builds import build_of, engine_left_serving, engine_serving, engine_stopped
+from support.builds import Copy, build_of, engine_left_serving, engine_serving, engine_stopped
 from support.lsp import TIMEOUT, Session, citations_of
 from support.mcp import MODERN, Mcp, declare_mcp
 from support.scripted import GO_AHEAD, KEY, close_listener, proved
-from support.world import clone_of, package_copy, shortened_client_waits, write_endpoint
+from support.world import clone_of, shortened_client_waits, write_endpoint
 from tessr.foundation.lock import open_lock, try_lock, unlock
 
 HEADERS = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 254\r\n\r\n"
@@ -180,24 +180,6 @@ def test_the_lsp_door_keeps_serving_after_an_engine_failure(world, fault):
     served, shown = hover(session, repo)
     assert served.get("result") is not None, f"the door does not serve once the engine does: {served}"
     session.close()
-
-
-class Copy:
-    """The door's package, a copy of the sources on the world's `PYTHONPATH`, so a test edits no source: `own` is its
-    build before `edit`, `edited` after."""
-
-    def __init__(self, world, monkeypatch):
-        self.world = world
-        self.package = package_copy(world.root / "build") / "tessr"
-        monkeypatch.setitem(world.env, "PYTHONPATH", str(self.package.parent))
-        self.own = build_of(world, {})
-        self.edited: str | None = None
-
-    def edit(self) -> None:
-        cli = self.package / "doors/cli.py"
-        cli.write_bytes(cli.read_bytes() + b"\n")
-        self.edited = build_of(self.world, {})
-        assert self.edited != self.own
 
 
 def start_edited_engine(world, repo: Path, copy: Copy) -> int:

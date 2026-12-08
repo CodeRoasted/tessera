@@ -16,13 +16,11 @@ import secrets
 import shutil
 import socket
 import struct
-import sys
-import threading
 from urllib.parse import quote
 
 import pytest
 
-from support.serving import credential, local_clone, proven_by, serve_in_thread
+from support.serving import credential, local_clone, proven_by, recording_closes, serve_in_thread
 from support.world import SYMLINKS
 from tessr import API_VERSION
 from tessr.engine import connections as connections_module
@@ -247,32 +245,6 @@ def test_a_bearer_credential_is_refused_shutdown_included(world, monkeypatch):
     assert _status(answer) == 200, f"the engine stopped serving after the bearer requests: {answer[:400]!r}"
 
 
-def _recording_closes(monkeypatch) -> tuple[list[int | str], list[BaseException], threading.Event]:
-    """The bytes left unread on each connection the engine closes, peeked as its socket is closed, and every error a
-    connection's thread raised: a socket closed with bytes unread is reset, and on macOS a reset drops what its peer had
-    not read yet, the refusal before it included."""
-    unread: list[int | str] = []
-    errors: list[BaseException] = []
-    closed = threading.Event()
-    close = engine_module._Server.close_request
-
-    def recording(self, request):
-        request.setblocking(False)
-        try:
-            unread.append(len(request.recv(65536, socket.MSG_PEEK)))
-        except BlockingIOError:
-            unread.append(0)
-        except OSError as exc:
-            unread.append(repr(exc))
-        close(self, request)
-        closed.set()
-
-    monkeypatch.setattr(engine_module._Server, "close_request", recording)
-    monkeypatch.setattr(engine_module._Server, "handle_error", lambda self, request, address: errors.append(
-        sys.exc_info()[1]))
-    return unread, errors, closed
-
-
 def _byte_by_byte(monkeypatch) -> None:
     """The engine's reads of a connection given one byte at a time, as a socket may deliver them."""
     readinto = connections_module.Prefixed.readinto
@@ -285,7 +257,7 @@ def test_a_refusal_at_the_head_reads_the_body_sent_unasked_before_its_connection
     gets its 403, then its connection closed with no byte of that body unread, so it ends with the refusal and no reset
     (UG-21.1): the body, longer than what the engine read with the head, is read and dropped after the refusal is
     written, in whatever pieces the socket gives it."""
-    unread, errors, closed = _recording_closes(monkeypatch)
+    unread, errors, closed = recording_closes(monkeypatch)
     if pieces == "byte by byte":
         _byte_by_byte(monkeypatch)
     repo = local_clone(world)
@@ -309,7 +281,7 @@ def test_a_refusal_at_the_head_waits_for_no_body_past_its_bound_unasked_for_cut_
     `Content-Length` is no number: each connection closes once the 403 is written. The engine's waits for a peer's next
     byte and for an unadmitted head are longer here than the test's socket waits, so a wait for any of these bodies
     fails the test."""
-    unread, errors, closed = _recording_closes(monkeypatch)
+    unread, errors, closed = recording_closes(monkeypatch)
     monkeypatch.setattr(engine_module, "PEER_WAIT_SECONDS", 4 * SECONDS)
     monkeypatch.setattr(connections_module, "HEAD_DEADLINE_SECONDS", 4 * SECONDS)
     repo = local_clone(world)
@@ -351,7 +323,7 @@ def test_a_refusal_at_the_head_waits_for_its_body_within_its_bound_and_counts_no
     """A body sent unasked after a 403 at the head is waited for `PEER_WAIT_SECONDS` at most: a client that declares
     one and sends none sees its connection closed at that bound, with its 403. One that resets its connection instead
     ends the wait. Neither is counted gone before its refusal, which was written (UG-21.3)."""
-    unread, errors, closed = _recording_closes(monkeypatch)
+    unread, errors, closed = recording_closes(monkeypatch)
     gone: list[connections_module.Connection] = []
     record_gone = connections_module.Connections.gone
     monkeypatch.setattr(connections_module.Connections, "gone",

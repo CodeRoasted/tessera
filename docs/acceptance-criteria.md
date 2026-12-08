@@ -12267,8 +12267,6 @@ number after the last one `priv`'s Ledger view holds, and the buffer cites it to
 
 ## AC-522 — An engine whose package changed on disk after it started serves no request and stops
 
-Decided, not built: the engine's comparison of its build with its package on disk at each request.
-
 A clone's engine is started by a client of build `B`. One file of the imported package directory is then rewritten
 with other bytes, so the package on disk is of build `B'`.
 
