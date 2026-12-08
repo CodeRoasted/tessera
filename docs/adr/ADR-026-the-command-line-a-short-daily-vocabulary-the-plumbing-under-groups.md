@@ -3682,6 +3682,35 @@ Every answer has a written form (RUL-164.4).
 - **`--json`** adds `"debt"`: `{"findings", "files", "since_adoption", "commit", "by_file"}`, `since_adoption` null
   when unknown, `commit` C's 40 hex digits, `by_file` one `{"path", "findings", "adopted", "at_adoption"}` per
   listed file in path order, `adopted` D_f or null.
+- *Amended* on 2026-12-08 (to sign; not built): **a commit no check can judge counts nothing, and says so.** From the
+  build of `status`'s debt on `check`'s one source, re-observed on ethereum/ERCs: every debt file became debt at one
+  commit that `check --tree <it>` refuses, exit 2 (a candidate its Ledger's initialisation does not decide, fixed two
+  commits later), and `status` read `debt: 82 findings in 37 files (+82 since adoption)`. The count at D_f had been
+  taken as 0, so the line reported growth of 82 that nothing measured.
+  - **Judged or not.** The debt of a file at a commit is a count only when the judgement of that commit, with its
+    own configuration and the view `status` reads, gives a verdict: when `check --tree <that commit>` would exit 0 or
+    1 there. A commit whose configuration does not validate, or whose judgement stops at a refusal of exit 2
+    (`E-CHECK-LEDGER` among them), has no count, never 0, and the Derived index keeps it as such under the same
+    key.
+  - **D_f not judged.** Its files have no `at_adoption`, and `since_adoption` is unknown, as for a D_f beyond the
+    history; the parenthesis names each cause with its count: `(since adoption: unknown for <n> files, whose
+    adoption commit cannot be judged)`, `(since adoption: unknown for <n> files, beyond this clone's history)`, or,
+    both present, `(since adoption: unknown for <n> files: <a> beyond this clone's history, <b> whose adoption
+    commit cannot be judged)`, `<n>` the sum. No partial sum over the files whose D_f was judged is printed: under
+    the words `since adoption`, it would read as the whole.
+  - **C not judged.** No finding of C is counted, so the line gives the files listed and nothing else: `debt: <m>
+    files listed, findings unknown (tessr check --tree default cannot judge the default branch's commit)`, with no
+    movement since adoption, whatever each D_f gives.
+  - **`--json`.** `"debt"` adds `"judged"`, false when C is not judged, `findings` and `since_adoption` then null and
+    each `by_file` item's `findings` null; each `by_file` item adds `"unknown"`, null when its `at_adoption` is a
+    count, `"history"` for a D_f beyond this clone's history (`adopted` null), and `"unjudged"` for a D_f no check can
+    judge (`adopted` that commit, `at_adoption` null). `at_adoption` is computed whether C is judged or not.
+  - **Rejected: the first judged commit after D_f as the base.** It gives a number, but one measured since a later
+    commit under the words `since adoption`, and the findings added in between disappear from the growth.
+  - **What breaks if this is wrong.** A 0 for a commit not judged prints a false number either way: at D_f, growth
+    the owner never caused (`+82`), which sends him to pay down debt that did not grow; at C, a fall to zero (`-82`),
+    which tells him his debt is paid while nothing was judged. Either is a figure a reader acts on. The unknown line
+    costs a number nobody could measure, and names the command that says why.
 
 #### 2.25.7. `fix`, and the other rewriters
 
