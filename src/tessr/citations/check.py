@@ -79,7 +79,7 @@ from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retire
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
-                                  renaming_next, storage_changes)
+                                  renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
                                    absent_refusal, grantless_projection, never_granted)
@@ -1957,8 +1957,19 @@ def _refusal(exc: TesseraError) -> Undecided:
 
 
 def _unadopted(registry: Registry, member: str) -> Undecided:
-    """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row."""
+    """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row. A file
+    whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
+    out, the exclusion and the adoption by its own path."""
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
+    foreign = None if registry.is_file else states_foreign(registry, member)
+    if foreign is not None:
+        path, excluded = operand(member), f"registries.{registry.key}.storage.exclude"
+        return Undecided(found + FOREIGN_SAID.format(id=foreign),
+                         f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: tessr setup converge "
+                         f"&& tessr adopt {path} --plan",
+                         f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
+                         f"land the declaration, then converge and adopt it: tessr setup converge && tessr adopt {path} "
+                         "--plan")
     if registry.is_file:
         path = operand(registry.path)
         return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",
@@ -2710,10 +2721,15 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                 f"{adopt}")
 
     def offered(member: str, stated: int | None) -> str:
-        """`remedy`, save for a candidate `citations.debt` lists whose `next:` would be the adoption's plan alone: the
-        named choice of the adoption or the exclusion (ADR-26.2.24.7), the owner having kept it as older material."""
+        """`remedy`, save for a candidate whose `next:` would be the adoption's plan alone and whose name states an id
+        of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
+        older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = remedy(member, stated)
-        if plain != f"tessr adopt {operand(member)} --plan" or not state.in_debt(member):
+        if plain != f"tessr adopt {operand(member)} --plan":
+            return plain
+        if stated is None and states_foreign(registry, member) is not None:
+            return foreign_next(registry, member)
+        if not state.in_debt(member):
             return plain
         return f"if it is a record: {plain}; if it is not: exclude it in registries.{registry.key}.storage.exclude"
 
@@ -2769,7 +2785,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                                    retired_move(retired.entry_id, recorded),
                                    f"git mv {operand(member)} {operand(recorded)}", path=member))
             continue
-        add(member, finding(member, message, "every candidate an entry", "an unregistered file", member,
+        foreign = states_foreign(registry, member)
+        add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
+                            "every candidate an entry", "an unregistered file", member,
                             outcome.number if outcome.kind == NUMBERED else None))
     return out
 
@@ -2783,12 +2801,26 @@ FOR_GOOD_DRAFTED = "; adopting it here drafts it, its number granted at tessr dr
 grants nothing (`drafted_adoption_said`)."""
 
 
+FOREIGN_SAID = "; the name states {id}, an id of another numbering"
+"""What the message of an `E-ENTRY-UNREGISTERED` ends with for a file whose name states an id of another numbering
+(`states_foreign`, ADR-5.2), after `FOR_GOOD` when it holds it: the last clause, read before the `next:` that names
+both ways out."""
+_FOREIGN_TAIL = re.compile("; the name states [^;]+, an id of another numbering$")
+
+
+def _foreign_tail(message: str) -> tuple[str, str]:
+    """`message` split before its `FOREIGN_SAID` clause, which stays last: the rest, and the clause or ``."""
+    found = _FOREIGN_TAIL.search(message)
+    return (message, "") if found is None else (message[:found.start()], found.group(0))
+
+
 def drafted_adoption_said(error: Diagnostic) -> Diagnostic:
-    """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act; any
-    other finding as it is."""
-    if error.code != "E-ENTRY-UNREGISTERED" or not error.message.endswith(FOR_GOOD):
+    """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act, a
+    `FOREIGN_SAID` clause kept last; any other finding as it is."""
+    head, tail = _foreign_tail(error.message)
+    if error.code != "E-ENTRY-UNREGISTERED" or not head.endswith(FOR_GOOD):
         return error
-    return replace(error, message=error.message.removesuffix(FOR_GOOD) + FOR_GOOD_DRAFTED)
+    return replace(error, message=head.removesuffix(FOR_GOOD) + FOR_GOOD_DRAFTED + tail)
 
 
 def adoption_said(error: Diagnostic) -> Diagnostic:
@@ -2796,11 +2828,12 @@ def adoption_said(error: Diagnostic) -> Diagnostic:
     exactly when that action names `tessr adopt`, alone, in the named choice, or as the last step of a route (AC-30);
     any other finding as it is. A candidate above the Ledger view is not given it: its `next:` is the fetch, and
     under a fetch its line is among the choices ADR-26.2.24.7 leaves to a later ruling. Applied again after a `next:`
-    changes (`in_flight_nexts`)."""
+    changes (`in_flight_nexts`). A `FOREIGN_SAID` clause stays last."""
     if error.code != "E-ENTRY-UNREGISTERED":
         return error
-    bare = error.message.removesuffix(FOR_GOOD)
-    return replace(error, message=bare + FOR_GOOD if "tessr adopt " in error.next else bare)
+    head, tail = _foreign_tail(error.message)
+    bare = head.removesuffix(FOR_GOOD)
+    return replace(error, message=(bare + FOR_GOOD if "tessr adopt " in error.next else bare) + tail)
 
 
 def storages_in_flight(git: Git, state: DesiredState, tree: Tree) -> frozenset[str]:

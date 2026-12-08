@@ -8915,7 +8915,7 @@ and `b.md` each citing `NOTE-9` once; commit 2, `citations.debt = ["a.md"]`; com
 - deleting the Derived index changes no byte of `status`'s output;
 - with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key;
 - (amended on 2026-12-08, to sign) with commit 2's configuration also holding a key the schema refuses, which commit 3
-  removes, so that `tessr check --tree <commit 2>` exits 2: `tessr status` reads `debt: 3 findings in 2 files (since
+  removes, so that `tessr check --tree <commit 2>` exits 1 with `E-CONFIG-SCHEMA` and judges no Citation: `tessr status` reads `debt: 3 findings in 2 files (since
   adoption: unknown for 1 file, whose adoption commit cannot be judged)`; its `--json` gives `"judged": true`,
   `since_adoption` null, `a.md` `"adopted": "<commit 2>"`, `"at_adoption": null` and `"unknown": "unjudged"`, and `b.md`
   `"at_adoption": 1` and `"unknown": null`; in a clone fetched with `--depth 2`, each file reads `"unknown":

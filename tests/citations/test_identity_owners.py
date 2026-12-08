@@ -783,7 +783,9 @@ def test_head_under_a_prefix_the_ledger_never_recorded_is_read_in_its_own_storag
 
 def test_a_citation_the_chain_does_not_reach_is_read_in_the_storage_and_prefix_its_commit_declares(world):
     """`adr` holds `PROP-1.md` under `PROP`, never converged; `plan.md` cites `DEC-1.4.1`; `adr` takes `DEC`, and only
-    then is converged and adopted, so the Ledger never records `PROP`; `PROP-1.md` is removed, then added again with
+    then is converged and `PROP-1.md` adopted by its path, since a name stating `PROP-1` under a Registry that records
+    no Former prefix `PROP` is withheld from its folder's adoption (ADR-5.2), so the Ledger never records `PROP`;
+    `PROP-1.md` is removed, then added again with
     4.1 retitled. The Entry's chain starts at that addition, so the Citation's meaning is read at its own commit
     (`_node_in_commit`): there the file `PROP`'s template numbers 1 holds 4.1 "Registry form", and the Citation is
     `E-CITE-IDENTITY` at the addition. Found only under a prefix the Ledger records, or numbered by the commit's own
@@ -796,7 +798,7 @@ def test_a_citation_the_chain_does_not_reach_is_read_in_the_storage_and_prefix_i
     commit(world, repo, {"plan.md": "# Plan\n\nSee DEC-1.4.1.\n"}, "plan cites DEC-1.4.1")
     world.write_config(repo, DEC, remote="")
     world.commit_all(repo, "adr takes DEC")
-    for argv in (("setup", "converge", "--json"), ("adopt", "docs/adr", "--json")):
+    for argv in (("setup", "converge", "--json"), ("adopt", "docs/adr/PROP-1.md", "--json")):
         result = world.tessr(repo, *argv)
         assert result.code == 0, f"{argv}: {result.out}{result.err}"
     world.git(repo, "rm", "-q", "docs/adr/PROP-1.md")
