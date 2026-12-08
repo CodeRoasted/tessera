@@ -5011,8 +5011,8 @@ DEBT_RENAMED_NEXT = "{path} moved whole to {to}, which keeps its debt: tessr set
 def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     """Each path of `listed` the working tree no longer holds whose blob at `HEAD` it holds, unchanged, at one new path
     `HEAD` does not hold, as `git mv` or `mv` leaves it, to that path (ADR-8.2, "A debt file moved whole keeps its
-    debt"): the new paths read are the files `git add` would hold, hashed in one process. A blob found at two new paths
-    is no move. Empty with no commit, or when no listed path is gone."""
+    debt"): the new paths read are the files `git add` would hold, hashed by `Git.hashed`. A blob found at two new
+    paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
     gone = [path for path in listed if not (root / path).exists()]
     if not gone or head_commit(git) is None:
@@ -5028,10 +5028,8 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
            if path not in head_blobs and (root / path).is_file()]
     if not new:
         return {}
-    hashed = git.check("hash-object", "--stdin-paths",
-                       input_bytes="\n".join(new).encode("utf-8", "surrogateescape") + b"\n")
     by_blob: dict[str, list[str]] = {}
-    for path, blob in zip(new, hashed.stdout.decode("ascii").split()):
+    for path, blob in git.hashed(new, lambda path: (root / path).read_bytes()).items():
         by_blob.setdefault(blob, []).append(path)
     return {path: by_blob[head_blobs[path]][0] for path in gone
             if path in head_blobs and len(by_blob.get(head_blobs[path], [])) == 1}
