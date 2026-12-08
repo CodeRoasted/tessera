@@ -3458,6 +3458,13 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
   order; a unit that an earlier answer's pattern covers whole is not asked. A finding in a file that is already debt
   is not asked about either: `setup declare` prints, per such file, `adds <a> findings to the debt of <path> (<b> →
   <c>)`, in the commit notice's form (ADR-8.2), before the questions.
+  - *Amended* (decided on 2026-12-07, not built; AC-395): **a file already debt that the declaration pays leaves the
+    list in the same diff.** The other half of the line above: each `citations.debt` entry the check this section
+    computes finds paid, its file holding no finding that check judges, or whose file present the written
+    configuration's own `citations.exclude` or `citations.history` matches, is dropped from the list the declaration
+    writes, and the run prints `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a
+    declaration drops the entries it pays*). Without it, a second declaration whose `check_links = false` leaves
+    the first one's debt files with no finding names a commit the gate refuses `E-DEBT-STALE`.
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, asks nothing about debt, and writes no list for it.
   The owner classifies later by an outcome-only change (ADR-8.2), which needs no question.
@@ -3616,6 +3623,10 @@ Every answer has a written form (RUL-164.4).
   history: the owner pays debt down with it. A rewrite it withholds onto a removed or retired Entry stays withheld in
   a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next full check,
   whose `next:` removes the entry.
+  - *Amended* (decided on 2026-12-07, not built; AC-392): **before the first landing, `fix` judges the tree by its
+    own first configuration**, as `check --tree worktree` does (ADR-8.2), so a `next: tessr fix` printed before the
+    landing does what it says. Its judgement stopped at C1, `E-CONFIG-SOURCE`, and a tree `check` passed got `fix:
+    0 planned, 1 not planned`, exit 1.
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix` leaves debt files unless a path names them.** A bare
     `tessr fix` is the commonest `next:` (section 2.5), run for one finding in a file being written; it must not
     rewrite the older documents the owner keeps as debt, as `init` keeps them by default (section 2.25.3). Paying
