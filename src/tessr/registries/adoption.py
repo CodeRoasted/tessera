@@ -9,7 +9,7 @@ import posixpath
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry
+from ..config.config import NEVER_ENTRIES, ROOT, DesiredState, Registry, states_foreign
 from ..config.declare import declaring_next, undeclarable
 from ..config.detect import Stated, stated_number
 from ..config.template import (NOT_NUMBERED, NUMBERED, REFUSED, Field, Folded, Outcome, is_year, parse_template,
@@ -219,14 +219,18 @@ def config_error(argument: str, changes: list[str], landing: str, arguments: lis
 
 
 def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement],
-                  arguments: list[str], created: dict[str, frozenset[str]]) -> dict[str, AdoptionPlan]:
+                  arguments: list[str], created: dict[str, frozenset[str]]
+                  ) -> tuple[dict[str, AdoptionPlan], list["Withheld"]]:
     """Check every argument (a candidate file, or a storage directory meaning its unregistered candidates)
-    and return one plan per registry; every refusal is reported, and any refusal refuses the whole adoption.
+    and return one plan per registry, and the candidates a directory argument withholds: each whose name states an id
+    of another numbering (`states_foreign`, ADR-5.2), which only an argument naming its own path adopts, in path order,
+    each once; every refusal is reported, and any refusal refuses the whole adoption.
     `created` holds, per registry whose ledger this invocation's convergence creates, the paths (files or row
     members) the creation records: an argument naming one is satisfied, never refused `E-ADOPT-KNOWN`, which is
     judged against the ledger as it stood before the invocation (UG-2.1)."""
     errors: list[Diagnostic] = []
     chosen: dict[str, dict[str, None]] = {}
+    foreign: dict[str, Withheld] = {}
     root = tree.git.worktree
     for argument in arguments:
         path = argument.strip("/")
@@ -248,7 +252,12 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                 continue
             prefix = "" if registry.at_root and path in ("", ROOT) else path + "/"
             for candidate in judgements[registry.key].unregistered:
-                if candidate.startswith(prefix):
+                if not candidate.startswith(prefix):
+                    continue
+                stated = states_foreign(registry, candidate)
+                if stated is not None:
+                    foreign[candidate] = Withheld(registry.key, candidate, foreign=stated)
+                else:
                     chosen.setdefault(registry.key, {})[candidate] = None
             continue
         if not full.exists():
@@ -288,7 +297,10 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
                                             _where(owner))))
             continue
         chosen.setdefault(registry.key, {})[path] = None
-    return _plans(state, tree, judgements, chosen, errors)
+    named = {path for picked in chosen.values() for path in picked}
+    withheld = sorted((item for path, item in foreign.items() if path not in named),
+                      key=lambda item: item.path.encode("utf-8", "surrogateescape"))
+    return _plans(state, tree, judgements, chosen, errors), withheld
 
 
 @dataclass(frozen=True)
@@ -299,7 +311,9 @@ class Withheld:
     the registry (`unproven`, why: `shallow` or `grafts`), a candidate at a path the ledger once recorded for an
     entry pending in the tree (`pending`, that entry's id): its earlier file, which a relink binds again; a candidate
     whose name or first line states a pending entry's id (`states`, that id, listed as `"pending": [<id>]`,
-    ADR-26.2.24.7): that entry's file, which a relink binds; and every
+    ADR-26.2.24.7): that entry's file, which a relink binds; a candidate whose name states an id of another numbering
+    (`foreign`, that id, listed as `"states"`, ADR-5.2), which only its own path adopts, by the hook's adoption as by
+    the adoption of its folder; and every
     candidate of a registry whose `storage` table the committed configuration changes (`storage`, ADR-8.2), as the
     default branch or that configuration declares it: an adoption grants for good, so it waits for that change to
     land, as `tessr adopt` waits (`E-ADOPT-CONFIG`)."""
@@ -313,10 +327,13 @@ class Withheld:
     pending: str | None = None
     states: str | None = None
     storage: bool = False
+    foreign: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"registry": self.registry, "path": self.path}
-        if self.storage:
+        if self.foreign is not None:
+            out["states"] = self.foreign
+        elif self.storage:
             out["storage"] = f"registries.{self.registry}.storage"
         elif self.pending is not None:
             out["pending"] = self.pending
@@ -351,7 +368,7 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
     """Every candidate `check`'s C3 refuses in `tree` (`unregistered_candidates`): what the commit hook's adoption
     adopts (UG-7.5), less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
     holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of a retired
-    entry's file; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
+    entry's file; less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
     per registry. The withheld candidates come back in path order."""
     in_flight = in_flight or {}
@@ -370,10 +387,13 @@ def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Jud
             moved = judgement.retired_moves.get(member)
             earlier = judgement.earlier_files.get(member)
             stating = judgement.stated_pending.get(member)
+            foreign = states_foreign(registry, member)
             if earlier is not None:
                 withheld.append(Withheld(key, member, pending=earlier.entry_id))
             elif stating is not None:
                 withheld.append(Withheld(key, member, states=stating.entry_id))
+            elif foreign is not None:
+                withheld.append(Withheld(key, member, foreign=foreign))
             elif unbound:
                 withheld.append(Withheld(key, member, unbound=unbound))
             elif unproven is not None:
@@ -581,6 +601,13 @@ def states_prefix(registry: Registry, path: str) -> OffTemplate | None:
             title = title[1:] if title[:1] in _SEPARATORS else title
             return OffTemplate(prefix, int(digits), title or None)
     return None
+
+
+def foreign_next(registry: Registry, path: str) -> str:
+    """The `next:` of a candidate whose name states an id of another numbering (`states_foreign`, ADR-5.2): both
+    ways out, the exclusion first, then the adoption's plan by its own path, never its folder's."""
+    return (f"if it is no record of {registry.key}, exclude it (registries.{registry.key}.storage.exclude); "
+            f"if it is: tessr adopt {operand(path)} --plan")
 
 
 def leading_number(path: str) -> OffTemplate | None:

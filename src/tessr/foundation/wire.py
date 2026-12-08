@@ -415,11 +415,14 @@ def retired_move(entry_id: str, recorded: str) -> str:
 
 
 def withheld_reason(item: dict[str, Any]) -> str:
-    """Why the hook's adoption withheld a candidate (AC-30), from its `withheld` item: the pending entry its name or
+    """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
     registry holds, the retired entry whose file it is, the `storage` table the commit changes, or the history the
-    clone lacks to tell. Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)`
-    (ADR-26.2.24.11)."""
+    clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
+    Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
+    if "states" in item:
+        return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
+                "adopt it by its path")
     if "storage" in item:
         return f"the commit changes {item['storage']}; adopt it once the change lands"
     if "pending" in item and isinstance(item["pending"], list):

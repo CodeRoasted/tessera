@@ -5108,7 +5108,7 @@ class Service:
         grants, consumed = self._grants(state, tree, judgements)
         members = [grant.name for items in grants.values() for grant in items if grant.kind == movesfile.ADOPT]
         if members:
-            plans = adoption.plan_adoption(state, tree, judgements, members, {})
+            plans, _ = adoption.plan_adoption(state, tree, judgements, members, {})
             found = {candidate.path: candidate for plan in plans.values() for candidate in plan.candidates}
             for items in grants.values():
                 for grant in items:
@@ -5591,7 +5591,8 @@ class Service:
         recorded = {key: frozenset(state.registries[key].repo_path(row.locator) for row in rows)
                     for key, rows in created.items()}
         judgements = self._judge(state, heads, tree)
-        plans = adoption.plan_adoption(state, tree, judgements, paths, recorded)
+        plans, withheld = adoption.plan_adoption(state, tree, judgements, paths, recorded)
+        held = {"withheld": [item.to_json() for item in withheld]} if withheld else {}
         reports = self._record_adoption(state, plans, heads, plan_only, created,
                                         frozenset(grantless), {key: first.skipped for key, first in firsts.items()})
         for report in [report for report in reports if plan_only and report["registry"] in absent]:
@@ -5599,17 +5600,17 @@ class Service:
             if removed:
                 report["removed"] = removed
         if not plan_only:
-            return {"plan": False, "registries": reports}
+            return {"plan": False, "registries": reports, **held}
         above = any("above_view" in row for report in reports for row in report["adopted"])
         leave, pairs = released.adoption_notes(released.Released(self.history_git, self.index, state, judgements, tree),
                                                heads, [(state.registries[report["registry"]], row["id"], row["path"])
                                                        for report in reports for row in report["adopted"]
                                                        if "at" not in row])
         if self._drafts_every_act(state):
-            return {"plan": True, "registries": reports, "removed": removals, "configuration": self._configuration(state),
-                    "leave": leave, "drafting": True}
-        return {"plan": True, "registries": reports, "removed": removals, "configuration": self._configuration(state),
-                "leave": leave,
+            return {"plan": True, "registries": reports, **held, "removed": removals,
+                    "configuration": self._configuration(state), "leave": leave, "drafting": True}
+        return {"plan": True, "registries": reports, **held, "removed": removals,
+                "configuration": self._configuration(state), "leave": leave,
                 **({"next": ABOVE_VIEW_PLAN_NEXT} if above else {}),
                 **({"renumber": "tessr fix renumber " + " ".join(f"{source}={target}" for source, target in pairs)
                     + " --plan"} if pairs else {})}
@@ -5757,10 +5758,11 @@ class Service:
             return {"provisional": True, "lines": lines, "names": list(paths)}
         tree = WorktreeTree(self.git, "worktree", head_commit(self.git))
         judgements = self._judge(state, self._view(state), tree)
-        plans = adoption.plan_adoption(state, tree, judgements, [path.strip("/") for path in paths], {})
+        plans, withheld = adoption.plan_adoption(state, tree, judgements, [path.strip("/") for path in paths], {})
         members = [candidate.path for plan in plans.values() for candidate in plan.candidates
                    if checking.adoptable(state, judgements, candidate.path) is not None]
-        return self.adopt_provisional(members, False)
+        drafted = self.adopt_provisional(members, False)
+        return {**drafted, "withheld": [item.to_json() for item in withheld]} if withheld else drafted
 
     def adopt_provisional(self, paths: list[str], plan_only: bool) -> dict[str, Any]:
         """`tessr adopt --provisional <path>[#<key>]…` (UG-3, ADR-34.2.9): append one line per path to the working
@@ -5990,7 +5992,8 @@ class Service:
         whose projection this convergence wrote (ADR-8.2), a registry with no assignment of its own included. On a plan, an assignment
         stating a number above the counter of this clone's ledger view carries `"above_view"`, that counter: the plan
         never fetches, so it cannot tell a number granted since from one written by hand (UG-2.1, AC-219). An
-        assignment whose name is dated carries `"dated": true`: its name states no number (ADR-4.2, ADR-5.2). A report
+        assignment whose name is dated carries `"dated": true`: its name states no number (ADR-4.2, ADR-5.2); one whose
+        name states an id of another numbering carries it, `"states"` (`adoption.states_foreign`, ADR-5.2). A report
         whose acts move the counter past numbers no row holds lists them under `"skipped"` (`converge.skipped_json`,
         ADR-5.2): those of the creation, `skipped` by registry key, then those of its assignments, above the counter
         of the head they are computed against."""
@@ -6051,7 +6054,9 @@ class Service:
                                                     "path": registry.repo_path(row.locator),
                                                     **({"above_view": above[row.number]} if row.number in above else {}),
                                                     **({"dated": True} if detect.dated(registry.template, row.locator)
-                                                       else {})}
+                                                       else {}),
+                                                    **({"states": stated} if (stated := adoption.states_foreign(
+                                                        registry, registry.repo_path(row.locator))) else {})}
                                                    for row in rows],
                             **skips(registry, converge.skipped_runs(counter_at, (row.number for row in rows)))})
         return reports
@@ -7306,8 +7311,10 @@ class Service:
         rendering `setup agents` writes (ADR-26.2.21), or when that configuration does not validate, which `setup
         agents` refuses with its `next`; else null. Before that, while the default branch holds a candidate no Ledger row
         resolves to (`_unadopted`), which the convergence's answer lists as `unregistered` and `not_adopted` groups by
-        folder, the plan of their adoption, then `tessr init` again: the chain grants no number to a file whose name
-        states none (ADR-26.2.3). A draft refused `E-INIT-EMPTY` carries the folders it did not
+        folder, a file whose name states an id of another numbering on an item of its own, `{"path", "registry",
+        "states", "next"}`, its `next` both ways out (`adoption.foreign_next`, ADR-5.2), the plan of their adoption,
+        each such file named by its path and never by its folder, which withholds it, then `tessr init` again: the
+        chain grants no number to a file whose name states none (ADR-26.2.3). A draft refused `E-INIT-EMPTY` carries the folders it did not
         declare, `proposals`, as its answer would have. `answers`, the answers a terminal gave so far (`_Answers`):
         while the draft needs one more, or refuses the last one given, the chain stops before its first step and
         carries the question, `ask`."""
@@ -7341,15 +7348,23 @@ class Service:
         unadopted = self._unadopted()
         steps[2]["answer"]["unregistered"] = unadopted
         folders: dict[str, list[str]] = {}
+        foreign: list[dict[str, str]] = []
         for item in unadopted:
-            folders.setdefault(self.desired().registries[item["registry"]].path, []).append(item["path"])
-        named = {"not_adopted": [{"folder": folder, "files": files} for folder, files in folders.items()]} \
-            if folders else {}
+            registry = self.desired().registries[item["registry"]]
+            stated = adoption.states_foreign(registry, item["path"])
+            if stated is not None:
+                foreign.append({"path": item["path"], "registry": registry.key, "states": stated,
+                                "next": adoption.foreign_next(registry, item["path"])})
+            else:
+                folders.setdefault(registry.path, []).append(item["path"])
+        groups = [{"folder": folder, "files": files} for folder, files in folders.items()]
+        named = {"not_adopted": [*groups, *foreign]} if groups or foreign else {}
         converged = steps[2]["answer"]["next"]
         if converged is not None:
             return {"steps": steps, "next": converged, **named}
-        if folders:
-            return {"steps": steps, **named, "next": f"tessr adopt {' '.join(operand(path) for path in folders)} "
+        if named:
+            adopted = [*folders, *(item["path"] for item in foreign)]
+            return {"steps": steps, **named, "next": f"tessr adopt {' '.join(operand(path) for path in adopted)} "
                                                      f"--plan; then, once adopted: {INIT_TAIL}"}
         try:
             rendered = validate_worktree(self.git)

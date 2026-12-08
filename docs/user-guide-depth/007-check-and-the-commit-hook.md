@@ -2119,7 +2119,9 @@ When the policy is `true`, the staged adoption adopts, in one `adopt`, every can
 
 - every candidate of a Registry holding an unbound Entry, because a file moved and edited in one step is that Entry's to
   `relink`;
-- every exact move of a retired Entry's file.
+- every exact move of a retired Entry's file;
+- every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
+  own path adopts (UGD-16.1.2.3).
 
 Two more groups are withheld:
 
@@ -2129,7 +2131,8 @@ Two more groups are withheld:
   (`tessr help adopt`).
 
 Each withheld candidate is printed after the `adopted` lines, in path order. No Ledger row is written for it, and the
-step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`).
+step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`),
+or, for a name that states another numbering's id, the exclusion or the adoption by its path.
 
 | Case | The line printed | Its `--json` item |
 |---|---|---|
@@ -2137,6 +2140,7 @@ step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
+| the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |
 
 `--json` lists them under `withheld`, a key present only when one is withheld. `nothing to adopt` is printed only when
 nothing is adopted or withheld.
