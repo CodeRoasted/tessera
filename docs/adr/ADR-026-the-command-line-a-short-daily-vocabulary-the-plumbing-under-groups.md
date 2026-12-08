@@ -3688,8 +3688,7 @@ Every answer has a written form (RUL-164.4).
   commits later), and `status` read `debt: 82 findings in 37 files (+82 since adoption)`. The count at D_f had been
   taken as 0, so the line reported growth of 82 that nothing measured.
   - **Judged or not.** The debt of a file at a commit is a count only when the judgement of that commit, with its
-    own configuration and the view `status` reads, gives a verdict: when `check --tree <that commit>` would exit 0 or
-    1 there. A commit whose configuration does not validate, or whose judgement stops at a refusal of exit 2
+    own configuration and the view `status` reads, gives a verdict on its Citations and links. A commit whose configuration does not validate, or whose judgement stops at a refusal of exit 2
     (`E-CHECK-LEDGER` among them), has no count, never 0, and the Derived index keeps it as such under the same
     key.
   - **D_f not judged.** Its files have no `at_adoption`, and `since_adoption` is unknown, as for a D_f beyond the
