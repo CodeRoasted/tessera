@@ -434,3 +434,62 @@ def test_ac395_an_entry_naming_no_file_is_kept_whatever_pattern_matches_it(world
     ran = world.tessr(clone, *DECLARE, "--history", "docs/guides/**", "--debt", "README.md", "--json")
     assert ran.code == 0 and ran.json()["debt_dropped"] == [], ran.out + ran.err
     assert "docs/guides/moved.md" in citations(clone)["debt"], citations(clone)
+
+
+def history_remote(world, name: str, duplicate: bool = False) -> Path:
+    """A remote whose `main` holds no configuration, a `README.md` with a dead link, and a folder `text` whose history
+    gives the number 5 to two documents one after the other; with `duplicate`, `text` also holds two files stating 3."""
+    seed = world.repo(f"{name}-seed")
+    write_lf(seed / "README.md", "See [gone](gone.md).\n")
+    (seed / "text").mkdir()
+    for number, title in ((1, "one"), (2, "two"), (4, "four")):
+        write_lf(seed / f"text/000{number}-{title}.md", f"# {title.title()}\n")
+    write_lf(seed / "text/0005-first.md", "# First five\n")
+    world.commit_all(seed, "add 5")
+    world.git(seed, "rm", "-q", "text/0005-first.md")
+    world.commit_all(seed, "delete 5")
+    write_lf(seed / "text/0005-second.md", "# Second five\n")
+    if duplicate:
+        write_lf(seed / "text/0003-c.md", "# C\n")
+        write_lf(seed / "text/0003-d.md", "# D\n")
+    world.commit_all(seed, "add 5 again")
+    remote = world.bare(f"{name}.git")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    world.record_default(seed, remote)
+    return remote
+
+
+def test_ac395_the_ask_refusal_keeps_every_option_typed_and_its_last_command_runs(world, tmp_path):
+    """AC-395's bullet amended on 2026-12-07 (PR #79): with no terminal, `E-DECLARE-ASK`'s three commands are the
+    command as typed, `--reused`, `--title`, `--record` and `--candidates` kept, with `--plan` or the `--debt` answer
+    added; the last one, run as printed, exits 0."""
+    typed = ("setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC", "--title", "RFCs")
+    cases = (("plain", False, ("--reused", "RFC-5")), ("named", False, ("--reused", "RFC-5", "--candidates", "named")),
+             ("record", True, ("--record", "text/0003-c.md", "--reused", "RFC-5")))
+    for name, duplicate, extra in cases:
+        clone = world.clone(history_remote(world, name, duplicate), name)
+        refused = world.tessr(clone, *typed, *extra)
+        assert refused.code == 1 and refused.err.startswith("tessr: error[E-DECLARE-ASK]: "), refused.out + refused.err
+        command = "tessr " + " ".join(typed + extra)
+        assert refused.err.splitlines()[-1] == (
+            f"  next: to answer at a terminal: {command}; to answer in writing, read the findings it brings: "
+            f"{command} --plan, then answer each folder: {command} --debt README.md"), (
+            f"{name}: each command of the route is the command as typed\n{refused.err}")
+        assert not (clone / ".tessera").exists(), refused.err
+        if clone not in world.clones:
+            world.clones.append(clone)
+        ran = run_bounded(["sh", "-c", f"{command} --debt README.md"], cwd=clone, env={**world.env, **shim(tmp_path)},
+                          capture_output=True, encoding="utf-8")
+        assert ran.returncode == 0, f"{name}: exit {ran.returncode}\n{ran.stdout}{ran.stderr}"
+
+
+def test_ac395_the_plans_record_line_keeps_every_option_typed(world):
+    """The plan's `record:` line, which names `--record`, is the command as typed with it, `--reused` kept, as the
+    refusal's route is (AC-395's bullet amended on 2026-12-07, PR #79)."""
+    clone = world.clone(history_remote(world, "record-line", duplicate=True), "record-line")
+    planned = world.tessr(clone, "setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC", "--reused", "RFC-5",
+                          "--plan")
+    assert planned.code == 0, planned.out + planned.err
+    assert ("  record: when one file of a duplicate is the record, name it: tessr setup declare text --key rfcs "
+            "--prefix RFC --reused RFC-5 --record <path>") in planned.out.splitlines(), planned.out
