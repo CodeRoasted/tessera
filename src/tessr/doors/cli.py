@@ -1291,9 +1291,9 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "status":
         if args.registry is None:
-            return "GET", "/v1/status", None
+            return "GET", "/v1/status", dict(LAZY_FETCH)
         return "POST", "/v1/registry", {"registry": args.registry, "tree": args.tree or "worktree",
-                                        **({"offset": args.offset} if args.offset else {})}
+                                        **({"offset": args.offset} if args.offset else {}), **LAZY_FETCH}
     if command == "setup validate":
         return "POST", "/v1/validate", {"source": "worktree" if args.worktree else "default"}
     if command == "check":
@@ -2296,7 +2296,9 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
     """`tessr status <registry>` (ADR-26.2.4, AC-286): the Registry's line, then each of its numbers, then the stamp
     of the one answer they were read in, as one line, or under `verbose` in full: its coordinate, its configuration
     and the digest of its Ledger heads (ADR-26.2.20). A clone that never fetched the ledgers says so: the counter
-    unknown, no count and no number, and the refresh as its last line (ADR-26.2.4)."""
+    unknown, no count and no number, and the refresh as its last line (ADR-26.2.4). An absent Ledger is read as its
+    projection, and the counter says so; one the projection leaves undecided has no counter, no count and no number
+    (ADR-26.2.4 as amended on 2026-12-08)."""
     item = payload["kind"]
     counts = item["counts"]
     head = (f'{item["registry"]} {item["prefix"]} "{item["title"]}" · {item["lifetime"]} · {item["storage"]} '
@@ -2304,8 +2306,10 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
     forms = " · forms: " + ", ".join(_form_text(form) for form in item["forms"])
     if item.get("fetched") is False:
         lines = [f"{head}unknown (ledgers not fetched){forms}"]
+    elif item["counter"] is None:
+        lines = [f"{head}none (no ledger; its initialisation does not decide everything){forms}"]
     else:
-        counter = item["counter"] if item["counter"] is not None else "none (no ledger)"
+        counter = f'{item["counter"]} ({PROJECTED})' if item.get("projected") else item["counter"]
         lines = [f'{head}{counter} · {counts["active"]} active, {counts["retired"]} retired, '
                  f'{counts["released"]} released, {counts["removed"]} removed{forms}']
         for entry in payload["entries"]:
@@ -2458,6 +2462,11 @@ def _view_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
             paint.next(notice["next"], "  ")]
 
 
+PROJECTED = "absent, judged as its initialisation"
+"""What `status` says of a Registry whose Ledger is absent and read as its projection (ADR-26.2.4 as amended on
+2026-12-08, ADR-8.2): its counter is the initial convergence's, which no Ledger holds yet."""
+
+
 STATUS_COLUMNS = (("KEY", False), ("PREFIX", False), ("COUNTER", True), ("PENDING", True), ("EPOCH", True),
                   ("RESETS", False), ("PATH", False), ("TITLE", False))
 """The registries table of `tessr status` (UG-17.1): each column's header and whether it is right-aligned."""
@@ -2532,6 +2541,8 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines = ["mode: " + (f"remote ({payload['remote']})" if payload["mode"] == "remote" else "local"),
              f"configuration: {_configured(payload)}", *drafting_lines(payload["drafting"])]
     lines += ["registries:", header[:2] + paint.span(BOLD, header[2:]), *declared]
+    lines += [f"  {reg['registry']} {PROJECTED}" for reg in sorted(payload["registries"], key=lambda reg: reg["registry"])
+              if reg.get("projected")]
     if named:
         lines += ["global registry:", *named]
     for ref in payload["undeclared"]:

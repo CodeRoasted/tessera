@@ -306,6 +306,18 @@ FOR_GOOD = {"key": "permanent", "prefix": "taken for good"}
 its ledger and never changes; its prefix can be changed (UG-16.5), and one a ledger records stays that registry's."""
 
 
+def _asked_registry(state: DesiredState, address: str) -> str | None:
+    """The key of the Registry whose Ledger a read of `address` reads (ADR-8.2): a declared Registry's, or the Global
+    registry's, by the Address's prefix; None for anything else, a Provisional id, a former prefix or a name, whose
+    reads refuse or answer by their own rules."""
+    parsed = parse_address(address)
+    if parsed is None:
+        return None
+    if state.names is not None and parsed.prefix == state.names.prefix:
+        return state.names.key
+    return next((key for key, registry in state.registries.items() if registry.prefix == parsed.prefix), None)
+
+
 def _declared_keys(state: DesiredState) -> str:
     """The keys a verb that takes the global registry's key accepts, as an `expected` lists them: each declared
     registry's, then the global registry's when one is declared."""
@@ -1519,8 +1531,31 @@ class Service:
         configuration line; a tree `check` would not judge past C1 refuses with C1's defects. `git` is the view the
         tree is read through (the identity of cited sections reads `history_git`, UG-19.2); `opened`, a tree an
         earlier judgement of the request read, judged again in place of the one `tree_label` names now."""
-        return self._configured(checking.Reach(git or self.git, self.index, tree_label, self._cache, self._ledgers_read,
-                                               overlay, opened=opened))
+        return self._configured(self._reach(tree_label, overlay, git, opened))
+
+    def _reach(self, tree_label: str, overlay: dict[str, bytes] | None = None, git: Git | None = None,
+               opened: Tree | None = None, observed: bool = False) -> checking.Reach:
+        """What `check` reads of the tree `tree_label` names, in its order (`checking.Reach`), as `judged` reads it;
+        `observed`, after the run's own fetch of the ledgers, which shows they were fetched (ADR-8.2)."""
+        return checking.Reach(git or self.git, self.index, tree_label, self._cache, self._ledgers_read, overlay,
+                              opened=opened, observed=observed)
+
+    def _read_view(self, reach: checking.Reach, address: str, read: str) -> dict[str, ledger.LedgerHead | None]:
+        """The ledger heads `resolve` or `brief` reads `address` against, as `check` judges the tree of `reach`: its
+        projection (`checking.Reach.projection`), the run's own fetch counted as the observation (ADR-8.2). A clone
+        that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2); an
+        Address of a Registry whose Ledger is neither in the view nor projected refuses with the finding `check`
+        gives that Ledger (`checking.Reach.ledger_refusal`), `read` the read as typed, never `E-RESOLVE-UNKNOWN` with a
+        counter nothing decided (ADR-8.2 as amended on 2026-12-08)."""
+        state = reach.configured[1]
+        key = _asked_registry(state, relaxed_reading(state, address) or address)
+        projection = reach.projection
+        if projection.shallow is not None:
+            raise TesseraError(projection.shallow)
+        refused = reach.ledger_refusal(key, read) if key is not None else None
+        if refused is not None:
+            raise TesseraError(refused)
+        return projection.heads
 
     def _configured(self, reach: checking.Reach) -> tuple[Tree, DesiredState, dict[str, Any]]:
         """`judged`'s answer from a reach's C1 reading: refused with C1's defects where the other arms cannot run."""
@@ -1685,16 +1720,20 @@ class Service:
 
     # -- reads ------------------------------------------------------------------------------
 
-    def status(self) -> dict[str, Any]:
+    def status(self, refresh: Refresh | None = None) -> dict[str, Any]:
         """Each registry's counter, ledger and epoch are read from its ledger head as last fetched (or local), the
         view `check`, `resolve` and `brief` judge against, never from the high-water mark: a clone whose ledger refs
         were fetched by git alone has heads in its view and no mark yet. A registry's pending count is what sync would
         grant in it (UG-3): the Provisional ids the working tree states that the head's map does not hold, and the
         `adopt` lines of the working tree's moves file whose candidate the working tree holds and no row binds. With a
         remote and no declared Registry's Ledger in the clone, the ledgers were never fetched (ADR-26.2.4): each
-        Registry's `fetched` is false, its counter unknown, and `next` the refresh."""
-        state = self.desired()
-        view = self.allocator(state).local_view()
+        Registry's `fetched` is false, its counter unknown, and `next` the refresh then `status` again; `refresh`, the
+        CLI door's lazy fetch, is run first, once, and a fetch that answers shows the ledgers were fetched
+        (`_observed`). A Registry whose Ledger is absent where the ledgers show a fetch is read as its projection
+        (ADR-26.2.4 as amended on 2026-12-08, ADR-8.2): its counter the projection's, `"projected": true`; where the
+        projection leaves it undecided, its counter null and `next` the one `check` gives its `E-CHECK-LEDGER`, the
+        first such Registry's in key order."""
+        state, view, observed = self._observed(refresh)
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
         heads = {key: read[view[key]] if view.get(key) is not None else None for key in state.registries}
         checked_commit, checked_branch = movesfile.head_and_branch(self.git)
@@ -1711,14 +1750,19 @@ class Service:
             pending += [registry.key for member in adopts
                         if (registry := checking.adoptable(state, judgements, member)) is not None]
         registries = []
-        unfetched = not checking.fetched(state, view)
+        unfetched = not (observed or checking.fetched(state, view))
+        projection = (checking.project(self.git, self.index, state, tree, self._ledgers_read(state), observed=observed)
+                      if not unfetched and any(key not in view for key in state.registries) else None)
         for key, reg in state.registries.items():
             commit, head = view.get(key), heads[key]
+            projected = projection.projected.get(key) if projection is not None and key not in view else None
             registries.append({
                 "registry": key, "prefix": reg.prefix, "path": reg.path, "title": reg.title,
-                "counter": head.counter if head else None, "ledger": commit if head else None, "fetched": not unfetched,
+                "counter": head.counter if head else projected.head().counter if projected is not None else None,
+                "ledger": commit if head else None, "fetched": not unfetched,
                 "provisional_pending": pending.count(key),
                 "epoch": head.epoch if head else 0, "resets": self._reset_ids(state, key),
+                **({"projected": True} if projected is not None else {}),
             })
         if state.names is not None:
             key = state.names.key
@@ -1745,7 +1789,36 @@ class Service:
                             + linking.links_notices(self.git, self.index, state)
                             + self._name_notices(state, heads) + self._shape_notices(state, view)
                             + self._view_notices(state, heads)), **self._moves_waiting(state),
-                "configuration": self._configuration(state), **({"next": FETCH_NEXT} if unfetched else {})}
+                "configuration": self._configuration(state),
+                **self._status_next(state, projection, unfetched, "tessr status")}
+
+    def _observed(self, refresh: Refresh | None) -> tuple[DesiredState, dict[str, str], bool]:
+        """The desired state `status` reads, its Ledger view as last fetched, and whether the run's own fetch shows the
+        ledgers were fetched (ADR-26.2.4 as amended on 2026-12-08): `refresh`, the CLI door's lazy fetch, run once when
+        nothing else shows it (`checking.fetched`), both read again after a fetch that answered; never from another
+        door."""
+        state = self.desired()
+        view = self.allocator(state).local_view()
+        if refresh is None or checking.fetched(state, view) or refresh() is None:
+            return state, view, False
+        state = self.desired()
+        return state, self.allocator(state).local_view(), True
+
+    def _status_next(self, state: DesiredState, projection: checking.Projection | None, unfetched: bool,
+                     again: str) -> dict[str, str]:
+        """`status`'s `next` (ADR-26.2.4 as amended on 2026-12-08): where nothing shows the ledgers were fetched, the
+        fetch, then `again`, the `status` asked, whose own fetch the fetch does not stand for, so the line never leads
+        back to itself; else, a Ledger the projection leaves undecided, the `next:` `check` gives its
+        `E-CHECK-LEDGER`, the first such Registry's in key order; else none."""
+        if unfetched:
+            return {"next": f"{FETCH_NEXT} && {again}"}
+        undecided = sorted(key for key in (projection.undecided if projection is not None else {})
+                           if key in state.registries)
+        if not undecided:
+            return {}
+        key = undecided[0]
+        undo = self._ledgers_read(state).undo.get(key)
+        return {"next": checking.undecided_error(key, projection.undecided[key], False, undo).next}
 
     def _moves_waiting(self, state: DesiredState) -> dict[str, Any]:
         """`notice[moves]`'s count (ADR-26.2.24.13): the lines of the Default branch's Moves file, as last fetched,
@@ -2181,15 +2254,16 @@ class Service:
         if listed is not None and short:
             raise fail("E-CLI-USAGE", "list", "list reads one list of the long brief", "list without short",
                        "list with short", "send list without short")
-        def built(tree: Tree, state: DesiredState, configuration: dict[str, Any], fetched: bool) -> dict[str, Any]:
-            heads = self._judged_view(state, tree)
+        def built(reach: checking.Reach, configuration: dict[str, Any], fetched: bool) -> dict[str, Any]:
+            tree, state = reach.configured[0], reach.configured[1]
             foreign = foreign_scopes.foreign_argument(argument, state)
             if foreign is not None:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
-                graph = briefing.Graph(self.git, self.index, state, tree, heads)
+                graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
                 global_.append(state.names)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
                         "configuration": configuration}
+            heads = self._read_view(reach, argument, f"tessr brief {operand(argument)}")
             refused = resolution.former_refusal(state, argument, "brief", lambda: drafts.granted_all(state, heads),
                                                 (" --short" if short else "")
                                                 + (f" --tree {tree_label}" if tree_label != "worktree" else ""))
@@ -2339,19 +2413,37 @@ class Service:
                                "forms": [{"form": "id"}], "global": True})
         return registries
 
-    def registry_entries(self, key: str, tree_label: str, offset: int) -> dict[str, Any]:
+    def registry_entries(self, key: str, tree_label: str, offset: int, refresh: Refresh | None = None) -> dict[str, Any]:
         """`tessr status <registry> [--tree …] [--offset n]` (`POST /v1/registry`, ADR-26.2.4): the Registry's row as
         `kinds` lists it, as `kind`, then its numbers as `list` lists them, both read from the one configuration the
         judged tree selects, under one stamp, whose `ledger_digest` names the Ledger heads its counter and its states
-        were read from (ADR-26.2.20). It never fetches. With a remote and no declared Registry's Ledger in the clone,
-        the ledgers were never fetched (`checking.fetched`, ADR-26.2.4): the counter is unknown, `null`, the counts
-        `null`, no number is listed, `fetched` is false and `next` the refresh."""
-        tree, state, configuration = self.judged(tree_label)
-        listed = self._entries(tree, state, configuration, key, offset)
-        kind = next(row for row in self._kind_rows_in(state, self._judged_view(state, tree)) if row["registry"] == key)
-        if not checking.fetched(state, self._ledgers_read(state).refs):
+        were read from (ADR-26.2.20). `refresh`, the CLI door's lazy fetch, is run once when nothing shows the ledgers
+        were fetched (`checking.Reach.unfetched`), and a fetch that answers shows it (ADR-26.2.4 as amended on
+        2026-12-08); where nothing does, the counter is unknown, `null`, the counts `null`, no number is listed,
+        `fetched` is false and `next` the fetch, then this `status` again. A Registry whose Ledger is absent is read
+        as its projection (ADR-8.2): its counter the projection's and `"projected": true`; where the projection leaves
+        it undecided, the counter and the counts `null`, no number listed, and `next` the one `check` gives its
+        `E-CHECK-LEDGER`."""
+        reach = self._reach(tree_label)
+        if reach.readable and reach.unfetched and refresh is not None and refresh() is not None:
+            reach = self._reach(tree_label, observed=True)
+        tree, state, configuration = self._configured(reach)
+        again = f"tessr status {operand(key)}"
+        if reach.unfetched:
+            listed = self._entries(tree, state, configuration, key, offset, reach.projection.heads)
+            kind = next(row for row in self._kind_rows_in(state, reach.projection.heads) if row["registry"] == key)
             return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None, "fetched": False},
-                    "next": FETCH_NEXT, **self._ledger_digest(state)}
+                    "next": f"{FETCH_NEXT} && {again}", **self._ledger_digest(state)}
+        projection = reach.projection
+        if projection.shallow is not None:
+            raise TesseraError(projection.shallow)
+        listed = self._entries(tree, state, configuration, key, offset, projection.heads)
+        kind = next(row for row in self._kind_rows_in(state, projection.heads) if row["registry"] == key)
+        if key in state.registries and key not in reach.ledgers.refs:
+            if key in projection.undecided:
+                return {**listed, "entries": [], "kind": {**kind, "counter": None, "counts": None},
+                        "next": reach.ledger_refusal(key, again).next, **self._ledger_digest(state)}
+            kind = {**kind, "projected": True}
         return {**listed, "kind": kind, **self._ledger_digest(state)}
 
     def list_entries(self, key: str, tree_label: str, offset: int) -> dict[str, Any]:
@@ -2359,16 +2451,17 @@ class Service:
         title, its state as `resolve` judges it in that tree, its path and the line of its root; `offset` drops the
         numbers before that position (a bounded request's offset is the bounds' own, UG-6.4)."""
         tree, state, configuration = self.judged(tree_label)
-        return self._entries(tree, state, configuration, key, offset)
+        return self._entries(tree, state, configuration, key, offset, self._judged_view(state, tree))
 
     def _entries(self, tree: Tree, state: DesiredState, configuration: dict[str, Any], key: str,
-                 offset: int) -> dict[str, Any]:
+                 offset: int, heads: dict[str, ledger.LedgerHead | None]) -> dict[str, Any]:
         """`key`'s numbers in `tree` as `list` answers them, an undeclared key refused `E-MINT-REGISTRY`. A global
         entry is answered with the row that declares it, a retired one too: a retired name whose row a declaring file
         still holds is a tombstone (ADR-26.2.24.11). A retired entry no row declares is answered with the primary name
         its ledger row records (`ledger_primary`). Each global entry lists, `names`, every name of it the tree does not
-        read active, as `naming_rows.name_state` answers it, in the order of the ledger's names record (ADR-34.2.8)."""
-        graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
+        read active, as `naming_rows.name_state` answers it, in the order of the ledger's names record (ADR-34.2.8).
+        `heads`, the ledger heads the tree is judged against."""
+        graph = briefing.Graph(self.git, self.index, state, tree, heads)
         if state.names is not None and key == state.names.key:
             entries = []
             bindings = graph.names.bindings()
@@ -3184,30 +3277,33 @@ class Service:
         """One address against one judged tree (UG-20.3); reads the ledgers as last fetched, or as the CLI door's lazy
         fetch brings them (`_lazily`), writes nothing."""
         return self._lazily(tree_label, None, refresh, False,
-                            lambda tree, state, configuration, fetched: {
-                                **self._resolved(tree, state, address, fetched), "configuration": configuration})
+                            lambda reach, configuration, fetched: {
+                                **self._resolved(reach, address, fetched), "configuration": configuration})
 
     def _lazily(self, tree_label: str, overlay: dict[str, bytes] | None, refresh: Refresh | None, stamped: bool,
-                answer: Callable[[Tree, DesiredState, dict[str, Any], bool], dict[str, Any]]) -> dict[str, Any]:
-        """`brief`'s or `resolve`'s answer (ADR-26.2.8): `answer` of the judged tree, the configuration judging it, its
-        line and whether the ledgers were just fetched. When it refuses with a finding whose `next:` names the
+                answer: Callable[[checking.Reach, dict[str, Any], bool], dict[str, Any]]) -> dict[str, Any]:
+        """`brief`'s or `resolve`'s answer (ADR-26.2.8): `answer` of what `check` reads of the judged tree
+        (`checking.Reach`), the configuration's line, and whether the ledgers were just fetched, the second reading
+        counting the fetch as observed (`observed`, ADR-8.2). When it refuses with a finding whose `next:` names the
         refresh (`checking.asks_fetch`) and `refresh`, the CLI door's lazy fetch, fetched them, the same tree is
         judged again, as an answer after a fetch, and that answer alone is given; else the first. Never for the staged
         tree; and a stamped answer's tree is judged again only when no write changed it during the fetch
         (`checking.unwritten`), else the first is given.
         `stamped` adds the tree's stamp, computed once, before the first answer. Every answer ends with the ledger
         clause of its stamp (`_ledger_stamp`)."""
-        tree, state, configuration = self.judged(tree_label, overlay)
+        reach = self._reach(tree_label, overlay)
+        tree, state, configuration = self._configured(reach)
         coordinate = {"coordinate": checking.stamp(self.git, tree, state)} if stamped else {}
         try:
-            found = answer(tree, state, configuration, False)
+            found = answer(reach, configuration, False)
         except TesseraError as refusal:
             if (refresh is None or overlay or not checking.asks_fetch(refusal.diagnostics)
                     or refresh() is None or stamped and not checking.unwritten(self.git, tree, state,
                                                                            coordinate["coordinate"])):
                 raise
-            tree, state, configuration = self.judged(tree_label, overlay, opened=tree)
-            return {**coordinate, **answer(tree, state, configuration, True), **self._ledger_stamp(state, True)}
+            reach = self._reach(tree_label, overlay, opened=tree, observed=True)
+            _, state, configuration = self._configured(reach)
+            return {**coordinate, **answer(reach, configuration, True), **self._ledger_stamp(state, True)}
         return {**coordinate, **found, **self._ledger_stamp(state, False)}
 
     def _ledger_stamp(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
@@ -3266,16 +3362,18 @@ class Service:
         """A lazy fetch failed or passed its deadline: none is attempted for `LAZY_FETCH_PAUSE_SECONDS` from now."""
         self._lazy_paused_until = self.clock() + LAZY_FETCH_PAUSE_SECONDS
 
-    def _resolved(self, tree: Tree, state: DesiredState, address: str, fetched: bool) -> dict[str, Any]:
-        """`resolve`'s answer of `address` in `tree` judged by `state`; `fetched`, the ledgers were just fetched. An
-        address written with leading zeros in a prefix read under the cite policy `relaxed` is its Address
-        (`relaxed_reading`, ADR-7.2)."""
+    def _resolved(self, reach: checking.Reach, address: str, fetched: bool) -> dict[str, Any]:
+        """`resolve`'s answer of `address` in the tree of `reach`, judged by its configuration, against its heads
+        (`_read_view`); `fetched`, the ledgers were just fetched. An address written with leading zeros in a prefix
+        read under the cite policy `relaxed` is its Address (`relaxed_reading`, ADR-7.2)."""
+        tree, state = reach.configured[0], reach.configured[1]
+        typed = address
         address = relaxed_reading(state, address) or address
         foreign = foreign_scopes.foreign_argument(address, state)
         if foreign is not None:
             view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
             return foreign_scopes.resolved(view, foreign[1], fetched)
-        heads = self._judged_view(state, tree)
+        heads = self._read_view(reach, typed, f"tessr resolve {operand(typed)}")
         try:
             found = resolve_address(
                 state, tree, address, self.index,

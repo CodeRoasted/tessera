@@ -21,7 +21,7 @@ import shutil
 
 import pytest
 
-from support.check import NEXT_FETCH
+from support.check import NEXT_FETCH, offline
 from support.view import (BEHIND, POSITIONS, REGISTRIES, chores_file, claim_next, claim_of, default_branch, every_ref, fetch_of, grant,
                           land_by_hand, ok, placed, refreshed_clone, run_claimed, run_printed, seeded, status, view)
 from support.world import FETCH_LEDGERS, TESSR_SHIM, command_shim, local_repo_with, path_first, run_bounded, write_lf
@@ -479,24 +479,27 @@ def test_ac216_a_local_mode_repository_is_never_told(world):
 
 
 def test_ac216_a_clone_holding_no_fetched_ledger_is_not_told(world):
-    """A plain clone holds no fetched ledger at all: every counter reads `unknown` (`null`, AC-286), not an old number,
-    and a fetch may have nothing to bring."""
+    """A plain clone whose fetch fails holds no fetched ledger at all: every counter reads `unknown` (`null`, AC-286 as
+    amended on 2026-12-08), not an old number, and a fetch may have nothing to bring."""
     remote, _ = seeded(world)
     reader = world.clone(remote, "reader")
     assert view(world, reader) == "", "the premise: a plain clone holds no ledger view"
-    lines = ok(world.tessr(reader, "status"), "status").out.splitlines()
+    with offline(world, reader):
+        lines = ok(world.tessr(reader, "status"), "status").out.splitlines()
+        payload = status(world, reader)
     assert registry_row(lines, "chores") == ["chores", "CHORE", "unknown", "docs/chores.md"], lines
-    payload = status(world, reader)
     assert (counter(payload, "chores"), counter(payload, "notes")) == (None, None), payload["registries"]
     assert payload["notices"] == [], payload["notices"]
 
 
 def test_ac216_a_registry_without_a_ledger_in_the_view_is_passed_over_and_the_other_told(world):
-    """The clause is per registry: `notes` missing from the view gives none, `chores` behind in the same run is told."""
+    """The clause is per registry: `notes` missing from the view gives none, `chores` behind in the same run is told.
+    `notes` reads its initialisation's counter (AC-216 as amended on 2026-12-08), never a view to measure against."""
     _, _, reader = told_reader(world, ("chores", "Second"), ("notes", "Second"))
     world.git(reader, "update-ref", "-d", "refs/tessera/fetched/origin/notes")
     payload = status(world, reader)
-    assert counter(payload, "notes") is None, payload["registries"]
+    notes = next(reg for reg in payload["registries"] if reg["registry"] == "notes")
+    assert (notes["ledger"], notes.get("projected")) == (None, True), payload["registries"]
     assert [notice["registry"] for notice in payload["notices"]] == ["chores"], payload["notices"]
 
 

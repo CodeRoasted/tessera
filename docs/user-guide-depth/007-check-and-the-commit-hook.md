@@ -1237,6 +1237,22 @@ the next run after a fetch judges the real Ledger.
 
 `resolve`, `brief` and the language server read the same projection.
 
+#### 1.19.6. `resolve`, `brief` and `status` before the first convergence
+
+`resolve` and `brief` read an Address of a Registry whose Ledger is absent as `check` judges that Ledger. From the
+command line they fetch the ledgers once, as `check` does, and that fetch shows the ledgers were fetched: in a
+repository whose Registry was declared before any Ledger existed, `tessr resolve ERC-20` then names the file the
+projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, is refused `E-RESOLVE-UNKNOWN` with
+`expected an id the ercs ledger holds`, its counter the projection's.
+
+Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
+`E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched (the
+MCP door, which never fetches, or a fetch that failed), the read gives `E-CHECK-LEDGER` with `next: tessr system fetch
+&& tessr resolve <the Address as typed>` (`brief` for `brief`): the second command makes its own fetch, so the line
+never leads back to itself. No answer before the first convergence reads `(counter 0)`.
+
+`tessr status` reads the same projection for each counter (UGD-17).
+
 The projection of the Default branch's commit is exactly the first Ledger commit convergence writes, because that
 adoption reads the same commit (UGD-2).
 
@@ -2284,8 +2300,7 @@ configuration: default branch at 7f01898f6fa4
 drafting: off
 registries:
   KEY        PREFIX  COUNTER  PATH            TITLE
-  decisions  DEC     unknown  docs/decisions  Decisions
-next: tessr system fetch
+  decisions  DEC           2  docs/decisions  Decisions
 tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked
   next: tessr setup hooks
 ```

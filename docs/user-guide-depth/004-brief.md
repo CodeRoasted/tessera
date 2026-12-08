@@ -110,6 +110,10 @@ Step 2 applies only when your project declares a Global registry.
   exactly one folder of your Default branch, as this clone last fetched it, holds numbered names that state that prefix.
   Those are the folders `tessr init` would find (UG-2.1). Otherwise it is left as `<folder>`.
 - Text that is no Address under any prefix, such as `DEC 6`, is still refused as text that does not parse.
+- An Address of a Registry whose Ledger is absent is read against its projection, as `check` judges it (UGD-7.1.19).
+  Where the projection does not decide everything, `brief` is refused `E-CHECK-LEDGER`, exit 2, with the `found` and
+  the `next:` `check` gives; where nothing shows the ledgers were fetched (the MCP door, a failed fetch), its `next:` is
+  `tessr system fetch && tessr brief <address>`.
 - An Address written in the wrong case is no Address, since step 1 reads declared prefixes only. `tessr brief dec-2` is
   refused `E-BRIEF-TERM`, and suggests `DEC-2`.
 - An argument padded with zeros, `DEC-001` where `DEC` is a declared prefix, is read as `check` reads it, under its

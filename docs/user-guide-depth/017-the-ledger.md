@@ -31,11 +31,21 @@ or test its text output.
    "working_tree"}`, `by` `"line"`, `"policy"` or null.
 4. `registries:`, then a header row, then one row per declared Registry in key order, each indented two spaces. The
    columns are `KEY`, `PREFIX`, `COUNTER`, `PATH` and `TITLE`:
-   - `COUNTER` is the highest number the Ledger ever granted, as last fetched. It reads `-` for a Registry whose Ledger
-     alone is absent while others are present. With a remote and no declared Registry's Ledger in the clone, as in a
-     fresh clone before any fetch, each reads `unknown`, and `status` ends with `next: tessr system fetch`.
-     `tessr status <registry>` then prints `counter unknown (ledgers not fetched)`, no count and no number, and the same
-     `next:`. `--json` gives `counter` null and `fetched` false.
+   - `COUNTER` is the highest number the Ledger ever granted, as last fetched. From the command line, `status` and
+     `status <registry>` fetch the ledgers once when nothing shows they were fetched: no declared Registry's Ledger
+     in the clone, outside Local mode, as in a fresh clone. A Registry whose Ledger is absent where the ledgers were
+     fetched (another Ledger present, Local mode, or that fetch) is read as its projection (UGD-7.1.19): its `COUNTER`
+     is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
+     initialisation`, one per such Registry in key order, says that no Ledger holds it yet. `tessr status
+     <registry>` then prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers;
+     `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the projection does not
+     decide everything, `COUNTER` reads `-`, `tessr status <registry>` prints `counter none (no ledger; its
+     initialisation does not decide everything)` and no number, and `status` ends with the `next:` `check` gives that
+     Ledger's `E-CHECK-LEDGER`, the first such Registry's in key order. When the fetch fails and nothing else shows the
+     ledgers were fetched, each reads `unknown`, and `status` ends with `next: tessr system fetch && tessr status`
+     (`tessr status <registry>` for a Registry asked); `tessr status <registry>` then prints `counter unknown (ledgers
+     not fetched)` and no count and no number. `--json` gives `counter` null and `fetched` false. The exit code is 0
+     in every case.
    - `PATH` is the Registry's storage, a file or a directory.
    - `TITLE` is the one `registries.<key>.title` declares (UGD-15).
 5. `global registry:`, then the Global registry's row (UG-12), in the same columns, with no header of its own. Its

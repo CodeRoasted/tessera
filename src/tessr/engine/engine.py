@@ -745,8 +745,8 @@ def _pair(body: dict[str, Any]) -> tuple[Any, Any]:
 
 
 def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable[[], Fetched | None] | None:
-    """The lazy fetch a `check`, `brief` or `resolve` request asks for with `"lazy_fetch": true` (ADR-26.2.8), honoured
-    from the CLI door alone, a request naming no door; None for any other, so the MCP door, read-only (ADR-12), never
+    """The lazy fetch a `check`, `brief`, `resolve` or `status` request asks for with `"lazy_fetch": true` (ADR-26.2.8,
+    ADR-26.2.4), honoured from the CLI door alone, a request naming no door; None for any other, so the MCP door, read-only (ADR-12), never
     fetches. Its Ledgers are fetched on the serial queue, as every Ledger fetch is, under `LAZY_FETCH_SECONDS` counted
     from the moment the run asks for it: its wait in the queue, behind a side effect, counts, and the run waits for it
     no longer than the deadline (`lazy_fetch` runs no git once it has passed). Its foreign scopes are then fetched on
@@ -778,14 +778,15 @@ Handler = Callable[[Engine, dict[str, Any], "str | None", "str | None"], Any]
 """A row's handler: from the engine, the request's body, its door and the build its client names, what serves it, not
 yet run: a job, or the item the serial queue serves (a mint's `MintRequest`, the `Stop` a `shutdown` asks for)."""
 HANDLERS: dict[tuple[str, str], Handler] = {
-    ("GET", "/v1/status"): lambda engine, body, door, build: engine.service.status,
+    ("GET", "/v1/status"): lambda engine, body, door, build: lambda: engine.service.status(
+        _refresh(engine, body, door)),
     ("GET", "/v1/kinds"): lambda engine, body, door, build: engine.service.kinds,
     ("POST", "/v1/list"): lambda engine, body, door, build: lambda: engine.service.list_entries(
         str(body.get("registry", "")), str(body.get("tree", "worktree")),
         0 if "bounds" in body else int(body.get("offset", 0))),
     ("POST", "/v1/registry"): lambda engine, body, door, build: lambda: engine.service.registry_entries(
         str(body.get("registry", "")), str(body.get("tree", "worktree")),
-        0 if "bounds" in body else int(body.get("offset", 0))),
+        0 if "bounds" in body else int(body.get("offset", 0)), _refresh(engine, body, door)),
     ("POST", "/v1/validate"): lambda engine, body, door, build: lambda: engine.service.validate(
         str(body.get("source", "default"))),
     ("POST", "/v1/resolve"): lambda engine, body, door, build: lambda: engine.service.resolve(
