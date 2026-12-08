@@ -8913,7 +8913,17 @@ and `b.md` each citing `NOTE-9` once; commit 2, `citations.debt = ["a.md"]`; com
   clone's history)` and `since_adoption` is `null`;
 - with the horizon declared at commit 3, `a.md`'s `adopted` is commit 3;
 - deleting the Derived index changes no byte of `status`'s output;
-- with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key.
+- with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key;
+- (amended on 2026-12-08, to sign) with commit 2's configuration also holding a key the schema refuses, which commit 3
+  removes, so that `tessr check --tree <commit 2>` exits 2: `tessr status` reads `debt: 3 findings in 2 files (since
+  adoption: unknown for 1 file, whose adoption commit cannot be judged)`; its `--json` gives `"judged": true`,
+  `since_adoption` null, `a.md` `"adopted": "<commit 2>"`, `"at_adoption": null` and `"unknown": "unjudged"`, and `b.md`
+  `"at_adoption": 1` and `"unknown": null`; in a clone fetched with `--depth 2`, each file reads `"unknown":
+  "history"`. With `notes`' Ledger ref deleted from the clone's view and the remote unreachable,
+  so that `tessr check --tree default` exits 2 with `E-CHECK-LEDGER`, `tessr status` reads `debt: 2 files listed,
+  findings unknown (tessr check --tree default cannot judge the default branch's commit)` and its `--json` gives
+  `"judged": false`, `findings` null, `since_adoption` null and each file's `findings` null. No `status` in any of
+  these prints a signed count or a count of findings it did not judge.
 
 ## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
 
