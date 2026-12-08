@@ -12242,7 +12242,8 @@ On the scopes fixture AC-423 describes, in `priv`, with `pub`'s store fetched an
 language server session whose client declares `workspace.didChangeWatchedFiles.dynamicRegistration`, its
 `relativePatternSupport` and `workspace.semanticTokens.refreshSupport` opens `docs/more.md`, a file of the working tree citing `pub::ADR-3`; the
 session publishes `E-CITE-UNKNOWN` at that Citation. A second clone of `priv`'s remote then mints `ADR-<n>`, the
-number after the last one `priv`'s Ledger view holds, and the buffer cites it too; the session publishes a finding at it.
+number after the last one `priv`'s Ledger view holds, and pushes its document to that remote's default branch, and the
+buffer cites it too; the session publishes `E-CITE-UNKNOWN` at it.
 
 - The session's registration of watched files holds `**/*` and a watcher whose base is `priv`'s git directory and
   whose patterns are `refs/tessera/**`, `packed-refs` and `tessera/scopes/**`; with a client that declares no
@@ -12252,16 +12253,18 @@ number after the last one `priv`'s Ledger view holds, and the buffer cites it to
 - `tessr system fetch` runs in `priv` outside the session, and the session is sent one
   `workspace/didChangeWatchedFiles` notification holding every path the fetch created, changed or deleted in `priv`'s
   git directory, as an editor watching `**/*` reports them. With no change of a buffer, the session publishes
-  `docs/more.md` again with no finding at either Citation, and sends `workspace/semanticTokens/refresh` after that
-  judgement.
+  `docs/more.md` again with no finding at the Citation of `pub` and `E-CITE-PENDING` in place of `E-CITE-UNKNOWN` at
+  the Citation of `ADR-<n>`, which `priv`'s Ledger view now holds and whose document is not in `priv`'s working tree,
+  and sends `workspace/semanticTokens/refresh` after that judgement.
 - The same holds when the notification holds only the paths below `$GIT_DIR/tessera/scopes/pub.git/`, for the
   Citation of `pub`, and only those below `$GIT_DIR/refs/tessera/` and `$GIT_DIR/packed-refs`, for the Citation of
   `ADR-<n>`.
 - A notification holding only `$GIT_DIR/tessera/engine.json`, the engine's log and the server's own log starts no
   judgement; and once the judgement a fetch's notification started is published, the session judges nothing more
   while no path changes outside it.
-- With a client that declares no dynamic registration of watched files, the findings stay until the next change of a
-  buffer, which publishes them gone.
+- With a client that declares no dynamic registration of watched files, both `E-CITE-UNKNOWN` stay until the next
+  change of a buffer, which publishes the findings the fetch left: none at the Citation of `pub`, `E-CITE-PENDING` at
+  the Citation of `ADR-<n>`.
 
 ## AC-522 — An engine whose package changed on disk after it started serves no request and stops
 
