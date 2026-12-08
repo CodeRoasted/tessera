@@ -19,7 +19,7 @@ import support.world as support_world
 from support.brief import brief_repo
 from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
-from support.world import SRC, WAIT_SECONDS, World, engines_left, within
+from support.world import SRC, WAIT_SECONDS, World, engines_left, starts_in_flight, within
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.lock import held
 
@@ -205,6 +205,66 @@ def test_an_engine_whose_start_was_in_flight_when_its_clone_was_stopped_is_stopp
         if late.poll() is None:
             world.stop_all()
         late.wait(timeout=WAIT_SECONDS)
+
+
+# Waits for the file argv[1] names, then runs the engine command HELD_SPAWN_ENGINE holds (JSON) until it exits: a spawn
+# whose interpreter has not run yet, held there. The command is not on this process's own command line, where
+# `ENGINE_STARTS_SHIM` would take this process for the engine.
+HELD_SPAWN = """
+import json, os, subprocess, sys, time
+bound = float(os.environ["HELD_SPAWN_SECONDS"])
+deadline = time.monotonic() + bound
+while not os.path.exists(sys.argv[1]):
+    assert time.monotonic() < deadline, "never released"
+    time.sleep(0.01)
+engine = json.loads(os.environ.pop("HELD_SPAWN_ENGINE"))
+sys.exit(subprocess.run(engine, stdin=subprocess.DEVNULL, timeout=bound).returncode)
+"""
+
+
+def test_an_engine_spawned_whose_interpreter_has_not_run_yet_is_waited_for_and_stopped(world, tmp_path):
+    """The leak a code review reproduced 20 times in 20: a `tessr` process that starts an engine without waiting (a
+    completion's `unanswered`, ADR-31.2.7) writes `<token>.spawned` before its spawn (`ENGINE_STARTS_SHIM`), and the
+    engine records its own start only once its interpreter runs; a stop that reads the engines' own records alone
+    returns before then, and the engine serves past the test. Made rather than waited for: the spawn record is written
+    as the shim writes it, and the engine is held before its interpreter runs until `stop_all`'s first wait, so an
+    implementation that returns without waiting releases it only after it returned, and the engine is found serving."""
+    from tessr.doors.client import _engine_interpreter
+
+    clone = world.clone(world.seeded_remote(), "clone")
+    world.clones.append(clone)
+    name = "held.spawned"
+    (world.starts / name).touch()
+    released = tmp_path / "released"
+    engine = [_engine_interpreter(world.env), "-m", "tessr.engine.engine", "--repo", str(clone)]
+    env = {**world.env, "TESSR_TEST_ENGINE_SPAWN": name, "HELD_SPAWN_SECONDS": str(WAIT_SECONDS),
+           "HELD_SPAWN_ENGINE": json.dumps(engine)}
+    spawn = subprocess.Popen([sys.executable, "-c", HELD_SPAWN, str(released)], cwd=clone, env=env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    sleep = time.sleep
+    waited = []
+
+    def release(seconds: float) -> None:
+        released.touch()
+        waited.append(seconds)
+        sleep(seconds)
+
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(support_world.time, "sleep", release)
+            world.stop_all()
+        released.touch()
+        waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
+        assert not held(lock_of(clone)), (
+            f"the engine whose spawn was in flight when stop_all ran serves past it; stop_all waited {len(waited)} "
+            "times")
+        assert spawn.wait(timeout=WAIT_SECONDS) == 0, "the held engine was not stopped as a served engine is"
+    finally:
+        released.touch()
+        if spawn.poll() is None:
+            waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
+            world.stop_all()
+        spawn.wait(timeout=WAIT_SECONDS)
 
 
 def test_an_engine_an_in_process_client_starts_records_its_start_in_the_world(world):
