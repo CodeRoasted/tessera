@@ -335,8 +335,9 @@ def test_ac275_the_moves_file_chooses_the_order_and_sync_deletes_the_lines_it_co
 def test_ac275_on_a_fresh_ledger_the_moves_files_first_line_takes_counter_start(world, tmp_path, converged):
     """The default branch declares `adr` with `counter_start = 5`. Converged, its Ledger exists and grants nothing: a
     branch `drafts` holding two drafts and a moves file commits through the hook with the draft notice. Before
-    convergence, the remote holding no ref under `refs/tessera/`, the same commit is refused `E-CHECK-LEDGER`, exit 2.
-    Either way `tessr sync` gives the moves file's first line `DEC-5`."""
+    convergence, the remote holding no ref under `refs/tessera/`, the hook's own fetch finds no Ledger, so the Ledger is
+    judged as its initialisation (AC-134 as amended on 2026-12-07) and the same commit passes the same way. Either way
+    `tessr sync` gives the moves file's first line `DEC-5`."""
     remote = world.seeded_remote(DRAFTS_REGISTRIES.replace("counter_start = 1", "counter_start = 5", 1), FILES)
     f = world.clone(remote, "f")
     if converged:
@@ -356,15 +357,10 @@ def test_ac275_on_a_fresh_ledger_the_moves_files_first_line_takes_counter_start(
     judged = world.tessr(f, "check", "--tree", "staged")
     committed = run_bounded(["git", "commit", "-q", "-m", "two drafts"], cwd=f, env={**world.env, **shim(tmp_path)},
                             capture_output=True, encoding="utf-8")
-    if converged:
-        assert judged.code == 0, judged.out + judged.err
-        assert committed.returncode == 0, committed.stdout + committed.stderr
-        assert (committed.stdout + committed.stderr).splitlines() == [NOTICE.format(2, "drafts"),
-                                                                      "  next: tessr sync --plan"]
-    else:
-        assert judged.code == 2 and "error[E-CHECK-LEDGER]" in judged.err, judged.out + judged.err
-        assert committed.returncode != 0 and "error[E-CHECK-LEDGER]" in committed.stdout + committed.stderr, \
-            committed.stdout + committed.stderr
+    assert judged.code == 0, judged.out + judged.err
+    assert committed.returncode == 0, committed.stdout + committed.stderr
+    assert (committed.stdout + committed.stderr).splitlines() == [NOTICE.format(2, "drafts"),
+                                                                  "  next: tessr sync --plan"]
     plan = world.tessr(f, "sync", "--plan", "--json")
     assert plan.code == 0, plan.out
     assert plan.json()["heads"] == {"adr": before.get(ADR)}, f"the Ledger head the plan read, or null: {plan.out}"

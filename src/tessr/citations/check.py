@@ -2010,8 +2010,10 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     """The global registry's head as last fetched, or its creation on `tree` (`naming.creation`, ADR-23.2.6), the
     registries bound, undecided when convergence would refuse it; and each absent ledger
     judged as its initialisation (UG-7.1), once the clone shows the ledgers were fetched (another declared registry's
-    ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2): the
-    initial commit convergence would write on a working tree equal to `tree`,
+    ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2), save
+    where that fetch is all that shows it and the history shows a Ledger granted its numbers elsewhere
+    (`absent_evidence`, ADR-2.2), left undecided with `E-ALLOC-ABSENT`'s way out, since its projection would grant
+    them again: the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
     registry's storage is one of its rows, and every citation of its prefix (provisional ones aside) names one of its
     numbers, a number its history removed included (ADR-5.2), read from `adoption_base`, the newest commit of the
@@ -2061,11 +2063,17 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     guarded = prefix_guards(git, state, view.refs)
     base = adoption_base(git, state.coordinate, tree.commit)
     shallow: Diagnostic | None = None
+    shown = drafting or fetched(state, view.refs)
     for key in absent:
         registry = state.registries[key]
         refusal = prefix_error(key, registry.prefix, guarded)
         if refusal is not None:
             undecided[key] = _refusal(refusal)
+            continue
+        evidence = None if shown else absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                                      cleared_counter(git, state, registry.prefix))
+        if evidence is not None:
+            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence))
             continue
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
