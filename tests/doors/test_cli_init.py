@@ -147,11 +147,11 @@ def test_ac285_in_local_mode_on_another_branch_the_next_lands_the_commit_on_the_
     assert world.tessr(repo, "init", "--defaults", "--preset", "decisions").code == 0
     world.git(repo, "switch", "-q", "-c", "feature")
     assert refused_next(world, repo) == ('git add .tessera && git commit -m "Declare Tessera registries"; then land '
-                                         "that commit on main (merge or cherry-pick), and run it again: tessr init")
+                                         "that commit on main (merge or cherry-pick), and set up this clone: tessr init")
     world.git(repo, "add", ".tessera")
     world.git(repo, "commit", "-q", "-m", "Declare Tessera registries")
-    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or cherry-pick), and run it "
-                                         "again: tessr init")
+    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or cherry-pick), and set up "
+                                         "this clone: tessr init")
     world.git(repo, "switch", "-q", "main")
     world.git(repo, "merge", "-q", "feature")
     world.git(repo, "switch", "-q", "feature")
@@ -166,8 +166,8 @@ def test_ac285_a_configuration_committed_and_not_landed_gets_a_next_with_no_comm
     world.git(repo, "commit", "-q", "-m", "Declare Tessera registries")
     assert refused_next(world, repo) == "git push origin main && tessr init"
     world.git(repo, "switch", "-q", "-c", "feature")
-    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or pull request), and run it "
-                                         "again: git fetch origin && tessr init")
+    assert refused_next(world, repo) == ("land the commit of .tessera on main (merge or pull request), and set up "
+                                         "this clone: git fetch origin && tessr init")
     world.git(repo, "push", "-q", "origin", "feature:main")
     world.git(repo, "fetch", "-q", "origin")
     assert world.tessr(repo, "init").code == 0
@@ -528,11 +528,13 @@ def test_ac299_a_reported_folder_never_names_a_key_or_a_prefix_the_draft_or_a_li
         "--prefix <PREFIX>"], shown(result)
 
 
-DECLARE_ROUTE = ('next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin '
-                 "main && tessr adopt docs/adr --plan")
 ONCE_INIT = "; then, once adopted: tessr init"
-"""The clause a declaration's `next:` ends with while the gate runs on no hook: `init` runs once the plan is applied
-(ADR-26.2.24.7's rule 1), never joined to the plan, which grants nothing."""
+"""The clause a declaration's `next:` ends with, once a configuration has landed, while the gate runs on no hook: `init`
+runs once the plan is applied (ADR-26.2.24.7's rule 1), never joined to the plan, which grants nothing."""
+FIRST_ROUTE = ('next: git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin '
+               "main && tessr init")
+"""A declaration's `next:` while the default branch holds no configuration (AC-519): the first landing's line, which
+names no adoption, as every `next:` of that state does."""
 TESSERA_HOOK = b"#!/bin/sh\n# Tessera pre-commit hook"
 TESSERA_MERGE_HOOK = b"#!/bin/sh\n# Tessera pre-merge-commit hook"
 
@@ -557,7 +559,7 @@ def test_ac299_the_route_from_init_empty_ends_with_tessr_init_and_the_hooks_inst
     assert not (repo / HOOK).exists() and not (repo / MERGE_HOOK).exists(), "the fixture's clone holds a hook"
     declared = run_line(world, repo, CONVENTIONAL, tmp_path)
     printed = declared.stdout.splitlines()
-    assert (declared.returncode, printed[-1]) == (0, f"{DECLARE_ROUTE}{ONCE_INIT}"), ran_shown(declared)
+    assert (declared.returncode, printed[-1]) == (0, FIRST_ROUTE), ran_shown(declared)
     ran = run_route(printed[-1][len("next: "):], lambda command: run_line(world, repo, command, tmp_path))
     assert ran.returncode == 0, ran_shown(ran)
     assert (repo / HOOK).read_bytes().startswith(TESSERA_HOOK), (repo / HOOK).read_bytes()
@@ -572,7 +574,7 @@ def test_ac299_the_declaration_that_creates_the_configuration_writes_the_hooks_a
     declared = run_line(world, repo, CONVENTIONAL, tmp_path)
     assert (repo / HOOK).read_bytes().startswith(TESSERA_HOOK), ran_shown(declared)
     assert (repo / MERGE_HOOK).read_bytes().startswith(TESSERA_MERGE_HOOK), ran_shown(declared)
-    assert (declared.returncode, declared.stdout.splitlines()[-1]) == (0, f"{DECLARE_ROUTE}{ONCE_INIT}"), \
+    assert (declared.returncode, declared.stdout.splitlines()[-1]) == (0, FIRST_ROUTE), \
         ran_shown(declared)
 
 
@@ -660,7 +662,7 @@ def test_ac299_a_hook_tessera_did_not_write_still_ends_the_route_with_tessr_init
     assert world.tessr(repo, "init", "--defaults").code == 1
     (repo / HOOK).write_bytes(FOREIGN_HOOK)
     declared = run_line(world, repo, CONVENTIONAL, tmp_path)
-    assert declared.stdout.splitlines()[-1] == f"{DECLARE_ROUTE}{ONCE_INIT}", ran_shown(declared)
+    assert declared.stdout.splitlines()[-1] == FIRST_ROUTE, ran_shown(declared)
 
 
 UNTRACKED_DOCS = {"technical_docs/adr/001-a.md": "# A\n", "technical_docs/adr/002-b.md": "# B\n",

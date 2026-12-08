@@ -503,7 +503,14 @@ def test_ac318_with_no_configuration_the_declaration_writes_the_drafts_project_a
     branch = "" if remote else 'default_branch = "main"\n'
     assert (repo / CONFIG).read_text("utf-8") == (f'schema = 14\n\n[project]\nname = "acme"\n{branch}\n{pointers}'
                                                   + SPECS_TABLE), (repo / CONFIG).read_text("utf-8")
-    ran = run_next(world, repo, tmp_path, last_line(result).removeprefix("next: "))
+    first = last_line(result).removeprefix("next: ")
+    assert first.endswith(" && tessr init") and "tessr adopt" not in first, shown(result)
+    initialised = run_next(world, repo, tmp_path, first)
+    assert ("not adopted: 2 files of docs/specs are not numbered (docs/specs/auth-handshake.md …); if they are not "
+            'records, declare candidates = "named"') in initialised.splitlines(), initialised
+    planned = [line for line in initialised.splitlines() if line.startswith("next: ")][-1].removeprefix("next: ")
+    assert planned == "tessr adopt docs/specs --plan; then, once adopted: tessr init", initialised
+    ran = run_next(world, repo, tmp_path, planned)
     assert "adopted SPEC-1\t" in ran and "adopted SPEC-2\t" in ran, ran
 
 
@@ -609,9 +616,9 @@ def test_ac372_a_second_declaration_before_the_first_landing_adds_to_the_draft(w
         {path: data for path, data in files.items() if path != CONFIG}, "a file other than the configuration changed"
     assert refs_after == refs, "the declaration moved a ref"
     line = last_line(second).removeprefix("next: ")
-    assert " && tessr adopt docs/dn docs/rfc --plan" in line, shown(second)
+    assert line == f"{COMMIT} && {PUSH} && tessr init", shown(second)
     ran = run_next(world, repo, tmp_path, line)
-    assert "adopted DN-1\t" in ran and "adopted RFC-1\t" in ran, ran
+    assert "adopted 1 in dn" in ran.splitlines() and "adopted 1 in rfc" in ran.splitlines(), ran
 
 
 def mixed_project(world, tmp_path: Path, remote: bool) -> Path:

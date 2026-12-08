@@ -55,7 +55,7 @@ from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import BINARY, Runtime, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
-from ..foundation.wire import (BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
+from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
                                canonical_json, yes_no,
                                init_ask_refusal)
 from ..citations import naming
@@ -94,10 +94,6 @@ setting; `tessr sync` and `tessr system fetch` fetch all the same, and one that 
 Refresh = Callable[[], "Fetched | None"]
 """A lazy fetch of the ledgers, run on the engine's serial queue (ADR-26.2.8): True when they were fetched. The engine
 gives one to `check`, `brief` and `resolve` asked by the CLI door alone; every other door's request gets None."""
-AGENTS_NEXT = "tessr setup agents"
-"""The command `tessr init` names last when the files it writes are absent or differ from this build's (ADR-26.2.3), and
-`notice[agents]` and `tessr registry move` name when a file it wrote names another configuration, and the landing line of
-`setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
 BIND_FIRST = "bind each first, as its own finding says: tessr check --tree worktree"
 """The `next:` of a move or a migration refused while an entry is unbound or a candidate unregistered (UG-16.2)."""
 MIGRATE_DIRTY = ("commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr "
@@ -711,6 +707,17 @@ def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
     plain = [path for path in candidates if path not in stating]
     numbered = all(registry.template.parse(registry.locator(path)).kind == NUMBERED for path in stating)
     return plain if numbered and len(stating) >= declaring.NUMBERED_LEAST else []
+
+
+def _beside_numberings(report: dict[str, Any], numberings: list[str]) -> dict[str, Any]:
+    """`report` with no file of `numberings`, the folders below its Registry's that hold a numbering of their own
+    (ADR-26.2.19), among its `not_candidates`: they are another numbering's records, no file the Registry leaves
+    out."""
+    if "not_candidates" not in report:
+        return report
+    kept = [path for path in report["not_candidates"] if not any(path.startswith(folder + "/") for folder in numberings)]
+    rest = {name: value for name, value in report.items() if name != "not_candidates"}
+    return {**rest, "not_candidates": kept} if kept else rest
 
 
 def _entry_folders(registry: Registry, files: list[str], plain: list[str]) -> list[str]:
@@ -2019,7 +2026,10 @@ class Service:
 
     def fix(self, plan_only: bool, paths: list[str] | None = None) -> dict[str, Any]:
         """`tessr fix [<path>…] [--plan]` (ADR-26.2.5, ADR-26.2.25.7): `check --tree worktree`'s judgement of the whole
-        working tree, with the plan of every finding whose `next:` names exactly one rewrite of its text and no other
+        working tree, the first configuration judged by its own while the default branch holds none, as the CLI's
+        `check` asks (`first`, ADR-8.2), so that a `next: tessr fix` printed before the first landing does what it
+        says, the notice that configuration's landing is owed being `check`'s and the commit hook's alone; with the
+        plan of every finding whose `next:` names exactly one rewrite of its text and no other
         choice (`_fix_plan`), written only in the run's scope: with no path, every file `citations.debt` does not
         list; with `paths`, repository paths the door resolved, the files they name alone, a folder naming every file
         under it, debt files included. A path that names no file or folder of the working tree, or lies outside it or
@@ -2034,8 +2044,8 @@ class Service:
         --tree staged` and the commit hook judge them as written; None when it wrote none, as on a plan."""
         named = [self._fix_path(path) for path in paths or []]
         judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
-                              _buffers(None), None, False, plan_shapes=True)
-        outcome = {**{key: value for key, value in judged.to_json().items() if key not in FINDING_LISTS},
+                              _buffers(None), None, False, plan_shapes=True, first=True)
+        outcome = {**{key: value for key, value in judged.to_json().items() if key not in (*FINDING_LISTS, "first")},
                    "exit": judged.findings_exit}
         scope = (lambda path: any(name in ("", ROOT) or path == name or path.startswith(name + "/") for name in named)) \
             if paths else self._outside_debt()
@@ -7292,7 +7302,10 @@ class Service:
         every answer declined, and under `plan`, which writes nothing; after the last step, `tessr setup agents` when a
         file it writes is absent or differs from what this build writes for the working tree's configuration, the
         rendering `setup agents` writes (ADR-26.2.21), or when that configuration does not validate, which `setup
-        agents` refuses with its `next`; else null. A draft refused `E-INIT-EMPTY` carries the folders it did not
+        agents` refuses with its `next`; else null. Before that, while the default branch holds a candidate no Ledger row
+        resolves to (`_unadopted`), which the convergence's answer lists as `unregistered` and `not_adopted` groups by
+        folder, the plan of their adoption, then `tessr init` again: the chain grants no number to a file whose name
+        states none (ADR-26.2.3). A draft refused `E-INIT-EMPTY` carries the folders it did not
         declare, `proposals`, as its answer would have. `answers`, the answers a terminal gave so far (`_Answers`):
         while the draft needs one more, or refuses the last one given, the chain stops before its first step and
         carries the question, `ask`."""
@@ -7323,14 +7336,37 @@ class Service:
         if plan:
             creation = self._init_creation()
             return {"steps": steps, "next": None, **({"creation": creation} if creation is not None else {})}
+        unadopted = self._unadopted()
+        steps[2]["answer"]["unregistered"] = unadopted
+        folders: dict[str, list[str]] = {}
+        for item in unadopted:
+            folders.setdefault(self.desired().registries[item["registry"]].path, []).append(item["path"])
+        named = {"not_adopted": [{"folder": folder, "files": files} for folder, files in folders.items()]} \
+            if folders else {}
         converged = steps[2]["answer"]["next"]
         if converged is not None:
-            return {"steps": steps, "next": converged}
+            return {"steps": steps, "next": converged, **named}
+        if folders:
+            return {"steps": steps, **named, "next": f"tessr adopt {' '.join(operand(path) for path in folders)} "
+                                                     f"--plan; then, once adopted: {INIT_TAIL}"}
         try:
             rendered = validate_worktree(self.git)
         except TesseraError:
             return {"steps": steps, "next": AGENTS_NEXT}
         return {"steps": steps, "next": None if agents.current(self.worktree, rendered) else AGENTS_NEXT}
+
+    def _unadopted(self) -> list[dict[str, str]]:
+        """The candidates of the default branch's commit no Ledger row resolves to, the files `tessr check --tree
+        default` refuses `E-ENTRY-UNREGISTERED` (ADR-26.2.3): each `{"registry", "path"}`, by Registry key, then path
+        in byte order. A file whose name the template refuses is that refusal's, not this one's."""
+        state = self.desired()
+        if state.coordinate is None:
+            return []
+        tree = CommitTree(self.git, DEFAULT, state.coordinate)
+        judged = self._judge(state, self._judged_view(state, tree), tree)
+        return [{"registry": key, "path": member} for key in sorted(judged) if not state.registries[key].is_file
+                for member in sorted(judged[key].unregistered, key=lambda path: path.encode("utf-8", "surrogateescape"))
+                if state.registries[key].template.parse(state.registries[key].locator(member)).kind != REFUSED]
 
     def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None) -> dict[str, Any]:
         """The chain's first step (ADR-26.2.3, ADR-26.2.14, ADR-26.2.21, ADR-26.2.23): with no configuration file in
@@ -8197,17 +8233,28 @@ class Service:
                 "registries": reports, "configuration": configuration, "deferred": deferred, "next": landing,
                 "debt_renames": [{"from": old, "to": new} for old, new in carried], "debt_dropped": dropped}
 
-    def _debt_left_empty(self, text: str) -> list[str]:
-        """Each `citations.debt` path the working tree judged with the configuration `text` leaves holding no finding
-        (ADR-8.2, ADR-26.2.21: `detect` writes no change the gate refuses): its `E-DEBT-STALE` of a file present that
-        holds none, in the order the list writes them. A file gone is not one: it is carried over its exact rename
-        (`_debt_renames`), or stays refused. None when that check cannot judge."""
-        judged = self._judged_draft(text, None, True)
+    def _debt_left_empty(self, text: str, drafting: str | None = None) -> list[str]:
+        """Each `citations.debt` path the configuration `text` leaves holding no finding the gate judges (ADR-8.2,
+        ADR-26.2.21: `detect` and `setup declare` write no change the gate refuses), in the order the list writes
+        them: each entry the working tree judged with `text` finds `E-DEBT-STALE` for a file present that holds none
+        (`checking.NO_DEBT_FOUND`); and each entry naming a file present that `text`'s own `citations.exclude` or
+        `citations.history` matches, `E-DEBT-STALE`'s two other reasons `tessr fix` removes. Those two are read from
+        `text`'s lists, never from the check's: until `text` lands, the default branch's lists judge a finding already
+        there (AC-393), and once they are `text`'s that file is never judged, so its entry is stale whatever it holds,
+        while a pattern the default branch holds and `text` removes leaves the entry needed. A file gone is not one: it
+        is carried over its exact rename (`_debt_renames`), or stays refused; nor is a folder, whose `next:` names its
+        files. `drafting`, the default branch when it holds no configuration, `text` then
+        judged as `init`'s draft is (`_judged_draft`). None when that check cannot judge."""
+        judged = self._judged_draft(text, drafting, None if drafting is not None else True)
         if isinstance(judged, Diagnostic):
             return []
         outcome, _ = judged
-        return [error.message.split(checking.STALE_LISTED, 1)[0] for error in outcome.errors
-                if error.code == "E-DEBT-STALE" and error.found == checking.NO_DEBT_FOUND]
+        own = self._worktree_state(text)
+        stale = {error.message.split(checking.STALE_LISTED, 1)[0] for error in outcome.errors
+                 if error.code == "E-DEBT-STALE" and error.found == checking.NO_DEBT_FOUND}
+        return [path for path in own.citation_debt
+                if path in stale or (self.worktree / path).is_file()
+                and (own.citation_excluded(path) or own.in_history(path))]
 
     def _debt_renames(self, state: DesiredState) -> list[tuple[str, str]]:
         """Each `citations.debt` path the working tree no longer holds and holds unchanged at a new path, with that
@@ -8336,7 +8383,8 @@ class Service:
     def declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None,
                          plan_only: bool, outcomes: dict[str, list[str]] | None = None,
                          answers: list[str] | None = None, ended: str | None = None,
-                         recorded: list[str] | None = None, reused: list[str] | None = None) -> dict[str, Any]:
+                         recorded: list[str] | None = None, reused: list[str] | None = None,
+                         candidates: str | None = None) -> dict[str, Any]:
         """`tessr setup declare <path> [--key] [--prefix] [--title] [--plan] [--record]` (ADR-26.2.19): `init`'s draft for the
         folder `path`, relative to the repository root. It appends one directory registry at `path` to the working
         tree's configuration, then what `detect` proposes for it, in one write, and touches no other file. In a working
@@ -8363,7 +8411,9 @@ class Service:
         no terminal (`answers` None), refused `E-DECLARE-ASK`, nothing written; `ended`, the question a terminal's
         input ended at, refuses it with the end of input's message, as `init` does (ADR-26.2.25.3). The entries the answers add to the
         three lists are written with the declaration, in one write: they are the declaration's own, so the configuration
-        in flight they leave is no `E-DECLARE-MIXED` either.
+        in flight they leave is no `E-DECLARE-MIXED` either. In that write, `debt_dropped`, each `citations.debt` entry
+        the check of the configuration written, answers included, finds paid (`_debt_left_empty`, ADR-8.2: a
+        declaration drops the entries it pays) leaves the list, so the commit its `next:` names passes.
 
         `recorded`, the command line's `--record`, each a file, relative to the repository root, that holds a number
         two files of the folder state (ADR-26.2.21): it answers that number's question, as a terminal would, so that
@@ -8374,16 +8424,26 @@ class Service:
         Before it asks or writes, it makes the history read of the Registry it declares (ADR-5.2, ADR-26.2.19,
         `_declared_history`): a number the read finds given to two documents and no `reused` names refuses, with every
         such number at once, under `plan_only` too. `reused`, the command line's `--reused`, each an id of the Registry
-        whatever its padding, writes `[registries.<key>.reused]` with the declaration."""
+        whatever its padding, writes `[registries.<key>.reused]` with the declaration.
+
+        `candidates`, the command line's `--candidates` (ADR-5.2, ADR-26.2.19): `"named"` writes `candidates = "named"`
+        in the storage table, `"all"` writes no line; any other value is `E-CLI-USAGE`. Without it, the draft writes
+        `"named"` for the root, and for a folder that holds a numbering of its own below it (`_numbering_below`), which
+        the report names, `named_since`; a folder whose hint names unnumbered files gets the command as typed with
+        `--candidates named`, `candidates_next`."""
+        if candidates not in (None, CANDIDATES_ALL, CANDIDATES_NAMED):
+            raise fail("E-CLI-USAGE", "tessr setup declare --candidates", "--candidates takes named or all",
+                       f"{CANDIDATES_NAMED} or {CANDIDATES_ALL}", sent(candidates),
+                       f"{declaring.rerun(path or ROOT, key, prefix, title)} --candidates {CANDIDATES_NAMED}")
         try:
             return self._declare_registry(path, key, prefix, title, plan_only, outcomes or {}, answers, ended,
-                                          recorded or [], reused or [])
+                                          recorded or [], reused or [], candidates)
         except _Asking as exc:
             return {"ask": exc.to_json()}
 
     def _declare_registry(self, path: str, key: str | None, prefix: str | None, title: str | None, plan_only: bool,
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
-                          recorded: list[str], reused: list[str]) -> dict[str, Any]:
+                          recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
         path = path or ROOT
         present = (self.worktree / REGISTRIES_FILE).is_file()
@@ -8431,8 +8491,11 @@ class Service:
         stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT else None
         chosen, chosen_prefix, chosen_title = self._declaration(path, key, prefix, title, taken, stated)
         self._untaken(taken, chosen, chosen_prefix, path, title)
+        numberings = self._numberings_below(path, state) if path != ROOT else []
+        since = numberings[0] if candidates is None and numberings else None
+        named = candidates == CANDIDATES_NAMED or candidates is None and (path == ROOT or since is not None)
         text = detect.append_registry(base, chosen, chosen_prefix, chosen_title, path,
-                                      CANDIDATES_NAMED if path == ROOT else None)
+                                      CANDIDATES_NAMED if named else None)
         given = _Answers(None if plan_only or answers is None else answers)
         records = {chosen: dict(self._records(given, make_registry(chosen, chosen_prefix, chosen_title, 1, path, None,
                                                                    DEFAULT_POLICY), recorded))}
@@ -8440,13 +8503,22 @@ class Service:
         text, first = self._detection(declared, [chosen], text, commit, records)
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)
-        reports = [{**report, "duplicates": found["duplicates"],
-                    **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {})}
-                   for report, found in zip(reports, first)]
         rerun = declaring.rerun(path, key, prefix, title)
-        waived = self._declared_history(proposed.registries[chosen], commit, reused, rerun)
+        command = declaring.typed(rerun, outcomes, recorded)
+        given_reused = "".join(f" --reused {operand(given)}" for given in reused)
+        reports = [{**_beside_numberings(report, numberings), "duplicates": found["duplicates"],
+                    **({"entry_folders": found["entry_folders"]} if "entry_folders" in found else {}),
+                    **({"named_since": since} if since is not None else {}),
+                    **({"candidates_next": f"{command}{given_reused} --candidates {CANDIDATES_NAMED}"}
+                       if "not_numbered" in report else {})}
+                   for report, found in zip(reports, first)]
+        waived = self._declared_history(proposed.registries[chosen], commit, reused,
+                                        command + (f" --candidates {candidates}" if candidates is not None else ""))
         text, debt, grown = self._declare_debt(text, chosen, path, rerun, plan_only, outcomes, answers, held, branch,
                                                 ended, given)
+        dropped = self._debt_left_empty(text, branch if not held else None) \
+            if tomllib.loads(text).get("citations", {}).get("debt") else []
+        text = detect.drop_citation_entries(text, "debt", set(dropped))
         if waived:
             text += f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived)
             self._worktree_state(text)
@@ -8463,33 +8535,49 @@ class Service:
                 "registries": reports, "configuration": {"source": WORKTREE, "declared_from": commit},
                 "horizon": horizon, "default_branch": branch,
                 "declared": {"key": chosen, "prefix": chosen_prefix, "title": chosen_title, "path": path},
-                "debt": debt, "grown": grown,
+                "debt": debt, "grown": grown, "debt_dropped": dropped,
                 **({"record_next": f"{rerun} --record <path>"}
                    if plan_only and any(len(found["duplicates"]) > len(records[chosen]) for found in first) else {}),
                 "next": None if plan_only else self._declaring_next(proposed, landed, remote, branch, renamed)}
+
+    def _numberings_below(self, path: str, state: DesiredState) -> list[str]:
+        """The folders below `path` that hold a numbering of its own (ADR-26.2.19), in byte order: each other
+        Registry's storage that `state` declares there, and each folder `init`'s draft reads as one (ADR-26.2.14,
+        ADR-26.2.21), the draft recognising it or two of its markdown files being numbered."""
+        below = path + "/"
+        folders = {registry.path for registry in state.registries.values()
+                   if not registry.is_file and registry.path.startswith(below)}
+        folders |= {found.path for found in declaring.discover(self._candidate_paths()) if found.path.startswith(below)
+                    and (found.recognised is not None or found.numbered >= declaring.NUMBERED_LEAST)}
+        return sorted(folders, key=lambda folder: folder.encode("utf-8", "surrogateescape"))
 
     def _declared_history(self, registry: Registry, commit: str | None, reused: list[str],
                           rerun: str) -> list[tuple[int, str]]:
         """`setup declare`'s history read of the Registry it declares (ADR-5.2, ADR-26.2.19), from the default branch's
         commit `commit` down to the horizon: each number of `reused` (ids of `registry` whatever their padding) with the
-        commit that deleted its earlier document, the last deletion the read finds, ascending. Refused
-        `E-HISTORY-REUSED` for a number the read gives to one document, `E-CLI-USAGE` for no id of the Registry, and,
-        when a number given to two documents is left that `reused` does not name, with every `E-HISTORY-NUMBER` and the
-        `history:` line, each `next:` the command as typed with `--reused` for every such number, ascending."""
+        commit that deleted its earlier document, the last deletion the read finds, ascending. Refused `E-CLI-USAGE`,
+        before the read, for each `--reused` that is no id of the Registry, its `next:` the command as typed less each
+        of them (ADR-26.2.19); `E-HISTORY-REUSED` for a number the read gives to one document, its `next:` the command
+        as typed with `--reused` for exactly the numbers the read gives to two documents, ascending; and, when a number
+        given to two documents is left that `reused` does not name, with every `E-HISTORY-NUMBER` and the `history:`
+        line, each `next:` the command as typed with `--reused` for every such number, ascending."""
+        parsed = [(given, registry.id_number(re.sub(r"-0+(?=[0-9])", "-", given))) for given in reused]
+        foreign = [given for given, number in parsed if number is None]
+        if foreign:
+            kept = "".join(f" --reused {operand(given)}" for given, number in parsed if number is not None)
+            raise _single([Diagnostic("E-CLI-USAGE", "tessr setup declare --reused",
+                                      f"--reused takes an id of the registry {registry.key}", f"{registry.prefix}-<n>",
+                                      sent(given), f"{rerun}{kept}") for given in foreign])
         numbers: dict[int, str] = {}
-        for given in reused:
-            number = registry.id_number(re.sub(r"-0+(?=[0-9])", "-", given))
-            if number is None:
-                raise fail("E-CLI-USAGE", "tessr setup declare --reused",
-                           f"--reused takes an id of the registry {registry.key}",
-                           f"{registry.prefix}-<n>", sent(given), f"{rerun} --reused {registry.prefix}-<n>")
+        for given, number in parsed:
             numbers.setdefault(number, given)
         if commit is None:
             conflicts: dict[int, tuple[str, str, str, str]] = {}
         else:
             conflicts = converge.stated_history(self.git, self.index, registry, commit, registry.horizon)["conflicts"]
+        needed = "".join(f" --reused {registry.entry_id(number)}" for number in sorted(conflicts))
         refused = [Diagnostic("E-HISTORY-REUSED", given, f"the history read gives {number} to one document",
-                              "a number E-HISTORY-NUMBER names", given, rerun)
+                              "a number E-HISTORY-NUMBER names", given, f"{rerun}{needed}")
                    for number, given in sorted(numbers.items()) if number not in conflicts]
         if refused:
             raise _single(refused)
@@ -8893,21 +8981,28 @@ class Service:
         commit when `git add` has a change to stage, its landing on the default branch `branch` (its push from it, or
         its merge from another branch or a detached `HEAD`), then the adoption of the storage path of each registry
         the working tree declares and the default branch does not, in key order; after the renames when detection
-        proposed any. While the default branch holds no configuration, or the clone has no `pre-commit` hook that
-        runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once adopted: tessr init`
-        (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before anything is granted. The commit
+        proposed any. While the default branch holds no configuration, the line is the first landing's, as every
+        `next:` of that state names it (`landing_next`, ADR-26.2.3): its commit of `.tessera/registries.toml`, its
+        landing, then `tessr init`, which names the adoption still to plan. Once one has landed, in a clone with no
+        `pre-commit` hook that runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once
+        adopted: tessr init` (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before
+        anything is granted. The commit
         holds, after the configuration, each folder the declaration adds that holds an untracked document, whatever the
         history, so that the documents the adoption numbers land with it (ADR-26.2.21)."""
-        adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
-                                          for key in sorted(state.registries) if key not in landed) + " --plan"
-        after = INIT_TAIL if self._unlanded() or not self._hooked() else ""
         folders = [path for path in sorted({state.registries[key].path for key in state.registries
                                             if key not in landed and not state.registries[key].is_file},
                                            key=lambda path: path.encode("utf-8", "surrogateescape"))
                    if any(record.endswith(b".md") for record in self.git.check(
                        "ls-files", "-z", "--others", "--exclude-standard", "--", path).stdout.split(b"\0"))]
-        line = self._landing_then("Declare Tessera registries", remote, branch, adopt, folders=folders,
-                                  said="adopt its documents", adopted=after)
+        if self._unlanded():
+            line = landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(), folders,
+                                remote_empty(self.git, remote),
+                                merge_first(self.git, remote, branch), REGISTRIES_FILE)
+        else:
+            adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
+                                              for key in sorted(state.registries) if key not in landed) + " --plan"
+            line = self._landing_then("Declare Tessera registries", remote, branch, adopt, folders=folders,
+                                      said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
         return f"run each rename: line above; then: {line}" if renamed else line
 
     def _restore_commit(self, state: DesiredState, restored: str) -> str:

@@ -91,8 +91,9 @@ tessr setup declare <folder> --prefix <PREFIX> --plan
 ```
 
 It proposes the naming that fits your files and lists those with no number. Once the declaration is on your Default
-branch, `tessr adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives
-them. An adopted number is the document's for good, so read the plan.
+branch, `tessr init` adopts the files whose names state a number and lists the others on a `not adopted:` line; `tessr
+adopt <folder> --plan` shows the number each remaining file would get, and `tessr adopt <folder>` gives them. An
+adopted number is the document's for good, so read the plan.
 
 ## 2. What debt is
 
@@ -190,7 +191,13 @@ tessr: error[E-DEBT-STALE]: .tessera/registries.toml:24:3: journal.md is listed 
   next: tessr fix
 ```
 
-The file is then judged like any other.
+The file is then judged like any other. `tessr fix` removes such an item before your configuration's first landing
+too.
+
+A declaration that leaves a debt file with no finding the gate judges drops its item in its own diff, and says so:
+`dropped debt: <path> (no finding left)`, `would drop debt:` under `--plan`. That happens when a second `tessr setup
+declare` writes `check_links = false` over a folder holding a file the first one listed, or when its `--history` or
+`--exclude` answer matches a listed file. `tessr setup detect` drops such an item the same way.
 
 ## 4. What debt does not cover
 

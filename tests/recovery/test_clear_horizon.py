@@ -211,7 +211,10 @@ def test_ac354_a_branch_carrying_an_older_horizon_merged_after_the_clear_is_refu
 
 
 def test_ac354_a_reinstall_from_the_root_refuses_a_number_given_to_two_documents(world):
-    remote, repo, deleted, _ = purged_plan(world)
+    """Declaring `plan` again over a history that gave `PLN-1` to two documents refuses with the finding and the
+    `history:` line and writes nothing; its `next:`, run as printed, writes the reused table, and the `history:` line's
+    command, run as printed instead, writes the move."""
+    _, repo, deleted, _ = purged_plan(world)
     cleared(world, repo)
     (repo / "docs/plan").mkdir(parents=True)
     write_lf(repo / "docs/plan/PLN-1-new.md", "# PLN-1 — New\n\nAnother document.\n")
@@ -220,33 +223,28 @@ def test_ac354_a_reinstall_from_the_root_refuses_a_number_given_to_two_documents
     assert drafted.code == 0 and "horizon:" not in drafted.out, drafted.out + drafted.err
     printed(world, repo, last_next(drafted.out))
     ok(world.tessr(repo, "setup", "converge"), "converge the reinstall")
-    if "registries.plan" not in (repo / ".tessera/registries.toml").read_text("utf-8"):
-        declared = printed(world, repo, "tessr setup declare docs/plan --key plan --prefix PLN", code=1)
-        assert "error[E-HISTORY-NUMBER]: PLN-1:" in declared.stderr, declared.stdout + declared.stderr
-        assert "next: tessr setup declare docs/plan --key plan --prefix PLN --reused PLN-1" in declared.stderr, \
-            declared.stderr
-        with (repo / ".tessera/registries.toml").open("a", encoding="utf-8", newline="\n") as configuration:
-            configuration.write('\n[registries.plan]\nprefix = "PLN"\ntitle = "Plan"\ncounter_start = 1\n\n'
-                                '[registries.plan.storage]\nkind = "directory"\npath = "docs/plan"\n'
-                                'file_name = "{PREFIX}-{n}-{title}.md"\n')
-        world.git(repo, "add", "-A")
-        landing = printed(world, repo, 'git commit -q -m "declare plan"', code=1)
-        assert "E-HISTORY-NUMBER at PLN-1" in landing.stdout + landing.stderr, landing.stdout + landing.stderr
-        (repo / ".git/hooks/pre-commit").unlink()
-        world.git(repo, "add", "-A")
-        world.git(repo, "commit", "-q", "-m", "declare plan, as a clone without the hook lands it")
-        world.git(repo, "push", "-q", "origin", "main")
-    converged = world.tessr(repo, "setup", "converge")
-    assert converged.code == 1, converged.out + converged.err
-    lines = [line for line in converged.err.splitlines() if line.startswith(("tessr: error", "  next:"))]
-    assert lines == [
+    configuration = repo / ".tessera/registries.toml"
+    before = configuration.read_bytes()
+    assert b"registries.plan" not in before, before.decode("utf-8")
+    declared = printed(world, repo, "tessr setup declare docs/plan --key plan --prefix PLN", code=1)
+    read = int(world.git(repo, "rev-list", "--first-parent", "--count", f"{deleted}..origin/main"))
+    total = int(world.git(repo, "rev-list", "--first-parent", "--count", "origin/main"))
+    assert declared.stderr.splitlines() == [
         f"tessr: error[E-HISTORY-NUMBER]: PLN-1: docs/plan/PLN-1-old.md stated 1 until commit {deleted[:12]} of "
         f"{utc_day(world, repo, deleted)} deleted it, and docs/plan/PLN-1-new.md, another document, states it from "
         f"commit {added[:12]} of {utc_day(world, repo, added)}; expected one document per number in the history from "
         "the root, found two.",
-        f"  next: move the horizon past the deletion: tessr setup horizon {deleted}"], converged.err
-    moved = printed(world, repo, lines[1][len("  next: "):].split(": ", 1)[1])
+        "  next: tessr setup declare docs/plan --key plan --prefix PLN --reused PLN-1",
+        f"history: 1 number of plan was given to two documents; the horizon that clears it is {deleted[:12]}, which "
+        f"leaves {read} of {total} commits read: tessr setup horizon {deleted}"], declared.stderr
+    assert configuration.read_bytes() == before, "the refused declaration wrote the configuration"
+    printed(world, repo, declared.stderr.splitlines()[1][len("  next: "):])
+    written = configuration.read_text("utf-8")
+    assert f'[registries.plan.reused]\n1 = "{deleted}"\n' in written, written
+    configuration.write_bytes(before)
+    moved = printed(world, repo, declared.stderr.splitlines()[2].rsplit(": ", 1)[1])
     assert "wrote the working-tree configuration (not committed)" in moved.stdout, moved.stdout
+    assert f'start = "{deleted}"' in configuration.read_text("utf-8"), configuration.read_text("utf-8")
 
 
 def bare_repository(world, horizon: bool, local: bool = False) -> tuple[Path | None, Path, str]:

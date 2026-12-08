@@ -251,7 +251,7 @@ may filter on and what each filter leaves, with no text.
   landing no convergence has run, and the chain is what creates the ledgers and validates what landed. **What breaks
   if this is wrong:** `land .tessera/registries.toml on the default branch`, the line these commands printed, names
   no command to run, and a line per command would give one state as many routes as there are commands.
-- *Amended* on 2026-12-07 (RUL-200; decided, not built): **the two rows off the Default branch are lines of
+- *Amended* on 2026-12-07 (RUL-200): **the two rows off the Default branch are lines of
   section 2.24.7's grammar, and their words name what `tessr init` does.** The rows read as the table above writes
   them. After a command line, `, then ` reads `; then `, and the command the landing leads to follows `: `, as row 1
   of section 2.24.7's table of 2026-11-27 rules every landing line. The words before that `: ` are `set up this
@@ -263,7 +263,7 @@ may filter on and what each filter leaves, with no text.
     and nothing pastes. Written `run it again`, the words a reader refused `tessr mint` reads name the mint, and the
     command after them is `tessr init`: an agent that trusts the words re-runs the mint, refused again until the
     chain has run.
-- *Amended* on 2026-12-06 (RUL-200; decided, not built): **a declaration's line is that line too, and `init`
+- *Amended* on 2026-12-06 (RUL-200): **a declaration's line is that line too, and `init`
   names what is left to adopt.**
   - **One order before the first landing.** While the Default branch, as last fetched, holds no configuration, the
     `next:` of `tessr setup declare` is the row of the table above for the branch checked out, with the `git add`
@@ -1292,7 +1292,7 @@ a file.
   `--key`, it is refused `E-DECLARE-PREFIX`, its `next:` naming both `--key` and `--prefix`, since the root has no
   last component to take a key from. `E-DECLARE-PATH` is no longer raised for the root, and stays for a file, a
   missing folder, `.git`, `.tessera`, a tab and a line break.
-- *Amended* on 2026-12-06 (RUL-199; decided, not built): **`--candidates`, and the folder that holds
+- *Amended* on 2026-12-06 (RUL-199): **`--candidates`, and the folder that holds
   another numbering.** `tessr setup declare <path> --candidates named` writes `candidates = "named"` in the storage
   table (ADR-5.2), and `--candidates all` writes no line, whatever the draft would propose. A value other than the
   two, or the option with `--global`, is `E-CLI-USAGE`.
@@ -1323,7 +1323,7 @@ a file.
     in the same write as the declaration. A number the history read gave to one document is refused
     `E-HISTORY-REUSED`, nothing written: `<id>: the history read gives <n> to one document; expected a number
     E-HISTORY-NUMBER names, found <id>`. A number named by a finding and by no option keeps the refusal above.
-    - *Amended* on 2026-12-07 (RUL-199; decided, not built): **each refusal of an option names a command that
+    - *Amended* on 2026-12-07 (RUL-199): **each refusal of an option names a command that
       runs.**
       - **`E-HISTORY-REUSED`'s `next:`** is the line of the refusal above: the command as typed with `--reused`
         once for each number the read gives to two documents, ascending, and for no other; with none, the command
@@ -3466,6 +3466,13 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
   order; a unit that an earlier answer's pattern covers whole is not asked. A finding in a file that is already debt
   is not asked about either: `setup declare` prints, per such file, `adds <a> findings to the debt of <path> (<b> →
   <c>)`, in the commit notice's form (ADR-8.2), before the questions.
+  - *Amended* (built on 2026-12-07; AC-395): **a file already debt that the declaration pays leaves the
+    list in the same diff.** The other half of the line above: each `citations.debt` entry the check this section
+    computes finds paid, its file holding no finding that check judges, or whose file present the written
+    configuration's own `citations.exclude` or `citations.history` matches, is dropped from the list the declaration
+    writes, and the run prints `dropped debt: <path> (no finding left)`, as `setup detect` does (ADR-8.2, *a
+    declaration drops the entries it pays*). Without it, a second declaration whose `check_links = false` leaves
+    the first one's debt files with no finding names a commit the gate refuses `E-DEBT-STALE`.
 - **When it cannot be computed**, because that check cannot judge (exit 2) or its configuration is refused, the run
   prints `debt: not computed: <CODE>: <the finding's message>`, asks nothing about debt, and writes no list for it.
   The owner classifies later by an outcome-only change (ADR-8.2), which needs no question.
@@ -3624,6 +3631,10 @@ Every answer has a written form (RUL-164.4).
   history: the owner pays debt down with it. A rewrite it withholds onto a removed or retired Entry stays withheld in
   a debt file too. It never writes the configuration, so a file it pays off is `E-DEBT-STALE` at the next full check,
   whose `next:` removes the entry.
+  - *Amended* (built on 2026-12-07; AC-392): **before the first landing, `fix` judges the tree by its
+    own first configuration**, as `check --tree worktree` does (ADR-8.2), so a `next: tessr fix` printed before the
+    landing does what it says. Its judgement stopped at C1, `E-CONFIG-SOURCE`, and a tree `check` passed got `fix:
+    0 planned, 1 not planned`, exit 1.
   - *Amended* (built on 2026-11-30; RUL-184): **`tessr fix` leaves debt files unless a path names them.** A bare
     `tessr fix` is the commonest `next:` (section 2.5), run for one finding in a file being written; it must not
     rewrite the older documents the owner keeps as debt, as `init` keeps them by default (section 2.25.3). Paying

@@ -385,7 +385,8 @@ def test_ac359_an_operand_or_valued_option_with_no_kind_fails_the_build() -> Non
 
 KINDS = {
     "choice": {"tessr init --preset", "tessr system completion shell", "tessr system mcp action",
-               "tessr system hint --hook", "tessr ledger reset --unknown", "tessr brief --list", "--color"},
+               "tessr system hint --hook", "tessr ledger reset --unknown", "tessr brief --list", "--color",
+               "tessr setup declare --candidates"},
     "code": {"tessr check --code"},
     "files": {"tessr adopt paths", "tessr relink path", "tessr check --propose", "tessr check --path", "tessr mint --in",
               "tessr registry move --path", "tessr setup agents --edit", "tessr setup agents --leave",
@@ -435,6 +436,7 @@ CLOSED = {
     ("system", "hint", "--hook", ""): ["claude-code"],
     ("ledger", "reset", "adr", "--unknown", ""): ["released"],
     ("brief", "ADR-1", "--list", ""): ["cites", "cited-by", "outside-policy"],
+    ("setup", "declare", "docs", "--candidates", ""): ["named", "all"],
 }
 SHELL_PATHS = {("adopt", ""): "files", ("adopt", "a.md", ""): "files", ("relink", "ADR-1", ""): "files",
                ("check", "--propose", ""): "files", ("mint", "lexicon", "x", "--in", ""): "files",

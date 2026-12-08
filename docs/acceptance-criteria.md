@@ -6610,13 +6610,11 @@ No tick, and no exit 0, over a finding a commit refuses. On the same fixture:
   --defaults` writes nothing and exits 1 with `E-INIT-EMPTY`, that same `next:`, whose last command, run as one shell
   command, exits 0 and declares `adr` at `docs/adr`.
 - Following that refusal's last command, with a remote `origin` and `main` checked out, in a clone with no hook, the
-  declaration's `next:` reads `git add
-  .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin main && tessr adopt docs/adr
-  --plan; then, once adopted: tessr init`; its command lines run in turn, the plan's own last line between them, each
-  exits 0, `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold
-  Tessera's scripts, and its last line is `next: tessr setup agents`. That declaration, which creates the
-  configuration file, writes both hooks, and its `next:` still ends `&& tessr adopt docs/adr --plan; then, once
-  adopted: tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
+  declaration's `next:` reads `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git
+  push origin main && tessr init` (amended on 2026-12-07); run as one shell command, it exits 0,
+  `.git/hooks/pre-commit` and `.git/hooks/pre-merge-commit` hold Tessera's scripts, and its last line is `next: tessr
+  setup agents`. That declaration, which creates the configuration file, writes both hooks, and its `next:` still ends
+  `&& tessr init`, since the default branch holds no configuration (AC-421); once the configuration has landed, a
   further declaration's `next:` ends `&& tessr adopt <path> --plan` in a clone whose hook Tessera wrote, and `&& tessr
   adopt <path> --plan; then, once adopted: tessr init` in a clone with no hook.
 - In a repository made by `git init` with no commit and no remote, holding untracked `technical_docs/adr/001-a.md`,
@@ -8071,7 +8069,7 @@ block:
   for `PLN-1`, naming the deletion and the re-addition, then the `history:` line, which ends `tessr setup horizon
   <deletion, 40 hex>`, and writes nothing; its `next:` is `tessr setup declare docs/plan --key plan --prefix PLN
   --reused PLN-1`, which, run as printed, writes `[registries.plan.reused]` with the key `1`; the `history:` line's
-  command, run as printed instead, writes the move (amended on 2026-12-07; decided, not built);
+  command, run as printed instead, writes the move (amended on 2026-12-07);
 - in Local mode the remote part is one `git update-ref --stdin` transaction, the clone's `refs/tessera/cleared` is
   kept and its `start` file holds S1, and the apply's last line is `next: git commit -m "Clear Tessera"`, which runs
   as printed;
@@ -8489,8 +8487,9 @@ On a fixture with a remote whose default branch holds no `.tessera/registries.to
 and `docs/rfc/RFC-1.md`:
 - `tessr setup declare docs/dn --key dn --prefix DN` exits 0 and writes the file; `tessr setup declare docs/rfc --key
   rfc --prefix RFC`, run next with the file untracked, exits 0, appends the `rfc` tables, changes no other byte, and
-  its `next:` names both storage paths after `tessr adopt`; the same holds with the file staged;
-- that `next:`, run as one shell command, exits 0;
+  its `next:` is `git add .tessera/registries.toml && git commit -m "Declare Tessera registries" && git push origin
+  main && tessr init` (amended on 2026-12-07); the same holds with the file staged;
+- that `next:`, run as one shell command, exits 0 and adopts `DN-1` and `RFC-1`;
 - on a fixture whose default branch declares `adr`, with `[project] name` changed in the working tree,
   `tessr setup declare docs/rfc --key rfc --prefix RFC` is refused `E-DECLARE-MIXED`, writes nothing, and its `next:`
   is `see the configuration change in flight: git diff origin/main -- .tessera/registries.toml; then land it or undo
@@ -8900,6 +8899,13 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   among those it left;
 - `tessr setup detect`, on a change of template that leaves a listed file with no finding debt takes, removes that entry
   in the diff it proposes and writes.
+- before the first landing, `tessr fix` judges as `tessr check` does: on a fixture with a remote
+  whose default branch holds no configuration, whose working tree declares `notes` over `docs/notes` and lists
+  `citations.debt = ["a.md"]`, `a.md` holding no finding, `tessr check` exits 1 with that entry's `E-DEBT-STALE` and
+  `next: tessr fix`; `tessr fix --plan` prints the entry's removal and `fix: 1 planned, 0 not planned`, and exits 1,
+  as `tessr check` judges the tree it leaves unwritten; `tessr fix` writes it and prints `fixed: 1 rewritten, 0 left`; with `.tessera/registries.toml` staged, `tessr check
+  --tree staged` exits 0. On that fixture with no debt entry, which `tessr check` passes, `tessr fix --plan` prints
+  `fix: 0 planned, 0 not planned` and exits 0.
 
 ## AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 
@@ -9019,6 +9025,22 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
   exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
   of `docs/specs`.
+- a declaration drops each debt entry it pays: on a fixture with a remote whose default branch
+  holds no configuration and holds `README.md` linking `old.md`, `docs/0001-one.md` linking `gone.md`,
+  `docs/0002-two.md`, `docs/inner/0001-x.md` linking `0003-missing.md` and `docs/inner/0002-y.md`, no linked file
+  present, with standard input not a terminal:
+  - `tessr setup declare docs --key docs --prefix DOC --debt README.md --debt docs/inner` writes `"README.md"` and
+    `"docs/inner/0001-x.md"` into `citations.debt`; `tessr setup declare docs/inner --key inner --prefix IN`, run next,
+    writes `check_links = false` for `inner`, removes the entry `"docs/inner/0001-x.md"` in its diff, and prints
+    `dropped debt: docs/inner/0001-x.md (no finding left)`; with `--plan` it writes nothing, prints `would drop debt:
+    docs/inner/0001-x.md (no finding left)`, and its `--json` holds `"debt_dropped": ["docs/inner/0001-x.md"]`;
+  - the commit its `next:` names passes the commit hook, and `tessr check --tree staged` before it exits 0;
+  - the same two declarations in the other order, the first given `--debt README.md --debt docs`, drop
+    `"docs/0001-one.md"` the same way, and both orders leave the same `[citations]` table, byte for byte, its one debt
+    entry `"README.md"`;
+  - on this criterion's first fixture with `docs/guides/old.md`, holding one dead link, added to the default branch's
+    `citations.debt`, `--history "docs/guides/**" --debt README.md` removes that entry in its diff and prints
+    `dropped debt: docs/guides/old.md (no finding left)`.
 - (amended on 2026-12-07, to sign) with standard input not a terminal, on a fixture whose `text` folder's history
   gives the number 5 to two documents one after the other and whose `README.md` holds a dead link, `tessr setup
   declare text --key rfcs --prefix RFC --title RFCs --reused RFC-5` refuses `E-DECLARE-ASK`, and each of the three
@@ -11845,14 +11867,14 @@ On the fixture of the criterion before this one:
   without the table;
 - `--reused NOTE-7`, and `--reused NOTE-9`, a number no file ever stated, each exit 1 with `E-HISTORY-REUSED` and
   write nothing; given beside `--reused NOTE-2 --reused NOTE-5`, its `next:` is `tessr setup declare docs/notes
-  --prefix NOTE --reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07; decided, not built);
+  --prefix NOTE --reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07);
 - `--reused NOTE-2` alone exits 1 with the `E-HISTORY-NUMBER` of `NOTE-5` and the line `history: 1 number of notes
   was given to two documents; the horizon that clears it is <D5 sha12>, which leaves <a> of <b> commits read: tessr
   setup horizon <D5, 40 hex>`, its `next:` the command above (amended on 2026-12-07, as built);
 - `--reused SE-2`, and `--reused NOTE2`, beside `--reused NOTE-5`, each exit 1 with `E-CLI-USAGE`, `--reused takes an id
   of the registry notes; expected NOTE-<n>, found <given>`, write nothing, and read no history; the `next:` is `tessr
   setup declare docs/notes --prefix NOTE --reused NOTE-5`, which, run as printed, exits 1 with the `E-HISTORY-NUMBER` of
-  `NOTE-2`, its `next:` naming `--reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07; decided, not built);
+  `NOTE-2`, its `next:` naming `--reused NOTE-2 --reused NOTE-5` (amended on 2026-12-07);
 - a configuration whose table names for `5` a first-parent commit that deletes no file stating 5, or a commit of a
   merged branch, is refused `E-HISTORY-REUSED` at `.tessera/registries.toml#registries.notes.reused.5` by `tessr adopt
   docs/notes --plan` and by `tessr setup converge`, and by the commit hook, whose `E-CHECK-LEDGER` carries it; no Ledger
@@ -11869,8 +11891,6 @@ On the fixture of the criterion before this one:
   two earlier documents, but for the commits and the days it records.
 
 ## AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
-
-Decided, not built: the `--candidates` option of `setup declare`, the draft's own `named`, and the `next:` of rule S3.
 
 On a fixture with a remote and no configuration landed, holding `proposals/0001-a.md`, `proposals/0002-b.md`,
 `proposals/testing/0001-t.md` and `proposals/testing/0002-u.md`, where `0002-b.md` writes `SE-0001` and `ST-0001`:
@@ -12007,9 +12027,6 @@ holds `[wire](./SPEC-1-wire-format.md)`, after `git mv docs/specs/SPEC-1-wire-fo
 - two runs of `tessr fix --plan` print the same bytes.
 
 ## AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
-
-Decided, not built: a declaration's line before the first landing, and what `tessr init` reports and names after the
-first convergence.
 
 On a fixture with a remote `origin` whose Default branch `main` holds no configuration, with `main` checked out, where
 `docs/specs` holds `SPEC-1-wire-format.md`, `SPEC-2-retry-budget.md` and `auth-handshake.md`:

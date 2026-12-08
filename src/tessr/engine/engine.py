@@ -854,7 +854,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
             body["plan"], {answer: [str(item) for item in body.get(answer, [])] for answer in DECLARE_ANSWERS},
             None if body.get("answers") is None else [str(item) for item in body["answers"]],
             _optional(body, "ended"), [str(item) for item in body.get("record", [])],
-            [str(item) for item in body.get("reused", [])])),
+            [str(item) for item in body.get("reused", [])], _optional(body, "candidates"))),
     ("POST", "/v1/horizon"): lambda engine, body, door, build: lambda: engine.service.setup_horizon(
         str(body.get("commit", "")), body["plan"]),
     ("POST", "/v1/relink"): lambda engine, body, door, build: lambda: engine.service.relink(
@@ -1450,7 +1450,7 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
         print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr,
               flush=True)
         return 1
-    started = time.time()
+    started = time.time_ns()
     retry_seconds = settings.retry_seconds
     service = Service(worktree, retry_seconds, settings.cache_bytes)
     runtime = service.runtime

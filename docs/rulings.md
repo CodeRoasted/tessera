@@ -2016,8 +2016,8 @@ records and on a public corpus of numbered documents. Nothing here is built.
 7. **A Registry may declare the width its ids are written at.** Its identity stays the number, read whatever its
    padding; Tessera then prints and writes every id of that Registry at the declared width.
 
-The decisions rest on the adoption measurement of six public repositories, December 2026. Points 4 and 7, and the
-drafts and the refusal of point 5, are decided and not built.
+The decisions rest on the adoption measurement of six public repositories, December 2026. Point 7, and the drafts
+and the refusal of point 5, are decided and not built.
 
 **Informs:** RUL-159; RUL-182; ADR-4.2; ADR-5.2; ADR-7.2; ADR-26.2.19.
 
@@ -2052,8 +2052,8 @@ drafts and the refusal of point 5, are decided and not built.
    is for good, and its owner reads the plan first.
 
 The decisions rest on the adoption measurement of six public repositories, December 2026, read again on three of the
-pinned clones and on a fixture for this ruling. Points 2 and 3, the rewrite of point 5 that `tessr fix` applies, and
-points 7 and 8 are decided and not built.
+pinned clones and on a fixture for this ruling. Points 2 and 3, and the rewrite of point 5 that `tessr fix` applies,
+are decided and not built.
 
 **Informs:** RUL-113; RUL-125; ADR-7.2; ADR-7.5; ADR-8.2; ADR-26.2.3; ADR-26.2.21; ADR-30.2.1; ADR-36.2.9.
 
