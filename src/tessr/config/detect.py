@@ -27,7 +27,7 @@ from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW,
                                 fields_of, is_date, judge_entry, matches_section, section_name)
 from ..foundation.errors import TesseraError, fail
 from . import wildmatch
-from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix
+from .config import NEVER_ENTRIES, REGISTRIES_FILE, Registry, make_registry, rewrite_prefix, states_foreign
 from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, REFUSED, BoundTemplate, Field, Outcome, is_year,
                        name_title, oversized_component, parse_template, unportable)
 
@@ -312,7 +312,8 @@ class Proposal:
         proposed) covers, judged by no template (UGD-2); else its outcome under the proposed template, with `stated`,
         for a file it does not number whose name another candidate numbers, that template and number, and the proposed
         template that does not number it (`adopt` refuses the file, UG-2.1, ADR-26.2.24.5), else None. A file whose number field, under the proposed template or a candidate, would read
-        a date lead is `date`, its `stated` None: no template reads a date as a number (ADR-4.2)."""
+        a date lead is `date`, its `stated` None: no template reads a date as a number (ADR-4.2). A file it does not
+        number whose name states an id of another numbering carries that id, `states` (`states_foreign`, ADR-5.2)."""
         judged = dict(self.rows)
         out = []
         bound = parse_template(self.template).bind(registry.prefix)
@@ -327,10 +328,11 @@ class Proposal:
                 out.append({"path": path, "outcome": DATED, "id": None, "stated": None})
                 continue
             stated = stated_number(self.template, registry.prefix, locator) if outcome.kind == NOT_NUMBERED else None
+            foreign = states_foreign(registry, path) if outcome.kind == NOT_NUMBERED else None
             out.append({"path": path, "outcome": outcome.kind,
                         "id": registry.entry_id(outcome.number) if outcome.number is not None else None,
                         "stated": {"template": stated.template, "number": stated.number, "proposed": self.template}
-                        if stated is not None else None})
+                        if stated is not None else None, **({"states": foreign} if foreign is not None else {})})
         return out
 
 

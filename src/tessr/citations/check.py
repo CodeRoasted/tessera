@@ -9,10 +9,10 @@ one verdict per citation, never a warning.
   (`E-CHECK-SHALLOW`) before any arm, for every tree, so the verdict never depends on which citations need history.
   A repository that is not shallow but holds `info/grafts` is judged, and C2 and C4 refuse what the grafts hide.
 - **The ledger is required** (UG-7.1): every declared registry's ledger as last fetched; an absent ref exits 2
-  (`E-CHECK-LEDGER`) before any arm judges a citation, unless the clone shows the ledgers were fetched (another
-  declared registry's ledger is present, or local mode) and the ledger's projection, the initial commit convergence
-  would write on this tree, decides everything the tree gives it (`project`): it is then judged against that
-  projection, and the stamp says so.
+  (`E-CHECK-LEDGER`) before any arm judges a citation, unless the ledgers were fetched (another declared registry's
+  ledger is present, local mode, or the run's own fetch found the ledger absent on the remote) and the ledger's
+  projection, the initial commit convergence would write on this tree, decides everything the tree gives it
+  (`project`): it is then judged against that projection, and the stamp says so.
 - **C2 entries**: every ledger row's state (`E-ENTRY-UNBOUND`, `E-RESOLVE-SHALLOW`), every file name
   (`E-FORM-NAME`, `E-FORM-PORTABLE`, `E-ENTRY-NAME`), every form rule of a resolving entry (`E-FORM-ANCHOR`,
   `E-FORM-LABEL`) and of a file registry's file (`E-FORM-ROWS`).
@@ -58,7 +58,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
@@ -72,14 +72,14 @@ from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE
 from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, judge_entry, shape_of, tightens
-from ..foundation.errors import (EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite, TesseraError,
-                                 operand, quoted)
+from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
+                                 TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
-                                  renaming_next, storage_changes)
+                                  renaming_next, foreign_next, states_foreign, storage_changes)
 from ..registries.converge import (Initial, adoption_base, count_word, form_name_error, initial, listed, prefix_error,
                                    prefix_guards, prefix_refusals, removal_next, cleared_counter, absent_evidence,
                                    absent_refusal, grantless_projection, never_granted)
@@ -100,8 +100,8 @@ from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignC
                         other_width, scan_bytes, token_pattern)
 from .links import Untracked, judge_links, unjudged
 from .resolution import (FIXTURE_CLAUSE, above_view, above_view_after, above_view_before, above_view_found,
-                         above_view_fresh, claim, fetched_unknown, former_reading, hop_title, refetch, superseded_by,
-                         uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
+                         above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
+                         superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
 
 ARMS = ("C1", "C2", "C3", "C4", "C5", "C6")
 UNFINISHED_CODES = frozenset({"E-ENTRY-UNREGISTERED", "E-NAME-UNREGISTERED", "E-SHAPE-SECTION", "E-SHAPE-FIELD",
@@ -144,10 +144,13 @@ class Bump:
 @dataclass(frozen=True)
 class Relocation:
     """A relocation judged by the judged tree's own configuration (UGD-7.1): the judged tree's kind and the keys
-    of the registries whose storage path or kind it changes."""
+    of the registries whose storage path, kind, template or `candidates` it changes."""
 
     tree: str
     relocates: tuple[str, ...]
+    recandidates: tuple[str, ...] = ()
+    """The keys of `relocates` whose `candidates` it changes (ADR-8.2): such a change moves no file, so the files it
+    puts in or out of the Registry are no changed path, and `--changed` judges as the full check does."""
 
     def to_json(self) -> dict[str, Any]:
         return {"source": TREE_SOURCE, "tree": self.tree, "relocates": list(self.relocates)}
@@ -326,6 +329,10 @@ class Outcome:
     `DEBT_EXCEPT` aside, after the ignore list, in the order of `errors`; never among `errors`, so they change no exit
     code. None when the configuration lists no debt; on the wire whenever it lists one."""
     debt_grown: dict[str, Any] | None = None
+    unobserved: bool = False
+    """Whether the run stopped at `E-CHECK-LEDGER` because no declared Ledger of the view showed the ledgers were
+    fetched (`STOP_UNFETCHED`): the run's own fetch is then an input of the verdict, so a lazy fetch that moved no ref
+    judges again, never `as_fetched` (ADR-8.2). Never on the wire."""
     """The debt files whose debt the judged tree grows against its base (ADR-8.2, `debt_growth`): `{"base", "files"}`.
     None when there is no base or no debt; on the wire whenever it is not None, and never stored."""
     outcome_lists: str | None = None
@@ -371,7 +378,7 @@ class Outcome:
         """This outcome as the judgement after a lazy fetch that moved nothing gives it (ADR-26.2.8): the inputs are
         the same, so the verdicts are, and only the texts that depend on whether the ledgers were just fetched change,
         each finding's to its after-fetch form (`Diagnostic.as_fetched`), the ignored and the unfinished ones included;
-        the stamp says the run fetched."""
+        the stamp says the run fetched. Not for an `unobserved` outcome, whose inputs the fetch itself changed."""
         return replace(self, errors=[error.as_fetched() for error in self.errors],
                        ignored=None if self.ignored is None else [replace(item, finding=item.finding.as_fetched())
                                                                   for item in self.ignored],
@@ -744,13 +751,20 @@ def _retemplated(before: dict[str, Any], after: dict[str, Any]) -> bool:
     return before.get("kind") == after.get("kind") == DIRECTORY and _template(before) != _template(after)
 
 
+def _recandidated(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """Whether a directory registry stays a directory registry under another `candidates` (ADR-5.2), absent read as
+    its default, `"all"`: the set of files that are the Registry's changes, as under another template (ADR-8.2)."""
+    return before.get("kind") == after.get("kind") == DIRECTORY \
+        and before.get("candidates", CANDIDATES_ALL) != after.get("candidates", CANDIDATES_ALL)
+
+
 def relocated_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
-    """The registries whose storage path, kind or directory file-name template the judged configuration changes
-    (UGD-7.1, a relocation), the two configurations read as plain TOML."""
+    """The registries whose storage path, kind, directory file-name template or `candidates` the judged configuration
+    changes (UGD-7.1, ADR-8.2, a relocation), the two configurations read as plain TOML."""
     before, after = _storage(desired), _storage(judged)
     return sorted(key for key in set(before) & set(after)
                   if (before[key].get("path"), before[key].get("kind")) != (after[key].get("path"), after[key].get("kind"))
-                  or _retemplated(before[key], after[key]))
+                  or _retemplated(before[key], after[key]) or _recandidated(before[key], after[key]))
 
 
 def _kept_under(old: list[str], new: list[str], moves: list[tuple[str, str]]) -> set[str]:
@@ -763,7 +777,7 @@ def _kept_under(old: list[str], new: list[str], moves: list[tuple[str, str]]) ->
 def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str]) -> list[str]:
     """What a relocation of `keys` changes besides the relocation (UGD-7.1): every dotted key of the two
     configurations that differs, except each relocated registry's storage path and kind, a directory registry's new file-name
-    template, the file name, storage excludes and `rows` table a change of kind brings, and the `citations.exclude`
+    template and `candidates`, the file name, storage excludes and `rows` table a change of kind brings, and the `citations.exclude`
     and `citations.history` patterns and `citations.debt` paths rewritten by a relocated path's prefix: the desired
     entries, each with the old storage path's prefix replaced by the new, sorted, equal to the judged ones, sorted, a
     multiset in which no entry is paired with another (ADR-8.2)."""
@@ -774,6 +788,8 @@ def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dic
         allowed |= {(*storage, "path"), (*storage, "kind")}
         if _retemplated(before[key], after[key]):
             allowed.add((*storage, "file_name"))
+        if _recandidated(before[key], after[key]):
+            allowed.add((*storage, "candidates"))
         if before[key].get("kind") != after[key].get("kind"):
             allowed |= {(*storage, "file_name"), (*storage, "exclude")}
             allowed |= {path for side in (desired, judged) for path in _flat(side[REGISTRIES_FILE])
@@ -881,8 +897,8 @@ def _primary(table: dict[str, Any]) -> str | None:
 
 
 REDECLARABLE = ("storage", "document", "rows", "shape", "check_links")
-"""The keys of a Registry's table that a redeclaration may change (ADR-8.2): its storage path, kind, template and
-`exclude`, its Document form and Row form, its Entry shape and `check_links`."""
+"""The keys of a Registry's table that a redeclaration may change (ADR-8.2): its storage path, kind, template,
+`exclude` and `candidates`, its Document form and Row form, its Entry shape and `check_links`."""
 
 
 def redeclarable(change: str, keys: list[str]) -> bool:
@@ -1604,7 +1620,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
         parts = split_parts(f"the relocation of {', '.join(keys)}", changes, desired, documents)
         return tree, None, [_relocate_error(keys, changes, behind_relocation(git, state, tree, keys, documents)
                                             or split_next(where(), parts, documents))], False, None
-    return tree, relocating, [], True, Relocation(kind, tuple(keys))
+    return tree, relocating, [], True, Relocation(kind, tuple(keys), tuple(
+        key for key in keys if _recandidated(before[key], after[key])))
 
 
 MODE_KEYS = frozenset({("allocator", "remote"), ("project", "default_branch")})
@@ -1944,8 +1961,19 @@ def _refusal(exc: TesseraError) -> Undecided:
 
 
 def _unadopted(registry: Registry, member: str) -> Undecided:
-    """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row."""
+    """A candidate the initialisation does not adopt: a file whose name states no number, or an unnumbered row. A file
+    whose name states an id of another numbering (`states_foreign`, ADR-5.2) says so, and its `next:` names both ways
+    out, the exclusion and the adoption by its own path."""
     found = f"{member}, a candidate of {registry.key} its initialisation does not adopt"
+    foreign = None if registry.is_file else states_foreign(registry, member)
+    if foreign is not None:
+        path, excluded = operand(member), f"registries.{registry.key}.storage.exclude"
+        return Undecided(found + FOREIGN_SAID.format(id=foreign),
+                         f"if it is no record of {registry.key}, exclude it ({excluded}); if it is: tessr setup converge "
+                         f"&& tessr adopt {path} --plan",
+                         f"if it is no record of {registry.key}, land the declaration with it in {excluded}; if it is: "
+                         f"land the declaration, then converge and adopt it: tessr setup converge && tessr adopt {path} "
+                         "--plan")
     if registry.is_file:
         path = operand(registry.path)
         return Undecided(found, f"tessr setup converge && tessr adopt {path} --plan",
@@ -2005,13 +2033,18 @@ def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry
 
 
 def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view: LedgerView,
-            declares: tuple[str, ...] = (), drafting: bool = False, redeclares: tuple[str, ...] = ()) -> Projection:
+            declares: tuple[str, ...] = (), drafting: bool = False, redeclares: tuple[str, ...] = (),
+            observed: bool = False) -> Projection:
     """The global registry's head as last fetched, or its creation on `tree` (`naming.creation`, ADR-23.2.6), the
     registries bound, undecided when convergence would refuse it; and each absent ledger
     judged as its initialisation (UG-7.1), once the clone shows the ledgers were fetched (another declared registry's
-    ledger is present, or local mode): the initial commit convergence would write on a working tree equal to `tree`,
+    ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2), save
+    where that fetch is all that shows it and the history shows a Ledger granted its numbers elsewhere
+    (`absent_evidence`, ADR-2.2), left undecided with `E-ALLOC-ABSENT`'s way out, since its projection would grant
+    them again: the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
-    registry's storage is one of its rows, and every citation of its prefix (provisional ones aside) names one of its
+    registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
+    `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
     numbers, a number its history removed included (ADR-5.2), read from `adoption_base`, the newest commit of the
     default branch's first-parent chain the judged tree contains, with the judged tree's files in place of its own; a
     clone lacking that history leaves it undecided by that read's refusal, `E-RESOLVE-SHALLOW`. A Registry of
@@ -2054,16 +2087,22 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
                  if first is not None}
     for key, first in grantless.items():
         heads[key] = replace(first.head(), decided=True)
-    if not absent or not (drafting or fetched(state, view.refs)):
+    if not absent or not (drafting or observed or fetched(state, view.refs)):
         return Projection(heads, projected, undecided, drafted=overlay, shielded=shielded)
     guarded = prefix_guards(git, state, view.refs)
     base = adoption_base(git, state.coordinate, tree.commit)
     shallow: Diagnostic | None = None
+    shown = drafting or fetched(state, view.refs)
     for key in absent:
         registry = state.registries[key]
         refusal = prefix_error(key, registry.prefix, guarded)
         if refusal is not None:
             undecided[key] = _refusal(refusal)
+            continue
+        evidence = None if shown else absent_evidence(git, index, state, registry, view.floors.get(registry.prefix),
+                                                      cleared_counter(git, state, registry.prefix))
+        if evidence is not None:
+            undecided[key] = _refusal(absent_refusal(git, state, registry, evidence))
             continue
         try:
             first = initial(git, index, registry, tree, view.floors.get(registry.prefix), base, state.horizon,
@@ -2099,7 +2138,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         numbers = {row.number for row in first.rows}
         for citation in table.citations:
-            if grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None:
+            if grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None or state.in_debt(citation.path):
                 continue
             parsed = grammar.parse(citation.address)
             if parsed is not None and parsed.prefix == first.registry.prefix and parsed.number not in numbers:
@@ -2305,13 +2344,16 @@ class Reach:
     def __init__(self, git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                  view: Callable[[DesiredState], LedgerView], overlay: dict[str, bytes] | None = None,
                  proposed: str | None = None, gate: bool = True, opened: Tree | None = None, drafting: bool = False,
-                 first: bool = False):
+                 first: bool = False, observed: bool = False):
         """`opened`: the tree an earlier judgement of the run read (`Snapshot`), read again rather than the disk;
         `drafting`, `tessr init`'s draft, every Registry of which is projected as its initialisation (`project`);
-        `first`, `check`'s reading, which judges the first configuration by its own (`configuration`)."""
+        `first`, `check`'s reading, which judges the first configuration by its own (`configuration`); `observed`, a
+        judgement after the run's own fetch of the ledgers, which shows they were fetched where no Ledger of the
+        view can (ADR-8.2): a Ledger still absent is absent on the remote, and is projected (`project`). `--fetched`
+        states a fetch and observes none, so it never sets it."""
         self.git, self.index, self.tree_label, self.cache, self.view = git, index, tree_label, cache, view
         self.overlay, self.proposed, self.gate, self.opened = overlay, proposed, gate, opened
-        self.drafting, self.first_allowed = drafting, first
+        self.drafting, self.first_allowed, self.observed = drafting, first, observed
         self._viewed: tuple[tuple[Any, ...], LedgerView] | None = None
 
     def _view(self, state: DesiredState) -> LedgerView:
@@ -2373,23 +2415,51 @@ class Reach:
         tree, state, _, _, bump = self.configured
         return project(self.git, self.index, state, tree, self.ledgers,
                        bump.declares if isinstance(bump, Declaration) else (), self.drafting or self.first,
-                       bump.redeclares if isinstance(bump, Declaration) else ())
+                       bump.redeclares if isinstance(bump, Declaration) else (), self.observed)
 
     @kept_property
     def stop(self) -> str | None:
         """Where `check` stops before C4: `STOP_SHALLOW`, the run refused as a whole (`shallow_refusal`, UG-7.1);
         `STOP_CONFIGURATION`, C1 alone, the configuration unreadable (UGD-7.1); `STOP_UNFETCHED`, C1 and
-        `E-CHECK-LEDGER`, no declared ledger in the clone; `STOP_UNDECIDED`, an absent ledger whose initialisation
+        `E-CHECK-LEDGER`, no declared ledger in the clone and no fetch of the run's own (`observed`); `STOP_UNDECIDED`, an absent ledger whose initialisation
         does not decide the tree (UG-7.1). None where `check` judges citations."""
         if self.shallow:
             return STOP_SHALLOW
         if not self.readable:
             return STOP_CONFIGURATION
-        if not (self.drafting or self.first or fetched(self.configured[1], self.ledgers.refs)):
+        if self.unfetched:
             return STOP_UNFETCHED
         if self.projection.undecided:
             return STOP_UNDECIDED
         return None
+
+    @property
+    def unfetched(self) -> bool:
+        """Whether nothing shows the ledgers were fetched (UG-7.1): not `tessr init`'s draft nor the first
+        configuration, no fetch of the run's own (`observed`), and no declared Ledger in the view, outside Local mode
+        (`fetched`); an absent Ledger is then never projected."""
+        return not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs))
+
+    def ledger_refusal(self, key: str, read: str) -> Diagnostic | None:
+        """The finding `check` gives for the Ledger of `key`, the Registry of the one Address a read asks for, where
+        no Ledger of it is in the view and none is projected (ADR-8.2 as amended on 2026-12-08): `resolve` and `brief`
+        refuse with it, never `E-RESOLVE-UNKNOWN`, since nothing has decided the number. Where nothing shows the
+        ledgers were fetched (`unfetched`: the MCP door, a lazy fetch that failed), `E-CHECK-LEDGER` whose `next:` is
+        the fetch and then `read`, the read as typed, which makes its own fetch, so the line never leads back to
+        itself; else, the projection leaving the Ledger undecided, `check`'s own `E-CHECK-LEDGER`, its `found` and its
+        `next:` (`undecided_error`). None where the Ledger is in the view or projected."""
+        tree, state, _, _, bump = self.configured
+        if key in self.ledgers.refs:
+            return None
+        undo = self.ledgers.undo.get(key)
+        if self.unfetched:
+            message = f"the ledger of registry {key} is not in this clone"
+            return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
+                              ledger.undo_first(key, undo, f"{fetch_next(state)} && {read}"), path=NOWHERE)
+        item = self.projection.undecided.get(key)
+        if item is None:
+            return None
+        return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo)
 
 
 def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None) -> Outcome:
@@ -2655,10 +2725,15 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                 f"{adopt}")
 
     def offered(member: str, stated: int | None) -> str:
-        """`remedy`, save for a candidate `citations.debt` lists whose `next:` would be the adoption's plan alone: the
-        named choice of the adoption or the exclusion (ADR-26.2.24.7), the owner having kept it as older material."""
+        """`remedy`, save for a candidate whose `next:` would be the adoption's plan alone and whose name states an id
+        of another numbering (`states_foreign`, ADR-5.2), or which `citations.debt` lists, the owner having kept it as
+        older material: the named choice of the exclusion or the adoption (ADR-26.2.24.7)."""
         plain = remedy(member, stated)
-        if plain != f"tessr adopt {operand(member)} --plan" or not state.in_debt(member):
+        if plain != f"tessr adopt {operand(member)} --plan":
+            return plain
+        if stated is None and states_foreign(registry, member) is not None:
+            return foreign_next(registry, member)
+        if not state.in_debt(member):
             return plain
         return f"if it is a record: {plain}; if it is not: exclude it in registries.{registry.key}.storage.exclude"
 
@@ -2714,7 +2789,9 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
                                    retired_move(retired.entry_id, recorded),
                                    f"git mv {operand(member)} {operand(recorded)}", path=member))
             continue
-        add(member, finding(member, message, "every candidate an entry", "an unregistered file", member,
+        foreign = states_foreign(registry, member)
+        add(member, finding(member, message + (FOREIGN_SAID.format(id=foreign) if foreign is not None else ""),
+                            "every candidate an entry", "an unregistered file", member,
                             outcome.number if outcome.kind == NUMBERED else None))
     return out
 
@@ -2728,12 +2805,26 @@ FOR_GOOD_DRAFTED = "; adopting it here drafts it, its number granted at tessr dr
 grants nothing (`drafted_adoption_said`)."""
 
 
+FOREIGN_SAID = "; the name states {id}, an id of another numbering"
+"""What the message of an `E-ENTRY-UNREGISTERED` ends with for a file whose name states an id of another numbering
+(`states_foreign`, ADR-5.2), after `FOR_GOOD` when it holds it: the last clause, read before the `next:` that names
+both ways out."""
+_FOREIGN_TAIL = re.compile("; the name states [^;]+, an id of another numbering$")
+
+
+def _foreign_tail(message: str) -> tuple[str, str]:
+    """`message` split before its `FOREIGN_SAID` clause, which stays last: the rest, and the clause or ``."""
+    found = _FOREIGN_TAIL.search(message)
+    return (message, "") if found is None else (message[:found.start()], found.group(0))
+
+
 def drafted_adoption_said(error: Diagnostic) -> Diagnostic:
-    """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act; any
-    other finding as it is."""
-    if error.code != "E-ENTRY-UNREGISTERED" or not error.message.endswith(FOR_GOOD):
+    """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act, a
+    `FOREIGN_SAID` clause kept last; any other finding as it is."""
+    head, tail = _foreign_tail(error.message)
+    if error.code != "E-ENTRY-UNREGISTERED" or not head.endswith(FOR_GOOD):
         return error
-    return replace(error, message=error.message.removesuffix(FOR_GOOD) + FOR_GOOD_DRAFTED)
+    return replace(error, message=head.removesuffix(FOR_GOOD) + FOR_GOOD_DRAFTED + tail)
 
 
 def adoption_said(error: Diagnostic) -> Diagnostic:
@@ -2741,11 +2832,12 @@ def adoption_said(error: Diagnostic) -> Diagnostic:
     exactly when that action names `tessr adopt`, alone, in the named choice, or as the last step of a route (AC-30);
     any other finding as it is. A candidate above the Ledger view is not given it: its `next:` is the fetch, and
     under a fetch its line is among the choices ADR-26.2.24.7 leaves to a later ruling. Applied again after a `next:`
-    changes (`in_flight_nexts`)."""
+    changes (`in_flight_nexts`). A `FOREIGN_SAID` clause stays last."""
     if error.code != "E-ENTRY-UNREGISTERED":
         return error
-    bare = error.message.removesuffix(FOR_GOOD)
-    return replace(error, message=bare + FOR_GOOD if "tessr adopt " in error.next else bare)
+    head, tail = _foreign_tail(error.message)
+    bare = head.removesuffix(FOR_GOOD)
+    return replace(error, message=(bare + FOR_GOOD if "tessr adopt " in error.next else bare) + tail)
 
 
 def storages_in_flight(git: Git, state: DesiredState, tree: Tree) -> frozenset[str]:
@@ -2776,13 +2868,27 @@ def in_flight_registries(git: Git, tree: Tree) -> dict[str, Registry]:
     return state_from(documents, None, contents[REGISTRIES_FILE]).registries
 
 
+@dataclass(frozen=True)
+class Placed:
+    """Where a staged tree's candidates of the route stand (ADR-8.2 as amended on 2026-12-08): whether a path's index
+    bytes differ from `HEAD`'s, or `HEAD` lacks it (`staged`), and, by Registry, the candidates `HEAD`'s tree holds
+    (`held`), read once asked."""
+
+    staged: Callable[[str], bool]
+    held: Callable[[Registry], frozenset[str]]
+
+
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
                     landed: Callable[[Registry], frozenset[str]],
-                    left_out: Callable[[Registry, str], bool]) -> list[Diagnostic]:
+                    left_out: Callable[[Registry, str], bool], placed: Placed | None = None) -> list[Diagnostic]:
     """`errors` with the `next:` of each `E-ENTRY-UNREGISTERED` `flown` names, by location, its Registry and candidate,
     the order that passes (ADR-8.2): the storage change lands without the candidates, then they are adopted, in the
-    rows of ADR-26.2.19's table, where the user stands (`where`). The candidates of one Registry among `errors` go into
-    one `git restore --staged --` (the file of a File registry's rows, once) and one `tessr adopt`, in path order. A
+    rows of ADR-26.2.19's table, where the user stands (`where`). In a staged tree, `placed` sorts the candidates of
+    one Registry among `errors` (ADR-8.2 as amended on 2026-12-08): the **staged** ones, whose path (the file of a
+    File registry's rows) `placed.staged` names, go into one `git restore --staged --`, the file once; the **carried**
+    ones, which `HEAD` holds (`placed.held`) and the default branch does not (`landed`), no restore can leave out,
+    so the landing names them, as a commit's does; a staged one may be carried too; any other, which the default
+    branch holds, needs nothing; every one goes into one `tessr adopt`, in path order. A
     commit (`where` None), as CI judges one, has nothing to unstage: its route lands the change without the candidates
     the commit brings first; one the default branch already holds (`landed`) cannot be left out of the change, and
     keeps its own `next:`. A candidate the changed storage itself leaves out (`left_out`: an `exclude` pattern of the
@@ -2799,11 +2905,16 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
             named.setdefault(registry.key, []).append(member)
     routes = {}
     for key, members in named.items():
+        registry = registries[key]
         members = sorted(set(members), key=lambda member: member.encode("utf-8", "surrogateescape"))
-        restored = [registries[key].path] if registries[key].is_file else members
-        adopted = [member for member in members if not left_out(registries[key], member)]
-        routes[key] = in_flight_route(key, restored, adopted, where) if where is not None else committed_route(key, members,
-                                                                                                             adopted)
+        adopted = [member for member in members if not left_out(registry, member)]
+        if where is None or placed is None:
+            routes[key] = committed_route(key, members, adopted)
+            continue
+        staged = [member for member in members if placed.staged(registry.path if registry.is_file else member)]
+        restored = ([registry.path] if staged else []) if registry.is_file else staged
+        carried = [member for member in members if member in placed.held(registry) and member not in landed(registry)]
+        routes[key] = in_flight_route(key, restored, carried, adopted, where)
     out = []
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
@@ -2812,6 +2923,23 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
                 error = adoption_said(replace(error, next=routes[registry.key]))
         out.append(error)
     return out
+
+
+def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
+    """Where the staged tree `tree`'s candidates stand against `HEAD` (`Placed`): with no `HEAD`, every path is staged
+    and `HEAD` holds no candidate."""
+    if tree.commit is None:
+        return Placed(lambda path: True, lambda registry: frozenset())
+    staged = changed_paths(git, tree, tree.commit) or set()
+    held: dict[str, frozenset[str]] = {}
+
+    def at_head(registry: Registry) -> frozenset[str]:
+        if registry.key not in held:
+            held[registry.key] = frozenset(judge(git, registry, None, CommitTree(git, "HEAD", tree.commit),
+                                                 index).candidates)
+        return held[registry.key]
+
+    return Placed(staged.__contains__, at_head)
 
 
 def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
@@ -2823,22 +2951,25 @@ def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
             if adopted else land)
 
 
-def in_flight_route(key: str, restored: list[str], adopted: list[str], where: Landing) -> str:
-    """The route of `in_flight_nexts` for Registry `key`: unstage `restored`, commit the storage change, land it
-    (pushed to the default branch with a remote, committed in Local mode, merged into it from another branch), then
-    plan the adoption of `adopted`, whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends
-    it."""
-    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored)
-    commit = f'git commit -m "Change the storage of {key}"'
+def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing) -> str:
+    """The route of `in_flight_nexts` for Registry `key` in a staged tree (ADR-8.2 as amended on 2026-12-08): unstage
+    `restored`, when it names any, and commit the storage change; then land it: without `carried`, the candidates
+    `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
+    with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
+    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
+    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
+    commit = f'{restore}git commit -m "Change the storage of {key}"'
     adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
+    if carried:
+        land = (f"{commit}; land the change to registries.{key}.storage without "
+                f"{', '.join(operand(member) for member in carried)} first")
+        return f"{land}, then adopt again: {adopt}" if adopt else land
     branch = operand(where.branch)
     if not where.on_default:
         how = "(merge or pull request)" if where.remote else "(merge or cherry-pick)"
         landing = f"land that commit on {branch} {how}"
-        return f"{restore} && {commit}; then {landing}, and adopt again: {adopt}" if adopt \
-            else f"{restore} && {commit}; {landing}"
-    landed = f"{restore} && {commit}" if not where.remote else \
-        f"{restore} && {commit} && git push {operand(where.remote)} {branch}"
+        return f"{commit}; then {landing}, and adopt again: {adopt}" if adopt else f"{commit}; {landing}"
+    landed = commit if not where.remote else f"{commit} && git push {operand(where.remote)} {branch}"
     return f"{landed} && {adopt}" if adopt else landed
 
 
@@ -4318,15 +4449,17 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     too, since the validation grants every one of them, a draft another clone's validation already recorded included
     (`Drafts.validating`); `first`, `check`'s own request, judges the first configuration by its own while the
     default branch holds none (`configuration`, ADR-8.2); `refreshed`, this run follows the request's own fetch, so a
-    Ledger still absent is absent on the remote, and its `E-CHECK-LEDGER` names `E-ALLOC-ABSENT`'s way out where the
-    history shows a Ledger granted its numbers (ADR-2.2), never a fetch that cannot bring it. With `proposed` (`check --propose`, UG-14.4), the working tree with that path's
+    Ledger still absent is absent on the remote: it is projected (`Reach.observed`, ADR-8.2), and where the projection
+    does not decide the tree, its `E-CHECK-LEDGER` names the `next:` of the item it does not decide, never a fetch that
+    cannot bring it. With `proposed` (`check --propose`, UG-14.4), the working tree with that path's
     bytes in `overlay` is judged as the staged tree would be once they were written and staged: no allowance of an unfinished finding
     (C3, C6 and `E-CITE-FROM` refused, a provisional id too), scoped as `--changed`, and, under
     `policy.adopt_on_commit` outside a schema bump, no unregistered candidate refused, since the commit would adopt
     it. Under a form change, `--changed` judges as the full check does (ADR-8.2): the form moves Addresses in files the
     change does not touch, whose citations it must correct; and so it does under a tightening read from the judged tree
-    (`DesiredState.tightened`, ADR-8.2), whose findings sit at entries and citations the change need not touch.
-    Otherwise C6 reads, outlines and judges only the entries in a changed path.
+    (`DesiredState.tightened`, ADR-8.2), whose findings sit at entries and citations the change need not touch, and
+    under a relocation that changes `candidates` (`Relocation.recandidates`), whose findings sit in files it moves
+    in or out of the Registry without touching them. Otherwise C6 reads, outlines and judges only the entries in a changed path.
     With `changed_only` and editor buffers (`overlay`, the LSP door's diagnostics, ADR-25.2.6.1), every buffered path
     is judged as a changed one is, changed or not: the full check's verdicts located in the open buffers and the
     changed paths. `fetched` (`check --fetched`, UG-1.2) turns an id above the fetched counter from one to fetch into
@@ -4342,11 +4475,12 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     debt entry and no growth of its own."""
     if reach is None:
         reach = Reach(git, index, tree_label, cache, view, overlay, proposed, gate,
-                      snapshot.tree if snapshot is not None else None, first=first)
+                      snapshot.tree if snapshot is not None else None, first=first, observed=refreshed)
     if reach.stop == STOP_SHALLOW:
         return shallow_refusal(git, tree_label, overlay)
     tree, state, configured, _, bump = reach.configured
     changed_only = changed_only and not isinstance(bump, Reform) and not (state is not None and state.tightened) \
+        and not (isinstance(bump, Relocation) and bump.recandidates) \
         and not (state is not None and state.repair is not None)
     errors = list(configured)
     arms = ["C1"]
@@ -4369,8 +4503,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     if reach.stop == STOP_UNFETCHED:
         return Outcome(coordinate, ledgers, _sorted(errors + ledger_errors(git, index, state, reach.ledgers,
                                                                           reach.ledgers.undo, refreshed)), arms,
-                       judged, fetched=said,
-                       snapshot=taken)
+                       judged, fetched=said, snapshot=taken, unobserved=True)
     projection = reach.projection
     if reach.stop == STOP_UNDECIDED:
         declares = bump.declares if isinstance(bump, Declaration) else ()
@@ -4536,8 +4669,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             after = changed_storage.get(registry.key)
             return after is not None and not after.is_file and not after.is_candidate(member)
 
+        staged = tree.kind == "index"
         errors = in_flight_nexts(errors, flown, landing(git, tree, state.remote, state.default_branch)
-                                 if tree.kind == "index" else None, landed, left_out)
+                                 if staged else None, landed, left_out,
+                                 placed_in(git, index, tree) if staged else None)
     planned_shapes = shaped if allows_unfinished and plan_shapes else []
     for key, registry in state.registries.items():
         counted = count_error(registry, judgements[key], tree)
@@ -4606,7 +4741,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             and counted_as_debt(state.carried, error)
 
     holds_debt = state.declares_debt or state.carried is not None and state.carried.declares_debt
-    debt = [fixing_its_path(error) for error in kept if is_debt(error)] if holds_debt else None
+    debt = [as_debt(error, tree.label) for error in kept if is_debt(error)] if holds_debt else None
     kept = [error for error in kept if not is_debt(error)]
     kept += stale_debt(state, tree, listed_debt, [*(debt or []), *kept], changed)
     grown = debt_growth(git, index, cache, view, reach, tree, state, bump, debt, tokens, changed, fetched) \
@@ -4675,14 +4810,30 @@ def debt_identity(error: Diagnostic, tokens: dict[str, Any], path: str) -> tuple
 def _debt_identities(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                      reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
                      fetched: bool, renamed: dict[str, str]) -> dict[str, Counter]:
-    """The identities of the debt findings located in `files`, each file judged whole in `tree` with `state` (`run`'s
-    `only`), by the path `renamed` maps each to, its own when absent: against the Ledger view and projection `reach`
-    read, or, with no `reach`, those `view` reads for `state` on `tree`."""
-    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True)
+    """The identities of the debt findings located in `files`, each file judged whole in `tree` with `state`
+    (`_debt_judgement`), by the path `renamed` maps each to, its own when absent."""
+    return _identities(_debt_judgement(git, index, cache, view, reach, tree, state, bump, files, fetched, False),
+                       files, renamed)
+
+
+def _debt_judgement(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
+                    reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
+                    fetched: bool, observed: bool) -> Outcome:
+    """The judgement of `files`, each judged whole in `tree` with `state` (`run`'s `only`): against the Ledger view and
+    projection `reach` read, and whether its run's own fetch showed the ledgers were fetched (`Reach.observed`), so a
+    Ledger it projects is projected here too; or, with no `reach`, those `view` reads for `state` on `tree`,
+    `observed` the caller's own fetch."""
+    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True,
+                  observed=reach.observed if reach is not None else observed)
     inner.__dict__.update(shallow=False, configured=(tree, state, [], True, bump))
     if reach is not None:
         inner.__dict__["projection"] = replace(reach.projection, judgements=None, table=None)
-    judged = run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files))
+    return run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files))
+
+
+def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> dict[str, Counter]:
+    """The identities (`debt_identity`) of `judged`'s debt findings located in `files`, by the path `renamed` maps
+    each to, its own when absent."""
     out: dict[str, Counter] = {path: Counter() for path in files}
     for error in judged.debt or []:
         if error.path in out:
@@ -4738,10 +4889,14 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
 
 
 def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], commit: str,
-            paths: list[str]) -> dict[str, int] | None:
+            paths: list[str], observed: bool) -> dict[str, int] | None:
     """The debt findings located in each of `paths` at `commit`, judged with `commit`'s own configuration and the
-    Ledger view `view` reads (ADR-26.2.25.6): a commit's debt as its owner accepted it. None when that configuration
-    does not validate under this build."""
+    Ledger view `view` reads (ADR-26.2.25.6), a Ledger absent from it projected where `check` projects it: `observed`,
+    the caller's own fetch of the ledgers, which is then as `check`'s after its fetch both the observation
+    (`Reach.observed`, ADR-8.2) and the fetch an id above the view is read against (`run`'s `fetched`): a commit's
+    debt as its owner accepted it. None when `check --tree <commit>` would exit 2 there (ADR-26.2.25.6 as amended on
+    2026-12-08): its configuration does not validate under this build, or its judgement stops at a refusal of exit 2,
+    `E-CHECK-LEDGER` among them; such a commit has no count, never 0."""
     tree = CommitTree(git, commit, commit)
     contents, errors = _tree_config(git, tree)
     documents: dict[str, dict[str, Any]] = {}
@@ -4751,7 +4906,10 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
         return None
     own = state_from(documents, commit, contents[REGISTRIES_FILE])
     state = reading(git, own, view(own).refs)
-    found = _debt_identities(git, index, cache, view, None, tree, state, None, paths, False, {})
+    judged = _debt_judgement(git, index, cache, view, None, tree, state, None, paths, observed, observed)
+    if judged.findings_exit == EXIT_ENVIRONMENT:
+        return None
+    found = _identities(judged, paths, {})
     return {path: sum(found[path].values()) for path in paths}
 
 
@@ -4825,11 +4983,13 @@ FIX = "tessr fix"
 """The action that writes a finding's one rewrite (ADR-26.2.5)."""
 
 
-def fixing_its_path(error: Diagnostic) -> Diagnostic:
-    """A debt finding (ADR-26.2.25.7, RUL-184) whose `next:` ends on the action `tessr fix`, in both its forms
-    (`after_fetch`), with its path after it, as a shell word: a bare `tessr fix` leaves every debt file, so the line
-    names the file it is printed for. Any other finding as it is."""
+def as_debt(error: Diagnostic, tree: str) -> Diagnostic:
+    """A debt finding's `next:`, in both its forms (`after_fetch`): one that ends on the action `tessr fix` with its
+    path after it, as a shell word (ADR-26.2.25.7, RUL-184), since a bare `tessr fix` leaves every debt file; and the
+    fetch route of the check of `tree` listing debt (`listing_debt`, ADR-26.2.24.7), since `check --fetched` alone
+    lists no debt finding. Any other finding as it is."""
     def pathed(text: str) -> str:
+        text = listing_debt(text, tree)
         return f"{text} {operand(error.path)}" if text == FIX or text.endswith((f" {FIX}", f":{FIX}")) else text
 
     if error.path is None:
@@ -4855,8 +5015,8 @@ DEBT_RENAMED_NEXT = "{path} moved whole to {to}, which keeps its debt: tessr set
 def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
     """Each path of `listed` the working tree no longer holds whose blob at `HEAD` it holds, unchanged, at one new path
     `HEAD` does not hold, as `git mv` or `mv` leaves it, to that path (ADR-8.2, "A debt file moved whole keeps its
-    debt"): the new paths read are the files `git add` would hold, hashed in one process. A blob found at two new paths
-    is no move. Empty with no commit, or when no listed path is gone."""
+    debt"): the new paths read are the files `git add` would hold, hashed by `Git.hashed`. A blob found at two new
+    paths is no move. Empty with no commit, or when no listed path is gone."""
     root = Path(git.worktree)
     gone = [path for path in listed if not (root / path).exists()]
     if not gone or head_commit(git) is None:
@@ -4872,10 +5032,8 @@ def moved_whole(git: Git, listed: list[str]) -> dict[str, str]:
            if path not in head_blobs and (root / path).is_file()]
     if not new:
         return {}
-    hashed = git.check("hash-object", "--stdin-paths",
-                       input_bytes="\n".join(new).encode("utf-8", "surrogateescape") + b"\n")
     by_blob: dict[str, list[str]] = {}
-    for path, blob in zip(new, hashed.stdout.decode("ascii").split()):
+    for path, blob in git.hashed(new, lambda path: (root / path).read_bytes()).items():
         by_blob.setdefault(blob, []).append(path)
     return {path: by_blob[head_blobs[path]][0] for path in gone
             if path in head_blobs and len(by_blob.get(head_blobs[path], [])) == 1}

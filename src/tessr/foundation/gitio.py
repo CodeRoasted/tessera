@@ -600,29 +600,17 @@ class Git:
         disk) and each editor buffer of `buffers` (path -> bytes): (blob id, bytes), the path's clean filter, `text`,
         `eol` and `core.autocrlf` applied by git itself (ADR-6.2), `core.safecrlf=false` pinned.
 
-        A read writes no object: git names each blob with `hash-object` without `-w`, by its path in one batch, or, where
-        git cannot open one of the paths the caller read (`docs/nul.md` on Windows, whose git takes it for the device
-        NUL; a file gone since its read), each from the bytes read; and where that id is the id of
-        the bytes read (the disk's, the buffer's), git's conversion left them as they are and they are the blob. A blob
-        git converted is read from the repository's store when it holds it. Only a converted blob the store does not
-        hold is computed by `hash-object -w` into a scratch object directory whose alternate is the repository's
+        A read writes no object: git names each blob with `hash-object` without `-w` (`hashed`: by its path in one
+        batch, or from the bytes read), and a buffer's from its bytes; and where that id is the id of the bytes read
+        (the disk's, the buffer's), git's conversion left them as they are and they are the blob. A blob git converted
+        is read from the repository's store when it holds it. Only a converted blob the store does not hold is computed
+        by `hash-object -w` (`hashed` again) into a scratch object directory whose alternate is the repository's
         store, read back by a `cat-file --batch` of its own, ended before the scratch directory is deleted with it before
         this returns (ADR-29.2.1): the repository's own store never gains an object."""
         if not disk and not buffers:
             return {}
         plain = Git(self.worktree, (*self.options, "-c", "core.safecrlf=false"), self.index_file, self.extra_env)
-        paths = list(disk)
-        oids: dict[str, str] = {}
-        listed = [path for path in paths if "\n" not in path]
-        if listed:
-            names = "".join(f"{path}\n" for path in listed).encode("utf-8", "surrogateescape")
-            batch = plain.run("hash-object", "--stdin-paths", input_bytes=names)
-            if batch.returncode == 0:
-                oids.update(zip(listed, batch.text.split()))
-        for path in paths:
-            if path not in oids:
-                oids[path] = plain.check("hash-object", "--stdin", f"--path={path}",
-                                         input_bytes=disk[path]).text.strip()
+        oids = plain.hashed(list(disk), disk.__getitem__)
         buffered = {path: plain.check("hash-object", "--stdin", f"--path={path}", input_bytes=data).text.strip()
                     for path, data in buffers.items()}
         out: dict[str, tuple[str, bytes]] = {}
@@ -643,6 +631,24 @@ class Git:
                                            {path: buffers[path] for path in unstored if path in buffered}))
         return out
 
+    def hashed(self, paths: list[str], read: Callable[[str], bytes], write: tuple[str, ...] = ()) -> dict[str, str]:
+        """The blob id `hash-object` (with `write`, `("-w",)` or nothing) gives each working-tree file of `paths`: by its
+        path in one `--stdin-paths` batch, or from its bytes, `read(path)`, by `--stdin --path=<path>`, for a path one
+        line of that batch cannot carry (`_path_line`), and for every path when git cannot open one of them
+        (`docs/nul.md` on Windows, whose git takes it for the device NUL; a file gone since its read)."""
+        oids: dict[str, str] = {}
+        listed = [path for path in paths if _path_line(path)]
+        if listed:
+            names = "".join(f"{path}\n" for path in listed).encode("utf-8", "surrogateescape")
+            batch = self.run("hash-object", *write, "--stdin-paths", input_bytes=names)
+            if batch.returncode == 0:
+                oids.update(zip(listed, batch.text.split()))
+        for path in paths:
+            if path not in oids:
+                oids[path] = self.check("hash-object", *write, "--stdin", f"--path={path}",
+                                        input_bytes=read(path)).text.strip()
+        return oids
+
     def _scratch_bytes(self, disk: dict[str, bytes], buffers: dict[str, bytes]) -> dict[str, tuple[str, bytes]]:
         """`committed_bytes` of blobs the repository does not hold, computed by `hash-object -w` in a scratch object
         directory, read back by a reader of its own (`serve`), ended before the directory is deleted."""
@@ -651,14 +657,7 @@ class Git:
         with scratch_directory() as scratch:
             view = Git(self.worktree, (*self.options, "-c", "core.safecrlf=false"), self.index_file,
                        {**self.extra_env, OBJECT_DIRECTORY_ENV: scratch, ALTERNATES_ENV: alternates})
-            oids: dict[str, str] = {}
-            listed = [path for path in disk if "\n" not in path]
-            if listed:
-                names = "".join(f"{path}\n" for path in listed).encode("utf-8", "surrogateescape")
-                oids.update(zip(listed, view.check("hash-object", "-w", "--stdin-paths", input_bytes=names).text.split()))
-            for path, data in disk.items():
-                if path not in oids:
-                    oids[path] = view.check("hash-object", "-w", "--stdin", f"--path={path}", input_bytes=data).text.strip()
+            oids = view.hashed(list(disk), disk.__getitem__, ("-w",))
             buffered = {path: view.check("hash-object", "-w", "--stdin", f"--path={path}", input_bytes=data).text.strip()
                         for path, data in buffers.items()}
             found = serve(lambda: view.read_objects(sorted({*oids.values(), *buffered.values()})))
@@ -784,6 +783,13 @@ def _batchable(question: str) -> bool:
     """Whether one line of `git cat-file --batch` carries `question`: it reads a line up to its line feed and drops a
     trailing carriage return (ADR-29.2.1)."""
     return "\n" not in question and not question.endswith("\r")
+
+
+def _path_line(path: str) -> bool:
+    """Whether one line of `git hash-object --stdin-paths` carries `path`: it reads a line up to its line feed, drops a
+    trailing carriage return and C-unquotes a line that opens with `"`, so such a path would name another file, whose
+    bytes it would hash. A path it cannot carry is hashed by its own `hash-object --stdin --path=<path>`."""
+    return "\n" not in path and not path.endswith("\r") and not path.startswith('"')
 
 
 def _refused_question(question: str) -> TesseraError:

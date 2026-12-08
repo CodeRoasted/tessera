@@ -474,6 +474,14 @@ def refetch(tree: str) -> str:
     return f"{wire.FETCH_NEXT} && tessr check{named} --fetched"
 
 
+def listing_debt(text: str, tree: str) -> str:
+    """`text`, the `next:` of a debt finding, with `refetch(tree)` in it made to list debt (ADR-26.2.24.7 as amended
+    on 2026-12-07): `check --fetched` alone lists no debt finding, so the route would end on a verdict that does not
+    name the number it was given for. Any other text as it is."""
+    route = refetch(tree)
+    return text.replace(route, f"{route} --debt")
+
+
 def unknown_next(state: DesiredState, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, number: int,
                  fetched: bool, vacant: str | None = None, tree: str = WORKTREE, asked: str | None = None,
                  verb: str = "check") -> str:

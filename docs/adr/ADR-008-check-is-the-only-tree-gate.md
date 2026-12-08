@@ -251,6 +251,22 @@ with, including on the commits that change the configuration itself.
     name its storage file once. This route is the staged tree's: the restore has nothing to unstage in a commit, so
     for a commit, as CI judges one, the `next:` is `land the change to registries.<key>.storage without <path>
     first, then tessr adopt <path>`. Any other `E-ENTRY-UNREGISTERED` keeps its `next:`.
+    - *Amended* on 2026-12-08 (to sign; not built): **the restore names only what the staged tree brings.** From the
+      build of the adoption audit's fixes, where a staged change of `exclude` alone gave a candidate the Default branch
+      already held `git restore --staged -- <that file>`, a restore with nothing to unstage, read as "this file is part of
+      the change". A staged tree places each candidate of the route by what git can do with it. One whose index
+      bytes differ from `HEAD`'s, or that `HEAD` lacks, is **staged**: it goes into the restore, which unstages it,
+      so that the commit hook, judging the changed paths, does not judge it. One that `HEAD` holds and the Default
+      branch does not, brought by an earlier commit of the branch, is **carried**: no restore can leave it out, so
+      the landing reads as a commit's, `land the change to registries.<key>.storage without <path> first`, after
+      the commit; a carried candidate edited and staged is in both. Any other, which the Default branch holds, needs nothing: the change lands with it as
+      it stands. The route is `[git restore --staged -- <staged> && ]git commit -m "Change the storage of
+      <key>"`, then the landing (the push, the merge, or the carried form), then `tessr adopt <path>… --plan` of
+      every candidate of the three the changed storage keeps, in path order; with none, the landing ends it. A File
+      registry's storage file is restored once when any of its candidate rows is staged. A commit's route is
+      unchanged. **What breaks if this is wrong:** with the restore kept for a file `HEAD` already holds, the reader
+      is told the file belongs to the change, and on another branch the route lands that file with the change, which
+      the landing's check then refuses with the commit's route: the `next:` leads to a second refusal.
   - **A Registry whose Ledger has granted no number is judged as its initialisation** (decided and built on
     2026-11-29). A Ledger has granted no number when no epoch of it records a row and its counter is
     `counter_start − 1`. A tree that redeclares such a Registry, of a File or a directory storage, the Global
@@ -733,6 +749,46 @@ with, including on the commits that change the configuration itself.
       everything, refused with the `next:` of the item it does not decide, as above.
     - **What stays.** The doors that never fetch (the language server, the MCP door) keep the precondition as written
       above, since they observe no fetch.
+    - *Amended* on 2026-12-08 (to sign; not built): **`resolve` and `brief` judge an absent Ledger as `check` does.**
+      From the build of the rule above, where, in the same repository before its first convergence, `tessr resolve`
+      and `tessr brief` of a number the projection adopts fetched the ledgers, found none, and answered
+      `E-RESOLVE-UNKNOWN` with `(counter 0)` and `next: correct the address`: a counter the Ledger does not have, and
+      a `next:` that sends the owner to rewrite a correct Citation. Both run the lazy fetch (ADR-26.2.8), so the
+      precondition holds for them as for `check`, and they read the projection, as the clause above says. Where the
+      projection does not decide everything, or a Ledger the history shows granted elsewhere is not projected, they
+      give the finding `check` gives for that Ledger, `E-CHECK-LEDGER` (exit 2), its `found` and its `next:`, for the
+      Registry of the Address asked alone. Where no fetch shows the ledgers were fetched (the MCP door, a fetch that
+      failed), they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>`
+      (`brief` for `brief`): the command-line read that follows the fetch makes its own, so the line never leads back
+      to itself, as `tessr system fetch` alone would. `E-RESOLVE-UNKNOWN` stays the answer for a number the Ledger, or
+      its projection, does not hold. `tessr status` reads the same projection for its counter, by the same rule and
+      the same `next:` (ADR-26.2.4). **Why `E-CHECK-LEDGER`, not `E-RESOLVE-UNKNOWN`:** exit 1 and `the id was never
+      allocated` are a verdict on the number; before the first convergence nothing has decided the number, so the
+      read answers that it cannot judge, exit 2, with the item that blocks it, the same words a check prints. A
+      client that branched on `E-RESOLVE-UNKNOWN` to correct an address now meets exit 2, which `resolve` already
+      gives for an unreadable configuration. **What breaks if this is wrong:** an agent that briefs an id before it
+      cites it, as the instructions `tessr setup agents` writes tell it to, is told a correct id was never allocated
+      and to correct it, and removes a true Citation; with `next: tessr setup converge` instead, a read would send
+      its reader to a write on the remote.
+    - *Amended* on 2026-12-08 (to sign; not built): **a Citation in a debt file never makes the initialisation
+      undecided.** From the build of the amendment above, re-observed on ethereum/ERCs before its first convergence:
+      the projection of `ercs` was left undecided by one Citation, `ERC-791` in `ERCS/erc-1080.md`, a file
+      `citations.debt` lists, so `check` exited 2, `status` read `-`, and every `resolve` and `brief` of a real id
+      refused `E-CHECK-LEDGER` until someone converged.
+      - **The rule.** A Citation that a file `citations.debt` lists holds is not among what the projection must
+        decide. The projection is made without it, and the Citation is then judged against the projection as debt
+        (RUL-168): judged and counted, never blocking, a number the projection does not adopt being `E-CITE-UNKNOWN`
+        under `--debt`, as it is once convergence has written the same Ledger. Every other condition above stands,
+        a Citation outside debt included; a candidate stays among them even when `citations.debt` lists it, since
+        convergence writes candidates and refuses some.
+      - **Why a Citation can be left out.** Convergence writes nothing from a Citation: the Ledger it writes is the
+        same with or without it. A Citation only asks whether its number is known, and debt is where the owner put
+        the files whose answers do not gate.
+      - **What breaks if this is wrong.** Kept in: a repository adopted with debt, the case debt exists for, can read
+        no id of the Registry until its first convergence, and the `next:` every read gives is a write to the remote
+        that the reader may not own. Left out wrongly: a debt Citation of a number another clone has granted, in a
+        Ledger this clone has not fetched, reads `E-CITE-UNKNOWN` in place of exit 2; debt changes no exit code, so
+        the verdict is the same, and only that finding names the wrong cause until the next fetch.
     - **What breaks if this is wrong.** Without it, every check of such a repository, the commit hook's included,
       exits 2 until someone converges by a command no `next:` names; with `--fetched` counted as well, a CI job that
       never fetched the ledgers projects a Ledger the remote holds, and judges green against numbers it never read.

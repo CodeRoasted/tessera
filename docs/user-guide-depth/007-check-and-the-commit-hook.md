@@ -472,8 +472,9 @@ answer never mixes two states of your files.
 For a number above the fetched counter, `E-CITE-UNKNOWN` keeps its verdict. Its message names the head this clone
 last fetched: `<id> is above this clone's view of the <registry> ledger, last fetched at head <12 hex>`. Its `next:`
 is one command line, the fetch and then the same `check` stating it: `tessr system fetch && tessr check --fetched`,
-with the `--tree` of the run (`--tree staged` from the commit hook). Paste the line whole: the second `check` answers
-the number as fetched, and nothing is left to do.
+with the `--tree` of the run (`--tree staged` from the commit hook). For a finding in a debt file the line ends
+`--fetched --debt`, since only `--debt` lists it. Paste the line whole: the second `check` answers the number as
+fetched, and nothing is left to do.
 
 That message always names a head. With no Ledger of that Registry in the clone and none judged as its initialisation
 (section 1.19), `check` stops at `E-CHECK-LEDGER` before any Citation's verdict (UGD-7.2).
@@ -794,7 +795,7 @@ configuration differs from the Desired state:
 | Only by | Is | C2 to C4 judge it with |
 |---|---|---|
 | registries it adds or removes, each its whole table with its storage table; the `title`, `names`, `description` and `prefix` of registries it keeps; `global.prefix`; a `[global]` table the Desired state lacks; and, beside a Registry it adds, entries added to the three outcome lists | a declaration (section 1.17) | its own configuration, the entries it adds to the outcome lists read for the findings of the registries it adds alone |
-| one or more registries' `storage.path`, `storage.kind` with the `rows` table the new kind needs or forbids, `storage.file_name` and `storage.exclude`, and `citations.exclude` and `citations.history` patterns re-rooted from the old path to the new one | a relocation (section 1.16) | its own configuration |
+| one or more registries' `storage.path`, `storage.kind` with the `rows` table the new kind needs or forbids, `storage.file_name` and `storage.exclude`, a directory Registry's `storage.candidates`, and `citations.exclude` and `citations.history` patterns re-rooted from the old path to the new one | a relocation (section 1.16) | its own configuration |
 | its schema, while this tool cannot read the Default branch's | a schema bump (section 1.14) | its own configuration |
 | the Document form or the Row form of registries it keeps | a form change (section 1.13) | its own configuration |
 | `identity.baseline`, and `identity.vouched` with it, once `E-CHECK-BASELINE` accepts the declaration (section 1.15) | a baseline declaration | the configuration it replaces, but for the identity baseline, which is the declared one |
@@ -947,6 +948,9 @@ registries:
 - `registries.<key>.storage.kind`, with the `rows` table the new kind requires or forbids;
 - `registries.<key>.storage.file_name` and `registries.<key>.storage.exclude`, as the new kind requires or as a
   directory Registry's new template and path require;
+- `registries.<key>.storage.candidates` of a directory Registry, which decides which files under its path are the
+  Registry's. Such a change moves no file, so `--changed` and the commit hook judge every file, as `check` does: the
+  files it takes into or out of the Registry are no changed path;
 - in `citations.exclude` and `citations.history`, patterns rewritten by replacing the old path prefix with the new
   one.
 
@@ -1030,7 +1034,7 @@ A Registry that holds no Entry is redeclared, and never relocated. Its Ledger ho
 relocation has no Entry to keep.
 
 A tree is a declaration of such a Registry when it keeps the Registry's key and prefix and changes any of these: its
-storage path, kind, template or `exclude`, its Document form, Row form, Entry shape or `check_links`. The tree is
+storage path, kind, template, `exclude` or `candidates`, its Document form, Row form, Entry shape or `check_links`. The tree is
 judged by its own configuration, with all of those in one commit and nothing else beside them. The stamp reads
 `configuration: staged (redeclares decisions)`.
 
@@ -1123,9 +1127,10 @@ so they judge as `check` does in every case (`tessr help fix renumber`, `tessr h
 
 ### 1.19. An absent Ledger judged as its initialisation
 
-An absent Ledger is judged against its projection when the clone shows the ledgers were fetched: at least one
-declared Registry's Ledger is present, or the allocator runs in Local mode. An empty storage with no Citation of the
-prefix is the same case with nothing adopted.
+An absent Ledger is judged against its projection when the ledgers were fetched: at least one declared Registry's
+Ledger is present, the allocator runs in Local mode, or the run's own fetch of the ledgers found that Ledger absent on
+the remote. `--fetched` states a fetch and shows none, so it never meets this condition alone. An empty storage with no
+Citation of the prefix is the same case with nothing adopted.
 
 #### 1.19.1. What the projection is
 
@@ -1156,7 +1161,11 @@ once the declaration lands it is adopted as for a Registry the Default branch de
 that declares a Registry over documents your Default branch already holds passes the commit hook (UGD-2).
 
 Third, every Citation of the Registry's prefix, provisional ones aside, names one of its numbers, adopted or removed.
-A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists.
+A Citation of a removed number is then refused `E-CITE-REMOVED`, as it would be once the Ledger exists. A Citation in
+a file `citations.debt` lists is left out of this condition: convergence writes nothing from a Citation, so the
+projection is made without it, and the Citation is then judged against the projection as debt, `E-CITE-UNKNOWN` under
+`--debt` for a number it does not adopt. A candidate stays in the second condition even when `citations.debt` lists
+its file.
 
 The whole Judged tree counts, under `--changed` too, and a zero-padded lookalike is no Citation (UGD-8.2).
 
@@ -1231,6 +1240,22 @@ Every verdict the projection gives is positive. A clone whose fetch is stale can
 the next run after a fetch judges the real Ledger.
 
 `resolve`, `brief` and the language server read the same projection.
+
+#### 1.19.6. `resolve`, `brief` and `status` before the first convergence
+
+`resolve` and `brief` read an Address of a Registry whose Ledger is absent as `check` judges that Ledger. From the
+command line they fetch the ledgers once, as `check` does, and that fetch shows the ledgers were fetched: in a
+repository whose Registry was declared before any Ledger existed, `tessr resolve ERC-20` then names the file the
+projection adopts, and `tessr resolve ERC-30`, a number the projection skipped, is refused `E-RESOLVE-UNKNOWN` with
+`expected an id the ercs ledger holds`, its counter the projection's.
+
+Where the projection does not decide everything, the read gives the finding `check` gives that Ledger,
+`E-CHECK-LEDGER`, exit 2, with the same `found` and the same `next:`. Where nothing shows the ledgers were fetched (the
+MCP door, which never fetches, or a fetch that failed), the read gives `E-CHECK-LEDGER` with `next: tessr system fetch
+&& tessr resolve <the Address as typed>` (`brief` for `brief`): the second command makes its own fetch, so the line
+never leads back to itself. No answer before the first convergence reads `(counter 0)`.
+
+`tessr status` reads the same projection for each counter (UGD-17).
 
 The projection of the Default branch's commit is exactly the first Ledger commit convergence writes, because that
 adoption reads the same commit (UGD-2).
@@ -2114,7 +2139,9 @@ When the policy is `true`, the staged adoption adopts, in one `adopt`, every can
 
 - every candidate of a Registry holding an unbound Entry, because a file moved and edited in one step is that Entry's to
   `relink`;
-- every exact move of a retired Entry's file.
+- every exact move of a retired Entry's file;
+- every candidate whose name states an id of another numbering, such as `eip-1.md` in an `ERC` Registry, which only its
+  own path adopts (UGD-16.1.2.3).
 
 Two more groups are withheld:
 
@@ -2124,7 +2151,8 @@ Two more groups are withheld:
   (`tessr help adopt`).
 
 Each withheld candidate is printed after the `adopted` lines, in path order. No Ledger row is written for it, and the
-step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`).
+step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or the move back (`tessr help relink`),
+or, for a name that states another numbering's id, the exclusion or the adoption by its path.
 
 | Case | The line printed | Its `--json` item |
 |---|---|---|
@@ -2132,6 +2160,7 @@ step exits 0. `check` then refuses the commit, with a `next:` naming `relink` or
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |
 | the commit changes the storage | `withheld<TAB>technical_docs/adr/003-c.md<TAB>(the commit changes registries.decisions.storage; adopt it once the change lands)` | `{"registry", "path", "storage"}` |
+| the name states another numbering's id | `withheld<TAB>ERCS/eip-2.md<TAB>(the name states EIP-2, an id of another numbering; if it is a record of ercs, adopt it by its path)` | `{"registry", "path", "states"}` |
 
 `--json` lists them under `withheld`, a key present only when one is withheld. `nothing to adopt` is printed only when
 nothing is adopted or withheld.
@@ -2279,8 +2308,7 @@ configuration: default branch at 7f01898f6fa4
 drafting: off
 registries:
   KEY        PREFIX  COUNTER  PATH            TITLE
-  decisions  DEC     unknown  docs/decisions  Decisions
-next: tessr system fetch
+  decisions  DEC           2  docs/decisions  Decisions
 tessr: notice[hook]: this clone has no pre-commit hook: its commits are not checked
   next: tessr setup hooks
 ```

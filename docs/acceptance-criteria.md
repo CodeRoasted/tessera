@@ -2247,6 +2247,27 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
   run; `tessr check --tree default --fetched` with no Ledger in the clone still exits 2 with `E-CHECK-LEDGER` and `next:
   tessr system fetch`.
+- (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
+  Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
+  fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
+  node, titled `Token`; `tessr resolve ERC-30` exits 1 with `E-RESOLVE-UNKNOWN`, `the id was never allocated in
+  registry ercs, whose counter skipped it; expected an id the ercs ledger holds, found ERC-30.` and `next: correct the
+  address`, and `tessr resolve ERC-800` with `expected an allocated id of ercs (counter 721)`. With `ERCS/notes.md`
+  added to `main`, `tessr resolve ERC-20` and `tessr brief ERC-20` each exit 2 with one `E-CHECK-LEDGER` naming
+  `refs/tessera/alloc/ercs`, whose `found` names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr
+  adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, which never fetches, in a clone holding no
+  Ledger, `resolve` and `brief` of `ERC-20` give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch
+  && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief ERC-20`; a command-line read whose fetch fails
+  gives the same `next:`, which, run as printed once the remote is reachable, answers as the first command above. No
+  answer of `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for
+  a number the initialisation adopts.
+- (amended on 2026-12-08, to sign) On that fixture, with `ERCS/erc-721.md` holding a Citation of `ERC-791` and listed
+  in `citations.debt`, both landed on `main`, before any convergence: `tessr check --tree default --verbose`, run from
+  the command line in a fresh clone, exits 0, its `ercs` line `  ercs absent, judged as its initialisation: counter
+  721, adopted ERC-20, ERC-721`; `tessr check --tree default --debt` lists one `E-CITE-UNKNOWN` of `ERC-791` at
+  `ERCS/erc-721.md`, as debt; `tessr resolve ERC-20` exits 0; and `tessr status` reads the counter 721. The same
+  Citation in `ERCS/erc-20.md`, which `citations.debt` does not list, keeps exit 2 with one `E-CHECK-LEDGER` whose
+  `found` names that Citation.
 
 ## AC-135 — A declaring commit is judged by its own configuration
 
@@ -3459,8 +3480,9 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
 - two clones holding one C and one view print byte-identical `status` and `status --json`, whether a tessr verb or
   git alone refreshed the view;
 - none is printed in a clone whose view is level with C; in a clone whose view holds a grant C does not yet hold;
-  in a clone holding no fetched Ledger of the Registry, whose counter reads `-` and `null`, or `unknown` and `null`
-  when the clone holds no declared Registry's Ledger at all (AC-286); in Local mode, whatever
+  in a clone holding no fetched Ledger of the Registry, whose counter reads its initialisation's, or `-` and `null`
+  where that does not decide everything, or `unknown` and `null` when nothing shows the ledgers were fetched (AC-286,
+  amended on 2026-12-08, to sign); in Local mode, whatever
   number the tree holds; or for a number stated only by a name the template refuses, an excluded file or a branch
   other than the default branch;
 - a number a Registry never granted, written by hand above the remote's counter and landed, prints the notice, and its
@@ -5172,7 +5194,9 @@ clone. `--json` gives each row of `registries` a `title`: `"Architecture decisio
 the row marked `"global": true`, `"Names"`. Then, each change made alone on that fixture:
 - one Provisional id of `tasks` pending: a `PENDING` column stands between `COUNTER` and `PATH`, right-aligned,
   reading 0 for `adr`, 1 for `tasks` and 0 for `lexicon`, and every other column is as above;
-- `adr`'s Ledger ref deleted from the clone's view: `adr`'s `COUNTER` reads `-`;
+- `adr`'s Ledger ref deleted from the clone's view: `adr`'s `COUNTER` reads 2, its initialisation's, and the line
+  `  adr absent, judged as its initialisation` follows the `tasks` row; with an unnumbered `docs/adr/draft.md` also
+  on C, it reads `-` (amended on 2026-12-08, to sign);
 - `[global]` removed from the configuration: the `global registry:` line and its row are absent, and `KEY` and
   `PATH` narrow to their widest remaining cells (`tasks`, `docs/tasks.md`);
 - `tessr setup validate --worktree` exits 1 with one `E-CONFIG-SCHEMA` at the key for each of these, made alone:
@@ -5184,9 +5208,12 @@ the row marked `"global": true`, `"Names"`. Then, each change made alone on that
   10 --plan`, then `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH`
   column, right-aligned, then a `RESETS` column, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING`
   column; they read `1` and `1` for `adr`, `0` and `-` for `tasks` and for `lexicon`, and `adr`'s `COUNTER` reads 10;
-  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`; through both resets the
-  `COUNTER` of `tasks` and of `lexicon` reads `-`, as in Local mode before the reset, since the clone switched to
-  Local mode holds no local Ledger for them, and every other cell is as in Local mode before the reset;
+  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`. The clone switched to Local
+  mode holds no local Ledger of `tasks` or `lexicon`, nor of `adr` before its reset writes one: before the reset,
+  `adr` reads 2 and `tasks` 12, their initialisations' counters, the lines `  adr absent, judged as its
+  initialisation` and `  tasks absent, judged as its initialisation` following the rows; through both resets `tasks`
+  reads 12 with its line, and `lexicon`, the Global registry, reads `-` (amended on 2026-12-08, to sign); every other
+  cell is as in Local mode before the reset;
 - `tasks` declaring `[registries.tasks.shape]` with `enforce = "new"` and a required field two of its entries,
   landed before the declaration, lack: the output ends with exactly two more lines, `notice[shape]: tasks: 2
   grandfathered entries would be refused` and `  next: list them: tessr status --json; fix each, then set enforce
@@ -5560,8 +5587,10 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of
   `adr` and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the
   first line of the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no ref under
-  `refs/tessera/`, the same commit is refused `E-CHECK-LEDGER`, exit 2, and `tessr sync` creates the Ledger
-  itself and gives the first line the same `DEC-<counter_start>`.
+  `refs/tessera/`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
+  hook's own fetch finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check
+  --tree staged` exits 0. `tessr sync` then creates the Ledger itself and gives the first line the same
+  `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -6131,9 +6160,22 @@ In a repository with a directory registry `adr` holding three granted numbers, o
   numbers as the tree of `HEAD` holds them, the stamp naming that tree;
 - `tessr status adr --json` is one JSON object holding one `coordinate` and one `configuration`;
 - in a fresh clone of a remote whose `main` declares `adr` and whose Ledger holds two granted
-  numbers, before any fetch of the ledgers, `tessr status adr` prints `counter unknown (ledgers not fetched)`, no
-  count of active numbers and no number, and ends with `next: tessr system fetch`; after that line is run, it
-  prints the counter 2 and both numbers; `--json` before it gives `counter` null and `fetched` false;
+  numbers, before any fetch of the ledgers, `tessr status adr`, run from the command line, fetches once and prints the
+  counter 2 and both numbers; with the remote unreachable, it prints `counter unknown (ledgers not fetched)`, no
+  count of active numbers and no number, and ends with `next: tessr system fetch && tessr status adr`; after that
+  line is run with the remote reachable, it prints the counter 2 and both numbers; `--json` before it gives `counter`
+  null and `fetched` false (amended on 2026-12-08, to sign);
+- (amended on 2026-12-08, to sign) in a fresh clone of a remote whose `main` declares one registry, `ercs` (prefix
+  `ERC`, `file_name = "erc-{n}.md"`), over `ERCS/erc-20.md` and `ERCS/erc-721.md`, and holds no Ledger: `tessr
+  status`, run from the command line, fetches once, exits 0, its `ercs` row's `COUNTER` reads 721 and the line `  ercs
+  absent, judged as its initialisation` follows it, and it prints no `next:`; `tessr status ercs` prints `counter 721
+  (absent, judged as its initialisation)` and lists `ERC-20` and `ERC-721`; `--json` gives `ercs` the `counter` 721
+  and `"projected": true`; a second `tessr status` prints the same bytes. With `ERCS/notes.md` added to `main`, the
+  row reads `-`, `tessr status ercs` prints `counter none (no ledger; its initialisation does not decide everything)`
+  and no number, and both end with `next: tessr setup converge && tessr adopt ERCS/notes.md --plan`. With the remote
+  unreachable, the row reads `unknown` and `tessr status` ends with `next: tessr system fetch && tessr status`, which,
+  run as printed once the remote is reachable, answers as the first command. No `next:` of `status` in that
+  repository is `tessr system fetch` alone;
 - `tessr status adr` sends the engine exactly one request, and a working-tree edit the test makes while that request is
   held yields an answer whose Registry line and list describe the same tree;
 - `tessr status nope` is refused, exit 1, with the code a request for an undeclared Registry gets; `tessr status adr
@@ -7728,6 +7770,22 @@ to a missing file:
   another branch in Local mode it reads `(merge or cherry-pick)`; `tessr check --tree <that commit>`, the commit made
   with `--no-verify`, gives the same finding with `next: land the change to registries.adr.storage without
   technical_docs/adr/003-c.md first, then adopt again: tessr adopt technical_docs/adr/003-c.md --plan`.
+- (amended on 2026-12-08, to sign) the route unstages only what the staged tree brings. In Local mode, on `main`, with
+  `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
+  `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
+  check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with `next: git commit -m "Change the
+  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook and plans
+  the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
+  and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
+  && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
+  With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
+  says nothing of an adoption. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
+  restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
+  docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
+  `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
+  the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again:
+  tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore --staged --` a path whose
+  staged bytes are `HEAD`'s.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
@@ -7779,6 +7837,33 @@ files under `text/3392-x/` whose names state no number:
   text/2071-b.md`, or `--record 2071-b.md` run from `text/`, the proposal is `exclude = ["2071-a.md"]`, prints no `record:` line, and the first `tessr setup
   converge` after it lands adopts `text/2071-b.md` as `RFC-2071`; `--record` naming a file of no duplicated number, or
   both files of `RFC-2071`, exits 1 with `E-DECLARE-RECORD` and writes no file.
+
+Decided, not built: a file of a duplicate whose body is a link to another file of it is marked a redirect, and the mark
+chooses nothing. On a folder `text` declared with the prefix `RFC`, holding `0001-one.md`, `0002-two.md`,
+`0003-three.md`, `2071-a.md`, which holds a heading and two paragraphs, and `2071-b.md`, which holds the one line
+`Moved to [2071-a.md](2071-a.md).`:
+
+- `tessr setup declare text --prefix RFC --plan`, and `tessr setup detect --plan` over a configuration that declares
+  `text` with the prefix `RFC` and no `exclude`, print `duplicate: RFC-2071 is stated by 2 files, none numbered:
+  text/2071-a.md, text/2071-b.md (a redirect to text/2071-a.md)`, with `--verbose` and without it; each still
+  proposes `exclude = ["2071-a.md", "2071-b.md"]`, and the declaration's `record:` line still ends `--record <path>`;
+- under `--json`, the report's `duplicates` item is `{"id": "RFC-2071", "paths": ["text/2071-a.md", "text/2071-b.md"],
+  "redirects": [{"path": "text/2071-b.md", "to": "text/2071-a.md"}]}`, and a duplicate with no marked file has
+  `"redirects": []`;
+- at a terminal, `tessr setup declare text --prefix RFC` lists, under its question, `1 text/2071-a.md` and `2
+  text/2071-b.md (a redirect to text/2071-a.md)`, and Enter writes both files to `exclude`, as without the mark;
+- `--record text/2071-b.md` is accepted: the proposal is `exclude = ["2071-a.md"]`, and the coverage prints the same
+  `duplicate:` line, mark included;
+- `2071-b.md` is still marked when it opens with front matter before its line, when the line ends with three blank
+  lines, when the link is written `./2071-a.md#summary`, and when it is a reference link whose definition,
+  `[1]: 2071-a.md`, follows the paragraph;
+- `2071-b.md` is not marked, and `"redirects"` is `[]`, when its link is
+  `https://github.com/o/r/blob/main/text/2071-a.md`, when a heading precedes its line, when a second paragraph follows it, when its paragraph also links `0001-one.md`,
+  when its paragraph links nothing, and when it is front matter holding `status: Moved` above the line `Moved.`;
+- with `2071-a.md` also one paragraph whose one link is `2071-b.md`, the `duplicate:` line marks both files, each a
+  redirect to the other;
+- with `0001-one.md` holding the one line `See [2071-a.md](2071-a.md).`, no line names `0001-one.md` a redirect: a
+  file whose number no other file states is never marked.
 
 An Entry's own folder holds no records. On a folder `text` holding `0001-one.md`, `0002-two.md`, `0003-council.md` and,
 under `text/0003-council/`, `motivation.md` and `council-ja.md`, `tessr setup declare text --prefix RFC --plan` proposes
@@ -8855,7 +8940,17 @@ and `b.md` each citing `NOTE-9` once; commit 2, `citations.debt = ["a.md"]`; com
   clone's history)` and `since_adoption` is `null`;
 - with the horizon declared at commit 3, `a.md`'s `adopted` is commit 3;
 - deleting the Derived index changes no byte of `status`'s output;
-- with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key.
+- with no `citations.debt` on the default branch, `status` prints no `debt:` line and its `--json` no `debt` key;
+- (amended on 2026-12-08, to sign) with commit 2's configuration also holding a key the schema refuses, which commit 3
+  removes, so that `tessr check --tree <commit 2>` exits 1 with `E-CONFIG-SCHEMA` and judges no Citation: `tessr status` reads `debt: 3 findings in 2 files (since
+  adoption: unknown for 1 file, whose adoption commit cannot be judged)`; its `--json` gives `"judged": true`,
+  `since_adoption` null, `a.md` `"adopted": "<commit 2>"`, `"at_adoption": null` and `"unknown": "unjudged"`, and `b.md`
+  `"at_adoption": 1` and `"unknown": null`; in a clone fetched with `--depth 2`, each file reads `"unknown":
+  "history"`. With `notes`' Ledger ref deleted from the clone's view and the remote unreachable,
+  so that `tessr check --tree default` exits 2 with `E-CHECK-LEDGER`, `tessr status` reads `debt: 2 files listed,
+  findings unknown (tessr check --tree default cannot judge the default branch's commit)` and its `--json` gives
+  `"judged": false`, `findings` null, `since_adoption` null and each file's `findings` null. No `status` in any of
+  these prints a signed count or a count of findings it did not judge.
 
 ## AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
 

@@ -415,11 +415,14 @@ def retired_move(entry_id: str, recorded: str) -> str:
 
 
 def withheld_reason(item: dict[str, Any]) -> str:
-    """Why the hook's adoption withheld a candidate (AC-30), from its `withheld` item: the pending entry its name or
+    """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the pending entry whose earlier file it is, the unbound entries its
     registry holds, the retired entry whose file it is, the `storage` table the commit changes, or the history the
-    clone lacks to tell. Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)`
-    (ADR-26.2.24.11)."""
+    clone lacks to tell; or the id of another numbering its name states (`"states"`, ADR-5.2), with the way to adopt it.
+    Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
+    if "states" in item:
+        return (f"the name states {item['states']}, an id of another numbering; if it is a record of {item['registry']}, "
+                "adopt it by its path")
     if "storage" in item:
         return f"the commit changes {item['storage']}; adopt it once the change lands"
     if "pending" in item and isinstance(item["pending"], list):
@@ -539,6 +542,10 @@ DEBT_STAKES = ("For each one asked below: debt (judged and counted, never blocks
 DEBT_QUESTION = "Keep it as debt, record it as history, exclude it, or fix it?"
 DEBT_INIT_SUBJECT = "the registries declared above give"
 """What `init`'s debt line says gives the findings; `setup declare` says `declaring <key> gives`."""
+
+DEBT_UNKNOWN_HISTORY, DEBT_UNKNOWN_UNJUDGED = "history", "unjudged"
+"""Why a debt file of `status` has no count at its adoption D_f (ADR-26.2.25.6 as amended on 2026-12-08), its `--json`
+`unknown`: D_f beyond this clone's history, or a commit no check can judge."""
 
 
 INIT_COMMAND = "tessr init"

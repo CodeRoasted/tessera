@@ -1291,9 +1291,9 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
     if command == "status":
         if args.registry is None:
-            return "GET", "/v1/status", None
+            return "GET", "/v1/status", dict(LAZY_FETCH)
         return "POST", "/v1/registry", {"registry": args.registry, "tree": args.tree or "worktree",
-                                        **({"offset": args.offset} if args.offset else {})}
+                                        **({"offset": args.offset} if args.offset else {}), **LAZY_FETCH}
     if command == "setup validate":
         return "POST", "/v1/validate", {"source": "worktree" if args.worktree else "default"}
     if command == "check":
@@ -2296,7 +2296,9 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
     """`tessr status <registry>` (ADR-26.2.4, AC-286): the Registry's line, then each of its numbers, then the stamp
     of the one answer they were read in, as one line, or under `verbose` in full: its coordinate, its configuration
     and the digest of its Ledger heads (ADR-26.2.20). A clone that never fetched the ledgers says so: the counter
-    unknown, no count and no number, and the refresh as its last line (ADR-26.2.4)."""
+    unknown, no count and no number, and the refresh as its last line (ADR-26.2.4). An absent Ledger is read as its
+    projection, and the counter says so; one the projection leaves undecided has no counter, no count and no number
+    (ADR-26.2.4 as amended on 2026-12-08)."""
     item = payload["kind"]
     counts = item["counts"]
     head = (f'{item["registry"]} {item["prefix"]} "{item["title"]}" · {item["lifetime"]} · {item["storage"]} '
@@ -2304,8 +2306,10 @@ def _registry_text(payload: dict[str, Any], verbose: bool, paint: _Paint) -> str
     forms = " · forms: " + ", ".join(_form_text(form) for form in item["forms"])
     if item.get("fetched") is False:
         lines = [f"{head}unknown (ledgers not fetched){forms}"]
+    elif item["counter"] is None:
+        lines = [f"{head}none (no ledger; its initialisation does not decide everything){forms}"]
     else:
-        counter = item["counter"] if item["counter"] is not None else "none (no ledger)"
+        counter = f'{item["counter"]} ({PROJECTED})' if item.get("projected") else item["counter"]
         lines = [f'{head}{counter} · {counts["active"]} active, {counts["retired"]} retired, '
                  f'{counts["released"]} released, {counts["removed"]} removed{forms}']
         for entry in payload["entries"]:
@@ -2458,6 +2462,11 @@ def _view_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
             paint.next(notice["next"], "  ")]
 
 
+PROJECTED = "absent, judged as its initialisation"
+"""What `status` says of a Registry whose Ledger is absent and read as its projection (ADR-26.2.4 as amended on
+2026-12-08, ADR-8.2): its counter is the initial convergence's, which no Ledger holds yet."""
+
+
 STATUS_COLUMNS = (("KEY", False), ("PREFIX", False), ("COUNTER", True), ("PENDING", True), ("EPOCH", True),
                   ("RESETS", False), ("PATH", False), ("TITLE", False))
 """The registries table of `tessr status` (UG-17.1): each column's header and whether it is right-aligned."""
@@ -2532,6 +2541,8 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
     lines = ["mode: " + (f"remote ({payload['remote']})" if payload["mode"] == "remote" else "local"),
              f"configuration: {_configured(payload)}", *drafting_lines(payload["drafting"])]
     lines += ["registries:", header[:2] + paint.span(BOLD, header[2:]), *declared]
+    lines += [f"  {reg['registry']} {PROJECTED}" for reg in sorted(payload["registries"], key=lambda reg: reg["registry"])
+              if reg.get("projected")]
     if named:
         lines += ["global registry:", *named]
     for ref in payload["undeclared"]:
@@ -2556,14 +2567,24 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 def status_debt_line(debt: dict[str, Any]) -> str:
     """`status`'s one debt line (ADR-26.2.25.6): the debt findings at the default branch's commit, the files listed,
-    and how the findings moved since each file first became debt, or for how many files that is unknown."""
+    and how the findings moved since each file first became debt; with no count where no check can judge (as
+    amended on 2026-12-08): the files listed alone when the default branch's commit is not judged, else for how many
+    files the movement is unknown and why, never a partial sum."""
+    files = quantity(debt["files"], "file", "files")
+    if not debt["judged"]:
+        return (f"debt: {files} listed, findings unknown (tessr check --tree default cannot judge the default "
+                f"branch's commit)")
     if debt["since_adoption"] is None:
-        unknown = sum(1 for item in debt["by_file"] if item["at_adoption"] is None)
-        moved = f"since adoption: unknown for {quantity(unknown, 'file', 'files')}, beyond this clone's history"
+        causes = [(sum(1 for item in debt["by_file"] if item["unknown"] == cause), words) for cause, words in (
+            (wire.DEBT_UNKNOWN_HISTORY, "beyond this clone's history"),
+            (wire.DEBT_UNKNOWN_UNJUDGED, "whose adoption commit cannot be judged"))]
+        causes = [(count, words) for count, words in causes if count]
+        unknown = quantity(sum(count for count, _ in causes), "file", "files")
+        why = f", {causes[0][1]}" if len(causes) == 1 else ": " + ", ".join(f"{count} {words}" for count, words in causes)
+        moved = f"since adoption: unknown for {unknown}{why}"
     else:
         moved = f"{debt['since_adoption']:+d} since adoption"
-    return (f"debt: {quantity(debt['findings'], 'finding', 'findings')} in "
-            f"{quantity(debt['files'], 'file', 'files')} ({moved})")
+    return f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {files} ({moved})"
 
 
 def _left_line(item: dict[str, Any]) -> str:
@@ -2611,12 +2632,14 @@ of a Ledger that had granted no number."""
 def _adopted_line(plan: bool, row: dict[str, Any]) -> str:
     """One assignment of `adopt` (UG-2.1): a plan's assignment stating a number above the ledger view is `may adopt`,
     in the view notice's words, since the plan cannot tell a number granted since from one written by hand. A dated
-    name's assignment ends `(not numbered: a date)` (ADR-5.2)."""
+    name's assignment ends `(not numbered: a date)`, and one whose name states an id of another numbering `(not
+    numbered: the name states <ID>)` (ADR-5.2)."""
     if "above_view" in row:
         return f"may adopt {row['id']}\t{row['path']}\t({above_view(row['above_view'])})"
     verb = "would adopt" if plan else "adopted"
     return (f"{verb} {row['id']}\t{row['path']}" + (f"\t({AT_WORDS[row['at']]})" if row.get("at") else "")
-            + ("\t(not numbered: a date)" if row.get("dated") else ""))
+            + ("\t(not numbered: a date)" if row.get("dated") else "")
+            + (f"\t(not numbered: the name states {row['states']})" if row.get("states") else ""))
 
 
 def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = False, debt: str | None = None) -> str:
@@ -2811,7 +2834,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                               "wrote .tessera/moves (not committed); tessr sync binds each in its turn"])
         if payload.get("provisional") is True:
             return "\n".join([*(f"appended to .tessera/moves: {_drafted_text(line)}" for line in payload["lines"]),
-                              "wrote .tessera/moves (not committed); tessr sync adopts each in its turn"])
+                              "wrote .tessera/moves (not committed); tessr sync adopts each in its turn",
+                              *(f"withheld\t{item['path']}\t({withheld_reason(item)})"
+                                for item in payload.get("withheld", ()))])
         lines = []
         for item in payload.get("names", ()):
             entry = item["id"] or "the next number"
@@ -3832,14 +3857,22 @@ ZERO_RENAME = "  to give such a document an id, rename it to a number no file st
 """What a coverage prints once after the files it excludes for stating 0 (ADR-4.2)."""
 
 
+def _covered(row: dict[str, Any]) -> str:
+    """A file as a coverage names it: its path, then `(states <ID>)` when its name states an id of another numbering
+    (ADR-5.2)."""
+    return f"{row['path']} (states {row['states']})" if row.get("states") else row["path"]
+
+
 def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     """A coverage (UGD-2, ADR-26.2.24.12): under `verbose`, one line per file, its id or its outcome; else one line
     per outcome that holds a file, in the table's order, with its count: the ids numbered, first to last, a count
     alone for the files excluded, and the first path of every other outcome, ` …` after it when it counts more than
-    one. Either way, a coverage that excludes a file for stating 0 ends with `ZERO_RENAME` (ADR-4.2)."""
+    one; the `not numbered` line names every file whose name states an id of another numbering, each `<path>
+    (states <ID>)`, then the first other file (ADR-5.2). Either way, a coverage that excludes a file for stating 0
+    ends with `ZERO_RENAME` (ADR-4.2)."""
     renamed = [ZERO_RENAME] if any(row["outcome"] == "zero" for row in rows) else []
     if verbose:
-        return [f"  {row['path']}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows] + renamed
+        return [f"  {_covered(row)}\t{_outcome(row, COVERAGE_LABELS)}" for row in rows] + renamed
     numbered = sorted((row["id"] for row in rows if row["id"]), key=lambda found: int(found.rsplit("-", 1)[1]))
     lines = []
     if numbered:
@@ -3848,9 +3881,12 @@ def _coverage(rows: list[dict[str, Any]], verbose: bool = False) -> list[str]:
     if excluded:
         lines.append(f"  {excluded} excluded")
     for outcome in ("not-numbered", "date", "refused", "zero"):
-        found = [row["path"] for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
+        found = [row for row in rows if not row["id"] and row["outcome"] == outcome and not row.get("stated")]
         if found:
-            lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {found[0]}{' …' if len(found) > 1 else ''}")
+            shown = [row for row in found if row.get("states")]
+            shown += [row for row in found if not row.get("states")][:1]
+            lines.append(f"  {len(found)} {COVERAGE_LABELS[outcome]}: {', '.join(_covered(row) for row in shown)}"
+                         f"{' …' if len(found) > len(shown) else ''}")
     stated = [row for row in rows if not row["id"] and row.get("stated")]
     if stated:
         lines.append(f"  {len(stated)} numbered by another template, not by the proposed "
@@ -4108,6 +4144,11 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print("\n".join([*_further(steps[0]["answer"]), colour.out.next(payload["next"])]))
         return EXIT_OK
     for item in payload.get("not_adopted", ()):
+        if "states" in item:
+            print(f"not adopted: {item['path']} is not numbered; the name states {item['states']}, an id of another "
+                  "numbering")
+            print(colour.out.next(item["next"], "  "))
+            continue
         files, one = item["files"], len(item["files"]) == 1
         print(f"not adopted: {quantity(len(files), 'file', 'files')} of {item['folder']} {'is' if one else 'are'} not "
               f"numbered ({files[0]}{'' if one else ' …'}); if {'it is not a record' if one else 'they are not records'}"

@@ -6,11 +6,15 @@ entry."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
+import pytest
 from support.check import shim
 from support.world import run_bounded, write_lf
+from tessr.citations.check import moved_whole
 from tessr.config.config import SCHEMA_VERSION
+from tessr.foundation.gitio import Git
 
 DEBT = 'debt = ["a.md", "b.md"]\n'
 REGISTRIES = f"""\
@@ -310,3 +314,30 @@ def test_ac392_before_the_first_landing_tessr_fix_plans_nothing_on_a_tree_check_
     assert planned.code == 0 and "fix: 0 planned, 0 not planned" in planned.out.splitlines(), (
         f"fix --plan on a first-day tree check passes must plan nothing and exit 0, exit {planned.code}\n"
         f"{planned.out}{planned.err}")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows refuses a quote and a carriage return in a file name")
+@pytest.mark.parametrize("name", ['"{stem}"', "{stem}\r"], ids=["quoted", "trailing-cr"])
+def test_ac392_a_move_is_judged_by_the_new_paths_own_bytes(tmp_path, name):
+    """A new path one line of `git hash-object --stdin-paths` cannot carry (it drops a trailing carriage return and
+    C-unquotes a line that opens with `"`) is hashed from its own bytes: `old.md`, gone, is no move to such a path whose
+    lookalike, ignored, holds its blob, and `other.md` is a move to one that holds its blob itself, beside a lookalike
+    that does not."""
+    run_bounded(["git", "init", "-q", str(tmp_path)], check=True, capture_output=True)
+    for args in (["config", "user.email", "t@example.com"], ["config", "user.name", "T"]):
+        run_bounded(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "old.md").write_bytes(b"old\n")
+    (tmp_path / "other.md").write_bytes(b"other\n")
+    run_bounded(["git", "add", "old.md", "other.md"], cwd=tmp_path, check=True, capture_output=True)
+    run_bounded(["git", "commit", "-q", "-m", "old"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "old.md").unlink()
+    (tmp_path / "other.md").unlink()
+    (tmp_path / ".gitignore").write_bytes(b"x.md\ny.md\n")
+    (tmp_path / "x.md").write_bytes(b"old\n")
+    (tmp_path / "y.md").write_bytes(b"unrelated\n")
+    (tmp_path / name.format(stem="x.md")).write_bytes(b"new\n")
+    (tmp_path / name.format(stem="y.md")).write_bytes(b"other\n")
+    got = moved_whole(Git(tmp_path), ["old.md", "other.md"])
+    expected = {"other.md": name.format(stem="y.md")}
+    assert got == expected, (f"moved_whole of old.md (b'old\\n', as its ignored lookalike x.md) and other.md "
+                             f"(b'other\\n', its ignored lookalike y.md b'unrelated\\n'):\n  got      {got!r}\n  expected {expected!r}")

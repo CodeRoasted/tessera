@@ -107,11 +107,25 @@ def test_ac265_a_pending_provisional_id_adds_a_right_aligned_pending_column(worl
         "  lexicon  TERM          3        0  docs/lexicon.md  Names\n")
 
 
-def test_ac265_a_registry_with_no_ledger_in_the_view_reads_a_dash(world):
+def test_ac265_a_registry_with_no_ledger_in_the_view_reads_its_initialisations_counter(world):
+    """AC-265 as amended on 2026-12-08 (ADR-26.2.4): the tasks Ledger shows the ledgers were fetched, so `adr`'s
+    absent Ledger is read as its projection, its counter the one its first convergence would write."""
     _, clone = status_fixture(world)
     world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/adr")
     assert text(world, clone) == nine_lines(head(world, clone)).replace(
+        "Tasks\n", "Tasks\n  adr absent, judged as its initialisation\n")
+
+
+def test_ac265_a_registry_whose_initialisation_does_not_decide_reads_a_dash(world):
+    _, clone = status_fixture(world)
+    write_lf(clone / "docs/adr/draft.md", "# A draft\n\nNo number.\n")
+    land(world, clone, "a draft")
+    world.git(clone, "update-ref", "-d", "refs/tessera/fetched/origin/adr")
+    shown = text(world, clone)
+    expected = nine_lines(head(world, clone)).replace(
         "  adr      ADR           2  docs/adr", "  adr      ADR           -  docs/adr")
+    assert shown.startswith(expected), f"actual:\n{shown}expected to start with:\n{expected}"
+    assert shown.splitlines()[-1] == "next: tessr setup converge && tessr adopt docs/adr/draft.md --plan", shown
 
 
 def test_ac265_with_no_global_registry_its_block_is_absent_and_the_columns_narrow(world):
@@ -145,16 +159,20 @@ def test_ac265_local_mode_reads_mode_local(world):
 def test_ac265_floor_resets_add_epoch_and_resets_columns(world):
     """In Local mode, `adr` reset with its floor raised, so that the reset is not empty: `EPOCH`, right-aligned, then
     `RESETS`, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING`; a second reset lists both epochs.
-    `tasks` and `lexicon` read `-` before and after, as in Local mode with no reset: a clone switched to Local mode holds
-    only the Ledgers it fetched, and no local Ledger of either; `adr` holds one once its reset writes it."""
+    A clone switched to Local mode holds only the Ledgers it fetched, and no local Ledger of `adr` or `tasks`: Local
+    mode shows the ledgers were fetched, so each is read as its projection, its counter its initialisation's and its
+    line under the rows (ADR-26.2.4 as amended on 2026-12-08), until `adr`'s reset writes its Ledger; `lexicon`, the
+    Global registry, reads `-` before and after."""
     _, clone = status_fixture(world)
     write_lf(clone / ".tessera/registries.toml", configuration(remote=""))
     c12 = world.commit_all(clone, "Local mode")[:12]
     head_lines = f"mode: local\nconfiguration: default branch at {c12}\ndrafting: off\nregistries:\n"
     assert text(world, clone) == head_lines + (
         "  KEY      PREFIX  COUNTER  PATH             TITLE\n"
-        "  adr      ADR           -  docs/adr         Architecture decision records\n"
-        "  tasks    TASK          -  docs/tasks.md    Tasks\n"
+        "  adr      ADR           2  docs/adr         Architecture decision records\n"
+        "  tasks    TASK         12  docs/tasks.md    Tasks\n"
+        "  adr absent, judged as its initialisation\n"
+        "  tasks absent, judged as its initialisation\n"
         "global registry:\n"
         "  lexicon  TERM          -  docs/lexicon.md  Names\n")
     for floor in (10, 20):
@@ -165,13 +183,15 @@ def test_ac265_floor_resets_add_epoch_and_resets_columns(world):
             assert text(world, clone) == head_lines + (
                 "  KEY      PREFIX  COUNTER  EPOCH  RESETS  PATH             TITLE\n"
                 "  adr      ADR          10      1  1       docs/adr         Architecture decision records\n"
-                "  tasks    TASK          -      0  -       docs/tasks.md    Tasks\n"
+                "  tasks    TASK         12      0  -       docs/tasks.md    Tasks\n"
+                "  tasks absent, judged as its initialisation\n"
                 "global registry:\n"
                 "  lexicon  TERM          -      0  -       docs/lexicon.md  Names\n")
     assert text(world, clone) == head_lines + (
         "  KEY      PREFIX  COUNTER  EPOCH  RESETS  PATH             TITLE\n"
         "  adr      ADR          20      2  1, 2    docs/adr         Architecture decision records\n"
-        "  tasks    TASK          -      0  -       docs/tasks.md    Tasks\n"
+        "  tasks    TASK         12      0  -       docs/tasks.md    Tasks\n"
+        "  tasks absent, judged as its initialisation\n"
         "global registry:\n"
         "  lexicon  TERM          -      0  -       docs/lexicon.md  Names\n")
 

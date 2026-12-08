@@ -343,6 +343,36 @@ may filter on and what each filter leaves, with no text.
     none (no ledger)`. **What breaks if this is wrong:** a second clone of a registry holding two entries read
     `counter none (no ledger) · 0 active` with no `next:`: an empty registry, stated as a fact, where the clone had
     only not fetched.
+    - *Amended* on 2026-12-08 (to sign; not built): **before the first convergence, `status` reads the
+      projection.** From the build of the adoption audit's fixes: in a repository of one Registry declared before
+      any Ledger existed, `tessr status` printed `COUNTER unknown` and `next: tessr system fetch`; the fetch found no
+      Ledger, and the next `status` printed the same line, a `next:` that leads back to itself, as `check`'s did
+      before ADR-8.2's amendment of 2026-12-07.
+      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, as
+        section 2.8 says of `check`, `brief` and `resolve`, on the trigger of `check`'s: a declared Registry's Ledger is
+        absent from the view and nothing shows the ledgers were fetched, no other declared Registry's Ledger being
+        present and the allocator not running in Local mode. That fetch then shows they were (ADR-8.2). An absent Ledger
+        the projection does not decide, beside a present one, starts no fetch: every run would otherwise fetch until the
+        item it names is fixed. A fresh clone's `status` therefore prints the counters it fetched, and `counter unknown
+        (ledgers not fetched)` remains for a fetch that failed, with the `next:` below.
+      - **The counter.** A Registry, the Global registry aside, whose Ledger is absent where the clone shows the ledgers
+        were fetched (another Ledger present, Local mode, or that fetch) is read as its projection (ADR-8.2): its
+        `COUNTER` is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
+        initialisation`, one per such Registry in key order, says that no Ledger holds it yet; `status <registry>`
+        prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers as `list` lists
+        bound ones; `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the
+        projection does not decide everything, the counter reads `-`, `status <registry>` prints `counter none (no
+        ledger; its initialisation does not decide everything)` and lists no number, and the run ends with the `next:`
+        that `check` gives that Ledger's `E-CHECK-LEDGER`, the first such Registry's in key order. `counter none (no
+        ledger)` is no longer printed for an absent Ledger of a Registry; the Global registry's absent Ledger reads `-`
+        as before, outside this amendment.
+      - **The `next:` where no fetch was observed.** When the fetch fails and nothing else shows the ledgers were
+        fetched, `unknown` stays, and the `next:` is `tessr system fetch && tessr status` (`tessr status <registry>` for
+        a Registry asked), whose second command makes its own fetch, so the line never leads back to itself. The exit
+        code stays 0.
+      - **What breaks if this is wrong:** `tessr status` is what an agent runs first (the instructions `tessr setup
+        agents` writes tell it to); a `next:` that loops leaves it, and its owner, without the counter of a
+        Registry whose numbers every other verb already reads.
 - **One answer, one coordinate.** `status <registry>` is served by one engine request, `POST /v1/registry`, a read,
   and carries one stamp: two requests could read two trees, and the header and the list would then describe
   different coordinates under one stamp. The MCP door does not call it: its `kinds` and `list` tools answer what it
@@ -1817,6 +1847,40 @@ marked decided, not built.
     **What breaks if this is wrong:** without the option, the only route to the record from a script is a hand edit of
     `exclude` the `next:` never names; refusing a duplicate left unanswered, as `E-DECLARE-ASK` refuses debt, would
     stop every agent's declaration over a folder holding one pair.
+  - **A file of a duplicate whose body is a link to another file of it is marked a redirect, and the mark chooses
+    nothing** (decided on 2026-12-08, to sign; from the adoption of rust-lang/rfcs, whose coverage listed both files
+    of RFC-2071 alike, so the one-line `text/2071-impl-trait-type-alias.md` was named the record and the number
+    granted to a one-line Entry with no finding; swiftlang/swift-evolution's SE-519 is the same pair, in four lines).
+    - **What makes a redirect.** A file F of a duplicated number is a redirect to G when all three hold: its body, read
+      in the working tree after the front matter it opens with, if any (UGD-8.1.6), holds exactly one block, a
+      paragraph, link reference definitions aside; that body writes at least one link; and every link it writes, an
+      image or a reference definition included, resolves as `check` resolves a relative link (ADR-8.2: the path
+      before `?` or `#`, percent-decoded, against F's folder, or against the root for a leading `/`) to one same file
+      G, another file of that duplicate. The mark is a function of F's path, F's bytes and the duplicate's list of
+      paths, with no other input and no threshold.
+    - **What it never reads, and so never claims.** No word of the prose ("Moved to", "renamed", "superseded"), no
+      front-matter field, no size, no history, and no URL: a link with a scheme, one to the same file on its hosting
+      site included, is external and marks nothing. A mark says what the file's body is. It never says which file is
+      the record, that F holds nothing worth keeping, or that G is no redirect itself: two files that link only each
+      other are both marked, and a chain is not followed. A number one file states, and a File registry's duplicate
+      rows, are never marked. A `status: Moved` stub, as ethereum/EIPs keeps by the hundred, is no duplicate in its
+      folder and links a URL of another repository: it gets no mark here. Where its proposal now lives is stated by
+      its owner against the scope that holds it, and is never read from its front matter.
+    - **How it is shown.** In every mode, the `duplicate:` line follows the marked file's path with ` (a redirect to
+      <G>)`, G a path from the repository root; the question a terminal asks puts the same suffix after that file's
+      numbered line. `--json` gives each item of a report's `duplicates`, `{"id", "paths"}`, a third field,
+      `"redirects": [{"path", "to"}]`, one per marked file in the order of `paths`, and `[]` when none is marked.
+    - **It changes no default.** `neither` stays the answer of Enter, `--defaults` and `--plan`; the proposed
+      `exclude` holds every file of the number; the `record:` line keeps `--record <path>`, naming no file; and
+      `--record` naming a marked file is accepted, the mark printed on the `duplicate:` line of the same output.
+    - **What breaks if this is wrong.** A mark that chose the record, or a `record:` line that named G, would grant a
+      number for good (ADR-2.2) on a reading of a file's shape, and an agent runs a `next:` as printed: a repository
+      whose record is one paragraph linking a companion of its number would see the companion take it. A threshold of
+      lines or bytes would mark a short record that links nothing, miss a redirect written as one long paragraph, and
+      give the reader a line that cannot tell the two apart. Reading words or a front-matter status would make one
+      repository's vocabulary Tessera's. With no mark, the owner choosing between two paths has their names alone,
+      which is how the redirect was named the record. A false mark costs a look at both files, and the suffix names
+      its target, so the owner sees what the mark rests on.
   - **An Entry's own folder holds no records** (decided on 2026-12-06, to sign; from rust-lang/rfcs, whose
     `text/3392-leadership-council/` holds nine annexes and translations of RFC-3392). When every markdown file of the
     folder whose name states no number lies in a folder of the storage named as a numbered file less `.md`, the
@@ -2379,8 +2443,10 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
   The first row's message always names a head: no Citation is judged against a Ledger this clone never fetched.
   With no Ledger of its Registry in the clone, `check` stops at `E-CHECK-LEDGER` before any Citation's verdict; a
-  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` refuse
-  `E-RESOLVE-UNKNOWN`, whose message is its own.
+  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` judge that
+  Ledger as `check` does, reading its projection or refusing `E-CHECK-LEDGER` (*amended* on 2026-12-08, to sign; not
+  built; ADR-8.2: they refused `E-RESOLVE-UNKNOWN` with a counter of 0, which told the reader to correct an id nothing
+  had decided).
 
   The `expected` and `found` of the message are unchanged. The example in a code span, the fixture's file in
   `citations.exclude` and `tessr mint` leave the line. The catalog's meaning becomes: `A Citation names an id the
@@ -3650,6 +3716,34 @@ Every answer has a written form (RUL-164.4).
 - **`--json`** adds `"debt"`: `{"findings", "files", "since_adoption", "commit", "by_file"}`, `since_adoption` null
   when unknown, `commit` C's 40 hex digits, `by_file` one `{"path", "findings", "adopted", "at_adoption"}` per
   listed file in path order, `adopted` D_f or null.
+- *Amended* on 2026-12-08 (to sign; not built): **a commit no check can judge counts nothing, and says so.** From the
+  build of `status`'s debt on `check`'s one source, re-observed on ethereum/ERCs: every debt file became debt at one
+  commit that `check --tree <it>` refuses, exit 2 (a candidate its Ledger's initialisation does not decide, fixed two
+  commits later), and `status` read `debt: 82 findings in 37 files (+82 since adoption)`. The count at D_f had been
+  taken as 0, so the line reported growth of 82 that nothing measured.
+  - **Judged or not.** The debt of a file at a commit is a count only when the judgement of that commit, with its
+    own configuration and the view `status` reads, gives a verdict on its Citations and links. A commit whose configuration does not validate, or whose judgement stops at a refusal of exit 2
+    (`E-CHECK-LEDGER` among them), has no count, never 0, and the Derived index keeps it as such under the same
+    key.
+  - **D_f not judged.** Its files have no `at_adoption`, and `since_adoption` is unknown, as for a D_f beyond the
+    history; the parenthesis names each cause with its count: `(since adoption: unknown for <n> files, whose
+    adoption commit cannot be judged)`, `(since adoption: unknown for <n> files, beyond this clone's history)`, or,
+    both present, `(since adoption: unknown for <n> files: <a> beyond this clone's history, <b> whose adoption
+    commit cannot be judged)`, `<n>` the sum. No partial sum over the files whose D_f was judged is printed: under
+    the words `since adoption`, it would read as the whole.
+  - **C not judged.** No finding of C is counted, so the line gives the files listed and nothing else: `debt: <m>
+    files listed, findings unknown (tessr check --tree default cannot judge the default branch's commit)`, with no
+    movement since adoption, whatever each D_f gives.
+  - **`--json`.** `"debt"` adds `"judged"`, false when C is not judged, `findings` and `since_adoption` then null and
+    each `by_file` item's `findings` null; each `by_file` item adds `"unknown"`, null when its `at_adoption` is a
+    count, `"history"` for a D_f beyond this clone's history (`adopted` null), and `"unjudged"` for a D_f no check can
+    judge (`adopted` that commit, `at_adoption` null). `at_adoption` is computed whether C is judged or not.
+  - **Rejected: the first judged commit after D_f as the base.** It gives a number, but one measured since a later
+    commit under the words `since adoption`, and the findings added in between disappear from the growth.
+  - **What breaks if this is wrong.** A 0 for a commit not judged prints a false number either way: at D_f, growth
+    the owner never caused (`+82`), which sends him to pay down debt that did not grow; at C, a fall to zero (`-82`),
+    which tells him his debt is paid while nothing was judged. Either is a figure a reader acts on. The unknown line
+    costs a number nobody could measure, and names the command that says why.
 
 #### 2.25.7. `fix`, and the other rewriters
 

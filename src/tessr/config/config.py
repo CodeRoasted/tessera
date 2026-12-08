@@ -1189,6 +1189,32 @@ class Registry:
         return entry_text(self.entry_id(number), title) + skeleton(self.shape, granted, self.entry_id(number), self.form).encode("utf-8")
 
 
+_FOREIGN_ID = re.compile(r"(?P<letters>[A-Za-z][A-Za-z0-9]{0,7})[-_ ](?P<digits>[0-9]+)(?:\.md|[-_ ].+\.md)",
+                         re.DOTALL)
+"""A name that states an id (ADR-5.2): 1 to 8 ASCII letters and digits, the first a letter, then `-`, `_` or a space,
+then digits, then `.md`, or `-`, `_` or a space, a title and `.md`."""
+
+
+def states_foreign(registry: Registry, path: str) -> str | None:
+    """The id of another numbering the name of the candidate at `path` states (ADR-5.2): under `candidates = "all"`,
+    a name the template does not number that reads as `_FOREIGN_ID`, its letters written all in uppercase or all in
+    lowercase, its digits reading a number of 1 or more, its letters, uppercased, neither `registry`'s prefix nor a
+    Former prefix of it (such a name keeps the rules of `states_prefix`); the id as `<LETTERS>-<n>` (`eip-1.md` states
+    `EIP-1`, `RFC_7231-notes.md` `RFC-7231`). The rule reads the name alone, so `part-2.md` and `utf-8.md` state an
+    id too: such a file is withheld from the adoption of its folder, never refused, and its own path adopts it. None
+    for any other name, under `"named"`, and for a File registry."""
+    if registry.is_file or registry.named or registry.template.parse(registry.locator(path)).kind != NOT_NUMBERED:
+        return None
+    match = _FOREIGN_ID.fullmatch(path.rsplit("/", 1)[-1])
+    if match is None:
+        return None
+    letters, number = match.group("letters"), int(match.group("digits"))
+    if letters not in (letters.upper(), letters.lower()) or number < 1 \
+            or letters.upper() in {prefix.upper() for prefix in registry.prefixes}:
+        return None
+    return f"{letters.upper()}-{number}"
+
+
 def make_registry(key: str, prefix: str, title: str, counter_start: int, path: str,
                   file_name: str | None, slugs: str = DEFAULT_POLICY, form: DocumentForm | None = None,
                   exclude: tuple[str, ...] = (), kind: str = DIRECTORY, rows: RowForm | None = None,
