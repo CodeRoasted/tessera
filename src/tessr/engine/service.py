@@ -1781,7 +1781,7 @@ class Service:
                                    "counter": info.counter if info else None, "is_ledger": info is not None,
                                    "status": withdrawal, "prefixes": list(info.prefixes) if info else [],
                                    "next": f"tessr ledger purge {key}" if withdrawal == converge.EMPTY else None})
-        debt = self._status_debt(state) if state.declares_debt and state.coordinate is not None else None
+        debt = self._status_debt(state, observed) if state.declares_debt and state.coordinate is not None else None
         return {"mode": "local" if state.local_mode else "remote", "remote": state.remote,
                 "drafting": self._drafting_status(state, checked_commit, checked_branch),
                 "registries": registries, "undeclared": undeclared, **({"debt": debt} if debt is not None else {}),
@@ -1833,31 +1833,40 @@ class Service:
         acts, _, _ = self._planned_acts(state, self.allocator(state).local_view())
         return {"moves": {"count": len(acts)}} if acts else {}
 
-    def _status_debt(self, state: DesiredState) -> dict[str, Any]:
+    def _status_debt(self, state: DesiredState, observed: bool) -> dict[str, Any]:
         """`status`'s debt (ADR-26.2.25.6): the debt findings of each file the default branch's commit C lists in
         `citations.debt`, judged at C, and how they moved since each file first became debt, D_f
         (`debt_adoptions`): its debt findings at C less those at D_f, under the path it held there, each commit judged
-        with its own configuration and the Ledger view as last fetched. `since_adoption` is None when any D_f is
-        unknown. Derived from the default branch's history on every read, never stored; nothing is fetched."""
+        with its own configuration and the Ledger view as last fetched, a Ledger absent from it projected as `check`
+        projects it after the fetch `status` made (`observed`, `_observed`), so the count is the one `check --tree
+        default` lists. A commit no check can judge has no count (`debt_at`, as amended on 2026-12-08): C not judged,
+        `judged` is false and every count of C null; a file whose D_f is beyond this clone's history or not judged
+        has no `at_adoption`, its `unknown` naming which (`"history"`, `"unjudged"`); `since_adoption` is null when C
+        or any file's `at_adoption` is. Derived from the default branch's history on every read, never stored;
+        nothing more is fetched."""
         commit = state.coordinate
         listed = sorted(state.citation_debt, key=lambda path: path.encode("utf-8", "surrogateescape"))
-        now = checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, commit, listed) or {}
+        now = checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, commit, listed, observed)
         adopted = checking.debt_adoptions(self.git, commit)
         by_commit: dict[str, list[str]] = {}
         for path in listed:
             if adopted.get(path) is not None:
                 by_commit.setdefault(adopted[path][0], []).append(adopted[path][1])
-        then = {at: checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, at, paths)
+        then = {at: checking.debt_at(self.git, self.index, self._cache, self._ledgers_read, at, paths, observed)
                 for at, paths in by_commit.items()}
         by_file = []
         for path in listed:
             origin = adopted.get(path)
             counted = then[origin[0]] if origin is not None else None
-            by_file.append({"path": path, "findings": now.get(path, 0), "adopted": origin[0] if origin else None,
-                            "at_adoption": counted.get(origin[1], 0) if counted is not None else None})
-        known = all(item["at_adoption"] is not None for item in by_file)
-        findings = sum(item["findings"] for item in by_file)
-        return {"findings": findings, "files": len(listed), "commit": commit, "by_file": by_file,
+            by_file.append({"path": path, "findings": now[path] if now is not None else None,
+                            "adopted": origin[0] if origin else None,
+                            "at_adoption": counted[origin[1]] if counted is not None else None,
+                            "unknown": None if counted is not None else wire.DEBT_UNKNOWN_HISTORY if origin is None
+                            else wire.DEBT_UNKNOWN_UNJUDGED})
+        findings = sum(item["findings"] for item in by_file) if now is not None else None
+        known = findings is not None and all(item["unknown"] is None for item in by_file)
+        return {"judged": now is not None, "findings": findings, "files": len(listed), "commit": commit,
+                "by_file": by_file,
                 "since_adoption": findings - sum(item["at_adoption"] for item in by_file) if known else None}
 
     def _age_notices(self, state: DesiredState, view: dict[str, str]) -> list[dict[str, Any]]:

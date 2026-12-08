@@ -72,8 +72,8 @@ from ..documents import address as grammar
 from ..documents.forms import MIGRATED_PAIRS, MISSING_LABEL, outline, supported_pair
 from ..documents.rows import HEADING as HEADING_ROWS, LOCATOR_MARK, TABLE
 from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, judge_entry, shape_of, tightens
-from ..foundation.errors import (EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite, TesseraError,
-                                 operand, quoted)
+from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
+                                 TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
 from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move
 from ..registries import history, ledger
@@ -4806,14 +4806,30 @@ def debt_identity(error: Diagnostic, tokens: dict[str, Any], path: str) -> tuple
 def _debt_identities(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                      reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
                      fetched: bool, renamed: dict[str, str]) -> dict[str, Counter]:
-    """The identities of the debt findings located in `files`, each file judged whole in `tree` with `state` (`run`'s
-    `only`), by the path `renamed` maps each to, its own when absent: against the Ledger view and projection `reach`
-    read, or, with no `reach`, those `view` reads for `state` on `tree`."""
-    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True)
+    """The identities of the debt findings located in `files`, each file judged whole in `tree` with `state`
+    (`_debt_judgement`), by the path `renamed` maps each to, its own when absent."""
+    return _identities(_debt_judgement(git, index, cache, view, reach, tree, state, bump, files, fetched, False),
+                       files, renamed)
+
+
+def _debt_judgement(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
+                    reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
+                    fetched: bool, observed: bool) -> Outcome:
+    """The judgement of `files`, each judged whole in `tree` with `state` (`run`'s `only`): against the Ledger view and
+    projection `reach` read, and whether its run's own fetch showed the ledgers were fetched (`Reach.observed`), so a
+    Ledger it projects is projected here too; or, with no `reach`, those `view` reads for `state` on `tree`,
+    `observed` the caller's own fetch."""
+    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True,
+                  observed=reach.observed if reach is not None else observed)
     inner.__dict__.update(shallow=False, configured=(tree, state, [], True, bump))
     if reach is not None:
         inner.__dict__["projection"] = replace(reach.projection, judgements=None, table=None)
-    judged = run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files))
+    return run(git, index, tree.label, False, cache, view, fetched=fetched, reach=inner, only=frozenset(files))
+
+
+def _identities(judged: Outcome, files: list[str], renamed: dict[str, str]) -> dict[str, Counter]:
+    """The identities (`debt_identity`) of `judged`'s debt findings located in `files`, by the path `renamed` maps
+    each to, its own when absent."""
     out: dict[str, Counter] = {path: Counter() for path in files}
     for error in judged.debt or []:
         if error.path in out:
@@ -4869,10 +4885,14 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
 
 
 def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], commit: str,
-            paths: list[str]) -> dict[str, int] | None:
+            paths: list[str], observed: bool) -> dict[str, int] | None:
     """The debt findings located in each of `paths` at `commit`, judged with `commit`'s own configuration and the
-    Ledger view `view` reads (ADR-26.2.25.6): a commit's debt as its owner accepted it. None when that configuration
-    does not validate under this build."""
+    Ledger view `view` reads (ADR-26.2.25.6), a Ledger absent from it projected where `check` projects it: `observed`,
+    the caller's own fetch of the ledgers, which is then as `check`'s after its fetch both the observation
+    (`Reach.observed`, ADR-8.2) and the fetch an id above the view is read against (`run`'s `fetched`): a commit's
+    debt as its owner accepted it. None when `check --tree <commit>` would exit 2 there (ADR-26.2.25.6 as amended on
+    2026-12-08): its configuration does not validate under this build, or its judgement stops at a refusal of exit 2,
+    `E-CHECK-LEDGER` among them; such a commit has no count, never 0."""
     tree = CommitTree(git, commit, commit)
     contents, errors = _tree_config(git, tree)
     documents: dict[str, dict[str, Any]] = {}
@@ -4882,7 +4902,10 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
         return None
     own = state_from(documents, commit, contents[REGISTRIES_FILE])
     state = reading(git, own, view(own).refs)
-    found = _debt_identities(git, index, cache, view, None, tree, state, None, paths, False, {})
+    judged = _debt_judgement(git, index, cache, view, None, tree, state, None, paths, observed, observed)
+    if judged.findings_exit == EXIT_ENVIRONMENT:
+        return None
+    found = _identities(judged, paths, {})
     return {path: sum(found[path].values()) for path in paths}
 
 
