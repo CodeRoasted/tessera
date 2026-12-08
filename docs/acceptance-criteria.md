@@ -3473,8 +3473,9 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
 - two clones holding one C and one view print byte-identical `status` and `status --json`, whether a tessr verb or
   git alone refreshed the view;
 - none is printed in a clone whose view is level with C; in a clone whose view holds a grant C does not yet hold;
-  in a clone holding no fetched Ledger of the Registry, whose counter reads `-` and `null`, or `unknown` and `null`
-  when the clone holds no declared Registry's Ledger at all (AC-286); in Local mode, whatever
+  in a clone holding no fetched Ledger of the Registry, whose counter reads its initialisation's, or `-` and `null`
+  where that does not decide everything, or `unknown` and `null` when nothing shows the ledgers were fetched (AC-286,
+  amended on 2026-12-08, to sign); in Local mode, whatever
   number the tree holds; or for a number stated only by a name the template refuses, an excluded file or a branch
   other than the default branch;
 - a number a Registry never granted, written by hand above the remote's counter and landed, prints the notice, and its
@@ -5186,7 +5187,9 @@ clone. `--json` gives each row of `registries` a `title`: `"Architecture decisio
 the row marked `"global": true`, `"Names"`. Then, each change made alone on that fixture:
 - one Provisional id of `tasks` pending: a `PENDING` column stands between `COUNTER` and `PATH`, right-aligned,
   reading 0 for `adr`, 1 for `tasks` and 0 for `lexicon`, and every other column is as above;
-- `adr`'s Ledger ref deleted from the clone's view: `adr`'s `COUNTER` reads `-`;
+- `adr`'s Ledger ref deleted from the clone's view: `adr`'s `COUNTER` reads 2, its initialisation's, and the line
+  `  adr absent, judged as its initialisation` follows the `tasks` row; with an unnumbered `docs/adr/draft.md` also
+  on C, it reads `-` (amended on 2026-12-08, to sign);
 - `[global]` removed from the configuration: the `global registry:` line and its row are absent, and `KEY` and
   `PATH` narrow to their widest remaining cells (`tasks`, `docs/tasks.md`);
 - `tessr setup validate --worktree` exits 1 with one `E-CONFIG-SCHEMA` at the key for each of these, made alone:
@@ -6147,9 +6150,22 @@ In a repository with a directory registry `adr` holding three granted numbers, o
   numbers as the tree of `HEAD` holds them, the stamp naming that tree;
 - `tessr status adr --json` is one JSON object holding one `coordinate` and one `configuration`;
 - in a fresh clone of a remote whose `main` declares `adr` and whose Ledger holds two granted
-  numbers, before any fetch of the ledgers, `tessr status adr` prints `counter unknown (ledgers not fetched)`, no
-  count of active numbers and no number, and ends with `next: tessr system fetch`; after that line is run, it
-  prints the counter 2 and both numbers; `--json` before it gives `counter` null and `fetched` false;
+  numbers, before any fetch of the ledgers, `tessr status adr`, run from the command line, fetches once and prints the
+  counter 2 and both numbers; with the remote unreachable, it prints `counter unknown (ledgers not fetched)`, no
+  count of active numbers and no number, and ends with `next: tessr system fetch && tessr status adr`; after that
+  line is run with the remote reachable, it prints the counter 2 and both numbers; `--json` before it gives `counter`
+  null and `fetched` false (amended on 2026-12-08, to sign);
+- (amended on 2026-12-08, to sign) in a fresh clone of a remote whose `main` declares one registry, `ercs` (prefix
+  `ERC`, `file_name = "erc-{n}.md"`), over `ERCS/erc-20.md` and `ERCS/erc-721.md`, and holds no Ledger: `tessr
+  status`, run from the command line, fetches once, exits 0, its `ercs` row's `COUNTER` reads 721 and the line `  ercs
+  absent, judged as its initialisation` follows it, and it prints no `next:`; `tessr status ercs` prints `counter 721
+  (absent, judged as its initialisation)` and lists `ERC-20` and `ERC-721`; `--json` gives `ercs` the `counter` 721
+  and `"projected": true`; a second `tessr status` prints the same bytes. With `ERCS/notes.md` added to `main`, the
+  row reads `-`, `tessr status ercs` prints `counter none (no ledger; its initialisation does not decide everything)`
+  and no number, and both end with `next: tessr setup converge && tessr adopt ERCS/notes.md --plan`. With the remote
+  unreachable, the row reads `unknown` and `tessr status` ends with `next: tessr system fetch && tessr status`, which,
+  run as printed once the remote is reachable, answers as the first command. No `next:` of `status` in that
+  repository is `tessr system fetch` alone;
 - `tessr status adr` sends the engine exactly one request, and a working-tree edit the test makes while that request is
   held yields an answer whose Registry line and list describe the same tree;
 - `tessr status nope` is refused, exit 1, with the code a request for an undeclared Registry gets; `tessr status adr

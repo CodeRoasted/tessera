@@ -761,7 +761,8 @@ with, including on the commits that change the configuration itself.
       failed), they give `E-CHECK-LEDGER` with `next: tessr system fetch && tessr resolve <the Address as typed>`
       (`brief` for `brief`): the command-line read that follows the fetch makes its own, so the line never leads back
       to itself, as `tessr system fetch` alone would. `E-RESOLVE-UNKNOWN` stays the answer for a number the Ledger, or
-      its projection, does not hold. **Why `E-CHECK-LEDGER`, not `E-RESOLVE-UNKNOWN`:** exit 1 and `the id was never
+      its projection, does not hold. `tessr status` reads the same projection for its counter, by the same rule and
+      the same `next:` (ADR-26.2.4). **Why `E-CHECK-LEDGER`, not `E-RESOLVE-UNKNOWN`:** exit 1 and `the id was never
       allocated` are a verdict on the number; before the first convergence nothing has decided the number, so the
       read answers that it cannot judge, exit 2, with the item that blocks it, the same words a check prints. A
       client that branched on `E-RESOLVE-UNKNOWN` to correct an address now meets exit 2, which `resolve` already

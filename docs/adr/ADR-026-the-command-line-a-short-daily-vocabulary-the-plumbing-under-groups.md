@@ -343,6 +343,33 @@ may filter on and what each filter leaves, with no text.
     none (no ledger)`. **What breaks if this is wrong:** a second clone of a registry holding two entries read
     `counter none (no ledger) · 0 active` with no `next:`: an empty registry, stated as a fact, where the clone had
     only not fetched.
+    - *Amended* on 2026-12-08 (to sign; not built): **before the first convergence, `status` reads the
+      projection.** From the build of the adoption audit's fixes: in a repository of one Registry declared before
+      any Ledger existed, `tessr status` printed `COUNTER unknown` and `next: tessr system fetch`; the fetch found no
+      Ledger, and the next `status` printed the same line, a `next:` that leads back to itself, as `check`'s did
+      before ADR-8.2's amendment of 2026-12-07.
+      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once,
+        as section 2.8 says of `check`, `brief` and `resolve`, when a declared Registry's Ledger is absent from the
+        view and not read as its projection (below); that fetch shows the ledgers were fetched (ADR-8.2). A fresh
+        clone's `status` therefore prints the counters it fetched, and `counter unknown (ledgers not fetched)`
+        remains for a fetch that failed, with the `next:` below.
+      - **The counter.** A Registry whose Ledger is absent where the clone shows the ledgers were fetched (another
+        Ledger present, Local mode, or that fetch) is read as its projection (ADR-8.2): its `COUNTER` is the
+        projection's counter, and a line after the registries' rows, `  <key> absent, judged as its initialisation`, one per
+        such Registry in key order, says that no Ledger holds it yet; `status <registry>` prints `counter <n>
+        (absent, judged as its initialisation)` and lists the projection's numbers as `list` lists bound ones;
+        `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the projection does
+        not decide everything, the counter reads `-`, `status <registry>` prints `counter none (no ledger; its
+        initialisation does not decide everything)` and lists no number, and the run ends with the `next:` that
+        `check` gives that Ledger's `E-CHECK-LEDGER`, the first such Registry's in key order. `counter none (no
+        ledger)` is no longer printed for an absent Ledger.
+      - **The `next:` where no fetch was observed.** When the fetch fails and nothing else shows the ledgers were
+        fetched, `unknown` stays, and the `next:` is
+        `tessr system fetch && tessr status` (`tessr status <registry>` for a Registry asked), whose second command
+        makes its own fetch, so the line never leads back to itself. The exit code stays 0.
+      - **What breaks if this is wrong:** `tessr status` is what an agent runs first (the instructions `tessr setup
+        agents` writes tell it to); a `next:` that loops leaves it, and its owner, without the counter of a
+        Registry whose numbers every other verb already reads.
 - **One answer, one coordinate.** `status <registry>` is served by one engine request, `POST /v1/registry`, a read,
   and carries one stamp: two requests could read two trees, and the header and the list would then describe
   different coordinates under one stamp. The MCP door does not call it: its `kinds` and `list` tools answer what it
