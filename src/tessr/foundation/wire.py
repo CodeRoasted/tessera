@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import quantity, stated_version
-from .errors import TesseraError, fail, operand
+from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 """The configuration's file (UG-15), which the engine reads and a door names: the configuration line of a working tree
@@ -539,6 +539,49 @@ DEBT_STAKES = ("For each one asked below: debt (judged and counted, never blocks
 DEBT_QUESTION = "Keep it as debt, record it as history, exclude it, or fix it?"
 DEBT_INIT_SUBJECT = "the registries declared above give"
 """What `init`'s debt line says gives the findings; `setup declare` says `declaring <key> gives`."""
+
+
+INIT_COMMAND = "tessr init"
+"""`init` as the debt record's `wrapped_next` names it, before `--plan --json` (ADR-26.2.25.2)."""
+
+
+def wrapped_finding(finding: Diagnostic | dict[str, Any]) -> str:
+    """A finding a stop wraps, as the stop's `found` and the debt line write it (ADR-26.2.25.2): `<code> at
+    <location>: <message> (found <found>)`; from the finding or its wire form."""
+    shown = finding.to_json() if isinstance(finding, Diagnostic) else finding
+    return f"{shown['code']} at {shown['location']}: {shown['message']} (found {shown['found']})"
+
+
+def debt_unjudged(stop: Diagnostic, command: str) -> dict[str, Any]:
+    """The debt record of a run whose check cannot judge (ADR-26.2.25.2): `computed` false, the stop as data,
+    `stop` and each finding it wraps, `wrapped`, in the wire form of a finding, in its order, and, when it wraps two
+    or more, `wrapped_next`, `command` (the run's command as typed, without `--plan`) with `--plan --json`, which
+    lists them all; `reason`, every wrapped finding in full (`debt_unjudged_text`)."""
+    record: dict[str, Any] = {"computed": False, "units": [], "stop": stop.to_json(),
+                              "wrapped": [finding.to_json() for finding in stop.wrapped]}
+    if len(stop.wrapped) > 1:
+        record["wrapped_next"] = f"{command} --plan --json"
+    return {**record, "reason": debt_unjudged_text(record, whole=True)}
+
+
+def debt_unjudged_text(debt: dict[str, Any], whole: bool = False) -> str:
+    """The cause a debt record that was not computed names, rendered from its `stop`, `wrapped` and `wrapped_next`
+    (ADR-26.2.25.2): `<code>: <message>; found <found>` for a stop that wraps no finding; else `<wrapped>, so <code>:
+    <message>`, the wrapped findings joined by `; `, or, unless `whole` (the record's `reason`), when it wraps several,
+    the first one and a count, `<first>, and <n> more, so <code>: <message>; read them all: <wrapped_next>`."""
+    stop, wrapped = debt["stop"], debt["wrapped"]
+    cause = f"{stop['code']}: {stop['message']}"
+    if not wrapped:
+        return f"{cause}; found {stop['found']}"
+    if whole or len(wrapped) == 1:
+        return f"{'; '.join(wrapped_finding(finding) for finding in wrapped)}, so {cause}"
+    return (f"{wrapped_finding(wrapped[0])}, and {len(wrapped) - 1} more, so {cause}; read them all: "
+            f"{debt['wrapped_next']}")
+
+
+def debt_unjudged_line(debt: dict[str, Any]) -> str:
+    """The text line of a debt record that was not computed (`debt_unjudged_text`)."""
+    return f"debt: not computed: {debt_unjudged_text(debt)}"
 
 
 def debt_root_file(unit: dict[str, Any]) -> bool:

@@ -207,12 +207,22 @@ def test_ac394_a_second_numbering_excluded_at_its_own_question_is_not_asked_abou
     assert not any(path.startswith("technical_docs/history/") for path in citations["debt"]), citations
 
 
+SHALLOW = ("debt: not computed: E-CHECK-SHALLOW: this clone is shallow, so the identity of cited sections cannot be "
+           "judged; found a shallow clone")
+"""AC-394's bullet amended on 2026-12-08: a stop that wraps no finding is named by its three fields."""
+
+
 def test_ac394_a_draft_its_check_cannot_judge_prints_not_computed_asks_nothing_and_writes_no_debt(world):
     repo = acme(world, "acme-shallow", depth=1)
     assert world.git(repo, "rev-parse", "--is-shallow-repository") == "true"
     plan = world.tessr(repo, "init", "--plan")
     not_computed = [line for line in plan.out.splitlines() if line.startswith("debt: ")]
-    assert len(not_computed) == 1 and not_computed[0].startswith("debt: not computed: E-CHECK-SHALLOW: "), plan.out
+    assert not_computed == [SHALLOW], f"a stop that wraps no finding names what it found\nexpected: {SHALLOW}\n{plan.out}"
+    as_json = world.tessr(repo, "init", "--plan", "--json")
+    debt = as_json.json()["steps"][0]["answer"]["debt"]
+    assert (debt["computed"], debt["reason"], debt["units"]) == (False, SHALLOW.removeprefix("debt: not computed: "), []), \
+        debt
+    assert (debt["stop"]["code"], debt["wrapped"], "wrapped_next" in debt) == ("E-CHECK-SHALLOW", [], False), debt
     done = asked(world, repo, declaring("acme-shallow")).finish()
     assert done.code == 0, done.shown()
     assert not_computed[0] in done.out.decode("utf-8").splitlines(), done.shown()
