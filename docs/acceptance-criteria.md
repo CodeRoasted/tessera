@@ -3804,11 +3804,12 @@ On a fixture clone with an engine, through `/v1/locate`, `/v1/citers` (unstamped
 same request on the same clone:
 
 - **A hit builds nothing**: a request repeated with nothing changed builds no graph, spawns exactly the key's four git
-  processes (`show-ref --head`, `config --list`, `ls-files -m -o --exclude-standard`, `check-attr -a`) and answers
-  the same bytes. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement records a
-  reason, a Released number and a removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of
-  those citations, so that every member a request computes lazily from history is computed by the first request and
-  read from the kept graph by the repeat.
+  processes (`show-ref --head`, `config --list`, `ls-files -m -o --exclude-standard`, `check-attr -a`) and answers the
+  same bytes; on the scopes fixture AC-423 describes, in `priv` with `pub`'s store fetched, the key's processes in
+  `priv` and (decided, not built) `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
+  four reads is repeated on a buffer citing a retired Entry whose retirement records a reason, a Released number and a
+  removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those citations, so that every member
+  a request computes lazily from history is computed by the first request and read from the kept graph by the repeat.
 - **One test per input of the key.** Each warms the slot, changes that one input and nothing else the key reads, and
   repeats the request: the request builds a graph, and its answer is byte-identical to the fresh answer. Where an item
   says *differs*, the fixture makes that answer differ from the first one, so the test cannot pass on a kept answer:
@@ -3833,7 +3834,19 @@ same request on the same clone:
   12. a buffer's disk presence: an ignored path the disk holds, open in a buffer, deleted from the disk while the
       buffer stays open;
   13. the remote's HEAD record alone: in remote mode, `git remote set-head origin feature`, with `origin/feature` at
-      the commit of `origin/main`, so that every ref resolves to the object it resolved to before.
+      the commit of `origin/main`, so that every ref resolves to the object it resolved to before;
+  14. (decided, not built) a Scope's store, on the names fixture of scopes AC-434 describes, in `priv`, a buffer citing
+      `pub::Fresh start` and `pub::ADR-<k>`, and no ref of `priv` moving in any case:
+      - the store created: `pub` never fetched, then `tessr system fetch` in `priv` after `pub` declared `Fresh start`
+        (`tessr mint lexicon "Fresh start"`, landed) (*differs*: the token covers `pub::Fresh start`, where it covered
+        `pub::Fresh`);
+      - the store's tip ref alone moved, with `git update-ref` in the store, from the commit of `pub` before it declared
+        `Fresh start` to the commit that declares it (*differs*: the same token);
+      - one Ledger ref of the store alone moved, from the commit before `pub` granted `ADR-<k>` to the commit that
+        grants it, the tip holding `ADR-<k>`'s document throughout (*differs*: the token at `pub::ADR-<k>` carries
+        `refused`, then carries none);
+      - the store's `shallow`, `info/grafts` and `objects/info/alternates`, and a value set in its configuration, each
+        written in its own test.
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
@@ -3847,7 +3860,10 @@ same request on the same clone:
   set the test declares (the working tree, the Derived index, the package's own resources, the
   git subcommands the build runs when the criterion lands, and in the system temporary directory only the scratch
   object directories whose names start `tessr-objects-`), the build holding a modified, an untracked and a buffered
-  path, so that it hashes each.
+  path, so that it hashes each. The same holds (decided, not built) on the names fixture of scopes AC-434 describes,
+  in `priv` with `pub`'s store fetched and `tessera.scope.pub.clone` naming `pub`'s clone, the build citing
+  `pub::ADR-1` and `pub::Ledger`: every git process runs in `priv` or in `pub`'s store, and each one's subcommand is
+  in the set the test declares for its directory.
 - **The git index is never written**: with a tracked file touched so that its stat data is stale, the index file's
   bytes are unchanged after every request of a session, warm and cold.
 - **A session**: 200 scripted steps, each one change of the list above or a buffer edit, every step's four reads
@@ -9717,7 +9733,10 @@ In `priv` of the scopes fixture AC-423 describes, whose own `ADR-1` exists:
 - `priv::ADR-1`, the repository's own scope written, is a local Citation of `ADR-1`;
 - in markdown code, `pub::ADR-1` cites nothing; in a link destination it is a foreign Citation;
 - with a declared name `adrs`, `adrs::ADR-1` cites no name, and in prose `adrs` still cites its name;
-- the language server's semantic tokens give `pub::ADR-1.2` one range covering the scope, `::` and the Address.
+- the language server's semantic tokens give `pub::ADR-1.2` one range covering the scope, `::` and the Address;
+- (decided, not built) with `pub`'s store fetched, the token of `pub::ADR-9`, which `pub` never allocated, carries
+  `refused`, and the session publishes `E-CITE-UNKNOWN` at it; the tokens of `pub::ADR-1`, `pub::ADR-1.2` and
+  `pub::ADR-2` carry no modifier; with `pub` never fetched, no token of the file carries `refused`.
 
 ## AC-425 — A foreign scope the configuration does not declare is refused, so a repository cites only the scopes it declares
 
@@ -9925,7 +9944,11 @@ On the names fixture of scopes AC-434 describes, in a markdown file of `priv`:
 - `pub` renaming `Ledger` to `Journal` (`tessr fix name Ledger Journal` in `pub`, landed): before `priv` fetches,
   `pub::Ledger` stays verified; after, a full `check` refuses it `E-CITE-NAME-RETIRED` with the rewrite to
   `pub::Journal`, and a commit of `priv` that does not change the citing file passes the commit hook;
-- with `pub` never fetched, each of these is unverified, a notice and no finding, and the exit is that of the rest.
+- with `pub` never fetched, each of these is unverified, a notice and no finding, and the exit is that of the rest;
+- (decided, not built) the language server's semantic tokens, with `pub` fetched, mark `refused` the token of
+  `pub::Old name`, on each line it covers, and the token at `pub::Ledgr`, each under the diagnostic the session
+  publishes there, and mark none of `pub::Ledger`, `pub::desired` and `pub::Knowledge base`; with `pub` never fetched,
+  none of them.
 
 ## AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope
 

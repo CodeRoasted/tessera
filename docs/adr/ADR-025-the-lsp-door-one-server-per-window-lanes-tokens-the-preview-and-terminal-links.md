@@ -228,13 +228,20 @@ record states why the door is built as it is, where a choice was made between de
     editor's own hover have stopped making, for as long as no buffer changes: a foreign Citation flagged as never
     allocated for days after its Scope granted it. Fetching in the door, a slow remote freezes the squiggles of every
     open buffer, and a keystroke can reach the network.
-- **A token is `refused` exactly where a diagnostic stands.** `refused` marks a Citation that opens nothing and
-  at which a diagnostic of the same judgement stands; an ignored finding stands as no diagnostic and paints no
-  token `refused`. A token is painted from the tree as it stands when the editor asks for it, a diagnostic from the
-  last judgement. After a buffer change the editor asks for the tokens itself; after a judgement a change of the
-  working tree started, the server sends `workspace/semanticTokens/refresh` to a client that declares
-  `workspace.semanticTokens.refreshSupport`, so the token turns red with its diagnostic and no gesture. Once the
-  judgement that follows the last change is published, no token is red without its reason in the Problems list.
+- **A token is `refused` exactly where a diagnostic stands.** `refused` marks a Citation that opens nothing and at which
+  a diagnostic of the same judgement stands; an ignored finding stands as no diagnostic and paints no token `refused`. A
+  token is painted from the tree as it stands when the editor asks for it, a diagnostic from the last judgement. After a
+  buffer change the editor asks for the tokens itself; after a judgement a change of the working tree started, the
+  server sends `workspace/semanticTokens/refresh` to a client that declares `workspace.semanticTokens.refreshSupport`,
+  so the token turns red with its diagnostic and no gesture. Once the judgement that follows the last change is
+  published, no token is red without its reason in the Problems list. A foreign Citation and a foreign name are under
+  the same rule (decided, not built), whatever their Scope: `refused` where `check --tree worktree`, fetching nothing,
+  refuses them at their store's coordinate, by the verdict `check` computes (ADR-33.2.4, ADR-33.2.11), never by a second
+  rule of the door's; an unverified one, its Scope never fetched, carries none, as no diagnostic stands there. **What
+  breaks if this is wrong:** a foreign Citation refused while its token stays plain reads as a link under a squiggle,
+  and the colour no longer contradicts a stale key (section 2.10), so the second producer is blind to every foreign
+  input; a verdict the door computes by its own rule paints red where no diagnostic stands, the failure this section
+  exists to prevent.
 - **The editor's diagnostic hover says why; the server's hover is the card.** A diagnostic stands at a Citation
   when its range is the Citation's, as every error located at a Citation covers it whole (section 2.7), so a client
   shows it from any character of the token with its own rendering of diagnostics: VS Code adds every diagnostic
@@ -309,10 +316,12 @@ column says:
 | the moves file, whose `section` lines the identity of cited sections follows and whose `adopt` lines make a candidate a draft | the Judged tree's `.tessera/moves`, outside the Citation scope | its bytes, or its absence |
 | this clone's High-water marks, which a judgement reads a Ledger behind its mark at (ADR-2.2, rule 1) | `Allocator.marked`, `Runtime.high_water_read` | the bytes of `high-water.json`, or its absence |
 | the editor buffers | `WorktreeTree.overlay`, which takes a buffer only where the disk holds a regular file | each buffer's path and bytes, in path order (UTF-8 bytes), and whether the disk holds a regular file at that path |
+| (decided, not built) each Scope's store (ADR-33.2.3), a bare repository under the worktree's own git directory: the foreign tip, Ledger heads, reset refs and floors as last fetched, which give a foreign name its extent and status and a foreign Citation its verdict | `scopes.opened` and `held_refs`, from `with_foreign_names` and the classification's verdicts (section 2.6.1) | the listing of `$GIT_DIR/tessera/scopes/`: each directory `<scope>.git`, in name order (UTF-8 bytes), with the bytes of its `HEAD` or its absence; then each store holding a `HEAD`, read as the clone's own git directory is read above: every ref with the object it resolves to (`git for-each-ref`, replace refs included), its configuration as git resolves it (`git config --list -z`, both run in the store), and the bytes of its `shallow`, `info/grafts` and `objects/info/alternates`, or their absence |
 
 Each item enters the digest as a fixed tag, its length and its bytes, in the table's order, so that two different sets
 of inputs never give one key. The key's first four git processes start together and their order of completion
-changes nothing. The `symbolic-ref` reads start once the configuration's listing has named the remotes. No input leaves the key to save time.
+changes nothing; each store's two git processes (decided, not built) start with them. The `symbolic-ref` reads start
+once the configuration's listing has named the remotes. No input leaves the key to save time.
 
 **Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine
 whose build digest differs from its own, UG-21.1); its environment, which every `Git` copies from the process and no
@@ -325,8 +334,9 @@ change, which stopping the engine covers.
 
 **Not inputs**: the clock (no module the build runs reads one); the network (the
 reads never fetch, and refs are read as last fetched); the Derived index and the record cache (keyed by content, so
-deleting them changes no answer); every other file of `$GIT_DIR/tessera/` (`high-water.json`, `doors.json`,
-`engine.json`, `clone-id`), which the build does not read; and the system temporary directory, where the build reads
+deleting them changes no answer); every other file of `$GIT_DIR/tessera/` (`doors.json`, `engine.json`, `clone-id`, and
+beside each store the record of its last failed fetch and of the tip it kept out, which `check`'s notice reads and no
+verdict does), which the build does not read; and the system temporary directory, where the build reads
 back only what it wrote there in the same call. `Git.committed_bytes` names the blob of each path it hashes (modified,
 untracked or buffered) with `hash-object`, which writes no object; for a blob git converted (its id is not the id of the
 bytes read) and the repository's store does not hold, it creates a scratch object directory there
@@ -358,7 +368,7 @@ debris in the clone instead of where the system cleans.
   either stored graph answers every request whose key matches it. What a kept graph computes lazily for later
   requests (the Citation table's reverse map, spans, the history `resolve` reads) is a function of the key alone,
   published whole once complete and never filled in place, and computed at most once per graph, since a member
-  recomputed per request would make a hit run git processes beyond the key's four. **What breaks if this is wrong:**
+  recomputed per request would make a hit run git processes beyond the key's. **What breaks if this is wrong:**
   with a lock, the lanes of section 2.2 serialise on the slot, and a gesture waits behind work it does not need;
   without immutable publication, a reader on another lane reads a member half filled.
 - **One slot, not one per editor.** The five reads of one editor send the same buffers, so they share a key until a
@@ -379,16 +389,34 @@ debris in the clone instead of where the system cleans.
   show the miss. As built, a missed input lags the five reads (a title, a line, a list of citers, a colour) while
   the diagnostics stay current, until the next change of any input; no verb drops the slot alone, since a missed
   input is a defect of the key, fixed by adding it to the table and its test to AC-225.
+- **A Scope's store is keyed as the clone's own git directory is** (decided, not built). The build reads each store
+  through git, at the refs it holds: the tip gives a foreign name's declaration and a foreign Address's document, the
+  Ledger heads its binding and its grant. So the store enters the key by the rows of the table that apply to a bare
+  repository, refs, configuration and history files, and by no narrower summary. Every store on the disk is keyed, not
+  only the declared Scopes': the key is computed before the build reads a configuration, and which configuration it
+  reads (the working tree's, a buffer's, the default branch's) the build decides; a store of a Scope no configuration
+  declares costs its two processes and a miss when it moves, never a wrong answer. Each process runs in the store at
+  every key, never through `held_refs`' memory of the request: the key computed after the build must read the store
+  again, or a fetch during the build would pass both keys. **What breaks if this is wrong:** with no store in the key, a
+  `tessr system fetch` that moves only a store, the usual fetch of a Scope, leaves every editor read answering from the
+  graph built before it: a foreign name's token keeps its old extent and a foreign Citation its old colour, while the
+  diagnostics, which never read the slot, have moved, until any other input changes. With the tips alone, a Ledger act
+  of the Scope that lands no commit on its default branch (a binding of a name declared earlier, a grant whose document
+  landed first, a retirement) moves a verdict and no key. **The cost:** two git processes per store, started with the
+  key's first four; this repository declares no Scope, so its published budget is unchanged.
 - **The fence makes the enumeration checkable.** A derived-index record's key names exactly the bytes its value was
-  computed from, by construction (ADR-6.2); the slot's key covers the inputs the table above lists, by enumeration, and an
-  enumeration is complete only for the build as it stands. A test runs a cold build under an audit of its reads, every
-  file the process opens and every git subcommand it spawns, and fails on one outside a declared set: the working
-  tree, the Derived index, the package's own resources, the git subcommands the build runs, and in the system
-  temporary directory only the scratch object directories `committed_bytes` creates, by their prefix
-  `tessr-objects-`. That directory is declared by the prefix, never whole: a file opened there under another name, a
-  configuration or a cache another program left, could carry an input. So a change that adds a read to the build
-  fails the fence and reopens the table before it lands. **What breaks if this is wrong:** without the fence, a new
-  read joins the build silently, and the first sign is a colour that lags its diagnostic in someone's editor.
+  computed from, by construction (ADR-6.2); the slot's key covers the inputs the table above lists, by enumeration, and
+  an enumeration is complete only for the build as it stands. A test runs a cold build under an audit of its reads,
+  every file the process opens and every git subcommand it spawns, and fails on one outside a declared set: the working
+  tree, the Derived index, the package's own resources, the git subcommands the build runs, and in the system temporary
+  directory only the scratch object directories `committed_bytes` creates, by their prefix `tessr-objects-`. That
+  directory is declared by the prefix, never whole: a file opened there under another name, a configuration or a cache
+  another program left, could carry an input. So a change that adds a read to the build fails the fence and reopens the
+  table before it lands. A read the fence's clone does not exercise is not audited, so the clone exercises every kind of
+  git directory the build reads (decided, not built): it cites a fetched Scope's Address and name, with the Scope's
+  clone setting set, and the audit admits a git process in the clone or in one of its stores alone, each with its
+  declared subcommands. **What breaks if this is wrong:** without the fence, a new read joins the build silently, and
+  the first sign is a colour that lags its diagnostic in someone's editor.
 - **It is no watcher** (ADR-15): nothing runs between requests, nothing watches files or refs, and each request reads
   its key's inputs itself. Like the record cache, it is filled on demand by the request that needs it.
 
