@@ -1,8 +1,16 @@
 # The test suite's macOS leg: the parts tests.yml runs on Linux, the same selection by event and the same pytest step,
 # on hosted macOS runners, with no `continue-on-error`. Its verdict `macos` reads its parts as `linux` reads the Linux
 # ones (tools/tests_ran.py). It is not a required check; the README and the guide say Tessera runs on macOS, and this
-# leg is the run that carries that claim. It is a workflow of its own so that `verdict`, which a `tests` run's
-# completion starts, never waits for it; its own completion starts `verdict` again (verdict.yml).
+# leg is the run that carries that claim.
+# What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
+# runs what it is given, on the branch it names (`gh workflow run tests-macos --ref <branch>`), which is how a pull
+# request's author tests it on macOS. Neither a pull request nor a push starts a run: the parallel half is 5 jobs of
+# 25 to 40 min on runners of which an account runs at most 5 at once, so on every pull request push they held every
+# macOS slot. No run is of the event `pull_request`, so `verdict` never runs after this workflow (verdict.yml), and no
+# head drafts here: the job `drafting` that tests.yml holds answers only a pull request.
+# The schedule starts at minute 37 of 00, 06, 12 and 18 UTC: off the hour that GitHub's scheduler delays, and 20 min
+# after tests-windows.yml's, so the two legs' first parts never compete for the account's concurrent-job limit at once.
+# A run is never cancelled: each ends with a verdict, and one 6 hours later never meets it.
 # The runner is macos-26, the image `macos-latest` names on 2026-12-06 (macOS 26, arm64, 3 M1 vCPUs, 7 GB), pinned as
 # the other legs pin ubuntu-24.04 and windows-2025, so that GitHub moving `-latest` to another macOS never changes,
 # unannounced, what a green run of this leg says. A standard runner is free and unlimited on a public repository, and
@@ -12,13 +20,9 @@
 # and 47690634957, 2026-12-06): the slices' pytest times 1453 s to 2310 s, their jobs 25 min 22 s to 39 min 28 s from
 # start to end, each job's tools about 2 min. Each part's `timeout-minutes` is 60, the longest job measured and a half
 # again. The slow part has not run on macOS yet; the Linux one takes 522 s to 638 s.
-# A head that drafts acts runs no test here either: the job `drafting` is tests.yml's.
 # No self-hosted runner, ever: this repository is public, and a fork's pull request would run on the box.
 name: tests-macos
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       marks:
@@ -32,7 +36,7 @@ on:
         options: ["3.12", "3.13", "3.14"]
         default: "3.12"
   schedule:
-    - cron: "23 3 * * *"
+    - cron: "37 0,6,12,18 * * *"
 permissions:
   contents: read
 env:
@@ -48,47 +52,18 @@ env:
   VSCODE_VERSION: "1.146.0"
 concurrency:
   group: tests-macos-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 jobs:
-  # Whether the head drafts acts, on the App's word alone: the Default branch's reader, never this tree's.
-  drafting:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      checks: read
-      contents: read
-    outputs:
-      drafting: ${{ steps.drafting.outputs.drafting }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: ci
-          persist-credentials: false
-      - name: does this head draft acts
-        id: drafting
-        shell: bash
-        env:
-          READ_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        # A reader that cannot answer (a Default branch whose ci/validator.py predates `drafting`) runs every test.
-        run: |
-          python3 -I ci/validator.py drafting || {
-            echo "::warning title=tests::the Default branch's reader did not answer, so every test runs"
-            echo "drafting=false" >> "$GITHUB_OUTPUT"
-          }
-  # The macOS leg: the same parts as the Linux leg, on hosted macOS runners, in parallel with it. Every tool the Linux
+  # The macOS leg: the same parts as the Linux leg, on hosted macOS runners. Every tool the Linux
   # parts install is installed here from its macOS arm64 download, checked against its sha256; zsh is the system's.
   macos-part:
     name: macos part ${{ matrix.part }}
-    needs: [drafting]
-    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "slow"]' || '["1", "2", "3", "4", "5"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "slow"]') }}
     env:
       PART: ${{ matrix.part }}
       SHARDS: "5"
@@ -217,8 +192,8 @@ jobs:
   # The macOS leg's verdict, as `linux` is the Linux leg's, over the macOS parts alone, so neither leg waits for the
   # other. It is not a required check.
   macos:
-    if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [drafting, macos-part]
+    if: ${{ always() }}
+    needs: [macos-part]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

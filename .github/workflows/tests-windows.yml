@@ -1,9 +1,16 @@
 # The test suite's Windows leg, the one RUL-116 schedules: the parts tests.yml runs on Linux, the same selection by
 # event and the same pytest step, on hosted Windows runners, with no `continue-on-error`. Its verdict `windows` reads
-# its parts as `linux` reads the Linux ones (tools/tests_ran.py). It is a required check, as `linux` is, by main's
-# ruleset (read on 2026-12-06). It is a workflow of its own so that the `tests` run that holds `linux` completes, and
-# starts `verdict`, without waiting for it; this run's own completion starts `verdict` again, which then judges
-# `windows` (verdict.yml's `workflow_run` list, which tests/system/test_action.py keeps complete).
+# its parts as `linux` reads the Linux ones (tools/tests_ran.py). It is not a required check.
+# What runs, by event (the Founder's decision of 2026-12-08): the schedule, every 6 hours, runs `all`, and a dispatch
+# runs what it is given, on the branch it names (`gh workflow run tests-windows --ref <branch>`), which is how a pull
+# request's author tests it on Windows. Neither a pull request nor a push starts a run: the parallel half is 10 jobs of
+# 16 to 38 min, and on every pull request push it held the runners that the other pull requests waited for. No run is
+# of the event `pull_request`, so `verdict` never runs after this workflow and never judges `windows` (verdict.yml,
+# ci/validator.py `required_jobs`, which refuses a required check no pull request runs), and no head drafts here: the
+# job `drafting` that tests.yml holds answers only a pull request.
+# The schedule starts at minute 17 of 00, 06, 12 and 18 UTC, off the hour that GitHub's scheduler delays;
+# tests-macos.yml starts 20 min later, so the two legs' first parts never compete for the account's concurrent-job
+# limit at once. A run is never cancelled: each ends with a verdict, and one 6 hours later never meets it.
 # Measured on windows-2025, 4 vCPUs, Python 3.12.10, the parallel half in 10 slices (run 47404904292, 2026-12-04):
 # the slices' pytest times 904 s to 2209 s, their jobs 16 min 21 s to 38 min 0 s from start to end. Two slices take
 # 37 and 38 min, each holding one of the two longest tests, AC-8's two clones on two branches (2110 s) and AC-473's
@@ -11,13 +18,9 @@
 # shorten the run, and the count stays 10 (the other eight end in 16 to 21 min). Each part's `timeout-minutes` is
 # 60, the longest job measured and a half again, so a hung part fails within the hour (the first run of this leg,
 # 47389098253, on Python 3.11, ran parts for up to 41 min, and run 47398722702's part 1 hung past 90 min).
-# A head that drafts acts runs no test here either: the job `drafting` is tests.yml's.
 # No self-hosted runner, ever: this repository goes public, and a fork's pull request would run on the box.
 name: tests-windows
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       marks:
@@ -31,7 +34,7 @@ on:
         options: ["3.12", "3.13", "3.14"]
         default: "3.12"
   schedule:
-    - cron: "23 3 * * *"
+    - cron: "17 0,6,12,18 * * *"
 permissions:
   contents: read
 env:
@@ -47,49 +50,20 @@ env:
   VSCODE_VERSION: "1.146.0"
 concurrency:
   group: tests-windows-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 jobs:
-  # Whether the head drafts acts, on the App's word alone: the Default branch's reader, never this tree's.
-  drafting:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      checks: read
-      contents: read
-    outputs:
-      drafting: ${{ steps.drafting.outputs.drafting }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: ci
-          persist-credentials: false
-      - name: does this head draft acts
-        id: drafting
-        shell: bash
-        env:
-          READ_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        # A reader that cannot answer (a Default branch whose ci/validator.py predates `drafting`) runs every test.
-        run: |
-          python3 -I ci/validator.py drafting || {
-            echo "::warning title=tests::the Default branch's reader did not answer, so every test runs"
-            echo "drafting=false" >> "$GITHUB_OUTPUT"
-          }
-  # The Windows leg: the same parts as the Linux leg, on hosted Windows runners, in parallel with it. The parallel half
+  # The Windows leg: the same parts as the Linux leg, on hosted Windows runners. The parallel half
   # is cut in more slices (`SHARDS` 10), since a test there costs several times its Linux time; every tool the Linux
   # parts install but fish and zsh, which have no Windows build, is installed from its Windows download, checked
   # against its sha256. Git Bash runs each step (`shell: bash`): a path handed to Windows is converted by `cygpath`.
   windows-part:
     name: windows part ${{ matrix.part }}
-    needs: [drafting]
-    if: ${{ needs.drafting.outputs.drafting == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
     runs-on: windows-2025
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "slow"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]') }}
+        part: ${{ fromJSON(inputs.marks == 'slow' && '["slow"]' || '["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "slow"]') }}
     env:
       PART: ${{ matrix.part }}
       SHARDS: "10"
@@ -195,10 +169,10 @@ jobs:
           retention-days: 1
           overwrite: true
   # The Windows leg's verdict, as `linux` is the Linux leg's, over the Windows parts alone, so neither leg waits for the
-  # other. It is a required check, like `linux`.
+  # other. It is not a required check.
   windows:
-    if: ${{ always() && needs.drafting.outputs.drafting != 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || !github.event.repository.private) }}
-    needs: [drafting, windows-part]
+    if: ${{ always() }}
+    needs: [windows-part]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

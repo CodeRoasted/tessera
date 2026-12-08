@@ -880,7 +880,7 @@ def test_verdict_runs_when_any_workflow_that_can_define_a_required_check_complet
     triggers = workflow("verdict")["on"]["workflow_run"]["workflows"]
     expected = sorted(name for name, on in events.items() if on & {"pull_request", "pull_request_review"})
     assert sorted(triggers) == expected, f"verdict.yml's workflow_run triggers {sorted(triggers)}, not {expected}"
-    for check in ("tessera", "linux", "windows", "identity"):
+    for check in ("tessera", "linux", "identity"):
         assert any(check in jobs[name] for name in triggers), f"no workflow verdict runs after defines {check}"
 
 
@@ -1056,17 +1056,25 @@ def the_tests_workflow(name: str = "tests") -> dict:
 
 @pytest.mark.reads_repository
 def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_never_skip_a_verdict_job_otherwise():
-    """Every part waits for `drafting` and runs only on its `false`; `linux` and `windows` run unless it says `true`,
-    so a `drafting` job that failed leaves them to fail on parts that never ran, never skipped. The Windows and macOS
-    legs are workflows of their own, so the `tests` run that holds `linux` completes, and starts `verdict`, without
-    waiting for them; each one's own completion starts `verdict` again, which judges `windows`, and `macos` once a rule
-    requires it."""
-    linux, windows = the_tests_workflow()["jobs"], the_tests_workflow("tests-windows")["jobs"]
-    macos = the_tests_workflow("tests-macos")["jobs"]
+    """Every Linux part waits for `drafting` and runs only on its `false`; `linux` runs unless it says `true`, so a
+    `drafting` job that failed leaves it to fail on parts that never ran, never skipped. The Windows and macOS legs
+    run on no pull request and no push, every 6 hours and on dispatch (the Founder's decision of 2026-12-08: their
+    parts held the runners every pull request waited for), so they have no reader to ask, since `drafting` answers a
+    pull request alone; their schedules are off the hour and 20 min apart, and no run of theirs is ever cancelled."""
+    linux = the_tests_workflow()["jobs"]
     assert set(linux) == {"drafting", "part", "linux", "unicode-15"}, sorted(linux)
-    assert set(windows) == {"drafting", "windows-part", "windows"}, sorted(windows)
-    assert set(macos) == {"drafting", "macos-part", "macos"}, sorted(macos)
-    assert linux["drafting"] == windows["drafting"] == macos["drafting"], "one reader, the same in every leg"
+    crons = []
+    for leg in ("windows", "macos"):
+        loaded = the_tests_workflow(f"tests-{leg}")
+        jobs = loaded["jobs"]
+        assert set(jobs) == {f"{leg}-part", leg}, sorted(jobs)
+        assert set(loaded["on"]) == {"schedule", "workflow_dispatch"}, (leg, loaded["on"])
+        assert loaded["concurrency"]["cancel-in-progress"] is False, (leg, loaded["concurrency"])
+        assert jobs[leg]["needs"] == [f"{leg}-part"] and jobs[leg]["if"] == "${{ always() }}", (leg, jobs[leg])
+        assert "needs" not in jobs[f"{leg}-part"] and "if" not in jobs[f"{leg}-part"], (leg, jobs[f"{leg}-part"])
+        [cron] = [entry["cron"] for entry in loaded["on"]["schedule"]]
+        crons.append(cron)
+    assert crons == ["17 0,6,12,18 * * *", "37 0,6,12,18 * * *"], crons
     reader = linux["drafting"]
     checkout = reader["steps"][0]
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}", checkout
@@ -1074,12 +1082,11 @@ def test_the_tests_skip_on_the_apps_word_read_by_the_default_branchs_reader_and_
     assert 'echo "drafting=false" >> "$GITHUB_OUTPUT"' in reader["steps"][1]["run"], "a reader that fails runs every test"
     assert "drafting=true" not in reader["steps"][1]["run"], "only the reader says a head drafts"
     assert reader["permissions"] == {"checks": "read", "contents": "read"}, reader["permissions"]
-    for jobs, name in ((linux, "part"), (linux, "unicode-15"), (windows, "windows-part"), (macos, "macos-part")):
-        assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
-            "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, jobs[name]["if"])
-    for jobs, name in ((linux, "linux"), (windows, "windows"), (macos, "macos")):
-        assert "drafting" in jobs[name]["needs"] and jobs[name]["if"].startswith(
-            "${{ always() && needs.drafting.outputs.drafting != 'true' && ("), (name, jobs[name]["if"])
+    for name in ("part", "unicode-15"):
+        assert "drafting" in linux[name]["needs"] and linux[name]["if"].startswith(
+            "${{ needs.drafting.outputs.drafting == 'false' && ("), (name, linux[name]["if"])
+    assert "drafting" in linux["linux"]["needs"] and linux["linux"]["if"].startswith(
+        "${{ always() && needs.drafting.outputs.drafting != 'true' && ("), linux["linux"]["if"]
 
 
 def a_drafts_check(identifier, conclusion, count="0", slug=None, status="completed"):
@@ -1798,8 +1805,9 @@ def required_rule(*contexts):
 
 @pytest.mark.reads_repository
 def test_verdict_judges_the_checks_the_rules_require_now_and_fails_closed_when_it_cannot_read_them():
-    """The rules are read at each run: `windows` is judged once a rule requires it and no longer once none does, each
-    check as the job of the one workflow file of the Default branch that defines it."""
+    """The rules are read at each run, each check as the job of the one workflow file of the Default branch that
+    defines it. A rule that requires `windows`, whose workflow no pull request runs since 2026-12-08, is refused with
+    the rule to change, never waited for: a pull request would otherwise wait for a job that never comes."""
     module = validator_module()
     without = Rules(200, required_rule("tessera", "linux", "identity", "verdict"))
     assert module.required_checks(without, "main") == [("identity", 15368), ("linux", 15368), ("tessera", 15368)]
@@ -1808,15 +1816,26 @@ def test_verdict_judges_the_checks_the_rules_require_now_and_fails_closed_when_i
     assert module.required_jobs(without, tree, "main", "HEAD") == [
         (".github/workflows/identity.yml", "identity", 15368), (".github/workflows/tests.yml", "linux", 15368),
         (".github/workflows/tessera.yml", "tessera", 15368)]
-    with_windows = Rules(200, required_rule("tessera", "linux", "identity", "windows", "verdict"))
-    assert (".github/workflows/tests-windows.yml", "windows", 15368) in module.required_jobs(with_windows, tree, "main",
-                                                                                              "HEAD")
+    for leg, path in (("windows", "tests-windows.yml"), ("macos", "tests-macos.yml")):
+        with_leg = Rules(200, required_rule("tessera", "linux", "identity", leg, "verdict"))
+        with pytest.raises(module.Refusal, match=f"the required check {leg} is a job of .github/workflows/{path}, which no"
+                                                 f" pull request runs: remove {leg} from the required checks of main"):
+            module.required_jobs(with_leg, tree, "main", "HEAD")
     for unreadable in (Rules(404, {"message": "Not Found"}), Rules(500, None), Rules(200, {"rules": []}),
                        Rules(200, [{"type": "deletion"}]), Rules(200, [{"type": "required_status_checks"}])):
         with pytest.raises(module.Refusal):
             module.required_checks(unreadable, "main")
-    for ambiguous in ("drafting", "no-such-job"):
+    for ambiguous in ("bell", "no-such-job"):
         with pytest.raises(module.Refusal, match=f"the required check {ambiguous} is a job of"):
             module.required_jobs(Rules(200, required_rule(ambiguous, "verdict")), tree, "main", "HEAD")
+    import yaml
+    for path in sorted((REPO / ".github/workflows").glob("*.yml")):
+        loaded = yaml.safe_load(path.read_text("utf-8"))
+        on = loaded.get(True, loaded.get("on"))
+        assert module.triggers(path.read_text("utf-8")) == ({on} if isinstance(on, str) else set(on)), path.name
+    assert module.triggers("on: push\njobs: {}\n") == {"push"}
+    assert module.triggers("on: [push, pull_request]  # both\njobs: {}\n") == {"push", "pull_request"}
+    assert module.triggers("on:\n  # a note\n  pull_request:\n    types: [opened]\n  push:\njobs:\n  pull_request:\n") == {
+        "pull_request", "push"}
     assert module.job_names("on: push\njobs:\n  a:\n    runs-on: x\n  b:\n    name: B\n    steps: []\n"
                             "  c:\n    name: part ${{ matrix.part }}\n") == ["a", "B"]
