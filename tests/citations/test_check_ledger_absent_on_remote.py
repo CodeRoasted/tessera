@@ -357,12 +357,47 @@ def test_ac391_status_counts_the_debt_check_lists_once_its_fetch_finds_no_ledger
     listed = world.tessr(clone, "check", "--tree", "default", "--debt", "--json")
     assert (listed.code, len(listed.json()["debt"])) == (0, 1), f"check lists one debt finding:\n{listed.out}"
     shown = world.tessr(clone, "status", "--color=never")
-    debt = [line for line in shown.out.splitlines() if line.startswith("debt:")]
-    assert (shown.code, debt) == (0, ["debt: 1 finding in 1 file (+0 since adoption)"]), \
+    assert (shown.code, debt_lines(shown.out)) == (0, ["debt: 1 finding in 1 file (+0 since adoption)"]), \
         f"status counts the finding check lists, judged with the projection its own fetch reads:\n{shown.out}"
+    assert counter_row(shown.out)[:3] == ["ercs", "ERC", "721"] and PROJECTED_LINE in shown.out.splitlines(), \
+        f"the counter beside the count reads the same projection:\n{shown.out}"
     payload = world.tessr(clone, "status", "--json").json()["debt"]
     assert payload["by_file"] == [{"path": "ERCS/erc-721.md", "findings": 1, "adopted": payload["commit"],
-                                   "at_adoption": 1}], f"by_file:\n  actual: {payload['by_file']!r}"
+                                   "at_adoption": 1, "unknown": None}], f"by_file:\n  actual: {payload['by_file']!r}"
+
+
+UNKNOWN_DEBT = ("debt: 1 file listed, findings unknown (tessr check --tree default cannot judge the default branch's "
+                "commit)")
+"""`status`'s debt line where `check --tree default` exits 2 (ADR-26.2.25.6 as amended on 2026-12-08)."""
+
+
+def debt_lines(out: str) -> list[str]:
+    return [line for line in out.splitlines() if line.startswith("debt:")]
+
+
+def test_ac391_after_a_failed_fetch_neither_the_counter_nor_the_debt_is_counted(world):
+    remote = Remote(world, world.seeded_remote(DEBT_REGISTRIES, {**FILES, "ERCS/erc-721.md": CITING_791}))
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    with offline(world, clone):
+        judged = world.tessr(clone, "check", "--tree", "default", "--json")
+        shown = world.tessr(clone, "status", "--color=never")
+    assert judged.code == 2, f"the premise: check cannot judge the default branch's commit:\n{judged.out}"
+    assert shown.code == 0, shown.out + shown.err
+    assert (counter_row(shown.out)[:3], debt_lines(shown.out)) == (["ercs", "ERC", "unknown"], [UNKNOWN_DEBT]), \
+        f"an unknown counter sits beside unknown findings, never a count:\n{shown.out}"
+
+
+def test_ac391_an_undecided_initialisation_counts_no_debt_beside_its_counter(world):
+    remote = Remote(world, world.seeded_remote(DEBT_REGISTRIES, {**FILES, "ERCS/erc-721.md": CITING_791,
+                                                                 "ERCS/notes.md": "# Notes\n\nNo number.\n"}))
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    judged = world.tessr(clone, "check", "--tree", "default", "--json")
+    assert [error["code"] for error in judged.json()["errors"]] == ["E-CHECK-LEDGER"], judged.out
+    shown = world.tessr(clone, "status", "--color=never")
+    assert shown.code == 0, shown.out + shown.err
+    assert (counter_row(shown.out)[:3], debt_lines(shown.out)) == (["ercs", "ERC", "-"], [UNKNOWN_DEBT]), \
+        f"a counter the projection does not decide sits beside unknown findings:\n{shown.out}"
+    assert PROJECTED_LINE not in shown.out.splitlines(), shown.out
 
 
 def test_ac391_debt_growth_reads_the_base_with_the_projection_the_runs_fetch_reads(world):

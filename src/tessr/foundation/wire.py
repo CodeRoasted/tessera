@@ -540,6 +540,10 @@ DEBT_QUESTION = "Keep it as debt, record it as history, exclude it, or fix it?"
 DEBT_INIT_SUBJECT = "the registries declared above give"
 """What `init`'s debt line says gives the findings; `setup declare` says `declaring <key> gives`."""
 
+DEBT_UNKNOWN_HISTORY, DEBT_UNKNOWN_UNJUDGED = "history", "unjudged"
+"""Why a debt file of `status` has no count at its adoption D_f (ADR-26.2.25.6 as amended on 2026-12-08), its `--json`
+`unknown`: D_f beyond this clone's history, or a commit no check can judge."""
+
 
 def debt_root_file(unit: dict[str, Any]) -> bool:
     """Whether a unit is a file at the repository root, asked about alone (RUL-169.1)."""

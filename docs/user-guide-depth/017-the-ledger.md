@@ -54,7 +54,8 @@ or test its text output.
 6. One line per ref under `refs/tessera/alloc/` that no Registry declares, each with its `next:` when it has one
    (UGD-16.2).
 7. `debt: <n> findings in <m> files (+<k> since adoption)`, whenever `citations.debt` lists a file (UGD-8.2). It counts
-   the debt findings of your Default branch, and says how their count moved since each file became debt (section 4).
+   the debt findings of your Default branch, and says how their count moved since each file became debt; where a
+   commit cannot be judged, it says so in place of a number (section 4).
 8. The notices, last (section 5).
 
 ### 2.1. The columns that appear only when needed
@@ -119,11 +120,22 @@ text layout never changes its bytes (UG-19.4). UG-5.4 says where colour applies.
 - A file's adoption is the oldest first-parent commit of the Default branch, at the Horizon or after it, whose
   configuration lists the file while its first parent's does not. An item removed and listed again keeps its first
   adoption. A debt file moved whole keeps its old path's adoption.
-- A file's adoption can lie beyond this clone's history, behind a shallow boundary, a graft or a replace. The
-  parenthesis then reads `(since adoption: unknown for <n> files, beyond this clone's history)`.
-- `--json` adds `debt`: `{"findings", "files", "since_adoption", "commit", "by_file"}`. `since_adoption` is null when
-  unknown. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings", "adopted", "at_adoption"}` per
-  listed file in path order, with `adopted` null when unknown.
+- A commit is counted only where `tessr check --tree <that commit>` would give a verdict, exit 0 or 1. A commit whose
+  configuration does not validate, or whose judgement stops with exit 2 (`E-CHECK-LEDGER` among them), has no count,
+  never 0.
+- When C has no count, the line names the files listed and nothing else: `debt: <m> files listed, findings unknown
+  (tessr check --tree default cannot judge the default branch's commit)`.
+- A file's adoption can lie beyond this clone's history, behind a shallow boundary, a graft or a replace, or be a
+  commit with no count. The parenthesis then gives no number, and names each cause with its count: `(since
+  adoption: unknown for <n> files, beyond this clone's history)`, `(since adoption: unknown for <n> files, whose
+  adoption commit cannot be judged)`, or, both present, `(since adoption: unknown for <n> files: <a> beyond this
+  clone's history, <b> whose adoption commit cannot be judged)`.
+- `--json` adds `debt`: `{"judged", "findings", "files", "since_adoption", "commit", "by_file"}`. `judged` is false
+  when C has no count; `findings` and `since_adoption` are then null. `since_adoption` is also null when any file's
+  adoption count is unknown. `commit` is C's 40 hex digits. `by_file` holds one `{"path", "findings", "adopted",
+  "at_adoption", "unknown"}` per listed file in path order: `findings` null when C has no count, `adopted` null when
+  beyond this clone's history, `at_adoption` null when unknown, and `unknown` null, `"history"` (beyond this clone's
+  history) or `"unjudged"` (an adoption commit with no count).
 
 In Local mode, after a commit that added two findings to the one debt file, `journal.md`:
 

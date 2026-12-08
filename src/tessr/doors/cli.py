@@ -2567,14 +2567,24 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 def status_debt_line(debt: dict[str, Any]) -> str:
     """`status`'s one debt line (ADR-26.2.25.6): the debt findings at the default branch's commit, the files listed,
-    and how the findings moved since each file first became debt, or for how many files that is unknown."""
+    and how the findings moved since each file first became debt; with no count where no check can judge (as
+    amended on 2026-12-08): the files listed alone when the default branch's commit is not judged, else for how many
+    files the movement is unknown and why, never a partial sum."""
+    files = quantity(debt["files"], "file", "files")
+    if not debt["judged"]:
+        return (f"debt: {files} listed, findings unknown (tessr check --tree default cannot judge the default "
+                f"branch's commit)")
     if debt["since_adoption"] is None:
-        unknown = sum(1 for item in debt["by_file"] if item["at_adoption"] is None)
-        moved = f"since adoption: unknown for {quantity(unknown, 'file', 'files')}, beyond this clone's history"
+        causes = [(sum(1 for item in debt["by_file"] if item["unknown"] == cause), words) for cause, words in (
+            (wire.DEBT_UNKNOWN_HISTORY, "beyond this clone's history"),
+            (wire.DEBT_UNKNOWN_UNJUDGED, "whose adoption commit cannot be judged"))]
+        causes = [(count, words) for count, words in causes if count]
+        unknown = quantity(sum(count for count, _ in causes), "file", "files")
+        why = f", {causes[0][1]}" if len(causes) == 1 else ": " + ", ".join(f"{count} {words}" for count, words in causes)
+        moved = f"since adoption: unknown for {unknown}{why}"
     else:
         moved = f"{debt['since_adoption']:+d} since adoption"
-    return (f"debt: {quantity(debt['findings'], 'finding', 'findings')} in "
-            f"{quantity(debt['files'], 'file', 'files')} ({moved})")
+    return f"debt: {quantity(debt['findings'], 'finding', 'findings')} in {files} ({moved})"
 
 
 def _left_line(item: dict[str, Any]) -> str:
