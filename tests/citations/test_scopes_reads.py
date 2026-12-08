@@ -100,7 +100,7 @@ def test_ac430_an_unlanded_section_is_said_in_found_and_nothing_else_changes(wor
     world.git(scopes.priv, "config", "tessera.scope.pub.clone", str(scopes.pub))
     with_it = world.tessr(scopes.priv, "check", "--tree", "staged", "--json").json()
     (error,) = [error for error in with_it["errors"] if error["location"].startswith("docs/more.md")]
-    assert "working tree, not at the fetched tip" in error["found"] and "tessr sync" in error["next"], error
+    assert "working tree, not at the fetched tip" in error["found"] and "tessr system fetch" in error["next"], error
     others = [error for error in with_it["errors"] if not error["location"].startswith("docs/more.md")]
     assert others == [error for error in without["errors"] if not error["location"].startswith("docs/more.md")]
     assert with_it["coordinate"] == without["coordinate"] and with_it["scopes"]["pub"]["tip"] == \
