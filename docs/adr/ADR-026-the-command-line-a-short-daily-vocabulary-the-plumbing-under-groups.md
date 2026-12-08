@@ -3481,12 +3481,16 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
     finding, it starts with that finding: an absent Ledger whose initialisation convergence would refuse
     (UG-7.1) stops at `E-CHECK-LEDGER`, and its found is that refusal,
     `<CODE> at <location>: <message> (found <found>)`, several joined by `; `. The line is then `debt: not
-    computed: <found>, so <CODE>: <message>`, with the wrapped code first. An absent Ledger left undecided by a
-    candidate or a citation wraps no finding and keeps the first form. Both forms stay one line. `--json`'s
-    `"reason"` holds what follows `debt: not computed: `. **What breaks if this is wrong:** on
-    swiftlang/swift-evolution the plan printed `debt: not computed: E-CHECK-LEDGER: the ledger of registry
-    proposals is not in this clone, …`, which points the owner at a fetch. The cause was six `E-HISTORY-NUMBER`
-    from the history read, and nothing on the line said so.
+    computed: <found>, so <CODE>: <message>`, with the wrapped code first. If the stop wraps several findings,
+    the line gives the first one in full and counts the rest: `debt: not computed: <first>, and <n> more, so
+    <CODE>: <message>; read them all: <command> --plan --json`. Here `<n>` is the number of the others, and
+    `<command>` is the run's command as typed, `--plan` written once. An absent Ledger left undecided by a
+    candidate or a citation wraps no finding and keeps the first form. Every form is one line. `--json`'s
+    `"reason"` holds what follows `debt: not computed: ` with every wrapped finding in full, and no count and
+    no `read them all:`. **What breaks if this is wrong:** on swiftlang/swift-evolution the plan printed `debt:
+    not computed: E-CHECK-LEDGER: the ledger of registry proposals is not in this clone, …`, which points the
+    owner at a fetch. The cause was six `E-HISTORY-NUMBER` from the history read, and nothing on the line said
+    so. Printing all six in full makes a line of 1,656 characters that nobody reads.
 
 #### 2.25.3. The question
 
