@@ -177,6 +177,22 @@ with, including on the commits that change the configuration itself.
   Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated Registry in a CI
   checkout of depth 1 is red until `sync` runs, and the `next:` sends the user to relink an Entry that is
   already bound, a Ledger write that `sync` would have made without a person.
+  - *Amended* on 2026-12-07 (to sign; not built): **`storage.candidates` is a storage key like the others.** From the
+    adoption of a public proposals repository on 2026-12-07: once its Registry `ercs`, declared with `check_links =
+    false`, held entries, a commit setting `candidates = "named"` was judged as an ordinary change, by the Desired
+    state's `"all"`, and passed the commit hook. On the Default branch the file it took out of the Registry,
+    `ERCS/eip-1.md`, was judged as any file of the repository (ADR-5.2), and its 9 dead links were 9 errors no commit
+    had been refused for.
+    - **The rule.** `registries.<key>.storage.candidates` joins the keys a relocation may change, beside the storage
+      path, kind, template and `exclude`, and the keys a redeclaration of a Registry that holds no Entry may change.
+      A tree that changes it is judged with its own configuration and lands alone, as a relocation does; the stamp
+      names the Registry as relocated or redeclared.
+    - **Why with the relocation.** `candidates`, `file_name` and `exclude` all decide which files are the Registry's,
+      and C3 and `check_links = false` read exactly that set. Judged by the configuration
+      it replaces, a change of that set is judged on the files it does not change, and its first verdict comes on the
+      Default branch, the case a tightening is read from the tree for (UGD-7.1.11).
+    - **What breaks if this is wrong.** A commit that passes the hook leaves the Default branch refusing every next
+      commit for files it never touched, and the owner learns of them from a red on a branch that changed nothing.
 - **A migration writes ids in the prefix the tree declares, and waits for a prefix change to land** (decided
   2026-11-23, built on 2026-12-04).
   - **It refuses while a prefix change is in flight.** `tessr registry migrate`, any pair, with `--plan` or without,
@@ -701,6 +717,25 @@ with, including on the commits that change the configuration itself.
     fetch neither that Ledger nor a floor of the prefix is known. **What breaks without it:** a declaration over
     a folder whose prose cites an id never granted, the case debt exists for (RUL-168), exits 2 before any debt is
     judged, so neither `tessr init` nor `tessr setup declare` can ask about it, nor the hook accept it as debt.
+  - *Amended* on 2026-12-07 (to sign; not built): **a run's own fetch shows the ledgers were fetched.** From the
+    adoption of a public proposals repository on 2026-12-07, whose one Registry was declared and landed before any
+    Ledger existed: `tessr check` fetched the ledgers itself (its stamp `ledgers <12 hex> (fetched by this run)`),
+    found none, and refused `E-CHECK-LEDGER` with `next: tessr system fetch`; the fetch answered `ercs ledger absent`,
+    and the next `check` printed the same refusal and the same `next:`, the commit hook too. In a repository of one
+    Registry before its first convergence, no other Ledger can show a fetch, so the precondition above never held
+    and the `next:` led back to itself.
+    - **The rule.** The precondition also holds for a Ledger that the run's own fetch of the ledgers (the lazy fetch,
+      ADR-26.2.8) found absent on the remote. That fetch brings the floor refs in the same `git fetch`, so the
+      prefix's floor is known too. `--fetched` is the caller's statement and no observation: it does not meet the
+      precondition, and a fresh CI clone that skipped the ledgers' fetch and states `--fetched` keeps exit 2.
+    - **The `next:`.** `E-CHECK-LEDGER`'s `next: tessr system fetch` is printed only where no fetch ran or the fetch
+      failed. After the run's own fetch, an absent Ledger is projected, or, when the projection does not decide
+      everything, refused with the `next:` of the item it does not decide, as above.
+    - **What stays.** The doors that never fetch (the language server, the MCP door) keep the precondition as written
+      above, since they observe no fetch.
+    - **What breaks if this is wrong.** Without it, every check of such a repository, the commit hook's included,
+      exits 2 until someone converges by a command no `next:` names; with `--fetched` counted as well, a CI job that
+      never fetched the ledgers projects a Ledger the remote holds, and judges green against numbers it never read.
 
 - **No finding is hidden behind another** (built on 2026-11-18; RUL-167.3). Every arm still reports every defect, and
   where one finding changes what another can know, the second is reported with that cause in its message, never
