@@ -343,6 +343,36 @@ may filter on and what each filter leaves, with no text.
     none (no ledger)`. **What breaks if this is wrong:** a second clone of a registry holding two entries read
     `counter none (no ledger) · 0 active` with no `next:`: an empty registry, stated as a fact, where the clone had
     only not fetched.
+    - *Amended* on 2026-12-08 (to sign; not built): **before the first convergence, `status` reads the
+      projection.** From the build of the adoption audit's fixes: in a repository of one Registry declared before
+      any Ledger existed, `tessr status` printed `COUNTER unknown` and `next: tessr system fetch`; the fetch found no
+      Ledger, and the next `status` printed the same line, a `next:` that leads back to itself, as `check`'s did
+      before ADR-8.2's amendment of 2026-12-07.
+      - **The fetch.** Run from the command line, `status` and `status <registry>` fetch the ledgers at most once, as
+        section 2.8 says of `check`, `brief` and `resolve`, on the trigger of `check`'s: a declared Registry's Ledger is
+        absent from the view and nothing shows the ledgers were fetched, no other declared Registry's Ledger being
+        present and the allocator not running in Local mode. That fetch then shows they were (ADR-8.2). An absent Ledger
+        the projection does not decide, beside a present one, starts no fetch: every run would otherwise fetch until the
+        item it names is fixed. A fresh clone's `status` therefore prints the counters it fetched, and `counter unknown
+        (ledgers not fetched)` remains for a fetch that failed, with the `next:` below.
+      - **The counter.** A Registry, the Global registry aside, whose Ledger is absent where the clone shows the ledgers
+        were fetched (another Ledger present, Local mode, or that fetch) is read as its projection (ADR-8.2): its
+        `COUNTER` is the projection's counter, and a line after the registries' rows, `  <key> absent, judged as its
+        initialisation`, one per such Registry in key order, says that no Ledger holds it yet; `status <registry>`
+        prints `counter <n> (absent, judged as its initialisation)` and lists the projection's numbers as `list` lists
+        bound ones; `--json` gives that Registry the projection's `counter` and `"projected": true`. Where the
+        projection does not decide everything, the counter reads `-`, `status <registry>` prints `counter none (no
+        ledger; its initialisation does not decide everything)` and lists no number, and the run ends with the `next:`
+        that `check` gives that Ledger's `E-CHECK-LEDGER`, the first such Registry's in key order. `counter none (no
+        ledger)` is no longer printed for an absent Ledger of a Registry; the Global registry's absent Ledger reads `-`
+        as before, outside this amendment.
+      - **The `next:` where no fetch was observed.** When the fetch fails and nothing else shows the ledgers were
+        fetched, `unknown` stays, and the `next:` is `tessr system fetch && tessr status` (`tessr status <registry>` for
+        a Registry asked), whose second command makes its own fetch, so the line never leads back to itself. The exit
+        code stays 0.
+      - **What breaks if this is wrong:** `tessr status` is what an agent runs first (the instructions `tessr setup
+        agents` writes tell it to); a `next:` that loops leaves it, and its owner, without the counter of a
+        Registry whose numbers every other verb already reads.
 - **One answer, one coordinate.** `status <registry>` is served by one engine request, `POST /v1/registry`, a read,
   and carries one stamp: two requests could read two trees, and the header and the list would then describe
   different coordinates under one stamp. The MCP door does not call it: its `kinds` and `list` tools answer what it
@@ -2379,8 +2409,10 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
   The first row's message always names a head: no Citation is judged against a Ledger this clone never fetched.
   With no Ledger of its Registry in the clone, `check` stops at `E-CHECK-LEDGER` before any Citation's verdict; a
-  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` refuse
-  `E-RESOLVE-UNKNOWN`, whose message is its own.
+  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` judge that
+  Ledger as `check` does, reading its projection or refusing `E-CHECK-LEDGER` (*amended* on 2026-12-08, to sign; not
+  built; ADR-8.2: they refused `E-RESOLVE-UNKNOWN` with a counter of 0, which told the reader to correct an id nothing
+  had decided).
 
   The `expected` and `found` of the message are unchanged. The example in a code span, the fixture's file in
   `citations.exclude` and `tessr mint` leave the line. The catalog's meaning becomes: `A Citation names an id the
