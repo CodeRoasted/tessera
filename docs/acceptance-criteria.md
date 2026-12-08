@@ -8968,8 +8968,9 @@ which no commit holds; and `tessr init` run under a pseudo-terminal:
 - in a clone where the draft's check exits 2, the run prints `debt: not computed: <CODE>: <message>; found <found>`
   (amended on 2026-12-08, to sign: for a stop that wraps no finding; in a shallow clone, `debt: not computed:
   E-CHECK-SHALLOW: this clone is shallow, so the identity of cited sections cannot be judged; found a shallow
-  clone`; a stop that wraps findings prints AC-395's forms, its command `tessr init --plan --json`), asks nothing
-  about debt, and writes no `debt` list;
+  clone`, with `--plan --json`'s `"debt"` holding `"stop"`, whose `"code"` is `"E-CHECK-SHALLOW"`, and `"wrapped":
+  []`; a stop that wraps findings prints AC-395's forms, its command `tessr init --plan --json`), asks nothing about
+  debt, and writes no `debt` list;
 - the landing commit of the saved draft passes the commit hook, every one of those findings being debt;
 - with `docs/adr/notes.md`, citing `ADR-9`, also present (amended on 2026-12-01), the
   question for `docs/adr`, at the terminal and under `--plan`, is followed by `docs/adr/notes.md is a candidate of
@@ -9068,13 +9069,16 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   docs/specs/0005-second.md, another document, states it from commit <c2> of <d2> (found two), so E-CHECK-LEDGER:
   the ledger of registry specs is not in this clone, and its initialisation does not decide the judged tree`, where
   `<c1>` and `<c2>` are the first 12 hex digits of the commit that deleted `0005-first.md` and the commit that added
-  `0005-second.md`, and `<d1>` and `<d2>` are their dates; its `--json` holds `"debt": {"computed": false,
-  "reason": <that line less "debt: not computed: ">, "units": []}`. Add to that history the number 7, given to
-  `0007-first.md` and then, once a commit deleted it, to `0007-second.md`. The line becomes `debt: not computed:
-  E-HISTORY-NUMBER at SPEC-5: <the same text, up to (found two)>, and 1 more, so E-CHECK-LEDGER: the ledger of
-  registry specs is not in this clone, and its initialisation does not decide the judged tree; read them all: tessr
-  setup declare docs/notes --key notes --prefix NOTE --plan --json`. The `"reason"` of that command's output holds
-  both findings in full, the one at `SPEC-5` and then the one at `SPEC-7`, joined by `; `, with no `and 1 more` and
+  `0005-second.md`, and `<d1>` and `<d2>` are their dates. Its `--json` `"debt"` holds exactly these keys:
+  `"computed": false`; `"reason"`, that line less `debt: not computed: `; `"units": []`; `"stop"`, with `"code":
+  "E-CHECK-LEDGER"` and `"location": "refs/tessera/alloc/specs"`; and `"wrapped"`, one finding with `"code":
+  "E-HISTORY-NUMBER"`, `"location": "SPEC-5"` and `"found": "two"`. It holds no `"wrapped_next"`. Add to that
+  history the number 7, given to `0007-first.md` and then, once a commit deleted it, to `0007-second.md`. The line
+  becomes `debt: not computed: E-HISTORY-NUMBER at SPEC-5: <the same text, up to (found two)>, and 1 more, so
+  E-CHECK-LEDGER: the ledger of registry specs is not in this clone, and its initialisation does not decide the
+  judged tree; read them all: tessr setup declare docs/notes --key notes --prefix NOTE --plan --json`. The output of
+  that command holds two findings in `"wrapped"`, at `SPEC-5` and then at `SPEC-7`; its `"wrapped_next"` is the
+  command the line names; and its `"reason"` holds both findings in full, joined by `; `, with no `and 1 more` and
   no `read them all:`.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt

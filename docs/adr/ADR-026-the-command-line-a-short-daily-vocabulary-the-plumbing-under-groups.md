@@ -3491,6 +3491,17 @@ it debt, and nothing resets that count (RUL-169.3, section 2.25.6).
     not computed: E-CHECK-LEDGER: the ledger of registry proposals is not in this clone, …`, which points the
     owner at a fetch. The cause was six `E-HISTORY-NUMBER` from the history read, and nothing on the line said
     so. Printing all six in full makes a line of 1,656 characters that nobody reads.
+    - **The debt record carries the stop as data, and the line is rendered from it.** When `computed` is false,
+      the record also holds `"stop"`, the stopping finding in the wire form of a finding (`code`, `location`,
+      `message`, `expected`, `found`, `next`); `"wrapped"`, each finding it wraps in that same form, in the
+      stop's order, `[]` when it wraps none; and, only when `"wrapped"` holds two or more,
+      `"wrapped_next"`, the command `<command> --plan --json` that lists them all. When `computed` is true the
+      record is unchanged: `computed`, `reason` and `units`. The text line and `"reason"` are each rendered
+      from `"stop"`, `"wrapped"` and `"wrapped_next"`, with a wrapped finding written `<code> at <location>:
+      <message> (found <found>)`. The line is never stored, and no reader parses `"reason"` to find the cause.
+      `"reason"` stays as the joined full form for the readers that already take it; it adds no fact the
+      structured keys lack. A stored `"line"` key was the other option. It would hold a second text of the
+      same fact, and a JSON reader would still have to parse a string to find the cause's code.
 
 #### 2.25.3. The question
 
