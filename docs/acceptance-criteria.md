@@ -11632,7 +11632,7 @@ holds where `a` pushes first (AC-472). The same holds for `tessr mint lexicon "<
 number returned, the declaring file holds its row, and no `E-NAME-TAKEN` is printed. The same holds for every other
 act that writes a Ledger, `b` minting on top of it in the same Ledger: `tessr retire <id> --now`, `tessr retire --name
 "<name>" --now`, `tessr relink <id> <path> --now`, `tessr adopt <path>` and `tessr ledger restore <id> --now` each exit
-0, and the remote's Ledger records the act once, in the commit `a` pushed. The same holds (decided, not built) for `tessr ledger reset adr
+0, and the remote's Ledger records the act once, in the commit `a` pushed. The same holds for `tessr ledger reset adr
 --confirm adr --digest <its plan's digest>` applied by `a`, `b` minting in `adr` on top of the reset commit before
 `a` reads its refs back: the apply exits 0 and answers the reset commit as its `ledger`; the remote's
 `refs/tessera/reset/adr/<k>` is the reset commit and its Ledger ref is `b`'s commit, whose parent is the reset commit;

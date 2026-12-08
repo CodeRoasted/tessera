@@ -8,7 +8,9 @@ unless the registry's key is typed and the digest equals the recomputed plan's, 
 parents are every known history, and moves the ledger and creates `refs/tessera/reset/<registry>/<k>` in one
 atomic push without force, each ref naming the value the plan read (local mode: one `update-ref --stdin`
 transaction). It judges that push by its exit code and a read-back of both refs, never by the push's per-ref report,
-which on GitHub listed a losing atomic push's rolled-back ref as updated (measured 2026-10-26)."""
+which on GitHub listed a losing atomic push's rolled-back ref as updated (measured 2026-10-26): the reset ref must read
+back as the reset commit itself, and the Ledger ref as that commit or a commit that descends from it, another clone's
+mint landed on top of the reset before the read-back (ADR-2.2, *Never twice*)."""
 
 from __future__ import annotations
 
@@ -663,7 +665,7 @@ class Reset:
         built.write(self.git)
         result = self.push(built.commit, plan.remote_head, alloc, created)
         back = read_back(self.git, self.state, [alloc, created], "the reset")
-        if result.returncode == 0 and back[alloc] == built.commit and back[created] == built.commit:
+        if result.returncode == 0 and back[created] == built.commit and self._holds(built.commit, alloc, back[alloc]):
             self._record(key, plan, built.commit)
             return {"plan": False, "registry": key, "epoch": plan.epoch, "ledger": built.commit,
                     "counter": plan.counter, "refs": [alloc, created], "digest": plan.digest,
@@ -682,8 +684,29 @@ class Reset:
         return self.git.run("push", "--atomic", "--porcelain", lease(alloc, old), lease(created, None),
                             self.state.remote, f"{commit}:{alloc}", f"{commit}:{created}")
 
+    def _holds(self, commit: str, alloc: str, head: str | None) -> bool:
+        """Whether the Ledger ref `alloc`, read back at `head`, holds the reset commit `commit` (ADR-2.2, *Never
+        twice*): `head` is `commit`, or a commit that descends from it, another clone's write on top of the reset made
+        between its push and its read-back. `commit` holds a nonce drawn for this reset, so no other clone builds on it
+        before the remote holds it. A `head` this clone lacks, which only a remote holds, is fetched first, its objects
+        only, as the plan fetches (`_remote`); a `head` the fetch does not bring, the ref forced elsewhere meanwhile,
+        holds nothing."""
+        if head is None:
+            return False
+        if head == commit:
+            return True
+        if not self.git.has_commit(head):
+            fetched = self.git.run("fetch", "--no-auto-maintenance", "--no-write-fetch-head", "--refmap=",
+                                   self.state.remote, alloc)
+            if fetched.returncode != 0:
+                raise remote_error(self.state.remote, "fetching the ledger the reset's read-back found failed: whether "
+                                   "the reset landed is unknown; git ls-remote shows it", fetched)
+        return self.git.has_commit(head) and self.git.is_ancestor(commit, head)
+
     def _record(self, key: str, plan: Plan, commit: str) -> None:
-        """The clone's view of a landed reset: its ledger head, its reset ref, its high-water mark."""
+        """The clone's view of a landed reset: its ledger head, its reset ref, its high-water mark, each the reset
+        commit itself, never a head read back that descends from it: what another clone wrote on top is fetched as any
+        other write is."""
         if not self.state.local_mode:
             remote = self.state.remote
             self.git.check("update-ref", f"refs/tessera/fetched/{remote}/{key}", commit)
@@ -694,7 +717,8 @@ class Reset:
               back: dict[str, str | None]) -> TesseraError:
         """What the read-back shows, never what the push's report said (UG-18.2)."""
         shown = f"read back: {alloc} at {back[alloc] or 'no ref'}, {created} at {back[created] or 'no ref'}"
-        landed = [name for name in (alloc, created) if back[name] == commit]
+        landed = [name for name, holds in ((alloc, self._holds(commit, alloc, back[alloc])),
+                                           (created, back[created] == commit)) if holds]
         if landed:
             what = "both refs landed, yet the push exited " + str(result.returncode) if len(landed) == 2 else (
                 f"only {landed[0]} landed")

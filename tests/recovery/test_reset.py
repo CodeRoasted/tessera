@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import Callable
 
 import pytest
 
@@ -24,6 +25,7 @@ from support.names import names_fixture
 from support.recovery import VERBS, diff_state, git_state
 from support.rows import GLOSSARY, file_repo
 from support.stacks import BOUND_SECONDS
+from support.superseded import superseding
 from support.world import (COMMAND_SECONDS, FIXTURES, OLD_GIT, WAIT_SECONDS, command_shim, joined, path_first,
                            run_bounded, write_lf)
 from support.terminal import interrupted_at_prompt
@@ -610,6 +612,30 @@ class LyingPush(resetting.Reset):
         return Completed(1, report, b"error: failed to push some refs to 'origin'\n")
 
 
+class FailingAfterPush(resetting.Reset):
+    """A push that lands both refs and exits 1, as a transport that fails after the remote updated them does."""
+
+    def push(self, commit, old, alloc, created):
+        from tessr.foundation.gitio import Completed
+        pushed = super().push(commit, old, alloc, created)
+        assert pushed.returncode == 0, pushed.stderr
+        return Completed(1, pushed.stdout, b"fatal: the remote end hung up unexpectedly\n")
+
+
+def test_ac108_a_push_that_exits_non_zero_is_no_win_though_both_refs_read_back(world):
+    remote, a = ac103_remote(world)
+    ok(run(world, a, "system", "engine", "stop"), "stop the engine")
+    service = Service(a)
+    service.resetter = lambda state: FailingAfterPush(service.git, service.runtime, state, service.index,
+                                                      lambda: service._view(state))
+    plan = service.reset({"registry": "dec"}, True)
+    with pytest.raises(Exception) as raised:
+        service.reset({"registry": "dec", "confirm": "dec", "digest": plan["digest"]}, False)
+    error = raised.value.diagnostics[0]
+    assert error.code == "E-ALLOC-REMOTE" and "both refs landed, yet the push exited 1" in error.message, \
+        error.render()
+
+
 def test_ac108_the_apply_judges_by_read_back_not_report(world):
     remote, a = ac103_remote(world)
     ok(run(world, a, "system", "engine", "stop"), "stop the engine")
@@ -625,6 +651,84 @@ def test_ac108_the_apply_judges_by_read_back_not_report(world):
     assert error.code == "E-ALLOC-REMOTE" and "nothing landed" in error.message, rendered
     assert "[new reference]" not in rendered and "refs/tessera/reset/dec/1 at no ref" in rendered, rendered
     assert world.remote_refs(remote) == before
+
+
+# -- AC-494 — a reset minted on before its read-back --------------------------------------------------------------
+
+Moves = Callable[[Path, str], tuple[tuple[str, ...], ...]]
+"""The commands run in `b` before its mint, from the remote and the reset ref."""
+
+
+def reset_superseded(world, tmp_path: Path, before: Moves = lambda remote, created: (),
+                     rival: tuple[str, ...] = ("mint", "dec", "Rival")):
+    """`a` applies AC-103's reset while `b`, a clone converged before it, runs `tessr <rival>`, by default a mint of
+    "Rival" in `dec`, between `a`'s push and its read-back, after each command `before(remote, reset ref)` names (a
+    whole command line run in `b`). Answers `a`, the apply's result, the reset commit its push landed, the remote, and
+    the reset ref the plan creates."""
+    remote, a = ac103_remote(world)
+    b = converged(world, remote, "b")
+    plan = planned(world, a, remote)
+    created = f"refs/tessera/reset/dec/{plan['epoch']}"
+    ok(run(world, a, "system", "engine", "stop"), "stop a's engine, so that it starts with the injection")
+    env, landed = superseding(tmp_path / "superseding", a, "dec", b, *rival, before=before(remote, created))
+    result = world.tessr(a, "ledger", "reset", "dec", "--confirm", "dec", "--digest", plan["digest"], "--json",
+                         env=env)
+    commit = landed.read_text("utf-8") if landed.exists() else ""
+    assert commit, f"no reset push landed before the injection:\n{result.out}{result.err}"
+    return a, result, commit, remote, created
+
+
+def test_ac494_a_reset_that_landed_and_was_minted_on_before_its_read_back_is_won(world, tmp_path):
+    """Measured on 2026-12-08 before the read-back judged by ancestry: the apply exited 1, `E-ALLOC-REMOTE` "only
+    refs/tessera/reset/dec/1 landed", though both refs had landed and `b`'s mint stood on the reset commit, and `a`
+    recorded nothing of its reset."""
+    a, result, commit, remote, created = reset_superseded(world, tmp_path)
+    assert result.code == 0, f"the reset landed, then b minted on it, and the apply refused:\n{result.out}{result.err}"
+    answered = payload(result)
+    assert answered["ledger"] == commit, f"the apply answers the reset commit as its ledger: {answered}"
+    refs = world.remote_refs(remote)
+    assert refs[created] == commit, f"the reset ref is the reset commit {commit}: {refs}"
+    rival = refs[REF]
+    assert world.git(remote, "rev-list", "--parents", "-n", "1", rival).split() == [rival, commit], \
+        f"the Ledger is b's commit, whose one parent is the reset commit {commit}: {refs}"
+    counter = int(world.ledger_file(remote, rival, "counter"))
+    assert world.git(remote, "log", "-1", "--format=%s", rival) == f"Mint DEC-{counter}", \
+        world.git(remote, "log", "--format=%H %s", REF)
+    minted = mint(world, a, "After")
+    assert minted.code == 0, f"a's next mint after its reset:\n{minted.out}{minted.err}"
+    assert payload(minted)["number"] == counter + 1, (payload(minted), counter)
+
+
+def on_remote(remote: Path, *args: str) -> tuple[str, ...]:
+    return ("git", "--git-dir", str(remote), *args)
+
+
+NO_WIN = {
+    "the reset ref absent": (lambda remote, created: (on_remote(remote, "update-ref", "-d", created),),
+                             ("mint", "dec", "Rival"), REF),
+    "the reset ref elsewhere": (lambda remote, created: (on_remote(remote, "update-ref", created, f"{created}^1"),),
+                                ("mint", "dec", "Rival"), REF),
+    "the Ledger absent": (lambda remote, created: (on_remote(remote, "update-ref", "-d", REF),), ("status",), None),
+    "the Ledger forced back": (lambda remote, created: (on_remote(remote, "update-ref", REF, f"{REF}^1"),),
+                               ("status",), None),
+}
+"""How the remote's refs move after the reset lands and before its read-back, what `b` runs then, and the one ref that
+still holds the reset, None for the reset ref: the reset ref deleted, or forced to the reset commit's first parent,
+under `b`'s mint on top of the reset commit; or the Ledger deleted, or forced back to that parent, a commit `a` holds."""
+
+
+@pytest.mark.parametrize("moved", list(NO_WIN))
+def test_ac494_a_read_back_where_either_ref_does_not_hold_the_reset_commit_is_no_win(world, tmp_path, moved):
+    """A reset ref absent or at another commit is no win, whatever the Ledger reads, a descendant of the reset commit
+    included; a Ledger absent or at a commit that does not descend from the reset commit is none, though the reset ref
+    reads it back. The apply refuses, naming the one ref that landed, and records nothing of the reset."""
+    before, rival, holding = NO_WIN[moved]
+    a, result, commit, remote, created = reset_superseded(world, tmp_path, before, rival)
+    assert result.code != 0, f"a read-back with {moved} counted as a win:\n{result.out}"
+    error = result.error()
+    assert error["code"] == "E-ALLOC-REMOTE" and error["message"].endswith(f"only {holding or created} landed"), error
+    recorded = world.git(a, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/")
+    assert commit not in recorded, f"a recorded a reset it did not win:\n{recorded}"
 
 
 # -- AC-109 — local mode ----------------------------------------------------------------------------------------
