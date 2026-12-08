@@ -1825,7 +1825,7 @@ def test_verdict_judges_the_checks_the_rules_require_now_and_fails_closed_when_i
                        Rules(200, [{"type": "deletion"}]), Rules(200, [{"type": "required_status_checks"}])):
         with pytest.raises(module.Refusal):
             module.required_checks(unreadable, "main")
-    for ambiguous in ("drafting", "no-such-job"):
+    for ambiguous in ("bell", "no-such-job"):
         with pytest.raises(module.Refusal, match=f"the required check {ambiguous} is a job of"):
             module.required_jobs(Rules(200, required_rule(ambiguous, "verdict")), tree, "main", "HEAD")
     import yaml
