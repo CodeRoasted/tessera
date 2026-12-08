@@ -770,6 +770,25 @@ with, including on the commits that change the configuration itself.
       cites it, as the instructions `tessr setup agents` writes tell it to, is told a correct id was never allocated
       and to correct it, and removes a true Citation; with `next: tessr setup converge` instead, a read would send
       its reader to a write on the remote.
+    - *Amended* on 2026-12-08 (to sign; not built): **a Citation in a debt file never makes the initialisation
+      undecided.** From the build of the amendment above, re-observed on ethereum/ERCs before its first convergence:
+      the projection of `ercs` was left undecided by one Citation, `ERC-791` in `ERCS/erc-1080.md`, a file
+      `citations.debt` lists, so `check` exited 2, `status` read `-`, and every `resolve` and `brief` of a real id
+      refused `E-CHECK-LEDGER` until someone converged.
+      - **The rule.** A Citation that a file `citations.debt` lists holds is not among what the projection must
+        decide. The projection is made without it, and the Citation is then judged against the projection as debt
+        (RUL-168): judged and counted, never blocking, a number the projection does not adopt being `E-CITE-UNKNOWN`
+        under `--debt`, as it is once convergence has written the same Ledger. Every other condition above stands,
+        a Citation outside debt included; a candidate stays among them even when `citations.debt` lists it, since
+        convergence writes candidates and refuses some.
+      - **Why a Citation can be left out.** Convergence writes nothing from a Citation: the Ledger it writes is the
+        same with or without it. A Citation only asks whether its number is known, and debt is where the owner put
+        the files whose answers do not gate.
+      - **What breaks if this is wrong.** Kept in: a repository adopted with debt, the case debt exists for, can read
+        no id of the Registry until its first convergence, and the `next:` every read gives is a write to the remote
+        that the reader may not own. Left out wrongly: a debt Citation of a number another clone has granted, in a
+        Ledger this clone has not fetched, reads `E-CITE-UNKNOWN` in place of exit 2; debt changes no exit code, so
+        the verdict is the same, and only that finding names the wrong cause until the next fetch.
     - **What breaks if this is wrong.** Without it, every check of such a repository, the commit hook's included,
       exits 2 until someone converges by a command no `next:` names; with `--fetched` counted as well, a CI job that
       never fetched the ledgers projects a Ledger the remote holds, and judges green against numbers it never read.

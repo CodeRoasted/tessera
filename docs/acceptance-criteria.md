@@ -2261,6 +2261,13 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   gives the same `next:`, which, run as printed once the remote is reachable, answers as the first command above. No
   answer of `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for
   a number the initialisation adopts.
+- (amended on 2026-12-08, to sign) On that fixture, with `ERCS/erc-721.md` holding a Citation of `ERC-791` and listed
+  in `citations.debt`, both landed on `main`, before any convergence: `tessr check --tree default --verbose`, run from
+  the command line in a fresh clone, exits 0, its `ercs` line `  ercs absent, judged as its initialisation: counter
+  721, adopted ERC-20, ERC-721`; `tessr check --tree default --debt` lists one `E-CITE-UNKNOWN` of `ERC-791` at
+  `ERCS/erc-721.md`, as debt; `tessr resolve ERC-20` exits 0; and `tessr status` reads the counter 721. The same
+  Citation in `ERCS/erc-20.md`, which `citations.debt` does not list, keeps exit 2 with one `E-CHECK-LEDGER` whose
+  `found` names that Citation.
 
 ## AC-135 — A declaring commit is judged by its own configuration
 
@@ -5201,9 +5208,12 @@ the row marked `"global": true`, `"Names"`. Then, each change made alone on that
   10 --plan`, then `tessr ledger reset adr --floor 10 --confirm adr --digest <the digest the plan printed>`): an `EPOCH`
   column, right-aligned, then a `RESETS` column, left-aligned, stand between `COUNTER` and `PATH`, and no `PENDING`
   column; they read `1` and `1` for `adr`, `0` and `-` for `tasks` and for `lexicon`, and `adr`'s `COUNTER` reads 10;
-  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`; through both resets the
-  `COUNTER` of `tasks` and of `lexicon` reads `-`, as in Local mode before the reset, since the clone switched to
-  Local mode holds no local Ledger for them, and every other cell is as in Local mode before the reset;
+  reset a second time the same way with `--floor 20`, `adr` reads `20`, `2` and `1, 2`. The clone switched to Local
+  mode holds no local Ledger of `tasks` or `lexicon`, nor of `adr` before its reset writes one: before the reset,
+  `adr` reads 2 and `tasks` 12, their initialisations' counters, the lines `  adr absent, judged as its
+  initialisation` and `  tasks absent, judged as its initialisation` following the rows; through both resets `tasks`
+  reads 12 with its line, and `lexicon`, the Global registry, reads `-` (amended on 2026-12-08, to sign); every other
+  cell is as in Local mode before the reset;
 - `tasks` declaring `[registries.tasks.shape]` with `enforce = "new"` and a required field two of its entries,
   landed before the declaration, lack: the output ends with exactly two more lines, `notice[shape]: tasks: 2
   grandfathered entries would be refused` and `  next: list them: tessr status --json; fix each, then set enforce
