@@ -319,10 +319,10 @@ def test_ac245_a_connection_accepted_when_n_admitted_are_open_is_closed_and_its_
     holding = threading.Semaphore(0)
     real = service_module.Service.status
 
-    def held(self):
+    def held(self, refresh=None):
         holding.release()
         assert release.wait(30), "the held requests were never released"
-        return real(self)
+        return real(self, refresh)
 
     with monkeypatch.context() as patch:
         patch.setattr(service_module.Service, "status", held)

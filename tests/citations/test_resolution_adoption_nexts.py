@@ -136,14 +136,15 @@ def test_ac341_a_clone_of_a_remote_names_the_place_too_never_the_fetch_of_a_wron
 
 def test_ac341_a_clone_that_fetched_no_ledger_is_told_to_fetch_first(world):
     """A clone holding no fetched Ledger at all cannot know the Registry's rows: the fetch comes first, never the
-    move; offline, so the lazy fetch gives up and the answer is the unfetched clone's."""
+    move; offline, so the lazy fetch gives up and the answer is the unfetched clone's, the finding `check` gives that
+    Ledger, `E-CHECK-LEDGER`, its `next:` the fetch and then the read as typed (ADR-8.2 as amended on 2026-12-08)."""
     remote = world.seeded_remote(ADR_ONLY, EMPTY_ADR)
     assert world.tessr(world.clone(remote, "first"), "setup", "converge").code == 0
     unfetched = world.clone(remote, "unfetched")
     with offline(world, unfetched):
         error = world.tessr(unfetched, "resolve", "ADR-6", "--json").error()
     assert (error["code"], error["next"]) == (
-        "E-RESOLVE-UNKNOWN", f"{NEXT_FETCH} && tessr resolve ADR-6"), error
+        "E-CHECK-LEDGER", f"{NEXT_FETCH} && tessr resolve ADR-6"), error
 
 
 NOTES = {"technical_docs/design_notes/DN-108-a.md": "# DN-108 — A\n\nA note.\n",

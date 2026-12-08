@@ -821,3 +821,130 @@ def test_the_hook_still_adopts_a_registry_whose_storage_the_commit_leaves(world,
     printed = committed.stdout + committed.stderr
     assert committed.returncode == 0 and f"adopted ADR-{NUMBER}\t{new}" in printed.splitlines(), printed
     assert "withheld" not in printed, printed
+
+
+# -- AC-345 as amended on 2026-12-08: the restore names only what the staged tree brings ---------------------------
+
+NOTES = "docs/dec/notes.md"
+"""A candidate of `dec` committed on the default branch and never adopted: the default branch holds it, so a storage
+change staged alone has nothing of it to unstage (ADR-8.2 as amended on 2026-12-08)."""
+EXCLUDE_DRAFT = 'path = "docs/dec"\nexclude = ["draft.md"]\n'
+STORAGE_COMMIT = 'git commit -m "Change the storage of dec"'
+ADOPT_NOTES = f"tessr adopt {NOTES} --plan"
+
+
+def unregistered_notes(world, repo: Path) -> Path:
+    """`repo`, `dec` converged at `docs/dec` with `DEC-1` its Entry, then `docs/dec/notes.md` committed unregistered."""
+    write_lf(repo / NOTES, "# Notes\n\nNo number.\n")
+    world.git(repo, "add", NOTES)
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "notes")
+    return repo
+
+
+def local_notes(world) -> Path:
+    """AC-345's amended fixture in Local mode, on `main`."""
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n\nBody.\n"}, FORMS_REGISTRIES, "notes",
+                           adopt=("docs/dec",))
+    return unregistered_notes(world, repo)
+
+
+def staged_storage(world, repo: Path, storage: str = EXCLUDE_DRAFT) -> None:
+    """`registries.dec.storage` changed to `storage` and staged, alone."""
+    config = repo / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8").replace('path = "docs/dec"\n', storage))
+    world.git(repo, "add", ".tessera/registries.toml")
+
+
+def unregistered(world, repo: Path) -> list[tuple[str, str]]:
+    """`tessr check --tree staged`'s `E-ENTRY-UNREGISTERED` findings, each its location and `next:`."""
+    judged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    assert judged.code == 1, f"the staged tree is refused, exit {judged.code}:\n{judged.out}{judged.err}"
+    return [(error["location"], error["next"]) for error in judged.json()["errors"]
+            if error["code"] == "E-ENTRY-UNREGISTERED"]
+
+
+def through_the_hook(world, repo: Path, tmp_path: Path, route: str) -> str:
+    """`route` run as printed with the commit hook installed: every command of it passes; its output."""
+    assert world.tessr(repo, "setup", "hooks").code == 0
+    env = {**world.env, **shim(tmp_path)}
+    ran = run_bounded(["sh", "-c", route], cwd=repo, env=env, capture_output=True, encoding="utf-8")
+    assert ran.returncode == 0, f"the route, run as printed, exits {ran.returncode}:\n{route}\n{ran.stdout}{ran.stderr}"
+    return ran.stdout + ran.stderr
+
+
+def test_ac345_a_candidate_the_default_branch_holds_is_never_restored(world, tmp_path):
+    repo = local_notes(world)
+    staged_storage(world, repo)
+    route = f"{STORAGE_COMMIT} && {ADOPT_NOTES}"
+    found = unregistered(world, repo)
+    assert found == [(NOTES, route)], \
+        f"nothing to unstage, so no restore:\n  actual:   {found!r}\n  expected: {[(NOTES, route)]!r}"
+    printed = through_the_hook(world, repo, tmp_path, route)
+    assert f"next: tessr adopt {NOTES}" in printed.splitlines(), f"the route ends on the adoption's plan:\n{printed}"
+    assert world.git(repo, "diff", "--cached", "--name-only") == "", "the storage change is committed"
+
+
+def test_ac345_with_a_remote_the_push_comes_before_the_adoption(world, tmp_path):
+    remote = world.seeded_remote(FORMS_REGISTRIES, {"docs/dec/DEC-1.md": "# DEC-1 — One\n\nBody.\n"})
+    clone = world.clone(remote, "clone")
+    adopted = world.tessr(clone, "adopt", "docs/dec", "--json")
+    assert adopted.code == 0, adopted.out + adopted.err
+    unregistered_notes(world, clone)
+    world.git(clone, "push", "-q", "origin", "main")
+    staged_storage(world, clone)
+    route = f"{STORAGE_COMMIT} && git push origin main && {ADOPT_NOTES}"
+    found = unregistered(world, clone)
+    assert found == [(NOTES, route)], f"\n  actual:   {found!r}\n  expected: {[(NOTES, route)]!r}"
+    through_the_hook(world, clone, tmp_path, route)
+    assert world.git(clone, "rev-parse", "HEAD") == world.git(remote, "rev-parse", "main"), "the change landed"
+
+
+def test_ac345_a_candidate_edited_and_staged_is_restored_so_the_hook_does_not_judge_it(world, tmp_path):
+    repo = local_notes(world)
+    staged_storage(world, repo)
+    write_lf(repo / NOTES, "# Notes\n\nNo number, edited.\n")
+    world.git(repo, "add", NOTES)
+    route = f"git restore --staged -- {NOTES} && {STORAGE_COMMIT} && {ADOPT_NOTES}"
+    found = unregistered(world, repo)
+    assert found == [(NOTES, route)], f"\n  actual:   {found!r}\n  expected: {[(NOTES, route)]!r}"
+    through_the_hook(world, repo, tmp_path, route)
+    assert world.git(repo, "diff", "--name-only") == NOTES, "the edit is unstaged and kept in the working tree"
+
+
+def test_ac345_a_candidate_the_change_excludes_ends_the_route_at_the_commit(world, tmp_path):
+    repo = local_notes(world)
+    staged_storage(world, repo, 'path = "docs/dec"\nexclude = ["notes.md"]\n')
+    judged = world.tessr(repo, "check", "--tree", "staged", "--json")
+    findings = [error for error in judged.json()["errors"] if error["code"] == "E-ENTRY-UNREGISTERED"]
+    assert [(error["location"], error["next"]) for error in findings] == [(NOTES, STORAGE_COMMIT)], \
+        f"the route is the commit alone:\n  actual: {findings!r}"
+    assert "adopting it" not in findings[0]["message"], f"the message says nothing of an adoption: {findings[0]!r}"
+    through_the_hook(world, repo, tmp_path, STORAGE_COMMIT)
+
+
+def test_ac345_a_new_candidate_is_restored_and_both_are_adopted(world, tmp_path):
+    repo = local_notes(world)
+    staged_storage(world, repo)
+    write_lf(repo / "docs/dec/draft2.md", "# Draft 2\n\nText.\n")
+    world.git(repo, "add", "docs/dec/draft2.md")
+    route = (f"git restore --staged -- docs/dec/draft2.md && {STORAGE_COMMIT} && tessr adopt docs/dec/draft2.md "
+             f"{NOTES} --plan")
+    found = unregistered(world, repo)
+    expected = [("docs/dec/draft2.md", route), (NOTES, route)]
+    assert found == expected, f"\n  actual:   {found!r}\n  expected: {expected!r}"
+    through_the_hook(world, repo, tmp_path, route)
+
+
+def test_ac345_a_candidate_an_earlier_commit_of_the_branch_carries_is_landed_without(world, tmp_path):
+    repo = local_notes(world)
+    world.git(repo, "checkout", "-q", "-b", "topic")
+    write_lf(repo / "docs/dec/new.md", "# New\n\nText.\n")
+    world.git(repo, "add", "docs/dec/new.md")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "new")
+    staged_storage(world, repo)
+    route = (f"{STORAGE_COMMIT}; land the change to registries.dec.storage without docs/dec/new.md first, then adopt "
+             f"again: tessr adopt docs/dec/new.md {NOTES} --plan")
+    found = unregistered(world, repo)
+    expected = [("docs/dec/new.md", route), (NOTES, route)]
+    assert found == expected, f"\n  actual:   {found!r}\n  expected: {expected!r}"
+    through_the_hook(world, repo, tmp_path, STORAGE_COMMIT)

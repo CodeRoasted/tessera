@@ -61,8 +61,11 @@ global registry:
   lexicon    TERM          1  docs/glossary.md  Lexicon
 ```
 
-`COUNTER` is the highest number the Ledger ever granted, as your clone last fetched it. In a fresh clone it reads
-`unknown` until you run `tessr system fetch`.
+`COUNTER` is the highest number the Ledger ever granted, as your clone last fetched it. In a fresh clone `status`
+fetches the ledgers first. Before the first convergence, a Registry with no Ledger yet shows the counter its first
+convergence would write, with the line `<key> absent, judged as its initialisation` under the table. If the fetch
+fails, the counter reads `unknown`, and the last line, `next: tessr system fetch && tessr status`, fetches and asks
+again.
 
 ## 2. Which number a document gets
 

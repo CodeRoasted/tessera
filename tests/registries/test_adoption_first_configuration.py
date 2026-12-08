@@ -15,7 +15,7 @@ import pytest
 
 from support.routes import run_route
 from support.terminal import POSIX_ONLY
-from support.check import shim
+from support.check import offline, shim
 from support.lsp import Session
 from support.world import run_bounded, write_lf
 from tessr import product_version
@@ -1001,27 +1001,35 @@ def test_ac299_with_history_a_declaration_commits_each_folder_holding_an_untrack
 # -- AC-286: a clone whose ledgers were never fetched says so (ADR-26.2.4) ---------------------------------------------
 
 
-def test_ac286_a_clone_that_never_fetched_the_ledgers_says_so_and_names_the_fetch(world, tmp_path):
-    """ADR-26.2.4: in a fresh clone of a remote whose `main` declares `adr` and whose Ledger holds two granted
-    numbers, before any fetch of the ledgers, the counter is unknown, no count and no number is printed, and the last
-    line is the fetch; run, the counter and both numbers follow."""
+def test_ac286_a_fresh_clone_fetches_once_and_a_failed_fetch_names_the_fetch_then_status(world, tmp_path):
+    """ADR-26.2.4 as amended on 2026-12-08: in a fresh clone of a remote whose `main` declares `adr` and whose Ledger
+    holds two granted numbers, `tessr status adr` from the command line fetches once and prints the counter 2 and both
+    numbers. With the remote unreachable, the counter is unknown, no count and no number is printed, and the last line
+    is the fetch then the same `status`; run as printed once the remote is reachable, the counter and both numbers
+    follow."""
     repo = landed_clone(world, tmp_path, "acme")
-    other = world.clone(Path(world.git(repo, "remote", "get-url", "origin").strip()), "other")
-    shown = world.tessr(other, "status", "adr")
+    origin = Path(world.git(repo, "remote", "get-url", "origin").strip())
+    fresh = world.clone(origin, "fresh")
+    first = world.tessr(fresh, "status", "adr")
+    assert first.code == 0, first.out + first.err
+    assert "counter 2 · 2 active" in first.out.splitlines()[0], f"the run fetched the Ledger:\n{first.out}"
+    assert [line.split(" ", 1)[0] for line in first.out.splitlines()[1:3]] == ["ADR-1", "ADR-2"], first.out
+    other = world.clone(origin, "other")
+    with offline(world, other):
+        shown = world.tessr(other, "status", "adr")
+        overview = world.tessr(other, "status")
+        answer = world.tessr(other, "status", "adr", "--json").json()
     assert shown.code == 0, shown.out + shown.err
     lines = shown.out.splitlines()
     assert "counter unknown (ledgers not fetched)" in lines[0] and "active" not in lines[0], shown.out
-    assert not any(line.startswith("ADR-") for line in lines) and lines[-1] == "next: tessr system fetch", shown.out
-    overview = world.tessr(other, "status")
+    assert not any(line.startswith("ADR-") for line in lines), shown.out
+    assert lines[-1] == "next: tessr system fetch && tessr status adr", shown.out
     assert any(line.split()[:3] == ["adr", "ADR", "unknown"] for line in overview.out.splitlines()), overview.out
-    assert overview.out.splitlines()[-1] == "next: tessr system fetch", overview.out
-    answer = world.tessr(other, "status", "adr", "--json").json()
+    assert overview.out.splitlines()[-1] == "next: tessr system fetch && tessr status", overview.out
     assert (answer["kind"]["counter"], answer["kind"]["fetched"]) == (None, False), answer
-    fetched = world.tessr(other, *answer["next"].split()[1:])
-    assert fetched.code == 0, fetched.out + fetched.err
-    after = world.tessr(other, "status", "adr")
-    assert "counter 2 · 2 active" in after.out.splitlines()[0], after.out
-    assert [line.split(" ", 1)[0] for line in after.out.splitlines()[1:3]] == ["ADR-1", "ADR-2"], after.out
+    ran = run_line(world, other, tmp_path, answer["next"])
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "counter 2 · 2 active" in ran.stdout, f"the route, run as printed, answers as the first run:\n{ran.stdout}"
 
 
 # -- an empty hosted remote whose default branch is not main -----------------------------------------------------------
@@ -1050,9 +1058,10 @@ def test_ac421_an_empty_hosted_remote_whose_head_names_trunk_lands_the_first_con
 def test_ac421_a_clone_with_no_ledgers_fetched_reads_its_counter_unknown_and_exits_0(world, tmp_path):
     repo = landed_clone(world, tmp_path, "acme")
     other = world.clone(Path(world.git(repo, "remote", "get-url", "origin").strip()), "other")
-    shown = world.tessr(other, "status", "adr")
+    with offline(world, other):
+        shown = world.tessr(other, "status", "adr")
     assert shown.code == 0, shown.out + shown.err
-    assert "counter unknown" in shown.out and "next: tessr system fetch" in shown.out + shown.err, shown.out
+    assert "counter unknown" in shown.out and "next: tessr system fetch && tessr status adr" in shown.out, shown.out
     assert run_line(world, other, tmp_path, "tessr system fetch").returncode == 0
     assert bound(world, other, "adr") == {"ADR-1": ("bound", DOCUMENTS[0][0]), "ADR-2": ("bound", DOCUMENTS[1][0])}
 

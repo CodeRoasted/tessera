@@ -2039,7 +2039,8 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
     (`absent_evidence`, ADR-2.2), left undecided with `E-ALLOC-ABSENT`'s way out, since its projection would grant
     them again: the initial commit convergence would write on a working tree equal to `tree`,
     by convergence's own function, used only when convergence would write it without refusal, every candidate of the
-    registry's storage is one of its rows, and every citation of its prefix (provisional ones aside) names one of its
+    registry's storage is one of its rows, and every citation of its prefix (provisional ones aside, and those of a file
+    `citations.debt` lists, judged against the projection as debt, ADR-8.2 as amended on 2026-12-08) names one of its
     numbers, a number its history removed included (ADR-5.2), read from `adoption_base`, the newest commit of the
     default branch's first-parent chain the judged tree contains, with the judged tree's files in place of its own; a
     clone lacking that history leaves it undecided by that read's refusal, `E-RESOLVE-SHALLOW`. A Registry of
@@ -2133,7 +2134,7 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
             continue
         numbers = {row.number for row in first.rows}
         for citation in table.citations:
-            if grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None:
+            if grammar.provisional_prefix(citation.address.split(".", 1)[0]) is not None or state.in_debt(citation.path):
                 continue
             parsed = grammar.parse(citation.address)
             if parsed is not None and parsed.prefix == first.registry.prefix and parsed.number not in numbers:
@@ -2422,11 +2423,39 @@ class Reach:
             return STOP_SHALLOW
         if not self.readable:
             return STOP_CONFIGURATION
-        if not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs)):
+        if self.unfetched:
             return STOP_UNFETCHED
         if self.projection.undecided:
             return STOP_UNDECIDED
         return None
+
+    @property
+    def unfetched(self) -> bool:
+        """Whether nothing shows the ledgers were fetched (UG-7.1): not `tessr init`'s draft nor the first
+        configuration, no fetch of the run's own (`observed`), and no declared Ledger in the view, outside Local mode
+        (`fetched`); an absent Ledger is then never projected."""
+        return not (self.drafting or self.first or self.observed or fetched(self.configured[1], self.ledgers.refs))
+
+    def ledger_refusal(self, key: str, read: str) -> Diagnostic | None:
+        """The finding `check` gives for the Ledger of `key`, the Registry of the one Address a read asks for, where
+        no Ledger of it is in the view and none is projected (ADR-8.2 as amended on 2026-12-08): `resolve` and `brief`
+        refuse with it, never `E-RESOLVE-UNKNOWN`, since nothing has decided the number. Where nothing shows the
+        ledgers were fetched (`unfetched`: the MCP door, a lazy fetch that failed), `E-CHECK-LEDGER` whose `next:` is
+        the fetch and then `read`, the read as typed, which makes its own fetch, so the line never leads back to
+        itself; else, the projection leaving the Ledger undecided, `check`'s own `E-CHECK-LEDGER`, its `found` and its
+        `next:` (`undecided_error`). None where the Ledger is in the view or projected."""
+        tree, state, _, _, bump = self.configured
+        if key in self.ledgers.refs:
+            return None
+        undo = self.ledgers.undo.get(key)
+        if self.unfetched:
+            message = f"the ledger of registry {key} is not in this clone"
+            return Diagnostic("E-CHECK-LEDGER", ledger.ledger_ref(key), message, "a fetched ledger", "no ref",
+                              ledger.undo_first(key, undo, f"{fetch_next(state)} && {read}"), path=NOWHERE)
+        item = self.projection.undecided.get(key)
+        if item is None:
+            return None
+        return undecided_error(key, item, isinstance(bump, Declaration) and key in bump.declares, undo)
 
 
 def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None) -> Outcome:
@@ -2835,13 +2864,27 @@ def in_flight_registries(git: Git, tree: Tree) -> dict[str, Registry]:
     return state_from(documents, None, contents[REGISTRIES_FILE]).registries
 
 
+@dataclass(frozen=True)
+class Placed:
+    """Where a staged tree's candidates of the route stand (ADR-8.2 as amended on 2026-12-08): whether a path's index
+    bytes differ from `HEAD`'s, or `HEAD` lacks it (`staged`), and, by Registry, the candidates `HEAD`'s tree holds
+    (`held`), read once asked."""
+
+    staged: Callable[[str], bool]
+    held: Callable[[Registry], frozenset[str]]
+
+
 def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, str]], where: Landing | None,
                     landed: Callable[[Registry], frozenset[str]],
-                    left_out: Callable[[Registry, str], bool]) -> list[Diagnostic]:
+                    left_out: Callable[[Registry, str], bool], placed: Placed | None = None) -> list[Diagnostic]:
     """`errors` with the `next:` of each `E-ENTRY-UNREGISTERED` `flown` names, by location, its Registry and candidate,
     the order that passes (ADR-8.2): the storage change lands without the candidates, then they are adopted, in the
-    rows of ADR-26.2.19's table, where the user stands (`where`). The candidates of one Registry among `errors` go into
-    one `git restore --staged --` (the file of a File registry's rows, once) and one `tessr adopt`, in path order. A
+    rows of ADR-26.2.19's table, where the user stands (`where`). In a staged tree, `placed` sorts the candidates of
+    one Registry among `errors` (ADR-8.2 as amended on 2026-12-08): the **staged** ones, whose path (the file of a
+    File registry's rows) `placed.staged` names, go into one `git restore --staged --`, the file once; the **carried**
+    ones, which `HEAD` holds (`placed.held`) and the default branch does not (`landed`), no restore can leave out,
+    so the landing names them, as a commit's does; a staged one may be carried too; any other, which the default
+    branch holds, needs nothing; every one goes into one `tessr adopt`, in path order. A
     commit (`where` None), as CI judges one, has nothing to unstage: its route lands the change without the candidates
     the commit brings first; one the default branch already holds (`landed`) cannot be left out of the change, and
     keeps its own `next:`. A candidate the changed storage itself leaves out (`left_out`: an `exclude` pattern of the
@@ -2858,11 +2901,16 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
             named.setdefault(registry.key, []).append(member)
     routes = {}
     for key, members in named.items():
+        registry = registries[key]
         members = sorted(set(members), key=lambda member: member.encode("utf-8", "surrogateescape"))
-        restored = [registries[key].path] if registries[key].is_file else members
-        adopted = [member for member in members if not left_out(registries[key], member)]
-        routes[key] = in_flight_route(key, restored, adopted, where) if where is not None else committed_route(key, members,
-                                                                                                             adopted)
+        adopted = [member for member in members if not left_out(registry, member)]
+        if where is None or placed is None:
+            routes[key] = committed_route(key, members, adopted)
+            continue
+        staged = [member for member in members if placed.staged(registry.path if registry.is_file else member)]
+        restored = ([registry.path] if staged else []) if registry.is_file else staged
+        carried = [member for member in members if member in placed.held(registry) and member not in landed(registry)]
+        routes[key] = in_flight_route(key, restored, carried, adopted, where)
     out = []
     for error in errors:
         if error.code == "E-ENTRY-UNREGISTERED" and error.location in flown:
@@ -2871,6 +2919,23 @@ def in_flight_nexts(errors: list[Diagnostic], flown: dict[str, tuple[Registry, s
                 error = adoption_said(replace(error, next=routes[registry.key]))
         out.append(error)
     return out
+
+
+def placed_in(git: Git, index: DerivedIndex, tree: Tree) -> Placed:
+    """Where the staged tree `tree`'s candidates stand against `HEAD` (`Placed`): with no `HEAD`, every path is staged
+    and `HEAD` holds no candidate."""
+    if tree.commit is None:
+        return Placed(lambda path: True, lambda registry: frozenset())
+    staged = changed_paths(git, tree, tree.commit) or set()
+    held: dict[str, frozenset[str]] = {}
+
+    def at_head(registry: Registry) -> frozenset[str]:
+        if registry.key not in held:
+            held[registry.key] = frozenset(judge(git, registry, None, CommitTree(git, "HEAD", tree.commit),
+                                                 index).candidates)
+        return held[registry.key]
+
+    return Placed(staged.__contains__, at_head)
 
 
 def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
@@ -2882,22 +2947,25 @@ def committed_route(key: str, members: list[str], adopted: list[str]) -> str:
             if adopted else land)
 
 
-def in_flight_route(key: str, restored: list[str], adopted: list[str], where: Landing) -> str:
-    """The route of `in_flight_nexts` for Registry `key`: unstage `restored`, commit the storage change, land it
-    (pushed to the default branch with a remote, committed in Local mode, merged into it from another branch), then
-    plan the adoption of `adopted`, whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends
-    it."""
-    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored)
-    commit = f'git commit -m "Change the storage of {key}"'
+def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: list[str], where: Landing) -> str:
+    """The route of `in_flight_nexts` for Registry `key` in a staged tree (ADR-8.2 as amended on 2026-12-08): unstage
+    `restored`, when it names any, and commit the storage change; then land it: without `carried`, the candidates
+    `HEAD` holds that no restore can leave out, first, as a commit's route reads; else pushed to the default branch
+    with a remote, committed in Local mode, merged into it from another branch; then plan the adoption of `adopted`,
+    whose plan names the apply (ADR-26.2.24.7); with none to adopt, the landing ends it."""
+    restore = "git restore --staged -- " + " ".join(operand(path) for path in restored) + " && " if restored else ""
+    commit = f'{restore}git commit -m "Change the storage of {key}"'
     adopt = "tessr adopt " + " ".join(operand(member) for member in adopted) + " --plan" if adopted else None
+    if carried:
+        land = (f"{commit}; land the change to registries.{key}.storage without "
+                f"{', '.join(operand(member) for member in carried)} first")
+        return f"{land}, then adopt again: {adopt}" if adopt else land
     branch = operand(where.branch)
     if not where.on_default:
         how = "(merge or pull request)" if where.remote else "(merge or cherry-pick)"
         landing = f"land that commit on {branch} {how}"
-        return f"{restore} && {commit}; then {landing}, and adopt again: {adopt}" if adopt \
-            else f"{restore} && {commit}; {landing}"
-    landed = f"{restore} && {commit}" if not where.remote else \
-        f"{restore} && {commit} && git push {operand(where.remote)} {branch}"
+        return f"{commit}; then {landing}, and adopt again: {adopt}" if adopt else f"{commit}; {landing}"
+    landed = commit if not where.remote else f"{commit} && git push {operand(where.remote)} {branch}"
     return f"{landed} && {adopt}" if adopt else landed
 
 
@@ -4597,8 +4665,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
             after = changed_storage.get(registry.key)
             return after is not None and not after.is_file and not after.is_candidate(member)
 
+        staged = tree.kind == "index"
         errors = in_flight_nexts(errors, flown, landing(git, tree, state.remote, state.default_branch)
-                                 if tree.kind == "index" else None, landed, left_out)
+                                 if staged else None, landed, left_out,
+                                 placed_in(git, index, tree) if staged else None)
     planned_shapes = shaped if allows_unfinished and plan_shapes else []
     for key, registry in state.registries.items():
         counted = count_error(registry, judgements[key], tree)

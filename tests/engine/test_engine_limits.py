@@ -282,7 +282,7 @@ def test_ac244_a_read_refused_a_resource_after_its_admission_is_exhausted_never_
             raise _refused(kind)
         return real(argv, *args, **kwargs)
 
-    def refuse(self):
+    def refuse(self, refresh=None):
         calls.append("status")
         raise _refused(kind)
 
@@ -338,7 +338,7 @@ def test_ac244_a_client_gone_before_its_admitted_answer_leaves_one_line_and_no_t
     repo = local_clone(world)
     answering = threading.Event()
 
-    def slow(self):
+    def slow(self, refresh=None):
         answering.set()
         time.sleep(0.5)
         return {}
