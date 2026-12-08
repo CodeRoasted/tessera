@@ -7838,6 +7838,33 @@ files under `text/3392-x/` whose names state no number:
   converge` after it lands adopts `text/2071-b.md` as `RFC-2071`; `--record` naming a file of no duplicated number, or
   both files of `RFC-2071`, exits 1 with `E-DECLARE-RECORD` and writes no file.
 
+Decided, not built: a file of a duplicate whose body is a link to another file of it is marked a redirect, and the mark
+chooses nothing. On a folder `text` declared with the prefix `RFC`, holding `0001-one.md`, `0002-two.md`,
+`0003-three.md`, `2071-a.md`, which holds a heading and two paragraphs, and `2071-b.md`, which holds the one line
+`Moved to [2071-a.md](2071-a.md).`:
+
+- `tessr setup declare text --prefix RFC --plan`, and `tessr setup detect --plan` over a configuration that declares
+  `text` with the prefix `RFC` and no `exclude`, print `duplicate: RFC-2071 is stated by 2 files, none numbered:
+  text/2071-a.md, text/2071-b.md (a redirect to text/2071-a.md)`, with `--verbose` and without it; each still
+  proposes `exclude = ["2071-a.md", "2071-b.md"]`, and the declaration's `record:` line still ends `--record <path>`;
+- under `--json`, the report's `duplicates` item is `{"id": "RFC-2071", "paths": ["text/2071-a.md", "text/2071-b.md"],
+  "redirects": [{"path": "text/2071-b.md", "to": "text/2071-a.md"}]}`, and a duplicate with no marked file has
+  `"redirects": []`;
+- at a terminal, `tessr setup declare text --prefix RFC` lists, under its question, `1 text/2071-a.md` and `2
+  text/2071-b.md (a redirect to text/2071-a.md)`, and Enter writes both files to `exclude`, as without the mark;
+- `--record text/2071-b.md` is accepted: the proposal is `exclude = ["2071-a.md"]`, and the coverage prints the same
+  `duplicate:` line, mark included;
+- `2071-b.md` is still marked when it opens with front matter before its line, when the line ends with three blank
+  lines, when the link is written `./2071-a.md#summary`, and when it is a reference link whose definition,
+  `[1]: 2071-a.md`, follows the paragraph;
+- `2071-b.md` is not marked, and `"redirects"` is `[]`, when its link is
+  `https://github.com/o/r/blob/main/text/2071-a.md`, when a heading precedes its line, when a second paragraph follows it, when its paragraph also links `0001-one.md`,
+  when its paragraph links nothing, and when it is front matter holding `status: Moved` above the line `Moved.`;
+- with `2071-a.md` also one paragraph whose one link is `2071-b.md`, the `duplicate:` line marks both files, each a
+  redirect to the other;
+- with `0001-one.md` holding the one line `See [2071-a.md](2071-a.md).`, no line names `0001-one.md` a redirect: a
+  file whose number no other file states is never marked.
+
 An Entry's own folder holds no records. On a folder `text` holding `0001-one.md`, `0002-two.md`, `0003-council.md` and,
 under `text/0003-council/`, `motivation.md` and `council-ja.md`, `tessr setup declare text --prefix RFC --plan` proposes
 `candidates = "named"` beside `file_name = "{n:04}-{title}.md"`, prints `candidates "named": every file the template
