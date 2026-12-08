@@ -48,7 +48,13 @@ asks for a fix. Nothing reads what it drafts and nothing validates it: `drafts` 
 request into the Default branch. A change of its base (the `pull_request` event `edited`, which the bell
 `base.yml` rings on) runs `verdict` again. Nothing made for another base counts: a workflow run created, or a review
 submitted, before the base last changed (the pull request's event `base_ref_changed`) is not read, so an approval
-given while the pull request was stacked validates nothing, and the required jobs must run again on it.
+given while the pull request was stacked validates nothing, and the required jobs must run again on it. No workflow
+that defines a required job starts on `edited`: one that did would post its jobs as checks on every title or body
+edit, skipped or run again, and the ruleset reads a skipped check as passing. So when no workflow run of the pull
+request on its head was created since its base last changed, and it was not reopened since, `verdict` closes and
+reopens it as the App: the event `reopened` starts every workflow of the event `pull_request` against the new base,
+as a push would. A head whose message skips CI is never reopened, since nothing would run on it, and neither is a
+pull request whose auto-merge is on, since closing it turns that off: a push brings their runs.
 
 A stale approval. When a push lands after an approval and the new head is not one it covers, `verdict` dismisses
 that approval as the App, its message naming the head, so the pull request shows what `verdict` reads. Coverage is
@@ -436,16 +442,22 @@ def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tupl
     return jobs
 
 
+RERUN_BY_HAND = "push a commit, or close and reopen the pull request"
+"""What a pull request needs when the required jobs have not run since its base changed and the App did not reopen it."""
+
+
 def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: dict, head: str,
                required: list[tuple[str, str, int | None]],
-               integration_of: Callable[[dict], int | None], since: str = "") -> tuple[list, list]:
+               integration_of: Callable[[dict], int | None], since: str = "",
+               rerun: str = RERUN_BY_HAND) -> tuple[list, list]:
     """The required jobs on `head`: the ones still to come and the ones that failed, each as a line. Each is judged
     as a job of the latest run of its own workflow file, of this pull request, on this head: it counts once it has
     completed, whatever the run's other jobs still do, so a job no check requires never holds the verdict. A job
     skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts. `required` holds
     each job's workflow file, name and the integration its rule names (None: any). A run created before `since`, when
     the pull request's base last changed, ran against another base and is not read: the host names its present base
-    in every run's `pull_requests`, whatever base it ran against (measured on #66, 2026-12-07)."""
+    in every run's `pull_requests`, whatever base it ran against (measured on #66, 2026-12-07). `rerun` says what
+    brings a run on the new base."""
     waiting, failed = [], []
     for path, job, integration in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
@@ -453,7 +465,7 @@ def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: di
                 and str(run.get("created_at") or "") >= since]
         if not mine:
             waiting.append(f"{job}: no run of {path} for this head since its base became {pull['base']['ref']} at"
-                           f" {since}: push a commit, or close and reopen the pull request" if since else
+                           f" {since}: {rerun}" if since else
                            f"{job}: no run of {path} for this head yet")
             continue
         run = max(mine, key=lambda found: found["id"])
@@ -480,8 +492,18 @@ BASE_CHANGES = ("base_ref_changed", "automatic_base_change_succeeded")
 
 def based_since(api: Api, number: int) -> str:
     """When the pull request's base last changed, as the host stamps its events, or "" when it never did."""
-    return max((str(event.get("created_at") or "") for event in api.pages(api.repo(f"issues/{number}/events"))
-                if event.get("event") in BASE_CHANGES), default="")
+    return last_event(api.pages(api.repo(f"issues/{number}/events")), BASE_CHANGES)
+
+
+def last_event(events: list[dict], kinds: tuple[str, ...]) -> str:
+    """When the last of the pull request's events of one of `kinds` happened, as the host stamps it, or "" if none."""
+    return max((str(event.get("created_at") or "") for event in events if event.get("event") in kinds), default="")
+
+
+def runs_since(runs: list[dict], pull: dict, head: str, since: str) -> bool:
+    """Whether a workflow run of the event `pull_request`, of this pull request on `head`, was created since `since`."""
+    return any(run.get("event") == "pull_request" and run.get("head_sha") == head and of_this_pull_request(run, pull)
+               and str(run.get("created_at") or "") >= since for run in runs)
 
 
 # -- git ----------------------------------------------------------------------------------------------------------------
@@ -714,11 +736,14 @@ def pulls_of_event(api: Api) -> list[int]:
 
 
 def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
-          dismiss: Callable[[int, str], str | None] | None = None) -> tuple[str, str | None, str, list[str]]:
+          dismiss: Callable[[int, str], str | None] | None = None,
+          reopen: Callable[[], str | None] | None = None) -> tuple[str, str | None, str, list[str]]:
     """The verdict on the pull request's present head, which drafts `drafts` acts: its status, conclusion, title and
     lines. A head that drafts acts is never a success: its required jobs among `AFTER_VALIDATION` are judged on the
     validated head.
-    `dismiss(review, message)` dismisses a stale approval and returns None, or the reason it could not."""
+    `dismiss(review, message)` dismisses a stale approval and returns None, or the reason it could not.
+    `reopen()` closes and reopens the pull request as the App, which starts its workflows on its present base, and
+    returns None, or the reason it could not ("A stacked pull request")."""
     head = pull["head"]["sha"]
     default = os.environ["DEFAULT_BRANCH"]
     lines: list[str] = []
@@ -735,15 +760,33 @@ def judge(api: Api, git_dir: str, pull: dict, drafts: int = 0,
             f"the branch is also proposed into {', '.join(elsewhere)}, whose runs cannot be told from this one's;"
             " close that pull request"]
     fetch_pull(git_dir, pull["number"])
-    since = based_since(api, pull["number"])
+    events = api.pages(api.repo(f"issues/{pull['number']}/events"))
+    since = last_event(events, BASE_CHANGES)
     message = git(git_dir, "log", "-1", "--format=%B", head).stdout
     runs = api.pages(api.repo(f"actions/runs?head_sha={head}&event=pull_request"), "workflow_runs")
     every = required_jobs(api, git_dir, default, "refs/validator/main")
     required = [item for item in every if not drafts or item[1] not in AFTER_VALIDATION]
-    waiting, failed = judge_jobs(runs, lambda run: api.pages(api.repo(f"actions/runs/{run['id']}/jobs?filter=latest"),
+    rerun, failed = RERUN_BY_HAND, []
+    if since and reopen and not skips_ci(message) and not runs_since(runs, pull, head, since):
+        reopened = last_event(events, ("reopened",))
+        if reopened >= since:
+            rerun = f"the pull request was reopened at {reopened}, and its runs on {default} are to come"
+        elif pull.get("auto_merge"):
+            rerun = "push a commit: closing the pull request would turn its auto-merge off"
+        else:
+            refused = reopen()
+            if refused:
+                failed.append(f"closing and reopening the pull request as the App, so the required jobs run on"
+                              f" {default}, failed: {refused}: reopen it if it is closed, or push a commit")
+            else:
+                rerun = f"the App closed and reopened the pull request, so they run on {default}"
+                lines.append(f"rerun: no run since the base became {default} at {since}; the App closed and reopened"
+                             f" the pull request, which starts every required job on {default}")
+    waiting, judged = judge_jobs(runs, lambda run: api.pages(api.repo(f"actions/runs/{run['id']}/jobs?filter=latest"),
                                                              "jobs"), pull, head, required,
                                  lambda run: (api.get(api.repo(f"check-suites/{run['check_suite_id']}")).get("app")
-                                              or {}).get("id"), since)
+                                              or {}).get("id"), since, rerun)
+    failed += judged
     lines.append("required: " + ", ".join(job for _, job, _ in every))
     if drafts:
         later = [job for _, job, _ in every if job in AFTER_VALIDATION]
@@ -825,8 +868,15 @@ def verdict() -> int:
                                          {"message": message, "event": "DISMISS"})
             return None if status == 200 else f"HTTP {status}: {answer}"
 
+        def reopen(number: int = number) -> str | None:
+            for state in ("closed", "open"):
+                status, answer = poster.call("PATCH", poster.repo(f"pulls/{number}"), {"state": state})
+                if status != 200:
+                    return f"setting it {state}: HTTP {status}: {answer}"
+            return None
+
         try:
-            status, conclusion, title, lines = judge(reader, git_dir, pull, drafts, dismiss)
+            status, conclusion, title, lines = judge(reader, git_dir, pull, drafts, dismiss, reopen)
         except Refusal as refusal:
             status, conclusion, title, lines = "completed", "failure", str(refusal), []
         post_check(poster, VERDICT, head, status, conclusion, title, "\n".join(f"- {code(line)}" for line in lines))
