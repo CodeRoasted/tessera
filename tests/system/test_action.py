@@ -1548,6 +1548,111 @@ def test_after_its_base_changes_nothing_made_for_the_old_base_counts(tmp_path, m
 
 
 @pytest.mark.reads_repository
+def test_when_no_run_came_since_its_base_changed_the_app_reopens_the_pull_request_once(tmp_path, monkeypatch):
+    """No workflow that defines a required job starts on `edited`, so a base change alone brings no run on the new
+    base (#95, 2026-12-08): `verdict` closes and reopens the pull request as the App, which starts them. It never
+    does it twice, never when a run came since, never on a head whose message skips CI, and a reopening that fails
+    fails the verdict with its route. A pull request whose auto-merge is on is left open, since closing it turns that
+    off, and waits for a push."""
+    module = validator_module()
+    before, after = "2026-12-07T10:50:00Z", "2026-12-07T11:40:00Z"
+    owner = {"id": 9, "user": {"login": "owner"}, "state": "APPROVED", "submitted_at": after}
+
+    def judged(name, runs_at, events=(), answer=None, auto_merge=None):
+        host, repo, pull = a_retargeted_host(module, tmp_path / name, monkeypatch, [owner], runs_at)
+        pull["auto_merge"] = auto_merge
+        pages = host.pages
+
+        def with_events(path, key=None):
+            found = pages(path, key)
+            return found + list(events) if path == "repos/o/r/issues/5/events" else found
+
+        host.pages = with_events
+        calls = []
+
+        def reopen():
+            calls.append(pull["number"])
+            return answer
+
+        return module.judge(host, repo, pull, 0, None, reopen), calls
+
+    (status, conclusion, title, lines), calls = judged("first", before)
+    assert calls == [5]
+    assert (status, conclusion, title) == ("in_progress", None, "waiting for the required jobs")
+    assert lines[0] == (f"rerun: no run since the base became main at {BASE_CHANGED}; the App closed and reopened the"
+                        " pull request, which starts every required job on main")
+    assert ("waiting: tessera: no run of .github/workflows/tessera.yml for this head since its base became main at"
+            f" {BASE_CHANGED}: the App closed and reopened the pull request, so they run on main") in lines
+
+    reopened = [{"event": "closed", "created_at": "2026-12-07T11:37:00Z"},
+                {"event": "reopened", "created_at": "2026-12-07T11:37:01Z"}]
+    (status, conclusion, title, lines), calls = judged("again", before, reopened)
+    assert calls == [] and (status, title) == ("in_progress", "waiting for the required jobs")
+    assert not any(line.startswith("rerun:") for line in lines)
+    assert ("waiting: linux: no run of .github/workflows/tests.yml for this head since its base became main at"
+            f" {BASE_CHANGED}: the pull request was reopened at 2026-12-07T11:37:01Z, and its runs on main are to"
+            " come") in lines
+
+    earlier = [{"event": "reopened", "created_at": "2026-12-07T09:00:00Z"}]
+    assert judged("earlier", before, earlier)[1] == [5]
+    verdict, calls = judged("ran", after)
+    assert calls == [] and verdict[:3] == ("completed", "success", "judged, and covered by the owner's approval")
+    with monkeypatch.context() as skipping:
+        skipping.setattr(module, "skips_ci", lambda message: True)
+        (status, conclusion, title, lines), calls = judged("skipped", before)
+    assert calls == [] and (status, conclusion) == ("completed", "failure")
+
+    (status, conclusion, title, lines), calls = judged("automatic", before, auto_merge={"merge_method": "merge"})
+    assert calls == [] and (status, title) == ("in_progress", "waiting for the required jobs")
+    assert ("waiting: identity: no run of .github/workflows/identity.yml for this head since its base became main at"
+            f" {BASE_CHANGED}: push a commit: closing the pull request would turn its auto-merge off") in lines
+
+    (status, conclusion, title, lines), calls = judged("refused", before, answer="setting it open: HTTP 403: {}")
+    assert calls == [5] and (status, conclusion) == ("completed", "failure")
+    assert ("failed: closing and reopening the pull request as the App, so the required jobs run on main, failed:"
+            " setting it open: HTTP 403: {}: reopen it if it is closed, or push a commit") in lines
+
+
+@pytest.mark.reads_repository
+def test_verdict_reopens_a_pull_request_by_closing_then_opening_it_as_the_app_and_names_the_step_that_failed(
+        monkeypatch):
+    """The App's reopening is two writes of the pull request's state, closed then open, and the first refused one
+    stops it and is named."""
+    module = validator_module()
+    answers = {}
+
+    class Poster(FakeApi):
+        def call(self, method, path, body=None):
+            self.writes.append((method, path, body))
+            return answers.get(body["state"], 200), {"message": "no"} if body["state"] in answers else {}
+
+    poster = Poster(module)
+    captured = {}
+
+    def judge(api, git_dir, pull, drafts, dismiss, reopen):
+        captured["reopen"] = reopen
+        raise module.Refusal("stop")
+
+    for name, value in {"READ_TOKEN": "r", "APP_TOKEN": "a", "GITHUB_REPOSITORY": "o/r", "TRUSTED": "."}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(module, "Api", lambda token, repository: poster)
+    monkeypatch.setattr(module, "pulls_of_event", lambda api: [5])
+    monkeypatch.setattr(module, "judge", judge)
+    monkeypatch.setattr(module, "drafts_check", lambda api, head: None)
+    monkeypatch.setattr(module, "post_check", lambda *args, **kwargs: None)
+    monkeypatch.setattr(module, "summary", lambda text: None)
+    poster.get = lambda path: {"number": 5, "state": "open", "head": {"sha": "h" * 40}}
+    assert module.verdict() == 0
+    assert captured["reopen"]() is None
+    assert poster.writes == [("PATCH", "repos/o/r/pulls/5", {"state": "closed"}),
+                             ("PATCH", "repos/o/r/pulls/5", {"state": "open"})]
+    poster.writes.clear()
+    answers["closed"] = 403
+    assert captured["reopen"]() == "setting it closed: HTTP 403: {'message': 'no'}"
+    assert poster.writes == [("PATCH", "repos/o/r/pulls/5", {"state": "closed"})]
+
+
+@pytest.mark.reads_repository
 def test_verdict_refreshes_the_comment_on_a_validated_head_read_already_and_leaves_a_code_only_one_alone(
         tmp_path, monkeypatch):
     """`verdict` runs after each workflow of a head, and the App attests its validation commit after the push that
@@ -1577,7 +1682,7 @@ def test_verdict_refreshes_the_comment_on_a_validated_head_read_already_and_leav
             return (201 if method == "POST" else 200), {}
 
     monkeypatch.setattr(module, "Api", Host)
-    monkeypatch.setattr(module, "judge", lambda api, git_dir, pull, drafts, dismiss: ("completed", "success", "ok", []))
+    monkeypatch.setattr(module, "judge", lambda api, git_dir, pull, drafts, dismiss, reopen: ("completed", "success", "ok", []))
     monkeypatch.setattr(module, "run_url", lambda: "https://github.com/o/r/actions/runs/1")
     granted = [(head, ["ZZ-draft-0a0a0a-1 → ZZ-512"])]
     monkeypatch.setattr(module, "validations", lambda api, git_dir, number, commit: granted if commit == head else [])

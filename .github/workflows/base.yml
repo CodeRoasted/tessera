@@ -2,8 +2,10 @@
 # when the base's branch is deleted, is the event `pull_request` of the type `edited`, which no other workflow takes:
 # without this bell, `verdict` would keep the word it posted while the pull request was stacked. Like the review
 # bell, it runs the pull request's own copy of the workflow, so it holds no permission and reads no secret; its
-# completion starts `verdict.yml` as the Default branch defines it, which reads the base again from the API. A title
-# or body edit rings it too, and `verdict` then posts the same word again.
+# completion starts `verdict.yml` as the Default branch defines it, which reads the base again from the API. No run
+# made for the old base counts, and no workflow that defines a required job starts on `edited`, so when none has run
+# on the head since the base changed, `verdict` closes and reopens the pull request as the App, which starts them on
+# the new base. A title or body edit rings it too, and `verdict` then posts the same word again.
 name: base
 on:
   pull_request:
