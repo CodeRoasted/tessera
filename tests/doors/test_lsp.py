@@ -1706,10 +1706,10 @@ def test_ac521_the_git_directories_are_watched_only_with_relative_patterns(tmp_p
 
     added = tessera_repo(root / "added")
 
-    def registrations(relative: bool, *opened: Path) -> list[dict]:
+    def registrations(relative: bool, *opened: Path, dynamic: bool = True) -> list[dict]:
         out = BytesIO()
         server = Server(BytesIO(), out, root)
-        watched = {"dynamicRegistration": True, **({"relativePatternSupport": True} if relative else {})}
+        watched = {"dynamicRegistration": dynamic, **({"relativePatternSupport": True} if relative else {})}
         server._request("initialize", {"processId": None, "capabilities": {"workspace": {
             "didChangeWatchedFiles": watched}}, "workspaceFolders": [
             {"uri": clone.as_uri(), "name": "clone"}, {"uri": (root / "folder").as_uri(), "name": "folder"}]})
@@ -1728,6 +1728,7 @@ def test_ac521_the_git_directories_are_watched_only_with_relative_patterns(tmp_p
                                                     "method": "workspace/didChangeWatchedFiles",
                                                     "registerOptions": {"watchers": [{"globPattern": "**/*",
                                                                                       "kind": 7}]}}]]
+    assert registrations(True, below, dynamic=False) == [], "no dynamic registration: nothing is registered"
     first, shown, folder = registrations(True, below, below)
     assert first == [{"id": "workspace/didChangeWatchedFiles", "method": "workspace/didChangeWatchedFiles",
                       "registerOptions": {"watchers": [{"globPattern": "**/*", "kind": 7},

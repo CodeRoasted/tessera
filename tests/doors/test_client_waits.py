@@ -281,7 +281,8 @@ def test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_
     served = serve_in_thread(world, monkeypatch, repo, _long_mint(shutdown_queued, minting))
     converged = world.tessr(repo, "setup", "converge")
     assert converged.code == 0, converged.err
-    served.engine.build = OTHER_BUILD
+    # An engine of another build whose package on disk is still its own, so it serves that build's mint (ADR-3.3.15).
+    served.engine.build = served.engine.on_disk.build = OTHER_BUILD
     minted: list[tuple[int, dict[str, Any]]] = []
     sender = threading.Thread(target=_mint_of_the_old_build, args=(served.engine.port, served.engine.key, served.engine.clone, minted),
                               daemon=True)
