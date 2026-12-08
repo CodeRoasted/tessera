@@ -2379,8 +2379,10 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
 
   The first row's message always names a head: no Citation is judged against a Ledger this clone never fetched.
   With no Ledger of its Registry in the clone, `check` stops at `E-CHECK-LEDGER` before any Citation's verdict; a
-  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` refuse
-  `E-RESOLVE-UNKNOWN`, whose message is its own.
+  number of the Global registry is `E-CITE-NAME-NUMBER`, whatever its Ledger; and `resolve` and `brief` judge that
+  Ledger as `check` does, reading its projection or refusing `E-CHECK-LEDGER` (*amended* on 2026-12-08, to sign; not
+  built; ADR-8.2: they refused `E-RESOLVE-UNKNOWN` with a counter of 0, which told the reader to correct an id nothing
+  had decided).
 
   The `expected` and `found` of the message are unchanged. The example in a code span, the fixture's file in
   `citations.exclude` and `tessr mint` leave the line. The catalog's meaning becomes: `A Citation names an id the

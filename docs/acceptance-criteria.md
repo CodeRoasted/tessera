@@ -2247,6 +2247,20 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
   run; `tessr check --tree default --fetched` with no Ledger in the clone still exits 2 with `E-CHECK-LEDGER` and `next:
   tessr system fetch`.
+- (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
+  Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
+  fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
+  node, titled `Token`; `tessr resolve ERC-30` exits 1 with `E-RESOLVE-UNKNOWN`, `the id was never allocated in
+  registry ercs, whose counter skipped it; expected an id the ercs ledger holds, found ERC-30.` and `next: correct the
+  address`, and `tessr resolve ERC-800` with `expected an allocated id of ercs (counter 721)`. With `ERCS/notes.md`
+  added to `main`, `tessr resolve ERC-20` and `tessr brief ERC-20` each exit 2 with one `E-CHECK-LEDGER` naming
+  `refs/tessera/alloc/ercs`, whose `found` names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr
+  adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, which never fetches, in a clone holding no
+  Ledger, `resolve` and `brief` of `ERC-20` give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch
+  && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief ERC-20`; a command-line read whose fetch fails
+  gives the same `next:`, which, run as printed once the remote is reachable, answers as the first command above. No
+  answer of `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for
+  a number the initialisation adopts.
 
 ## AC-135 — A declaring commit is judged by its own configuration
 
@@ -5560,8 +5574,10 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of
   `adr` and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the
   first line of the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no ref under
-  `refs/tessera/`, the same commit is refused `E-CHECK-LEDGER`, exit 2, and `tessr sync` creates the Ledger
-  itself and gives the first line the same `DEC-<counter_start>`.
+  `refs/tessera/`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
+  hook's own fetch finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check
+  --tree staged` exits 0. `tessr sync` then creates the Ledger itself and gives the first line the same
+  `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -7728,6 +7744,22 @@ to a missing file:
   another branch in Local mode it reads `(merge or cherry-pick)`; `tessr check --tree <that commit>`, the commit made
   with `--no-verify`, gives the same finding with `next: land the change to registries.adr.storage without
   technical_docs/adr/003-c.md first, then adopt again: tessr adopt technical_docs/adr/003-c.md --plan`.
+- (amended on 2026-12-08, to sign) the route unstages only what the staged tree brings. In Local mode, on `main`, with
+  `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
+  `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
+  check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with `next: git commit -m "Change the
+  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook and plans
+  the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
+  and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
+  && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
+  With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
+  says nothing of an adoption. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
+  restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
+  docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
+  `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
+  the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again:
+  tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore --staged --` a path whose
+  staged bytes are `HEAD`'s.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
