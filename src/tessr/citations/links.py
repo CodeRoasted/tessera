@@ -24,52 +24,22 @@
 from __future__ import annotations
 
 import posixpath
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import unquote
 
 from .. import quantity
 from ..config.config import DesiredState, Registry
 from ..documents.anchors import line_count, line_fragment, markdown_anchors
+from ..documents.destinations import Resolved, resolve
 from ..foundation.errors import Diagnostic, operand
 from ..foundation.gitio import Git, ignored_paths
 from ..registries.index import DerivedIndex
 from ..registries.trees import DEFAULT, CommitTree, Tree
 from .citations import BINARY_PROBE, CitationTable, Link, citation_table
 
-SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 _REGULAR = ("100644", "100755")
-_ABOVE_ROOT = ".."
 GITIGNORE = ".gitignore"
-
-
-@dataclass(frozen=True)
-class Resolved:
-    """Where a relative destination points: the repository path (`..`-led when above the root, `""` the root) and
-    the decoded fragment, None when the destination has none."""
-
-    path: str
-    fragment: str | None
-
-    @property
-    def above_root(self) -> bool:
-        return self.path == _ABOVE_ROOT or self.path.startswith(_ABOVE_ROOT + "/")
-
-
-def resolve(source: str, destination: str) -> Resolved | None:
-    """The target of `destination` written in the file `source`, None for an external destination."""
-    if SCHEME.match(destination) or destination.startswith("//"):
-        return None
-    written, has_fragment, fragment = destination.partition("#")
-    written = unquote(written.split("?", 1)[0], errors="replace")
-    decoded = unquote(fragment, errors="replace") if has_fragment else None
-    if written == "":
-        return Resolved(source, decoded)
-    base = "" if written.startswith("/") else posixpath.dirname(source)
-    path = posixpath.normpath(posixpath.join(base, written.lstrip("/")))
-    return Resolved("" if path == "." else path, decoded)
 
 
 class TrackedPaths:

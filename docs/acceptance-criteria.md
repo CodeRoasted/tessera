@@ -7838,7 +7838,7 @@ files under `text/3392-x/` whose names state no number:
   converge` after it lands adopts `text/2071-b.md` as `RFC-2071`; `--record` naming a file of no duplicated number, or
   both files of `RFC-2071`, exits 1 with `E-DECLARE-RECORD` and writes no file.
 
-Decided, not built: a file of a duplicate whose body is a link to another file of it is marked a redirect, and the mark
+A file of a duplicate whose body is a link to another file of it is marked a redirect, and the mark
 chooses nothing. On a folder `text` declared with the prefix `RFC`, holding `0001-one.md`, `0002-two.md`,
 `0003-three.md`, `2071-a.md`, which holds a heading and two paragraphs, and `2071-b.md`, which holds the one line
 `Moved to [2071-a.md](2071-a.md).`:
@@ -7852,8 +7852,10 @@ chooses nothing. On a folder `text` declared with the prefix `RFC`, holding `000
   `"redirects": []`;
 - at a terminal, `tessr setup declare text --prefix RFC` lists, under its question, `1 text/2071-a.md` and `2
   text/2071-b.md (a redirect to text/2071-a.md)`, and Enter writes both files to `exclude`, as without the mark;
-- `--record text/2071-b.md` is accepted: the proposal is `exclude = ["2071-a.md"]`, and the coverage prints the same
-  `duplicate:` line, mark included;
+- `--record text/2071-b.md` is accepted: the proposal is `exclude = ["2071-a.md"]`, and the coverage prints
+  `duplicate: RFC-2071 is stated by 2 files, only text/2071-b.md numbered: text/2071-a.md, text/2071-b.md (a redirect
+  to text/2071-a.md)`, the record named in place of `none numbered`, mark included, and its `--json` item adds
+  `"record": "text/2071-b.md"` (amended on 2026-12-08, as built);
 - `2071-b.md` is still marked when it opens with front matter before its line, when the line ends with three blank
   lines, when the link is written `./2071-a.md#summary`, and when it is a reference link whose definition,
   `[1]: 2071-a.md`, follows the paragraph;

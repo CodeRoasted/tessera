@@ -44,6 +44,7 @@ from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFU
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
+from ..documents.destinations import redirect
 from ..documents.markdown import split_lines
 from ..documents.forms import SAME, node_table, outline, supported_pair
 from ..documents.shapes import GRANTED, FieldLine, fields_of, skeleton
@@ -59,7 +60,7 @@ from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_L
                                canonical_json, yes_no,
                                init_ask_refusal)
 from ..citations import naming
-from ..foundation.wire import coordinate_text, ledger_digest
+from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
 from ..registries.granted import committer_day
@@ -8003,15 +8004,30 @@ class Service:
                   "declared_document": registry.form.to_json() if registry.form is not None else None,
                   "rules": [coverage.to_json() for coverage in form.coverage], "dropped": form.dropped,
                   "held_rule": form.held.to_json() if form.held is not None else None,
-                  "duplicates": [{"id": registry.entry_id(item.number),
-                                  "paths": [registry.repo_path(locator) for locator in item.locators]}
-                                 for item in naming.duplicates],
+                  "duplicates": [self._duplicate(registry, item, records) for item in naming.duplicates],
                   "not_proposed": None if naming.not_proposed is None else {
                       "template": naming.not_proposed.template, "numbered": naming.not_proposed.numbered,
                       "refused": naming.not_proposed.refused, "first_refused": naming.not_proposed.first_refused,
                       "duplicated": naming.not_proposed.duplicated}}
         proposed = replace(judged, form=form.form, shape=registry.shape)
         return {**texts, REGISTRIES_FILE: registries}, report, proposed, documents
+
+    def _redirects(self, registry: Registry, item: detect.Duplicate) -> dict[str, str]:
+        """Each file of the duplicate `item` of `registry` that is a redirect to another file of it, read in the working
+        tree (ADR-26.2.21), to that file; paths from the repository root, in the order of the duplicate's."""
+        paths = [registry.repo_path(locator) for locator in item.locators]
+        found = {path: redirect(path, (self.worktree / path).read_bytes(), paths) for path in paths}
+        return {path: to for path, to in found.items() if to is not None}
+
+    def _duplicate(self, registry: Registry, item: detect.Duplicate, records: dict[int, str] | None) -> dict[str, Any]:
+        """A report's item for the number two files or more of `registry` state (ADR-26.2.21): its id, its files, each
+        redirect among them to the file it links (`redirects`), and, when its owner named the record, that file
+        (`record`)."""
+        redirects = self._redirects(registry, item)
+        record = (records or {}).get(item.number)
+        return {"id": registry.entry_id(item.number), "paths": [registry.repo_path(locator) for locator in item.locators],
+                "redirects": [{"path": path, "to": to} for path, to in redirects.items()],
+                **({"record": registry.repo_path(record)} if record is not None else {})}
 
     def _shape_entries(self, state: DesiredState, registry: Registry,
                        documents: list[tuple[str, bytes]]) -> list[detect.ShapeEntry]:
@@ -8231,7 +8247,9 @@ class Service:
             if item.number in chosen:
                 out.append((item.number, chosen[item.number]))
                 continue
-            listed = "\n".join(f"  {at} {registry.repo_path(locator)}" for at, locator in enumerate(item.locators, 1))
+            redirects = self._redirects(registry, item)
+            listed = "\n".join(f"  {at} {marked(registry.repo_path(locator), redirects)}"
+                               for at, locator in enumerate(item.locators, 1))
             count = len(item.locators)
 
             def problem(value: str, count: int = count) -> str | None:

@@ -20,7 +20,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
-                               agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, shown_span,
+                               agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, marked, shown_span,
                                withheld_reason, yes_no)
 
 if TYPE_CHECKING:
@@ -3836,10 +3836,15 @@ def _fixed_text(payload: dict[str, Any], paint: _Paint) -> str:
 
 def _naming_lines(report: dict[str, Any]) -> list[str]:
     """What a coverage says of the template it kept or proposed (ADR-26.2.21), in every mode: each number two files
-    state that no Ledger row holds, `duplicate:`, in the order of the ids; and, when an incumbent stays though a
-    challenger numbers more files, why that challenger was not proposed, `not proposed:`."""
-    lines = [f"  duplicate: {item['id']} is stated by {len(item['paths'])} files, none numbered: "
-             + ", ".join(item["paths"]) for item in report.get("duplicates", ())]
+    state that no Ledger row holds, `duplicate:`, in the order of the ids, `none numbered` until its owner names the
+    record, which the line then names, and each file that is a redirect to another followed by its mark; and, when an
+    incumbent stays though a challenger numbers more files, why that challenger was not proposed, `not proposed:`."""
+    lines = []
+    for item in report.get("duplicates", ()):
+        redirects = {found["path"]: found["to"] for found in item["redirects"]}
+        numbered = f"only {item['record']}" if "record" in item else "none"
+        lines.append(f"  duplicate: {item['id']} is stated by {len(item['paths'])} files, {numbered} numbered: "
+                     + ", ".join(marked(path, redirects) for path in item["paths"]))
     held = report.get("not_proposed")
     if held is not None:
         counted = f"not proposed: {held['template']} numbers {quantity(held['numbered'], 'file', 'files')} and "

@@ -1051,6 +1051,7 @@ Otherwise `deferred` is `[]` and `next` is `null`.
 | `outcome` | `numbered`, `not-numbered`, `refused`, `excluded`: a file the proposed `exclude` covers, its `id` and `stated` `null`, or `date`: a file whose name is led by a date, which no template numbers (UGD-2), its `id` and `stated` `null` |
 | `unlabelled` | under a proposed `unlabelled = "default"`, the nodes of the rule's kind no rule labels, which keep their default Address, else `null` |
 | `held_rule` | the heading rule holding the Entry's id that detection found and does not propose (UGD-2), `{…rule, "matched", "reason"}`, `reason` naming the first heading that bars it as `<path>:<line> …`, else `null` |
+| `duplicates` | each number two files or more state that no Ledger row holds (UGD-2), in the order of the ids, `{"id", "paths", "redirects": [{"path", "to"}]}`: `paths` its files, `redirects` each of them that is a redirect to another, `to`, in the order of `paths`, `[]` when none is; and `"record"`, the file its owner named the record, when one is named |
 | `not_proposed` | why no shape is proposed although the entries hold fields or sections, such as `two sections share the title "Rules"`, else `null` |
 | `stated` | `{"template", "number"}` for a file the proposed template does not number whose name another candidate template numbers (UGD-2), else `null` |
 | `renames`, `withheld` | the renames detection proposes (UGD-2), each ascending by path; `tracked` whether the git index holds the file; `mkdir` the directory the command creates, or `null` |

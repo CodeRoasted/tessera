@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..citations.citations import rewrite
-from ..citations.links import resolve
+from ..documents.destinations import resolve
 from ..config import wildmatch
 from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
 from ..config.template import BoundTemplate, Field
