@@ -79,11 +79,34 @@ def test_ac426_check_fetches_once_lazily_and_the_hook_and_fetched_fetch_nothing(
         found = world.tessr(scopes.priv, *argv)
         sections = [error for error in found.json()["errors"] if error["location"].startswith("docs/more.md")]
         assert [error["code"] for error in sections] == ["E-CITE-SECTION"], (argv, found.out)
-        assert "tessr sync" in sections[0]["next"], sections[0]
+        assert "tessr system fetch" in sections[0]["next"], sections[0]
         assert world.git(store_of(world, scopes.priv), "rev-parse", "refs/tessera/tip") != tip_of(world, scopes.pub_remote)
     found = world.tessr(scopes.priv, "check", "--json")
     assert not [error for error in found.json()["errors"] if error["location"].startswith("docs/more.md")], found.out
     assert world.git(store_of(world, scopes.priv), "rev-parse", "refs/tessera/tip") == tip_of(world, scopes.pub_remote)
+
+
+def test_ac426_the_fetch_a_refusal_names_brings_the_address_on_a_drafting_branch(world):
+    """The `next:` of a foreign Address the fetched tip does not hold names the command that fetches the scope, and on
+    a drafting branch whose tree holds that very finding, running it brings the Address: `tessr sync` would refuse
+    there before any fetch (`E-DRAFT-FINDINGS`)."""
+    scopes = scopes_fixture(world)
+    ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
+    old_tip = world.git(store_of(world, scopes.priv), "rev-parse", "refs/tessera/tip")
+    ok(world.tessr(scopes.pub, "mint", "adr", "Third"), "mint in pub")
+    landed(world, scopes.pub, {"docs/adr/@-3.md": "# @-3 — Third\n"}, "pub: a third decision")
+    world.git(scopes.priv, "switch", "-q", "-c", "work")
+    ok(world.tessr(scopes.priv, "draft", "start"), "draft start")
+    write_lf(scopes.priv / "docs/more.md", spelled("# More\n\nSee pub::@-3.\n"))
+    world.git(scopes.priv, "add", "docs/more.md")
+    found = world.tessr(scopes.priv, "check", "--fetched", "--json")
+    (refused,) = [error for error in found.json()["errors"] if error["location"].startswith("docs/more.md")]
+    expected = (f"if {spelled('pub::@-3')} was written in pub after its fetch at {old_tip[:12]}, tessr system fetch; "
+                "else correct it to an address pub allocated")
+    assert (refused["code"], refused["next"]) == ("E-CITE-UNKNOWN", expected), refused
+    ok(world.tessr(scopes.priv, "system", "fetch"), "the fetch the refusal names")
+    again = world.tessr(scopes.priv, "check", "--fetched", "--json")
+    assert not [error for error in again.json()["errors"] if error["location"].startswith("docs/more.md")], again.out
 
 
 def test_ac426_a_deleted_store_fetched_again_gives_the_same_verdicts(world):

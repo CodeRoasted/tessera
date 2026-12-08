@@ -81,9 +81,10 @@ PREVIOUS = "refs/tessera/previous/"
 held before it, under its own name after this prefix, `refs/` dropped; the generation before is dropped then, so the
 store's pruning keeps exactly the current and the previous tip and Ledger heads, and a read that began before the
 fetch reads on."""
-SYNC_NEXT = "tessr sync"
-"""What brings a foreign scope's newer tip (ADR-33.2.3): `tessr sync`, which fetches every declared scope after the
-remote's Ledgers, as `tessr system fetch` does."""
+FETCH_NEXT = "tessr system fetch"
+"""What brings a foreign scope's newer tip (ADR-33.2.3): `tessr system fetch`, which fetches every declared scope after
+the remote's Ledgers and records nothing. `tessr sync` fetches them too, but in a drafting tree that holds a finding it
+refuses before any fetch (`E-DRAFT-FINDINGS`), and a foreign refusal is such a finding."""
 UNVERIFIED = "unverified"
 VERIFIED = "verified"
 REFUSED = "refused"
@@ -731,7 +732,7 @@ def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStat
         return Diagnostic("E-CITE-PENDING", named.location,
                           f"{named.written} is declared at {scope}'s tip and its Ledger binds it to no Entry yet, in "
                           f"scope {scope} at {view.tip[:TIP_HEX]}", "a name bound to an Entry", "no Entry",
-                          f"cite it once {scope} binds it, then {SYNC_NEXT}", path=named.path)
+                          f"cite it once {scope} binds it, then {FETCH_NEXT}", path=named.path)
     if status.successor is not None:
         new = f"{scope}::{status.successor}"
         one_line = "\n" not in named.span
@@ -771,7 +772,7 @@ def _newer(citation: ForeignCitation, view: Foreign, fetched: bool, otherwise: s
     if fetched:
         return otherwise
     return (f"if {citation.written} was written in {citation.scope} after its fetch at {view.tip[:TIP_HEX]}, "
-            f"{SYNC_NEXT}; else {otherwise}")
+            f"{FETCH_NEXT}; else {otherwise}")
 
 
 def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnostic | None:
@@ -838,7 +839,7 @@ def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnost
         return _refusal("E-CITE-SECTION", citation, view, f"{parsed.entry_id} resolves, its section does not",
                         f"an address of {parsed.entry_id} ({held})",
                         f"{parsed} is in {view.clone}'s working tree, not at the fetched tip",
-                        f"land it in {citation.scope}, then {SYNC_NEXT}")
+                        f"land it in {citation.scope}, then {FETCH_NEXT}")
     return _refusal("E-CITE-SECTION", citation, view, f"{parsed.entry_id} resolves, its section does not",
                     f"an address of {parsed.entry_id} ({held})", citation.written,
                     _newer(citation, view, fetched, f"correct the address, reading the entry first: tessr brief "

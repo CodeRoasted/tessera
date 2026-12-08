@@ -745,8 +745,8 @@ Each Citation of a declared Scope is then one of three things:
   ledgers, as a local Address resolves. A retired Entry's Citation passes, as a local one does.
 - Refused, when it does not resolve, with the local codes (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`)
   and the token written `logcraft::DEC-10`. Before this run fetched the Scope, the `next:` of such a refusal names
-  `tessr sync` first, since the Address may be newer than the fetch. A section the Scope's `.tessera/moves` records
-  as moved is `E-CITE-STALE`. Its `next:` names the rewrite with the Scope kept, then `tessr fix`, which writes it
+  `tessr system fetch` first, since the Address may be newer than the fetch. A section the Scope's `.tessera/moves`
+  records as moved is `E-CITE-STALE`. Its `next:` names the rewrite with the Scope kept, then `tessr fix`, which writes it
   in your text alone.
 - Unverified, when the Scope was never fetched, or its configuration at the tip is one this build does not read.
   There is no finding and one notice per Scope, and `check --json` lists each under `unverified`.
