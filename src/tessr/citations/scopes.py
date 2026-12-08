@@ -870,20 +870,42 @@ def unlanded(view: Foreign, registry: Registry, parsed: grammar.Address, path: s
     return str(parsed) in {node[0] for node in table["nodes"]}
 
 
-def definition(view: Foreign, found: dict[str, Any]) -> dict[str, Any] | None:
+@dataclass(frozen=True)
+class Card:
+    """A foreign node's hover card as its store gives it (ADR-33.2.5), and what its definition needs beside the local
+    clone's file: the clone the setting names, the node's path and first line at the tip, and the tip's text of that
+    line, None where it holds none."""
+
+    card: dict[str, Any]
+    clone: Path | None
+    path: str
+    line: int
+    heading: str | None
+
+
+def card_of(view: Foreign, found: dict[str, Any], card: dict[str, Any]) -> Card:
+    """`card` of the node `found` resolves to in `view`, with the tip's line its definition looks for (`definition`),
+    read only where the setting names a clone."""
+    line = found["lines"][0]
+    heading = None
+    if view.clone is not None:
+        tip = (view.tree.read(found["path"]) or b"").decode("utf-8", "surrogateescape").splitlines()
+        heading = tip[line - 1] if 0 < line <= len(tip) else None
+    return Card(card, view.clone, found["path"], line, heading)
+
+
+def definition(found: Card) -> dict[str, Any] | None:
     """Where the language server opens a foreign node (ADR-33.2.5): the local clone's file at the path the fetched tip
     gives, at the node's line, found again in the clone's file by its heading's text when the two differ; None without
     the setting, or when the clone holds no such file."""
-    if view.clone is None:
+    if found.clone is None:
         return None
-    target = view.clone / found["path"]
+    target = found.clone / found.path
     try:
         held = target.read_text("utf-8", "surrogateescape").splitlines()
     except OSError:
         return None
-    tip = (view.tree.read(found["path"]) or b"").decode("utf-8", "surrogateescape").splitlines()
-    line = found["lines"][0]
-    heading = tip[line - 1] if 0 < line <= len(tip) else None
+    line, heading = found.line, found.heading
     if heading is not None and not (0 < line <= len(held) and held[line - 1] == heading) and heading in held:
         line = held.index(heading) + 1
     return {"path": str(target), "line": line, "character": 0}

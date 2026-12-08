@@ -178,6 +178,7 @@ class Graph:
         self._routed: Memo[tuple[Citation, ...], list[Diagnostic]] = Memo()
         self._classifications: Memo[tuple[str, str], list[dict[str, Any]]] = Memo()
         self._anchors: Memo[str, list[tuple[int, str]]] = Memo()
+        self._foreign_cards: Memo[tuple[str, str], scopes.Card | None] = Memo()
         self.by_path: dict[str, list[tuple[Registry, EntryState]]] = {}
         for key, registry in state.registries.items():
             for number in sorted(self.judgements[key].entries):
@@ -446,6 +447,15 @@ class Graph:
         if slot in self._classifications:
             return self._classifications[slot]
         return self._classifications.keep(slot, classify())
+
+    def foreign_card(self, scope: str, address: str, read: Callable[[], scopes.Card | None]) -> scopes.Card | None:
+        """The hover card of a foreign Address in its scope's store (`scopes.Card`, read by `read`), read once per graph,
+        scope and Address: a member of the graph like its other lazy members (ADR-25.2.10), a function of its key, which
+        holds every store's refs and configuration, and the configuration naming the scope's local clone."""
+        slot = (scope, address)
+        if slot in self._foreign_cards:
+            return self._foreign_cards[slot]
+        return self._foreign_cards.keep(slot, read())
 
     def successors(self, registry: Registry | GlobalRegistry) -> dict[int, str]:
         return ledger.successors(self.heads[registry.key], self.state.as_declared)

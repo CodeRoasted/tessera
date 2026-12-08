@@ -3806,7 +3806,7 @@ same request on the same clone:
 - **A hit builds nothing**: a request repeated with nothing changed builds no graph, spawns exactly the key's four git
   processes (`show-ref --head`, `config --list`, `ls-files -m -o --exclude-standard`, `check-attr -a`) and answers the
   same bytes; on the scopes fixture AC-423 describes, in `priv` with `pub`'s store fetched, the key's processes in
-  `priv` and (decided, not built) `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
+  `priv` and `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
   four reads is repeated on a buffer citing a retired Entry whose retirement records a reason, a Released number and a
   removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those citations, so that every member
   a request computes lazily from history is computed by the first request and read from the kept graph by the repeat.
@@ -3835,14 +3835,14 @@ same request on the same clone:
       buffer stays open;
   13. the remote's HEAD record alone: in remote mode, `git remote set-head origin feature`, with `origin/feature` at
       the commit of `origin/main`, so that every ref resolves to the object it resolved to before;
-  14. (decided, not built) a Scope's store, on the names fixture of scopes AC-434 describes, in `priv`, a buffer citing
+  14. a Scope's store, on the names fixture of scopes AC-434 describes, in `priv`, a buffer citing
       `pub::Fresh start` and `pub::ADR-<k>`, and no ref of `priv` moving in any case:
       - the store created: `pub` never fetched, then `tessr system fetch` in `priv` after `pub` declared `Fresh start`
         (`tessr mint lexicon "Fresh start"`, landed) (*differs*: the token covers `pub::Fresh start`, where it covered
         `pub::Fresh`);
       - the store's tip ref alone moved, with `git update-ref` in the store, from the commit of `pub` before it declared
         `Fresh start` to the commit that declares it (*differs*: the same token);
-      - one Ledger ref of the store alone moved, from the commit before `pub` granted `ADR-<k>` to the commit that
+      - (decided, not built) one Ledger ref of the store alone moved, from the commit before `pub` granted `ADR-<k>` to the commit that
         grants it, the tip holding `ADR-<k>`'s document throughout (*differs*: the token at `pub::ADR-<k>` carries
         `refused`, then carries none);
       - the store's `shallow`, `info/grafts` and `objects/info/alternates`, and a value set in its configuration, each
@@ -3860,7 +3860,7 @@ same request on the same clone:
   set the test declares (the working tree, the Derived index, the package's own resources, the
   git subcommands the build runs when the criterion lands, and in the system temporary directory only the scratch
   object directories whose names start `tessr-objects-`), the build holding a modified, an untracked and a buffered
-  path, so that it hashes each. The same holds (decided, not built) on the names fixture of scopes AC-434 describes,
+  path, so that it hashes each. The same holds on the names fixture of scopes AC-434 describes,
   in `priv` with `pub`'s store fetched and `tessera.scope.pub.clone` naming `pub`'s clone, the build citing
   `pub::ADR-1` and `pub::Ledger`: every git process runs in `priv` or in `pub`'s store, and each one's subcommand is
   in the set the test declares for its directory.

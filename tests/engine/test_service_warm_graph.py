@@ -35,6 +35,8 @@ import pytest
 import tessr
 from support.reads import windows_arguments
 from support.refused import CITES, CITES_TEXT, RECORD, refused_repo
+from support.scopes import CITING, names_fixture, scopes_fixture, spelled
+from support.view import ok
 from support.serving import credential, run_engine, stop_engine
 from support.words import NOTES as WORD_NOTES, words_fixture
 from support.world import World, clone_of, run_bounded, write_lf
@@ -95,16 +97,24 @@ def recording() -> Iterator[list[tuple[str, object]]]:
         _RECORDER.events = None
 
 
-def git_commands(events: list[tuple[str, object]], worktree: Path) -> list[tuple[str, ...]]:
-    """The git processes spawned, each as its arguments after `<git> -C <worktree>`, `<git>` the file PATH names
-    (`gitio.git_program`)."""
+def spawned_in(events: list[tuple[str, object]], *directories: Path) -> dict[Path, list[tuple[str, ...]]]:
+    """The git processes spawned, by the directory each runs in (`<git> -C <directory>`, a clone or one of its Scope
+    stores), each as its arguments after it, `<git>` the file PATH names (`gitio.git_program`); a process that is not
+    that git in one of `directories` fails."""
     git = gitio.git_program(os.environ.get("PATH"))
-    commands = []
+    found: dict[Path, list[tuple[str, ...]]] = {directory: [] for directory in directories}
+    allowed = {str(directory): directory for directory in directories}
     for kind, argv in events:
         if kind == "spawn":
-            assert argv[:3] == (git, "-C", str(worktree)), f"a process other than {git} on this clone: {argv}"
-            commands.append(argv[3:])
-    return commands
+            assert argv[:2] == (git, "-C") and argv[2] in allowed, \
+                f"a process other than {git} in {[str(directory) for directory in directories]}: {argv}"
+            found[allowed[argv[2]]].append(argv[3:])
+    return found
+
+
+def git_commands(events: list[tuple[str, object]], worktree: Path) -> list[tuple[str, ...]]:
+    """The git processes spawned, each as its arguments after `<git> -C <worktree>`; one elsewhere fails."""
+    return spawned_in(events, worktree)[worktree]
 
 
 KEY_PROCESSES = sorted([("show-ref", "--head"), ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
@@ -312,12 +322,14 @@ Step = tuple[Callable[[], dict[str, str] | None], dict[int, Callable[[bytes, byt
 `reads`, a check of how that read's answer differs from the one before the change."""
 
 
-def walk(doors: Callable[[Path], Door], clone: Clone, steps: list[Step], overlay: dict[str, str] = BASE_OVERLAY) -> None:
+def walk(doors: Callable[[Path], Door], clone: Path, steps: list[Step], overlay: dict[str, str] = BASE_OVERLAY,
+         reads_of: Callable[[dict[str, str]], list[tuple[str, dict]]] = reads) -> None:
     """Warm the slot and show a repeat hits it; then for each step: change its one input, and show the first request
     after the change builds, the rest of the reads hit the graph it kept, every answer is the fresh answer, and each
-    read the step names differs from its answer before the change as the step says."""
-    door = doors(clone.path)
-    batch = reads(overlay)
+    read the step names differs from its answer before the change as the step says. `reads_of` gives the batch for
+    the buffers open."""
+    door = doors(clone)
+    batch = reads_of(overlay)
     before = door.answers(batch)
     assert door.builds == 1, f"warming built {door.builds} graphs"
     assert door.answers(batch) == before and door.builds == 1, "a repeat with nothing changed did not hit"
@@ -325,13 +337,13 @@ def walk(doors: Callable[[Path], Door], clone: Clone, steps: list[Step], overlay
         changed = change()
         if changed is not None:
             overlay = changed
-            batch = reads(overlay)
+            batch = reads_of(overlay)
         door.builds = 0
         first = door.post(*batch[0])
         assert door.builds == 1, "the first request after the change did not build"
         after = [first, *door.answers(batch[1:])]
         assert door.builds == 1, f"the reads after the first built {door.builds - 1} more graphs"
-        assert after == fresh(doors, clone.path, batch), "an answer after the change is not the fresh answer"
+        assert after == fresh(doors, clone, batch), "an answer after the change is not the fresh answer"
         for index, differ in differs.items():
             assert after[index] != before[index], f"read {index} answers as before the change: {after[index]!r}"
             differ(before[index], after[index])
@@ -393,7 +405,7 @@ def test_ac225_key_1_a_fetched_ledger_ref_moved_opens_a_refused_citation(world, 
     clone.write(DEC_3, clone.dec_3)
     clone.git("add", DEC_3)
     clone.git("commit", "-q", "-m", "DEC-3's document")
-    walk(doors, clone, [(lambda: clone.fetch(), {DEC_3_LOCATED: holds(b'"docs/dec/DEC-3.md"')})])
+    walk(doors, clone.path, [(lambda: clone.fetch(), {DEC_3_LOCATED: holds(b'"docs/dec/DEC-3.md"')})])
 
 
 def test_ac225_key_2_head_detached_and_moved_to_another_commit_of_the_same_tree(world, doors):
@@ -406,7 +418,7 @@ def test_ac225_key_2_head_detached_and_moved_to_another_commit_of_the_same_tree(
         clone.git("update-ref", "--no-deref", "HEAD", other)
         assert clone.git("rev-parse", "HEAD^{tree}") == tree
 
-    walk(doors, clone, [(move, {})])
+    walk(doors, clone.path, [(move, {})])
 
 
 def test_ac225_key_3_the_index_file_bytes_alone(world, doors):
@@ -421,7 +433,7 @@ def test_ac225_key_3_the_index_file_bytes_alone(world, doors):
         assert index.read_bytes() != data, "the refresh left the index file's bytes as they were"
         assert clone.listing() == listed, "the refresh changed the listing: more than the index changed"
 
-    walk(doors, clone, [(refresh, {})])
+    walk(doors, clone.path, [(refresh, {})])
 
 
 def test_ac225_key_4_a_tracked_file_rewritten_same_length_mtime_restored_changes_the_title(world, doors):
@@ -443,7 +455,7 @@ def test_ac225_key_4_a_tracked_file_rewritten_same_length_mtime_restored_changes
         assert os.stat(path).st_mtime_ns == found.st_mtime_ns
         assert clone.listing() == listed
 
-    walk(doors, clone, [(rewrite, {TITLE: holds(b"Omega")})])
+    walk(doors, clone.path, [(rewrite, {TITLE: holds(b"Omega")})])
 
 
 def test_ac225_key_5_an_untracked_file_added_then_removed(world, doors):
@@ -473,7 +485,7 @@ def test_ac225_key_5_an_untracked_file_added_then_removed(world, doors):
         (clone.path / DEC_3).unlink()
 
     document = b'"path":"docs/dec/DEC-3.md"'
-    walk(doors, clone, [(add, {DEC_3_LOCATED: holds(document)}),
+    walk(doors, clone.path, [(add, {DEC_3_LOCATED: holds(document)}),
                         (rename, {DEC_3_LOCATED: holds(document, absent=True)}),
                         (rename_back, {DEC_3_LOCATED: holds(document)}),
                         (remove, {DEC_3_LOCATED: holds(document, absent=True)})])
@@ -499,7 +511,7 @@ def test_ac225_key_6_an_untracked_path_ignored_by_core_excludesfile(world, doors
         write_lf(excludes, DEC_3 + "\n")
         assert clone.listing() == ""
 
-    walk(doors, clone, [(ignore, {DEC_3_LOCATED: holds(b'"docs/dec/DEC-3.md"', absent=True)})])
+    walk(doors, clone.path, [(ignore, {DEC_3_LOCATED: holds(b'"docs/dec/DEC-3.md"', absent=True)})])
 
 
 def test_the_in_process_engine_s_git_reads_the_world_s_global_configuration(world, doors):
@@ -528,7 +540,7 @@ def test_ac225_key_7_an_attribute_on_a_modified_path(world, doors):
         write_lf(clone.git_path("info/attributes"), "docs/dec/DEC-2.md -text\n")
         assert "text: unset" in clone.git("check-attr", "text", "docs/dec/DEC-2.md")
 
-    walk(doors, clone, [(attribute, {})])
+    walk(doors, clone.path, [(attribute, {})])
 
 
 def test_ac225_key_8_a_value_in_an_included_configuration_file(world, doors):
@@ -541,7 +553,7 @@ def test_ac225_key_8_a_value_in_an_included_configuration_file(world, doors):
         write_lf(included, "[warm]\n\tmarker = 1\n")
         assert clone.git("config", "warm.marker") == "1"
 
-    walk(doors, clone, [(configure, {})])
+    walk(doors, clone.path, [(configure, {})])
 
 
 @pytest.mark.parametrize("name", ["shallow", "info/grafts", "objects/info/alternates"])
@@ -554,7 +566,7 @@ def test_ac225_key_9_a_history_file(world, doors, name):
                    else clone.git("rev-parse", "HEAD"))
         write_lf(clone.git_path(name), content + "\n")
 
-    walk(doors, clone, [(write, {})])
+    walk(doors, clone.path, [(write, {})])
 
 
 MOVES = ".tessera/moves"
@@ -582,7 +594,7 @@ def test_ac225_key_10_a_line_appended_to_the_moves_file(world, doors, line, cand
         clone.write(MOVES, "# Moves\n\n" + line)
         assert clone.listing() == listed
 
-    walk(doors, clone, [(append, {})])
+    walk(doors, clone.path, [(append, {})])
 
 
 def test_ac225_key_10b_a_high_water_mark_ahead_of_the_view(world, doors):
@@ -601,13 +613,13 @@ def test_ac225_key_10b_a_high_water_mark_ahead_of_the_view(world, doors):
     def mark() -> None:
         write_lf(marks, json.dumps({"dec": {"ledger": granted, "counter": 3}}))
 
-    walk(doors, clone, [(mark, {})])
+    walk(doors, clone.path, [(mark, {})])
 
 
 def test_ac225_key_11_a_buffer_edit_changes_the_definition(world, doors):
     clone = Clone(world)
     edited = {"docs/rulings.md": RULINGS.replace("Cites DEC-1.", "Cites DEC-2.")}
-    walk(doors, clone, [(lambda: edited, {BUFFER_CITATION: holds(b'"docs/dec/DEC-2.md"')})])
+    walk(doors, clone.path, [(lambda: edited, {BUFFER_CITATION: holds(b'"docs/dec/DEC-2.md"')})])
 
 
 def test_ac225_key_12_a_buffered_ignored_path_deleted_from_the_disk(world, doors):
@@ -619,7 +631,7 @@ def test_ac225_key_12_a_buffered_ignored_path_deleted_from_the_disk(world, doors
     def delete() -> None:
         (clone.path / "scratch/notes.md").unlink()
 
-    walk(doors, clone, [(delete, {})], overlay)
+    walk(doors, clone.path, [(delete, {})], overlay)
 
 
 def test_ac225_key_13_the_remotes_head_record_alone(world, doors):
@@ -643,6 +655,224 @@ def test_ac225_key_13_the_remotes_head_record_alone(world, doors):
     assert after == fresh(doors, clone.path, batch), "an answer after the change is not the fresh answer"
     clone.git("remote", "set-head", "origin", "main")
     assert door.answers(batch) == before, "the record set back does not answer as before"
+
+
+# -- input 14: a Scope's store (ADR-25.2.10) ---------------------------------------------------------------------------
+
+STORE_PROCESSES = sorted([("for-each-ref",), ("config", "--list", "-z")])
+"""What a request that hits the kept graph spawns in each Scope store holding a `HEAD` (AC-225): its refs and its
+configuration."""
+
+
+def store_of(world: World, clone: Path, scope: str = "pub") -> Path:
+    """The store of `scope` in `clone`, as the engine names it: under the clone's absolute git directory."""
+    return Path(world.git(clone, "rev-parse", "--absolute-git-dir")) / "tessera" / "scopes" / f"{scope}.git"
+
+
+def system_fetch(world: World, clone: Path) -> None:
+    """`tessr system fetch` in `clone`, its engine stopped after it, so only the in-process doors serve the clone."""
+    fetched = world.tessr(clone, "system", "fetch")
+    assert fetched.code == 0, fetched.out + fetched.err
+    assert world.tessr(clone, "system", "engine", "stop").code == 0
+
+
+def test_ac225_a_hit_on_a_fetched_scope_spawns_the_key_s_processes_and_the_store_s_two(world, doors):
+    """In `priv` of the scopes fixture with `pub`'s store fetched, each read repeated with nothing changed builds
+    nothing, answers the same bytes and spawns the key's processes in `priv` and the store's two in that store."""
+    fixture = scopes_fixture(world)
+    system_fetch(world, fixture.priv)
+    store = store_of(world, fixture.priv)
+    text = (fixture.priv / CITING).read_text("utf-8")
+    line = text.split("\n")[2]
+    overlay = {CITING: text}
+    batch = [("/v1/citations", {"path": CITING, "overlay": overlay}),
+             *[("/v1/locate", {"path": CITING, "line": 3, "character": line.index(spelled(token)) + 1,
+                               "overlay": overlay}) for token in ("pub::@-1,", "pub::@-9")],
+             ("/v1/citers", {"address": spelled("@-1"), "include_declaration": True, "overlay": overlay})]
+    door = doors(fixture.priv)
+    first = door.answers(batch)
+    assert door.builds == 1
+    for (path, body), answered in zip(batch, first):
+        with recording() as events:
+            again = door.post(path, body)
+        assert again == answered, f"{path} {body}: a hit answered other bytes"
+        spawned = {directory: sorted(argv) for directory, argv in spawned_in(events, fixture.priv, store).items()}
+        assert spawned == {fixture.priv: key_processes(fixture.priv), store: STORE_PROCESSES}, \
+            f"{path} {body}: a hit spawned {spawned}"
+    assert door.builds == 1, f"a hit built {door.builds - 1} graphs"
+    assert first == fresh(doors, fixture.priv, batch)
+
+
+NAMES = "docs/names.md"
+FRESH = "pub::Fresh start"
+
+
+def names_overlay(clone: Path, address: str) -> dict[str, str]:
+    """The buffer of input 14: `docs/names.md` citing `pub::Fresh start` and the foreign `address`, staged in `clone`
+    with the same bytes, since a buffer is read only where the disk holds a regular file."""
+    text = f"# Names\n\nSee {FRESH} and pub::{address}.\n"
+    write_lf(clone / NAMES, text)
+    run_bounded(["git", "add", NAMES], cwd=clone, check=True)
+    return {NAMES: text}
+
+
+def names_reads(overlay: dict[str, str]) -> list[tuple[str, dict]]:
+    """Input 14's reads: the buffer's semantic tokens, then `/v1/locate` at its foreign Address."""
+    line = overlay[NAMES].split("\n")[2]
+    return [("/v1/citations", {"path": NAMES, "overlay": overlay}),
+            ("/v1/locate", {"path": NAMES, "line": 3, "character": line.rindex("pub::") + 1, "overlay": overlay})]
+
+
+TOKENS = 0
+
+
+def tokens_at(answer: bytes, column: int) -> list[dict]:
+    """The ranges of a `/v1/citations` answer starting on the buffer's third line (`line` is 1-based) at `column`."""
+    status, _, body = answer.partition(b" ")
+    assert status == b"200", answer
+    return [token for token in json.loads(body)["ranges"] if token["line"] == 3 and token["start"] == column]
+
+
+def fresh_start_token(length_before: int, length_after: int) -> Callable[[bytes, bytes], None]:
+    """A check that the token at `pub::Fresh start` is `length_before` characters before the change and `length_after`
+    after it."""
+    column = len("See ")
+
+    def check(old: bytes, new: bytes) -> None:
+        lengths = [[token["end"] - token["start"] for token in tokens_at(answer, column)] for answer in (old, new)]
+        assert lengths == [[length_before], [length_after]], (lengths, old, new)
+    return check
+
+
+def declared_fresh_start(world: World, pub: Path) -> None:
+    """`pub` declaring `Fresh start` (`tessr mint lexicon`), landed."""
+    ok(world.tessr(pub, "mint", "lexicon", "Fresh start"), "mint Fresh start")
+    world.commit_all(pub, "pub declares Fresh start")
+    world.git(pub, "push", "-q", "origin", "main")
+
+
+def refs_unmoved(world: World, clone: Path, change: Callable[[], None]) -> Callable[[], None]:
+    """`change`, asserting that no ref of `clone` moved with it: what changed is outside `clone`'s own refs."""
+    def changed() -> None:
+        before = world.git(clone, "for-each-ref")
+        change()
+        assert world.git(clone, "for-each-ref") == before, "a ref of the clone moved"
+    return changed
+
+
+def test_ac225_key_14_a_scope_s_store_created(world, doors):
+    """`pub` never fetched, then `tessr system fetch` in `priv` after `pub` declared `Fresh start`: the token covered
+    `pub::Fresh`, the name's head, and covers the whole name."""
+    fixture = names_fixture(world)
+    declared_fresh_start(world, fixture.pub)
+    assert world.tessr(fixture.priv, "system", "engine", "stop").code == 0
+    overlay = names_overlay(fixture.priv, spelled("@-1"))
+    walk(doors, fixture.priv, [(refs_unmoved(world, fixture.priv, lambda: system_fetch(world, fixture.priv)),
+                                {TOKENS: fresh_start_token(len("pub::Fresh"), len(FRESH))})],
+         overlay, names_reads)
+
+
+def test_ac225_key_14_the_probe_a_fetch_that_moves_only_a_scope_s_store(world, doors):
+    """#106's probe: `priv` fetched, an engine warmed on a buffer citing `pub::Fresh start`, then `pub` declares the
+    name and `priv` runs `tessr system fetch`, which moves only `pub`'s store. The warm engine paints the token as the
+    fresh engine does, 16 characters, where it kept the head's 10, `pub::Fresh`."""
+    fixture = names_fixture(world)
+    system_fetch(world, fixture.priv)
+    batch = names_reads(names_overlay(fixture.priv, spelled("@-1")))
+    door = doors(fixture.priv)
+    before = door.post(*batch[TOKENS])
+    declared_fresh_start(world, fixture.pub)
+    refs_unmoved(world, fixture.priv, lambda: system_fetch(world, fixture.priv))()
+    warm, cold = door.post(*batch[TOKENS]), fresh(doors, fixture.priv, batch[:1])[0]
+    column = len("See ")
+    lengths = [[token["end"] - token["start"] for token in tokens_at(answer, column)] for answer in (before, warm, cold)]
+    assert lengths == [[len("pub::Fresh")], [len(FRESH)], [len(FRESH)]], \
+        f"before the fetch, the warm engine after it, a fresh engine: {lengths}"
+    assert warm == cold
+
+
+def test_ac225_key_14_a_scope_s_tip_ref_alone_moved(world, doors):
+    """The store's tip moved with `git update-ref` in the store, from `pub`'s commit before it declared `Fresh start`
+    to the commit that declares it, the store's Ledgers unmoved. `pub` declares it by a row alone, before any Ledger
+    act: a name its Ledger binds is a name of the scope whatever the tip holds (`scopes.name_statuses`), so only a
+    declaration the Ledger does not record moves the token with the tip."""
+    fixture = names_fixture(world)
+    system_fetch(world, fixture.priv)
+    store = store_of(world, fixture.priv)
+    before = world.git(store, "rev-parse", "refs/tessera/tip")
+    lexicon = fixture.pub / "docs/lexicon.md"
+    write_lf(lexicon, lexicon.read_text("utf-8") + "| Fresh start |  | Not bound yet. |\n")
+    world.git(fixture.pub, "add", "docs/lexicon.md")
+    world.git(fixture.pub, "commit", "-q", "--no-verify", "-m", "a row before its Ledger act")
+    world.git(fixture.pub, "push", "-q", "origin", "main")
+    system_fetch(world, fixture.priv)
+    after = world.git(store, "rev-parse", "refs/tessera/tip")
+    assert before != after
+    world.git(store, "update-ref", "refs/tessera/tip", before)
+    ledgers = world.git(store, "for-each-ref", "refs/tessera/alloc/")
+
+    def move() -> None:
+        world.git(store, "update-ref", "refs/tessera/tip", after)
+        assert world.git(store, "for-each-ref", "refs/tessera/alloc/") == ledgers
+
+    overlay = names_overlay(fixture.priv, spelled("@-1"))
+    walk(doors, fixture.priv, [(refs_unmoved(world, fixture.priv, move),
+                                {TOKENS: fresh_start_token(len("pub::Fresh"), len(FRESH))})],
+         overlay, names_reads)
+
+
+def test_ac225_key_14_a_store_directory_without_head_is_listed_and_runs_no_git(world, doors):
+    """A directory `<scope>.git` holding no `HEAD`, as a fetch leaves one before its `git init`: it enters the key by
+    its name and its `HEAD`'s absence, so the first request after it builds, and no git process runs in it, so the
+    key is computed and the repeat hits."""
+    clone = Clone(world)
+    door = doors(clone.path)
+    batch = reads(BASE_OVERLAY)
+    before = door.answers(batch)
+    assert door.builds == 1
+    store = store_of(world, clone.path, "early")
+    store.mkdir(parents=True)
+    door.builds = 0
+    assert door.answers(batch) == before and door.builds == 1, f"the listing built {door.builds} graphs"
+    with recording() as events:
+        assert door.answers(batch) == before and door.builds == 1, "a repeat did not hit"
+    assert spawned_in(events, clone.path, store)[store] == []
+
+
+def _shallow(world: World, store: Path) -> None:
+    path = store / "shallow"
+    path.write_bytes(path.read_bytes() + (world.git(store, "rev-parse", "refs/tessera/alloc/adr") + "\n").encode())
+
+
+def _grafts(world: World, store: Path) -> None:
+    (store / "info").mkdir(exist_ok=True)
+    (store / "info/grafts").write_text(world.git(store, "rev-parse", "refs/tessera/alloc/adr") + "\n", "utf-8")
+
+
+def _alternates(world: World, store: Path) -> None:
+    (store / "objects/info").mkdir(exist_ok=True)
+    (store / "objects/info/alternates").write_text(str(store / "objects") + "\n", "utf-8")
+
+
+def _configured(world: World, store: Path) -> None:
+    world.git(store, "config", "tessera.test.value", "set")
+
+
+def _head(world: World, store: Path) -> None:
+    world.git(store, "symbolic-ref", "HEAD", "refs/heads/elsewhere")
+
+
+@pytest.mark.parametrize("change", [_shallow, _grafts, _alternates, _configured, _head],
+                         ids=["shallow", "info/grafts", "objects/info/alternates", "a configuration value", "HEAD"])
+def test_ac225_key_14_a_scope_s_history_files_and_configuration(world, doors, change):
+    """Each of the store's `shallow`, `info/grafts` and `objects/info/alternates` written, a value set in its
+    configuration, or its `HEAD`'s bytes rewritten, nothing else changed: the next request builds and answers as a
+    fresh engine."""
+    fixture = names_fixture(world)
+    system_fetch(world, fixture.priv)
+    store = store_of(world, fixture.priv)
+    walk(doors, fixture.priv, [(refs_unmoved(world, fixture.priv, lambda: change(world, store)), {})],
+         names_overlay(fixture.priv, spelled("@-1")), names_reads)
 
 
 # -- a torn build, one slot, concurrent requests ---------------------------------------------------------------------
@@ -906,14 +1136,20 @@ def _shape(argv: tuple[str, ...]) -> tuple[str, ...]:
                  for arg in argv)
 
 
-def _declared_file(clone: Path, name: str) -> bool:
-    """A file the fence admits: the working tree, the derived index, the key's own git files and the High-water file
-    (ADR-25.2.10's table), the package and the file it states its version in, the interpreter's library, the null
-    device, or a scratch object directory."""
+def _declared_file(clone: Path, name: str, *stores_and_clone_files: Path) -> bool:
+    """A file the fence admits: the working tree, the derived index, the key's own git files, the High-water file and
+    the listing of the Scope stores' directory (ADR-25.2.10's table), the package and the file it states its version
+    in, the interpreter's library, the null device, or a scratch object directory; and of each store given, the files
+    the key reads in it; and each other file given, a local clone's file a foreign definition reads per request."""
     path = Path(os.path.abspath(name))
     git_dir = clone / ".git"
     located = {git_dir / "index", git_dir / "shallow", git_dir / "info/grafts", git_dir / "objects/info/alternates",
-               git_dir / "tessera/high-water.json"}
+               git_dir / "tessera/high-water.json", git_dir / "tessera/scopes"}
+    for given in stores_and_clone_files:
+        if given.name.endswith(".git"):
+            located |= {given / "HEAD", *(given / item for item in WARM_GIT_FILES[1:])}
+        else:
+            located.add(given)
     library = {Path(sysconfig.get_path(scheme)) for scheme in ("stdlib", "platstdlib", "purelib", "platlib")}
     temporary, prefix = SCRATCH_DIRECTORIES
     scratch = path.is_relative_to(temporary) and len(path.relative_to(temporary).parts) >= 1 \
@@ -947,6 +1183,80 @@ def test_ac225_the_fence_a_cold_build_reads_only_the_declared_set(world, doors):
     assert any(argv[-1] == "--path=docs/rulings.md" for argv in hashed), "the buffer was not hashed"
     opened = sorted({name for kind, name in events if kind in ("open", "list")
                      if not _declared_file(clone.path, str(name))})
+    assert not opened, f"files outside the declared set: {opened}"
+
+
+
+SCOPE_FENCED_GIT: dict[str, set[tuple[str, ...]]] = {
+    "clone": {
+        ("-c", "core.safecrlf=false", "hash-object", "--stdin", "--path=docs/names.md"),
+        ("cat-file", "--batch"),
+        ("check-attr", "-a", "-z", "--stdin"),
+        ("config", "--get", "tessera.scope.pub.clone"),
+        ("config", "--list", "-z"),
+        ("diff-files", "--name-only", "-z"),
+        ("for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/fetched/origin/",
+         "refs/tessera/fetched-reset/origin/", "refs/tessera/fetched-floor/origin/",
+         "refs/tessera/fetched-cleared/origin"),
+        ("ls-files", "-s", "-z"),
+        ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
+        ("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--", ":(literal)docs/adr",
+         ":(literal)docs/design-notes"),
+        ("remote",),
+        ("rev-parse", "--git-path", "index", "--git-path", "shallow", "--git-path", "info/grafts", "--git-path",
+         "objects/info/alternates"),
+        ("rev-parse", "--is-shallow-repository"),
+        ("rev-parse", "--show-object-format"),
+        ("rev-parse", "--verify", "--quiet", "HEAD^{commit}"),
+        ("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"),
+        ("show-ref", "--head"),
+        ("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"),
+    },
+    "store": {
+        *(("--no-replace-objects", "log", "--full-history", "--diff-merges=first-parent", "--root", "--raw",
+           "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", "<oid>", "--", path)
+          for path in (".tessera/registries.toml", "docs/lexicon.md")),
+        ("cat-file", "--batch"),
+        ("config", "--list", "-z"),
+        ("for-each-ref",),
+        ("for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/alloc/", "refs/tessera/reset/",
+         "refs/tessera/floor/", "refs/tessera/tip"),
+        *(("ls-tree", "-r", "-z", "--full-tree", "<oid>", "--", path) for path in ("docs/adr", "docs/design-notes")),
+    },
+}
+"""The git processes a cold build citing a fetched Scope's Address and name, and the reads at them, spawn on the
+names fixture of scopes (AC-225's fence), by directory: `priv`, the clone, and `pub`'s store. Each as its arguments
+after `git -C <directory>`, an object id written `<oid>`."""
+
+
+def test_ac225_the_fence_a_cold_build_citing_a_fetched_scope_reads_only_the_declared_set(world, doors):
+    """The fence on the names fixture of scopes: in `priv` with `pub`'s store fetched and `pub`'s clone setting set, a
+    cold build citing `pub::@-1` (`@` spelled as the prefix) and `pub::Ledger` and the reads at them: every git process
+    runs in `priv` or in `pub`'s store, each one's subcommand in the set declared for its directory, and every file
+    opened is in the declared set, the store's own read by the key."""
+    fixture = names_fixture(world)
+    system_fetch(world, fixture.priv)
+    world.git(fixture.priv, "config", "tessera.scope.pub.clone", str(fixture.pub))
+    store = store_of(world, fixture.priv)
+    text = spelled("# Names\n\nSee pub::@-1 and pub::Ledger.\n")
+    write_lf(fixture.priv / NAMES, text)
+    world.git(fixture.priv, "add", NAMES)
+    overlay = {NAMES: text}
+    batch = [("/v1/citations", {"path": NAMES, "overlay": overlay}),
+             ("/v1/locate", {"path": NAMES, "line": 3, "character": len("See pub::"), "overlay": overlay})]
+    tempfile.gettempdir()
+    door = doors(fixture.priv)
+    with recording() as events:
+        answers = door.answers(batch)
+    assert door.builds == 1
+    assert b'"definition":{"character":0' in answers[1], answers[1]
+    spawned = spawned_in(events, fixture.priv, store)
+    for name, directory in (("clone", fixture.priv), ("store", store)):
+        shapes = {_shape(argv) for argv in spawned[directory]}
+        assert shapes <= SCOPE_FENCED_GIT[name], \
+            f"git processes in {name} outside the declared set: {sorted(shapes - SCOPE_FENCED_GIT[name])}"
+    opened = sorted({path for kind, path in events if kind in ("open", "list")
+                     if not _declared_file(fixture.priv, str(path), store, fixture.pub / spelled("docs/adr/@-1.md"))})
     assert not opened, f"files outside the declared set: {opened}"
 
 
