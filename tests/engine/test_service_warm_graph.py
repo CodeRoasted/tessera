@@ -857,7 +857,7 @@ def test_ac225_key_14_a_store_git_cannot_read_keeps_nothing(world, doors):
     clone = Clone(world)
     store = store_of(world, clone.path, "broken")
     store.mkdir(parents=True)
-    (store / "HEAD").write_text("not a ref\n", "utf-8")
+    write_lf(store / "HEAD", "not a ref\n")
     door = doors(clone.path)
     batch = reads(BASE_OVERLAY)
     first = door.answers(batch)
@@ -885,7 +885,7 @@ def test_ac225_a_foreign_definition_reads_the_local_clone_s_file_per_request(wor
 
     before = definition()
     document = fixture.pub / spelled("docs/adr/@-1.md")
-    document.write_text("Preface.\n\n" + document.read_text("utf-8"), "utf-8")
+    write_lf(document, "Preface.\n\n" + document.read_text("utf-8"))
     after = definition()
     assert door.builds == 1, f"the clone's file built {door.builds - 1} more graphs"
     assert (after["path"], after["line"]) == (before["path"], before["line"] + 2), (before, after)
@@ -941,12 +941,12 @@ def _shallow(world: World, store: Path) -> None:
 
 def _grafts(world: World, store: Path) -> None:
     (store / "info").mkdir(exist_ok=True)
-    (store / "info/grafts").write_text(world.git(store, "rev-parse", "refs/tessera/alloc/adr") + "\n", "utf-8")
+    write_lf(store / "info/grafts", world.git(store, "rev-parse", "refs/tessera/alloc/adr") + "\n")
 
 
 def _alternates(world: World, store: Path) -> None:
     (store / "objects/info").mkdir(exist_ok=True)
-    (store / "objects/info/alternates").write_text(str(store / "objects") + "\n", "utf-8")
+    write_lf(store / "objects/info/alternates", str(store / "objects") + "\n")
 
 
 def _configured(world: World, store: Path) -> None:
