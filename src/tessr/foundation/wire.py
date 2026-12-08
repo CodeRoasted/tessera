@@ -223,6 +223,10 @@ DRAFT_PLAN_NEXT = ("when the work is done, review the draft's plan (an agent sho
                    "--plan; nothing is granted until the draft is validated")
 """The `next:` of the commit hook's notice on a tree that drafts every act (ADR-34.2.11.6): the plan, which writes
 nothing, for the human to review."""
+AGENTS_NEXT = "tessr setup agents"
+"""The command `tessr init` names last when the files it writes are absent or differ from this build's (ADR-26.2.3), and
+`notice[agents]` and `tessr registry move` name when a file it wrote names another configuration, and the landing line of
+`setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
 HOOK_RUN = "tessr system pre-commit"
 """The command each commit hook runs (ADR-26.2.18), its whole behaviour."""
 INSTALL_LINE = "uv tool install git+https://github.com/CodeRoasted/tessera"

@@ -55,7 +55,7 @@ from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import BINARY, Runtime, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
-from ..foundation.wire import (BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
+from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
                                canonical_json, yes_no,
                                init_ask_refusal)
 from ..citations import naming
@@ -94,10 +94,6 @@ setting; `tessr sync` and `tessr system fetch` fetch all the same, and one that 
 Refresh = Callable[[], "Fetched | None"]
 """A lazy fetch of the ledgers, run on the engine's serial queue (ADR-26.2.8): True when they were fetched. The engine
 gives one to `check`, `brief` and `resolve` asked by the CLI door alone; every other door's request gets None."""
-AGENTS_NEXT = "tessr setup agents"
-"""The command `tessr init` names last when the files it writes are absent or differ from this build's (ADR-26.2.3), and
-`notice[agents]` and `tessr registry move` name when a file it wrote names another configuration, and the landing line of
-`setup declare` and `setup detect` starts with it (ADR-26.2.21)."""
 BIND_FIRST = "bind each first, as its own finding says: tessr check --tree worktree"
 """The `next:` of a move or a migration refused while an entry is unbound or a candidate unregistered (UG-16.2)."""
 MIGRATE_DIRTY = ("commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr "
@@ -7303,7 +7299,10 @@ class Service:
         every answer declined, and under `plan`, which writes nothing; after the last step, `tessr setup agents` when a
         file it writes is absent or differs from what this build writes for the working tree's configuration, the
         rendering `setup agents` writes (ADR-26.2.21), or when that configuration does not validate, which `setup
-        agents` refuses with its `next`; else null. A draft refused `E-INIT-EMPTY` carries the folders it did not
+        agents` refuses with its `next`; else null. Before that, while the default branch holds a candidate no Ledger row
+        resolves to (`_unadopted`), which the convergence's answer lists as `unregistered` and `not_adopted` groups by
+        folder, the plan of their adoption, then `tessr init` again: the chain grants no number to a file whose name
+        states none (ADR-26.2.3). A draft refused `E-INIT-EMPTY` carries the folders it did not
         declare, `proposals`, as its answer would have. `answers`, the answers a terminal gave so far (`_Answers`):
         while the draft needs one more, or refuses the last one given, the chain stops before its first step and
         carries the question, `ask`."""
@@ -7334,14 +7333,37 @@ class Service:
         if plan:
             creation = self._init_creation()
             return {"steps": steps, "next": None, **({"creation": creation} if creation is not None else {})}
+        unadopted = self._unadopted()
+        steps[2]["answer"]["unregistered"] = unadopted
+        folders: dict[str, list[str]] = {}
+        for item in unadopted:
+            folders.setdefault(self.desired().registries[item["registry"]].path, []).append(item["path"])
+        named = {"not_adopted": [{"folder": folder, "files": files} for folder, files in folders.items()]} \
+            if folders else {}
         converged = steps[2]["answer"]["next"]
         if converged is not None:
-            return {"steps": steps, "next": converged}
+            return {"steps": steps, "next": converged, **named}
+        if folders:
+            return {"steps": steps, **named, "next": f"tessr adopt {' '.join(operand(path) for path in folders)} "
+                                                     f"--plan; then, once adopted: {INIT_TAIL}"}
         try:
             rendered = validate_worktree(self.git)
         except TesseraError:
             return {"steps": steps, "next": AGENTS_NEXT}
         return {"steps": steps, "next": None if agents.current(self.worktree, rendered) else AGENTS_NEXT}
+
+    def _unadopted(self) -> list[dict[str, str]]:
+        """The candidates of the default branch's commit no Ledger row resolves to, the files `tessr check --tree
+        default` refuses `E-ENTRY-UNREGISTERED` (ADR-26.2.3): each `{"registry", "path"}`, by Registry key, then path
+        in byte order. A file whose name the template refuses is that refusal's, not this one's."""
+        state = self.desired()
+        if state.coordinate is None:
+            return []
+        tree = CommitTree(self.git, DEFAULT, state.coordinate)
+        judged = self._judge(state, self._judged_view(state, tree), tree)
+        return [{"registry": key, "path": member} for key in sorted(judged) if not state.registries[key].is_file
+                for member in sorted(judged[key].unregistered, key=lambda path: path.encode("utf-8", "surrogateescape"))
+                if state.registries[key].template.parse(state.registries[key].locator(member)).kind != REFUSED]
 
     def _draft(self, preset: str | None, plan: bool, defaults: bool, answers: list[str] | None) -> dict[str, Any]:
         """The chain's first step (ADR-26.2.3, ADR-26.2.14, ADR-26.2.21, ADR-26.2.23): with no configuration file in
@@ -8940,21 +8962,28 @@ class Service:
         commit when `git add` has a change to stage, its landing on the default branch `branch` (its push from it, or
         its merge from another branch or a detached `HEAD`), then the adoption of the storage path of each registry
         the working tree declares and the default branch does not, in key order; after the renames when detection
-        proposed any. While the default branch holds no configuration, or the clone has no `pre-commit` hook that
-        runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once adopted: tessr init`
-        (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before anything is granted. The commit
+        proposed any. While the default branch holds no configuration, the line is the first landing's, as every
+        `next:` of that state names it (`landing_next`, ADR-26.2.3): its commit of `.tessera/registries.toml`, its
+        landing, then `tessr init`, which names the adoption still to plan. Once one has landed, in a clone with no
+        `pre-commit` hook that runs the gate (`_hooked`), the adoption's plan is followed by the clause `; then, once
+        adopted: tessr init` (`INIT_TAIL`, ADR-26.2.21, ADR-26.2.24.7's rule 1): joined by ` && `, it would run before
+        anything is granted. The commit
         holds, after the configuration, each folder the declaration adds that holds an untracked document, whatever the
         history, so that the documents the adoption numbers land with it (ADR-26.2.21)."""
-        adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
-                                          for key in sorted(state.registries) if key not in landed) + " --plan"
-        after = INIT_TAIL if self._unlanded() or not self._hooked() else ""
         folders = [path for path in sorted({state.registries[key].path for key in state.registries
                                             if key not in landed and not state.registries[key].is_file},
                                            key=lambda path: path.encode("utf-8", "surrogateescape"))
                    if any(record.endswith(b".md") for record in self.git.check(
                        "ls-files", "-z", "--others", "--exclude-standard", "--", path).stdout.split(b"\0"))]
-        line = self._landing_then("Declare Tessera registries", remote, branch, adopt, folders=folders,
-                                  said="adopt its documents", adopted=after)
+        if self._unlanded():
+            line = landing_next(remote, branch, self._checked_out(), self._tessera_to_commit(), folders,
+                                remote_empty(self.git, remote),
+                                merge_first(self.git, remote, branch), REGISTRIES_FILE)
+        else:
+            adopt = "tessr adopt " + " ".join(operand(state.registries[key].path)
+                                              for key in sorted(state.registries) if key not in landed) + " --plan"
+            line = self._landing_then("Declare Tessera registries", remote, branch, adopt, folders=folders,
+                                      said="adopt its documents", adopted="" if self._hooked() else INIT_TAIL)
         return f"run each rename: line above; then: {line}" if renamed else line
 
     def _restore_commit(self, state: DesiredState, restored: str) -> str:

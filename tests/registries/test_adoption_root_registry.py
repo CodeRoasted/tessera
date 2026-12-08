@@ -304,7 +304,10 @@ def test_ac465_setup_declare_dot_writes_the_root_s_table(world, tmp_path):
         shown(declared)
     route = run_route(declared.out.splitlines()[-1].removeprefix("next: "),
                       lambda command: run_line(world, repo, command, tmp_path))
-    assert route.returncode == 0 and "adopted ADR-17\tadr-017-use-events.md" in route.stdout, ran(route)
+    assert route.returncode == 0, ran(route)
+    listed = world.tessr(repo, "status", "adr", "--json")
+    assert ("ADR-17", "adr-017-use-events.md") in [(entry["address"], entry["path"]) for entry in
+                                                  listed.json()["entries"]], listed.out
     empty, _ = clone(world, "unnumbered", {"README.md": "# A\n"})
     prefixed = world.tessr(empty, "setup", "declare", ".", "--prefix", "ADR")
     assert prefixed.code == 0, shown(prefixed)

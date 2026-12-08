@@ -1843,7 +1843,7 @@ does there, whichever command printed the line, none of which is the command it 
 
 
 def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: bool, folders: list[str],
-                 empty: bool = False, merge: str = "") -> str:
+                 empty: bool = False, merge: str = "", staged: str = ".tessera") -> str:
     """The `next` of a configuration in the working tree that the default branch does not hold yet (ADR-26.2.3): its
     commit, when `git add .tessera` has a change to stage, then its landing on `branch`, then `tessr init` again. Run on
     `branch`, the commit lands it in Local mode and its push does with a remote; run elsewhere, a commit lands only on
@@ -1851,8 +1851,9 @@ def landing_next(remote: str, branch: str, checked_out: str | None, to_commit: b
     `folders`, each declared folder holding an untracked document, so the first adoption finds them (ADR-26.2.21).
     `empty`, an empty remote (`remote_empty`): its push records no remote `HEAD`, so `git remote set-head
     <remote> --auto` follows it (ADR-26.2.3). `merge`, on the default branch, the merge that integrates it first
-    (`merge_first`), so the push that follows is a fast-forward."""
-    added = " ".join(operand(path) for path in [".tessera", *folders])
+    (`merge_first`), so the push that follows is a fast-forward. `staged`, the first operand of `git add`: `.tessera`,
+    or `.tessera/registries.toml` for a declaration's line (ADR-26.2.3)."""
+    added = " ".join(operand(path) for path in [staged, *folders])
     commit = f"git add {added} && git commit -m \"Declare Tessera registries\"" if to_commit or folders else ""
     if checked_out == branch:
         push = f"git push {operand(remote)} {operand(branch)}" if remote else ""

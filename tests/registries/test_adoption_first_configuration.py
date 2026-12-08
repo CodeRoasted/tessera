@@ -978,6 +978,10 @@ def test_ac299_the_e_init_empty_route_commits_the_documents_it_adopts(world, tmp
     ran = run_route(line, lambda command: run_line(world, repo, tmp_path, command))
     assert ran.returncode == 0, ran.stdout + ran.stderr
     assert "notes/a.md" in world.git(repo, "ls-files").split()
+    planned = last_next(ran.stdout + ran.stderr)
+    assert planned == "tessr adopt notes --plan; then, once adopted: tessr init", ran.stdout + ran.stderr
+    adopted = run_route(planned, lambda command: run_line(world, repo, tmp_path, command))
+    assert adopted.returncode == 0, adopted.stdout + adopted.stderr
     status = world.tessr(repo, "status", "notes", "--json")
     assert [(entry["address"], entry["path"]) for entry in status.json()["entries"]] == [("NOTE-1", "notes/a.md")], \
         status.out

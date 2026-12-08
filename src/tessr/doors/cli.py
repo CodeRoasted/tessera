@@ -19,7 +19,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFU
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
-from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
+from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, shown_span,
                                withheld_reason, yes_no)
 
@@ -4105,8 +4105,13 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
     if landing:
         print("\n".join([*_further(steps[0]["answer"]), colour.out.next(payload["next"])]))
         return EXIT_OK
+    for item in payload.get("not_adopted", ()):
+        files, one = item["files"], len(item["files"]) == 1
+        print(f"not adopted: {quantity(len(files), 'file', 'files')} of {item['folder']} {'is' if one else 'are'} not "
+              f"numbered ({files[0]}{'' if one else ' …'}); if {'it is not a record' if one else 'they are not records'}"
+              ', declare candidates = "named"')
     if payload["next"] is not None and steps[-1]["step"] != "draft":
-        if payload["next"] != payload["steps"][2]["answer"]["next"]:
+        if payload["next"] == AGENTS_NEXT:
             print(AGENTS_GLOSS)
         print(colour.out.next(payload["next"]))
     return EXIT_OK
