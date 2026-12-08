@@ -8856,6 +8856,13 @@ On a fixture whose default branch lists `citations.debt = ["a.md", "b.md"]`, `a.
   among those it left;
 - `tessr setup detect`, on a change of template that leaves a listed file with no finding debt takes, removes that entry
   in the diff it proposes and writes.
+- before the first landing, `tessr fix` judges as `tessr check` does: on a fixture with a remote
+  whose default branch holds no configuration, whose working tree declares `notes` over `docs/notes` and lists
+  `citations.debt = ["a.md"]`, `a.md` holding no finding, `tessr check` exits 1 with that entry's `E-DEBT-STALE` and
+  `next: tessr fix`; `tessr fix --plan` prints the entry's removal and `fix: 1 planned, 0 not planned`, and exits 1,
+  as `tessr check` judges the tree it leaves unwritten; `tessr fix` writes it and prints `fixed: 1 rewritten, 0 left`; with `.tessera/registries.toml` staged, `tessr check
+  --tree staged` exits 0. On that fixture with no debt entry, which `tessr check` passes, `tessr fix --plan` prints
+  `fix: 0 planned, 0 not planned` and exits 0.
 
 ## AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 
@@ -8975,6 +8982,22 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   unit; and once that commit is pushed and `tessr init` has created the Ledger, `RFC-2` resolves and `tessr check`
   exits 0. Once a configuration has landed, a dead link written in `docs/other/page.md` is no unit of the declaration
   of `docs/specs`.
+- a declaration drops each debt entry it pays: on a fixture with a remote whose default branch
+  holds no configuration and holds `README.md` linking `old.md`, `docs/0001-one.md` linking `gone.md`,
+  `docs/0002-two.md`, `docs/inner/0001-x.md` linking `0003-missing.md` and `docs/inner/0002-y.md`, no linked file
+  present, with standard input not a terminal:
+  - `tessr setup declare docs --key docs --prefix DOC --debt README.md --debt docs/inner` writes `"README.md"` and
+    `"docs/inner/0001-x.md"` into `citations.debt`; `tessr setup declare docs/inner --key inner --prefix IN`, run next,
+    writes `check_links = false` for `inner`, removes the entry `"docs/inner/0001-x.md"` in its diff, and prints
+    `dropped debt: docs/inner/0001-x.md (no finding left)`; with `--plan` it writes nothing, prints `would drop debt:
+    docs/inner/0001-x.md (no finding left)`, and its `--json` holds `"debt_dropped": ["docs/inner/0001-x.md"]`;
+  - the commit its `next:` names passes the commit hook, and `tessr check --tree staged` before it exits 0;
+  - the same two declarations in the other order, the first given `--debt README.md --debt docs`, drop
+    `"docs/0001-one.md"` the same way, and both orders leave the same `[citations]` table, byte for byte, its one debt
+    entry `"README.md"`;
+  - on this criterion's first fixture with `docs/guides/old.md`, holding one dead link, added to the default branch's
+    `citations.debt`, `--history "docs/guides/**" --debt README.md` removes that entry in its diff and prints
+    `dropped debt: docs/guides/old.md (no finding left)`.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 

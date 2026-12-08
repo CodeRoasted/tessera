@@ -31,6 +31,7 @@ from tessr.registries import index as index_module
 from tessr.registries.index import DerivedIndex
 
 DAY = 86400
+SECOND = 1_000_000_000
 QUERIES = (("status", "--json"), ("resolve", "SPEC-1.4.1", "--json"), ("resolve", "DEC-3.decision", "--json"),
            ("check", "--json"), ("check", "--tree", "default", "--json"), ("check", "--tree", "HEAD", "--json"),
            ("brief", "SPEC-1", "--json"))
@@ -452,9 +453,9 @@ def test_ac295_prune_renames_at_once_and_the_age_pass_keeps_what_was_used(tmp_pa
     plant(folder / ".prune-left" / "nodes" / f"{'c' * 64}.json")
     old = plant(index.root / "nodes" / f"{'1' * 64}.json", 33)
     young = plant(index.root / "nodes" / f"{'2' * 64}.json", 29)
-    started = time.time() - 2 * DAY
+    started = time.time_ns() - 2 * DAY * SECOND
     used = plant(index.root / "nodes" / f"{'3' * 64}.json", 31.5)
-    os.utime(used, (started - 30 * DAY + 60, started - 30 * DAY + 60))
+    os.utime(used, ns=(started - (30 * DAY - 60) * SECOND,) * 2)
     thread = index.prune(started)
     try:
         assert engaged.wait(WAIT_SECONDS), "no thread named tessr-prune was held: the listing would race the prune"
@@ -468,10 +469,65 @@ def test_ac295_prune_renames_at_once_and_the_age_pass_keeps_what_was_used(tmp_pa
     assert not old.exists() and young.exists() and used.exists(), (old.exists(), young.exists(), used.exists())
     assert (index.root / "PRUNED").is_file(), "the age pass wrote no PRUNED"
     again = plant(index.root / "nodes" / f"{'4' * 64}.json", 31)
-    second = index.prune(time.time())
+    second = index.prune(time.time_ns())
     second.join(WAIT_SECONDS)
     assert again.exists(), "a second prune within 24 hours of PRUNED ran the age pass"
-    assert index.reading().prune(time.time()) is None, "a view pruned"
+    assert index.reading().prune(time.time_ns()) is None, "a view pruned"
+
+
+def test_ac295_a_prune_in_the_instant_pruned_was_written_runs_no_age_pass(tmp_path, monkeypatch):
+    """A start whose clock reads the very instant `PRUNED`'s time records, as on Windows a start in the tick that
+    wrote it does (its clock and its file times advance by the same tick): within 24 hours of `PRUNED`, so no age
+    pass. The instant is one whose two float renderings differ, `st_mtime` after `time.time()`, so a comparison of
+    floats reads it as a clock set back and runs the pass."""
+    index = DerivedIndex(tmp_path)
+    marker = index.root / index_module.PRUNED_FILE
+    plant(marker)
+    base = (time.time_ns() // 1_000_000_000) * 1_000_000_000
+    tried = []
+    for step in range(1, 100_000):
+        instant = base + step * 100
+        os.utime(marker, ns=(instant, instant))
+        stat = marker.stat()
+        tried.append(instant)
+        if stat.st_mtime_ns == instant and stat.st_mtime > instant / 1e9:
+            break
+    else:
+        pytest.fail(f"no instant in {len(tried)} tried, {tried[0]} to {tried[-1]} by 100 ns, has an st_mtime after "
+                    f"its time.time() rendering: this file system keeps no 100 ns time")
+    monkeypatch.setattr(time, "time_ns", lambda: instant)
+    monkeypatch.setattr(time, "time", lambda: instant / 1e9)
+    old = plant(index.root / "nodes" / f"{'1' * 64}.json")
+    os.utime(old, ns=(instant - 31 * DAY * SECOND,) * 2)
+    thread = index.prune(instant)
+    thread.join(WAIT_SECONDS)
+    assert not thread.is_alive(), "the prune thread did not end"
+    assert old.exists(), (f"a prune at {instant} ns, PRUNED's own time (st_mtime {stat.st_mtime!r}, time.time() "
+                          f"{instant / 1e9!r}), ran the age pass and deleted a record 31 days old")
+    assert marker.stat().st_mtime_ns == instant, "a prune within 24 hours of PRUNED rewrote it"
+
+
+def test_ac295_the_age_pass_keeps_a_record_of_exactly_30_days_and_deletes_one_100_ns_older(tmp_path, monkeypatch):
+    """The age pass's cutoff to the nanosecond, the file system's 100 ns tick on Windows: a record whose time lies
+    exactly `PRUNE_AGE_SECONDS` before the engine's start is not more than that before it and stays; one 100 ns older
+    is deleted. The start and the clock are one instant whose float renderings would round the cutoff."""
+    index = DerivedIndex(tmp_path)
+    instant = (time.time_ns() // 1_000_000_000) * 1_000_000_000 + 600
+    monkeypatch.setattr(time, "time_ns", lambda: instant)
+    monkeypatch.setattr(time, "time", lambda: instant / 1e9)
+    cutoff = instant - index_module.PRUNE_AGE_SECONDS * SECOND
+    kept = plant(index.root / "nodes" / f"{'1' * 64}.json")
+    gone = plant(index.root / "nodes" / f"{'2' * 64}.json")
+    os.utime(kept, ns=(cutoff, cutoff))
+    os.utime(gone, ns=(cutoff - 100, cutoff - 100))
+    times = {path.name[:4]: path.stat().st_mtime_ns for path in (kept, gone)}
+    assert times == {"1111": cutoff, "2222": cutoff - 100}, f"this file system kept no 100 ns time: {times}"
+    thread = index.prune(instant)
+    thread.join(WAIT_SECONDS)
+    assert not thread.is_alive(), "the prune thread did not end"
+    assert (kept.exists(), gone.exists()) == (True, False), (
+        f"cutoff {cutoff} ns: the record at the cutoff exists {kept.exists()} (expected True), the record 100 ns "
+        f"before it exists {gone.exists()} (expected False)")
 
 
 def test_a_rebuild_s_clear_waits_for_the_prune_pass_so_nothing_is_left_after_it(tmp_path, monkeypatch):
@@ -481,7 +537,7 @@ def test_a_rebuild_s_clear_waits_for_the_prune_pass_so_nothing_is_left_after_it(
     engaged, release = held_prune_thread(monkeypatch)
     index = DerivedIndex(tmp_path)
     plant(index.root / "nodes" / f"{'1' * 64}.json", 1)
-    thread = index.prune(time.time())
+    thread = index.prune(time.time_ns())
     failed: list[BaseException] = []
 
     def clear() -> None:
@@ -515,7 +571,7 @@ def test_a_first_start_s_pass_makes_the_index_and_marks_it(tmp_path, monkeypatch
     the build's directory, and writes `PRUNED` there."""
     escaped = thread_failures(monkeypatch)
     index = DerivedIndex(tmp_path)
-    thread = index.prune(time.time())
+    thread = index.prune(time.time_ns())
     thread.join(WAIT_SECONDS)
     assert not thread.is_alive() and escaped == [], escaped
     assert (index.root / "PRUNED").is_file(), sorted(os.walk(tmp_path))
@@ -530,7 +586,7 @@ def test_a_clone_moved_before_the_pass_marks_it_ends_it_unmarked_and_plants_noth
     runtime = tmp_path / "clone" / ".git" / "tessera"
     index = DerivedIndex(runtime)
     plant(index.root / "nodes" / f"{'1' * 64}.json", 1)
-    thread = index.prune(time.time())
+    thread = index.prune(time.time_ns())
     try:
         assert engaged.wait(WAIT_SECONDS), "no thread named tessr-prune was held"
         os.rename(tmp_path / "clone", tmp_path / "moved")
@@ -557,7 +613,7 @@ def test_a_directory_taken_between_the_write_and_the_rename_ends_the_pass_unmark
         replacing(source, target)
 
     monkeypatch.setattr(index_module, "replace", moved_first)
-    thread = index.prune(time.time())
+    thread = index.prune(time.time_ns())
     thread.join(WAIT_SECONDS)
     assert not thread.is_alive() and escaped == [], escaped
     assert f"index/{index.build}/PRUNED not written, its directory gone during the pass" in capfd.readouterr().err

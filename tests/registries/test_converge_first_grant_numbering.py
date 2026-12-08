@@ -2,7 +2,8 @@
 `E-MINT-NUMBERING`, its `next:` numbers those records in the Registry and runs as printed, and classifying them lifts
 it; ADR-8.2: a Registry whose Ledger has granted no number is judged as its initialisation when a tree redeclares it,
 and the first convergence after the landing adopts its candidates; `tessr setup detect` carries a `citations.debt`
-path over an exact `git mv`, and drops an entry its configuration leaves with no finding.
+path over an exact `git mv`, and drops an entry its configuration leaves with no finding, or that its own
+`citations.exclude` or `citations.history` matches.
 
 Fixtures write the prefix `DEC` (Tessera's own tree declares no such prefix), its records named as adr-tools' lowercase
 form names them, `dec-001-…md`."""
@@ -215,6 +216,23 @@ def test_adr8_detect_drops_a_debt_entry_its_configuration_leaves_with_no_finding
     assert tomllib.loads((repo / CONFIG).read_text("utf-8"))["citations"]["debt"] == [], \
         (repo / CONFIG).read_text("utf-8")
     assert world.tessr(repo, "check").code == 0
+
+
+def test_adr8_detect_drops_an_entry_its_own_exclude_or_history_matches_and_keeps_one_naming_no_file(world):
+    """ADR-8.2: `detect` shares `setup declare`'s rule. An entry naming a file present that the configuration's own
+    `citations.exclude` or `citations.history` matches is dropped, though the file still holds its finding, since that
+    file is never judged; one naming no file is kept, even where `history` matches it: a move to write or an entry to remove by hand."""
+    files = {"docs/dec/DEC-1.md": "# DEC-1 — One\n", "notes/a.md": "# A\n\nSee DEC-9.\n",
+             "notes/b.md": "# B\n\nSee DEC-8.\n", "notes/c.md": "# C\n\nSee DEC-7.\n"}
+    lists = ('\n[citations]\nexclude = ["notes/a.md"]\nhistory = ["notes/b.md", "notes/gone.md"]\n'
+             'debt = ["notes/a.md", "notes/b.md", "notes/c.md", "notes/gone.md"]\n')
+    repo, _ = remote_clone(world, "listed", files, lists)
+    detected = world.tessr(repo, "setup", "detect", "--json")
+    assert detected.code == 0 and detected.json()["debt_dropped"] == ["notes/a.md", "notes/b.md"], (
+        f"detect must drop the entries its exclude and history match, in the list's order, and keep the others\n"
+        f"{shown(detected)}")
+    debt = tomllib.loads((repo / CONFIG).read_text("utf-8"))["citations"]["debt"]
+    assert debt == ["notes/c.md", "notes/gone.md"], (repo / CONFIG).read_text("utf-8")
 
 
 PADDED = "ADR-" "005"
