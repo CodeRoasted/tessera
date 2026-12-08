@@ -75,7 +75,7 @@ from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, j
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move
+from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
@@ -1937,23 +1937,27 @@ class Undecided:
     branch: str | None = None
     after: str = ""
     """The line the refusal printed after its last finding, the `history:` line of a history read (ADR-5.2)."""
+    wrapped: tuple[Diagnostic, ...] = ()
+    """The refusal's findings `found` joins, in order, when it is a refusal convergence would make (`_refusal`); none
+    for a candidate or a citation left undecided (ADR-26.2.25.2)."""
 
 
 def _refusal(exc: TesseraError) -> Undecided:
     """A refusal convergence would make, decided the same way wherever the registry is declared: a file stating a
     number at or below the prefix's floor by a name stating none, adopted once the ledger exists (AC-134); any other
-    by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2)."""
+    by its own `next:`. A history read's refusal is found whole, every finding and the `history:` line (ADR-5.2).
+    The findings found are also carried as data (`wrapped`), so that the debt record names the stop's cause."""
     first = exc.diagnostics[0]
     if first.code in ("E-HISTORY-NUMBER", "E-HISTORY-REUSED"):
-        found = "; ".join(f"{diag.code} at {diag.location}: {diag.message} (found {diag.found})"
-                          for diag in exc.diagnostics)
-        return Undecided(found, first.next, first.next, exc.diagnostics[-1].after)
-    found = f"{first.code} at {first.location}: {first.message} (found {first.found})"
+        wrapped = tuple(exc.diagnostics)
+        return Undecided("; ".join(wrapped_finding(diag) for diag in wrapped), first.next, first.next,
+                         exc.diagnostics[-1].after, wrapped)
+    found = wrapped_finding(first)
     if first.code == "E-ADOPT-FLOOR" and LOCATOR_MARK not in first.location:
         remedy = (f"rename {operand(first.location)} to a name stating no number and land it, then converge and adopt the "
                   "renamed file: tessr setup converge && tessr adopt <renamed file> --plan")
-        return Undecided(found, remedy, remedy)
-    return Undecided(found, first.next, first.next)
+        return Undecided(found, remedy, remedy, wrapped=(first,))
+    return Undecided(found, first.next, first.next, wrapped=(first,))
 
 
 def _unadopted(registry: Registry, member: str) -> Undecided:
@@ -2321,7 +2325,7 @@ def undecided_error(key: str, item: Undecided, declared: bool, undo: str | None 
                       f"the ledger of registry {key} is not in this clone, and its initialisation does not decide the "
                       "judged tree", "a fetched ledger, or a tree its initialisation decides", item.found,
                       ledger.undo_first(key, undo, item.branch if declared else item.landed), path=NOWHERE,
-                      after=item.after)
+                      after=item.after, wrapped=item.wrapped)
 
 
 STOP_SHALLOW = "shallow"

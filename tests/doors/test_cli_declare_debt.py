@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import tomllib
 from pathlib import Path
 
@@ -493,3 +494,182 @@ def test_ac395_the_plans_record_line_keeps_every_option_typed(world):
     assert planned.code == 0, planned.out + planned.err
     assert ("  record: when one file of a duplicate is the record, name it: tessr setup declare text --key rfcs "
             "--prefix RFC --reused RFC-5 --record <path>") in planned.out.splitlines(), planned.out
+
+
+def history_seed(world, name: str, registries: str, files: dict[str, str], folder: str,
+                 numbers: tuple[int, ...]) -> tuple[Path, Path, dict[int, tuple[str, str]]]:
+    """A seed and its bare remote, `main` holding `registries` and `files`, then the history of `folder` giving each
+    of `numbers` to `000<n>-first.md` and, once a commit deleted it, to `000<n>-second.md`; with, per number, the
+    commit that deleted the first and the one that added the second."""
+    seed = world.repo(f"{name}-seed")
+    world.write_config(seed, registries)
+    for rel, text in files.items():
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        write_lf(seed / rel, text)
+    (seed / folder).mkdir(parents=True, exist_ok=True)
+    for number in numbers:
+        write_lf(seed / f"{folder}/000{number}-first.md", f"# First {number}\n")
+    world.commit_all(seed, "configuration and the first documents")
+    commits = {}
+    for number in numbers:
+        world.git(seed, "rm", "-q", f"{folder}/000{number}-first.md")
+        deleted = world.commit_all(seed, f"delete {number}")
+        (seed / folder).mkdir(exist_ok=True)
+        write_lf(seed / f"{folder}/000{number}-second.md", f"# Second {number}\n")
+        commits[number] = (deleted, world.commit_all(seed, f"add {number} again"))
+    remote = world.bare(f"{name}.git")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    world.record_default(seed, remote)
+    return seed, remote, commits
+
+
+ADR_ONLY = REGISTRIES.replace("[citations]\ndebt = [\"notes.md\"]\n\n", "")
+REUSED_REGISTRIES = REGISTRIES.replace('debt = ["notes.md"]', 'debt = ["docs/rfcs/0001-one.md", "notes.md"]')
+REUSED_FILES = {RECORD: "# ADR-1 — One\n\nThe first record.\n", "notes.md": "See [gone](gone.md).\n",
+                "docs/rfcs/0001-one.md": "# One\n\nSee [gone](gone.md).\n"}
+REUSED_DECLARE = ("setup", "declare", "docs/rfcs", "--key", "rfcs", "--prefix", "RFC", "--reused", "RFC-5")
+
+
+def test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes(world, tmp_path):
+    """AC-395's bullet amended on 2026-12-08: the `reused` table `--reused` writes is in the configuration the
+    declaration judges, so the history read that would refuse `RFC-5` without it does not stop the debt: the debt is
+    computed, the entry `check_links = false` pays is dropped, and the landing commit passes with no `tessr fix`."""
+    _, remote, _ = history_seed(world, "reused", REUSED_REGISTRIES, REUSED_FILES, "docs/rfcs", (5,))
+    clone = declaring_clone(world, tmp_path, "reused", remote)
+    assert set(world.remote_refs(remote)) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
+    before = (clone / CONFIG).read_bytes()
+    as_json = world.tessr(clone, *REUSED_DECLARE, "--plan", "--json")
+    assert as_json.code == 0, as_json.out + as_json.err
+    payload = as_json.json()
+    assert payload["debt"] == {"computed": True, "reason": None, "units": []}, (
+        f"the debt must be computed with the reused table the declaration writes\n{payload['debt']}")
+    assert payload["debt_dropped"] == ["docs/rfcs/0001-one.md"], payload["debt_dropped"]
+    planned = world.tessr(clone, *REUSED_DECLARE, "--plan")
+    assert planned.code == 0 and "debt: not computed" not in planned.out, planned.out + planned.err
+    assert "would drop debt: docs/rfcs/0001-one.md (no finding left)" in planned.out.splitlines(), planned.out
+    assert (clone / CONFIG).read_bytes() == before, "a plan wrote the configuration"
+    written = world.tessr(clone, *REUSED_DECLARE)
+    assert written.code == 0, written.out + written.err
+    for line in ("+check_links = false", "+[registries.rfcs.reused]", '-debt = ["docs/rfcs/0001-one.md", "notes.md"]'):
+        assert line in written.out.splitlines(), f"the one diff must hold {line!r}\n{written.out}"
+    text = (clone / CONFIG).read_text("utf-8")
+    assert tomllib.loads(text)["citations"]["debt"] == ["notes.md"], text
+    assert text.rstrip("\n").splitlines()[-2] == "[registries.rfcs.reused]", f"the reused table is written last\n{text}"
+    world.git(clone, "add", CONFIG)
+    committed = run_bounded(["git", "commit", "-q", "-m", "Declare rfcs"], cwd=clone,
+                            env={**world.env, **shim(tmp_path)}, capture_output=True, encoding="utf-8")
+    assert committed.returncode == 0, (f"the landing commit must pass the commit hook with no tessr fix\n"
+                                       f"{committed.stdout}{committed.stderr}")
+
+
+SPECS_REGISTRIES = ADR_ONLY + """
+[registries.specs]
+prefix = "SPEC"
+title = "Specifications"
+counter_start = 1
+
+[registries.specs.storage]
+kind = "directory"
+path = "docs/specs"
+file_name = "{n:04}-{title}.md"
+"""
+NOTES_DECLARE = ("setup", "declare", "docs/notes", "--key", "notes", "--prefix", "NOTE")
+STOP = ("E-CHECK-LEDGER: the ledger of registry specs is not in this clone, and its initialisation does not decide "
+        "the judged tree")
+
+
+def committer_day(world, repo: Path, commit: str) -> str:
+    shown = run_bounded(["git", "show", "-s", "--format=%cd", "--date=format-local:%Y-%m-%d", commit], cwd=repo,
+                        env={**world.env, "TZ": "UTC"}, capture_output=True, encoding="utf-8")
+    assert shown.returncode == 0, shown.stderr
+    return shown.stdout.strip()
+
+
+def ledger_missing_clone(world, tmp_path: Path, name: str, numbers: tuple[int, ...]) -> tuple[Path, list[str]]:
+    """A clone holding the Ledger of `adr` and no other, its default branch declaring `adr` and `specs`, the history
+    of `docs/specs` giving each of `numbers` to two documents and no `reused` table; with each `E-HISTORY-NUMBER`
+    that history read finds, as the stop wraps it."""
+    remote = world.seeded_remote(ADR_ONLY, {RECORD: "# ADR-1 — One\n\nThe first record.\n"})
+    clone = declaring_clone(world, tmp_path, name, remote)
+    seed = world.root / "seed"
+    world.write_config(seed, SPECS_REGISTRIES)
+    (seed / "docs/notes").mkdir(parents=True)
+    write_lf(seed / "docs/notes/0001-one.md", "# One\n")
+    (seed / "docs/specs").mkdir()
+    for number in numbers:
+        write_lf(seed / f"docs/specs/000{number}-first.md", f"# First {number}\n")
+    world.commit_all(seed, "declare specs")
+    found = []
+    for number in numbers:
+        world.git(seed, "rm", "-q", f"docs/specs/000{number}-first.md")
+        deleted = world.commit_all(seed, f"delete {number}")
+        (seed / "docs/specs").mkdir(exist_ok=True)
+        write_lf(seed / f"docs/specs/000{number}-second.md", f"# Second {number}\n")
+        added = world.commit_all(seed, f"add {number} again")
+        found.append(f"E-HISTORY-NUMBER at SPEC-{number}: docs/specs/000{number}-first.md stated {number} until commit "
+                     f"{deleted[:12]} of {committer_day(world, seed, deleted)} deleted it, and "
+                     f"docs/specs/000{number}-second.md, another document, states it from commit {added[:12]} of "
+                     f"{committer_day(world, seed, added)} (found two)")
+    world.git(seed, "push", "-q", "origin", "main")
+    world.git(clone, "pull", "-q", "--ff-only")
+    assert set(world.remote_refs(remote)) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
+    return clone, found
+
+
+def debt_lines(out: str) -> list[str]:
+    return [line for line in out.splitlines() if line.startswith("debt:")]
+
+
+def test_ac395_a_debt_not_computed_names_the_one_finding_its_stop_wraps(world, tmp_path):
+    """AC-395's bullet amended on 2026-12-08 (ADR-26.2.25.2): an absent Ledger whose history read refuses stops at
+    `E-CHECK-LEDGER`, and the debt line names that refusal first, `<found>, so <CODE>: <message>`, never the stop
+    alone, which points at a fetch; `--json`'s `reason` is the same line less `debt: not computed: `."""
+    clone, found = ledger_missing_clone(world, tmp_path, "one-wrapped", (5,))
+    planned = world.tessr(clone, *NOTES_DECLARE, "--plan")
+    assert planned.code == 0, planned.out + planned.err
+    expected = f"{found[0]}, so {STOP}"
+    assert debt_lines(planned.out) == [f"debt: not computed: {expected}"], (
+        f"exactly one debt line, naming the wrapped finding\nexpected: debt: not computed: {expected}\n{planned.out}")
+    as_json = world.tessr(clone, *NOTES_DECLARE, "--plan", "--json")
+    assert as_json.code == 0, as_json.out + as_json.err
+    debt = as_json.json()["debt"]
+    assert sorted(debt) == ["computed", "reason", "stop", "units", "wrapped"], f"the record's keys\n{debt}"
+    assert (debt["computed"], debt["reason"], debt["units"]) == (False, expected, []), debt
+    assert (debt["stop"]["code"], debt["stop"]["location"]) == ("E-CHECK-LEDGER", "refs/tessera/alloc/specs"), debt
+    assert [(item["code"], item["location"], item["found"]) for item in debt["wrapped"]] == [
+        ("E-HISTORY-NUMBER", "SPEC-5", "two")], debt["wrapped"]
+
+
+def test_ac395_a_stop_wrapping_two_findings_names_the_first_counts_the_other_and_routes_to_both(world, tmp_path):
+    """AC-395's bullet amended on 2026-12-08: with `SPEC-5` and `SPEC-7` each given to two documents, the line gives
+    the first finding in full, `and 1 more`, then the stop, then `read them all:` and the command as typed with
+    `--plan --json`; that command's `reason` holds both findings in full, joined by `; `, and neither the count nor
+    the route."""
+    clone, found = ledger_missing_clone(world, tmp_path, "two-wrapped", (5, 7))
+    planned = world.tessr(clone, *NOTES_DECLARE, "--plan")
+    assert planned.code == 0, planned.out + planned.err
+    command = "tessr " + " ".join(NOTES_DECLARE)
+    expected = f"debt: not computed: {found[0]}, and 1 more, so {STOP}; read them all: {command} --plan --json"
+    assert debt_lines(planned.out) == [expected], f"expected: {expected}\n{planned.out}"
+    read = run_bounded(["sh", "-c", f"{command} --plan --json"], cwd=clone, env={**world.env, **shim(tmp_path)},
+                       capture_output=True, encoding="utf-8")
+    assert read.returncode == 0, read.stdout + read.stderr
+    debt = json.loads(read.stdout)["debt"]
+    assert (debt["computed"], debt["reason"], debt["units"]) == (False, f"{found[0]}; {found[1]}, so {STOP}", []), debt
+    assert [(item["code"], item["location"]) for item in debt["wrapped"]] == [
+        ("E-HISTORY-NUMBER", "SPEC-5"), ("E-HISTORY-NUMBER", "SPEC-7")], debt["wrapped"]
+    assert debt["wrapped_next"] == f"{command} --plan --json", debt
+
+
+def test_ac395_the_reused_table_stays_last_when_an_answer_adds_the_citations_table(world, tmp_path):
+    """What is judged is what is written, in its layout: the `[citations]` table an answer adds to a configuration
+    that lacks one comes before the `reused` table, which the declaration writes last."""
+    clone = world.clone(history_remote(world, "reused-last"), "reused-last")
+    ran = world.tessr(clone, "setup", "declare", "text", "--key", "rfcs", "--prefix", "RFC", "--reused", "RFC-5",
+                      "--debt", "README.md")
+    assert ran.code == 0, ran.out + ran.err
+    text = (clone / CONFIG).read_text("utf-8")
+    tables = [line for line in text.splitlines() if line.startswith("[")]
+    assert tables[-1] == "[registries.rfcs.reused]" and "[citations]" in tables, f"the reused table is last\n{text}"
+    assert tomllib.loads(text)["citations"]["debt"] == ["README.md"], text

@@ -7763,11 +7763,11 @@ class Service:
         unit of `given` in byte order, the debt line before the first, a unit an earlier answer's pattern covers whole
         not asked; `text` with each answer written (`detect.add_citation_entries`), under `plan` every default taken
         and a comment above each unit's paths. Also `{"computed", "reason", "units"}`, every unit, in the order asked;
-        `computed` false, with `reason` the first refusal's `<CODE>: <message>`, when that check cannot judge, and
-        then nothing asked and no list written."""
+        `computed` false, with the stop's cause (`wire.debt_unjudged`), when that check cannot judge, and then
+        nothing asked and no list written."""
         found = self._draft_findings(text, branch)
         if isinstance(found, Diagnostic):
-            return text, {"computed": False, "reason": f"{found.code}: {found.message}", "units": []}
+            return text, wire.debt_unjudged(found, wire.INIT_COMMAND)
         findings, unregistered = found
         units = owed.units(findings)
         shown = [_with_unregistered(unit, unregistered) for unit in units]
@@ -8657,14 +8657,16 @@ class Service:
                        if "not_numbered" in report else {})}
                    for report, found in zip(reports, first)]
         waived = self._declared_history(proposed.registries[chosen], commit, reused, command + typed_candidates)
-        text, debt, grown = self._declare_debt(text, chosen, path, unanswered, plan_only, outcomes, answers, held,
-                                                branch, ended, given)
-        dropped = self._debt_left_empty(text, branch if not held else None) \
+        table = f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived) \
+            if waived else ""
+        if table:
+            self._worktree_state(text + table)
+        text, debt, grown = self._declare_debt(text, table, chosen, path, unanswered,
+                                                f"{command}{given_reused}{typed_candidates}", plan_only, outcomes,
+                                                answers, held, branch, ended, given)
+        dropped = self._debt_left_empty(text + table, branch if not held else None) \
             if tomllib.loads(text).get("citations", {}).get("debt") else []
-        text = detect.drop_citation_entries(text, "debt", set(dropped))
-        if waived:
-            text += f"\n[registries.{chosen}.reused]\n" + "".join(f'{number} = "{deleted}"\n' for number, deleted in waived)
-            self._worktree_state(text)
+        text = detect.drop_citation_entries(text, "debt", set(dropped)) + table
         if not plan_only:
             if present:
                 self._write_configuration(detect.with_ending(text, ending))
@@ -8870,20 +8872,23 @@ class Service:
                    f"--column <header>; if it holds none: add a table whose header row is | Name | Aliases | Meaning | "
                    f"to {path}")
 
-    def _declare_debt(self, text: str, key: str, path: str, rerun: str, plan_only: bool,
+    def _declare_debt(self, text: str, table: str, key: str, path: str, rerun: str, typed: str, plan_only: bool,
                       outcomes: dict[str, list[str]], answers: list[str] | None, held: bool, branch: str,
                       ended: str | None, given: _Answers) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
-        """`setup declare`'s debt (ADR-26.2.25.2 to .4): the findings of `key` in the check `text` would give
+        """`setup declare`'s debt (ADR-26.2.25.2 to .4): the findings of `key` in the check `text` would give with
+        `table`, the `reused` table the declaration writes after it, so that what is judged is what is written
         (`_declared_debt`), the growth of each file already debt, and each other unit answered by `outcomes`, then by
-        `answers`; `text` with the answers written (`detect.add_citation_entries`). Refuses `E-CLI-USAGE` an answer
+        `answers`; `text` with the answers written (`detect.add_citation_entries`), `table` not appended: a
+        `[citations]` table that text lacks is added at its end, and the `reused` table stays last. When that check
+        cannot judge, the stop's cause (`wire.debt_unjudged`), `typed` the command as typed. Refuses `E-CLI-USAGE` an answer
         for a unit that needs none, or a pattern that leaves a file of a unit with findings unmatched, and
         `E-DECLARE-ASK` a unit left unanswered with no terminal, or, `ended` naming the question, with a terminal whose
         input ended there (ADR-26.2.25.3). `given`, the terminal's answers, of which the questions asked before
         (`_records`) took theirs. `rerun`, the command as typed less its debt answers, `--record`, `--reused` and
         `--candidates` kept (ADR-26.2.25.4): each route these refusals name keeps every option the owner typed."""
-        found = self._declared_debt(text, key, branch if not held else None)
+        found = self._declared_debt(text + table, key, branch if not held else None)
         if isinstance(found, Diagnostic):
-            return text, {"computed": False, "reason": f"{found.code}: {found.message}", "units": []}, []
+            return text, wire.debt_unjudged(found, typed), []
         units, grown, unregistered = found
         shown = [_with_unregistered(unit, unregistered) for unit in units]
         by_name = {unit.unit: unit for unit in units}
