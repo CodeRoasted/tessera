@@ -12236,7 +12236,7 @@ of `a`'s pushes for 5 s of the wall clock, and `b` mints before the first seven:
 - a mint whose first push never ends receives no interim answer: its client fails `E-ENGINE-LOST` once the answer
   bound has passed (AC-238).
 
-## AC-draft-31f7d2-1 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches
+## AC-521 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches
 
 Decided, not built: the judgement on an event below the git directory's Tessera refs and Scope stores.
 
@@ -12265,7 +12265,7 @@ number after the last one `priv`'s Ledger view holds, and the buffer cites it to
 - With a client that declares no dynamic registration of watched files, the findings stay until the next change of a
   buffer, which publishes them gone.
 
-## AC-draft-31f7d2-2 — An engine whose package changed on disk after it started serves no request and stops
+## AC-522 — An engine whose package changed on disk after it started serves no request and stops
 
 Decided, not built: the engine's comparison of its build with its package on disk at each request.
 

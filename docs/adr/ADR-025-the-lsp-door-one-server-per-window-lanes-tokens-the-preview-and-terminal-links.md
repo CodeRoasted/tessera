@@ -639,4 +639,4 @@ Each is stated beside the decision it lost to:
 - AC-442 — Every completion item shows it is Tessera's, and resolves to the hover card
 - AC-443 — Completion answers nothing where no Citation is read
 - AC-444 — A word completion is answered from the warm graph
-- AC-draft-31f7d2-1 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches
+- AC-521 — The editor's diagnostics follow a fetch made outside it, and the editor never fetches

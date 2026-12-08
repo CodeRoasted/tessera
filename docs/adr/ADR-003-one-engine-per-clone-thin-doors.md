@@ -803,7 +803,7 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-233 — A check after an edit asks git once per tree and writes no object
 - AC-310 — Importing the CLI, and every command that ends before an engine request, loads only the CLI's own modules
 - AC-311 — The build digest is the package's bytes and version, taken without a search of the installed metadata
-- AC-draft-31f7d2-2 — An engine whose package changed on disk after it started serves no request and stops
+- AC-522 — An engine whose package changed on disk after it started serves no request and stops
 - AC-234 — A client whose package changed on disk stops no engine and fails once
 - AC-236 — A refused engine start retries the lock before it reports another engine
 - AC-237 — A lost answer is sent again only for a read, and a silent connection holds the stop 5 s at most
