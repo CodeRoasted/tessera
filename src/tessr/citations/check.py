@@ -58,7 +58,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
 from .. import quantity
-from ..config.config import (DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
+from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLOBAL_PREFIX, PATTERN_LISTS, REWRITTEN_LISTS,
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
@@ -144,10 +144,13 @@ class Bump:
 @dataclass(frozen=True)
 class Relocation:
     """A relocation judged by the judged tree's own configuration (UGD-7.1): the judged tree's kind and the keys
-    of the registries whose storage path or kind it changes."""
+    of the registries whose storage path, kind, template or `candidates` it changes."""
 
     tree: str
     relocates: tuple[str, ...]
+    recandidates: tuple[str, ...] = ()
+    """The keys of `relocates` whose `candidates` it changes (ADR-8.2): such a change moves no file, so the files it
+    puts in or out of the Registry are no changed path, and `--changed` judges as the full check does."""
 
     def to_json(self) -> dict[str, Any]:
         return {"source": TREE_SOURCE, "tree": self.tree, "relocates": list(self.relocates)}
@@ -748,13 +751,20 @@ def _retemplated(before: dict[str, Any], after: dict[str, Any]) -> bool:
     return before.get("kind") == after.get("kind") == DIRECTORY and _template(before) != _template(after)
 
 
+def _recandidated(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """Whether a directory registry stays a directory registry under another `candidates` (ADR-5.2), absent read as
+    its default, `"all"`: the set of files that are the Registry's changes, as under another template (ADR-8.2)."""
+    return before.get("kind") == after.get("kind") == DIRECTORY \
+        and before.get("candidates", CANDIDATES_ALL) != after.get("candidates", CANDIDATES_ALL)
+
+
 def relocated_keys(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]]) -> list[str]:
-    """The registries whose storage path, kind or directory file-name template the judged configuration changes
-    (UGD-7.1, a relocation), the two configurations read as plain TOML."""
+    """The registries whose storage path, kind, directory file-name template or `candidates` the judged configuration
+    changes (UGD-7.1, ADR-8.2, a relocation), the two configurations read as plain TOML."""
     before, after = _storage(desired), _storage(judged)
     return sorted(key for key in set(before) & set(after)
                   if (before[key].get("path"), before[key].get("kind")) != (after[key].get("path"), after[key].get("kind"))
-                  or _retemplated(before[key], after[key]))
+                  or _retemplated(before[key], after[key]) or _recandidated(before[key], after[key]))
 
 
 def _kept_under(old: list[str], new: list[str], moves: list[tuple[str, str]]) -> set[str]:
@@ -767,7 +777,7 @@ def _kept_under(old: list[str], new: list[str], moves: list[tuple[str, str]]) ->
 def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dict[str, Any]], keys: list[str]) -> list[str]:
     """What a relocation of `keys` changes besides the relocation (UGD-7.1): every dotted key of the two
     configurations that differs, except each relocated registry's storage path and kind, a directory registry's new file-name
-    template, the file name, storage excludes and `rows` table a change of kind brings, and the `citations.exclude`
+    template and `candidates`, the file name, storage excludes and `rows` table a change of kind brings, and the `citations.exclude`
     and `citations.history` patterns and `citations.debt` paths rewritten by a relocated path's prefix: the desired
     entries, each with the old storage path's prefix replaced by the new, sorted, equal to the judged ones, sorted, a
     multiset in which no entry is paired with another (ADR-8.2)."""
@@ -778,6 +788,8 @@ def relocation_changes(desired: dict[str, dict[str, Any]], judged: dict[str, dic
         allowed |= {(*storage, "path"), (*storage, "kind")}
         if _retemplated(before[key], after[key]):
             allowed.add((*storage, "file_name"))
+        if _recandidated(before[key], after[key]):
+            allowed.add((*storage, "candidates"))
         if before[key].get("kind") != after[key].get("kind"):
             allowed |= {(*storage, "file_name"), (*storage, "exclude")}
             allowed |= {path for side in (desired, judged) for path in _flat(side[REGISTRIES_FILE])
@@ -885,8 +897,8 @@ def _primary(table: dict[str, Any]) -> str | None:
 
 
 REDECLARABLE = ("storage", "document", "rows", "shape", "check_links")
-"""The keys of a Registry's table that a redeclaration may change (ADR-8.2): its storage path, kind, template and
-`exclude`, its Document form and Row form, its Entry shape and `check_links`."""
+"""The keys of a Registry's table that a redeclaration may change (ADR-8.2): its storage path, kind, template,
+`exclude` and `candidates`, its Document form and Row form, its Entry shape and `check_links`."""
 
 
 def redeclarable(change: str, keys: list[str]) -> bool:
@@ -1608,7 +1620,8 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
         parts = split_parts(f"the relocation of {', '.join(keys)}", changes, desired, documents)
         return tree, None, [_relocate_error(keys, changes, behind_relocation(git, state, tree, keys, documents)
                                             or split_next(where(), parts, documents))], False, None
-    return tree, relocating, [], True, Relocation(kind, tuple(keys))
+    return tree, relocating, [], True, Relocation(kind, tuple(keys), tuple(
+        key for key in keys if _recandidated(before[key], after[key])))
 
 
 MODE_KEYS = frozenset({("allocator", "remote"), ("project", "default_branch")})
@@ -4339,8 +4352,9 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
     `policy.adopt_on_commit` outside a schema bump, no unregistered candidate refused, since the commit would adopt
     it. Under a form change, `--changed` judges as the full check does (ADR-8.2): the form moves Addresses in files the
     change does not touch, whose citations it must correct; and so it does under a tightening read from the judged tree
-    (`DesiredState.tightened`, ADR-8.2), whose findings sit at entries and citations the change need not touch.
-    Otherwise C6 reads, outlines and judges only the entries in a changed path.
+    (`DesiredState.tightened`, ADR-8.2), whose findings sit at entries and citations the change need not touch, and
+    under a relocation that changes `candidates` (`Relocation.recandidates`), whose findings sit in files it moves
+    in or out of the Registry without touching them. Otherwise C6 reads, outlines and judges only the entries in a changed path.
     With `changed_only` and editor buffers (`overlay`, the LSP door's diagnostics, ADR-25.2.6.1), every buffered path
     is judged as a changed one is, changed or not: the full check's verdicts located in the open buffers and the
     changed paths. `fetched` (`check --fetched`, UG-1.2) turns an id above the fetched counter from one to fetch into
@@ -4361,6 +4375,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return shallow_refusal(git, tree_label, overlay)
     tree, state, configured, _, bump = reach.configured
     changed_only = changed_only and not isinstance(bump, Reform) and not (state is not None and state.tightened) \
+        and not (isinstance(bump, Relocation) and bump.recandidates) \
         and not (state is not None and state.repair is not None)
     errors = list(configured)
     arms = ["C1"]

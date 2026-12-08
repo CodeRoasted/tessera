@@ -794,7 +794,7 @@ configuration differs from the Desired state:
 | Only by | Is | C2 to C4 judge it with |
 |---|---|---|
 | registries it adds or removes, each its whole table with its storage table; the `title`, `names`, `description` and `prefix` of registries it keeps; `global.prefix`; a `[global]` table the Desired state lacks; and, beside a Registry it adds, entries added to the three outcome lists | a declaration (section 1.17) | its own configuration, the entries it adds to the outcome lists read for the findings of the registries it adds alone |
-| one or more registries' `storage.path`, `storage.kind` with the `rows` table the new kind needs or forbids, `storage.file_name` and `storage.exclude`, and `citations.exclude` and `citations.history` patterns re-rooted from the old path to the new one | a relocation (section 1.16) | its own configuration |
+| one or more registries' `storage.path`, `storage.kind` with the `rows` table the new kind needs or forbids, `storage.file_name` and `storage.exclude`, a directory Registry's `storage.candidates`, and `citations.exclude` and `citations.history` patterns re-rooted from the old path to the new one | a relocation (section 1.16) | its own configuration |
 | its schema, while this tool cannot read the Default branch's | a schema bump (section 1.14) | its own configuration |
 | the Document form or the Row form of registries it keeps | a form change (section 1.13) | its own configuration |
 | `identity.baseline`, and `identity.vouched` with it, once `E-CHECK-BASELINE` accepts the declaration (section 1.15) | a baseline declaration | the configuration it replaces, but for the identity baseline, which is the declared one |
@@ -947,6 +947,9 @@ registries:
 - `registries.<key>.storage.kind`, with the `rows` table the new kind requires or forbids;
 - `registries.<key>.storage.file_name` and `registries.<key>.storage.exclude`, as the new kind requires or as a
   directory Registry's new template and path require;
+- `registries.<key>.storage.candidates` of a directory Registry, which decides which files under its path are the
+  Registry's. Such a change moves no file, so `--changed` and the commit hook judge every file, as `check` does: the
+  files it takes into or out of the Registry are no changed path;
 - in `citations.exclude` and `citations.history`, patterns rewritten by replacing the old path prefix with the new
   one.
 
@@ -1030,7 +1033,7 @@ A Registry that holds no Entry is redeclared, and never relocated. Its Ledger ho
 relocation has no Entry to keep.
 
 A tree is a declaration of such a Registry when it keeps the Registry's key and prefix and changes any of these: its
-storage path, kind, template or `exclude`, its Document form, Row form, Entry shape or `check_links`. The tree is
+storage path, kind, template, `exclude` or `candidates`, its Document form, Row form, Entry shape or `check_links`. The tree is
 judged by its own configuration, with all of those in one commit and nothing else beside them. The stamp reads
 `configuration: staged (redeclares decisions)`.
 
