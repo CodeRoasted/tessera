@@ -9047,6 +9047,15 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   commands of its `next:` is that command as typed, `--reused RFC-5` and `--title RFCs` kept, with `--plan` or the
   `--debt README.md` answer added; with `--record` or `--candidates named` typed, each is kept the same way; the last
   command, run as printed, exits 0.
+- (amended on 2026-12-08, to sign) a declaration judges its debt with the configuration it writes, its `reused`
+  table included: on a fixture with a remote whose default branch declares `adr` at `docs/adr` and lists
+  `citations.debt = ["docs/rfcs/0001-one.md", "notes.md"]`, where `notes.md` and `docs/rfcs/0001-one.md` each hold one
+  dead link and the history of `docs/rfcs` gives the number 5 to `0005-first.md`, then, once a commit deleted it, to
+  `0005-second.md`, in a clone holding the Ledger of `adr` and no other, with standard input not a terminal: `tessr
+  setup declare docs/rfcs --key rfcs --prefix RFC --reused RFC-5 --plan --json` holds `"debt": {"computed": true,
+  "reason": null, "units": []}` and `"debt_dropped": ["docs/rfcs/0001-one.md"]`, and its text prints no `debt: not
+  computed` line; the same command without `--plan` writes `check_links = false` and `[registries.rfcs.reused]` and
+  removes that entry in one diff; and the commit its `next:` names passes the commit hook.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 
