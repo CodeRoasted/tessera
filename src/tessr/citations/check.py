@@ -4772,11 +4772,14 @@ def debt_identity(error: Diagnostic, tokens: dict[str, Any], path: str) -> tuple
 
 def _debt_identities(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView],
                      reach: "Reach | None", tree: Tree, state: DesiredState, bump: Form | None, files: list[str],
-                     fetched: bool, renamed: dict[str, str]) -> dict[str, Counter]:
+                     fetched: bool, renamed: dict[str, str], observed: bool = False) -> dict[str, Counter]:
     """The identities of the debt findings located in `files`, each file judged whole in `tree` with `state` (`run`'s
     `only`), by the path `renamed` maps each to, its own when absent: against the Ledger view and projection `reach`
-    read, or, with no `reach`, those `view` reads for `state` on `tree`."""
-    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True)
+    read, and whether its run's own fetch showed the ledgers were fetched (`Reach.observed`), so a Ledger it projects
+    is projected here too; or, with no `reach`, those `view` reads for `state` on `tree`, `observed` the caller's own
+    fetch."""
+    inner = Reach(git, index, tree.label, cache, view, gate=False, opened=tree, first=True,
+                  observed=reach.observed if reach is not None else observed)
     inner.__dict__.update(shallow=False, configured=(tree, state, [], True, bump))
     if reach is not None:
         inner.__dict__["projection"] = replace(reach.projection, judgements=None, table=None)
@@ -4836,10 +4839,12 @@ def debt_growth(git: Git, index: DerivedIndex, cache: dict, view: Callable[[Desi
 
 
 def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredState], LedgerView], commit: str,
-            paths: list[str]) -> dict[str, int] | None:
+            paths: list[str], observed: bool) -> dict[str, int] | None:
     """The debt findings located in each of `paths` at `commit`, judged with `commit`'s own configuration and the
-    Ledger view `view` reads (ADR-26.2.25.6): a commit's debt as its owner accepted it. None when that configuration
-    does not validate under this build."""
+    Ledger view `view` reads (ADR-26.2.25.6), a Ledger absent from it projected where `check` projects it: `observed`,
+    the caller's own fetch of the ledgers, which is then as `check`'s after its fetch both the observation
+    (`Reach.observed`, ADR-8.2) and the fetch an id above the view is read against (`run`'s `fetched`): a commit's
+    debt as its owner accepted it. None when that configuration does not validate under this build."""
     tree = CommitTree(git, commit, commit)
     contents, errors = _tree_config(git, tree)
     documents: dict[str, dict[str, Any]] = {}
@@ -4849,7 +4854,7 @@ def debt_at(git: Git, index: DerivedIndex, cache: dict, view: Callable[[DesiredS
         return None
     own = state_from(documents, commit, contents[REGISTRIES_FILE])
     state = reading(git, own, view(own).refs)
-    found = _debt_identities(git, index, cache, view, None, tree, state, None, paths, False, {})
+    found = _debt_identities(git, index, cache, view, None, tree, state, None, paths, observed, {}, observed)
     return {path: sum(found[path].values()) for path in paths}
 
 

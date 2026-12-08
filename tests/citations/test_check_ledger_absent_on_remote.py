@@ -347,3 +347,31 @@ def test_status_beside_a_present_ledger_starts_no_fetch_for_an_undecided_one(wor
     assert served == [0], f"the eips Ledger shows a fetch, so status fetches nothing, served {served}:\n{shown.out}"
     assert shown.code == 0 and counter_row(shown.out)[:3] == ["ercs", "ERC", "-"], shown.out
     assert shown.out.splitlines()[-1] == f"next: {ADOPT_NOTES}", shown.out
+
+
+# -- ADR-26.2.25.6 and ADR-8.2: status and a debt's growth count debt as check does, after the run's own fetch --------
+
+def test_ac391_status_counts_the_debt_check_lists_once_its_fetch_finds_no_ledger(world):
+    remote = Remote(world, world.seeded_remote(DEBT_REGISTRIES, {**FILES, "ERCS/erc-721.md": CITING_791}))
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    listed = world.tessr(clone, "check", "--tree", "default", "--debt", "--json")
+    assert (listed.code, len(listed.json()["debt"])) == (0, 1), f"check lists one debt finding:\n{listed.out}"
+    shown = world.tessr(clone, "status", "--color=never")
+    debt = [line for line in shown.out.splitlines() if line.startswith("debt:")]
+    assert (shown.code, debt) == (0, ["debt: 1 finding in 1 file (+0 since adoption)"]), \
+        f"status counts the finding check lists, judged with the projection its own fetch reads:\n{shown.out}"
+    payload = world.tessr(clone, "status", "--json").json()["debt"]
+    assert payload["by_file"] == [{"path": "ERCS/erc-721.md", "findings": 1, "adopted": payload["commit"],
+                                   "at_adoption": 1}], f"by_file:\n  actual: {payload['by_file']!r}"
+
+
+def test_ac391_debt_growth_reads_the_base_with_the_projection_the_runs_fetch_reads(world):
+    remote = Remote(world, world.seeded_remote(DEBT_REGISTRIES, {**FILES, "ERCS/erc-721.md": CITING_791}))
+    clone = remote.counting(world.clone(remote.path, "clone"))
+    write_lf(clone / "ERCS/erc-721.md", CITING_791 + "\nAnd ERC-792.\n")
+    judged = world.tessr(clone, "check", "--tree", "worktree", "--json")
+    assert judged.code == 0, f"exit {judged.code}:\n{judged.out}{judged.err}"
+    assert judged.json()["fetched"] == "run", f"the run fetched, so its judgement is the projection's:\n{judged.out}"
+    grown = judged.json()["debt_grown"]["files"]
+    assert grown == [{"path": "ERCS/erc-721.md", "added": 1, "before": 1, "after": 2}], \
+        f"the base holds ERC-791 as debt, judged with the same projection, so one finding is added:\n  actual: {grown!r}"
