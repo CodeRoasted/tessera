@@ -2247,6 +2247,20 @@ not hold, in a clone whose last fetch brought the ledgers and the floors:
   is the `next:` `tessr system fetch`; the commit hook, on a staged change of `ERCS/erc-20.md`, answers as the first
   run; `tessr check --tree default --fetched` with no Ledger in the clone still exits 2 with `E-CHECK-LEDGER` and `next:
   tessr system fetch`.
+- (amended on 2026-12-08, to sign) On that fixture, before any convergence, `resolve` and `brief` judge the absent
+  Ledger as `check` does, after their own fetch. Run from the command line in a fresh clone, `tessr resolve ERC-20`
+  fetches once and exits 0, naming `ERCS/erc-20.md` in the state `bound`, and `tessr brief ERC-20` exits 0 with that
+  node, titled `Token`; `tessr resolve ERC-30` exits 1 with `E-RESOLVE-UNKNOWN`, `the id was never allocated in
+  registry ercs, whose counter skipped it; expected an id the ercs ledger holds, found ERC-30.` and `next: correct the
+  address`, and `tessr resolve ERC-800` with `expected an allocated id of ercs (counter 721)`. With `ERCS/notes.md`
+  added to `main`, `tessr resolve ERC-20` and `tessr brief ERC-20` each exit 2 with one `E-CHECK-LEDGER` naming
+  `refs/tessera/alloc/ercs`, whose `found` names `ERCS/notes.md` and whose `next:` is `tessr setup converge && tessr
+  adopt ERCS/notes.md --plan`, as `check` gives. Through the MCP door, which never fetches, in a clone holding no
+  Ledger, `resolve` and `brief` of `ERC-20` give `isError: true` with `E-CHECK-LEDGER` and `next: tessr system fetch
+  && tessr resolve ERC-20` and `next: tessr system fetch && tessr brief ERC-20`; a command-line read whose fetch fails
+  gives the same `next:`, which, run as printed once the remote is reachable, answers as the first command above. No
+  answer of `resolve` or `brief` before the first convergence reads `(counter 0)`, and none is `E-RESOLVE-UNKNOWN` for
+  a number the initialisation adopts.
 
 ## AC-135 — A declaring commit is judged by its own configuration
 
@@ -5560,8 +5574,10 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   Ledger and nothing was granted in it (no row, counter `counter_start − 1`), a branch `drafts` holding drafts of
   `adr` and a moves file commits with the hook installed, printing the draft notice, and `tessr sync` gives the
   first line of the moves file `DEC-<counter_start>`. Before that convergence, with the remote holding no ref under
-  `refs/tessera/`, the same commit is refused `E-CHECK-LEDGER`, exit 2, and `tessr sync` creates the Ledger
-  itself and gives the first line the same `DEC-<counter_start>`.
+  `refs/tessera/`, the same commit passes the same way, printing the same notice (amended on 2026-12-08, to sign): the
+  hook's own fetch finds no Ledger of `adr`, which is then judged as its initialisation (AC-134), and `tessr check
+  --tree staged` exits 0. `tessr sync` then creates the Ledger itself and gives the first line the same
+  `DEC-<counter_start>`.
 - **Absent drafts.** A draft A minted and that its checked-out branch does not hold is no error: sync exits 0 and
   grants nothing for it.
 - **A text-keyed row.** `mint --provisional notes "<key>"` with the remote unreachable writes the row and appends the
@@ -7728,6 +7744,22 @@ to a missing file:
   another branch in Local mode it reads `(merge or cherry-pick)`; `tessr check --tree <that commit>`, the commit made
   with `--no-verify`, gives the same finding with `next: land the change to registries.adr.storage without
   technical_docs/adr/003-c.md first, then adopt again: tessr adopt technical_docs/adr/003-c.md --plan`.
+- (amended on 2026-12-08, to sign) the route unstages only what the staged tree brings. In Local mode, on `main`, with
+  `dec` declared at `docs/dec` and converged, `docs/dec/DEC-1.md` its Entry and `docs/dec/notes.md` committed on
+  `main` and unregistered, and only `exclude = ["draft.md"]` added to `registries.dec.storage` and staged, `tessr
+  check --tree staged` refuses `E-ENTRY-UNREGISTERED` at `docs/dec/notes.md` with `next: git commit -m "Change the
+  storage of dec" && tessr adopt docs/dec/notes.md --plan`, which, run as printed, passes the commit hook and plans
+  the adoption; with a remote, `git push origin main` comes before the adoption. With `docs/dec/notes.md` also edited
+  and staged, the `next:` is `git restore --staged -- docs/dec/notes.md && git commit -m "Change the storage of dec"
+  && tessr adopt docs/dec/notes.md --plan`, which unstages the edit, so that the commit hook does not judge that file.
+  With `exclude = ["notes.md"]` instead, the `next:` is `git commit -m "Change the storage of dec"` and the message
+  says nothing of an adoption. With a new `docs/dec/draft2.md` staged beside the first change, both findings give `git
+  restore --staged -- docs/dec/draft2.md && git commit -m "Change the storage of dec" && tessr adopt
+  docs/dec/draft2.md docs/dec/notes.md --plan`. On a branch `topic` holding `docs/dec/new.md` from a commit made with
+  `--no-verify`, the first change staged gives `docs/dec/new.md` and `docs/dec/notes.md` `next: git commit -m "Change
+  the storage of dec"; land the change to registries.dec.storage without docs/dec/new.md first, then adopt again:
+  tessr adopt docs/dec/new.md docs/dec/notes.md --plan`. No `next:` names in `git restore --staged --` a path whose
+  staged bytes are `HEAD`'s.
 
 ## AC-346 — A field name read from bold text drops its trailing white space, for detect and for the shape judge alike
 
@@ -8965,8 +8997,12 @@ which no commit holds; and `tessr init` run under a pseudo-terminal:
   1}, "paths": ["README.md"], "default": "debt"}`;
 - in a repository whose folders hold no finding, no `debt:` line is printed and no question asked;
 - a second numbering's folder, excluded at its own question, is not asked about and none of its files is in `debt`;
-- in a clone where the draft's check exits 2, the run prints `debt: not computed: <CODE>: <message>`, asks nothing
-  about debt, and writes no `debt` list;
+- in a clone where the draft's check exits 2, the run prints `debt: not computed: <CODE>: <message>; found <found>`
+  (amended on 2026-12-08, to sign: for a stop that wraps no finding; in a shallow clone, `debt: not computed:
+  E-CHECK-SHALLOW: this clone is shallow, so the identity of cited sections cannot be judged; found a shallow
+  clone`, with `--plan --json`'s `"debt"` holding `"stop"`, whose `"code"` is `"E-CHECK-SHALLOW"`, and `"wrapped":
+  []`; a stop that wraps findings prints AC-395's forms, its command `tessr init --plan --json`), asks nothing about
+  debt, and writes no `debt` list;
 - the landing commit of the saved draft passes the commit hook, every one of those findings being debt;
 - with `docs/adr/notes.md`, citing `ADR-9`, also present (amended on 2026-12-01), the
   question for `docs/adr`, at the terminal and under `--plan`, is followed by `docs/adr/notes.md is a candidate of
@@ -9047,6 +9083,35 @@ On a fixture with a remote, whose default branch declares `adr` and lists `citat
   commands of its `next:` is that command as typed, `--reused RFC-5` and `--title RFCs` kept, with `--plan` or the
   `--debt README.md` answer added; with `--record` or `--candidates named` typed, each is kept the same way; the last
   command, run as printed, exits 0.
+- (amended on 2026-12-08, to sign) a declaration judges its debt with the configuration it writes, its `reused`
+  table included: on a fixture with a remote whose default branch declares `adr` at `docs/adr` and lists
+  `citations.debt = ["docs/rfcs/0001-one.md", "notes.md"]`, where `notes.md` and `docs/rfcs/0001-one.md` each hold one
+  dead link and the history of `docs/rfcs` gives the number 5 to `0005-first.md`, then, once a commit deleted it, to
+  `0005-second.md`, in a clone holding the Ledger of `adr` and no other, with standard input not a terminal: `tessr
+  setup declare docs/rfcs --key rfcs --prefix RFC --reused RFC-5 --plan --json` holds `"debt": {"computed": true,
+  "reason": null, "units": []}` and `"debt_dropped": ["docs/rfcs/0001-one.md"]`, and its text prints no `debt: not
+  computed` line; the same command without `--plan` writes `check_links = false` and `[registries.rfcs.reused]` and
+  removes that entry in one diff; and the commit its `next:` names passes the commit hook.
+- (amended on 2026-12-08, to sign) a debt that cannot be computed is named by its cause: on a fixture with a remote
+  whose default branch declares `adr` at `docs/adr` and `specs` at `docs/specs`, the history of `docs/specs`
+  giving the number 5 to `0005-first.md`, then, once a commit deleted it, to `0005-second.md`, and no `reused`
+  table, where `docs/notes` holds `0001-one.md`, in a clone holding the Ledger of `adr` and no other, `tessr setup
+  declare docs/notes --key notes --prefix NOTE --plan` prints exactly one `debt:` line, `debt: not computed:
+  E-HISTORY-NUMBER at SPEC-5: docs/specs/0005-first.md stated 5 until commit <c1> of <d1> deleted it, and
+  docs/specs/0005-second.md, another document, states it from commit <c2> of <d2> (found two), so E-CHECK-LEDGER:
+  the ledger of registry specs is not in this clone, and its initialisation does not decide the judged tree`, where
+  `<c1>` and `<c2>` are the first 12 hex digits of the commit that deleted `0005-first.md` and the commit that added
+  `0005-second.md`, and `<d1>` and `<d2>` are their dates. Its `--json` `"debt"` holds exactly these keys:
+  `"computed": false`; `"reason"`, that line less `debt: not computed: `; `"units": []`; `"stop"`, with `"code":
+  "E-CHECK-LEDGER"` and `"location": "refs/tessera/alloc/specs"`; and `"wrapped"`, one finding with `"code":
+  "E-HISTORY-NUMBER"`, `"location": "SPEC-5"` and `"found": "two"`. It holds no `"wrapped_next"`. Add to that
+  history the number 7, given to `0007-first.md` and then, once a commit deleted it, to `0007-second.md`. The line
+  becomes `debt: not computed: E-HISTORY-NUMBER at SPEC-5: <the same text, up to (found two)>, and 1 more, so
+  E-CHECK-LEDGER: the ledger of registry specs is not in this clone, and its initialisation does not decide the
+  judged tree; read them all: tessr setup declare docs/notes --key notes --prefix NOTE --plan --json`. The output of
+  that command holds two findings in `"wrapped"`, at `SPEC-5` and then at `SPEC-7`; its `"wrapped_next"` is the
+  command the line names; and its `"reason"` holds both findings in full, joined by `; `, with no `and 1 more` and
+  no `read them all:`.
 
 ## AC-396 — tessr fix rewrites inside a debt file only when a path names it, never inside history, and no next line offers to list a file in citations.debt
 
