@@ -76,7 +76,7 @@ with, including on the commits that change the configuration itself.
     `"link"`, its `column` and its text as `written`. An unused directive's `unread` is empty. A tree with no
     directive prints no such line. `<t>` counts what the named lines would cite were they read, each once, by its
     path, kind, line and column: a foreign name is one name, written as its span, and a declared name inside that span
-    is no second one, since a read line cites none there (decided, not built; RUL-draft-ee7741-2).
+    is no second one, since a read line cites none there (decided, not built; RUL-206).
   - **What breaks if this is wrong.** Uncounted, the directives of a tree are seen one change at a time and never
     together: its graph thins while every run prints `✓`. With the unused one passing, see ADR-7.2.
 - **Exit 0, 1 or 2, never a warning.** 2 means cannot judge: git missing, a shallow repository
@@ -1178,5 +1178,5 @@ with, including on the commits that change the configuration itself.
 - AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
 - AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
-- AC-draft-ee7741-3 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
+- AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 - AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies

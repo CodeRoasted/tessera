@@ -2187,7 +2187,7 @@ holds both syntaxes. Every point is decided and not built.
 **Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-529; AC-530; AC-531;
 AC-532.
 
-## RUL-draft-ee7741-1 — Before the first release, a schema absorbs a new meaning of a value it accepts; schema 14 carries the required heading set, and no bump lands
+## RUL-205 — Before the first release, a schema absorbs a new meaning of a value it accepts; schema 14 carries the required heading set, and no bump lands
 
 **Date:** 2026-12-09.
 
@@ -2225,7 +2225,7 @@ Every point is decided and not built.
 
 **Informs:** RUL-204; ADR-1.2; ADR-4.2; AC-529; AC-530; AC-531; AC-532.
 
-## RUL-draft-ee7741-2 — An inline directive's two open points: E-CITE-UNKNOWN names no exemption in text read whole, and the token count counts what the line would cite
+## RUL-206 — An inline directive's two open points: E-CITE-UNKNOWN names no exemption in text read whole, and the token count counts what the line would cite
 
 **Date:** 2026-12-09.
 
@@ -2242,7 +2242,7 @@ Every point is decided and not built.
 3. **The token count of the `directives:` line counts what the named lines would cite were they read**, each once,
    by its path, kind, line and column. A foreign name is one name, written as its span. A declared name inside that
    span is no second one, since on a read line it is no name Citation (AC-424).
-4. **A directive on a line that holds a foreign name is a defect of the build.** AC-draft-ee7741-3 states what it
+4. **A directive on a line that holds a foreign name is a defect of the build.** AC-533 states what it
    does.
 
 On 2026-12-09, at the merge of #118 (8e33485), `tessr check` of a staged markdown line holding a foreign name of a
@@ -2252,4 +2252,4 @@ as for one with a declared name inside its span, `pub::Desired State`. A directi
 name was counted as one token. Whether a declared name inside a foreign name's span is counted twice could not be
 observed past the crash. Every point is decided and not built.
 
-**Informs:** AC-369; AC-424; AC-524; AC-draft-ee7741-3; ADR-7.2; ADR-8.2; ADR-26.2.24.7.
+**Informs:** AC-369; AC-424; AC-524; AC-533; ADR-7.2; ADR-8.2; ADR-26.2.24.7.
