@@ -21,6 +21,7 @@ import http.client
 import json
 import os
 import random
+import re
 import shutil
 import sys
 import sysconfig
@@ -117,14 +118,15 @@ def git_commands(events: list[tuple[str, object]], worktree: Path) -> list[tuple
     return spawned_in(events, worktree)[worktree]
 
 
-KEY_PROCESSES = sorted([("show-ref", "--head"), ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
-                        ("check-attr", "-a", "-z", "--stdin"), ("config", "--list", "-z")])
-"""The key's four git processes that start together (AC-225): in Local mode, what a request that hits the kept graph
+KEY_PROCESSES = sorted([("show-ref", "--head"), ("diff-files", "--name-only", "-z"),
+                        ("ls-files", "-z", "-o", "--exclude-standard"), ("check-attr", "-a", "-z", "--stdin"),
+                        ("config", "--list", "-z")])
+"""The key's five git processes that start together (AC-225): in Local mode, what a request that hits the kept graph
 spawns, and nothing else."""
 
 
 def key_processes(clone: Path) -> list[tuple[str, ...]]:
-    """What a request that hits the kept graph spawns (AC-225, AC-226): the four, and one `symbolic-ref` reading each
+    """What a request that hits the kept graph spawns (AC-225, AC-226): the five, and one `symbolic-ref` reading each
     remote the clone's configuration declares, the record of that remote's HEAD."""
     remotes = run_bounded(["git", "remote"], cwd=clone, capture_output=True, encoding="utf-8").stdout.split()
     return sorted([*KEY_PROCESSES, *(("symbolic-ref", "--quiet", f"refs/remotes/{name}/HEAD") for name in remotes)])
@@ -289,8 +291,9 @@ class Clone:
         return self.path / self.git("rev-parse", "--git-path", name)
 
     def listing(self) -> str:
-        """What the key lists of the working tree."""
-        return self.git("ls-files", "-z", "-m", "-o", "--exclude-standard")
+        """What the key lists of the working tree: the tracked paths whose stat data differs from the index, then the
+        untracked, not ignored files."""
+        return self.git("diff-files", "--name-only", "-z") + self.git("ls-files", "-z", "-o", "--exclude-standard")
 
 
 BASE_OVERLAY = {"docs/rulings.md": RULINGS}
@@ -374,10 +377,10 @@ of a temporary registry, what a request computes lazily from history (`Graph.ret
 `removing_commit`)."""
 
 
-def test_ac225_a_hit_builds_nothing_spawns_the_four_key_processes_and_answers_the_same_bytes(world, doors):
+def test_ac225_a_hit_builds_nothing_spawns_the_five_key_processes_and_answers_the_same_bytes(world, doors):
     """Each of the four reads, on a buffer of `docs/cites.md` equal to its disk, `/v1/locate` and `/v1/citers` at each
     citation of `HISTORY_CITED`: the first round computes every lazy member, and each repeat reads it from the kept
-    graph, spawning the key's four git processes and nothing else."""
+    graph, spawning the key's five git processes and nothing else."""
     repo = refused_repo(world)
     assert world.tessr(repo, "system", "engine", "stop").code == 0
     overlay = {CITES: CITES_TEXT}
@@ -972,14 +975,75 @@ def test_ac225_key_14_a_scope_s_history_files_and_configuration(world, doors, ch
 
 # -- a torn build, one slot, concurrent requests ---------------------------------------------------------------------
 
+IDENT_DEC_1 = ("# DEC-1 — Alpha\n\nFirst $Id$, and enough words after it for the card's lead to show the expansion.\n"
+               "\n## Context {#ctx}\n\nText.\n")
+"""`DEC-1` under an `ident` attribute: committed with `$Id$`, which a checkout expands to `$Id: <blob id> $`."""
+
+
+def test_ac225_key_15_bytes_a_clean_conversion_maps_to_the_index_blob(world, doors):
+    """A rewrite of a tracked file that git's stat check sees and its clean conversion maps back to the index's blob:
+    under `ident`, the `$Id: …$` expansion in `DEC-1`'s lead paragraph rewritten with the same length and no index
+    write, its modification time 10 s after the checkout's (git compares whole seconds here: a rewrite within the
+    checkout's second is a write its stat check cannot see). git's content judgement (`ls-files -m`) finds the file unmodified; the build reads the disk's bytes for
+    the hover card's lead (`Tree.shown`), so the key, which lists what `diff-files` lists, is a miss and the card
+    shows the new bytes."""
+    clone = Clone(world, files={**FILES, "docs/dec/DEC-1.md": IDENT_DEC_1,
+                                ".gitattributes": "docs/dec/DEC-1.md ident\n"})
+    path = clone.path / "docs/dec/DEC-1.md"
+    expanded = path.read_bytes()
+    found = re.search(rb"\$Id: ([0-9a-f]{40}) \$", expanded)
+    assert found is not None, f"the checkout did not expand $Id$: {expanded!r}"
+    rewritten = b"0123456789" * 4
+    assert rewritten != found.group(1)
+
+    def rewrite() -> None:
+        checked_out = os.stat(path)
+        path.write_bytes(expanded.replace(found.group(1), rewritten))
+        os.utime(path, ns=(checked_out.st_atime_ns, checked_out.st_mtime_ns + 10 * 10**9))
+        assert clone.git("ls-files", "-z", "-m") == "", "git's content judgement lists the rewrite: no clean conversion"
+        assert clone.listing() == "docs/dec/DEC-1.md\0", f"the key's listing is {clone.listing()!r}"
+
+    walk(doors, clone.path, [(rewrite, {TITLE: holds(rewritten)})])
+
+
+def test_ac225_key_16_the_tracked_listing_alone(world, doors):
+    """Only which tracked path the listing names changes, every path's bytes the key reads as before: with
+    `core.trustctime` false, `DEC-1` is warmed modified (`Omega` for `Alpha`, the same length), then its bytes and
+    modification time are restored, which takes it off `diff-files`' listing with no index write, while `DEC-2` is
+    rewritten with the bytes `DEC-1` held. The key reads one listed file of those bytes before and after; only the
+    listing tells the two apart (*differs*: `DEC-1`'s hover title, `Alpha` again)."""
+    clone = Clone(world)
+    clone.git("config", "core.trustctime", "false")
+    dec_1, dec_2 = clone.path / "docs/dec/DEC-1.md", clone.path / "docs/dec/DEC-2.md"
+    original, checked_out = dec_1.read_bytes(), os.stat(dec_1)
+    omega = original.replace(b"Alpha", b"Omega")
+    assert len(omega) == len(original) and omega != original
+    dec_1.write_bytes(omega)
+    os.utime(dec_1, ns=(checked_out.st_atime_ns, checked_out.st_mtime_ns + 10 * 10**9))
+    assert clone.listing() == "docs/dec/DEC-1.md\0", f"the warmed listing is {clone.listing()!r}"
+
+    def move() -> None:
+        dec_1.write_bytes(original)
+        os.utime(dec_1, ns=(checked_out.st_atime_ns, checked_out.st_mtime_ns))
+        dec_2.write_bytes(omega)
+        assert clone.listing() == "docs/dec/DEC-2.md\0", f"the listing after the move is {clone.listing()!r}"
+
+    walk(doors, clone.path, [(move, {TITLE: holds(b"Alpha")})])
+
+
 def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):
     """A cited title changed from inside the build, before the build reads it: the request is answered, nothing is
     kept. The title is then put back, so that the next request's key equals the one computed before the torn build:
-    were the torn graph kept under that key, the next request would answer `Omega` from it."""
+    were the torn graph kept under that key, the next request would answer `Omega` from it. `DEC-1` is touched first,
+    its bytes unchanged, so that `diff-files` lists it before the build as after the title is put back: a write that
+    puts the bytes back cannot put back the stat data the listing reads."""
     clone = Clone(world)
     path = clone.path / "docs/dec/DEC-1.md"
     original = path.read_bytes()
+    found = os.stat(path)
+    os.utime(path, ns=(found.st_atime_ns, found.st_mtime_ns + 10**9))
     listed = clone.listing()
+    assert listed == "docs/dec/DEC-1.md\0", f"touched, DEC-1 is not listed: {listed!r}"
     door = doors(clone.path)
     batch = reads(BASE_OVERLAY)
     counted = door.build
@@ -1206,7 +1270,7 @@ FENCED_GIT = {
      "refs/tessera/fetched-reset/origin/", "refs/tessera/fetched-floor/origin/", "refs/tessera/fetched-cleared/origin"),
     ("log", "--first-parent", "--format=%H", "<oid>"),
     ("ls-files", "-s", "-z"),
-    ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
+    ("ls-files", "-z", "-o", "--exclude-standard"),
     ("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--", ":(literal)docs/dec",
      ":(literal)docs/rulings.md"),
     ("remote",),
@@ -1294,7 +1358,7 @@ SCOPE_FENCED_GIT: dict[str, set[tuple[str, ...]]] = {
          "refs/tessera/fetched-reset/origin/", "refs/tessera/fetched-floor/origin/",
          "refs/tessera/fetched-cleared/origin"),
         ("ls-files", "-s", "-z"),
-        ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
+        ("ls-files", "-z", "-o", "--exclude-standard"),
         ("ls-files", "-z", "-s", "--cached", "--others", "--exclude-standard", "--", ":(literal)docs/adr",
          ":(literal)docs/design-notes"),
         ("remote",),
@@ -1484,7 +1548,7 @@ def test_ac226_text_links_beside_locate_on_8_threads_answer_as_one_at_a_time(wor
 
 def test_ac226_text_links_carry_the_default_branch_commit_and_spawn_only_the_key_processes(world, doors):
     """UGD-21, the coordinate: the answer carries the default-branch commit, as `/v1/locate`'s does, never the working
-    tree's stamp, so a request on a kept graph whose members an earlier one computed spawns the key's four git
+    tree's stamp, so a request on a kept graph whose members an earlier one computed spawns the key's five git
     processes and one `symbolic-ref` for its one remote, no `git status` and no `hash-object`. `HEAD` is a local commit
     ahead of the default branch, so the two commits differ."""
     clone = Clone(world)
@@ -1629,7 +1693,7 @@ def test_ac231_the_same_ranges_with_each_opening_citation_s_definition_as_locate
 @pytest.mark.parametrize("first", [True, False], ids=["definitions-first", "tokens-first"])
 def test_ac231_one_classification_per_kept_graph(world, doors, counted, first):
     """The two requests in one unit on a kept graph never classified: the first classifies the document, the second
-    decides nothing, spawns the key's four git processes and answers the same ranges; a third in the other unit
+    decides nothing, spawns the key's five git processes and answers the same ranges; a third in the other unit
     classifies again, as many decisions as the first."""
     repo = refused_engine(world)
     overlay = {CITES: FACED}
