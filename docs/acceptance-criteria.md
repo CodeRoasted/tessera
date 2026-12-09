@@ -3805,12 +3805,12 @@ same request on the same clone:
 
 - **A hit builds nothing** (amended on 2026-12-09, as built): a request repeated with nothing changed builds no graph,
   spawns exactly the key's five git processes (`show-ref --head`, `config --list`, `diff-files --name-only`, `ls-files
-  -o --exclude-standard`, `check-attr -a`) and answers the
-  same bytes; on the scopes fixture AC-423 describes, in `priv` with `pub`'s store fetched, the key's processes in
-  `priv` and `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
-  four reads is repeated on a buffer citing a retired Entry whose retirement records a reason, a Released number and a
-  removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those citations, so that every member
-  a request computes lazily from history is computed by the first request and read from the kept graph by the repeat.
+  -o --exclude-standard`, `check-attr -a`) and answers the same bytes; on the scopes fixture AC-423 describes, in `priv`
+  with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in that store,
+  and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement records a reason,
+  a Released number and a removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those
+  citations, so that every member a request computes lazily from history is computed by the first request and read from
+  the kept graph by the repeat.
 - **One test per input of the key.** Each warms the slot, changes that one input and nothing else the key reads, and
   repeats the request: the request builds a graph, and its answer is byte-identical to the fresh answer. Where an item
   says *differs*, the fixture makes that answer differ from the first one, so the test cannot pass on a kept answer:
@@ -3849,8 +3849,9 @@ same request on the same clone:
       - the store's `shallow`, `info/grafts` and `objects/info/alternates`, and a value set in its configuration, each
         written in its own test;
   15. (amended on 2026-12-09, as built) a tracked file's bytes that git's clean conversion maps to its index blob: under
-      an `ident` attribute, the `$Id: …$` expansion in a cited Entry's lead paragraph rewritten with the same length
-      and no index write (*differs*: the hover card's lead paragraph, read from the disk's bytes);
+      an `ident` attribute, the `$Id: …$` expansion in a cited Entry's lead paragraph rewritten with the same length,
+      its modification time moved to a later second than its index entry records, and no index write (*differs*: the
+      hover card's lead paragraph, read from the disk's bytes);
   16. (amended on 2026-12-09, as built) the tracked listing alone: with `core.trustctime` false, a modified tracked
       file's bytes and modification time restored, which takes it off the listing with no index write, while another
       tracked file is rewritten with the bytes the first held (*differs*: the first file's Entry's hover title).
