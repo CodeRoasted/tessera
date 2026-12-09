@@ -32,7 +32,7 @@ be missing from the brief.
   - **`strict`**: today's rules, unchanged. The token's number has no leading zero, and every bullet of this section
     on padded tokens, lookalikes and their exemptions applies under `strict` alone.
     *Amended* on 2026-12-06 (RUL-199; decided, not built): a Registry that declares `id_width` (ADR-4.2) is
-    refused `strict`, `E-CONFIG-SEMANTIC`.
+    refused `strict`, `E-CONFIG-SEMANTIC` (rule S16, ADR-4.2).
   - **The policy is the prefix's Registry's.** A token in a Former prefix reads under its Registry's policy, so under
     `relaxed` `DEC-005`, after `DEC` became `DR`, is `E-CITE-STALE`, its one rewrite `DR-005`. A foreign token reads
     under the foreign Registry's policy, from that scope's configuration, as ADR-33.2.4 judges every foreign token. A
@@ -131,9 +131,10 @@ be missing from the brief.
     - *With `tessr fix` writing the declared form.* It would rewrite those identifiers: `AC338 = […]` into a line
       that no longer parses, `contract ERC721` into another contract.
     - **Accepted.** Under `"written"`, a writer's `ADR12` cites nothing and nothing says so, as today. Under either
-      key, an identifier named after an Entry, in a text read whole, is its Citer; `citations.exclude` is the remedy,
-      as for any prefix that is also ordinary text (section 4). A token right after `::` is no local Citation
-      (ADR-33.2.2): rust-lang/rust writes an error code so 24 times, `TypeAnnotationNeeded::E0282`.
+      key, an identifier named after an Entry, in a text read whole, is its Citer. It is renamed, or its line takes a
+      directive (below); `citations.exclude` comes last, for a file that holds no true Citation (section 4). A
+      token right after `::` is no local Citation (ADR-33.2.2): rust-lang/rust writes an error code so 24 times,
+      `TypeAnnotationNeeded::E0282`.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
   test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
   Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
@@ -151,11 +152,13 @@ be missing from the brief.
     a comment are no reason. A directive whose reason is empty is refused `E-IGNORE-REASON` (ADR-8.2), and still
     takes its line out. Nothing else is judged of a reason, neither its length nor its words. A reason is read by
     nothing, so it may name the token it is about: the reason of `tessr:ignore` is part of the line it names, and
-    the reason of `tessr:ignore-next-line` is not read either, though the rest of its line is. `check --json` lists
-    each directive with its reason.
+    the reason of `tessr:ignore-next-line` is not read either, though the rest of its line is. A token written in a
+    reason, of either form, is no Citation and nothing its directive takes out: a directive is used only by what
+    the rest of the line it names holds (*amended* on 2026-12-09; decided, not built). `check --json` lists each
+    directive with its reason.
   - **Where it is read.** In every file of the scope, on every line outside a markdown file's code spans and its
     fenced and indented code blocks. Tessera reads no language's comments: in a text read whole the writer puts the
-    word in a comment of the file's language, `x = NOTE3  # tessr:ignore a constant of the test`, and in a
+    word in a comment of the file's language, `x = "NOTE-3"  # tessr:ignore a constant of the test`, and in a
     markdown file in an HTML comment, `<!-- tessr:ignore the code of another tool -->`, so that it does not render. An HTML comment alone on its line is a raw HTML
     block, where a directive is read though nothing else is. A text that is no file, a prompt or an address given
     as an argument, has no scope and no directive.
@@ -174,7 +177,8 @@ be missing from the brief.
     so there is no verdict to select. A Citation that is one, and whose finding a team accepts, belongs to the
     ignore list, which keeps it in the table and waives one verdict of it (ADR-11.2).
   - **A directive that takes nothing out is refused**, `E-IGNORE-UNUSED`, and `check` counts the directives of the
-    tree in every run (ADR-8.2).
+    tree in every run (ADR-8.2). Its `next:` removes the directive and its reason together, so a line whose one
+    token stood in the reason, `# tessr:ignore NOTE-99 is a fixture id`, is left with no token and passes.
   - **Which remedy.** An identifier named like an id is renamed, or its line takes a directive. A fixture or a
     placeholder takes a code span in a markdown file's body, and a directive in a text read whole. An id of another
     numbering written in prose takes a scope declared as not judged, `adrs::ADR012` (ADR-33.2.3), which marks the
@@ -190,8 +194,9 @@ be missing from the brief.
     `if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, and for
     `E-CITE-WIDTH` `if it cites another numbering, write tessr:ignore <reason> on its line, or list its file in
     citations.exclude`, with nothing after it. In a markdown file's body every `next:` is unchanged: a code span
-    stays the remedy for one token, offered as the last bullet of this section rules. AC-78, AC-369 and AC-371
-    state the two clauses so once they are built.
+    stays the remedy for one token, offered as the bullet "A code span is offered only for a file's name" below
+    rules. AC-78, AC-351, AC-369 and AC-371, and the `next:` lines of ADR-26.2.24.1, state the two clauses so once
+    they are built.
   - **Why no block.** A block's end can be lost in an edit, and every line after it is then unread with no
     finding. Each directive reaches one line, so the most a wrong one hides is one line.
   - **Why the line, not the token.** A text read whole has no markup Tessera reads, so a token there could only
@@ -203,11 +208,18 @@ be missing from the brief.
     - *With no reason asked.* A directive costs one word, and a writer told of a finding writes it without
       deciding anything. Asked for a reason, the least a person writes is two words, and an agent has to say why
       the token is no Citation, in the change a reviewer reads.
-    - *With the reason read.* A reason that names its token, `NOTE3 is a constant`, would make on the directive's
+    - *With the reason read.* A reason that names its token, `NOTE-3 is a constant`, would make on the directive's
       own line the Citation the directive was written against.
     - *With an unused directive passing.* A directive left on a line after its token went, or moved off it by a
       formatter, takes out whatever is written there next: a Citation added to that line is in no brief, with no
       finding.
+    - *With a token of the reason counted as taken out.* A reason that names its token keeps its directive used
+      after the token leaves the line: `x = 4  # tessr:ignore NOTE-3 is a constant` passes once `NOTE-3` is gone
+      from the code, and the unused directive above passes with it. The rule invites a reason to name its token,
+      so the case it opens is the common one.
+    - *With the reason left behind.* A `next:` that removes the word alone turns `# tessr:ignore NOTE-99 is a
+      fixture id` into `# NOTE-99 is a fixture id`, refused `E-CITE-UNKNOWN`, whose remedy is the directive again:
+      a `next:` that names a loop.
     - *Read inside a longer word.* The word in quotes, and an example of a directive in a one-line string of a
       test, `"x = 1  # tessr:ignore\n"`, would each act on the file that holds the string. Read as a word of its
       own, neither is a directive.
@@ -432,8 +444,10 @@ be missing from the brief.
 ## 4. Consequences
 
 - **False citations**: a declared prefix that is also ordinary text (`RM-1` in a changelog) is a
-  Citation wherever it appears outside markdown code; `citations.exclude` and code spans are the
-  remedies. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
+  Citation wherever it appears outside markdown code. The remedies are those of section 2, in order: a code span in a
+  markdown file's body; in a text read whole, the identifier renamed or a directive on its line; a scope declared as
+  not judged for an id of another numbering; and last `citations.exclude`, which takes every true Citation of the file
+  with it. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
 - **File names in prose** are likely the commonest first-day refusal.
 - **A team that writes real citations in backticks** gets no checking for them.
 - **In a tree, a former-prefix token is read by `check` and its rewriters alone.** The language server shows it

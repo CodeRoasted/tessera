@@ -3806,9 +3806,11 @@ same request on the same clone:
 
 - **A hit builds nothing** (amended on 2026-12-09, as built): a request repeated with nothing changed builds no graph,
   spawns exactly the key's five git processes (`show-ref --head`, `config --list`, `diff-files --name-only`, `ls-files
-  -o --exclude-standard`, `check-attr -a`) and answers the same bytes; on the scopes fixture AC-423 describes, in `priv`
-  with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in that store,
-  and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement records a reason,
+  -o --exclude-standard`, `check-attr -a`), and in remote mode one `symbolic-ref --quiet refs/remotes/<name>/HEAD`
+  for each remote the configuration declares, and answers the same bytes; on the scopes fixture AC-423 describes,
+  in `priv` with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in
+  that store, and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement
+  records a reason,
   a Released number and a removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those
   citations, so that every member a request computes lazily from history is computed by the first request and read from
   the kept graph by the repeat.
@@ -12368,8 +12370,12 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
 - on the fixture without the three directives `tessr check` prints no line that begins `directives:`, and its
   `--json` answer's `directives` is empty;
 - a line `# tessr:ignore nothing here` that holds no token is refused `E-IGNORE-UNUSED`, exit 1, located at the
-  directive's line and column, its `next:` `remove the directive`; so is a `# tessr:ignore-next-line` and its
-  reason whose next line holds no token, one on the last line of its file, one whose next line is blank above a
+  directive's line and column, its `next:` `remove the directive and its reason`; so is a line `# tessr:ignore
+  NOTE-99 is a fixture id`, whose one token stands in the reason, and once the directive and its reason are removed
+  the line `#` is no finding; so is `x = 4  # tessr:ignore NOTE-3 is a constant`, while on `x = "NOTE-3"  #
+  tessr:ignore NOTE-3 is a constant` the directive's `unread` is the one `NOTE-3` before the comment; so is a `#
+  tessr:ignore-next-line` and its reason whose next line holds no token, one on the last line of its file, one whose
+  next line is blank above a
   line that holds `NOTE-3`, a directive of `b.md` whose line holds `NOTE-3` in a code span and nowhere else, a
   directive on a line whose one token is `XYZ-3`, of no declared prefix, a directive on the title line of an Entry
   that holds its own id and no other token, and a `# tessr:ignore-next-line NOTE-3 below` above a line that holds
@@ -12450,7 +12456,12 @@ the Entry 12, and where a markdown document writes, in prose,
   `E-CONFIG-SEMANTIC`, and `judged = true` and `judged = "no"` `E-CONFIG-SCHEMA`;
 - on a variant whose default branch gives `[scopes.adrs]` the `url` of a repository that declares the prefix
   `NOTE` and holds its Entry 12, and no `judged`, `adrs::NOTE-12` is verified once fetched and `adrs::NOTE-999.x` is
-  refused `E-CITE-UNKNOWN`.
+  refused `E-CITE-UNKNOWN`;
+- on a variant with no `project.scope` and no `[scopes.lib]`, the configuration is read with no refusal, the five
+  tokens of `adrs` are counted and listed as above with no finding, and `adr::NOTE-12` and `lib::NOTE-999` are each
+  refused `E-CITE-SCOPE` with `next: for a numbering Tessera does not read, declare [scopes.<scope>] with judged =
+  false in .tessera/registries.toml; to cite <scope>, declare this repository's scope as project.scope there, then
+  [scopes.<scope>] with its url; else correct the scope`, `<scope>` being `adr` and `lib`.
 
 ## AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
 
@@ -12508,6 +12519,11 @@ markdown document writes `NOTE-12`, `NOTE12`, `NOTE-012`, `NOTE012`, `NOTE7` and
   `MEMO12`, `MEMO-012`, `MEMO7` and `MEMO12.intro`, and its `NOTE012` is unchanged;
 - on a variant that also declares `id_separator = ""`, the same tokens are read, `tessr brief NOTE-12` names the
   Entry `NOTE12`, and the next mint prints `NOTE13`;
+- which configuration reads the keys: on a variant whose Default branch declares neither key, a branch that adds
+  `cite_separator = "either"` and a document writing `NOTE99`, of no Entry, is refused `E-CITE-UNKNOWN` for `NOTE99`
+  by `tessr check`; on the fixture, a branch whose document writes `NOTE-99` and whose configuration removes
+  `cite_separator` and declares `id_separator = ""` is refused `E-CITE-UNKNOWN` for `NOTE-99`, its keys taking
+  effect once they land;
 - on the fixture without the key, `NOTE12`, `NOTE7` and `NOTE12.intro` cite nothing and `tessr check` names none of
   them; `tessr brief NOTE12` is refused, and the first of the refusal's suggestions is `NOTE-12`;
 - `cite_separator = "either"` beside `cite_policy = "strict"`, or on a Registry of prefix `H2`, is refused
@@ -12521,15 +12537,18 @@ Decided, not built: the foreign Address without a separator.
 
 On two fixture repositories, `lib` (scope `lib`; a Registry of prefix `E` with `id_separator = ""` and `id_width =
 4`, holding the Entry 277 with a section `examples`; a Registry of prefix `NOTE` with no separator key, holding the
-Entry 12) and `app`, which declares `[scopes.lib]` and no other scope, and where a markdown document of `app` writes
-`lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`, `lib::NOTE12`, `lib::NOTE-12`, `other::E0277` and
-`other::NOTE-12`, and a text file of `app` writes `crate::E0277`:
+Entry 12) and `app`, which declares `[scopes.lib]` with its url, `[scopes.adrs]` with `judged = false` and no other
+scope, and where a markdown document of `app` writes `lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`,
+`lib::NOTE12`, `lib::NOTE-12`, `other::E0277`, `other::NOTE-12` and `adrs::E0277`, and a text file of `app` writes
+`crate::E0277`:
 - before any fetch of `lib`, `tessr check` lists `lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`,
   `lib::NOTE12` and `lib::NOTE-12` as unverified, and refuses `other::NOTE-12` alone, `E-CITE-SCOPE`;
 - once `lib` is fetched, `lib::E0277`, `lib::E0277.examples` and `lib::NOTE-12` are verified; `lib::E277`,
   `lib::E0999` and `lib::NOTE12` are each refused `E-CITE-UNKNOWN` with the scope, the `next:` of `lib::E277` naming
   `lib::E0277` and that of `lib::NOTE12` naming `lib::NOTE-12`;
 - `other::E0277` and `crate::E0277` are no token: no finding names them, at either step, and no answer lists them;
+  `adrs::E0277` is a token of the unjudged scope alone, at either step: `--json` lists it under `unjudged` and never
+  as unverified, no notice names `adrs`, and no fetch is made for it;
 - `tessr brief lib::E0277` in `app` names the Entry `lib::E0277` and lists the two tokens of the document among its
   citers;
 - in `lib`, a document's `lib::E0277` is a Citation of its own Entry 277, judged as `E0277` is.

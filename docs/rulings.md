@@ -2120,7 +2120,7 @@ placeholder in the front matter of three templates, where no markup exempts a to
 a separator checked by hand that day, 4 of which are an id of another numbering. Every point is decided and not
 built.
 
-**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-8.2; ADR-11.2; ADR-25.2.5; ADR-33.2.3; ADR-33.5; AC-523; AC-524; AC-525.
+**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-7.5; ADR-8.2; ADR-11.2; ADR-25.2.5; ADR-33.2.3; ADR-33.5; AC-523; AC-524; AC-525.
 
 ## RUL-203 — A Registry may write its ids without a separator, read at exactly the digits Tessera writes; either separator is read only where declared, and no rewriter changes one
 
