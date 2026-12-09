@@ -15,8 +15,11 @@ Rows:
 - D: `check --tree default`, warm;
 - C: D with the derived index deleted before every run, the cold full check (the audit's Dc), which D's discarded
   first run is too but untimed.
-A warm row discards its first run, which warms the index. Each edit appends ` Measurement edit <k>.` to the one
-line of `--edit` holding `--anchor`, a text no earlier run wrote. A run that exceeds `--run-timeout` seconds ends
+A warm row discards its first run, which warms the index. Each edit appends ` Measurement edit <nonce>-<k>.` to the
+one line of `--edit` holding `--anchor`: `<nonce>` is drawn once per measurement and `<k>` counts its edits, so no run
+checks bytes an earlier run of this or of any earlier measurement wrote, whose records the derived index would hold.
+With `<k>` alone, the edits repeat from one measurement to the next, and a warm row read on an index an earlier
+measurement filled is served the edited file's records instead of computing them. A run that exceeds `--run-timeout` seconds ends
 its row: the row records the timeout and the engine is killed by the pid its `engine.json` names, so the next row
 does not share the machine with an abandoned request. The load average is recorded before and after every row, and
 after every cold run the number of records the index holds.
@@ -33,6 +36,7 @@ import argparse
 import json
 import math
 import os
+import secrets
 import shutil
 import signal
 import statistics
@@ -41,7 +45,7 @@ import sys
 import time
 from pathlib import Path
 
-EDIT = " Measurement edit {k}."
+EDIT = " Measurement edit {nonce}-{k}."
 ROWS = ("W", "V", "I", "P", "D", "C")
 WARM_ROWS = frozenset({"W", "V", "P", "D"})
 BUDGET_P95_MS = 2000.0
@@ -121,6 +125,7 @@ class Bench:
     def __init__(self, clone: Path, src: Path, run_timeout: float):
         self.clone = clone
         self.run_timeout = run_timeout
+        self.nonce = secrets.token_hex(8)
         self.index = clone / ".git" / "tessera" / "index"
         self.env = {"PYTHONPATH": str(src), "PATH": "/usr/bin:/bin", "HOME": str(clone.parent), "LANG": "C.UTF-8",
                     "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "Perf Rows",
@@ -163,13 +168,16 @@ class Bench:
         return sum(1 for path in self.index.rglob("*") if path.is_file()) if self.index.exists() else 0
 
     def edit(self, rel: str, anchor: str, k: int) -> None:
+        """The edit appended to the anchor's line, every other byte of the file as it was, its line ends included."""
         target = self.clone / rel
-        lines = target.read_text("utf-8").split("\n")
+        lines = target.read_bytes().decode("utf-8").split("\n")
         hits = [i for i, line in enumerate(lines) if anchor in line]
         if len(hits) != 1:
             sys.exit(f"anchor {anchor!r} is on {len(hits)} lines of {target}, expected 1")
-        lines[hits[0]] += EDIT.format(k=k)
-        target.write_text("\n".join(lines), "utf-8")
+        line = lines[hits[0]]
+        end = "\r" if line.endswith("\r") else ""
+        lines[hits[0]] = line[:len(line) - len(end)] + EDIT.format(nonce=self.nonce, k=k) + end
+        target.write_bytes("\n".join(lines).encode("utf-8"))
 
     def restore(self, rel: str) -> None:
         self.git("reset", "-q", "--", rel)
@@ -225,7 +233,8 @@ def measure(args: argparse.Namespace) -> None:
     results: dict = {"label": args.label, "clone": clone.name, "head": bench.git("rev-parse", "HEAD").strip(),
                      "src": str(args.src.resolve()), "python": sys.version.split()[0],
                      "cpus_usable": len(os.sched_getaffinity(0)), "cpus_logical": os.cpu_count(),
-                     "edit": args.edit, "anchor": args.anchor, "load_before": load_average(), "rows": {}}
+                     "edit": args.edit, "anchor": args.anchor, "edit_nonce": bench.nonce, "load_before": load_average(),
+                     "rows": {}}
     counter = [0]
 
     def edit_before(stage: bool, drop: bool):

@@ -1,6 +1,8 @@
 """The row harness's scorer: the nearest-rank 95th percentile, a row's verdict against ADR-3.2's 2 s budget (warm rows
 only; a cold row is published as measured; a timed-out row is incomplete), and the before/after table. The harness is
-a measurement script, not a module of the package, so it is loaded from its path."""
+a measurement script, not a module of the package, so it is loaded from its path. A row's edits are bytes no earlier
+run of the same or of an earlier measurement wrote, so no warm row is served records an earlier measurement computed
+for the edited file."""
 
 from __future__ import annotations
 
@@ -8,7 +10,7 @@ import importlib.util
 
 import pytest
 
-from support.world import REPO
+from support.world import REPO, write_lf
 
 SCRIPT = REPO / "tools" / "measure" / "perf_rows.py"
 
@@ -97,3 +99,30 @@ def test_table_before_and_after():
 def test_table_of_one_file():
     lines = perf_rows.table(result("only", {"V": row([600.0] * 20)})).splitlines()
     assert lines[-1] == "| V | 600 | 600 | 20 | 0 | 0 | within |", lines
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("end", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_no_edit_repeats_bytes_an_earlier_run_or_measurement_wrote(tmp_path, end):
+    """Two measurements of one clone, each editing the anchor line three times from the same original: every one of
+    the six edited files differs from the others, and each is the original with the edit's text inserted at the end of
+    the anchor line, before its line end, every other byte as it was (LF and CR LF files alike)."""
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    original = end.join(["# Title", "", "The anchor line.", "", "Another line.", ""])
+    edited: list[tuple[str, int, str]] = []
+    for measurement in ("first", "second"):
+        bench = perf_rows.Bench(clone, tmp_path / "src", 60.0)
+        for k in (1, 2, 3):
+            write_lf(clone / "doc.md", original)
+            bench.edit("doc.md", "anchor line", k)
+            edited.append((measurement, k, (clone / "doc.md").read_bytes().decode("utf-8")))
+    repeated = [(a[:2], b[:2]) for i, a in enumerate(edited) for b in edited[i + 1:] if a[2] == b[2]]
+    assert repeated == [], f"edits that wrote the same bytes (measurement, k): {repeated}\n" + "\n".join(
+        f"{measurement} {k}: {text!r}" for measurement, k, text in edited)
+    head, tail = original.split("The anchor line.")
+    for measurement, k, text in edited:
+        inserted = text[len(head) + len("The anchor line."):len(text) - len(tail)]
+        assert text.startswith(head + "The anchor line.") and text.endswith(tail) and inserted.startswith(
+            " Measurement edit ") and inserted.endswith(f"-{k}.") and "\n" not in inserted and "\r" not in inserted, \
+            f"{measurement} edit {k} is not the original with the edit at the anchor line's end: {text!r}"
