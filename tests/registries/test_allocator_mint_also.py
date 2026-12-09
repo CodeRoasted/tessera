@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import threading
 from concurrent.futures import Future
+from dataclasses import replace
 
 import pytest
 
@@ -19,7 +20,7 @@ from tessr.doors.client import Client
 from tessr.engine.engine import Engine, Progress
 from tessr.engine.service import MintRequest, Service
 from tessr.foundation.errors import fail
-from tessr.registries.allocator import Allocator, TitleRefused
+from tessr.registries.allocator import Allocator
 
 REF = "refs/tessera/alloc/dec"
 DRAFT_ALL = EXAMPLE_REGISTRIES + '\n[policy]\ndraft = "all"\n'
@@ -82,9 +83,9 @@ def test_ac13_also_pushes_once_and_reads_back_once(world):
     reads: list[str] = []
 
     class Counting(Allocator):
-        def push(self, commit, registry, expected):
-            pushes.append(registry)
-            return super().push(commit, registry, expected)
+        def push(self, writes):
+            pushes.append(tuple(writes))
+            return super().push(writes)
 
         def read_back(self):
             reads.append("read-back")
@@ -95,7 +96,7 @@ def test_ac13_also_pushes_once_and_reads_back_once(world):
     service.allocator = lambda state: Counting(service.git, service.runtime, state)
     [outcome] = service.mint([MintRequest("dec", "First", False, also=("Second", "Third", "Fourth"))])
     assert [item["id"] for item in (outcome, *outcome["also"])] == ["DEC-1", "DEC-2", "DEC-3", "DEC-4"], outcome
-    assert pushes == ["dec"], f"a batch of four titles must cost one push: {pushes}"
+    assert pushes == [("dec",)], f"a batch of four titles must cost one push: {pushes}"
     assert reads == ["read-back"], f"the one push must be read back once: {reads}"
 
 
@@ -235,9 +236,9 @@ def held_engine(world):
         pushes: list[str] = []
 
         class Counting(Allocator):
-            def push(self, commit, registry, expected):
-                pushes.append(registry)
-                return super().push(commit, registry, expected)
+            def push(self, writes):
+                pushes.append(tuple(writes))
+                return super().push(writes)
 
         service.allocator = lambda state: Counting(service.git, service.runtime, state)
         engine = Engine(service, "6b" * 32, clone_of(clone), idle_seconds=60.0)
@@ -280,7 +281,7 @@ def test_ac13_a_batch_queued_among_single_mints_keeps_its_numbers_together_in_on
     gate.set()
     outcomes = [outcome_of(future) for future in futures]
     assert outcomes == [["DEC-1"], ["DEC-2", "DEC-3", "DEC-4"], ["DEC-5"], "E-MINT-TITLE", ["DEC-6"]], outcomes
-    assert pushes == ["dec"], f"the group, its batches included, must cost one push: {pushes}"
+    assert pushes == [("dec",)], f"the group, its batches included, must cost one push: {pushes}"
     assert world.ledger_file(remote, REF, "op") == "".join(
         f"mint {number} {title}\n" for number, title in enumerate(("s1", "b1", "b2", "b3", "s2", "s3"), start=1))
 
@@ -333,25 +334,32 @@ def test_ac13_the_units_after_a_refused_batch_are_judged_again_on_the_numbers_th
 
 
 def test_ac13_a_title_the_allocator_refuses_refuses_its_whole_batch(world):
-    """The allocator refuses a title against the number a retry would grant it (`TitleRefused`, its position among
-    the titles it was given): the batch holding it is refused whole, and the mint after it is granted alone."""
+    """The allocator refuses a title against the number the grant would give it (`Wanting.refuse`, judged on the head
+    the commit is built on): the batch holding it is refused whole, and the mint after it is granted alone, in the
+    same commit, judged again on the same head."""
     remote = world.seeded_remote()
     clone = converged_clone(world, remote, "clone")
-    calls: list[list[str]] = []
+    judged: list[tuple[int, str]] = []
 
     class Refusing(Allocator):
-        def mint(self, registry, titles, *args, **kwargs):
-            calls.append(list(titles))
-            if len(calls) == 1:
-                raise TitleRefused(1, fail("E-MINT-TITLE", "title", "planted", "a title", "planted", "none"))
-            return super().mint(registry, titles, *args, **kwargs)
+        def mint(self, wanted, *args, **kwargs):
+            want = wanted["dec"]
+
+            def refuse(number, title):
+                judged.append((number, title))
+                if title == "b2":
+                    return fail("E-MINT-TITLE", "title", "planted", "a title", "planted", "none")
+                return want.refuse(number, title) if want.refuse is not None else None
+
+            return super().mint({"dec": replace(want, refuse=refuse)}, *args, **kwargs)
 
     world.tessr(clone, "system", "engine", "stop")
     service = Service(clone)
     service.allocator = lambda state: Refusing(service.git, service.runtime, state)
     outcomes = service.mint([MintRequest("dec", "b1", False, also=("b2",)), MintRequest("dec", "after", False)])
-    assert calls == [["b1", "b2", "after"], ["after"]], calls
+    assert judged == [(1, "b1"), (2, "b2"), (1, "after")], judged
     assert outcomes[0].diagnostics[0].code == "E-MINT-TITLE" and outcomes[1]["id"] == "DEC-1", outcomes
+    assert world.git(remote, "rev-list", "--count", "refs/tessera/alloc/dec") == "2", "the grant must cost one commit"
 
 
 def test_ac13_a_refused_batch_leaves_its_row_keys_to_the_mints_queued_after_it(world, held_engine):

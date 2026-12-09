@@ -106,9 +106,9 @@ class CountingAllocator(Allocator):
         super().__init__(*args, **kwargs)
         self.pushes = pushes
 
-    def push(self, commit, registry, expected):
-        self.pushes.append(registry)
-        return super().push(commit, registry, expected)
+    def push(self, writes):
+        self.pushes.append(tuple(writes))
+        return super().push(writes)
 
 
 @pytest.fixture
@@ -149,7 +149,7 @@ def test_burst_through_one_engine_costs_one_push(world, held_engine):
     gate.set()
     numbers = [future.result(timeout=60)["number"] for future in futures]
     assert numbers == list(range(1, burst + 1)), f"numbers must follow queue order: {numbers}"
-    assert pushes == ["dec"], f"a burst of {burst} queued mints must cost one push, cost {len(pushes)}: {pushes}"
+    assert pushes == [("dec",)], f"a burst of {burst} queued mints must cost one push, cost {len(pushes)}: {pushes}"
     assert ledger_commits(world, remote) == 1
     expected = "".join(f"mint {index + 1} burst {index}\n" for index in range(burst))
     assert world.ledger_file(remote, REF, "op") == expected
@@ -180,8 +180,8 @@ def test_group_serves_registries_in_order_and_refuses_alone(world, held_engine):
         except Exception as exc:
             outcomes.append(exc.diagnostics[0].code)
     assert outcomes == ["DEC-1", "WIP-1", "E-MINT-TITLE", "E-MINT-REGISTRY", "DEC-2", None, "DEC-3"], outcomes
-    assert pushes_before_side_effect == [2], "the side effect queued behind the group runs after its two pushes"
-    assert pushes == ["dec", "wip", "dec"], pushes
+    assert pushes_before_side_effect == [1], "the side effect queued behind the group runs after its one push"
+    assert pushes == [("dec", "wip"), ("dec",)], pushes
     assert world.ledger_file(remote, REF, "op") == "mint 3 a3\n"
     assert world.ledger_file(remote, f"{REF}~1", "op") == "mint 1 a1\nmint 2 a2\n"
 

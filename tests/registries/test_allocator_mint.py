@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -10,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from support.drafts import DRAFTS_REGISTRIES, FILES
+from support.several import KEEP, REACHING, SEVERAL, git_commands
 from support.world import EXAMPLE_REGISTRIES, SRC, local_repo_with, write_lf
 
 REF = "refs/tessera/alloc/dec"
@@ -198,11 +198,11 @@ def marks(repo) -> bytes | None:
     return path.read_bytes() if path.exists() else None
 
 
-def provisional_in_each_mode(world, repo, remote=None, reachable=False) -> None:
+def provisional_in_each_mode(world, repo, remote=None) -> None:
     """In `repo`, `mint --provisional` grants `DEC-draft-<clone6>-1` at `<storage>/<id>.md` though the template pads
-    the number, and grants nothing: no Ledger, reset or floor ref moves on `remote`, when given, nor in `repo`. When
-    `reachable`, the clone's view of the remote and its high-water marks may move, each only to the remote's head;
-    otherwise every ref and mark of the clone is byte-unchanged."""
+    the number, and grants nothing; it reads nothing from the remote (AC-534): every ref under `refs/tessera/` of the
+    clone, the fetched refs and the High-water marks among them, and of `remote` when given, is byte-unchanged,
+    whether the remote answers or not."""
     before = (tessera_refs(world, repo), marks(repo), remote and world.remote_refs(remote))
     result = world.tessr(repo, "mint", "dec", "A draft", "--provisional", "--json")
     assert result.code == 0, result.out
@@ -210,24 +210,8 @@ def provisional_in_each_mode(world, repo, remote=None, reachable=False) -> None:
     assert DRAFT.fullmatch(entry["id"]) and entry["provisional"] is True and entry["number"] is None, entry
     assert entry["path"] == f"docs/dec/{entry['id']}.md", entry
     assert (repo / entry["path"]).read_text("utf-8") == f"# {entry['id']} — A draft\n"
-    refs, after_marks = tessera_refs(world, repo), marks(repo)
-    if remote is not None:
-        assert world.remote_refs(remote) == before[2], "a provisional mint moved a remote ref"
-    assert granting(refs) == granting(before[0]), "a provisional mint moved a Ledger, reset or floor ref"
-    if not reachable:
-        assert (refs, after_marks) == before[:2], "with the remote unreachable, a provisional mint moved the view"
-        return
-    heads = world.remote_refs(remote)
-    for name, sha in refs.items():
-        view = VIEW.fullmatch(name)
-        if view is None or sha == before[0].get(name):
-            continue
-        kind = name.split("/")[2].replace("fetched", "alloc").replace("alloc-", "")
-        assert heads.get(f"refs/tessera/{kind}/{view.group(1)}") == sha, f"{name} moved to {sha}, not the remote's head"
-    if after_marks != before[1]:
-        for registry, mark in json.loads(after_marks).items():
-            old = json.loads(before[1] or b"{}").get(registry)
-            assert mark == old or heads.get(f"refs/tessera/alloc/{registry}") == mark["ledger"], (registry, mark)
+    after = (tessera_refs(world, repo), marks(repo), remote and world.remote_refs(remote))
+    assert after == before, f"a provisional mint moved a ref or a mark:\nbefore {before}\nafter  {after}"
 
 
 def test_ac12_provisional_in_every_mode(world):
@@ -245,7 +229,7 @@ def test_ac12_provisional_in_every_mode(world):
     assert world.tessr(reachable, "setup", "converge").code == 0
     elsewhere = world.clone(remote, "elsewhere")
     assert world.tessr(elsewhere, "mint", "dec", "Granted elsewhere", "--json").json()["id"] == "DEC-1"
-    provisional_in_each_mode(world, reachable, remote, reachable=True)
+    provisional_in_each_mode(world, reachable, remote)
     final = world.tessr(reachable, "mint", "dec", "Final", "--json")
     assert final.code == 0 and (final.json()["id"], final.json()["path"]) == ("DEC-2", "docs/dec/002-final.md"), \
         final.out
@@ -290,17 +274,108 @@ def test_ac12_a_draft_mint_before_any_ledger_creates_none(world, mode):
     assert tessera_refs(world, repo) == {}, "a draft mint created, published or stamped a Ledger"
 
 
-def test_ac12_a_draft_mint_still_refuses_a_regressed_ledger_and_writes_no_file(world):
-    remote = world.seeded_remote()
-    clone = world.clone(remote, "clone")
-    for title in ("First", "Second"):
-        assert world.tessr(clone, "mint", "dec", title, "--json").code == 0
-    seen = world.remote_refs(remote)[REF]
-    world.git(remote, "update-ref", REF, f"{seen}~1")
-    status = world.git(clone, "status", "--porcelain", "--untracked-files=all")
-    result = world.tessr(clone, "mint", "dec", "A draft", "--provisional", "--json")
-    assert (result.code, result.error()["code"]) == (1, "E-ALLOC-REGRESSION"), result.out
-    assert world.git(clone, "status", "--porcelain", "--untracked-files=all") == status, "a refused draft mint wrote"
+def traced(world, repo: Path, trace: Path, *argv: str):
+    """`tessr <argv>` in `repo`, its engine started for it, the git commands of the engine and of the client traced
+    to `trace` (`GIT_TRACE2_EVENT`), every process git starts included; the engine stopped before and after."""
+    world.tessr(repo, "system", "engine", "stop")
+    result = world.tessr(repo, *argv, env={"GIT_TRACE2_EVENT": str(trace)})
+    world.tessr(repo, "system", "engine", "stop")
+    return result
+
+
+DRAFT_MINTS = {"provisional": ("mint", "adr", "A draft", "--provisional", "--json"),
+               "also": ("mint", "adr", "A draft", "--provisional", "--also", "Another", "--json"),
+               "tasks": ("mint", "tasks", "A chore", "--provisional", "--json"),
+               "drafting": ("mint", "adr", "A draft", "--json")}
+"""AC-534's four draft mints; `drafting` runs in a tree whose Moves file holds the line `drafting`."""
+PROVISIONAL = re.compile(r"-draft-[0-9a-f]{6}-[0-9]+")
+
+
+def draft_mint_fixture(world) -> tuple[Path, Path, Path]:
+    """A bare remote declaring the directory registries `adr` and `tasks` (`support.several`); clone `a`, converged,
+    with one grant of its own in `adr`; and clone `b`."""
+    remote = world.seeded_remote(SEVERAL, KEEP)
+    a = world.clone(remote, "a")
+    assert world.tessr(a, "setup", "converge").code == 0
+    assert world.tessr(a, "mint", "adr", "Granted", "--json").code == 0
+    b = world.clone(remote, "b")
+    return remote, a, b
+
+
+def drafted_mint(world, repo: Path, name: str, trace: Path):
+    """AC-534's draft mint `name` in `repo`, traced (`traced`); the line `drafting` written first for `drafting`."""
+    if name == "drafting":
+        write_lf(repo / ".tessera/moves", "drafting\n")
+    return traced(world, repo, trace, *DRAFT_MINTS[name])
+
+
+def printed(result, repo: Path) -> list[tuple[str, str]]:
+    """What a draft mint printed and wrote, each Provisional id read as its shape: each entry's path, and its file's
+    bytes."""
+    entries = [result.json(), *result.json().get("also", [])]
+    return [(PROVISIONAL.sub("-draft-<id>", entry["path"]),
+             PROVISIONAL.sub("-draft-<id>", (repo / entry["path"]).read_text("utf-8"))) for entry in entries]
+
+
+@pytest.mark.parametrize("name", sorted(DRAFT_MINTS))
+def test_ac534_a_draft_mint_runs_no_git_command_against_the_remote(world, name):
+    """AC-534: each draft mint runs no git command that reaches the remote, the client's and the engine's, and every
+    ref under `refs/tessera/` of the clone and of the remote, and the High-water marks, are byte-unchanged; it prints
+    the Provisional ids and paths, and writes the files, the same mint prints and writes with the remote unreachable,
+    and again with a mint of `b` landed after `a`'s last fetch."""
+    remote, a, b = draft_mint_fixture(world)
+    away = world.clone(remote, "away")
+    assert world.tessr(away, "setup", "converge").code == 0
+    assert world.tessr(away, "mint", "adr", "Granted", "--json").code == 0
+    world.git(away, "remote", "set-url", "origin", str(remote.with_name("nowhere.git")))
+    before = (tessera_refs(world, a), marks(a), world.remote_refs(remote, "refs/"))
+    minted = drafted_mint(world, a, name, world.root / f"trace-{name}.json")
+    assert minted.code == 0, minted.out
+    reaching = [argv for argv in git_commands(world.root / f"trace-{name}.json") if argv and argv[0] in REACHING]
+    assert reaching == [], f"the draft mint reached the remote: {reaching}"
+    assert (tessera_refs(world, a), marks(a), world.remote_refs(remote, "refs/")) == before, \
+        "a draft mint moved a ref or a mark"
+    offline = drafted_mint(world, away, name, world.root / f"trace-away-{name}.json")
+    assert offline.code == 0, offline.out
+    assert printed(offline, away) == printed(minted, a), f"offline: {offline.out}\nreachable: {minted.out}"
+    assert world.tessr(b, "mint", "adr", "Granted by b", "--json").code == 0
+    trace = world.root / f"trace-again-{name}.json"
+    again = drafted_mint(world, a, name, trace)
+    assert again.code == 0, again.out
+    assert [argv for argv in git_commands(trace) if argv and argv[0] in REACHING] == [], \
+        "with b's mint landed, the draft mint reached the remote"
+    assert printed(again, a) == [(path, text) for path, text in printed(minted, a)], again.out
+    assert (tessera_refs(world, a), marks(a)) == before[:2], "b's mint moved a's view through a draft mint"
+
+
+def test_ac534_a_ledger_regressed_on_the_remote_is_found_by_the_validation(world):
+    """AC-534: `adr`'s Ledger, which `a` saw at `H`, is forced back on the remote to `H`'s parent. The draft mint exits
+    0 with its Provisional id; `tessr sync` exits 1 `E-ALLOC-REGRESSION` naming `H`, its `next:` the push AC-11 gives,
+    granting and renaming nothing; in a drafting tree `tessr draft stop --plan` refuses the same. After that push,
+    `tessr sync` grants the draft the number after the last one `H` records."""
+    remote, a, _ = draft_mint_fixture(world)
+    assert world.tessr(a, "mint", "adr", "Second", "--json").code == 0
+    seen = world.remote_refs(remote)["refs/tessera/alloc/adr"]
+    world.git(remote, "update-ref", "refs/tessera/alloc/adr", f"{seen}~1")
+    minted = world.tessr(a, "mint", "adr", "A draft", "--provisional", "--json")
+    assert minted.code == 0 and "-draft-" in minted.json()["id"], minted.out
+    status = world.git(a, "status", "--porcelain", "--untracked-files=all")
+    push = f"git push origin {seen}:refs/tessera/alloc/adr"
+    synced = world.tessr(a, "sync", "--json")
+    assert (synced.code, synced.error()["code"], synced.error()["expected"].split()[0], synced.error()["next"]) == (
+        1, "E-ALLOC-REGRESSION", seen, f"restore it with: {push}"), synced.out
+    assert world.git(a, "status", "--porcelain", "--untracked-files=all") == status, "a refused sync wrote a file"
+    world.git(a, "add", "-A")
+    world.commit_all(a, "the draft")
+    write_lf(a / ".tessera/moves", "drafting\n")
+    planned = world.tessr(a, "draft", "stop", "--plan", "--json")
+    assert (planned.code, planned.error()["code"], planned.error()["expected"].split()[0]) == (
+        1, "E-ALLOC-REGRESSION", seen), planned.out
+    (a / ".tessera/moves").unlink()
+    world.git(a, "push", "origin", f"{seen}:refs/tessera/alloc/adr")
+    synced = world.tessr(a, "sync", "--json")
+    assert synced.code == 0, synced.out
+    assert [mapping["id"] for mapping in synced.json()["mappings"]] == ["DEC-3"], synced.out
 
 
 def test_sync_of_drafts_minted_offline_rewrites_their_exact_tokens(world):

@@ -47,7 +47,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
     _held_count = [0]
     _held_environment = {{name: value for name, value in _held_os.environ.items() if not name.startswith("{HELD}")}}
 
-    def _held(self, commit, registry, expected):
+    def _held(self, writes):
         _held_count[0] += 1
         count = _held_count[0]
         began = _held_time.monotonic()
@@ -62,7 +62,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
                                  stdin=_held_subprocess.DEVNULL, stdout=_held_subprocess.DEVNULL,
                                  stderr=_held_subprocess.DEVNULL)
         _held_time.sleep(max(0.0, float(_held_os.environ["{HELD}SECONDS"]) - (_held_time.monotonic() - began)))
-        return _held_push(self, commit, registry, expected)
+        return _held_push(self, writes)
 
     _held_allocator.Allocator.push = _held
 """
