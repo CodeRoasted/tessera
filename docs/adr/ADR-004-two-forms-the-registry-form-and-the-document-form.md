@@ -129,7 +129,9 @@ Tessera must work on their documents as they are, without guessing.
     - **A change of either key needs no Ledger act and moves no file, and it changes what is read.** From the commit
       that lands `id_separator = ""`, a dashed token of the prefix is no Citation, and under `"-"` one without a
       dash is none. A repository whose documents hold both spellings declares `cite_separator = "either"`, for as long
-      as they do.
+      as they do. Without a dash the width is read too (ADR-7.2): where a dashed id is read whatever its padding, a
+      change of `id_width` on such a Registry changes which of its tokens are citations, and it lands with the
+      rewrite of the tokens it leaves behind, which no command of Tessera plans.
     - **The drafts propose it from the tree.** `init` and `setup declare` write `id_separator = ""` for a Registry
       when, among the tokens of its prefix in the Citation scope, more are written without a separator than with the
       dash, whatever their digits. They print `ids: written without a separator, as <an id>: <p> of <t> tokens of
