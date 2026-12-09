@@ -3116,7 +3116,8 @@ commit after its citations were introduced, so its attribution is extended from 
 moved by an exact move after it was cited and the move recorded by `tessr sync`, so its path history is walked; and one markdown link whose fragment names
 a heading of another document. During the run at the default budget, the cache stores and later serves at least one
 record of each of these kinds: `walks`, `nodes`, `rows`, `row-history`, `citations`, `declarations`, `anchors`,
-`attributions`, `attribution-last`, `path-logs`, `path-log-last`, `timelines`, `node-facts` and `lineage`; a kind
+`attributions`, `attribution-last`, `path-logs`, `path-log-last`, `timelines`, `node-facts`, `lineage` and
+(amended on 2026-12-09, as built) `first-parents`; a kind
 the run cannot reach is named, with the reason, in the test's declared list of exceptions; across a session of 1 000 requests on a fixture whose records
 exceed the budget, the cache holds no more than its budget after any request.
 - **A scan does not empty the cache.** With the budget set to half of W, the encoded size of the records one `check

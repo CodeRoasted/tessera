@@ -28,6 +28,7 @@ from ..foundation.gitio import Git
 from ..registries import ledger
 from ..registries.converge import stated_history
 from ..registries.entries import FOLLOWED, RELINKED, judge
+from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..registries.ledger import LedgerHead
 from ..registries.trees import CommitTree, Tree
@@ -163,11 +164,6 @@ def unlisted_error(proposed: str, state: DesiredState) -> Diagnostic:
                       path=REGISTRIES_FILE)
 
 
-def first_parent(git: Git, commit: str, tip: str) -> bool:
-    """Whether `commit` is a first-parent commit of `tip`'s history."""
-    return commit in git.check("rev-list", "--first-parent", tip).text.split()
-
-
 def inherited(git: Git, tree: Tree, state: DesiredState) -> str | None | bool:
     """The start the judged tree's merge base with the default branch declares, when that commit holds a configuration
     (ADR-6.2): a tree that keeps it inherits the start and is no move. False when there is no merge base, or it holds
@@ -266,7 +262,7 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
         return Diagnostic("E-CHECK-START", LOCATION, f"the judged tree moves the horizon and also changes {listed}",
                           "a move of the horizon alone", f"a move that also changes {listed}", split(parts),
                           path=REGISTRIES_FILE), None, None
-    if state.coordinate is None or not first_parent(git, proposed, state.coordinate):
+    if state.coordinate is None or not first_parent_of(git, proposed, state.coordinate):
         return unlisted_error(proposed, state), None, None
     baseline = declared_baseline(judged)
     if baseline is not None and baseline != proposed and not git.is_ancestor(proposed, baseline):
