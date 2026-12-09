@@ -163,18 +163,25 @@ class Throttle(_Listener):
                 return
 
     def _down(self, server: socket.socket, client: socket.socket) -> None:
+        """Each chunk sent at its due instant, `every` seconds after the one before it was due: a wait that overshoots,
+        or a send that takes time, shortens the next wait instead of lengthening the transfer, so n chunks take n times
+        `every` on any machine. A wait of 0.195 s overshoots by 46 ms on macOS 26 (arm64), which made a 50 s transfer
+        reach 60 s at 247 of its 256 chunks. The pause moves every due instant after it by its length."""
         sent, paused = 0, False
+        due = time.monotonic()
         while data := self._received(server, self.chunk):
             if self.pause_after is not None and sent >= self.pause_after and not paused:
                 paused = True
                 if self.stopped.wait(self.pause):
                     return
+                due = time.monotonic()
             try:
                 client.sendall(data)
             except OSError:
                 return
             sent += len(data)
-            if self.stopped.wait(self.every):
+            due += self.every
+            if self.stopped.wait(max(0.0, due - time.monotonic())):
                 return
         try:
             client.shutdown(socket.SHUT_WR)

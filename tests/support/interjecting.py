@@ -6,11 +6,15 @@ as the engine may send one. Without `interjected` it relays alone, and records w
 came through (`interims`) and when each final status line did (`finals`).
 
 `close` restores `engine.json` as the engine wrote it and ends every connection; an error the proxy met fails the test
-there, with its traceback."""
+there, with its traceback. No thread of the proxy waits on the kernel to end it: each read and each accept looks every
+`LOOK_SECONDS` whether the proxy was closed. On macOS a relay whose write half to the engine was shut already (its
+client had hung up) met `ENOTCONN` from `close`'s `shutdown`, and neither that nor closing the socket woke its read of
+the engine, which slept on past the test (macOS 26, arm64, 2026-12-09)."""
 
 from __future__ import annotations
 
 import json
+import select
 import socket
 import threading
 import time
@@ -22,21 +26,9 @@ from tessr.foundation.wire import GIT_DIR_HEADER, NONCE_HEADER, PROOF_HEADER, en
 
 PROCESSING = b"HTTP/1.1 102 Processing\r\n"
 SECONDS = 600.0
-"""How long the proxy waits on one read of a connection before it ends it: past any wait of the slow criteria."""
-
-
-def _head(sock: socket.socket, held: bytearray) -> bytes | None:
-    """The next head from `sock`, a status or request line and its headers to the blank line, `held` keeping what was
-    read past it; None at the connection's end before one is whole."""
-    while b"\r\n\r\n" not in held:
-        chunk = sock.recv(65536)
-        if not chunk:
-            return None
-        held += chunk
-    end = held.index(b"\r\n\r\n") + 4
-    head = bytes(held[:end])
-    del held[:end]
-    return head
+"""How long the proxy waits on one read of a connection before it fails it: past any wait of the slow criteria."""
+LOOK_SECONDS = 0.1
+"""How often a thread of the proxy waiting on a read or an accept looks whether the proxy was closed."""
 
 
 def _header(head: bytes, name: str) -> str | None:
@@ -72,6 +64,7 @@ class Interjecting:
         self.listener = socket.socket()
         self.listener.bind(("127.0.0.1", 0))
         self.listener.listen(16)
+        self.listener.settimeout(LOOK_SECONDS)
         self.port = self.listener.getsockname()[1]
         self._start(self._accept)
         write_endpoint(self.endpoint_path, json.dumps({**endpoint, "port": self.port}))
@@ -82,21 +75,46 @@ class Interjecting:
         thread.start()
 
     def _accept(self) -> None:
-        while True:
+        while not self.stopped:
             try:
                 client, _ = self.listener.accept()
+            except TimeoutError:
+                continue
             except OSError as error:
                 if not self.stopped:
                     self.errors.append(error)
                 return
+            client.settimeout(SECONDS)
             self.sockets.append(client)
             self._start(self._relay, client)
 
+    def _read(self, sock: socket.socket) -> bytes:
+        """The next bytes `sock` gives, b"" at its end or once the proxy is closed; nothing for `SECONDS` fails."""
+        deadline = time.monotonic() + SECONDS
+        while not self.stopped:
+            if select.select([sock], [], [], LOOK_SECONDS)[0]:
+                return sock.recv(65536)
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"nothing read for {SECONDS:g} s")
+        return b""
+
+    def _head(self, sock: socket.socket, held: bytearray) -> bytes | None:
+        """The next head from `sock`, a status or request line and its headers to the blank line, `held` keeping what
+        was read past it; None at the connection's end, or the proxy's, before one is whole."""
+        while b"\r\n\r\n" not in held:
+            chunk = self._read(sock)
+            if not chunk:
+                return None
+            held += chunk
+        end = held.index(b"\r\n\r\n") + 4
+        head = bytes(held[:end])
+        del held[:end]
+        return head
+
     def _relay(self, client: socket.socket) -> None:
         try:
-            client.settimeout(SECONDS)
             held = bytearray()
-            request = _head(client, held)
+            request = self._head(client, held)
             if request is None:
                 return
             self.requests.append(request.split(b"\r\n", 1)[0])
@@ -118,7 +136,7 @@ class Interjecting:
     def _up(self, client: socket.socket, engine: socket.socket) -> None:
         """The client's bytes relayed; at its end, the engine's connection ended for writing, so it closes its own."""
         try:
-            while data := client.recv(65536):
+            while data := self._read(client):
                 engine.sendall(data)
             engine.shutdown(socket.SHUT_WR)
         except OSError:
@@ -129,7 +147,7 @@ class Interjecting:
         anything after it, relayed as it comes."""
         held = bytearray()
         try:
-            while (head := _head(engine, held)) is not None:
+            while (head := self._head(engine, held)) is not None:
                 for _ in range(self.interjected):
                     client.sendall(PROCESSING + (f"{PROOF_HEADER}: {proof}\r\n".encode("ascii") if proof else b"")
                                    + b"\r\n")
@@ -143,7 +161,7 @@ class Interjecting:
                 client.sendall(head)
                 if code[:1] != b"1":
                     client.sendall(bytes(held))
-                    while data := engine.recv(65536):
+                    while data := self._read(engine):
                         client.sendall(data)
                     break
         except OSError:
@@ -156,22 +174,21 @@ class Interjecting:
                     pass
 
     def close(self) -> None:
-        """`engine.json` as the engine wrote it, every connection ended; an error the proxy met fails the test."""
+        """`engine.json` as the engine wrote it, every connection ended; an error the proxy met fails the test. Each
+        connection is shut down, which ends a write blocked on it, and each thread reading ends at its next look
+        (`LOOK_SECONDS`); the sockets are closed once no thread uses one."""
         self.stopped = True
         write_endpoint(self.endpoint_path, self.original.decode("utf-8"))
-        try:
-            self.listener.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-        self.listener.close()
         for sock in self.sockets:
             try:
                 sock.shutdown(socket.SHUT_RDWR)
             except OSError:
-                pass
-            sock.close()
+                pass  # its write half was shut already: macOS answers ENOTCONN; the look ends its reader
         for thread in self.threads:
             thread.join(30)
         assert not any(thread.is_alive() for thread in self.threads), "a thread of the proxy still runs"
+        self.listener.close()
+        for sock in self.sockets:
+            sock.close()
         assert not self.errors, "the proxy met errors of its own:\n" + "".join(
             "".join(traceback.format_exception(error)) for error in self.errors)
