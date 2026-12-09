@@ -1145,11 +1145,130 @@ def test_a_plan_names_its_grants_and_endings_and_a_plan_of_another_shape_or_head
                                       "retire ZZ-3, superseded by ZZ-4"]
     assert module.drafted({"sync": {"grants": []}}) == []
     head = "a" * 40
-    good = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4"], "text": ""}
+    good = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 \u2192 ZZ-4"], "endings": ["retire ZZ-3"],
+            "text": ""}
     assert module.sound_plan(good, head) == good
+    assert module.sound_plan({**good, "state": "none", "lines": []}, head) == {**good, "state": "none", "lines": []}
     for bad in ({**good, "head": "b" * 40}, {**good, "state": "granted"}, {**good, "lines": "ZZ-1"},
-                {**good, "lines": []}, {**good, "state": "none"}, {**good, "text": None}, None, []):
+                {**good, "lines": []}, {**good, "state": "none"}, {**good, "text": None}, None, [],
+                {key: value for key, value in good.items() if key != "endings"}, {**good, "endings": "retire ZZ-3"},
+                {**good, "state": "refused", "lines": []}):
         assert module.sound_plan(bad, head) is None, bad
+
+
+# The shape of the plan `tessr draft stop --plan --json` printed on CodeRoasted/tessera#122 at its validation commit
+# 098b37b, its ids made up: the grants written, one retirement drafted in `.tessera/moves`, which no validation
+# writes (ADR-34.2.11.7).
+RETIRE_ENDING = {"line": "retire\tZZ-532\t0\t\tWithdrawn", "act": "retire", "key": "ZZ-532", "successor": "",
+                 "reason": "Withdrawn", "title": "A configuration of schema 14 is refused once"}
+
+
+def drafts_of(module, monkeypatch, tmp_path, answer, head):
+    """What `read_drafts` says `head` drafts when the pinned build's plan there is `answer`, with no clone and no
+    build: every step that reaches git, the host or `tessr` answers as the runner would."""
+    monkeypatch.setenv("WORK", str(tmp_path))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **options: subprocess.CompletedProcess(args, 0))
+    monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
+    monkeypatch.setattr(module, "git", lambda git_dir, *args, **options: subprocess.CompletedProcess(args, 0, "", ""))
+    monkeypatch.setattr(module, "tessr", lambda arguments, cwd, extra=None: subprocess.CompletedProcess(
+        arguments, 0, "", ""))
+    monkeypatch.setattr(module, "stop_engine", lambda work: None)
+    monkeypatch.setattr(module, "plan_json", lambda work: (answer, "d1g3st"))
+    return module.read_drafts(str(tmp_path), 122, {"head": {"sha": head, "ref": "contract/self-bump"}})
+
+
+@pytest.mark.reads_repository
+def test_a_drafted_ending_lands_with_the_branch_and_never_holds_its_validated_head(tmp_path, monkeypatch):
+    """CodeRoasted/tessera#122 drafted three numbers and `retire ZZ-532`. The App's validation granted the numbers and,
+    as ADR-34.2.11.7 says, wrote no ending: the retirement lands with the branch and the first validation after the
+    landing records it. Counted as a drafted act, the ending kept the validated head drafting for ever: `drafts`
+    neutral, the tests skipped, `verdict` "approved, waiting for the validation: 1 draft". A head's drafted acts are
+    its grants alone; its endings are named to the owner, and hold nothing."""
+    module = validator_module()
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("GITHUB_RUN_ID", "4242")
+    validated = "098b37b7" + "0" * 32
+    plan = drafts_of(module, monkeypatch, tmp_path, {"sync": {"grants": [], "endings": [RETIRE_ENDING]}}, validated)
+    assert plan == {"head": validated, "state": "none", "lines": [], "endings": ["retire ZZ-532"], "text": ""}, plan
+    assert module.sound_plan(json.loads(json.dumps(plan)), validated) == plan, "the plan crosses the job output whole"
+    host = FakeApi(module)
+    module.say_drafts(host, plan)
+    module.say_comment(host, 122, plan)
+    (check, comment) = host.writes
+    assert check[2]["conclusion"] == "success" and check[2]["external_id"] == "0", check
+    assert check[2]["output"]["summary"] == "- `retire ZZ-532`, lands with the branch", check
+    assert module.drafted_count(a_drafts_check(1, check[2]["conclusion"], check[2]["external_id"])) == 0, \
+        "`drafting` reads no drafted act, so the tests run, and `verdict` judges `tessera` and `linux` on this head"
+    assert comment[2]["body"] == (
+        f"{module.MARK}\nThis pull request drafts no act at `098b37b70000`: the tests run in full.\n\nIt also drafts 1"
+        " ending, which no validation writes: `retire ZZ-532`. Approving the head lets it land with the branch, and"
+        " the first validation after the landing records it in the Ledger."), comment
+    approved = "5e095b3e" + "0" * 32
+    grants = [{"draft": "ZZ-draft-0a0a0a-3", "id": "ZZ-533", "path": "docs/a.md"},
+              {"adopt": "docs/x.md", "id": "ZZ-534", "path": "docs/x.md"}]
+    before = drafts_of(module, monkeypatch, tmp_path, {"sync": {"grants": grants, "endings": [RETIRE_ENDING]}},
+                       approved)
+    assert (before["state"], before["lines"], before["endings"]) == (
+        "drafts", ["ZZ-draft-0a0a0a-3 \u2192 ZZ-533", "adopt docs/x.md \u2192 ZZ-534"], ["retire ZZ-532"]), before
+    drafting = FakeApi(module)
+    module.say_drafts(drafting, before)
+    ((_, _, posted),) = drafting.writes
+    assert (posted["conclusion"], posted["external_id"]) == ("neutral", "2"), "the grants alone wait for the validation"
+    assert posted["output"]["summary"].endswith("\n- `retire ZZ-532`, lands with the branch"), posted
+
+
+@pytest.mark.reads_repository
+def test_the_validation_that_records_a_landed_ending_says_so_in_its_commit_and_its_attestation(tmp_path, monkeypatch):
+    """After the landing, the Default branch's Moves file holds the retirement, and the next validation of any pull
+    request records it in the Ledger (`tessr draft stop --plan` lists it under `acts`). The App's write to the Ledger
+    is named where its other writes are: the commit message and the summary of its `validation`, whose grants read
+    back unchanged."""
+    module = validator_module()
+    answer = {"sync": {"grants": [], "acts": [{"registry": "acceptance", "line": RETIRE_ENDING["line"]}]}}
+    assert module.recorded(answer) == ["retire ZZ-532 in acceptance"]
+    assert module.plan_of("h", answer)["state"] == "none", "a landed act to record holds no head"
+    approved = "b" * 40
+    chosen = {"outcome": "apply", "number": 7, "ref": "work", "head": approved, "approved": approved, "login": "owner",
+              "review": 9, "node": "N", "digest": "d", "grants": [], "recorded": module.recorded(answer)}
+    write_lf(tmp_path / "validation.json", json.dumps(chosen))
+    for name, value in {"RUNNER_TEMP": str(tmp_path), "WORK": str(tmp_path / "work"), "APP_TOKEN": "a",
+                        "GITHUB_REPOSITORY": "o/r"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    posted, made = [], []
+
+    class App:
+        repository = "o/r"
+
+        def __init__(self, token, repository):
+            pass
+
+        def repo(self, path):
+            return f"repos/o/r/{path}"
+
+        def get(self, path):
+            return {"head": {"sha": approved}} if path.endswith("pulls/7") else {"tree": {"sha": "t" * 40}}
+
+        def graphql(self, query, variables):
+            made.append(variables["input"]["message"]["body"])
+            return {"createCommitOnBranch": {"commit": {"oid": "c" * 40}}}
+
+    monkeypatch.setattr(module, "Api", App)
+    monkeypatch.setattr(module, "tessr", lambda arguments, cwd, extra=None: subprocess.CompletedProcess(
+        arguments, 0, "", ""))
+    monkeypatch.setattr(module, "file_changes", lambda work, commit: {"additions": [{"path": ".tessera/moves"}],
+                                                                      "deletions": []})
+    monkeypatch.setattr(module, "git", lambda git_dir, *args, **options: subprocess.CompletedProcess(args, 0,
+                                                                                                    "t" * 40 + "\n", ""))
+    monkeypatch.setattr(module, "post_check", lambda api, name, head, status, conclusion, title, text, external_id="":
+                        posted.append(text))
+    monkeypatch.setattr(module, "arm", lambda app, chosen, validated: 0)
+    assert module.apply() == 0
+    assert made == [f"Validated-by: owner, review 9, on {approved}\nRecorded: retire ZZ-532 in acceptance\n"], made
+    (text,) = posted
+    assert text.endswith("\n- recorded `retire ZZ-532 in acceptance`"), text
+    assert module.recorded_grants({"output": {"summary": text}}) == [], "a recorded act is no grant"
 
 
 def the_apps_comment(module, identifier, body):
@@ -1166,7 +1285,7 @@ def test_the_apps_one_comment_says_what_a_drafting_head_drafts_and_is_edited_in_
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     monkeypatch.setenv("GITHUB_RUN_ID", "4242")
     head = "c0ffee" + "0" * 34
-    plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"], "text": ""}
+    plan = {"head": head, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"], "endings": [], "text": ""}
     body = module.drafts_comment(plan)
     assert body == (module.MARK + "\nThis pull request drafts 1 act. Approving it validates it: "
                     "`ZZ-draft-0a0a0a-1 → ZZ-4`. Until then, checks that refuse provisional ids are expected to"
@@ -1224,7 +1343,7 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
     update = module.git(repo, "rev-parse", "HEAD").stdout.strip()
     monkeypatch.setattr(module, "fetch_pull", lambda git_dir, number: None)
     chosen = {"login": "owner", "approved": approved, "review": 9,
-              "grants": ["ZZ-draft-0a0a0a-1 -> ZZ-512", "adopt docs/x.md -> ZZ-513"]}
+              "grants": ["ZZ-draft-0a0a0a-1 -> ZZ-512", "adopt docs/x.md -> ZZ-513"], "recorded": []}
     attested = {"id": 2, "conclusion": "success", "external_id": approved, "app": {"slug": module.APP_SLUG},
                 "output": {"summary": module.attestation_summary(chosen, "f" * 40)}}
     host = FakeApi(module, validations={
@@ -1236,7 +1355,7 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
     assert module.validations(FakeApi(module, validations={validation: [{**attested, "app": {"slug": "x"}}]}),
                               repo, 7, validation) == [], "a check run the App did not post"
     short = validation[:12]
-    none = {"head": validation, "state": "none", "lines": [], "text": ""}
+    none = {"head": validation, "state": "none", "lines": [], "endings": [], "text": ""}
     assert module.drafts_comment(none, found) == (
         f"{module.MARK}\nThis pull request was validated at `{short}`: `ZZ-draft-0a0a0a-1 → ZZ-512`,"
         " `adopt docs/x.md → ZZ-513`; the tests run in full.")
@@ -1249,6 +1368,7 @@ def test_the_apps_one_comment_says_what_the_apps_validation_granted_read_from_it
         f"{module.MARK}\nThis pull request was validated at `{approved[:12]}`: no number granted; then at `{short}`:"
         " `ZZ-draft-0a0a0a-1 → ZZ-512`, `adopt docs/x.md → ZZ-513`; the tests run in full.")
     drafting = module.drafts_comment({"head": approved, "state": "drafts", "lines": ["ZZ-draft-0a0a0a-1 → ZZ-4"],
+                                      "endings": [],
                                       "text": ""})
     edited = FakeApi(module, comments=[PLANTED, the_apps_comment(module, 5, drafting)])
     module.say_comment(edited, 7, none, found)
@@ -1687,7 +1807,7 @@ def test_verdict_refreshes_the_comment_on_a_validated_head_read_already_and_leav
     granted = [(head, ["ZZ-draft-0a0a0a-1 → ZZ-512"])]
     monkeypatch.setattr(module, "validations", lambda api, git_dir, number, commit: granted if commit == head else [])
     assert module.verdict() == 0
-    none = {"head": head, "state": "none", "lines": [], "text": ""}
+    none = {"head": head, "state": "none", "lines": [], "endings": [], "text": ""}
     assert [write[:2] for write in written] == [("POST", "repos/o/r/check-runs"), ("POST", "repos/o/r/issues/7/comments")]
     assert written[1][2] == {"body": module.drafts_comment(none, granted)}
     assert written[1][2]["body"].endswith("validated at `aaaaaaaaaaaa`: `ZZ-draft-0a0a0a-1 → ZZ-512`; the tests"

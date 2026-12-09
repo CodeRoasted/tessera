@@ -76,14 +76,19 @@ with the notice "drafting head, tests run after validation". `verdict` reads suc
 approval (`waiting for the owner's approval: 1 draft`), never as a success, and on any other head it reads a skipped
 `linux` as failed, so the tests that let a pull request land are always those of its validated head.
 
+A drafted ending, a line of `.tessera/moves` that retires, releases, restores or relinks, is no such act: no
+validation writes it (ADR-34.2.11.7), so it never holds a head. The comment and the check `drafts` name it, it lands
+with the branch under the owner's review of `.tessera/`, and `main` reads it at once. The first validation of any pull
+request after the landing records it in the Ledger, its commit and its check `validation` naming it (`Recorded:
+retire AC-532 in acceptance`); the line, recorded, is deleted by the first validation of a branch that holds it.
+
 An approval that a later push leaves behind is dismissed. When the head is no longer the approved commit, the App's
 attested validation commit on it, or a clean "Update branch" merge, `verdict` dismisses the approval as the App, with
 the message `dismissed: <commit> came after this approval`, and the pull request waits for a new review.
 
 A run that stopped part way is run again: the run's "Re-run", or **Actions → validator → Run workflow** with the pull
 request's number. A number already granted stays granted, `tessr draft stop` finishes the validation from the fresh
-clone, and the commit, the attestation and the armed merge are each made once. A drafted ending, a retirement for
-instance, still lands written by no validation: `tessr sync` on `main` records it after the landing. Moving
+clone, and the commit, the attestation and the armed merge are each made once. Moving
 `TESSR_COMMIT` is a change to an owned file, and so it is the owner's to approve.
 
 ## Where the code lives, and how to run the tests
