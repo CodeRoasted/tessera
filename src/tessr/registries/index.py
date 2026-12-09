@@ -66,7 +66,7 @@ from typing import Any, Callable
 
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
-from ..foundation.gitio import failed
+from ..foundation.gitio import failed, remembered
 from ..foundation.runtime import read_bytes, rename, replace
 from ..foundation.wire import build_digest, canonical_json
 from .history import Track
@@ -486,7 +486,7 @@ class DerivedIndex:
         """The file's row table, cached as its objects (AC-197)."""
         if data is None:
             return RowTable((), (), ())
-        key = {**self._rows_key(registry), "bytes": hashlib.sha256(data).hexdigest()}
+        key = {**self._rows_key(registry), "bytes": _content_digest(data)}
         table = self.get("rows", key, _table_from)
         if table is None:
             table = read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs,
@@ -502,6 +502,41 @@ class DerivedIndex:
 
     def save_row_history(self, tip: str, path: str, registry, keys: list[str]) -> None:
         self.put("row-history", {**self._rows_key(registry), "tip": tip, "path": path}, sorted(keys))
+
+
+RECENT_DIGESTS = 16
+"""The file contents whose SHA-256 a request keeps (`_content_digest`), the least recently asked dropped first: the
+request holds their bytes until it ends, so the bound is what a walk over a file registry's history keeps."""
+
+
+class _Digests:
+    """The SHA-256 of the last `RECENT_DIGESTS` file contents a request asked for, keyed by the bytes themselves, so an
+    equal content held in another object is found by Python's hash of the bytes, computed once per object."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._held: OrderedDict[bytes, str] = OrderedDict()
+
+    def of(self, data: bytes) -> str:
+        with self._lock:
+            found = self._held.get(data)
+            if found is not None:
+                self._held.move_to_end(data)
+                return found
+        digest = hashlib.sha256(data).hexdigest()
+        with self._lock:
+            self._held[data] = digest
+            while len(self._held) > RECENT_DIGESTS:
+                self._held.popitem(last=False)
+        return digest
+
+
+def _content_digest(data: bytes) -> str:
+    """The SHA-256 of a file's bytes, computed once per request and content among its last `RECENT_DIGESTS`
+    (`gitio.remembered`), each time outside a request. A request reads a file registry's row table once per Entry it
+    reads: hashed at each read, a 1 MB file registry was hashed 2 627 times by one check of an edit to it, 1.1 s of the
+    check (Tessera's repository, 2026-12-09)."""
+    return remembered(("tessr.registries.index", "digests"), _Digests).of(data)
 
 
 def _write(path: Path, data: bytes) -> None:
