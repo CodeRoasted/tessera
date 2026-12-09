@@ -2082,7 +2082,7 @@ not built.
 
 **Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
 
-## RUL-draft-fd7c7f-1 — An inline directive takes one line out of the Citation scope, and an unused one is refused; a scope declared without a source is never judged, and a scope no table declares stays refused
+## RUL-draft-fd7c7f-1 — An inline directive takes one line out of the Citation scope and states its reason, an unused one being refused; a scope declared without a source is never judged, and an undeclared one stays refused
 
 **Date:** 2026-12-09.
 
@@ -2093,21 +2093,24 @@ not built.
    `tessr:ignore-next-line`, for the line after. No form opens and closes a block.
 2. **A directive is a word of its own, anywhere on its line**, in any file of the scope: in a comment of the file's
    language, and in a markdown file in an HTML comment, so that it does not render. It is not read in markdown code.
-3. **The line is not read.** Nothing on it is a Citation, a declared name or a link: no reader lists it, no arm
+3. **A directive states its reason**, written after it on its line: `tessr:ignore <reason>` and
+   `tessr:ignore-next-line <reason>`. A directive with no reason is a finding, `E-IGNORE-REASON`. Only its
+   presence is judged, never its length or what it says.
+4. **The line is not read.** Nothing on it is a Citation, a declared name or a link: no reader lists it, no arm
    judges it and no rewriter changes it. A directive is not a waiver of a finding, and it names no code.
-4. **What a line declares stays**: an Entry's own id, a heading, a row's key.
-5. **A directive that takes nothing out is a finding**, `E-IGNORE-UNUSED`, and `check` counts the directives of a
-   tree in every run.
-6. **A directive takes effect in the tree that holds it**, as a code span does. The ignore list keeps its rule: an
+5. **What a line declares stays**: an Entry's own id, a heading, a row's key.
+6. **A directive that takes nothing out is a finding**, `E-IGNORE-UNUSED`, and `check` counts the directives of a
+   tree in every run, each listed with its reason.
+7. **A directive takes effect in the tree that holds it**, as a code span does. The ignore list keeps its rule: an
    item applies once it is on the default branch.
-7. **The directive is built before any Registry is read without a separator.**
-8. **A scope is declared with its source or as not judged, and an undeclared one stays refused.** A scope
+8. **The directive is built before any Registry is read without a separator.**
+9. **A scope is declared with its source or as not judged, and an undeclared one stays refused.** A scope
    declared with its `url` is fetched, and its addresses are judged as foreign addresses, as built. A scope declared
    with `judged = false` and no `url` is never fetched: a token written after it is not judged, makes no edge and is
    kept as written. A token of a scope no table declares is refused, `E-CITE-SCOPE`, as built.
-9. **A scope is never unjudged by omission.** A scope's table holds its `url` or `judged = false`: a table with
-   neither is refused, and so is one with both.
-10. **The two divide the work.** An identifier named like an id is renamed, or its line takes a directive. An id of
+10. **A scope is never unjudged by omission.** A scope's table holds its `url` or `judged = false`: a table with
+    neither is refused, and so is one with both.
+11. **The two divide the work.** An identifier named like an id is renamed, or its line takes a directive. An id of
     another numbering written in prose takes a scope declared as not judged, `adrs::ADR012`, which says what the
     token is and leaves the rest of its line read.
 

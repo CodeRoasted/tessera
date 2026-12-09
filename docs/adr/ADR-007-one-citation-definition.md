@@ -86,12 +86,20 @@ be missing from the brief.
   A writer says that one line cites nothing, on the line itself or on the line before it.
   - **Two words, and no block.** `tessr:ignore` names the line it is written on, and `tessr:ignore-next-line` the
     line after it, the next line of the file whatever it holds. Each is read as a word of its own, case-sensitive,
-    with whitespace or an edge of the line on each side, anywhere on its line; what else the line holds is the
-    writer's, a comment's marks or a reason. No pair of words opens and closes a run of lines.
+    with whitespace or an edge of the line on each side, anywhere on its line. No pair of words opens and closes a
+    run of lines.
+  - **A directive states its reason.** The reason is the text after the word, to the end of its line, or to the
+    first `-->` after it where the line holds one, less the whitespace around it: `tessr:ignore <reason>` and
+    `tessr:ignore-next-line <reason>`. It is empty when it holds no letter and no digit, so the marks that close
+    a comment are no reason. A directive whose reason is empty is refused `E-IGNORE-REASON` (ADR-8.2), and still
+    takes its line out. Nothing else is judged of a reason, neither its length nor its words. A reason is read by
+    nothing, so it may name the token it is about: the reason of `tessr:ignore` is part of the line it names, and
+    the reason of `tessr:ignore-next-line` is not read either, though the rest of its line is. `check --json` lists
+    each directive with its reason.
   - **Where it is read.** In every file of the scope, on every line outside a markdown file's code spans and its
     fenced and indented code blocks. Tessera reads no language's comments: in a text read whole the writer puts the
-    word in a comment of the file's language, `x = NOTE3  # tessr:ignore`, and in a markdown file in an HTML
-    comment, `<!-- tessr:ignore -->`, so that it does not render. An HTML comment alone on its line is a raw HTML
+    word in a comment of the file's language, `x = NOTE3  # tessr:ignore a constant of the test`, and in a
+    markdown file in an HTML comment, `<!-- tessr:ignore the code of another tool -->`, so that it does not render. An HTML comment alone on its line is a raw HTML
     block, where a directive is read though nothing else is. A text that is no file, a prompt or an address given
     as an argument, has no scope and no directive.
   - **The line is not read.** On a line a directive names, nothing is a Citation, of this repository or of a
@@ -122,8 +130,8 @@ be missing from the brief.
     for the default branch (ADR-1.2). It reaches one line, and it is written beside what it takes out, in the
     change a reviewer reads.
   - **What a `next:` offers.** In a text read whole, the clause that names the exclusion names the directive first:
-    `if it is a fixture, write tessr:ignore on its line, or list its file in citations.exclude`, and for
-    `E-CITE-WIDTH` `if it cites another numbering, write tessr:ignore on its line, or list its file in
+    `if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, and for
+    `E-CITE-WIDTH` `if it cites another numbering, write tessr:ignore <reason> on its line, or list its file in
     citations.exclude`, with nothing after it. In a markdown file's body every `next:` is unchanged: a code span
     stays the remedy for one token, offered as the last bullet of this section rules. AC-78, AC-369 and AC-371
     state the two clauses so once they are built.
@@ -135,6 +143,11 @@ be missing from the brief.
   - **What breaks if this is wrong.**
     - *As a waiver of a finding.* An identifier that reads as an id and resolves has no finding to waive: it stays
       a Citer of that Entry in every brief, and a renumbering rewrites it.
+    - *With no reason asked.* A directive costs one word, and a writer told of a finding writes it without
+      deciding anything. Asked for a reason, the least a person writes is two words, and an agent has to say why
+      the token is no Citation, in the change a reviewer reads.
+    - *With the reason read.* A reason that names its token, `NOTE3 is a constant`, would make on the directive's
+      own line the Citation the directive was written against.
     - *With an unused directive passing.* A directive left on a line after its token went, or moved off it by a
       formatter, takes out whatever is written there next: a Citation added to that line is in no brief, with no
       finding.
@@ -154,6 +167,8 @@ be missing from the brief.
       of a text read whole that writes the word bare is a directive, a refusal of Tessera's own quoted there
       included: its line is unread, and refused as unused where it holds nothing else. A format with no comment, such as JSON, takes
       no directive: its file is excluded or read. A line that holds a false token and a true Citation loses both.
+      A reason is whatever follows the word: `false positive` passes, and so does the code that follows a
+      directive written before it on its line, since Tessera reads no comment's end but `-->`.
 - **A link destination is a path, never a Citation.** Inside a markdown file, the destination of
   an inline link or image and of a reference definition is out of the scope, as code is: no token in it is a
   Citation or a zero-padded lookalike, and the link is judged by C5 alone (ADR-8.2), which says whether it
@@ -373,7 +388,12 @@ be missing from the brief.
 ## 5. Alternatives rejected
 
 - **A directive that names codes, `tessr:ignore E-CITE-UNKNOWN`.** It would keep the token a Citation and waive a
-  verdict of it, which is the ignore list's act (ADR-11.2), here granted by the branch that holds the finding.
+  verdict of it, which is the ignore list's act (ADR-11.2), here granted by the branch that holds the finding. A
+  code written there is a reason, and selects nothing.
+- **A reason judged by its length or its words.** A rule a writer meets by padding, and one more thing to explain
+  in a refusal.
+- **A reason anywhere on the line, before the word too.** The text before a directive at the end of a line is the
+  line's own code or prose, so every such directive would have one.
 - **A pair of directives around a block.** An end lost in an edit leaves the rest of the file unread, with no
   finding (section 2).
 - **A directive read anywhere in a line's characters, inside a longer word.** The word in quotes would be one, in

@@ -12315,13 +12315,13 @@ Decided, not built: the directives `tessr:ignore` and `tessr:ignore-next-line`.
 On a fixture whose Registry `notes` (prefix `NOTE`, storage `docs/notes`, cite policy `relaxed`) holds the entries 3
 and 7, whose Lexicon declares the name `Ledger`, which declares the scope `lib`, fetched, and which holds a markdown
 document `guide.md` and a script `probe.py`, where the five lines of `guide.md` are `NOTE-3 here. <!-- tessr:ignore
--->`; an HTML comment alone on its line, `<!-- tessr:ignore-next-line -->`; `A Ledger, NOTE-7, [the
-note](docs/notes/NOTE-7-b.md), [gone](missing.md) and lib::NOTE-5.`; `NOTE-3 and NOTE-7 are cited.`; and a line
-whose code span holds `tessr:ignore` and whose prose holds `NOTE-7`; and where the six lines of `probe.py` are `a =
-"NOTE-99"  # tessr:ignore a fixture`; `# tessr:ignore-next-line`; `b = "NOTE-098"`; `c = "NOTE-3"`; `d = "NOTE-98"
-#tessr:ignore`; and `e = "tessr:ignore", "NOTE-97"`:
+another tool's id -->`; an HTML comment alone on its line, `<!-- tessr:ignore-next-line a quoted sentence -->`; `A
+Ledger, NOTE-7, [the note](docs/notes/NOTE-7-b.md), [gone](missing.md) and lib::NOTE-5.`; `NOTE-3 and NOTE-7 are
+cited.`; and a line whose code span holds `tessr:ignore` and whose prose holds `NOTE-7`; and where the six lines of
+`probe.py` are `a = "NOTE-99"  # tessr:ignore a fixture`; `# tessr:ignore-next-line NOTE-96 is a fixture too`; `b =
+"NOTE-098"`; `c = "NOTE-3"`; `d = "NOTE-98"  #tessr:ignore glued`; and `e = "tessr:ignore", "NOTE-97"`:
 - `tessr check` exits 1 for two findings, `E-CITE-UNKNOWN` of `NOTE-98` and of `NOTE-97`, and no finding names
-  `NOTE-99`, `NOTE-098`, `lib::NOTE-5` or `missing.md`;
+  `NOTE-99`, `NOTE-96`, `NOTE-098`, `lib::NOTE-5` or `missing.md`;
 - `tessr brief NOTE-3` lists two citers, the fourth line of `guide.md` and the line `c` of `probe.py`; `tessr brief
   NOTE-7` lists two, the fourth and the fifth line of `guide.md`, and no link; `tessr brief Ledger` lists no Citer
   in `guide.md`; the `--json` answers of `citers` and `cites`, the graph answer, the Knowledge base
@@ -12332,60 +12332,75 @@ whose code span holds `tessr:ignore` and whose prose holds `NOTE-7`; and where t
   and the lines `a` and `b` of `probe.py` are byte for byte what they were, and the other tokens of the two files read
   `MEMO`; after `tessr registry move` moves the Registry's storage, the link `[the note](docs/notes/NOTE-7-b.md)`
   is unchanged; `tessr fix` and `tessr fix renumber` write nothing on those four lines;
-- on a variant where the title line of the Entry 3 reads `# NOTE-3 — About NOTE-7 <!-- tessr:ignore -->`, `tessr
+- on a variant where the title line of the Entry 3 reads `# NOTE-3 — About NOTE-7 <!-- tessr:ignore not cited
+  -->`, `tessr
   brief NOTE-3` names the Entry `NOTE-3`, bound to its file, and `tessr brief NOTE-7` does not list that line among
   its citers;
 - each of `tessr:ignored`, `tessr:ignore-nextline`, `TESSR:IGNORE`, `tessr:ignore:` and `<!--tessr:ignore-->`,
   written in place of the directive of the line `a`, leaves `NOTE-99` refused `E-CITE-UNKNOWN`;
-- on a variant where a blank line stands between `# tessr:ignore-next-line` and the line `b`, `NOTE-098` is refused
-  `E-CITE-UNKNOWN`;
-- the Prompt hint, given the prompt `NOTE-3 # tessr:ignore`, names `NOTE-3`.
+- on a variant where a blank line stands between the second line of `probe.py` and the line `b`, `NOTE-098` is
+  refused `E-CITE-UNKNOWN`;
+- the Prompt hint, given the prompt `NOTE-3 # tessr:ignore a prompt`, names `NOTE-3`.
 
-## AC-draft-fd7c7f-3 — A directive that takes nothing out of the scope is refused E-IGNORE-UNUSED, check counts every directive, and a directive composes with exclusion, history, debt and the ignore list
+## AC-draft-fd7c7f-3 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 
-Decided, not built: the finding `E-IGNORE-UNUSED` and the count of the directives.
+Decided, not built: the findings `E-IGNORE-UNUSED` and `E-IGNORE-REASON`, and the count of the directives.
 
 On a fixture whose Registry `notes` (prefix `NOTE`, cite policy `relaxed`) holds the entries 3 and 7, whose Lexicon
-declares the name `Ledger`, and which holds a script `a.py` whose lines are `x = "NOTE-3"  # tessr:ignore`, `#
-tessr:ignore-next-line` and `y = "NOTE-3 NOTE-7"`, and a markdown document `b.md` whose one line is `A Ledger,
-NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore -->`:
+declares the name `Ledger`, and which holds a script `a.py` whose lines are `x = "NOTE-3"  # tessr:ignore a fixture`, `#
+tessr:ignore-next-line two fixtures` and `y = "NOTE-3 NOTE-7"`, and a markdown document `b.md` whose one line is `A
+Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quoted sentence -->`:
 - `tessr check` exits 0 and prints the line `directives: 3 lines unread in 2 files, 6 tokens on them (tessr check
   --json lists them)`; its `--json` answer carries `directives`, three items in path and line order, each with its
-  `path`, `line`, `column`, `form` and `target`, the second with the form `"next-line"` and the line after its own
-  as `target`, and each with its `unread`: one `"citation"` written `NOTE-3`; two, `NOTE-3` and `NOTE-7`; and a
+  `path`, `line`, `column`, `form`, `target` and `reason`, the second with the form `"next-line"`, the line after its
+  own as `target` and the reason `two fixtures`, the third with the reason `a quoted sentence`, and each with its
+  `unread`: one `"citation"` written `NOTE-3`; two, `NOTE-3` and `NOTE-7`; and a
   `"name"` written `Ledger`, a `"citation"` written `NOTE-7` and a `"link"`;
 - on the fixture without the three directives `tessr check` prints no line that begins `directives:`, and its
   `--json` answer's `directives` is empty;
-- a line `# tessr:ignore` that holds no token is refused `E-IGNORE-UNUSED`, exit 1, located at the directive's
-  line and column, its `next:` `remove the directive`; so is a `# tessr:ignore-next-line` whose next line holds no
-  token, one on the last line of its file, one whose next line is blank above a line that holds `NOTE-3`, a
-  directive of `b.md` whose line holds `NOTE-3` in a code span and nowhere else, a directive on a line whose one
-  token is `XYZ-3`, of no declared prefix, and a directive on the title line of an Entry that holds its own id
-  and no other token; each such item of `directives` has an empty `unread`;
-- a line that holds `NOTE-3` and `tessr:ignore`, under a line that holds `tessr:ignore-next-line`, is no finding,
-  and `directives` lists the two;
+- a line `# tessr:ignore nothing here` that holds no token is refused `E-IGNORE-UNUSED`, exit 1, located at the
+  directive's line and column, its `next:` `remove the directive`; so is a `# tessr:ignore-next-line` and its
+  reason whose next line holds no token, one on the last line of its file, one whose next line is blank above a
+  line that holds `NOTE-3`, a directive of `b.md` whose line holds `NOTE-3` in a code span and nowhere else, a
+  directive on a line whose one token is `XYZ-3`, of no declared prefix, a directive on the title line of an Entry
+  that holds its own id and no other token, and a `# tessr:ignore-next-line NOTE-3 below` above a line that holds
+  no token; each such item of `directives` has an empty `unread`;
+- a line `x = "NOTE-3"  # tessr:ignore`, with nothing after the word, is refused `E-IGNORE-REASON`, exit 1,
+  located at the directive's line and column, its `next:` `write the reason after the directive, on its line`,
+  and `tessr brief NOTE-3` does not list that line; so are, on a line that holds `NOTE-3`, `<!-- tessr:ignore -->`,
+  `<!-- tessr:ignore --> and prose after it`, `/* tessr:ignore */` at the end of the line, and a `#
+  tessr:ignore-next-line` with nothing after the word above such a line; each such item of `directives` has an
+  empty `reason`;
+- on a line that holds `NOTE-3`, `# tessr:ignore x`, `# tessr:ignore false positive` and `<!-- tessr:ignore 1 -->`
+  are no finding; a `# tessr:ignore` with nothing after it on a line that holds no token is refused
+  `E-IGNORE-UNUSED` and nothing else;
+- a `# tessr:ignore-next-line NOTE-99 is a fixture` above a line that holds `NOTE-3` is no finding: no finding
+  names `NOTE-99`, and the item's `reason` is `NOTE-99 is a fixture`;
+- a line that holds `NOTE-3` and `tessr:ignore` with a reason, under a line that holds `tessr:ignore-next-line`
+  with one, is no finding, and `directives` lists the two;
 - a `tessr:ignore` inside a code span or a fenced code block of a markdown file is no directive: it is no finding,
   and `directives` does not list it;
-- `tessr check --changed` refuses an unused directive of a file the change holds; `tessr fix --plan` plans nothing
-  for it, and `tessr fix` leaves its file byte for byte;
-- in a file `citations.history` matches, an unused directive is no finding, a directive on a line that holds
+- `tessr check --changed` refuses an unused directive, and one with no reason, of a file the change holds; `tessr
+  fix --plan` plans nothing for either, and `tessr fix` leaves their files byte for byte;
+- in a file `citations.history` matches, an unused directive and one with no reason are no finding, a directive on a line that holds
   `NOTE-3` leaves that line out of the history citers `tessr brief NOTE-3` lists, and both are counted in the
   `directives:` line; in a file `citations.exclude` matches, an unused directive is no finding and is not counted;
 - in a script `citations.debt` lists, which holds `NOTE-98` and `NOTE-99` on two lines, a directive on the line of
   `NOTE-99` leaves one debt finding, and one on each line leaves the file's item of `citations.debt` refused
-  `E-DEBT-STALE`; an unused directive in that file is an error, `tessr check` exiting 1, and is not counted as
-  debt;
+  `E-DEBT-STALE`; an unused directive in that file, and one with no reason, are each an error, `tessr check` exiting
+  1, and neither is counted as debt;
 - where `.tessera/ignore.toml` ignores `E-CITE-UNKNOWN` of `NOTE-99` in a script, a directive on that token's line
-  leaves the item refused `E-IGNORE-STALE`; an item that names the code `E-IGNORE-UNUSED` is refused
-  `E-IGNORE-CODE`;
-- a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore` passes `tessr check
+  leaves the item refused `E-IGNORE-STALE`; an item that names the code `E-IGNORE-UNUSED` or `E-IGNORE-REASON` is
+  refused `E-IGNORE-CODE`;
+- a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore a fixture` passes `tessr check
   --tree <rev>` with exit 0, on a default branch that holds no directive, and the run prints the `directives:` line;
 - in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` holds the clause `if it is a fixture, write
-  tessr:ignore on its line, or list its file in citations.exclude`, and under `cite_policy = "strict"` and a
+  tessr:ignore <reason> on its line, or list its file in citations.exclude`, and under `cite_policy = "strict"` and a
   template that pads to three digits the `next:` of `E-CITE-WIDTH` of `NOTE-0003` ends `; if it cites another
-  numbering, write tessr:ignore on its line, or list its file in citations.exclude`; in a markdown file's body no
+  numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;
-- `tessr explain E-IGNORE-UNUSED` prints the code's meaning and that `next:`.
+- `tessr explain E-IGNORE-UNUSED` and `tessr explain E-IGNORE-REASON` each print the code's meaning and its
+  `next:`.
 
 ## AC-draft-fd7c7f-4 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 
@@ -12416,7 +12431,8 @@ the Entry 12, and where a markdown document writes, in prose,
   definition and no diagnostic at any of the five;
 - after `tessr registry migrate` gives the Registry `NOTE` the prefix `MEMO`, `adrs::NOTE-12` and
   `adrs::NOTE-999.x` are byte for byte what they were;
-- a line that holds `adrs::ADR012`, no other token, and `<!-- tessr:ignore -->` is refused `E-IGNORE-UNUSED`, and
+- a line that holds `adrs::ADR012`, no other token, and `<!-- tessr:ignore not ours -->` is refused
+  `E-IGNORE-UNUSED`, and
   the token is then not counted;
 - a branch commit that adds `[scopes.tool]` with `judged = false` and a document writing `tool::NOTE-1` is refused
   `E-CITE-SCOPE` for that token under `tessr check --tree <rev>`; once the table alone is on the default branch, the

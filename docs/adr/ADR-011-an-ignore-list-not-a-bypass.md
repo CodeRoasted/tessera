@@ -45,7 +45,9 @@ without a switch that silences the gate.
   no answer. An item of this list waives one verdict of a Citation that stays in the table, with its reason, once
   it is on the default branch.
   - **They never meet on one token.** A token a directive takes out has no finding, so an item that named its
-    finding is `E-IGNORE-STALE`. `E-IGNORE-UNUSED` is never ignorable, `E-IGNORE-CODE`.
+    finding is `E-IGNORE-STALE`. `E-IGNORE-UNUSED` and `E-IGNORE-REASON` are never ignorable, `E-IGNORE-CODE`.
+  - **Each states a reason.** An item's `reason` is its review record, and a directive's reason is written after
+    it on its line (ADR-7.2); neither is judged beyond being there.
   - **Which one.** A token that is no Citation, an identifier or a fixture, takes a code span or a directive, in
     the change that writes it, and an id of another numbering takes a scope declared as not judged (ADR-33.2.3). A
     Citation whose finding the team accepts takes an item, which lands alone.

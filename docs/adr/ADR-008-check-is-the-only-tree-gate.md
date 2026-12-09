@@ -52,23 +52,26 @@ with, including on the commits that change the configuration itself.
     that named the old token then matches nothing and is `E-IGNORE-STALE`, and the rewritten Citation's own
     `E-CITE-FROM` is reported, each with its `next:`, so accepting the new token is a person's act, as accepting the
     first one was (ADR-11). Not chosen: leaving an ignored Citation unrewritten, which hides its rot for good.
-- **A directive that takes nothing out of the scope is a finding, and every directive is counted** (*amended* on
+- **A directive that takes nothing out, or states no reason, is a finding, and every directive is counted** (*amended* on
   2026-12-09, RUL-draft-fd7c7f-1; decided, not built).
   - **`E-IGNORE-UNUSED`**, exit 1, by C4: a directive of ADR-7.2 whose line holds nothing a directive takes out,
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
-    judged (ADR-33.2.3) are nothing it takes out. It is
-    located at the directive, `<file>:<line>:<column>`, and its `next:` is `remove the directive`.
-  - **Judged wherever its file is judged**: on the full check and under `--changed`, since its verdict needs the
+    judged (ADR-33.2.3) are nothing it takes out, and the reason of a `tessr:ignore-next-line` stands on no line
+    it names. It is located at the directive, `<file>:<line>:<column>`, and its `next:` is `remove the directive`.
+  - **`E-IGNORE-REASON`**, exit 1, by C4: a directive whose reason is empty (ADR-7.2), and that is not unused: an
+    unused one has the one verdict `E-IGNORE-UNUSED`, since a reason would not keep it. It is located at the
+    directive, and its `next:` is `write the reason after the directive, on its line`.
+  - **Both are judged wherever their file is judged**: on the full check and under `--changed`, since each verdict needs the
     line, the configuration and the declared names, and no other file's text. Never in a history file. In a debt
-    file it is an error, as `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` are (ADR-7.2). No item of the ignore list
-    accepts it (ADR-11.2). `tessr fix` plans no rewrite for it: the marks around a directive are a comment of the
+    file each is an error, as `E-CITE-PROVISIONAL` and `E-CHECK-CONFLICT` are (ADR-7.2). No item of the ignore
+    list accepts either (ADR-11.2). `tessr fix` plans no rewrite for either: the marks around a directive are a comment of the
     file's language, which Tessera does not read.
   - **The count.** When the files a run reads hold a directive, `check` prints one line in every mode, beside
     the history line: `directives: <n> lines unread in <f> files, <t> tokens on them (tessr check --json lists
     them)`, each count written as the history line writes its own. `--json` carries `directives`, one item per
     directive in path and line order: its `path`, `line` and `column`, its `form`, `"line"` or `"next-line"`, the
-    line it names, `target`, and `unread`, each thing it takes out with its `kind`, `"citation"`, `"name"` or
+    line it names, `target`, its `reason` as written, empty for none, and `unread`, each thing it takes out with its `kind`, `"citation"`, `"name"` or
     `"link"`, its `column` and its text as `written`. An unused directive's `unread` is empty. A tree with no
     directive prints no such line.
   - **What breaks if this is wrong.** Uncounted, the directives of a tree are seen one change at a time and never
@@ -1168,5 +1171,5 @@ with, including on the commits that change the configuration itself.
 - AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
 - AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
-- AC-draft-fd7c7f-3 — A directive that takes nothing out of the scope is refused E-IGNORE-UNUSED, check counts every directive, and a directive composes with exclusion, history, debt and the ignore list
+- AC-draft-fd7c7f-3 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 - AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
