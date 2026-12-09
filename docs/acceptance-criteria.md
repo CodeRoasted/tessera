@@ -3804,13 +3804,14 @@ On a fixture clone with an engine, through `/v1/locate`, `/v1/citers` (unstamped
 `/v1/citations` with editor buffers, a **fresh answer** being the one an engine holding no kept graph gives to the
 same request on the same clone:
 
-- **A hit builds nothing**: a request repeated with nothing changed builds no graph, spawns exactly the key's four git
-  processes (`show-ref --head`, `config --list`, `ls-files -m -o --exclude-standard`, `check-attr -a`) and answers the
-  same bytes; on the scopes fixture AC-423 describes, in `priv` with `pub`'s store fetched, the key's processes in
-  `priv` and `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
-  four reads is repeated on a buffer citing a retired Entry whose retirement records a reason, a Released number and a
-  removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those citations, so that every member
-  a request computes lazily from history is computed by the first request and read from the kept graph by the repeat.
+- **A hit builds nothing** (amended on 2026-12-09, as built): a request repeated with nothing changed builds no graph,
+  spawns exactly the key's five git processes (`show-ref --head`, `config --list`, `diff-files --name-only`, `ls-files
+  -o --exclude-standard`, `check-attr -a`) and answers the same bytes; on the scopes fixture AC-423 describes, in `priv`
+  with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in that store,
+  and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement records a reason,
+  a Released number and a removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those
+  citations, so that every member a request computes lazily from history is computed by the first request and read from
+  the kept graph by the repeat.
 - **One test per input of the key.** Each warms the slot, changes that one input and nothing else the key reads, and
   repeats the request: the request builds a graph, and its answer is byte-identical to the fresh answer. Where an item
   says *differs*, the fixture makes that answer differ from the first one, so the test cannot pass on a kept answer:
@@ -3847,7 +3848,14 @@ same request on the same clone:
         grants it, the tip holding `ADR-<k>`'s document throughout (*differs*: the token at `pub::ADR-<k>` carries
         `refused`, then carries none);
       - the store's `shallow`, `info/grafts` and `objects/info/alternates`, and a value set in its configuration, each
-        written in its own test.
+        written in its own test;
+  15. (amended on 2026-12-09, as built) a tracked file's bytes that git's clean conversion maps to its index blob: under
+      an `ident` attribute, the `$Id: …$` expansion in a cited Entry's lead paragraph rewritten with the same length,
+      its modification time moved to a later second than its index entry records, and no index write (*differs*: the
+      hover card's lead paragraph, read from the disk's bytes);
+  16. (amended on 2026-12-09, as built) the tracked listing alone: with `core.trustctime` false, a modified tracked
+      file's bytes and modification time restored, which takes it off the listing with no index write, while another
+      tracked file is rewritten with the bytes the first held (*differs*: the first file's Entry's hover title).
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
@@ -4113,7 +4121,7 @@ same clone):
   `/v1/locate` at the range's start.
 - **One classification per kept graph**: the two requests, with and without `definitions`, in either order, in one
   unit, on a kept graph whose classification of the document was never computed: the first classifies the document's
-  citations, the second classifies none (the test counting the routine's decisions), spawns exactly AC-225's four git
+  citations, the second classifies none (the test counting the routine's decisions), spawns exactly AC-225's five git
   processes, and answers as above. A third request in the other unit classifies the document again.
 - **A definition at its site's line, and the files read**: each `definition`'s `character` is 0, in `utf-16` and in
   `utf-32`. That a definition is computed from its site with no tree is the design's statement, not a clause of this

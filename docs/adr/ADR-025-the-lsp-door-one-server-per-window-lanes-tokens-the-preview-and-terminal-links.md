@@ -316,8 +316,8 @@ column says:
 | `HEAD` and every ref: the default branch, the ledgers and floors as last fetched, replace refs | `head_commit`, `load_desired`, `Allocator.local_view` and `floors` | the object id each resolves to: `git show-ref --head` |
 | objects: commits, trees, blobs, Ledger files | `cat-file`, `log`, `rev-list`, `ls-tree`, blame | not themselves: an object never changes under its id, and the build reaches one only from a ref or `HEAD`; what makes an object read differently with no ref moving is a file named below |
 | the index: each tracked path's mode and blob id at stage 0 | `WorktreeTree._index` (`ls-files -s`) and `modified` (`diff-files`) | the bytes of the index file (`git rev-parse --git-path index`, located once per engine), stat data included, so that an index refresh is a miss, never a stale answer |
-| a working-tree file that git finds modified against the index (deleted or changed in type included), or untracked and not ignored | `WorktreeTree._list` (`ls-files --others --exclude-standard`), `blobs` and `read_many` (`hash-object`, `committed_bytes`), `shown` | the listing `git ls-files -z -m -o --exclude-standard`, then each listed path's bytes, its link's target, or its absence |
-| a tracked file that git finds unmodified | the index's blob, for every judgement; the disk's bytes for `shown` text, checked against that blob by `read_many` | the index, above: a write that git's stat check cannot see (same length, same modification and change times) is invisible to git, to `check` and to the build alike |
+| a tracked working-tree file `git diff-files` lists, its content changed or not (one whose stat data differs from its index entry: deleted, changed in type or only touched; an unmerged path; a submodule it reports), or an untracked file not ignored | `WorktreeTree.modified` (`diff-files`), `WorktreeTree._list` (`ls-files --others --exclude-standard`), `blobs` and `read_many` (`hash-object`, `committed_bytes`), `shown` | the build's own listing `git diff-files --name-only -z`, then the listing `git ls-files -z -o --exclude-standard`, then, for each path the two listings name, in their order: its bytes, its link's target, its absence, or the kind of anything else (a directory where a submodule stands) |
+| a tracked file `diff-files` does not list | the index's blob, for every judgement; for `shown` text, the disk's bytes where they hash, unconverted, to that blob, else the blob (`read_many`) | the index, above: every answer the build gives of such a file is a function of its blob, so a write that git's stat check cannot see (same length, same modification and change times) is invisible to git, to `check` and to the build alike |
 | which paths are ignored: the `.gitignore` files, `info/exclude`, `core.excludesFile` | `ls-files --others --exclude-standard` | by its effect: a path whose ignored state changes enters or leaves the listing |
 | attributes: the `.gitattributes` files, `info/attributes`, the global and the system attributes files (filters, `text`, `eol`, `working-tree-encoding`) | `hash-object` and `committed_bytes` of a modified, untracked or buffered path | by their effect: `git check-attr -a -z --stdin` over every path whose bytes the key reads, listed or buffered; an unmodified tracked path is read from the index, where no attribute applies |
 | git's configuration, every scope and every include (`core.autocrlf`, `core.symlinks`, `core.ignoreCase`, filter drivers, `blame.*`, …) | every git process | the configuration as git resolves it: `git config --list -z` |
@@ -329,7 +329,7 @@ column says:
 | each Scope's store (ADR-33.2.3), a bare repository under the worktree's own git directory: the foreign tip, Ledger heads, reset refs and floors as last fetched, which give a foreign name its extent and status and a foreign Citation its verdict | `scopes.opened` and `held_refs`, from `with_foreign_names` and the classification's verdicts (section 2.6.1) | the listing of `$GIT_DIR/tessera/scopes/`: each directory `<scope>.git`, in name order (UTF-8 bytes), with the bytes of its `HEAD` or its absence; then each store holding a `HEAD`, read as the clone's own git directory is read above: every ref with the object it resolves to (`git for-each-ref`, replace refs included), its configuration as git resolves it (`git config --list -z`, both run in the store), and the bytes of its `shallow`, `info/grafts` and `objects/info/alternates`, or their absence |
 
 Each item enters the digest as a fixed tag, its length and its bytes, in the table's order, so that two different sets
-of inputs never give one key. The key's first four git processes start together and their order of completion
+of inputs never give one key. The key's first five git processes start together and their order of completion
 changes nothing; each store's two git processes start with them. The `symbolic-ref` reads start
 once the configuration's listing has named the remotes. No input leaves the key to save time.
 
@@ -371,6 +371,19 @@ debris in the clone instead of where the system cleans.
   Ryzen 7 7800X3D, CPython 3.12.3, git 2.43.0), a hover or definition built afresh took 127 to 134 ms in process,
   about 95 % of it the build; with a prototype of the slot, 14 ms on `docs/lexicon.md` and 21 ms on
   `docs/acceptance-criteria.md`, each the median of 24 requests through `tessr lsp`.
+- **The working tree is listed as the build lists it: by stat, with `diff-files`.** The key's tracked listing is the
+  command `WorktreeTree.modified` runs (`trees.MODIFIED`, one argv for both), so the key reads the disk at every path
+  the build reads it at, whatever git's configuration says of submodules or racy entries. Git's content judgement
+  (`ls-files -m`) is not that set: it compares the bytes git would commit, so a rewrite that a clean conversion maps to
+  the index's blob (an `ident` expansion of the same length, a clean filter) is unmodified to it while `shown` reads the
+  new bytes. **What breaks if this is wrong:** keyed by `ls-files -m`, such a rewrite passes both keys, and the five
+  reads show the old text until another input changes. **The cost:** a touch that changes no content is one miss, and
+  so is a submodule whose working tree turns dirty or clean; a touched file then stays listed, its bytes read by every
+  key, until a git command refreshes the index, whose new bytes are one more miss. An index stat-stale throughout (a clone
+  copied or restored with new inodes or change times, never a fresh `git clone`) lists every tracked file: one miss,
+  then every key reads the tracked files' bytes, as `ls-files -m` hashed each of them on every request. On a copy of
+  rust-lang/rust (65 262 tracked files, git 2.56.1), the two listings started together take 82.4 ms (median of 24)
+  where `ls-files -m -o --exclude-standard` takes 174.6 ms.
 - **No lock is held across a build.** The slot holds one immutable tuple (key, graph, reach, coordinate), replaced
   whole in one assignment; a request reads it once and uses only what it read. Two requests that miss together each
   build and answer from their own graph, and whichever stores last stays. A lock across the build would queue a
@@ -413,7 +426,7 @@ debris in the clone instead of where the system cleans.
   diagnostics, which never read the slot, have moved, until any other input changes. With the tips alone, a Ledger act
   of the Scope that lands no commit on its default branch (a binding of a name declared earlier, a grant whose document
   landed first, a retirement) moves a verdict and no key. **The cost:** two git processes per store, started with the
-  key's first four; this repository declares no Scope, so its published budget is unchanged.
+  key's first five; this repository declares no Scope, so its published budget is unchanged.
 - **The fence makes the enumeration checkable.** A derived-index record's key names exactly the bytes its value was
   computed from, by construction (ADR-6.2); the slot's key covers the inputs the table above lists, by enumeration, and
   an enumeration is complete only for the build as it stands. A test runs a cold build under an audit of its reads,

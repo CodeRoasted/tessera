@@ -72,7 +72,8 @@ from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW
 from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
-from ..registries.trees import DEFAULT, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree, head_commit
+from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
+                                head_commit)
 from .connections import capacity
 
 if TYPE_CHECKING:
@@ -2572,9 +2573,10 @@ class Service:
 
     def _warm_key(self, buffers: dict[str, bytes]) -> bytes | None:
         """The warm graph's key (ADR-25.2.10): a SHA-256 digest over every input its build reads, in the table's order.
-        The refs (`show-ref --head`); the index file's bytes; the listing of the working tree's modified and
-        untracked, not ignored files (`ls-files -m -o --exclude-standard`), then each listed path's bytes, link target
-        or absence; the attributes git applies to every listed or buffered path (`check-attr -a`); the configuration
+        The refs (`show-ref --head`); the index file's bytes; the build's own listing of the tracked paths whose stat
+        data differs from the index (`diff-files --name-only`, `trees.MODIFIED`), then the listing of the untracked,
+        not ignored files (`ls-files -o --exclude-standard`), then each path either lists, in listing order, its bytes,
+        link target or absence; the attributes git applies to every listed or buffered path (`check-attr -a`); the configuration
         as git resolves it (`config --list`); for each remote it declares (a `remote.<name>.url` key), in name order,
         the output of `symbolic-ref --quiet refs/remotes/<name>/HEAD`: the ref the record names, empty when the clone
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
@@ -2584,7 +2586,7 @@ class Service:
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
         (`for-each-ref`), its configuration (`config --list -z`, both run in the store, never read through
         `scopes.held_refs`, which a request remembers) and the bytes of its `shallow`, `info/grafts` and
-        `objects/info/alternates`. The first four git processes and each store's two start together, the
+        `objects/info/alternates`. The first five git processes and each store's two start together, the
         `symbolic-ref` reads once the configuration's listing has named the remotes. None, so nothing is kept, where
         one of them fails."""
         files = self._warm_files
@@ -2598,14 +2600,14 @@ class Service:
         stores = _stores(self.git.git_dir().joinpath(*foreign_scopes.STORES))
         holding = [path for _, path, _, held in stores if held]
         with ExitStack() as running:
-            refs, listing, attributes, configuration = [
+            refs, modifying, untracking, attributes, configuration = [
                 running.enter_context(self.git.start(*args, piped_input=args[0] == "check-attr")) for args in (
-                    ("show-ref", "--head"), ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
+                    ("show-ref", "--head"), MODIFIED, ("ls-files", "-z", "-o", "--exclude-standard"),
                     ("check-attr", "-a", "-z", "--stdin"), ("config", "--list", "-z"))]
             started = [[running.enter_context(foreign_scopes.store_git(path).start(*args))
                         for args in (("for-each-ref",), ("config", "--list", "-z"))] for path in holding]
-            listed = self.git.finish(listing)
-            paths = [path for path in listed.stdout.split(b"\0") if path]
+            modified, untracked = self.git.finish(modifying), self.git.finish(untracking)
+            paths = [path for done in (modified, untracked) for path in done.stdout.split(b"\0") if path]
             attributed = self.git.finish(attributes, b"".join(path + b"\0" for path in
                                                               [*paths, *(path for path, _ in buffered)]))
             shown = self.git.finish(refs)
@@ -2618,8 +2620,8 @@ class Service:
                 for name in remotes]
             recorded = [self.git.finish(record) for record in records]
             read = [[self.git.finish(process) for process in pair] for pair in started]
-        if (any(done.returncode != 0 for done in (listed, attributed, configured, *(done for pair in read
-                                                                                   for done in pair)))
+        if (any(done.returncode != 0 for done in (modified, untracked, attributed, configured,
+                                                  *(done for pair in read for done in pair)))
                 or shown.returncode not in (0, 1) or (shown.returncode == 1 and shown.stdout)
                 or any(done.returncode not in (0, 1) for done in recorded)):
             return None
@@ -2627,7 +2629,8 @@ class Service:
         digest = hashlib.sha256()
         _keyed(digest, b"refs", shown.stdout)
         _keyed(digest, *_disk_item(os.fsencode(index_file)))
-        _keyed(digest, b"listing", listed.stdout)
+        _keyed(digest, b"modified", modified.stdout)
+        _keyed(digest, b"untracked", untracked.stdout)
         for path in paths:
             _keyed(digest, *_disk_item(os.path.join(root, path)))
         _keyed(digest, b"attributes", attributed.stdout)
