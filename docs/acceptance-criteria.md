@@ -12609,7 +12609,7 @@ declaring a Document form of two heading rules, `section` `"{label}. "` and `sec
 - after `schema = 15` is written and nothing else, `tessr setup validate` and `tessr check` exit 0;
 - `tessr init` in a repository with no configuration writes `schema = 15`.
 
-## AC-draft-ee7741-3 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
+## AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 
 Decided, not built: a directive on a line that holds a foreign name.
 

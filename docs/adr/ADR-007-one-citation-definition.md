@@ -341,7 +341,7 @@ be missing from the brief.
       <reason> on its line, or list its file in citations.exclude` (RUL-202). Its rewrite is then one of a choice, so
       `tessr fix` plans none in that text, and `fix_plan.rewrites` still lists it. Its other forms end `; if it is a
       fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`.
-    - `E-CITE-UNKNOWN` names no exemption, in a text read whole as anywhere (ADR-26.2.24.7, RUL-draft-ee7741-2): its
+    - `E-CITE-UNKNOWN` names no exemption, in a text read whole as anywhere (ADR-26.2.24.7, RUL-206): its
       `next:` is the fetch or the correction alone, and `tessr explain E-CITE-UNKNOWN` names the code span,
       `tessr:ignore <reason>` and `citations.exclude`. Its actions rewrite nothing, so no choice is needed to keep
       `tessr fix` off a fixture, as `E-CITE-PADDED`'s is; and an agent acts on its `next:` alone, where a directive

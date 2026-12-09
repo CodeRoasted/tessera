@@ -341,7 +341,7 @@ Tessera must work on their documents as they are, without guessing.
     heading of that Entry holds it, in the order the form declares them, separated by `, ` and the last by ` or `:
     `write the label as "<label>. " (section) or "<label> " (section) in this heading`. With one rule it is the line
     it is today.
-  - **No schema bump** (ADR-1.2, RUL-draft-ee7741-1). Schema 14, which no release has carried, absorbs the set.
+  - **No schema bump** (ADR-1.2, RUL-205). Schema 14, which no release has carried, absorbs the set.
     Read before it, a form of two required heading rules refused every heading below the title, since a heading
     carries one label and each required rule demanded its own; the set refuses no document that passed then.
   - **`setup detect` is unchanged.** It proposes at most one plain heading rule and one identity rule, and marks one

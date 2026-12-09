@@ -171,7 +171,7 @@ about which registries exist, and so about which numbers they own.
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release has carried schema 14
   (RUL-182).
   - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
-    RUL-draft-ee7741-1 amends it). A released build of the same number would read the file without a refusal and
+    RUL-205 amends it). A released build of the same number would read the file without a refusal and
     judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
     once, at `schema`. A schema no release has carried absorbs a new meaning as it absorbs a key: its only readers
     are builds of Tessera's source repository, and the meaning lands only when no configuration those builds are known
