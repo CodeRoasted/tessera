@@ -971,7 +971,7 @@ class History:
         self.git = git
         self.index = index
         self.shallow = shallow
-        self._first_parent: dict[str, list[str]] = {}
+        self._first_parent: dict[str, tuple[str, ...]] = {}
         self._positions: dict[str, dict[str, int]] = {}
         self._logs: dict[tuple[tuple[str, ...], str], PathLog] = {}
         self._changed: dict[str, list[int]] = {}
@@ -985,9 +985,17 @@ class History:
         self._walk_lock = threading.Lock()
         self.forms = BlobForms(git)
 
-    def first_parent(self, tip: str) -> list[str]:
+    def first_parent(self, tip: str) -> tuple[str, ...]:
+        """`tip`'s first-parent chain, newest first: read once per History, and recorded per tip (`first-parents`),
+        keyed as every history-derived record is, by the shallow state too (`Shallow`), so a repeated judgement at one
+        tip reads none of it (ADR-3.2, row D)."""
         if tip not in self._first_parent:
-            self._first_parent[tip] = self.git.check("rev-list", "--first-parent", tip).text.split()
+            key = {"tip": tip, "shallow": self.shallow.digest}
+            chain = self.index.get("first-parents", key, tuple)
+            if chain is None:
+                chain = tuple(self.git.check("rev-list", "--first-parent", tip).text.split())
+                self.index.put("first-parents", key, list(chain), chain)
+            self._first_parent[tip] = chain
         return self._first_parent[tip]
 
     def positions(self, tip: str) -> dict[str, int]:

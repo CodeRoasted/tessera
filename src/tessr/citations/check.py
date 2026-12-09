@@ -1296,11 +1296,6 @@ def _baseline_error(proposed: str, why: str) -> Diagnostic:
                       "whose check gives no lineage verdict", proposed, BASELINE_NEXT, path=REGISTRIES_FILE)
 
 
-def first_parents(git: Git, commit: str) -> frozenset[str]:
-    """The commits of `commit`'s first-parent history, `commit` included."""
-    return frozenset(git.check("rev-list", "--first-parent", commit).text.split())
-
-
 def carried(git: Git, commit: str, desired: str, tree: Tree) -> bool:
     """Whether this build reads the configuration `commit` declares (`readable_at`, UGD-7.1), or `commit`, taken as the
     identity baseline, is carried to a read point it reads (ADR-6.2): advanced (`baseline.effective`) to a commit whose
@@ -1341,7 +1336,7 @@ def baseline_refusal(git: Git, index: DerivedIndex, cache: dict, view: Callable[
     if vouched is not None and current is not None:
         return _baseline_error(proposed, f"[identity] vouched waives the verification of a repository's first identity "
                                          f"baseline alone, and the default branch declares {current}")
-    if proposed not in first_parents(git, state.coordinate):
+    if not history.first_parent_of(git, proposed, state.coordinate):
         return _baseline_error(proposed, f"it is no first-parent commit of the default branch at "
                                          f"{state.coordinate[:12]}")
     if current is not None and not git.is_ancestor(current, proposed):
@@ -1402,7 +1397,7 @@ def candidate(git: Git, state: DesiredState, tree: Tree, lineage: bool | None) -
     if tree.kind != "commit" or lineage is not False or state.coordinate is None:
         return None
     commit = tree.commit
-    if commit not in first_parents(git, state.coordinate):
+    if not history.first_parent_of(git, commit, state.coordinate):
         return None
     if state.baseline is not None and (commit == state.baseline or not git.is_ancestor(state.baseline, commit)):
         return None

@@ -69,6 +69,7 @@ from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, Firs
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   final_removals, judge, relink_path, removing_commit, shallow_error, stated_numbers)
+from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import DEFAULT, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree, head_commit
@@ -9300,7 +9301,7 @@ class Service:
         view = allocator.view_refs()
         heads = self._heads(state, allocator.local_view(view))
         start = horizons.current(self.git, state, allocator.local_view(view), view)
-        if state.coordinate is None or not horizons.first_parent(self.git, commit, state.coordinate):
+        if state.coordinate is None or not first_parent_of(self.git, commit, state.coordinate):
             raise TesseraError(horizons.unlisted_error(commit, state))
         if start is not None and commit != start and not self.git.is_ancestor(start, commit):
             raise TesseraError(horizons.back_error(commit, start, None, state))

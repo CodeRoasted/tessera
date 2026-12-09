@@ -412,6 +412,9 @@ reason = "Read once."
     world.git(repo, "merge", "-q", "--no-ff", "-m", "the merge of other", "other")
     declare(world, repo, elsewhere)
     assert "no first-parent commit of the default branch" in refused(check(world, repo, "staged"))
+    off_chain = check(world, repo, elsewhere)
+    assert (off_chain["errors"], off_chain["baseline_candidate"]) == ([], None), \
+        f"a commit of a merged branch, judged clean, is offered as the identity baseline: {off_chain}"
     declare(world, repo, clean)
     assert check(world, repo, "staged")["errors"] == []
     world.commit_all(repo, "L: the identity baseline")
