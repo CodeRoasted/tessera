@@ -3806,7 +3806,8 @@ same request on the same clone:
 
 - **A hit builds nothing** (amended on 2026-12-09, as built): a request repeated with nothing changed builds no graph,
   spawns exactly the key's five git processes (`show-ref --head`, `config --list`, `diff-files --name-only`, `ls-files
-  -o --exclude-standard`, `check-attr -a`) and answers the same bytes; on the scopes fixture AC-423 describes, in `priv`
+  -o --exclude-standard`, `check-attr -a`), and in remote mode one `symbolic-ref --quiet refs/remotes/<name>/HEAD`
+  for each remote the configuration declares, and answers the same bytes; on the scopes fixture AC-423 describes, in `priv`
   with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in that store,
   and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement records a reason,
   a Released number and a removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those
