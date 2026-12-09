@@ -29,9 +29,10 @@ What the engine does today, on 2026-11-18:
 ## 2. Decision
 
 Decided (RUL-171): the contract of the scopes build, built on 2026-11-19 and 2026-11-20 but for what this section
-marks decided, not built where it stands: section 2.9's grey token for a foreign Citation of a retired Entry and its
-`<scope>::` completion in the language server, and section 2.10's conveniences that may follow and its citations of
-the public half once the public repository exists.
+marks decided, not built where it stands: section 2.2's foreign Address written without a separator; section 2.3's
+scope declared as not judged, with section 2.1's leave to declare one with no scope of its own; section 2.9's grey
+token for a foreign Citation of a retired Entry and its `<scope>::` completion in the language server; and section
+2.10's conveniences that may follow and its citations of the public half once the public repository exists.
 
 ### 2.1. A scope, and how it is named
 
@@ -42,7 +43,9 @@ the public half once the public repository exists.
   `git@github.com:CodeRoasted/tessr.git` gets `scope = "tessr"`, whatever its folder is called. On a terminal, `init`
   proposes it as every drafted line (RUL-164); with no remote, it writes none.
 - **A repository with no scope** cites no foreign scope and is cited by none: a foreign token there is refused
-  `E-CITE-SCOPE`, whose `next:` is to declare `project.scope`.
+  `E-CITE-SCOPE`, whose `next:` is to declare `project.scope` before the scope's `url` (section 2.3). It may still
+  declare a scope as not judged, which names a numbering and cites nothing, with no scope of its own (section 2.3;
+  *amended* on 2026-12-09, decided, not built).
 - **Declared, it never follows a rename**: a repository renamed on its host keeps its scope, so no Address changes.
 
 ### 2.2. The grammar: a foreign Address, and no local reading of it
@@ -55,21 +58,27 @@ the public half once the public repository exists.
 
   `SCOPE` the scope grammar of section 2.1, `PREFIX` any `[A-Z][A-Z0-9]{0,7}`, the prefix grammar of the
   configuration, `n` and `segment` as UG-8.1 and UG-8.2 define them. It is read in the same places as a Citation:
-  outside markdown code, a markdown link's destination included, a non-markdown file read whole.
+  outside markdown code, a markdown link's destination included, a non-markdown file read whole. After a scope
+  declared `judged = false` the same text is that scope's token, which cites nothing (section 2.3), and no foreign
+  Citation.
   - *Amended* on 2026-12-09 (RUL-203; decided, not built): **written without a separator, a foreign
-    Address is read only after a declared scope.** `<scope>::`, a prefix of the grammar that ends in a letter, and
-    digits, with the segments of any Citation, is a foreign Citation where `[scopes.<scope>]` is declared:
-    `ercs::ERC20`. Its trailing digits are its number. After any other word it is no token, and never
+    Address is read only after a scope declared with its `url`.** `<scope>::`, a prefix of the grammar that ends in
+    a letter, and digits, with the segments of any Citation, is a foreign Citation where `[scopes.<scope>]` declares
+    its `url`: `ercs::ERC20`. Its trailing digits are its number. After a scope declared `judged = false` it is that
+    scope's token (section 2.3): no Citation, no notice and no fetch. After any other word it is no token, and never
     `E-CITE-SCOPE`. After this repository's own scope it is read as a local token is, in the forms the local
     Registry reads (ADR-7.2).
     - **Judged by the scope's configuration** (section 2.4). It is verified where the Registry of that prefix reads
       ids without a dash and holds the number at the digits written. It is refused `E-CITE-UNKNOWN`, with its scope,
       where the prefix is declared and the token is not one that Registry reads, its `next:` naming the Address as
-      that scope writes it where the number resolves. A scope never fetched leaves it unverified.
+      that scope writes it where the number resolves. A scope declared with its `url` and never yet fetched leaves
+      it unverified.
     - **What breaks if this is wrong.** Read after any word of the scope grammar, source text read whole fills with
       foreign tokens of scopes nobody declared: on the pinned clone of rust-lang/rust (2026-12-09), 473 paths such
       as `types::I64` and `crate::E1` would each be `E-CITE-SCOPE`. Never read, `ercs::ERC20`, written by an
-      author who named the scope, cites nothing and no reader says so.
+      author who named the scope, cites nothing and no reader says so. Read after any scope that has a table,
+      `adrs::ADR012` after `[scopes.adrs] judged = false` is an unverified foreign Citation: a notice in every run,
+      and a lazy fetch of a scope that has no URL.
 - **A local Citation gains one condition**: `(?<!::)`. An id written right after `::` is never this repository's
   Citation. That is the only change to UG-8.1's grammar, and it is what makes `logcraft::ADR-10` never also a
   Citation of the local `ADR-10`.
@@ -116,8 +125,11 @@ the public half once the public repository exists.
   RUL-202; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
   tool's or another project's: `adrs::ADR012`.
   - **Declared explicitly.** A scope's table holds exactly one of `url = "<git URL>"` and `judged = false`. A table
-    with neither is refused `E-CONFIG-SCHEMA`, as a missing key is, one with both `E-CONFIG-SEMANTIC`, and `judged =
-    true` `E-CONFIG-SCHEMA`: the key states one thing, and a scope is never unjudged because a key is missing. The key is admitted as
+    with neither is refused `E-CONFIG-SCHEMA`, as a missing key is, one with both `E-CONFIG-SEMANTIC` (rule S20 of
+    the rules across keys, after ADR-4.2's S16 to S19), and `judged = true` `E-CONFIG-SCHEMA`: the key states one
+    thing, and a scope is never unjudged because a key is missing. The split is the configuration's own: the schema
+    refuses a table that lacks what its kind requires and a value it does not admit, and a relation between two
+    keys it admits is a semantic rule, as S5 refuses `file_name` beside a file storage. The key is admitted as
     ADR-1.2 admits any, and the table is read from the Desired state as every `[scopes]` table is, so a branch
     that declares one is judged without it until it lands.
   - **The token.** After a scope declared so, a token is a maximal match of the scope, `::` and one word, under
@@ -138,16 +150,27 @@ the public half once the public repository exists.
     `E-SCOPE-UNJUDGED`, as are the MCP door's `brief` and `resolve`: Tessera holds nothing of the scope. Its
     `next:` is `to have adrs read, give [scopes.adrs] its url in place of judged = false`.
   - **The editor** shows the scope word as a namespace and nothing for the id (ADR-25.2.5).
-  - **`E-CITE-SCOPE` names the route.** Its `next:` becomes `to cite <scope>, declare it in
-    .tessera/registries.toml: [scopes.<scope>] with its url, or with judged = false for a numbering Tessera does not
-    read; else correct the scope`.
+  - **`E-CITE-SCOPE` names the route**, in each of its two `next:` lines, and both offer `judged = false`:
+    - where the repository declares `project.scope`: `to cite <scope>, declare it in .tessera/registries.toml:
+      [scopes.<scope>] with its url, or with judged = false for a numbering Tessera does not read; else correct the
+      scope`;
+    - where it declares none: `for a numbering Tessera does not read, declare [scopes.<scope>] with judged = false in
+      .tessera/registries.toml; to cite <scope>, declare this repository's scope as project.scope there, then
+      [scopes.<scope>] with its url; else correct the scope`. The unjudged table comes first there: a repository
+      with no scope of its own meets `E-CITE-SCOPE` mostly for another tool's numbering, `jira::PROJ-123`.
   - **With a directive** (ADR-7.2): on a line a directive names, a token of such a scope is not read and not
     counted, and it is nothing the directive takes out.
   - **When the scope gains its `url`**, in place of `judged = false`, every token written after it is a foreign
     token as section 2.2 reads it, judged from the next fetch.
-  - **A repository with no scope of its own declares none** (section 2.1), this kind included.
-  - **How it divides the work with the directive.** An identifier named like an id cannot take a scope: `const
-    adrs::ADR3` is no program. It is renamed, or its line takes a directive. An id of another numbering written in
+  - **No scope of its own is needed.** A repository with no `project.scope` declares `[scopes.<scope>]` with
+    `judged = false` as any repository does, and its tokens are read the same way; only a scope declared with its
+    `url` asks for `project.scope` first (section 2.1). **What breaks if this is wrong:** a repository of one, such
+    as adr/madr or rust-lang/rust, the reader this kind of scope is for, would declare a scope of its own that no
+    repository cites, only to name another tool's numbering, and its `E-CITE-SCOPE` would offer a `url` it has no
+    use for.
+  - **How it divides the work with the directive.** An identifier named like an id cannot take a scope: where a
+    Registry of prefix `NOTE` is read without a dash, `NOTE3` in code is a Citation, and `const adrs::NOTE3` is no
+    program. It is renamed, or its line takes a directive. An id of another numbering written in
     prose takes the scope: the token says what it is, and the rest of its line stays read, where a directive
     takes the whole line out and says nothing of why.
   - **What breaks if this is wrong.**

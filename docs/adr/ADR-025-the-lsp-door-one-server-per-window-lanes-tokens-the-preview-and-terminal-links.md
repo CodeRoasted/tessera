@@ -142,7 +142,9 @@ record states why the door is built as it is, where a choice was made between de
   carries the standard type `namespace` with no modifier, and the `::` and the id after it carry no token. It is no
   Citation, so it is no `enumMember`, and it carries no `refused`: nothing refuses it. No hover, definition,
   reference, completion or diagnostic stands at it, and the preview gives it no link. A scope no table declares
-  gets no such token, so a mistyped scope shows as plain text beside a declared one. How a theme of the workbench
+  gets no such token. Before a word with no dash, `adr::ADR012`, a mistyped scope is no token and shows as plain
+  text beside a declared one; before a dashed id, `adr::NOTE-12`, it is a foreign Citation refused `E-CITE-SCOPE`,
+  red as section 2.6.1 rules. How a theme of the workbench
   renders the type is read in the workbench before this is built. **What breaks if this is wrong:** typed
   `enumMember`, the token takes a Citation's colour and underline, which say a click leads somewhere; left with no
   token at all, a declared scope and a mistyped one look alike.

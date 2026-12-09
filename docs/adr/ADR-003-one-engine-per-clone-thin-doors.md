@@ -378,14 +378,17 @@ working tree), and each read must answer the same question the same way whicheve
   measurement each fix publishes is what turns a target into a gate or restates it.
 - **The scale rows, measured** (2026-12-09, Linux under WSL2 on an 8-CPU AMD Ryzen 7 7800X3D, git 2.56.1, at heads
   adopted one to three commits earlier): on rust-lang/rust, W, V and P stay at or under 1 425 ms at the 95th
-  percentile with or without a commit-graph; D takes 1 783 ms with one and, over its target, 2 170 ms without, so a
-  full check of a tree nothing changed still reads history in proportion to its depth (inferred from the
-  commit-graph's effect, not profiled). The cold full check C takes 52.7 s there, 7.9 s on ethereum/EIPs (1 474
+  percentile with or without a commit-graph; D takes 1 783 ms with one, and took 2 170 ms without, over its target,
+  while a full check of a tree nothing changed read the default branch's first-parent history whole. Pull request
+  114 bounded that read by the distance to the tip; measured the same day after it, on the same clone without a
+  commit-graph, D takes 1 589 ms at the median and 1 673 ms at the 95th percentile, within its target. D with a
+  commit-graph was not measured again. The cold full check C takes 52.7 s there, 7.9 s on ethereum/EIPs (1 474
   tracked files) and 12.4 s on ethereum/ERCs (3 120), and a missing commit-graph moves it by 1 % to 5 %. On
   rust-lang/rust, reading and parsing text is about four fifths of it and record writes 13 %; history logs take
   0.1 % and no blame runs, where the audit's figures above, before its fixes, put the cold rows' Python-bound share
-  at 1 % to 20 %. The editor's hover there takes 184 ms at the median, and the key's listing alone takes 180 ms
-  there against 14 ms on this repository.
+  at 1 % to 20 %. The editor's hover there took 184 ms at the median, 180 ms of it the key's one listing of the
+  working tree, which takes 14 ms on this repository. Pull request 115 split that listing in two, started together;
+  measured the same day after it, the hover there takes 88.0 ms at the median and 93.0 ms at the 95th percentile.
 - **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one
   process per engine start, and its output is in the machine's language (French on the host
   measured).
