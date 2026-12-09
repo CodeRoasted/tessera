@@ -442,3 +442,28 @@ def test_ac523_a_prompt_has_no_directive_and_the_prompt_hint_names_its_id(world)
     repo = fixture(world, {})
     printed = hook_printed(world, repo, f"NOTE-3 # {IGNORE} a prompt")
     assert "NOTE-3" in printed, f"the Prompt hint named nothing for a prompt holding a directive:\n{printed}"
+
+
+def test_ac523_a_link_in_a_reason_is_read_by_nothing(world):
+    """ADR-7.2: a reason is read by nothing, a link written in it included: no C5 verdict, no edge, no rewrite."""
+    repo = fixture(world, {"a.md": f"Quoted. {NEXT_LINE} why [gone](missing.md) and [the note](docs/notes/NOTE-3-a.md)\n"
+                                   "NOTE-7\n",
+                           "b.py": f"# {IGNORE} see [gone](missing.md)\nx = 1\n"})
+    _, payload = checked(world, repo)
+    assert [code for code, _, _ in findings(payload)] == ["E-IGNORE-UNUSED"], json.dumps(payload["errors"], indent=1)
+    assert [(item["path"], unread(item)) for item in payload["directives"]] == [
+        ("a.md", [("citation", "NOTE-7")]), ("b.py", [])], payload["directives"]
+    assert ("a.md", 1, "link") not in citer_lines(world, repo, "NOTE-3")
+    moved = world.tessr(repo, "registry", "move", "notes", "--path", "docs/kept", "--json")
+    assert moved.code == 0, shown(moved)
+    assert (repo / "a.md").read_text("utf-8").split("\n")[0].endswith("[the note](docs/notes/NOTE-3-a.md)"), \
+        "registry move rewrote a link written in a reason"
+
+
+def test_ac523_a_byte_order_mark_is_the_edge_of_the_first_line(world):
+    repo = fixture(world, {"a.py": "﻿" + f'{NEXT_LINE} a fixture follows\nx = "NOTE-99"\n',
+                           "b.md": "﻿" + f"{IGNORE} NOTE-98 is quoted <!-- --> NOTE-98\n"})
+    _, payload = checked(world, repo)
+    assert findings(payload) == [], json.dumps(payload["errors"], indent=1)
+    assert [(item["path"], item["line"], item["column"]) for item in payload["directives"]] == [
+        ("a.py", 1, 2), ("b.md", 1, 2)], payload["directives"]

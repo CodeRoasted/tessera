@@ -297,13 +297,16 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
 
 
 _WORD_BYTES = directing.IGNORE.encode("ascii")
+BOM = "\ufeff"
+"""A byte order mark, which a file may open with: before a directive that opens the file, it is the line's edge."""
 
 
 def _directives(data: bytes, lines: list[SourceLine], fenced: set[int], spans: dict[int, list[tuple[int, int]]]
                 ) -> list[tuple[int, directing.Written, int | None]]:
     """Every directive of a file (`directives.written`), `(line, directive, the line it names)` each, in line and
     column order: none in a markdown file's code block (`fenced`), code span or link destination (`spans`). A
-    `NEXT_LINE` on the file's last line names none. A file whose bytes never hold the word, nearly every one, is
+    `NEXT_LINE` on the file's last line names none, and a byte order mark opening the file is the edge of its first
+    line. A file whose bytes never hold the word, nearly every one, is
     not read line by line."""
     if _WORD_BYTES not in data:
         return []
@@ -312,7 +315,10 @@ def _directives(data: bytes, lines: list[SourceLine], fenced: set[int], spans: d
     for source in lines:
         if source.number in fenced:
             continue
-        for found in directing.written(source.text, spans.get(source.number, [])):
+        text = source.text
+        if source.number == 1 and text.startswith(BOM):
+            text = " " + text[len(BOM):]
+        for found in directing.written(text, spans.get(source.number, [])):
             target = source.number if found.form == directing.LINE else source.number + 1
             out.append((source.number, found, target if target <= last else None))
     return out
@@ -324,6 +330,13 @@ def _reasons(found: list[tuple[int, directing.Written, int | None]]) -> dict[int
     for line, written, _ in found:
         out.setdefault(line, []).append((written.start, written.end))
     return out
+
+
+def _read_links(written: list[WrittenLink], reasons: dict[int, list[tuple[int, int]]]) -> list[WrittenLink]:
+    """The links a markdown file's scope reads: each but those whose first character stands in a directive's word or
+    reason, which nothing reads (ADR-7.2)."""
+    return [link for link in written
+            if not any(low <= link.column < high for low, high in reasons.get(link.line, ()))]
 
 
 def _scoped(scope: dict[str, Any], found: list[tuple[int, directing.Written, int | None]]) -> dict[str, Any]:
@@ -493,6 +506,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     lines = split_lines(data)
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
+    written = _read_links(written, reasons)
     if scope is not None:
         scope = _scoped(scope, directed)
     citations: list[Citation] = []
@@ -551,11 +565,13 @@ def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation
     return [citation for citation in found.citations if citation.line not in unread]
 
 
-def markdown_unread(data: bytes) -> set[int]:
-    """The lines the directives of a markdown blob name (ADR-7.2): a link whose first character stands on one is no
-    link, and no rewriter changes it."""
-    _, spans, _, _, fenced = _parsed(data)
-    return {target for _, _, target in _directives(data, split_lines(data), fenced, spans) if target is not None}
+def markdown_links(data: bytes) -> list[WrittenLink]:
+    """The links of a markdown blob its scope reads (ADR-7.2): none whose first character stands on a line a directive
+    names or in a directive's word or reason, so no rewriter changes one."""
+    _, spans, written, _, fenced = _parsed(data)
+    directed = _directives(data, split_lines(data), fenced, spans)
+    unread = {target for _, _, target in directed if target is not None}
+    return [link for link in _read_links(written, _reasons(directed)) if link.line not in unread]
 
 
 def markdown_scope(data: bytes) -> dict[str, Any]:
