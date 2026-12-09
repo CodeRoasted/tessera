@@ -29,9 +29,10 @@ What the engine does today, on 2026-11-18:
 ## 2. Decision
 
 Decided (RUL-171): the contract of the scopes build, built on 2026-11-19 and 2026-11-20 but for what this section
-marks decided, not built where it stands: section 2.9's grey token for a foreign Citation of a retired Entry and its
-`<scope>::` completion in the language server, and section 2.10's conveniences that may follow and its citations of
-the public half once the public repository exists.
+marks decided, not built where it stands: section 2.2's foreign Address written without a separator; section 2.3's
+scope declared as not judged, with section 2.1's leave to declare one with no scope of its own; section 2.9's grey
+token for a foreign Citation of a retired Entry and its `<scope>::` completion in the language server; and section
+2.10's conveniences that may follow and its citations of the public half once the public repository exists.
 
 ### 2.1. A scope, and how it is named
 
