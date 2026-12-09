@@ -1035,8 +1035,9 @@ def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):
     """A cited title changed from inside the build, before the build reads it: the request is answered, nothing is
     kept. The title is then put back, so that the next request's key equals the one computed before the torn build:
     were the torn graph kept under that key, the next request would answer `Omega` from it. `DEC-1` is touched first,
-    its bytes unchanged, so that `diff-files` lists it before the build as after the title is put back: a write that
-    puts the bytes back cannot put back the stat data the listing reads."""
+    its bytes unchanged, so that `diff-files` lists it before the build as after the title is put back with the
+    touched modification time: a write within the checkout's second would otherwise read as unchanged to git, which
+    compares whole seconds here, and leave the listing empty."""
     clone = Clone(world)
     path = clone.path / "docs/dec/DEC-1.md"
     original = path.read_bytes()
@@ -1058,6 +1059,7 @@ def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):
     assert answered.startswith(b"200 ") and b"Omega" in answered, answered
     assert door.service._warm is None, "a torn build was kept"
     path.write_bytes(original)
+    os.utime(path, ns=(found.st_atime_ns, found.st_mtime_ns + 10**9))
     assert clone.listing() == listed, "putting the title back left the listing changed"
     again = door.post(*batch[TITLE])
     assert door.builds == 2, "the request after a torn build did not build"

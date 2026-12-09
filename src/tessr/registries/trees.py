@@ -27,10 +27,10 @@ WORKTREE = "worktree"
 STAGED = "staged"
 _REGULAR_MODES = ("100644", "100755")
 _BLOB_MODES = (*_REGULAR_MODES, "120000")
+"""The index modes whose entry is a blob: a regular file's, and a symbolic link's, whose blob holds its target."""
 MODIFIED = ("diff-files", "--name-only", "-z")
 """The listing of the tracked paths whose stat data differs from the index, their content changed or not: what
 `WorktreeTree.modified` reads the disk at, and the warm graph's key lists (ADR-25.2.10), one argv for both."""
-"""The index modes whose entry is a blob: a regular file's, and a symbolic link's, whose blob holds its target."""
 _STAGED_RECORD = re.compile(rb"([0-7]{6}) ([0-9a-f]{40,64}) ([0-3])\t(.+)", re.DOTALL)
 
 
