@@ -12450,7 +12450,12 @@ the Entry 12, and where a markdown document writes, in prose,
   `E-CONFIG-SEMANTIC`, and `judged = true` and `judged = "no"` `E-CONFIG-SCHEMA`;
 - on a variant whose default branch gives `[scopes.adrs]` the `url` of a repository that declares the prefix
   `NOTE` and holds its Entry 12, and no `judged`, `adrs::NOTE-12` is verified once fetched and `adrs::NOTE-999.x` is
-  refused `E-CITE-UNKNOWN`.
+  refused `E-CITE-UNKNOWN`;
+- on a variant with no `project.scope` and no `[scopes.lib]`, the configuration is read with no refusal, the five
+  tokens of `adrs` are counted and listed as above with no finding, and `adr::NOTE-12` and `lib::NOTE-999` are each
+  refused `E-CITE-SCOPE` with `next: for a numbering Tessera does not read, declare [scopes.<scope>] with judged =
+  false in .tessera/registries.toml; to cite <scope>, declare this repository's scope as project.scope there, then
+  [scopes.<scope>] with its url; else correct the scope`, `<scope>` being `adr` and `lib`.
 
 ## AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
 

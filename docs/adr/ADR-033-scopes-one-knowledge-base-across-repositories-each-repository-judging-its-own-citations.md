@@ -42,7 +42,9 @@ the public half once the public repository exists.
   `git@github.com:CodeRoasted/tessr.git` gets `scope = "tessr"`, whatever its folder is called. On a terminal, `init`
   proposes it as every drafted line (RUL-164); with no remote, it writes none.
 - **A repository with no scope** cites no foreign scope and is cited by none: a foreign token there is refused
-  `E-CITE-SCOPE`, whose `next:` is to declare `project.scope`.
+  `E-CITE-SCOPE`, whose `next:` is to declare `project.scope` before the scope's `url` (section 2.3). It may still
+  declare a scope as not judged, which names a numbering and cites nothing, with no scope of its own (section 2.3;
+  *amended* on 2026-12-09, decided, not built).
 - **Declared, it never follows a rename**: a repository renamed on its host keeps its scope, so no Address changes.
 
 ### 2.2. The grammar: a foreign Address, and no local reading of it
@@ -144,14 +146,24 @@ the public half once the public repository exists.
     `E-SCOPE-UNJUDGED`, as are the MCP door's `brief` and `resolve`: Tessera holds nothing of the scope. Its
     `next:` is `to have adrs read, give [scopes.adrs] its url in place of judged = false`.
   - **The editor** shows the scope word as a namespace and nothing for the id (ADR-25.2.5).
-  - **`E-CITE-SCOPE` names the route.** Its `next:` becomes `to cite <scope>, declare it in
-    .tessera/registries.toml: [scopes.<scope>] with its url, or with judged = false for a numbering Tessera does not
-    read; else correct the scope`.
+  - **`E-CITE-SCOPE` names the route**, in each of its two `next:` lines, and both offer `judged = false`:
+    - where the repository declares `project.scope`: `to cite <scope>, declare it in .tessera/registries.toml:
+      [scopes.<scope>] with its url, or with judged = false for a numbering Tessera does not read; else correct the
+      scope`;
+    - where it declares none: `for a numbering Tessera does not read, declare [scopes.<scope>] with judged = false in
+      .tessera/registries.toml; to cite <scope>, declare this repository's scope as project.scope there, then
+      [scopes.<scope>] with its url; else correct the scope`. The unjudged table comes first there: a repository
+      with no scope of its own meets `E-CITE-SCOPE` mostly for another tool's numbering, `jira::PROJ-123`.
   - **With a directive** (ADR-7.2): on a line a directive names, a token of such a scope is not read and not
     counted, and it is nothing the directive takes out.
   - **When the scope gains its `url`**, in place of `judged = false`, every token written after it is a foreign
     token as section 2.2 reads it, judged from the next fetch.
-  - **A repository with no scope of its own declares none** (section 2.1), this kind included.
+  - **No scope of its own is needed.** A repository with no `project.scope` declares `[scopes.<scope>]` with
+    `judged = false` as any repository does, and its tokens are read the same way; only a scope declared with its
+    `url` asks for `project.scope` first (section 2.1). **What breaks if this is wrong:** a repository of one, such
+    as adr/madr or rust-lang/rust, the reader this kind of scope is for, would declare a scope of its own that no
+    repository cites, only to name another tool's numbering, and its `E-CITE-SCOPE` would offer a `url` it has no
+    use for.
   - **How it divides the work with the directive.** An identifier named like an id cannot take a scope: where a
     Registry of prefix `NOTE` is read without a dash, `NOTE3` in code is a Citation, and `const adrs::NOTE3` is no
     program. It is renamed, or its line takes a directive. An id of another numbering written in
