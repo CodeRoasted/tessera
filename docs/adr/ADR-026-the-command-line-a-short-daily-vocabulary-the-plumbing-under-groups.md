@@ -623,7 +623,7 @@ may filter on and what each filter leaves, with no text.
   |---|---|---|
   | `E-FORM-LABEL`, a heading lacks a required label, the Judged tree changing the form to one `registry migrate` rewrites | the file's bytes in the Judged tree are those of `HEAD` | `tessr registry migrate <key>` |
   | the same | the file's bytes in the Judged tree differ from those of `HEAD`, or `HEAD` holds no such file | `commit <path> in a commit that leaves out .tessera/registries.toml` |
-  | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as '<the label's syntax>' (<shape>) in this heading`, as today |
+  | `E-FORM-LABEL`, a heading lacks a required label, any other tree | | `write the label as '<the label's syntax>' (<shape>) in this heading`, as today, each required rule's syntax named where the form marks several (ADR-4.2; decided, not built) |
   | `E-REWRITE-DIRTY` of `registry migrate` | | `commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr registry migrate <key>` |
   | `E-REWRITE-DIRTY` of `registry move` | | `commit those changes, then run it again: <the command as typed>` |
 

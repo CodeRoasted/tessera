@@ -292,6 +292,38 @@ Tessera must work on their documents as they are, without guessing.
     citable across files, cannot be declared, and every Citation written to it is refused with a `next:` that asks
     the team to rewrite a true Citation. Read loosely, a label that names another Entry's id would give a node two
     readings, one by its file and one by its text.
+- **The heading rules a form marks `required` are one set** (decided, not built; RUL-204).
+  - **The rule.** Every heading below the title carries the label of one of the heading rules marked `required`. A
+    form with one such rule reads as before: every heading carries its label.
+  - **None outside the set.** A heading rule not marked `required` beside a heading rule marked `required` is refused
+    `E-CONFIG-SCHEMA` when the configuration is read, located at that rule, `registries.<key>.document.labels[<i>]`,
+    one error per such rule, with the `next:` `add required = true to this rule, or remove required from every heading
+    rule of registries.<key>.document`. Under the set it could label no heading without that heading being refused.
+    `required = false` written out is not marked. Item rules take no `required` and stay outside the rule.
+  - **The refusal names the whole set.** A heading that carries none of the set's labels gets one `E-FORM-LABEL`, `a
+    heading lacks a required label`, whatever the number of rules. Its `next:` renders each rule of the set as a
+    heading of that Entry holds it, in the order the form declares them, separated by `, ` and the last by ` or `:
+    `write the label as "<label>. " (section) or "<label> " (section) in this heading`. With one rule it is the line
+    it is today.
+  - **Schema 15** (ADR-1.2). A build that reads schema 14 refuses a configuration of schema 15 at its `schema` key,
+    once, instead of reading two required rules as two demands and refusing every heading.
+  - **`setup detect` is unchanged.** It proposes at most one plain heading rule and one identity rule, and marks one
+    `required` only when it reads every heading, so the other then reads none and is not proposed. It never proposes a
+    set of two, which a team declares by hand.
+  - **Alternatives rejected.** *A Document form per document*: each document that numbers its headings in two syntaxes
+    holds both, so a form chosen per document reads none of them whole, and a section's Address would hang on the
+    choice of form. *A report of the headings no rule reads*: under `unlabelled = "none"`, the default, a heading left
+    plain on purpose and one left plain by mistake read alike, so the report either warns on the first or is switched
+    on per Registry, which is the set without its guarantee. *A stated limit*: a heading no rule reads stays silent, and
+    `required` beside a second heading rule stays a declaration that refuses every heading the other rule reads. *One
+    rule that reads two syntaxes*, such as a dot written only after a one-part number: a change to the label syntax
+    that none of the public registries counted on 2026-12-09 needs, since none numbers enough of its headings for
+    `setup detect` to propose a rule (RUL-204).
+  - **What breaks if this is wrong.** Without the set, a team whose documents write `## 1. Terms` and `### 1.1 Scope`
+    declares two rules and cannot require either: a heading neither rule reads has no Address, `check` says nothing,
+    and the gap shows only when someone cites that heading. Read as any-of without the refusal of a rule outside the
+    set, a form could hold a rule every one of whose matches is refused. Shipped without its schema, a build of
+    schema 14 would read a form of two required rules and refuse every heading of the Registry.
 - **Form migrations** (RUL-16): `tessr registry migrate <registry> [--plan]` moves a Registry from
   one Document form to another and rewrites every Citation whose Address changes; `--plan` writes
   nothing; both are idempotent.
@@ -341,8 +373,9 @@ Tessera must work on their documents as they are, without guessing.
 - **A declared form is closed**: every unlabelled node is unaddressable. `setup detect` reports how many
   addresses a proposal drops and `registry migrate` refuses orphaned citations, but a hand edit of the form
   that skips `registry migrate` is caught only by `check`.
-- **A heading no rule reads** has no Address and nothing says so until someone cites it, since
-  `required` binds one rule; a Registry mixing two heading conventions cannot require either. Open.
+- **A heading no rule reads** has no Address. Where the form's heading rules are marked `required`, `check` refuses it;
+  where none is, nothing says so until someone cites it, and a Registry that wants every heading checked marks every
+  heading rule `required` (section 2).
 - **Slug fragility in the default form**: a renamed heading changes its Address, and an inserted
   heading or item shifts positions and duplicate suffixes; anchors or a declared form are the
   remedy, and `check` refuses a Citation of an Address that moved.
@@ -399,3 +432,6 @@ Tessera must work on their documents as they are, without guessing.
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
+- AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
+- AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
+- AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read

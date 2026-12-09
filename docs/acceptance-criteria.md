@@ -12533,3 +12533,68 @@ Entry 12) and `app`, which declares `[scopes.lib]` and no other scope, and where
 - `tessr brief lib::E0277` in `app` names the Entry `lib::E0277` and lists the two tokens of the document among its
   citers;
 - in `lib`, a document's `lib::E0277` is a Citation of its own Entry 277, judged as `E0277` is.
+
+## AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
+
+Decided, not built: the heading rules marked `required` read as one set.
+
+On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with `required = true`, and holds
+`SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by the headings `## 1. Terms`, `### 1.1 Scope`, `### 1.2.
+Units` and `## Notes`:
+- `tessr check` exits 1 for one finding, `E-FORM-LABEL` at the line of `## Notes`, its message `a heading lacks a
+  required label` and its `next:` `write the label as "<label>. " (section) or "<label> " (section) in this heading`;
+  no other heading of the document is named;
+- on a variant without `## Notes`, `tessr check` exits 0, and `tessr resolve` answers `SPEC-1.1`, `SPEC-1.1.1` and
+  `SPEC-1.1.2` with the lines of `## 1. Terms`, `### 1.1 Scope` and `### 1.2. Units`;
+- on a variant that declares the two rules in the other order, the `next:` reads `write the label as "<label> "
+  (section) or "<label>. " (section) in this heading`;
+- on a variant that adds a third heading rule, `code` `"{label}: "` with `required = true`, the `next:` reads `write
+  the label as "<label>. " (section), "<label> " (section) or "<label>: " (code) in this heading`, and a heading `##
+  Q1: Open` resolves at `SPEC-1.Q1`;
+- `tessr check --json` names the finding once, with the same `next:`, on every variant above that holds `## Notes`.
+
+## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
+
+Decided, not built: the heading rules marked `required` read as one set.
+
+On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+form of one heading rule, `number` `"{label}. "` with `required = true`, and one item rule, `code` `"{label}. "` with
+`scope = "parent"`, and holds `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by `## 1. Terms`, the
+item `- D1. Frames are length-prefixed.` and `## Notes`:
+- `tessr check` exits 1 for one finding, `E-FORM-LABEL` at the line of `## Notes`, its message `a heading lacks a
+  required label` and its `next:` `write the label as "<label>. " (number) in this heading`;
+- on a variant without `## Notes`, `tessr check` exits 0, and `tessr resolve` answers `SPEC-1.1` and `SPEC-1.1.D1`;
+- on a variant whose one heading rule is `token` `" {{#{label}}}"` at `end` with `required = true`, and whose
+  headings are `## Terms {#terms}` and `## Notes`, the one finding's `next:` is `write the label as " {#<label>}"
+  (token) in this heading`.
+
+## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
+
+Decided, not built: the refusal of a heading rule outside the required set.
+
+On a fixture of schema 15 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
+"` with `required = true` at index 0 and `section` `"{label} "` with no `required` at index 1, and holds `SPEC-1.md`,
+whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
+- `tessr setup validate` exits 1 for one finding, `E-CONFIG-SCHEMA` located at
+  `.tessera/registries.toml#registries.specs.document.labels[1]`, its `next:` `add required = true to this rule, or
+  remove required from every heading rule of registries.specs.document`;
+- `tessr check` exits 1 for that one finding, and names no `E-FORM-LABEL`;
+- on a variant whose rule at index 1 writes `required = false`, the finding is the same;
+- on a variant of three heading rules, the rules at index 1 and 2 not marked, there are two findings, at `labels[1]`
+  and `labels[2]`, in that order;
+- on a variant whose rule at index 1 is `on = "item"` with no `required`, `tessr setup validate` exits 0;
+- on a variant where no heading rule is marked `required`, `tessr setup validate` exits 0.
+
+## AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
+
+Decided, not built: schema 15.
+
+On a fixture whose configuration states `schema = 14` and is otherwise valid under schema 15, its Registry `specs`
+declaring a Document form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with
+`required = true`, and holding `SPEC-1.md`, whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
+- `tessr setup validate` exits 1 for one finding, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expected
+  `15`, found `14`, its `next:` `set schema = 15`;
+- `tessr check` exits 1 for that one finding and names no `E-FORM-LABEL`;
+- after `schema = 15` is written and nothing else, `tessr setup validate` and `tessr check` exit 0;
+- `tessr init` in a repository with no configuration writes `schema = 15`.
