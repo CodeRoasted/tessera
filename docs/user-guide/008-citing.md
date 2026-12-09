@@ -199,8 +199,8 @@ The old tracker filed it as DEC-0123.
   declares the Entry.
 - **A reason is required.** Write after the directive, on its line, why the line cites nothing. A directive with no
   reason is refused `E-IGNORE-REASON`. The reason is read by nothing, so it may name the token.
-- **A directive that takes nothing out is refused**, `E-IGNORE-UNUSED`: remove it, since it would take out whatever
-  is written there next.
+- **A directive that takes nothing out is refused**, `E-IGNORE-UNUSED`: remove it and its reason, since it would take
+  out whatever is written there next. A token in its own reason is not taken out: it was never read.
 - **Every run counts them.** `tessr check` prints `directives: <n> lines unread in <f> files, <t> tokens on them`
   when the files it reads hold one, and `tessr check --json` lists each with its reason and what it takes out.
 

@@ -467,3 +467,23 @@ def test_ac523_a_byte_order_mark_is_the_edge_of_the_first_line(world):
     assert findings(payload) == [], json.dumps(payload["errors"], indent=1)
     assert [(item["path"], item["line"], item["column"]) for item in payload["directives"]] == [
         ("a.py", 1, 2), ("b.md", 1, 2)], payload["directives"]
+
+
+def test_ac524_a_token_in_a_reason_is_never_taken_out(world):
+    """AC-524 as amended (e1cc905): the reason is read by nothing, so a directive whose only token is in its own reason
+    takes nothing out; once the directive and its reason are removed, as its `next:` says, nothing is left to refuse."""
+    repo = fixture(world, {"fixture.py": f"# {IGNORE} NOTE-99 is a fixture id\n",
+                           "constant.py": f"x = 4  # {IGNORE} NOTE-3 is a constant\n",
+                           "used.py": f'x = "NOTE-3"  # {IGNORE} NOTE-3 is a constant\n'})
+    _, payload = checked(world, repo)
+    assert sorted((error["code"], error["location"], error["next"]) for error in payload["errors"]) == [
+        ("E-IGNORE-UNUSED", "constant.py:1:10", UNUSED_NEXT), ("E-IGNORE-UNUSED", "fixture.py:1:3", UNUSED_NEXT)], \
+        json.dumps(payload["errors"], indent=1)
+    assert UNUSED_NEXT == "remove the directive and its reason"
+    used = next(item for item in payload["directives"] if item["path"] == "used.py")
+    assert [(item["kind"], item["column"], item["written"]) for item in used["unread"]] == [("citation", 6, "NOTE-3")], \
+        used
+    write_lf(repo / "fixture.py", "#\n")
+    world.commit_all(repo, "the directive and its reason removed")
+    _, after = checked(world, repo)
+    assert [location for _, location, _ in findings(after) if location.startswith("fixture.py")] == [], after["errors"]

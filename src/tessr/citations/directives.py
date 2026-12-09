@@ -30,7 +30,7 @@ COMMENT_END = "-->"
 CITATION, NAME, LINK = "citation", "name", "link"
 """The kinds of what a directive takes out (ADR-8.2, `Unread.kind`)."""
 
-UNUSED_NEXT = "remove the directive"
+UNUSED_NEXT = "remove the directive and its reason"
 """The `next:` of `E-IGNORE-UNUSED` (ADR-8.2)."""
 REASON_NEXT = "write the reason after the directive, on its line"
 """The `next:` of `E-IGNORE-REASON` (ADR-8.2)."""
