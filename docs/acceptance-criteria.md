@@ -12607,20 +12607,6 @@ whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 - on a variant whose rule at index 1 is `on = "item"` with no `required`, `tessr setup validate` exits 0;
 - on a variant where no heading rule is marked `required`, `tessr setup validate` exits 0.
 
-## AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
-
-Decided, not built: withdrawn, never to be built, for its owner to retire; schema 14 carries the heading rules marked
-`required` read as one set.
-
-On a fixture whose configuration states `schema = 14` and is otherwise valid under schema 15, its Registry `specs`
-declaring a Document form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with
-`required = true`, and holding `SPEC-1.md`, whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
-- `tessr setup validate` exits 1 for one finding, `E-CONFIG-SCHEMA` at `.tessera/registries.toml#schema`, expected
-  `15`, found `14`, its `next:` `set schema = 15`;
-- `tessr check` exits 1 for that one finding and names no `E-FORM-LABEL`;
-- after `schema = 15` is written and nothing else, `tessr setup validate` and `tessr check` exit 0;
-- `tessr init` in a repository with no configuration writes `schema = 15`.
-
 ## AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 
 Decided, not built: a directive on a line that holds a foreign name.
