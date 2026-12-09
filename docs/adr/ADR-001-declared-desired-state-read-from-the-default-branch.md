@@ -534,4 +534,3 @@ about which registries exist, and so about which numbers they own.
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
 - AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
-- AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
