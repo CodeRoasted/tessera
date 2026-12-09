@@ -612,8 +612,8 @@ written (UGD-7.3).
 #### 2.3.1. `E-CITE-WIDTH`
 
 In a markdown file's body, the `next:` of `E-CITE-WIDTH` offers a code span, as the `notes.md` example of section 2.3.3
-shows. In a text read whole (YAML, front matter, source or plain text), no markup exempts a token, so it offers
-none. Under a `{n:03}` template and `cite_policy = "strict"`, in a YAML file:
+shows. In a text read whole (YAML, front matter, source or plain text), no markup exempts a token, so it offers a
+directive on the token's line, `tessr:ignore <reason>` (UG-8.7), or the exclusion of its file. Under a `{n:03}` template and `cite_policy = "strict"`, in a YAML file:
 
 <!-- replay
 cd ..
@@ -634,7 +634,7 @@ git add deploy
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 E-CITE-WIDTH
 tessr: error[E-CITE-WIDTH]: deploy/db.yaml:2:8: DEC-0001 reads as DEC-1 but for a padding of 4 digits, where registry decisions pads the numbers of its file names to 3 digits, never those of its ids, so it may cite another numbering of DEC; expected an address without leading zeros, found DEC-0001.
-  next: if it means DEC-1, write DEC-1; if it cites another numbering, list its file in citations.exclude: the text is read whole, so no markup exempts a token
+  next: if it means DEC-1, write DEC-1; if it cites another numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude
 ```
 
 #### 2.3.2. The two exemptions
@@ -671,9 +671,9 @@ The repairs that the `next:` and the finding's `rewrites` name:
 | The lookalike | Where | Its repairs |
 |---|---|---|
 | with segments, such as `DEC-001.2` or `DEC-007.md` | a markdown file's body | the Address it resembles (`DEC-1.2`), the Entry alone (`DEC-1`), or the file name in a code span |
-| with segments | a file other than markdown, or front matter | the Address it resembles, or the Entry alone; `next:` says the text is read whole, offers no code span, and ends `; if it is a fixture, list its file in citations.exclude` |
+| with segments | a file other than markdown, or front matter | the Address it resembles, or the Entry alone; `next:` says the text is read whole, offers no code span, and ends `; if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude` |
 | with no segment, such as `DEC-007` | a markdown file's body | the Address it resembles (`DEC-7`) alone: it is no file name, and `tessr fix` rewrites it, once the Ledger granted `DEC-7` |
-| with no segment | a file other than markdown, or front matter | the Address it resembles, or the exclusion of its file: it may be a deliberate fixture, so `next:` is `if it means DEC-7, write DEC-7; if it is a fixture, list its file in citations.exclude`, `--json`'s `fix_plan.rewrites` lists the rewrite, and `tessr fix` plans none |
+| with no segment | a file other than markdown, or front matter | the Address it resembles, a directive on its line, or the exclusion of its file: it may be a deliberate fixture, so `next:` is `if it means DEC-7, write DEC-7; if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, `--json`'s `fix_plan.rewrites` lists the rewrite, and `tessr fix` plans none |
 
 Under `file_name = "{PREFIX}-{n:03}-{title}.md"`, the same lookalike in a YAML file, then in a markdown file's body,
 beside `DEC-0001`, padded to 4 digits:
@@ -687,7 +687,7 @@ git add deploy notes.md
 ```
 $ tessr check --tree staged 2>&1 | grep -A 1 'error\[E-CITE-'
 tessr: error[E-CITE-PADDED]: deploy/db.yaml:2:8: DEC-001.2 reads as DEC-1.2 but for the zeros of its number, so it cites nothing; expected an address without leading zeros, found DEC-001.2.
-  next: write the address DEC-1.2 (entry DEC-1, section 2) or the entry DEC-1 alone; the text is read whole, so no markup exempts a token; if it is a fixture, list its file in citations.exclude
+  next: write the address DEC-1.2 (entry DEC-1, section 2) or the entry DEC-1 alone; the text is read whole, so no markup exempts a token; if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude
 tessr: error[E-CITE-PADDED]: notes.md:3:5: DEC-001.2 reads as DEC-1.2 but for the zeros of its number, so it cites nothing; expected an address without leading zeros, or a file name in a code span, found DEC-001.2.
   next: write the address DEC-1.2 (entry DEC-1, section 2) or the entry DEC-1 alone, or put a file name in a code span (`DEC-001.2`)
 tessr: error[E-CITE-WIDTH]: notes.md:3:19: DEC-0001 reads as DEC-1 but for a padding of 4 digits, where registry decisions pads the numbers of its file names to 3 digits, never those of its ids, so it may cite another numbering of DEC; expected an address without leading zeros, found DEC-0001.
@@ -890,9 +890,10 @@ $ tessr brief DEC-1 | grep README
   it cites nothing and is never refused, as long as its title or its directory stays next to its number (section
   3.2).
 - In a file other than markdown, and in a markdown file's front matter, no markup exempts a token. Write the Entry's
-  Address, or its whole file name, in place of a short file name. To leave a whole file unread, such as a script of
-  deliberate fixtures, list it in `citations.exclude` and land that change on your Default branch first (section
-  10.5, steps 1 and 2).
+  Address, or its whole file name, in place of a short file name. To leave one line unread, write
+  `tessr:ignore <reason>` in a comment on it (UG-8.7). To leave a whole file unread, such as a script of deliberate
+  fixtures, list it in `citations.exclude` and land that change on your Default branch first (section 10.5, steps 1
+  and 2).
 
 `tessr fix --plan` prints, as a diff, the rewrite of each finding that has exactly one, and writes nothing. An example
 is `DEC-001` to `DEC-1` in a markdown file's body under a `{n:03}` template and `cite_policy = "strict"`. Under

@@ -139,7 +139,7 @@ be missing from the brief.
   Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
   **code**: code spans, fenced and indented code blocks and raw HTML blocks (RUL-44). Other text
   files are read whole: a test that names a criterion cites it.
-- **A directive takes one line out of the scope** (*amended* on 2026-12-09, RUL-202; decided, not built).
+- **A directive takes one line out of the scope** (*amended* on 2026-12-09, RUL-202; built on 2026-12-09).
   A writer says that one line cites nothing, on the line itself or on the line before it.
   - **Two words, and no block.** `tessr:ignore` names the line it is written on, and `tessr:ignore-next-line` the
     line after it, the next line of the file whatever it holds. Each is read as a word of its own, case-sensitive,
@@ -316,8 +316,8 @@ be missing from the brief.
     expected an address without leading zeros, found <token>.`, its `next:`
     `if it means <id>, write <id>; if it cites another numbering, list its file in citations.exclude, or write it in a
     code span` in markdown, and, in a text read whole (YAML, front matter, source, plain text), where no markup exempts a
-    token, `if it means <id>, write <id>; if it cites another numbering, list its file in citations.exclude: the text
-    is read whole, so no markup exempts a token`, as `E-CITE-PADDED` says it. `tessr fix` never rewrites it, and no `next:` offers to. In history it is no finding, as
+    token, `if it means <id>, write <id>; if it cites another numbering, write tessr:ignore <reason> on its line, or
+    list its file in citations.exclude` (RUL-202). `tessr fix` never rewrites it, and no `next:` offers to. In history it is no finding, as
     `E-CITE-PADDED` is not; an ignore entry accepts it by name. The Entry's own title declares whatever its padding.
     **What breaks if this is wrong:** `tessr fix` would rewrite a v1 record's `ADR-0015` into today's `ADR-15`, a
     true reference to another document turned into a false one, at scale and silently.
@@ -325,9 +325,10 @@ be missing from the brief.
     markdown file's front matter holds no markup that exempts a token, so a deliberate fixture there, a padded id or a
     fake one, is a finding like any other, and a `next:` that names only the rewrite or the correction damages it.
     There, every `E-CITE-PADDED` and `E-CITE-UNKNOWN` names the exclusion beside it, as `E-CITE-WIDTH` does:
-    - `E-CITE-PADDED` with one rewrite: `if it means ADR-15, write ADR-15; if it is a fixture, list its file in
-      citations.exclude`. Its rewrite is then one of a choice, so `tessr fix` plans none in that text, and `fix_plan.rewrites`
-      still lists it. Its other forms end `; if it is a fixture, list its file in citations.exclude`.
+    - `E-CITE-PADDED` with one rewrite: `if it means ADR-15, write ADR-15; if it is a fixture, write tessr:ignore
+      <reason> on its line, or list its file in citations.exclude` (RUL-202). Its rewrite is then one of a choice, so
+      `tessr fix` plans none in that text, and `fix_plan.rewrites` still lists it. Its other forms end `; if it is a
+      fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`.
     - `E-CITE-UNKNOWN`: its `next:` gains `; if it is a fixture, list its file in citations.exclude` after the
       correction, before any fetch: `correct the id, or mint the entry with tessr mint adr "<title>"; if it is a
       fixture, list its file in citations.exclude`, and `if ADR-40 is a typo, correct it; if it is a fixture, list its

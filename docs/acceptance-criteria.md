@@ -1169,8 +1169,8 @@ not its own Citer, `check` reports nothing at its line 1, and `tessr fix --plan`
 file names to 3 digits, never those of its ids, so it may cite another numbering of ADR; expected an address without leading zeros, found ADR-0015.`, with `next: if it means ADR-15,
 write ADR-15; if it cites another numbering, list its file in citations.exclude, or write it in a code span`;
 `tessr fix --plan` prints no rewrite of it, and so is `ADR-05`; written in a YAML file or a markdown file's front
-matter, its `next:` reads `if it means ADR-15, write ADR-15; if it cites another numbering, list its file in
-citations.exclude: the text is read whole, so no markup exempts a token`; in a registry whose template is `{PREFIX}-{n}.md`,
+matter, its `next:` reads `if it means ADR-15, write ADR-15; if it cites another numbering, write tessr:ignore
+<reason> on its line, or list its file in citations.exclude`; in a registry whose template is `{PREFIX}-{n}.md`,
 `ADR-007` is `E-CITE-WIDTH`, its message ending `where registry adr pads no number, …`; in a file `citations.history`
 matches, neither is a finding; the title `# ADR-0029 — X` of `ADR-29` declares, as `# ADR-029 — X` does. Under the label rule `"{id}.{label} — "`, the heading `## ADR-6.D1 — Keep`
 of `ADR-6` is not a Citation of `ADR-6.D1`, and `brief ADR-6.D1` lists no Citer for it.
@@ -8535,10 +8535,10 @@ Its fixtures declare `cite_policy = "strict"` on each Registry whose padded ids 
 
 On a fixture registry `adr` (`file_name = "{n:03}-{title}.md"`) granting `ADR-6`, with a remote:
 - `scripts/fixtures.py` holding `ADR-006` gives `E-CITE-PADDED` with `next: if it means ADR-6, write ADR-6; if it is a
-  fixture, list its file in citations.exclude`; `tessr fix --plan` plans no rewrite of that line, and its `--json`'s
+  fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; `tessr fix --plan` plans no rewrite of that line, and its `--json`'s
   `fix_plan.rewrites` lists the finding with its one rewrite; the same token in a YAML file and in a markdown file's
-  front matter gives the same `next:`; `ADR-006.2` there ends its `next:` `; if it is a fixture, list its file in
-  citations.exclude`;
+  front matter gives the same `next:`; `ADR-006.2` there ends its `next:` `; if it is a fixture, write tessr:ignore
+  <reason> on its line, or list its file in citations.exclude`;
 - `ADR-006` in a markdown file's body keeps `next: tessr fix`, which rewrites it;
 - `ADR-9999` in `scripts/fixtures.py` and in a markdown file's body, above the Ledger's view, both give
   `E-CITE-UNKNOWN` with `next: tessr system fetch && tessr check --fetched`; in Local mode, `ADR-5`, never granted
@@ -8589,8 +8589,8 @@ On a fixture registry `dn` (`file_name = "{PREFIX}-{n:03}.md"`) whose adoption r
 - with that prefix change, the retired Entry's own title heading, `# DN-3 — Note 3` in `docs/dn/DN-003.md`, is
   `E-CITE-STALE` with the one rewrite `NOTE-3`, `"planned": true`, and the `next:` every `E-CITE-STALE` has; `tessr
   fix` rewrites it to `# NOTE-3 — Note 3`, and no finding offers `NOTE-2` at that heading;
-- the same `DN-001` in a YAML file ends its `next:` with `if it is a fixture, list its file in citations.exclude` in
-  place of the code-span clause;
+- the same `DN-001` in a YAML file ends its `next:` with `if it is a fixture, write tessr:ignore <reason> on its line,
+  or list its file in citations.exclude` in place of the code-span clause;
 - every `next:` of this criterion passes the error-shape criterion's form: each command ends its clause.
 
 ## AC-372 — A second setup declare before the configuration's first landing adds to the draft, and E-DECLARE-MIXED names a diff that shows the change
@@ -12319,8 +12319,6 @@ with other bytes, so the package on disk is of build `B'`.
 
 ## AC-523 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
 
-Decided, not built: the directives `tessr:ignore` and `tessr:ignore-next-line`.
-
 On a fixture whose Registry `notes` (prefix `NOTE`, storage `docs/notes`, cite policy `relaxed`) holds the entries 3
 and 7, whose Lexicon declares the name `Ledger`, which declares the scope `lib`, fetched, and which holds a markdown
 document `guide.md` and a script `probe.py`, where the five lines of `guide.md` are `NOTE-3 here. <!-- tessr:ignore
@@ -12352,8 +12350,6 @@ cited.`; and a line whose code span holds `tessr:ignore` and whose prose holds `
 - the Prompt hint, given the prompt `NOTE-3 # tessr:ignore a prompt`, names `NOTE-3`.
 
 ## AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
-
-Decided, not built: the findings `E-IGNORE-UNUSED` and `E-IGNORE-REASON`, and the count of the directives.
 
 On a fixture whose Registry `notes` (prefix `NOTE`, cite policy `relaxed`) holds the entries 3 and 7, whose Lexicon
 declares the name `Ledger`, and which holds a script `a.py` whose lines are `x = "NOTE-3"  # tessr:ignore a fixture`, `#
@@ -12404,7 +12400,8 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
 - a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore a fixture` passes `tessr check
   --tree <rev>` with exit 0, on a default branch that holds no directive, and the run prints the `directives:` line;
 - in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` holds the clause `if it is a fixture, write
-  tessr:ignore <reason> on its line, or list its file in citations.exclude`, and under `cite_policy = "strict"` and a
+  tessr:ignore <reason> on its line, or list its file in citations.exclude` (decided, not built: AC-369 states that
+  the `next:` of `E-CITE-UNKNOWN` names no exemption, wherever the id stands), and under `cite_policy = "strict"` and a
   template that pads to three digits the `next:` of `E-CITE-WIDTH` of `NOTE-0003` ends `; if it cites another
   numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;

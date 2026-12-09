@@ -53,7 +53,7 @@ with, including on the commits that change the configuration itself.
     `E-CITE-FROM` is reported, each with its `next:`, so accepting the new token is a person's act, as accepting the
     first one was (ADR-11). Not chosen: leaving an ignored Citation unrewritten, which hides its rot for good.
 - **A directive that takes nothing out, or states no reason, is a finding, and every directive is counted** (*amended* on
-  2026-12-09, RUL-202; decided, not built).
+  2026-12-09, RUL-202; built on 2026-12-09).
   - **`E-IGNORE-UNUSED`**, exit 1, by C4: a directive of ADR-7.2 whose line holds nothing a directive takes out,
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not

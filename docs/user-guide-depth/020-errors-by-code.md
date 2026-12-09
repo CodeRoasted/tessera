@@ -242,6 +242,8 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-IGNORE-STALE` | an item of the Judged tree's list, `.tessera/ignore.toml`, whose finding the tree holds fewer times than its `count`, on a full check (UGD-7.3) | 1 |
 | `E-IGNORE-CODE` | an item of `.tessera/ignore.toml` names a code that cannot be ignored (UGD-7.3) | 1 |
 | `E-IGNORE-DUPLICATE` | two items name one (`code`, `path`, `address`) (UGD-7.3) | 1 |
+| `E-IGNORE-UNUSED` | a directive, `tessr:ignore` or `tessr:ignore-next-line`, whose line holds no Citation, name or link it would take out, or a `tessr:ignore-next-line` on the last line of its file (UG-8.7); location = the directive; `next:` `remove the directive`; never ignored | 1 |
+| `E-IGNORE-REASON` | a directive that takes something out and states no reason: after its word, on its line, nothing holds a letter or a digit (UG-8.7); location = the directive; `next:` `write the reason after the directive, on its line`; never ignored | 1 |
 | `E-HOOK-TESSR` | a commit hook Tessera wrote finds no `tessr` on the PATH git gave it; printed by the hook itself, the commit or the merge refused (UGD-7.3) | 1 |
 
 ### 3.9. Entry shapes

@@ -11,6 +11,7 @@ from support.fixing import offered
 from support.paste import paste_defects
 from support.world import write_lf
 from tessr.config.config import SCHEMA_VERSION
+from tessr.citations.directives import IGNORE
 
 REGISTRIES = f"schema = {SCHEMA_VERSION}\n" + """\
 
@@ -119,8 +120,8 @@ def test_ac371_in_text_read_whole_the_example_clause_is_the_fixture_clause(world
     written(world, repo, "config/notes.yaml", "see: DN-001\n")
     (error,) = offered(world, repo)
     assert error["code"] == "E-CITE-PADDED", error
-    assert error["next"].endswith(": tessr brief DN-1; if it is a fixture, list its file in citations.exclude"), \
-        error
+    assert error["next"].endswith(f": tessr brief DN-1; if it is a fixture, write {IGNORE} <reason> on its line, or list "
+                                  "its file in citations.exclude"), error
     assert paste_defects(error["next"]) == [], error["next"]
 
 
