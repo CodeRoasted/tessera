@@ -12534,7 +12534,7 @@ Entry 12) and `app`, which declares `[scopes.lib]` and no other scope, and where
   citers;
 - in `lib`, a document's `lib::E0277` is a Citation of its own Entry 277, judged as `E0277` is.
 
-## AC-draft-136f0b-2 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
+## AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 
 Decided, not built: the heading rules marked `required` read as one set.
 
@@ -12554,7 +12554,7 @@ Units` and `## Notes`:
   Q1: Open` resolves at `SPEC-1.Q1`;
 - `tessr check --json` names the finding once, with the same `next:`, on every variant above that holds `## Notes`.
 
-## AC-draft-136f0b-3 — A Document form with a single heading rule marked required reads and refuses its documents as before
+## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 
 Decided, not built: the heading rules marked `required` read as one set.
 
@@ -12569,7 +12569,7 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
   headings are `## Terms {#terms}` and `## Notes`, the one finding's `next:` is `write the label as " {#<label>}"
   (token) in this heading`.
 
-## AC-draft-136f0b-4 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
+## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
 
 Decided, not built: the refusal of a heading rule outside the required set.
 
@@ -12586,7 +12586,7 @@ whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 - on a variant whose rule at index 1 is `on = "item"` with no `required`, `tessr setup validate` exits 0;
 - on a variant where no heading rule is marked `required`, `tessr setup validate` exits 0.
 
-## AC-draft-136f0b-5 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
+## AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
 
 Decided, not built: schema 15.
 

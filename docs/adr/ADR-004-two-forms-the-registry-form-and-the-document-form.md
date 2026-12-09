@@ -292,7 +292,7 @@ Tessera must work on their documents as they are, without guessing.
     citable across files, cannot be declared, and every Citation written to it is refused with a `next:` that asks
     the team to rewrite a true Citation. Read loosely, a label that names another Entry's id would give a node two
     readings, one by its file and one by its text.
-- **The heading rules a form marks `required` are one set** (decided, not built; RUL-draft-136f0b-1).
+- **The heading rules a form marks `required` are one set** (decided, not built; RUL-204).
   - **The rule.** Every heading below the title carries the label of one of the heading rules marked `required`. A
     form with one such rule reads as before: every heading carries its label.
   - **None outside the set.** A heading rule not marked `required` beside a heading rule marked `required` is refused
@@ -318,7 +318,7 @@ Tessera must work on their documents as they are, without guessing.
     `required` beside a second heading rule stays a declaration that refuses every heading the other rule reads. *One
     rule that reads two syntaxes*, such as a dot written only after a one-part number: a change to the label syntax
     that none of the public registries counted on 2026-12-09 needs, since none numbers enough of its headings for
-    `setup detect` to propose a rule (RUL-draft-136f0b-1).
+    `setup detect` to propose a rule (RUL-204).
   - **What breaks if this is wrong.** Without the set, a team whose documents write `## 1. Terms` and `### 1.1 Scope`
     declares two rules and cannot require either: a heading neither rule reads has no Address, `check` says nothing,
     and the gap shows only when someone cites that heading. Read as any-of without the refusal of a rule outside the
@@ -432,6 +432,6 @@ Tessera must work on their documents as they are, without guessing.
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
-- AC-draft-136f0b-2 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
-- AC-draft-136f0b-3 — A Document form with a single heading rule marked required reads and refuses its documents as before
-- AC-draft-136f0b-4 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
+- AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
+- AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
+- AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read

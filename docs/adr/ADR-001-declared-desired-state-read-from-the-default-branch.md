@@ -170,7 +170,7 @@ about which registries exist, and so about which numbers they own.
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release has carried schema 14
   (RUL-182).
-  - **A new meaning of a value already accepted bumps the schema too** (decided, not built; RUL-draft-136f0b-1),
+  - **A new meaning of a value already accepted bumps the schema too** (decided, not built; RUL-204),
     whether or not a release has carried it. An older tool of the same number would read the file without a refusal
     and judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the
     file once, at `schema`. **Schema 15** is schema 14 with the heading rules marked `required` read as one set, and a
@@ -531,4 +531,4 @@ about which registries exist, and so about which numbers they own.
 - AC-304 — In remote mode the configuration names no default branch and every verb reads the remote's HEAD, and in Local mode it names one
 - AC-509 — The decision records and criteria of Tessera state their build state in the field Build; no document of either holds the prose mark outside a code span, and no test reads it
 - AC-510 — A decision part marked decided whose every citing criterion is built fails the suite of Tessera
-- AC-draft-136f0b-5 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
+- AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15

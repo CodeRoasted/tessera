@@ -2157,7 +2157,7 @@ samples of its candidates. Every point is decided and not built.
 **Informs:** RUL-182; RUL-199; ADR-4.2; ADR-7.2; ADR-7.5; ADR-33.2.2; AC-526; AC-527;
 AC-528.
 
-## RUL-draft-136f0b-1 — The heading rules a Document form marks required are one set: every heading carries the label of one of them, and a heading rule left out of the set beside it is refused
+## RUL-204 — The heading rules a Document form marks required are one set: every heading carries the label of one of them, and a heading rule left out of the set beside it is refused
 
 **Date:** 2026-12-09.
 
@@ -2184,5 +2184,5 @@ model`, in each of their 563 numbered headings. It is one convention, declared a
 rules checks that every heading carries a label. A Document form chosen per document helps none of them, since each
 holds both syntaxes. Every point is decided and not built.
 
-**Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-draft-136f0b-2; AC-draft-136f0b-3; AC-draft-136f0b-4;
-AC-draft-136f0b-5.
+**Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-529; AC-530; AC-531;
+AC-532.
