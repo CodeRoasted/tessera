@@ -131,8 +131,8 @@ be missing from the brief.
     - *With `tessr fix` writing the declared form.* It would rewrite those identifiers: `AC338 = […]` into a line
       that no longer parses, `contract ERC721` into another contract.
     - **Accepted.** Under `"written"`, a writer's `ADR12` cites nothing and nothing says so, as today. Under either
-      key, an identifier named after an Entry, in a text read whole, is its Citer; `citations.exclude` is the remedy,
-      as for any prefix that is also ordinary text (section 4). A token right after `::` is no local Citation
+      key, an identifier named after an Entry, in a text read whole, is its Citer. It is renamed, or its line takes a
+      directive (below); `citations.exclude` comes last, for a file that holds no true Citation (section 4). A token right after `::` is no local Citation
       (ADR-33.2.2): rust-lang/rust writes an error code so 24 times, `TypeAnnotationNeeded::E0282`.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
   test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
@@ -432,8 +432,10 @@ be missing from the brief.
 ## 4. Consequences
 
 - **False citations**: a declared prefix that is also ordinary text (`RM-1` in a changelog) is a
-  Citation wherever it appears outside markdown code; `citations.exclude` and code spans are the
-  remedies. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
+  Citation wherever it appears outside markdown code. The remedies are those of section 2, in order: a code span in a
+  markdown file's body; in a text read whole, the identifier renamed or a directive on its line; a scope declared as
+  not judged for an id of another numbering; and last `citations.exclude`, which takes every true Citation of the file
+  with it. Prefixes are checked against `tests/`, its fixtures included, before they are declared.
 - **File names in prose** are likely the commonest first-day refusal.
 - **A team that writes real citations in backticks** gets no checking for them.
 - **In a tree, a former-prefix token is read by `check` and its rewriters alone.** The language server shows it

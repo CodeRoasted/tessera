@@ -119,6 +119,13 @@ Tessera must work on their documents as they are, without guessing.
       the block `tessr setup agents` writes, which states each Registry's form. One function writes an id from its
       Registry and its number, and the width and the separator are its two parameters, so the two are built in one
       change: the width's build already has to reach every output.
+    - **Built in one order: the directive, then the width and the separator together** (RUL-202.8, RUL-203.9). The
+      directive of ADR-7.2 is built first, since a Registry read without a dash reads the identifiers named like its
+      ids, and the directive on their line is their remedy. Then `id_width`, `id_separator` and `cite_separator` are
+      built in one change, the width's included. **What breaks if this is wrong:** a build of `id_width` started from
+      this section ships before the directive, and a Registry read without a dash has one remedy for an identifier,
+      `citations.exclude`, which takes every true Citation of the file with it; built apart from the separator, every
+      output is reached twice.
     - **What it never changes.** A token a document already holds: no rewriter changes a separator (ADR-7.2). A
       file's name, which the template writes: `{PREFIX}{n:04}.md` names `E0277.md` under either separator. A
       Provisional id, which keeps its dashes, `E-draft-<clone>-<k>`, until a validation writes the id over it in the
