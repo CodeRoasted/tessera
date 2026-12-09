@@ -12521,15 +12521,18 @@ Decided, not built: the foreign Address without a separator.
 
 On two fixture repositories, `lib` (scope `lib`; a Registry of prefix `E` with `id_separator = ""` and `id_width =
 4`, holding the Entry 277 with a section `examples`; a Registry of prefix `NOTE` with no separator key, holding the
-Entry 12) and `app`, which declares `[scopes.lib]` and no other scope, and where a markdown document of `app` writes
-`lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`, `lib::NOTE12`, `lib::NOTE-12`, `other::E0277` and
-`other::NOTE-12`, and a text file of `app` writes `crate::E0277`:
+Entry 12) and `app`, which declares `[scopes.lib]` with its url, `[scopes.adrs]` with `judged = false` and no other
+scope, and where a markdown document of `app` writes `lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`,
+`lib::NOTE12`, `lib::NOTE-12`, `other::E0277`, `other::NOTE-12` and `adrs::E0277`, and a text file of `app` writes
+`crate::E0277`:
 - before any fetch of `lib`, `tessr check` lists `lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`,
   `lib::NOTE12` and `lib::NOTE-12` as unverified, and refuses `other::NOTE-12` alone, `E-CITE-SCOPE`;
 - once `lib` is fetched, `lib::E0277`, `lib::E0277.examples` and `lib::NOTE-12` are verified; `lib::E277`,
   `lib::E0999` and `lib::NOTE12` are each refused `E-CITE-UNKNOWN` with the scope, the `next:` of `lib::E277` naming
   `lib::E0277` and that of `lib::NOTE12` naming `lib::NOTE-12`;
 - `other::E0277` and `crate::E0277` are no token: no finding names them, at either step, and no answer lists them;
+  `adrs::E0277` is a token of the unjudged scope alone, at either step: `--json` lists it under `unjudged` and never
+  as unverified, no notice names `adrs`, and no fetch is made for it;
 - `tessr brief lib::E0277` in `app` names the Entry `lib::E0277` and lists the two tokens of the document among its
   citers;
 - in `lib`, a document's `lib::E0277` is a Citation of its own Entry 277, judged as `E0277` is.
