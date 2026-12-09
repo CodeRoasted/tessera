@@ -132,8 +132,9 @@ be missing from the brief.
       that no longer parses, `contract ERC721` into another contract.
     - **Accepted.** Under `"written"`, a writer's `ADR12` cites nothing and nothing says so, as today. Under either
       key, an identifier named after an Entry, in a text read whole, is its Citer. It is renamed, or its line takes a
-      directive (below); `citations.exclude` comes last, for a file that holds no true Citation (section 4). A token right after `::` is no local Citation
-      (ADR-33.2.2): rust-lang/rust writes an error code so 24 times, `TypeAnnotationNeeded::E0282`.
+      directive (below); `citations.exclude` comes last, for a file that holds no true Citation (section 4). A
+      token right after `::` is no local Citation (ADR-33.2.2): rust-lang/rust writes an error code so 24 times,
+      `TypeAnnotationNeeded::E0282`.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
   test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
   Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,

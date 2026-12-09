@@ -3807,9 +3807,10 @@ same request on the same clone:
 - **A hit builds nothing** (amended on 2026-12-09, as built): a request repeated with nothing changed builds no graph,
   spawns exactly the key's five git processes (`show-ref --head`, `config --list`, `diff-files --name-only`, `ls-files
   -o --exclude-standard`, `check-attr -a`), and in remote mode one `symbolic-ref --quiet refs/remotes/<name>/HEAD`
-  for each remote the configuration declares, and answers the same bytes; on the scopes fixture AC-423 describes, in `priv`
-  with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in that store,
-  and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement records a reason,
+  for each remote the configuration declares, and answers the same bytes; on the scopes fixture AC-423 describes,
+  in `priv` with `pub`'s store fetched, the key's processes in `priv` and `for-each-ref` and `config --list -z` run in
+  that store, and no other. Each of the four reads is repeated on a buffer citing a retired Entry whose retirement
+  records a reason,
   a Released number and a removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those
   citations, so that every member a request computes lazily from history is computed by the first request and read from
   the kept graph by the repeat.
@@ -12372,8 +12373,9 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
   directive's line and column, its `next:` `remove the directive and its reason`; so is a line `# tessr:ignore
   NOTE-99 is a fixture id`, whose one token stands in the reason, and once the directive and its reason are removed
   the line `#` is no finding; so is `x = 4  # tessr:ignore NOTE-3 is a constant`, while on `x = "NOTE-3"  #
-  tessr:ignore NOTE-3 is a constant` the directive's `unread` is the one `NOTE-3` before the comment; so is a `# tessr:ignore-next-line` and its
-  reason whose next line holds no token, one on the last line of its file, one whose next line is blank above a
+  tessr:ignore NOTE-3 is a constant` the directive's `unread` is the one `NOTE-3` before the comment; so is a `#
+  tessr:ignore-next-line` and its reason whose next line holds no token, one on the last line of its file, one whose
+  next line is blank above a
   line that holds `NOTE-3`, a directive of `b.md` whose line holds `NOTE-3` in a code span and nowhere else, a
   directive on a line whose one token is `XYZ-3`, of no declared prefix, a directive on the title line of an Entry
   that holds its own id and no other token, and a `# tessr:ignore-next-line NOTE-3 below` above a line that holds
