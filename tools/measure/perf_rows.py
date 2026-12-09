@@ -22,8 +22,8 @@ does not share the machine with an abandoned request. The load average is record
 after every cold run the number of records the index holds.
 
 `table` prints one line per row: median and nearest-rank 95th percentile in ms, run count, exit codes, the error
-count, and for a warm row its verdict against ADR-3.2's 2 s at the 95th percentile (a cold row is published as
-measured); given two files, the after file's median and p95 and the ratio after/before of each.
+count, and for a warm row (W, V, P, D) its verdict against ADR-3.2's 2 s target at the 95th percentile (a cold row,
+I or C, is published as measured); given two files, the after file's median and p95 and the ratio after/before of each.
 
 Linux only: it records the load average from /proc/loadavg; on another OS it prints that reason and exits 0 without measuring."""
 

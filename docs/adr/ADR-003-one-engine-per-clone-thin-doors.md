@@ -247,13 +247,24 @@ working tree), and each read must answer the same question the same way whicheve
     commit-graph.
 - **The edit-time budget** (AC-77): `check --tree staged --changed` after a one-file change, warm Derived index,
   under 2 s at the 95th percentile on this repository, on the reference machine. **At scale it is a target,
-  not a gate**: on the audit's generated corpora of 1 000 and 5 000 documents, the warm rows (staged W,
-  worktree V, after a commit P) are held to the same 2 s at the 95th percentile and published as measured
-  against it with each fix. One scale row is a gate, because it misses today for one reason a fix removes:
-  the staged row at 1 000 documents (2.2 s, AC-195). The cold rows (index deleted, I; full check, D) get no
-  budget at either size: they are bound by git's blame and history logs over the corpus's depth, CPU inside
-  git that no change to Tessera's own work removes, and at 5 000 commits they take minutes without a
-  commit-graph. The scale test on a large public repository confirms or restates each number.
+  not a gate**: on the audit's generated corpora of 1 000 and 5 000 documents and on large public repositories
+  (the largest measured, rust-lang/rust, holds 65 262 tracked files and 351 353 commits), the warm rows are held to
+  the same 2 s at the 95th percentile and published as measured against it with each fix: staged W, worktree V,
+  after a commit P, and the full check D (`check --tree default`, nothing changed since the run before). D is
+  held because a full check is what a person or an agent runs before a commit, and a warm full check drifting
+  toward the cold rebuild is the regression the Derived index exists to prevent: with no budget, a D that
+  doubled would still read as measured. One scale row is a gate, because it misses today for one reason a fix
+  removes: the staged row at 1 000 documents (2.2 s, AC-195). The cold rows (index deleted: the worktree row I and
+  the full check C) get no budget: they grow with the tracked text the Citation scan reads and parses, and with the
+  one record written per scanned file, not with the history's depth. Git's blame runs only on the cited lines a
+  check attributes, bounded below by the identity baseline (ADR-6.2), so it grows with the history written since
+  adoption, not with the history before it. Having no budget, a cold row fires none of the evidence thresholds
+  above, whatever share of it the scan takes.
+- **The editor's budget at scale** (AC-225): under 25 ms at the median and 50 ms at the 95th percentile is stated
+  on this repository only. At scale the editor's reads are published as measured, with no budget: a hit pays the
+  warm graph's key, whose listing of the working tree (ADR-25.2.10) walks every tracked file and directory, and no
+  input leaves that key to save time. A budget at scale would need the key told of changes instead of reading them,
+  which the withdrawal of the watcher (ADR-15) leaves undecided.
 
 ## 3. Why
 
@@ -365,6 +376,16 @@ working tree), and each read must answer the same question the same way whicheve
 - **The scale budget as a target**: after the four fixes the audit infers the 5 000-document staged row at
   about 2 s and the row after a commit at about 2.5 s, so a gate there would be set on an inference; the
   measurement each fix publishes is what turns a target into a gate or restates it.
+- **The scale rows, measured** (2026-12-09, Linux under WSL2 on an 8-CPU AMD Ryzen 7 7800X3D, git 2.56.1, at heads
+  adopted one to three commits earlier): on rust-lang/rust, W, V and P stay at or under 1 425 ms at the 95th
+  percentile with or without a commit-graph; D takes 1 783 ms with one and, over its target, 2 170 ms without, so a
+  full check of a tree nothing changed still reads history in proportion to its depth (inferred from the
+  commit-graph's effect, not profiled). The cold full check C takes 52.7 s there, 7.9 s on ethereum/EIPs (1 474
+  tracked files) and 12.4 s on ethereum/ERCs (3 120), and a missing commit-graph moves it by 1 % to 5 %. On
+  rust-lang/rust, reading and parsing text is about four fifths of it and record writes 13 %; history logs take
+  0.1 % and no blame runs, where the audit's figures above, before its fixes, put the cold rows' Python-bound share
+  at 1 % to 20 %. The editor's hover there takes 184 ms at the median, and the key's listing alone takes 180 ms
+  there against 14 ms on this repository.
 - **Not `icacls`**: it runs after the file exists, so the key is readable for a moment, it is one
   process per engine start, and its output is in the machine's language (French on the host
   measured).

@@ -58,6 +58,8 @@ def test_p95_of_no_sample_refuses():
     ("W", [1000.0] * 18 + [2500.0] * 2, None, "over"),
     ("V", [2000.0] * 20, None, "within"),
     ("P", [2000.1] * 20, None, "over"),
+    ("D", [2000.0] * 20, None, "within"),
+    ("D", [1000.0] * 18 + [2000.1] * 2, None, "over"),
     ("D", [], {"run": 0, "after_s": 1800.0}, "incomplete"),
     ("D", [100.0], {"run": 1, "after_s": 1800.0}, "incomplete"),
     ("I", [12000.0] * 5, None, "measured"),
