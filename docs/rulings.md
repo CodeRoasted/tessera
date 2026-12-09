@@ -2186,3 +2186,38 @@ holds both syntaxes. Every point is decided and not built.
 
 **Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-529; AC-530; AC-531;
 AC-532.
+
+## RUL-207 — A draft mint reads nothing from the remote, and a write of several ledgers is one push judged Ledger by Ledger whose next attempt keeps what landed
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **A draft mint reads nothing from the remote** (RUL-193, point 5). `tessr mint --provisional`, and every mint
+   of a tree that drafts, runs no git command against the remote, whether it answers or not, as a drafted name's
+   declaration already does. Its Provisional id depends on the configuration and on the clone alone. A Ledger
+   regressed on the remote is refused by the validation, which fetches before it grants anything.
+2. **A command that writes several ledgers in one step pushes them in one push** (RUL-193, point 3). The steps
+   are a mint whose requests span registries, an adoption across registries, and each step of `tessr sync` and of
+   a validation: the acts it records, the grants, the relinks, the moves and the removals. Each commit is built and
+   every refusal is found on the heads read before that push. Convergence keeps one write per Ledger.
+3. **Each Ledger is judged alone, from one read-back.** A Ledger that landed is granted, written and kept, whatever
+   happens to the others. The ledgers that lost are built again on the heads the read-back brought and pushed
+   together, under the bound a single write has. A refusal stops the command with no further push: a remote that
+   refuses one ref, a refusal found while building again, a regression, the bound passed. The refusal names each
+   Registry that landed, with the ids it granted there, and each that did not.
+4. **The next attempt keeps what landed.** It reads each landed Ledger as every sync reads one: a draft its `map`
+   records keeps its number, an `adopt` line whose candidate a row binds is consumed, and an act the Ledger holds is
+   inert. It writes no commit to a Ledger that landed, and grants only what did not land, however the attempt
+   before it ended, a failed read-back and a stopped engine included.
+5. **Not chosen:**
+   - an atomic push, where one race lost in any Ledger loses them all, so a validation's chance of losing grows
+     with its number of registries;
+   - one push per Ledger, which costs a fetch, a push and a read-back for each Registry after the first;
+   - one push for every step of a sync, which would change what one Ledger commit records;
+   - a draft mint that keeps its fetch, which spends a round trip on a refusal the validation gives anyway.
+
+Every point is decided and not built.
+
+**Informs:** RUL-67; RUL-193; ADR-2.2; ADR-2.4; ADR-5.2; AC-12; AC-275; AC-472; AC-534;
+AC-535; AC-536.
