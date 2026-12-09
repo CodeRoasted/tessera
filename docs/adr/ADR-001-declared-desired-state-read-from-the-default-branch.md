@@ -170,12 +170,15 @@ about which registries exist, and so about which numbers they own.
   Schema 14 also absorbs `registries.<key>.storage.candidates` (ADR-5.2), and `registries.<key>.cite_policy`
   with `global.cite_policy` (ADR-7.2), each optional with its default, since no release has carried schema 14
   (RUL-182).
-  - **A new meaning of a value already accepted bumps the schema too** (decided, not built; RUL-204),
-    whether or not a release has carried it. An older tool of the same number would read the file without a refusal
-    and judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the
-    file once, at `schema`. **Schema 15** is schema 14 with the heading rules marked `required` read as one set, and a
-    heading rule outside the set beside it refused (ADR-4.2). The number is the next free at this writing, and is
-    amended if another bump lands first.
+  - **A new meaning of a value already accepted bumps a schema a release has carried** (RUL-204, as
+    RUL-205 amends it). A released build of the same number would read the file without a refusal and
+    judge its documents another way, so no unknown key protects it, and only a new number makes it refuse the file
+    once, at `schema`. A schema no release has carried absorbs a new meaning as it absorbs a key: its only readers
+    are builds of Tessera's source repository, and the meaning lands only when no configuration those builds are known
+    to judge holds the value under its earlier meaning. A key moved or removed still bumps the schema before any
+    release, since the tool that reads the new shape cannot read the old one, where a new meaning leaves the old file
+    readable. **Schema 14 also absorbs the heading rules marked `required` read as one set, and a heading rule outside
+    the set beside it refused** (decided, not built; ADR-4.2).
 - **Two changes of shape never share a bump.** Each lands with its own build, alone, numbered in the order the
   builds land, so that no build waits for another to carry its key, and the commit that makes a bump holds one
   shape's change. A contract that names a schema's number names that order, and is amended when the order changes.

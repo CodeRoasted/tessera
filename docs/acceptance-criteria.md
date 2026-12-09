@@ -1288,7 +1288,6 @@ document, and at a position with no Address and no name the `E-BRIEF-TERM` refus
 any other arguments, `[{"term": <a>}]` among them, are refused InvalidRequest (`-32600`), and any other command
 MethodNotFound (`-32601`).
 
-
 **Every red token says why.** In a clone whose `docs/plan.md` cites `SPEC-1.4.1`, committed and unchanged, after a
 `git pull` brings a commit that moves that section: `didOpen` of `docs/plan.md`, with no file of the working tree
 changed, publishes for it the `E-CITE-STALE` that `tessr check --tree worktree` reports at that Citation, the same
@@ -1798,7 +1797,6 @@ request whose `.tessera/registries.toml` does not parse fails (`E-CONFIG-SYNTAX`
 `tessera: … findings reported, not failing (on-findings: report)`. With the finding
 ignored on the default branch (`.tessera/ignore.toml`, AC-122), the job passes under `fail`; with a stale entry it
 fails under `fail`.
-
 
 One version names the build: the Action's install step, `tessr system engine status`'s `version`, the engine's and each
 door's `start` log line, `engine.json`'s `engine_version`, the API's `engine_version` and the MCP `serverInfo.version`
@@ -4394,7 +4392,6 @@ and A's `clone-id` is unchanged. A client of B handed A's `engine.json` while A'
 by a test process, sends no body to it: A's engine refuses it unproven, B's `$GIT_DIR` not being its directory, and
 the request counts as not sent. A clone moved with `mv` within one file system keeps its clone id.
 
-
 **The git dir's identity.** A client started through a symbolic link to the clone, and a test client naming in
 `X-Tessera-Git-Dir` the clone's `$GIT_DIR` spelled through that link, percent-encoded otherwise than the client does,
 reach the clone's engine. With A's engine running, A moved with `mv` to A2 and `cp -r` of A2 to A's former path, no
@@ -5523,7 +5520,6 @@ minted once in each, so that C has seen both heads:
 - with a third Registry `wip` declared, its remote ref `refs/tessera/alloc/wip` holding a commit that is not a Ledger
   commit, and C holding no high-water mark for `wip`, `tessr mint adr "<title>"` in C exits 0, `tessr mint wip
   "<title>"` exits 1 with `E-ALLOC-REGRESSION` located at `refs/tessera/alloc/wip`, and that ref is unchanged.
-
 
 **A file that states a released number.** After a reset that released `ADR-3` as granted twice, with
 `docs/adr/ADR-3-cache.md` whose first line is `# ADR-3 — Cache`: `check --tree default` refuses the file
@@ -12415,9 +12411,8 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
   refused `E-IGNORE-CODE`;
 - a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore a fixture` passes `tessr check
   --tree <rev>` with exit 0, on a default branch that holds no directive, and the run prints the `directives:` line;
-- in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` holds the clause `if it is a fixture, write
-  tessr:ignore <reason> on its line, or list its file in citations.exclude` (decided, not built: AC-369 states that
-  the `next:` of `E-CITE-UNKNOWN` names no exemption, wherever the id stands), and under `cite_policy = "strict"` and a
+- in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` names no exemption, as AC-369 states, and
+  `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>` (decided, not built: the explanation); under `cite_policy = "strict"` and a
   template that pads to three digits the `next:` of `E-CITE-WIDTH` of `NOTE-0003` ends `; if it cites another
   numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;
@@ -12564,7 +12559,7 @@ scope, and where a markdown document of `app` writes `lib::E0277`, `lib::E0277.e
 
 Decided, not built: the heading rules marked `required` read as one set.
 
-On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with `required = true`, and holds
 `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by the headings `## 1. Terms`, `### 1.1 Scope`, `### 1.2.
 Units` and `## Notes`:
@@ -12584,7 +12579,7 @@ Units` and `## Notes`:
 
 Decided, not built: the heading rules marked `required` read as one set.
 
-On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of one heading rule, `number` `"{label}. "` with `required = true`, and one item rule, `code` `"{label}. "` with
 `scope = "parent"`, and holds `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by `## 1. Terms`, the
 item `- D1. Frames are length-prefixed.` and `## Notes`:
@@ -12599,7 +12594,7 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
 
 Decided, not built: the refusal of a heading rule outside the required set.
 
-On a fixture of schema 15 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
+On a fixture of schema 14 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
 "` with `required = true` at index 0 and `section` `"{label} "` with no `required` at index 1, and holds `SPEC-1.md`,
 whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 - `tessr setup validate` exits 1 for one finding, `E-CONFIG-SCHEMA` located at
@@ -12614,7 +12609,8 @@ whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 
 ## AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
 
-Decided, not built: schema 15.
+Decided, not built: withdrawn, never to be built, for its owner to retire; schema 14 carries the heading rules marked
+`required` read as one set.
 
 On a fixture whose configuration states `schema = 14` and is otherwise valid under schema 15, its Registry `specs`
 declaring a Document form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with
@@ -12624,6 +12620,22 @@ declaring a Document form of two heading rules, `section` `"{label}. "` and `sec
 - `tessr check` exits 1 for that one finding and names no `E-FORM-LABEL`;
 - after `schema = 15` is written and nothing else, `tessr setup validate` and `tessr check` exit 0;
 - `tessr init` in a repository with no configuration writes `schema = 15`.
+
+## AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
+
+Decided, not built: a directive on a line that holds a foreign name.
+
+On a fixture whose repository declares the name `State` and a scope `pub`, fetched, that declares the name `Desired
+state`, and that holds a markdown file `docs/names.md` whose line 3 reads `Read pub::Desired State first. <!--
+tessr:ignore a quoted sentence -->`:
+- `tessr check` exits 0 or 1, never 2, and names no finding located in `docs/names.md`; it prints `directives: 1 line
+  unread in 1 file, 1 token on them (tessr check --json lists them)`, and its `--json` item of that directive has one
+  `unread`, of kind `"name"`, written `pub::Desired State`, at the column of `pub`;
+- `tessr brief State` and `tessr brief pub::Desired state` list no citer on that line;
+- the same holds of a `<!-- tessr:ignore-next-line a quoted sentence -->` on line 3 above that sentence on line 4,
+  the item's `target` 4;
+- on the same line without the directive, the foreign Citation `pub::Desired State` is verified, `tessr brief State`
+  lists no citer on it, and no line begins `directives:`.
 
 ## AC-534 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
 
