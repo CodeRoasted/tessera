@@ -77,7 +77,7 @@ be missing from the brief.
     padded-id bullets name `strict`. The
     User guide's UG-8.1 states the policy, and its padded-token errors (UGD-20) name `strict`. AC-466 holds the
     test.
-- **A Registry may be read without the dash** (*amended* on 2026-12-09, RUL-draft-10460f-1; decided, not built). A
+- **A Registry may be read without the dash** (*amended* on 2026-12-09, RUL-203; decided, not built). A
   Registry declares the separator its ids are written with, `id_separator`, the dash by default or none, and whether
   a token of the other separator is a Citation too, `cite_separator` (ADR-4.2). No Registry is read without a dash
   unless its configuration says so.
@@ -403,4 +403,4 @@ be missing from the brief.
 - AC-387 — Every file has one of four outcomes, exclude, history, debt or normal: each is in the graph, judged, blocking and counted exactly as its row of the table says
 - AC-388 — Schema 14 renames citations.record to citations.history with no alias, and citations.debt holds files, each one path exactly, never a pattern or a folder
 - AC-466 — Under the relaxed cite policy, the default, a Citation reads an id whatever the leading zeros of its number, in every reader; strict keeps E-CITE-PADDED and E-CITE-WIDTH
-- AC-draft-10460f-3 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
+- AC-527 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose

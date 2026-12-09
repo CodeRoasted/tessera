@@ -12308,7 +12308,7 @@ with other bytes, so the package on disk is of build `B'`.
 - The engine refuses so where the rewritten file is a module no request had imported before the rewrite, and
   where only the version its package's metadata states changed.
 
-## AC-draft-10460f-2 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
+## AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
 
 Decided, not built: the key `id_separator`.
 
@@ -12343,7 +12343,7 @@ where a markdown document writes, in prose, `E0277`, `E0277.examples`, `E0999`, 
   without a separator`; with one token without a separator and five with a dash it writes no `id_separator` line;
   in neither case does it write `cite_separator`.
 
-## AC-draft-10460f-3 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
+## AC-527 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
 
 Decided, not built: the key `cite_separator`.
 
@@ -12371,7 +12371,7 @@ markdown document writes `NOTE-12`, `NOTE12`, `NOTE-012`, `NOTE012`, `NOTE7` and
 - on a fixture with no configuration whose files write tokens of `NOTE` in both spellings, `tessr setup declare
   notes --prefix NOTE` writes no `cite_separator` line.
 
-## AC-draft-10460f-4 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
+## AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
 
 Decided, not built: the foreign Address without a separator.
 

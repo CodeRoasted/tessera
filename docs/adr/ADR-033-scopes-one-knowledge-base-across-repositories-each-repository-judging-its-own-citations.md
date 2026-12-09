@@ -56,7 +56,7 @@ the public half once the public repository exists.
   `SCOPE` the scope grammar of section 2.1, `PREFIX` any `[A-Z][A-Z0-9]{0,7}`, the prefix grammar of the
   configuration, `n` and `segment` as UG-8.1 and UG-8.2 define them. It is read in the same places as a Citation:
   outside markdown code, a markdown link's destination included, a non-markdown file read whole.
-  - *Amended* on 2026-12-09 (RUL-draft-10460f-1; decided, not built): **written without a separator, a foreign
+  - *Amended* on 2026-12-09 (RUL-203; decided, not built): **written without a separator, a foreign
     Address is read only after a declared scope.** `<scope>::`, a prefix of the grammar that ends in a letter, and
     digits, with the segments of any Citation, is a foreign Citation where `[scopes.<scope>]` is declared:
     `ercs::ERC20`. Its trailing digits are its number. After any other word it is no token, and never
@@ -473,4 +473,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-435 — A foreign name Citation is verified, refused or unverified at its scope's fetched coordinate, and a renamed name's citation is rewritten by fix
 - AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope
 - AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row
-- AC-draft-10460f-4 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
+- AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration

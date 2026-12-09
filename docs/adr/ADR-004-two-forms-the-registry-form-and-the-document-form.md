@@ -102,7 +102,7 @@ Tessera must work on their documents as they are, without guessing.
       that had one: a search for the community's spelling stops finding the citations its agents write, and tools of
       that community that read the padded form miss them. Built with a gap, a surface that misses the width prints the
       other spelling beside the first; the criterion reads every answer of a fixture for an id written off the width.
-  - *Amended* on 2026-12-09 (RUL-draft-10460f-1; decided, not built): **a Registry may declare that its ids are
+  - *Amended* on 2026-12-09 (RUL-203; decided, not built): **a Registry may declare that its ids are
     written without a separator.** `registries.<key>.id_separator` is `"-"`, the default, or `""`. With
     `id_separator = ""`
     Tessera writes the id of number 277 as `E277`, with `id_width = 4` as `E0277`, and a section's Address as
@@ -398,4 +398,4 @@ Tessera must work on their documents as they are, without guessing.
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
-- AC-draft-10460f-2 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
+- AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes

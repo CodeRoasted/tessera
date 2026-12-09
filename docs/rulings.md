@@ -2082,7 +2082,7 @@ not built.
 
 **Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
 
-## RUL-draft-10460f-1 — A Registry may write its ids without a separator, read at exactly the digits Tessera writes; either separator is read only where declared, and no rewriter changes one
+## RUL-203 — A Registry may write its ids without a separator, read at exactly the digits Tessera writes; either separator is read only where declared, and no rewriter changes one
 
 **Date:** 2026-12-09.
 
@@ -2114,5 +2114,5 @@ The decisions rest on a prototype tokenizer run on 2026-12-09 over the pinned cl
 ethereum/EIPs, ethereum/ERCs and rust-lang/rfcs and over Tessera's source repository, and on a hand check of seeded
 samples of its candidates. Every point is decided and not built.
 
-**Informs:** RUL-182; RUL-199; ADR-4.2; ADR-7.2; ADR-7.5; ADR-33.2.2; AC-draft-10460f-2; AC-draft-10460f-3;
-AC-draft-10460f-4.
+**Informs:** RUL-182; RUL-199; ADR-4.2; ADR-7.2; ADR-7.5; ADR-33.2.2; AC-526; AC-527;
+AC-528.
