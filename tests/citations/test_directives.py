@@ -438,6 +438,15 @@ def test_ac524_explain_prints_each_directive_code(world):
         assert result.code == 0 and code in result.out, shown(result)
 
 
+def test_ac524_explain_of_an_unknown_id_names_the_directive_beside_the_code_span_and_the_exclusion(world):
+    """AC-524 as amended (ADR-7.2): the `next:` of `E-CITE-UNKNOWN` names no exemption, so its meaning names each of
+    the three, the directive with its reason among them."""
+    result = world.tessr(world.root, "explain", "E-CITE-UNKNOWN")
+    meaning = " ".join(result.out.split())
+    named = [word for word in ("code span", f"{IGNORE} <reason>", "citations.exclude") if word in meaning]
+    assert result.code == 0 and len(named) == 3, f"named {named} of three:\n" + shown(result)
+
+
 def test_ac523_a_prompt_has_no_directive_and_the_prompt_hint_names_its_id(world):
     repo = fixture(world, {})
     printed = hook_printed(world, repo, f"NOTE-3 # {IGNORE} a prompt")

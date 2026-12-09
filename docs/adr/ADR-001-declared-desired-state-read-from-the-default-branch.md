@@ -178,7 +178,7 @@ about which registries exist, and so about which numbers they own.
     to judge holds the value under its earlier meaning. A key moved or removed still bumps the schema before any
     release, since the tool that reads the new shape cannot read the old one, where a new meaning leaves the old file
     readable. **Schema 14 also absorbs the heading rules marked `required` read as one set, and a heading rule outside
-    the set beside it refused** (decided, not built; ADR-4.2).
+    the set beside it refused** (ADR-4.2).
 - **Two changes of shape never share a bump.** Each lands with its own build, alone, numbered in the order the
   builds land, so that no build waits for another to carry its key, and the commit that makes a bump holds one
   shape's change. A contract that names a schema's number names that order, and is amended when the order changes.

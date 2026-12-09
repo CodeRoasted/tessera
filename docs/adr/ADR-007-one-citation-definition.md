@@ -343,10 +343,10 @@ be missing from the brief.
       fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`.
     - `E-CITE-UNKNOWN` names no exemption, in a text read whole as anywhere (ADR-26.2.24.7, RUL-206): its
       `next:` is the fetch or the correction alone, and `tessr explain E-CITE-UNKNOWN` names the code span,
-      `tessr:ignore <reason>` and `citations.exclude` (the directive there decided, not built). Its actions rewrite
-      nothing, so no choice is needed to keep `tessr fix` off a fixture, as `E-CITE-PADDED`'s is; and an agent acts
-      on its `next:` alone, where a directive offered for an unknown id would make the default of the risk ADR-7.2
-      accepts, a wrong id taken out in place of the right one.
+      `tessr:ignore <reason>` and `citations.exclude`. Its actions rewrite nothing, so no choice is needed to keep
+      `tessr fix` off a fixture, as `E-CITE-PADDED`'s is; and an agent acts on its `next:` alone, where a directive
+      offered for an unknown id would make the default of the risk ADR-7.2 accepts, a wrong id taken out in place of
+      the right one.
 
     In a markdown file's body, `E-CITE-PADDED` keeps `next: tessr fix`, an example there being written in a code
     span. Every such `next:` still ends each command's clause (AC-39). **What breaks if this is

@@ -12412,7 +12412,7 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
 - a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore a fixture` passes `tessr check
   --tree <rev>` with exit 0, on a default branch that holds no directive, and the run prints the `directives:` line;
 - in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` names no exemption, as AC-369 states, and
-  `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>` (decided, not built: the explanation); under `cite_policy = "strict"` and a
+  `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>`; under `cite_policy = "strict"` and a
   template that pads to three digits the `next:` of `E-CITE-WIDTH` of `NOTE-0003` ends `; if it cites another
   numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;
@@ -12557,8 +12557,6 @@ scope, and where a markdown document of `app` writes `lib::E0277`, `lib::E0277.e
 
 ## AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 
-Decided, not built: the heading rules marked `required` read as one set.
-
 On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with `required = true`, and holds
 `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by the headings `## 1. Terms`, `### 1.1 Scope`, `### 1.2.
@@ -12577,8 +12575,6 @@ Units` and `## Notes`:
 
 ## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 
-Decided, not built: the heading rules marked `required` read as one set.
-
 On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of one heading rule, `number` `"{label}. "` with `required = true`, and one item rule, `code` `"{label}. "` with
 `scope = "parent"`, and holds `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by `## 1. Terms`, the
@@ -12591,8 +12587,6 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
   (token) in this heading`.
 
 ## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
-
-Decided, not built: the refusal of a heading rule outside the required set.
 
 On a fixture of schema 14 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
 "` with `required = true` at index 0 and `section` `"{label} "` with no `required` at index 1, and holds `SPEC-1.md`,

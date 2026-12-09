@@ -12,6 +12,12 @@ EXIT_OK = 0
 EXIT_REFUSED = 1
 EXIT_ENVIRONMENT = 2
 
+IGNORE = "tessr:ignore"
+"""The directive that takes its own line out of the Citation scope (ADR-7.2): written here, below every domain, since
+the catalog names it (`E-CITE-UNKNOWN`) and `foundation` imports no other domain (ADR-19)."""
+NEXT_LINE = IGNORE + "-next-line"
+"""The directive that takes the line after its own out of the Citation scope (ADR-7.2)."""
+
 @dataclass(frozen=True)
 class Code:
     """One code of the catalog: the exit a refusal carrying it ends with, what it means in one to three sentences,
@@ -745,7 +751,8 @@ CATALOG: dict[str, Code] = {
          "A Citation names an id the Ledger view of its Registry does not hold. Above the view, the number may "
          "have been granted in another clone since the last fetch, so fetch before anything else, and never mint "
          "to make it resolve: a mint grants the next number, never the one cited. An id written as an example "
-         "goes in a code span, and a file of fixtures in citations.exclude."),
+         f"goes in a code span, a line of fixtures takes {IGNORE} <reason>, and a file of fixtures goes in "
+         "citations.exclude."),
         "docs/user-guide-depth/020-errors-by-code.md#37-citations-and-links"),
     "E-CITE-SECTION": Code(
         EXIT_REFUSED,

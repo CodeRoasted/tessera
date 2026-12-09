@@ -251,11 +251,14 @@ MISSING_LABEL = "a heading lacks a required label"
 """The message of the `E-FORM-LABEL` a heading without its required label gets (UG-16.3, AC-49)."""
 
 
-def missing_label_next(rule: LabelRule, entry_id: str) -> str:
-    """That refusal's `next:` (UG-16.3, AC-49): the label as a heading of `entry_id` holds it, `{{` and `}}` as single
+def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
+    """That refusal's `next:` (UG-16.3, AC-49, ADR-4.2): each required heading rule's label as a heading of `entry_id`
+    holds it, in the order the form declares them, joined by `, ` and the last by ` or `; `{{` and `}}` as single
     braces, the identity fields as that entry's and the label field as `<label>`, so a reader copies the syntax rather
     than the configuration's escape."""
-    return f'write the label as "{render_label(rule, "<label>", entry_id)}" ({rule.shape}) in this heading'
+    written = [f'"{render_label(rule, "<label>", entry_id)}" ({rule.shape})' for rule in rules]
+    listed = written[0] if len(written) == 1 else f"{', '.join(written[:-1])} or {written[-1]}"
+    return f"write the label as {listed} in this heading"
 
 
 @dataclass(frozen=True)
@@ -647,6 +650,8 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
     compiled = [compile_rule(rule) for rule in form.labels]
     heading_rules = [rule for rule in compiled if rule.rule.on == "heading"]
     item_rules = [rule for rule in compiled if rule.rule.on == "item"]
+    # The heading rules marked `required`, one set (ADR-4.2): every heading below the title carries one's label.
+    required = tuple(rule.rule for rule in heading_rules if rule.rule.required)
     errors: list[FormError] = []
 
     def labels_of(text: str, rules: list[_Compiled]) -> list[tuple[_Compiled, LabelMatch]]:
@@ -663,10 +668,8 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
     nodes: list[Node] = []
     candidates: list[tuple[Node, int]] = []
 
-    def chosen(text: str | None, rules: list[_Compiled], line: int, column: int) -> tuple[_Compiled, LabelMatch] | None:
-        if text is None:
-            return None
-        matches = labels_of(text, rules)
+    def chosen(text: str | None, matches: list[tuple[_Compiled, LabelMatch]], line: int, column: int
+               ) -> tuple[_Compiled, LabelMatch] | None:
         if len(matches) > 1:
             errors.append(_label_error(line, column + 1, "two label rules match one node", text,
                                        "change the node's text so that one rule matches, or narrow a rule"))
@@ -692,11 +695,11 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         return None
 
     for index, heading in enumerate(sections):
-        match = chosen(heading.text, heading_rules, heading.line, heading.column)
-        for rule in heading_rules:
-            if rule.rule.required and (match is None or match[0] is not rule):
-                errors.append(_label_error(heading.line, heading.column + 1, MISSING_LABEL,
-                                           heading.text or "an empty heading", missing_label_next(rule.rule, entry_id)))
+        matches = labels_of(heading.text, heading_rules) if heading.text is not None else []
+        match = chosen(heading.text, matches, heading.line, heading.column)
+        if required and not any(rule.rule.required for rule, _ in matches):
+            errors.append(_label_error(heading.line, heading.column + 1, MISSING_LABEL,
+                                       heading.text or "an empty heading", missing_label_next(required, entry_id)))
         if match is None:
             continue
         rule, found = match
@@ -720,7 +723,8 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         candidates.append((node, heading.column + found.start))
     item_labelled: dict[int, str] = {}
     for item in items:
-        match = chosen(item.text, item_rules, item.line, item.column)
+        match = chosen(item.text, labels_of(item.text, item_rules) if item.text is not None else [], item.line,
+                       item.column)
         if match is None:
             continue
         rule, found = match

@@ -677,7 +677,10 @@ def _storage_path(key: str, *names: str) -> tuple[str, ...]:
 
 
 def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
-    """`required = true` only with `on = "heading"` (UG-15.3): a schema rule the subset cannot express."""
+    """Two rules of a Document form's label rules the schema subset cannot express (UGD-15.9): `required = true` only
+    with `on = "heading"` (UG-15.3); and the heading rules marked `required` read as one set (ADR-4.2), so a heading
+    rule not marked beside one that is is refused at that rule, one error per rule, `required = false` written out
+    counting as not marked. A rule whose `on` or `required` the schema already refused is not judged again."""
     out: list[Diagnostic] = []
     registries = reg.get("registries") if isinstance(reg, dict) else None
     if not isinstance(registries, dict):
@@ -698,6 +701,22 @@ def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                                   "required = true is allowed only on a heading rule", 'on = "heading"',
                                   f"on = {describe(rule.get('on'))}", "remove required from this item rule",
                                   "required", path=REGISTRIES_FILE))
+        headings = [(index, rule) for index, rule in enumerate(labels)
+                    if isinstance(rule, dict) and rule.get("on") == "heading"]
+        if not any(rule.get("required") is True for _, rule in headings):
+            continue
+        form = dotted(("registries", key, "document"))
+        for index, rule in headings:
+            path = ("registries", key, "document", "labels", index)
+            if rule.get("required") is True or any(f"{REGISTRIES_FILE}#{dotted(path + (name,))}" in flagged
+                                                   for name in ("on", "required")):
+                continue
+            found = f"required = {describe(rule['required'])}" if "required" in rule else "no required"
+            out.append(Diagnostic("E-CONFIG-SCHEMA", f"{REGISTRIES_FILE}#{dotted(path)}",
+                                  "a heading rule not marked required beside a heading rule marked required",
+                                  "required = true", found,
+                                  f"add required = true to this rule, or remove required from every heading rule of "
+                                  f"{form}", "required", path=REGISTRIES_FILE))
     return out
 
 

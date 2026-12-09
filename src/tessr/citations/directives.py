@@ -16,10 +16,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-IGNORE = "tessr:ignore"
-"""The directive that takes its own line out of the Citation scope (ADR-7.2)."""
-NEXT_LINE = IGNORE + "-next-line"
-"""The directive that takes the line after its own out of the Citation scope (ADR-7.2)."""
+from ..foundation.errors import IGNORE, NEXT_LINE
+
 LINE = "line"
 """The `form` of an `IGNORE` directive (ADR-8.2)."""
 NEXT = "next-line"
