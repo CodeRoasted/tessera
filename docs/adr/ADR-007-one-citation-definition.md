@@ -190,8 +190,9 @@ be missing from the brief.
     `if it is a fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`, and for
     `E-CITE-WIDTH` `if it cites another numbering, write tessr:ignore <reason> on its line, or list its file in
     citations.exclude`, with nothing after it. In a markdown file's body every `next:` is unchanged: a code span
-    stays the remedy for one token, offered as the last bullet of this section rules. AC-78, AC-369 and AC-371
-    state the two clauses so once they are built.
+    stays the remedy for one token, offered as the bullet "A code span is offered only for a file's name" below
+    rules. AC-78, AC-351, AC-369 and AC-371, and the `next:` lines of ADR-26.2.24.1, state the two clauses so once
+    they are built.
   - **Why no block.** A block's end can be lost in an edit, and every line after it is then unread with no
     finding. Each directive reaches one line, so the most a wrong one hides is one line.
   - **Why the line, not the token.** A text read whole has no markup Tessera reads, so a token there could only
