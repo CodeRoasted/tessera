@@ -121,7 +121,10 @@ on the remote, and in Local mode in the repository. With the remote reachable, t
 the clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera/fetched-reset/<remote>/*`,
 `refs/tessera/fetched-floor/<remote>/*`) and its high-water marks may move to the remote's heads, and only to them;
 with the remote unreachable they are byte-unchanged. With the remote reachable and a Ledger the clone saw rewound
-on the remote, the mint exits 1 with `E-ALLOC-REGRESSION` and writes no file. A directory Registry's draft is written at `<storage>/<id>.md`,
+on the remote, the mint exits 1 with `E-ALLOC-REGRESSION` and writes no file. Decided, not built, for the two
+sentences before this one: the mint reads nothing from the remote, reachable or not, its view and marks stay
+byte-unchanged in every mode, and a Ledger rewound on the remote is refused by the validation, as AC-534
+states. A directory Registry's draft is written at `<storage>/<id>.md`,
 whatever the file-name template. Without `--provisional`, the same mint with the
 remote reachable, and in Local mode, returns a final id.
 
@@ -5690,6 +5693,12 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
     error) keeps every number of that commit granted and its `map` lines recorded; sync exits 1 naming the draft,
     and the next sync, once the cause is fixed, renames each draft of that commit to its recorded number and
     grants no other. Sync stops there: the registries after it are not tried.
+  - Decided, not built, for the two clauses before this one (AC-535, AC-536): every
+    Registry's commit is built, and its refusals found, before one push carries them all. A final path held by
+    another file, or too long, found on the heads the sync fetched, refuses every Registry, every Ledger head
+    unchanged. Found on a head that a lost race brought, it refuses after the ledgers that landed. Which Registry
+    landed is read Ledger by Ledger from the read-back, never by key order: the refusal names each that landed, with
+    its ids, and each that did not, and the next sync grants only what did not land.
   - **How each case is proven.** The class `E-ALLOC-*` at a Registry after another was granted is proven with a
     bare remote whose `update` hook refuses `refs/tessera/alloc/tasks` alone (`E-ALLOC-REMOTE`): `adr` and `notes`
     stay granted, `tasks` is not. A lost race shares that branch of sync and is proven by the allocator's own
@@ -10997,7 +11006,8 @@ Each of these, alone, makes the mint fetch first, then push, then read back, as 
   a row refused, a convergence refused) is computed on heads that mint fetched, and a mint that has not fetched
   prints none.
 
-`tessr mint --provisional` and `tessr mint --plan` run the git commands they ran before. In Local mode a mint runs
+`tessr mint --plan` runs the git commands it ran before. `tessr mint --provisional` runs the git commands it ran
+before; decided, not built: it runs none against the remote (AC-534). In Local mode a mint runs
 no fetch and no push. `tessr adopt`, `tessr retire`, `tessr relink`, `tessr sync` and every other command that
 writes a Ledger fetch before they push.
 
@@ -12624,3 +12634,116 @@ tessr:ignore a quoted sentence -->`:
   the item's `target` 4;
 - on the same line without the directive, the foreign Citation `pub::Desired State` is verified, `tessr brief State`
   lists no citer on it, and no line begins `directives:`.
+
+## AC-534 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
+
+Decided, not built.
+
+A draft mint reads nothing from the remote. Remote mode, clone `a` of a bare remote that declares the directory
+registries `adr` and `tasks`, converged; the git commands of `a`'s engine and client are traced by the test.
+
+- **No command reaches the remote.** Each of `tessr mint adr "<title>" --provisional`, `tessr mint adr "<title>"
+  --provisional --also "<title>"`, `tessr mint tasks "<title>" --provisional`, and `tessr mint adr "<title>"` in a tree
+  whose Moves file holds the line `drafting`, runs no `fetch`, no `push`, no `ls-remote` and no other git command that
+  reaches the remote. Each prints the Provisional ids and paths, and writes the files, that the same mint prints and
+  writes with the remote unreachable. Every ref under `refs/tessera/` of the clone, the fetched refs and the
+  High-water marks among them, and of the remote is byte-unchanged.
+- **Nothing remote changes what it returns.** With `b`'s mint in `adr` landed after `a`'s last fetch, the same mints
+  print the same lines as without it.
+- **A regression is found by the validation.** `adr`'s Ledger, which `a` saw at head `H`, is forced back on the
+  remote to `H`'s parent. `tessr mint adr "<title>" --provisional` exits 0 with its Provisional id. `tessr sync` then
+  exits 1 with `E-ALLOC-REGRESSION` naming `H`, its `next:` the push AC-11 gives, and grants and renames nothing;
+  in the drafting tree, `tessr draft stop --plan` refuses the same. After the push from that `next:`, `tessr sync`
+  grants the draft the number after the last one `H` records.
+- **The rest is unchanged.** `tessr mint adr "<title>" --plan` runs the git commands it ran before. A mint without
+  `--provisional`, in a tree that does not draft, fetches or pushes first as AC-472 states.
+
+## AC-535 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
+
+Decided, not built.
+
+A command that writes several ledgers in one step pushes them in one push, then reads them back with one fetch.
+Remote mode, clone `a` of a bare remote that declares the directory registries `adr`, `notes` and `tasks`,
+converged; the git commands of `a`'s engine are traced by the test.
+
+- **One push per step.** Each of these runs, for its step, exactly one `push`, then one `fetch`, its read-back:
+  - a branch holding one draft in `adr` and one in `tasks`, synced with `tessr sync` on a branch that does not
+    draft, and validated with `tessr draft stop --plan`, then `tessr draft stop --digest <digest>`, on a branch that
+    drafts;
+  - `tessr adopt` of one candidate file in `adr` and one in `tasks`;
+  - `tessr mint adr "<title>"` and `tessr mint tasks "<title>"`, waiting together in the engine's queue when a cycle
+    starts (AC-9).
+- **The push's form.** For each Ledger, the push carries `--force-with-lease=refs/tessera/alloc/<key>:<head>`,
+  `<head>` the head the step read, and `<commit>:refs/tessera/alloc/<key>`, `<commit>` a child of `<head>`. It carries
+  neither `--atomic` nor `--force`.
+- **Flat in registries.** Branches holding one draft in `adr`; one in `adr` and one in `tasks`; one in each of `adr`,
+  `notes` and `tasks`. Validated, each runs the same git commands against the remote, by name and count, each grants
+  every draft and exits 0, and each prints its grants in key order.
+- **Steps in their order.** A drafting branch that ends an Entry of `adr` and one of `tasks` (`tessr retire <id>`,
+  drafted) and holds one draft in each: its validation runs two pushes, the acts' then the grants', each carrying
+  both ledgers and followed by its read-back.
+- **A mint across registries.** Where `a` meets AC-472's conditions in both `adr` and `tasks`, the two queued mints
+  run one push carrying both ledgers, then one fetch, and no fetch before the push. Where `a` meets them in `adr`
+  alone, they run one fetch, one push carrying both, and one fetch.
+- **Local mode** runs one `git update-ref` per Ledger, with its old value, and no push, as before.
+- **Convergence** writes as before: creating the ledgers of `adr`, `notes` and `tasks` runs one push per Ledger.
+
+## AC-536 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
+
+Decided, not built.
+
+A write of several ledgers that lands in part is judged Ledger by Ledger, and the next attempt grants only what did
+not land. Clones `a` and `b` of a bare remote that declares the directory registries `adr`, `notes` and `tasks`,
+prefixes `DEC`, `NOTE` and `TK`, converged. In `a`, a branch holds `DEC-draft-<a6>-1` in `adr`, and `TK-draft-<a6>-2`
+and an `adopt` line naming a candidate file in `tasks`. The branch is applied by `tessr sync` on a branch that does
+not draft, and again, from the same start, by the validation of a branch that drafts; each clause holds for both.
+Where a clause says *in the window*, the change is made on the remote after `a`'s last fetch and before its push,
+injected by the test; the git commands of `a`'s engine are traced.
+
+- **One Ledger lost.** `b` mints in `tasks` in the window. `a`'s first push moves `adr`'s ref and not `tasks'`. `a`
+  renames `adr`'s draft, then pushes `tasks'` commit alone, a child of `b`'s head, and exits 0. `adr`'s draft gets
+  the number the plan listed. `tasks'` draft and candidate get the two numbers after `b`'s, in grant order. The
+  remote's `adr` Ledger holds one commit of `a`'s more; its `tasks` Ledger holds `b`'s commit, then `a`'s.
+- **Both lost.** `b` mints in `adr` and in `tasks` in the window. `a` runs two pushes, each carrying both ledgers,
+  and exits 0, every grant made once.
+- **Landed, then built on.** A `post-receive` hook of the remote writes a Ledger commit on top of `a`'s commit of
+  `adr` before `a`'s read-back (AC-494). `a` runs one push, judges `adr` landed, and exits 0 with its number.
+- **One ref refused by the remote.** The remote's `update` hook refuses `refs/tessera/alloc/tasks` alone, with a
+  stated reason. `a` runs one push, which moves `adr`'s ref alone, and exits 2 with `E-ALLOC-REMOTE` quoting that
+  reason; its message ends `; already landed: adr (DEC-<n>); not landed: tasks`. `adr`'s draft is renamed and the
+  lines of the Moves file that it consumed deleted; `tasks'` draft, candidate and lines are unchanged. With the hook
+  removed, the next attempt runs one push, which carries `tasks` alone, and exits 0; `adr` gets no commit and its
+  draft no second number.
+- **Lost every time.** `b` mints in `tasks` before each push of `a`, with the clock and the sleep of `a`'s engine
+  injected as AC-520 injects them, attempts of 12.8 s. `a`'s first push lands `adr`. `a` is refused after its eighth
+  push, the second to the eighth carrying `tasks` alone: `E-ALLOC-CONTENTION`, exit 2, located at
+  `refs/tessera/alloc/tasks`, its `found` `8 lost attempts`, its message ending `; already landed: adr (DEC-<n>);
+  not landed: tasks`. With `b` minting before the first seven pushes only, `a`'s eighth push lands `tasks`, and `a`
+  exits 0.
+- **Refused while built again.** `b` mints in `tasks` in the window, and the test has placed in `a`'s tree a file at
+  the final path that the number after `b`'s renders for `tasks'` draft. `a` runs one push and is refused
+  `E-SYNC-CONFLICT` at that path, exit 1, its message ending `; already landed: adr (DEC-<n>); not landed: tasks`.
+  `adr` is granted and written; `tasks` is not granted. With a draft in `notes` too, and `b` minting in `notes` and
+  `tasks` in the window, the message ends `; already landed: adr (DEC-<n>); not landed: notes, tasks`, and `a` makes
+  no second push. With the file moved away, the next attempt runs one push, which carries every Ledger that did not
+  land, and exits 0.
+- **A regression at the read-back.** No draft in `notes`; `notes`' Ledger, which `a` saw, is forced back on the
+  remote in the window. `a` runs one push, which lands `adr` and `tasks`, then exits 1 with `E-ALLOC-REGRESSION`
+  naming `refs/tessera/alloc/notes`, its message ending `; already landed: adr (DEC-<n>); tasks (TK-<m>, TK-<m+1>)`.
+  No file of the tree changes. The remote's `adr` and `tasks` ledgers hold the grants, with their `map` lines.
+- **A read-back that fails.** The test makes the fetch after `a`'s push fail, the push having landed both ledgers:
+  `E-ALLOC-REMOTE`, exit 2, and no file of the tree changes. The same holds where the test stops `a`'s engine after
+  the push and before its read-back.
+- **The next attempt after those three.** With the cause removed (the push from `E-ALLOC-REGRESSION`'s `next:`, the
+  remote reachable, the engine started again), the next attempt runs no push. It renames each draft to the number
+  its Ledger's `map` records, deletes the `adopt` line as consumed, rewrites every Citation of the drafts, and exits
+  0. Each of `adr` and `tasks` holds exactly one row per grant.
+- **Never twice under load.** `a` syncs 50 times in a row on a branch that does not draft, each time after `tessr
+  mint --provisional` in `adr` and in `tasks`, while `b` mints 100 times in each of `adr` and `tasks`, alternating,
+  each mint its own process. In each Registry every number returned is distinct, the Ledger holds one row for each
+  and no row that no command returned, and each `map` line names a number whose row is that draft's. AC-10 holds.
+- **Across registries, the other commands.** `tessr adopt` of one candidate in `adr` and one in `tasks`, with the
+  `update` hook refusing `tasks` alone, exits 2 with its message ending `; already landed: adr (DEC-<n>); not
+  landed: tasks`, and the next `tessr adopt` of the `tasks` candidate adopts it alone. Two queued mints in `adr` and
+  `tasks`, `b` minting in `tasks` in the window: each request is answered with its number, `adr`'s from the first
+  push and `tasks'` from the second, the one after `b`'s.
