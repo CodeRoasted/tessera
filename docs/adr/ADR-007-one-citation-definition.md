@@ -151,8 +151,10 @@ be missing from the brief.
     a comment are no reason. A directive whose reason is empty is refused `E-IGNORE-REASON` (ADR-8.2), and still
     takes its line out. Nothing else is judged of a reason, neither its length nor its words. A reason is read by
     nothing, so it may name the token it is about: the reason of `tessr:ignore` is part of the line it names, and
-    the reason of `tessr:ignore-next-line` is not read either, though the rest of its line is. `check --json` lists
-    each directive with its reason.
+    the reason of `tessr:ignore-next-line` is not read either, though the rest of its line is. A token written in a
+    reason, of either form, is no Citation and nothing its directive takes out: a directive is used only by what
+    the rest of the line it names holds (*amended* on 2026-12-09; decided, not built). `check --json` lists each
+    directive with its reason.
   - **Where it is read.** In every file of the scope, on every line outside a markdown file's code spans and its
     fenced and indented code blocks. Tessera reads no language's comments: in a text read whole the writer puts the
     word in a comment of the file's language, `x = "NOTE-3"  # tessr:ignore a constant of the test`, and in a
@@ -174,7 +176,8 @@ be missing from the brief.
     so there is no verdict to select. A Citation that is one, and whose finding a team accepts, belongs to the
     ignore list, which keeps it in the table and waives one verdict of it (ADR-11.2).
   - **A directive that takes nothing out is refused**, `E-IGNORE-UNUSED`, and `check` counts the directives of the
-    tree in every run (ADR-8.2).
+    tree in every run (ADR-8.2). Its `next:` removes the directive and its reason together, so a line whose one
+    token stood in the reason, `# tessr:ignore NOTE-99 is a fixture id`, is left with no token and passes.
   - **Which remedy.** An identifier named like an id is renamed, or its line takes a directive. A fixture or a
     placeholder takes a code span in a markdown file's body, and a directive in a text read whole. An id of another
     numbering written in prose takes a scope declared as not judged, `adrs::ADR012` (ADR-33.2.3), which marks the
@@ -209,6 +212,13 @@ be missing from the brief.
     - *With an unused directive passing.* A directive left on a line after its token went, or moved off it by a
       formatter, takes out whatever is written there next: a Citation added to that line is in no brief, with no
       finding.
+    - *With a token of the reason counted as taken out.* A reason that names its token keeps its directive used
+      after the token leaves the line: `x = 4  # tessr:ignore NOTE-3 is a constant` passes once `NOTE-3` is gone
+      from the code, and the unused directive above passes with it. The rule invites a reason to name its token,
+      so the case it opens is the common one.
+    - *With the reason left behind.* A `next:` that removes the word alone turns `# tessr:ignore NOTE-99 is a
+      fixture id` into `# NOTE-99 is a fixture id`, refused `E-CITE-UNKNOWN`, whose remedy is the directive again:
+      a `next:` that names a loop.
     - *Read inside a longer word.* The word in quotes, and an example of a directive in a one-line string of a
       test, `"x = 1  # tessr:ignore\n"`, would each act on the file that holds the string. Read as a word of its
       own, neither is a directive.

@@ -12369,7 +12369,10 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
 - on the fixture without the three directives `tessr check` prints no line that begins `directives:`, and its
   `--json` answer's `directives` is empty;
 - a line `# tessr:ignore nothing here` that holds no token is refused `E-IGNORE-UNUSED`, exit 1, located at the
-  directive's line and column, its `next:` `remove the directive`; so is a `# tessr:ignore-next-line` and its
+  directive's line and column, its `next:` `remove the directive and its reason`; so is a line `# tessr:ignore
+  NOTE-99 is a fixture id`, whose one token stands in the reason, and once the directive and its reason are removed
+  the line `#` is no finding; so is `x = 4  # tessr:ignore NOTE-3 is a constant`, while on `x = "NOTE-3"  #
+  tessr:ignore NOTE-3 is a constant` the directive's `unread` is the one `NOTE-3` before the comment; so is a `# tessr:ignore-next-line` and its
   reason whose next line holds no token, one on the last line of its file, one whose next line is blank above a
   line that holds `NOTE-3`, a directive of `b.md` whose line holds `NOTE-3` in a code span and nowhere else, a
   directive on a line whose one token is `XYZ-3`, of no declared prefix, a directive on the title line of an Entry

@@ -57,8 +57,9 @@ with, including on the commits that change the configuration itself.
   - **`E-IGNORE-UNUSED`**, exit 1, by C4: a directive of ADR-7.2 whose line holds nothing a directive takes out,
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
-    judged (ADR-33.2.3) are nothing it takes out, and the reason of a `tessr:ignore-next-line` stands on no line
-    it names. It is located at the directive, `<file>:<line>:<column>`, and its `next:` is `remove the directive`.
+    judged (ADR-33.2.3) are nothing it takes out, and neither is a token written in a directive's own reason, of
+    either form (ADR-7.2; *amended* on 2026-12-09, decided, not built). It is located at the directive,
+    `<file>:<line>:<column>`, and its `next:` is `remove the directive and its reason`.
   - **`E-IGNORE-REASON`**, exit 1, by C4: a directive whose reason is empty (ADR-7.2), and that is not unused: an
     unused one has the one verdict `E-IGNORE-UNUSED`, since a reason would not keep it. It is located at the
     directive, and its `next:` is `write the reason after the directive, on its line`.
