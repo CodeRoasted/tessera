@@ -76,7 +76,7 @@ with, including on the commits that change the configuration itself.
     `"link"`, its `column` and its text as `written`. An unused directive's `unread` is empty. A tree with no
     directive prints no such line. `<t>` counts what the named lines would cite were they read, each once, by its
     path, kind, line and column: a foreign name is one name, written as its span, and a declared name inside that span
-    is no second one, since a read line cites none there (decided, not built; RUL-206).
+    is no second one, since a read line cites none there (RUL-206).
   - **What breaks if this is wrong.** Uncounted, the directives of a tree are seen one change at a time and never
     together: its graph thins while every run prints `✓`. With the unused one passing, see ADR-7.2.
 - **Exit 0, 1 or 2, never a warning.** 2 means cannot judge: git missing, a shallow repository

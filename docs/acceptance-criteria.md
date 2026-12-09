@@ -12623,8 +12623,6 @@ declaring a Document form of two heading rules, `section` `"{label}. "` and `sec
 
 ## AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 
-Decided, not built: a directive on a line that holds a foreign name.
-
 On a fixture whose repository declares the name `State` and a scope `pub`, fetched, that declares the name `Desired
 state`, and that holds a markdown file `docs/names.md` whose line 3 reads `Read pub::Desired State first. <!--
 tessr:ignore a quoted sentence -->`:
