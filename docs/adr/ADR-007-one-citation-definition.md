@@ -155,7 +155,7 @@ be missing from the brief.
     each directive with its reason.
   - **Where it is read.** In every file of the scope, on every line outside a markdown file's code spans and its
     fenced and indented code blocks. Tessera reads no language's comments: in a text read whole the writer puts the
-    word in a comment of the file's language, `x = NOTE3  # tessr:ignore a constant of the test`, and in a
+    word in a comment of the file's language, `x = "NOTE-3"  # tessr:ignore a constant of the test`, and in a
     markdown file in an HTML comment, `<!-- tessr:ignore the code of another tool -->`, so that it does not render. An HTML comment alone on its line is a raw HTML
     block, where a directive is read though nothing else is. A text that is no file, a prompt or an address given
     as an argument, has no scope and no directive.
@@ -203,7 +203,7 @@ be missing from the brief.
     - *With no reason asked.* A directive costs one word, and a writer told of a finding writes it without
       deciding anything. Asked for a reason, the least a person writes is two words, and an agent has to say why
       the token is no Citation, in the change a reviewer reads.
-    - *With the reason read.* A reason that names its token, `NOTE3 is a constant`, would make on the directive's
+    - *With the reason read.* A reason that names its token, `NOTE-3 is a constant`, would make on the directive's
       own line the Citation the directive was written against.
     - *With an unused directive passing.* A directive left on a line after its token went, or moved off it by a
       formatter, takes out whatever is written there next: a Citation added to that line is in no brief, with no

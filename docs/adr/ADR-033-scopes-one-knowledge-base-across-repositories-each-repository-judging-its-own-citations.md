@@ -152,8 +152,9 @@ the public half once the public repository exists.
   - **When the scope gains its `url`**, in place of `judged = false`, every token written after it is a foreign
     token as section 2.2 reads it, judged from the next fetch.
   - **A repository with no scope of its own declares none** (section 2.1), this kind included.
-  - **How it divides the work with the directive.** An identifier named like an id cannot take a scope: `const
-    adrs::ADR3` is no program. It is renamed, or its line takes a directive. An id of another numbering written in
+  - **How it divides the work with the directive.** An identifier named like an id cannot take a scope: where a
+    Registry of prefix `NOTE` is read without a dash, `NOTE3` in code is a Citation, and `const adrs::NOTE3` is no
+    program. It is renamed, or its line takes a directive. An id of another numbering written in
     prose takes the scope: the token says what it is, and the rest of its line stays read, where a directive
     takes the whole line out and says nothing of why.
   - **What breaks if this is wrong.**
