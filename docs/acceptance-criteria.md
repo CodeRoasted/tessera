@@ -12768,10 +12768,12 @@ fresh clone" is `git clone -b bump` of the remote with `git remote set-head orig
   - `tessr system fetch` fetches the Default branch and the ledgers (each `refs/tessera/` ref of the view present
     afterwards), then exits 1 with `E-CONFIG-SCHEMA` at `origin/main:.tessera/registries.toml#schema`.
   - Its `next:` names schema N and schema N + 1 and does not contain `repair`.
-  - It fetches no Scope and deletes no Scope store present before it.
+  - It fetches no Scope; with `[scopes.pub]` declared and its store fetched before by a tool of schema N, that store
+    is byte-unchanged.
 - **Local mode.** The same repository in Local mode (`allocator.remote = ""`, `project.default_branch = "main"`),
   `bump` checked out:
-  - `tessr system fetch` exits 0 with `mode: local` and the configuration line of the first bullet.
+  - `tessr system fetch` exits 0, its `--json` carrying `"mode": "local"` and the configuration of the first
+    bullet.
   - `tessr check` exits 0 with 0 findings.
   - With `[scopes.pub]` declared alike in both configurations, the fetch prints `scope pub: fetched`.
 - **Every writer waits.** In the fresh clone of the first bullet, after its fetch, each of these exits 1 with
@@ -12803,12 +12805,12 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
   `tessr system fetch`:
   - the Citation of `pub::DEC-1` is judged as a retired foreign Entry, and `tessr check` reports no finding on it;
   - `pub::DEC-1.2` is refused `E-CITE-SECTION`, its `next:` naming `pub::DEC-2`;
-  - `tessr resolve pub::DEC-1` prints it retired, superseded by DEC-2.
+  - `tessr resolve pub::DEC-1` answers DEC-1 retired, with DEC-2 as its successor.
   - After `pub`'s `tessr sync` records the line and `cit` fetches again, every one of these answers is the same.
 - **A drafted relink.** `pub`'s `main` moves DEC-2's file and edits it in the same commit, with the line that `tessr relink
   DEC-2 <its new path>` drafts. In `cit`, `pub::DEC-2` is verified, at the new path, before the recording.
-- **A line the Scope's own judgement refuses is not applied.** A retirement line naming DEC-9, never granted, as its
-  successor, written by hand:
-  `cit` judges `pub::DEC-1` as `pub`'s Ledger records it, and `pub`'s own `check --tree default` reports the line.
+- **A line the Scope's own judgement refuses is not applied.** With DEC-1's file kept, and a retirement line naming
+  DEC-9, never granted, as its successor, written by hand in `pub`'s Moves file and landed: `cit` judges
+  `pub::DEC-1` as `pub`'s Ledger records it, active and bound, and reports no finding on it.
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
   exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.
