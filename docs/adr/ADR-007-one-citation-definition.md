@@ -336,19 +336,20 @@ be missing from the brief.
   - **In text read whole, a lookalike may be a fixture** (built on 2026-11-18; RUL-166.1). A script, a YAML file or a
     markdown file's front matter holds no markup that exempts a token, so a deliberate fixture there, a padded id or a
     fake one, is a finding like any other, and a `next:` that names only the rewrite or the correction damages it.
-    There, every `E-CITE-PADDED` and `E-CITE-UNKNOWN` names the exclusion beside it, as `E-CITE-WIDTH` does:
+    There, every `E-CITE-PADDED` names the exclusion beside it, as `E-CITE-WIDTH` does:
     - `E-CITE-PADDED` with one rewrite: `if it means ADR-15, write ADR-15; if it is a fixture, write tessr:ignore
       <reason> on its line, or list its file in citations.exclude` (RUL-202). Its rewrite is then one of a choice, so
       `tessr fix` plans none in that text, and `fix_plan.rewrites` still lists it. Its other forms end `; if it is a
       fixture, write tessr:ignore <reason> on its line, or list its file in citations.exclude`.
-    - `E-CITE-UNKNOWN`: its `next:` gains `; if it is a fixture, list its file in citations.exclude` after the
-      correction, before any fetch: `correct the id, or mint the entry with tessr mint adr "<title>"; if it is a
-      fixture, list its file in citations.exclude`, and `if ADR-40 is a typo, correct it; if it is a fixture, list its
-      file in citations.exclude; else …`.
+    - `E-CITE-UNKNOWN` names no exemption, in a text read whole as anywhere (ADR-26.2.24.7, RUL-draft-ee7741-2): its
+      `next:` is the fetch or the correction alone, and `tessr explain E-CITE-UNKNOWN` names the code span,
+      `tessr:ignore <reason>` and `citations.exclude` (the directive there decided, not built). Its actions rewrite
+      nothing, so no choice is needed to keep `tessr fix` off a fixture, as `E-CITE-PADDED`'s is; and an agent acts
+      on its `next:` alone, where a directive offered for an unknown id would make the default of the risk ADR-7.2
+      accepts, a wrong id taken out in place of the right one.
 
     In a markdown file's body, `E-CITE-PADDED` keeps `next: tessr fix`, an example there being written in a code
-    span, and `E-CITE-UNKNOWN` gains `; if it is an example, write it in a code span, or list its file in
-    citations.exclude`. Every such `next:` still ends each command's clause (AC-39). **What breaks if this is
+    span. Every such `next:` still ends each command's clause (AC-39). **What breaks if this is
     wrong:** on a script of deliberate fixtures in a private documentation repository, `tessr fix` rewrote 7 fixture lines, two into a tautology, and 8 fake
     ids were told to be corrected.
   - **A declared label is a declaration.** The text a declared label rule reads as a node's
