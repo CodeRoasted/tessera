@@ -168,13 +168,16 @@ class Bench:
         return sum(1 for path in self.index.rglob("*") if path.is_file()) if self.index.exists() else 0
 
     def edit(self, rel: str, anchor: str, k: int) -> None:
+        """The edit appended to the anchor's line, every other byte of the file as it was, its line ends included."""
         target = self.clone / rel
-        lines = target.read_text("utf-8").split("\n")
+        lines = target.read_bytes().decode("utf-8").split("\n")
         hits = [i for i, line in enumerate(lines) if anchor in line]
         if len(hits) != 1:
             sys.exit(f"anchor {anchor!r} is on {len(hits)} lines of {target}, expected 1")
-        lines[hits[0]] += EDIT.format(nonce=self.nonce, k=k)
-        target.write_text("\n".join(lines), "utf-8")
+        line = lines[hits[0]]
+        end = "\r" if line.endswith("\r") else ""
+        lines[hits[0]] = line[:len(line) - len(end)] + EDIT.format(nonce=self.nonce, k=k) + end
+        target.write_bytes("\n".join(lines).encode("utf-8"))
 
     def restore(self, rel: str) -> None:
         self.git("reset", "-q", "--", rel)
