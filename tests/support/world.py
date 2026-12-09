@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import datetime
+import importlib.resources
+import io
 import json
 import os
 import re
@@ -16,6 +18,7 @@ import sysconfig
 import threading
 import time
 import tomllib
+import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -326,14 +329,31 @@ def refusing_port() -> Iterator[int]:
 def command_shim(directory: Path, name: str, source: str) -> Path:
     """A command `name` in `directory` that runs the Python `source` with this interpreter (AC-189): a Python file whose
     first line names the interpreter, which a POSIX exec and Git for Windows' `sh` both honour, and on Windows a
-    `name.cmd` beside it for the command interpreter and PATHEXT lookups."""
+    `name.exe` beside it, which every Windows lookup runs: CreateProcess by the bare name, as tessr starts git
+    (ADR-29.2.3), the command interpreter and PATHEXT (`windows_launcher`)."""
     directory.mkdir(parents=True, exist_ok=True)
     script = directory / name
     write_lf(script, f"#!{Path(sys.executable).as_posix()}\n{source}")
     script.chmod(0o755)
     if os.name == "nt":
-        write_lf(directory / f"{name}.cmd", f'@"{sys.executable}" "%~dp0{name}" %*\r\n')
+        (directory / f"{name}.exe").write_bytes(windows_launcher(source))
     return script
+
+
+LAUNCHERS = {"win-amd64": "t64.exe", "win-arm64": "t64-arm.exe", "win32": "t32.exe"}
+"""The console launcher distlib, a pinned test requirement, ships for each Windows platform, by `sysconfig`'s name."""
+
+
+def windows_launcher(source: str) -> bytes:
+    """A Windows program that runs the Python `source` with this interpreter, in the form pip writes a console script:
+    distlib's launcher, then a first line naming the interpreter in quotes, then a zip archive whose `__main__.py` is
+    `source`. The launcher starts the interpreter on its own file as the interpreter's child, with the standard handles
+    it was given and the rest of its command line, waits for it and exits with its exit code."""
+    launcher = importlib.resources.files("distlib").joinpath(LAUNCHERS[sysconfig.get_platform()]).read_bytes()
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("__main__.py", source)
+    return launcher + f'#!"{sys.executable}"\n'.encode() + archive.getvalue()
 
 
 ENGINE_STARTS_ENV = "TESSR_TEST_ENGINE_STARTS"

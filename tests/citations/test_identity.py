@@ -4,7 +4,6 @@ repository whose history is part of the fixture, built here from scripted commit
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 from pathlib import Path
@@ -540,7 +539,6 @@ def test_ac59_shallow_honesty_for_citations(world):
     graft.unlink()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="tessr starts git by CreateProcess, which runs no .cmd shim by its bare name")
 def test_ac59_a_git_below_the_floor_refuses_the_judge(world, tmp_path):
     _, full = remote_fixture(world)
     real = shutil.which("git", path=world.env["PATH"])
