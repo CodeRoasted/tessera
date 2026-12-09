@@ -116,8 +116,10 @@ discover it at merge.
     number, the output and the Entry file are those of a mint that fetched first. Where the remote refuses the push,
     nothing was written; the read-back is then the fetch a mint makes first, and the mint goes on from it as the build
     does: convergence on what it brought, its refusals, then the push and the read-back. A mint makes one push at most
-    that no fetch of its own precedes. An operation that grants in several registries makes that push for the first; the
-    others are built on what its read-back brought, after convergence on it. A mint that pushes first takes no
+    that no fetch of its own precedes. A mint that grants in several registries pushes first only where every one of
+    them meets the conditions above, and that one push then carries every one of their commits (*One push for several
+    ledgers*, below; decided, not built; RUL-207). Where one of them does not, the mint fetches first, and
+    its one push carries them all. A mint that pushes first takes no
     turn-taking wait: condition 4 made it idle for a cycle, and no wait is longer.
   - **Never twice.** A number is granted by a Ledger commit `C` whose parent `P` holds the counter it counts from. The
     push asks the remote to move the ref from exactly `P` to `C`, and the mint is won only if the ref reads back as `C`
@@ -138,6 +140,83 @@ discover it at merge.
     means that no push lands but a fast-forward from the commit it names. And where the bullet on git's own fetch says
     that a grant is built on a head its command fetched, a first push is the one exception: it is built on a head the
     remote must hold.
+  - **One push for several ledgers** (decided, not built; RUL-207; AC-535, AC-536).
+    - **The step.** A command that writes several ledgers in one step builds one child commit per Ledger on the heads
+      it read, and finds every refusal on those heads. It then pushes them in one `git push --porcelain`, which
+      carries one `--force-with-lease=<ref>:<commit>` and one `<commit>:<ref>` per Ledger, and no `--atomic`, and
+      reads them all back with one fetch. The steps are:
+      - a mint whose requests span registries (*Contention*, below: group commit);
+      - an adoption of files of several registries (ADR-5.2);
+      - each step of `tessr sync`, and so of a validation, that writes ledgers: the drafted acts it records, the
+        grants of drafts and `adopt` lines, the relinks, the moves, the removals. Each step is one push, and a step
+        is built on what the read-back of the step before it brought.
+
+      Convergence keeps one write per Ledger. Local mode keeps one `git update-ref` per Ledger, with its old value:
+      it costs no round trip.
+    - **Each Ledger is judged alone,** by *Never twice* above, applied to its own ref of the one read-back: landed
+      when the ref reads back as its commit or as a descendant of it, lost otherwise. git's exit status says nothing
+      about one ref, since a push of several refs exits non-zero when any one of them is refused. A ref that reads
+      back at the head it was built on, after a push that exited non-zero, was refused by the remote (a ruleset, a
+      hook), not lost to another clone: that refusal, quoted from git's porcelain line for that ref, refuses the
+      command, as it refuses a single write.
+    - **After the read-back.** Each Ledger that landed is granted, and its files are written in key order: its
+      drafts renamed, their Citations rewritten, the Moves file's lines it consumed deleted. The ledgers that lost are
+      built again on the heads the read-back brought, every refusal found again on those heads, and pushed together
+      in the next push. A Ledger that lands leaves the set. An attempt is one push and its read-back, so each Ledger
+      still in the set has lost every attempt so far, and the bound is a single write's (*The bound*, below). The
+      winner's wait is taken once, before the step's first fetch, at most the longest last cycle among its ledgers
+      for which the evidence holds. Each Ledger a push carried records that attempt as its last write, as condition 4
+      reads it.
+    - **A refusal stops the command,** with no further push. The refusals are: the remote refusing a ref, a refusal
+      found while building again on a new head (a final path that a file holds, a stated number granted meanwhile),
+      `E-ALLOC-CONTENTION`, a regression the read-back found, a read-back that fails. The ledgers that landed stay
+      granted and written. A regression and a failed read-back write no file for the push they follow: the first
+      refuses every side effect of the clone, and after the second the clone does not know what landed. The refusal's
+      message ends `; already landed: <key> (<id>, <id>…)[; <key> (…)]…; not landed: <key>[, <key>]…`, each list in
+      key order, either part left out when it is empty, the ids those the step granted or recorded in that Registry. A
+      Ledger carried by a push whose read-back failed is named in neither part: the clone does not know whether it
+      landed.
+    - **The next attempt keeps what landed.** It is the command run again: `tessr sync`, or the validation's plan
+      and its digest. It reads each Ledger as every sync reads one. A draft that a `map` file records keeps its
+      number, and is renamed to it. An `adopt` line whose candidate a row binds is consumed. An act the Ledger holds
+      is inert. A Ledger that landed therefore gets no commit, and only what did not land is granted, however the
+      attempt before it ended, with no file written included.
+    - **Never twice, and never lost, Ledger by Ledger.** No grant spans two ledgers: a draft, a candidate, an act and
+      a name each belong to one Registry. So *Never twice* holds for each ref of the push on its own, and a landing
+      in part is several single writes, some landed and some not. A grant would be lost only if a Ledger landed and
+      no later attempt read it as landed. The `map` line, the row's locator and the recorded act are in the Ledger
+      commit itself, so whatever reads the Ledger reads them.
+    - **The interleavings.** Clone `a` writes `adr` and `tasks` in one step, `b` writes one of them:
+
+      | What `b` does, and when | `adr` | `tasks` | `a`'s pushes, and its end |
+      |---|---|---|---|
+      | mints in `tasks` between `a`'s fetch and `a`'s push | landed | lost; built on `b`'s head, landed | 2; exit 0 |
+      | mints in both, in the same window | lost, then landed | lost, then landed | 2, both in each; exit 0 |
+      | mints on `a`'s commit of `adr` before `a`'s read-back | landed: a descendant | landed | 1; exit 0 |
+      | mints in `tasks` before each of `a`'s pushes | landed at the first | lost eight times | 8; `E-ALLOC-CONTENTION` |
+      | the remote refuses `tasks` alone | landed | refused, git's words quoted | 1; `tasks` not granted |
+      | mints in `tasks` so that its next number's final path is a file of `a`'s tree | landed | refused when built again | 1; `E-SYNC-CONFLICT` |
+      | rewinds a third Ledger between `a`'s fetch and its read-back | landed, no file written | landed, no file written | 1; `E-ALLOC-REGRESSION` |
+      | none; the read-back fails | landed, no file written | landed, no file written | 1; `E-ALLOC-REMOTE` |
+
+      In each, the next attempt grants what the table leaves ungranted, and gives no Ledger that landed a commit.
+    - **Why not `--atomic`.** It would keep RUL-67's order, at a price: a race lost in any one Ledger loses the
+      step in all of them, so a step's chance of losing an attempt grows with its number of registries, and a
+      validation that touches a busy Registry retries in every other. `--atomic` also does not cover a refusal made
+      before the ref transaction (ADR-13.4), so the read-back would judge each ref all the same.
+    - **What it saves.** Each Registry after the first cost a fetch, a push and a read-back, each a connection of its
+      own: the three operations that are 96 % of section 4's 3.3 s mint against GitHub. With one push, a step's
+      round trips are the same for one Registry and for many.
+    - **What breaks if this is wrong.**
+      - Judged from git's exit status, a Ledger that landed beside one that lost counts as lost. A mint built again
+        grants its titles on the next numbers: the Ledger keeps rows of a grant no command returned, a number
+        granted and lost to its user.
+      - With `--atomic`, a validation over many registries loses to every mint made in any of them during its
+        attempt, and is refused `E-ALLOC-CONTENTION` where one push per Ledger would have landed.
+      - Without the next attempt reading the `map`, a draft whose Ledger landed in a landing in part takes a second
+        number from the retry: one Entry, two numbers.
+      - With the landed ledgers' files held back until every Ledger lands, a refused command leaves granted drafts
+        under their Provisional ids, `E-CITE-STALE` until the next sync: nothing lost, and a red tree for no reason.
   - **The High-water mark's two rules stand, and gain a reader.** A mint is a command that reads the view, so rule 2
     moves the mark to a head git brought before the push is built on it, and a later rewind of that head is refused.
     Rule 1 keeps reading a view behind its mark at the mark, and such a view never carries a first push: built on
@@ -397,9 +476,22 @@ discover it at merge.
   - A mint against an unreachable declared remote refuses (`E-ALLOC-REMOTE`) unless `--provisional` is
     passed. With a reachable remote, or in Local mode, `--provisional` is the explicit choice to refactor.
     Either way the mint grants a Provisional id (`<PREFIX>-draft-<clone6>-<k>`), which cannot be mistaken
-    for a final one, and grants no number. With the remote reachable it fetches every Ledger first and refuses
-    a regressed one, as every mint does, but it writes no ref of the remote: it creates, publishes and stamps no
+    for a final one, and grants no number. It writes no ref of the remote: it creates, publishes and stamps no
     Ledger. Drafting before a Registry's first grant therefore leaves the shared Ledgers as they were.
+  - **A draft mint reads nothing from the remote** (decided, not built; RUL-207; AC-534).
+    `tessr mint --provisional`, and every mint of a tree that drafts (ADR-34.2.9), runs no git command against the
+    remote, whether the remote answers or not: no fetch, no push, no `ls-remote`. It moves no fetched ref and no
+    High-water mark. Its Provisional id depends on the configuration and on the clone's next `k` alone, and every
+    refusal it gives is computed on the clone's own refs, as a drafted name's declaration computes its own.
+    - **Why.** A draft grants nothing, so no read of a Ledger changes what it returns. The fetch it made bought one
+      refusal, a Ledger regressed on the remote, for one round trip: the fetch before a push, 0.7 s of section 4's
+      mint against GitHub. The validation fetches every Ledger before it grants anything, and refuses that
+      regression there, before any number is granted. A draft minted while the remote is unreachable never had that
+      refusal either.
+    - **What breaks if this is wrong.** A user drafts on a clone whose remote Ledger was rewound, and learns of it
+      at the validation instead of at the first draft. No number is granted twice and none is lost, since a draft
+      grants none. The validation's `E-ALLOC-REGRESSION` names the head and the `next:` the draft mint would have
+      named.
   - A mint never finalises a draft, and a draft never blocks a mint.
   - `sync`, after its fetch, grants each Provisional id the working tree states the next number of its Registry. It renames the
     draft's file, rewrites its id line, rewrites every Citation of it with the exact-token rewriter, and
@@ -651,7 +743,8 @@ discover it at merge.
 - **Non-goal:** reusing or renumbering a number, ever.
 - **Not measured yet:** GitLab, Bitbucket and Gitea's handling of custom refs; a remote reached over SSH, and
   `http.proactiveAuth`; a mint that pushes first, against any host; three clones minting at once against a hosted
-  remote.
+  remote; one push of several ledgers, each with its own lease, against any hosted remote, and its cost there
+  (decided, not built; RUL-207).
 
 ## 5. Alternatives rejected
 
@@ -724,3 +817,6 @@ discover it at merge.
 - AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
 - AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
 - AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
+- AC-534 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
+- AC-535 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
+- AC-536 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
