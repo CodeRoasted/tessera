@@ -687,6 +687,9 @@ class CitationTable:
     directives: list[Directive] = field(default_factory=list)
     """Its directives (ADR-7.2), in path, line and column order, each with what it takes out: no citation, lookalike,
     token in a former prefix, foreign Citation, link or name of the line it names is among the table's."""
+    unread_foreign_names: list[ForeignName] = field(default_factory=list)
+    """The foreign names its directives take out (ADR-8.2), read as if their lines were read: the name scan of those
+    lines claims each whole, as it claims `foreign_names`, so a local name inside one is never counted a second time."""
 
     def untracked_judged(self) -> list[str]:
         """The untracked candidates whose citations the table reads (ADR-26.2.17): `untracked` less the files the
@@ -725,7 +728,8 @@ class CitationTable:
                              [conflict for conflict in self.conflicts if keep(conflict)],
                              [citation for citation in self.foreign if keep(citation)], self.scopes,
                              [named for named in self.foreign_names if keep(named)], self.own, self.scope_keys,
-                             [directive for directive in self.directives if keep(directive)])
+                             [directive for directive in self.directives if keep(directive)],
+                             [named for named in self.unread_foreign_names if keep(named)])
 
 
 @dataclass

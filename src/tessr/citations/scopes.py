@@ -712,7 +712,7 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
             taken += [named for named in naming.foreign_scan(path, data, scope.as_if_read(),
                                                              sources.records[path]["heads"], addresses, tables)
                       if any(line in scope.unread for line, _, _ in named.pieces)]
-    return replace(table, foreign_names=out, scope_keys=keys,
+    return replace(table, foreign_names=out, scope_keys=keys, unread_foreign_names=taken,
                    directives=[naming.taking(directive, NAME, taken) for directive in table.directives])
 
 
