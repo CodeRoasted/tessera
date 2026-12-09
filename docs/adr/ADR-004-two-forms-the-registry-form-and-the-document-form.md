@@ -84,8 +84,8 @@ Tessera must work on their documents as they are, without guessing.
       whatever its padding.
     - **Independent of the template's padding.** Tessera's own source repository names its files with three digits and
       writes its ids with none, so a template's width decides no id.
-    - **Refused with `cite_policy = "strict"`** (`E-CONFIG-SEMANTIC`): `strict` refuses the padded token that the
-      width has Tessera write.
+    - **Refused with `cite_policy = "strict"`** (`E-CONFIG-SEMANTIC`, rule S16 of the rules across keys): `strict`
+      refuses the padded token that the width has Tessera write.
     - **A change of the key needs no Ledger act and moves no file**, and on a Registry written with the dash it
       changes no verdict, since a dashed id is read whatever its padding: every id of the Registry is printed at the
       new width from the commit that lands it. On a Registry read without a dash it changes which tokens are
@@ -130,11 +130,12 @@ Tessera must work on their documents as they are, without guessing.
       file's name, which the template writes: `{PREFIX}{n:04}.md` names `E0277.md` under either separator. A
       Provisional id, which keeps its dashes, `E-draft-<clone>-<k>`, until a validation writes the id over it in the
       declared form.
-    - **Refused, `E-CONFIG-SEMANTIC`.** `id_separator = ""` or `cite_separator = "either"` on a Registry whose
-      prefix, or one of whose Former prefixes, ends in a digit: `H2` and `12` written together are also `H21` and
-      `2`. Either of them where another declared prefix or Former prefix of the repository is that prefix followed
-      by a digit, `E` beside `E1`: `E1-2` would read as an id of each. Either of them beside `cite_policy = "strict"`,
-      whose lookalikes are dashed tokens. With these, a token has one reading: its trailing digits are its number.
+    - **Refused, `E-CONFIG-SEMANTIC`**, three rules across keys numbered after the width's S16, in the order they
+      were decided. S17: `id_separator = ""` or `cite_separator = "either"` on a Registry whose prefix, or one of
+      whose Former prefixes, ends in a digit: `H2` and `12` written together are also `H21` and `2`. S18: either of
+      them where another declared prefix or Former prefix of the repository is that prefix followed by a digit, `E`
+      beside `E1`: `E1-2` would read as an id of each. S19: either of them beside `cite_policy = "strict"`, whose
+      lookalikes are dashed tokens. With these, a token has one reading: its trailing digits are its number.
       Any other value of either key is `E-CONFIG-SCHEMA`: the separator is the dash or nothing.
     - **A change of either key needs no Ledger act and moves no file, and it changes what is read.** From the commit
       that lands `id_separator = ""`, a dashed token of the prefix is no Citation, and under `"-"` one without a

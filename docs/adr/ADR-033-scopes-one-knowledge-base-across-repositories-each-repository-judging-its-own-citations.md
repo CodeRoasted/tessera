@@ -125,8 +125,11 @@ token for a foreign Citation of a retired Entry and its `<scope>::` completion i
   RUL-202; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
   tool's or another project's: `adrs::ADR012`.
   - **Declared explicitly.** A scope's table holds exactly one of `url = "<git URL>"` and `judged = false`. A table
-    with neither is refused `E-CONFIG-SCHEMA`, as a missing key is, one with both `E-CONFIG-SEMANTIC`, and `judged =
-    true` `E-CONFIG-SCHEMA`: the key states one thing, and a scope is never unjudged because a key is missing. The key is admitted as
+    with neither is refused `E-CONFIG-SCHEMA`, as a missing key is, one with both `E-CONFIG-SEMANTIC` (rule S20 of
+    the rules across keys, after ADR-4.2's S16 to S19), and `judged = true` `E-CONFIG-SCHEMA`: the key states one
+    thing, and a scope is never unjudged because a key is missing. The split is the configuration's own: the schema
+    refuses a table that lacks what its kind requires and a value it does not admit, and a relation between two
+    keys it admits is a semantic rule, as S5 refuses `file_name` beside a file storage. The key is admitted as
     ADR-1.2 admits any, and the table is read from the Desired state as every `[scopes]` table is, so a branch
     that declares one is judged without it until it lands.
   - **The token.** After a scope declared so, a token is a maximal match of the scope, `::` and one word, under
