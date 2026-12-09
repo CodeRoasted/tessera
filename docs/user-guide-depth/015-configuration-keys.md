@@ -192,7 +192,7 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `registries.<key>.lifetime` | Optional: `"durable"` or `"temporary"`, default `"durable"` (UG-13). |
 | `registries.<key>.max_age` | Optional integer, 1 to 3,650 (days), temporary registries only: the age past which `tessr status` gives a notice (UG-13.4). |
 | `registries.<key>.document` | Optional table: a declared Document form. Without it, the Registry uses the Default form (UGD-8.1). When present, it holds `kind = "markdown"`, at least one `labels` entry, and optionally `unlabelled`, which is `"none"` (the default) or `"default"`. It is refused on a Registry of table rows. |
-| `registries.<key>.document.labels[]` | Required: `on` (`"heading"` or `"item"`), `shape` (`"number"`, `"section"`, `"code"`, `"token"`) and `syntax` (the format `tessera-label-syntax`, section 9). Optional: `at` (`"start"` or `"end"`), `scope` (`"entry"` or `"parent"`) and `required` (boolean, headings only). |
+| `registries.<key>.document.labels[]` | Required: `on` (`"heading"` or `"item"`), `shape` (`"number"`, `"section"`, `"code"`, `"token"`) and `syntax` (the format `tessera-label-syntax`, section 9). Optional: `at` (`"start"` or `"end"`), `scope` (`"entry"` or `"parent"`) and `required` (boolean, headings only; marked on one heading rule, it is marked on every heading rule of the form, section 9). |
 | `registries.<key>.rows` | Required for a File registry, refused otherwise: `on = "heading"` with `level` (1 to 6) and `syntax` (default `"{id} — {title}"`), or `on = "table"` with `column`, `key` (`"id"` or `"text"`) and, with `key = "id"`, `title_column`. |
 | `registries.<key>.check_links` | Optional boolean, default `true`. `false` leaves the links written in this Registry's files unjudged by `check`'s link check (UGD-7.1). `tessr status` then gives a links notice. `init`, `setup declare`, `setup detect` and `registry move` write `false` for a Registry they declare over documents that hold a link `check` would refuse. Otherwise they write no line (UGD-2). |
 | `citations.exclude` | Optional list of git wildmatch patterns relative to the repository root; matched files are outside the Citation scope. |
@@ -326,9 +326,13 @@ An error is located at a key path in its file, as `.tessera/registries.toml#regi
 element is written with its index, as `registries.decisions.document.labels[0].syntax`. A duplicate element is located
 at its own index, the later of the two.
 
-Two rules hold beyond the published schema. Each is refused with `E-CONFIG-SCHEMA`, located at its key:
+Three rules hold beyond the published schema. Each is refused with `E-CONFIG-SCHEMA`, located at its key:
 
 - `required = true` is accepted only on a label rule with `on = "heading"`.
+- Where one heading rule of a Document form is marked `required = true`, every heading rule of it is. One not marked,
+  or marked `required = false`, is refused at that rule, `registries.<key>.document.labels[<i>]`, one error per rule,
+  and its `next:` is `add required = true to this rule, or remove required from every heading rule of
+  registries.<key>.document`. Item rules take no `required`.
 - A shape's section declares `title`, `label` or both. The error is located at the section.
 
 The published schema uses eight formats of Tessera's own:

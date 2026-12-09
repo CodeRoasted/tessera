@@ -12536,8 +12536,6 @@ Entry 12) and `app`, which declares `[scopes.lib]` and no other scope, and where
 
 ## AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 
-Decided, not built: the heading rules marked `required` read as one set.
-
 On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with `required = true`, and holds
 `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by the headings `## 1. Terms`, `### 1.1 Scope`, `### 1.2.
@@ -12556,8 +12554,6 @@ Units` and `## Notes`:
 
 ## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 
-Decided, not built: the heading rules marked `required` read as one set.
-
 On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of one heading rule, `number` `"{label}. "` with `required = true`, and one item rule, `code` `"{label}. "` with
 `scope = "parent"`, and holds `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by `## 1. Terms`, the
@@ -12570,8 +12566,6 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
   (token) in this heading`.
 
 ## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
-
-Decided, not built: the refusal of a heading rule outside the required set.
 
 On a fixture of schema 15 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
 "` with `required = true` at index 0 and `section` `"{label} "` with no `required` at index 1, and holds `SPEC-1.md`,

@@ -292,7 +292,7 @@ Tessera must work on their documents as they are, without guessing.
     citable across files, cannot be declared, and every Citation written to it is refused with a `next:` that asks
     the team to rewrite a true Citation. Read loosely, a label that names another Entry's id would give a node two
     readings, one by its file and one by its text.
-- **The heading rules a form marks `required` are one set** (decided, not built; RUL-204).
+- **The heading rules a form marks `required` are one set** (RUL-204).
   - **The rule.** Every heading below the title carries the label of one of the heading rules marked `required`. A
     form with one such rule reads as before: every heading carries its label.
   - **None outside the set.** A heading rule not marked `required` beside a heading rule marked `required` is refused

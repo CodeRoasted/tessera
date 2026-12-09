@@ -279,7 +279,7 @@ Tessera checks that every Address is unique. It does not check that `1.1` sits u
 | `syntax` | how the label is written: literals around exactly one `{label}` field, and at most one of each identity field of section 1.8.4; `{{` and `}}` are literal braces; any other brace is refused (`E-CONFIG-SCHEMA`, format `tessera-label-syntax`) |
 | `at` | `"start"` (default): the node's text begins with the syntax; `"end"`: it ends with it |
 | `scope` | `"entry"` (default): the Address is `<id>.<label>`; `"parent"`: the Address of the nearest labelled ancestor, then `.<label>` (with no labelled ancestor, `<id>.<label>`) |
-| `required` | `true` (headings only): every non-root heading carries this rule's label |
+| `required` | `true` (headings only): every non-root heading carries the label of one of the heading rules marked `required`. Once one heading rule is marked, every heading rule of the form must be: one left unmarked, or marked `false`, is refused `E-CONFIG-SCHEMA` at that rule (UGD-15.9) |
 
 #### 1.8.2. The four shapes
 
@@ -347,7 +347,8 @@ Address alone.
 - two rules matching one node;
 - two nodes reaching one Address, compared case-insensitively as A11 compares anchors, while resolution stays
   case-sensitive;
-- a non-root heading without the label of a `required` rule;
+- a non-root heading that carries the label of none of the rules marked `required`, one finding per heading whatever
+  the number of those rules;
 - a heading rule matching the root title, since the root is addressed by the id alone (as A9);
 - a label whose identity fields name another Entry: its prefix is neither the Entry's nor a former one, or its
   number is another. `## DEC-7.D1 — Copied` in `DEC-6` is refused at its line. Its `found` is `DEC-7.D1 in DEC-6`
@@ -384,7 +385,9 @@ headings its form reads, each one labelled once and well.
 #### 1.9.1. The `next:` line of `E-FORM-LABEL`
 
 The `next:` writes the syntax as a document holds it, with `{{` and `}}` as single braces and `{label}` as
-`<label>`. The rule `" {{#{label}}}"` reads `write the label as " {#<label>}" (token) in this heading`.
+`<label>`. The rule `" {{#{label}}}"` reads `write the label as " {#<label>}" (token) in this heading`. With several
+rules marked `required`, it names each, in the order the form declares them, the last after ` or `: `write the label as
+"<label>. " (section) or "<label> " (section) in this heading`.
 
 When `check` judges a form change (UGD-7.1) that `tessr registry migrate` writes (UGD-16.2), and your working tree, its
 configuration valid, declares the Registry in the form being judged, the `next:` is one step of the order of commits
