@@ -1288,7 +1288,6 @@ document, and at a position with no Address and no name the `E-BRIEF-TERM` refus
 any other arguments, `[{"term": <a>}]` among them, are refused InvalidRequest (`-32600`), and any other command
 MethodNotFound (`-32601`).
 
-
 **Every red token says why.** In a clone whose `docs/plan.md` cites `SPEC-1.4.1`, committed and unchanged, after a
 `git pull` brings a commit that moves that section: `didOpen` of `docs/plan.md`, with no file of the working tree
 changed, publishes for it the `E-CITE-STALE` that `tessr check --tree worktree` reports at that Citation, the same
@@ -1798,7 +1797,6 @@ request whose `.tessera/registries.toml` does not parse fails (`E-CONFIG-SYNTAX`
 `tessera: … findings reported, not failing (on-findings: report)`. With the finding
 ignored on the default branch (`.tessera/ignore.toml`, AC-122), the job passes under `fail`; with a stale entry it
 fails under `fail`.
-
 
 One version names the build: the Action's install step, `tessr system engine status`'s `version`, the engine's and each
 door's `start` log line, `engine.json`'s `engine_version`, the API's `engine_version` and the MCP `serverInfo.version`
@@ -4394,7 +4392,6 @@ and A's `clone-id` is unchanged. A client of B handed A's `engine.json` while A'
 by a test process, sends no body to it: A's engine refuses it unproven, B's `$GIT_DIR` not being its directory, and
 the request counts as not sent. A clone moved with `mv` within one file system keeps its clone id.
 
-
 **The git dir's identity.** A client started through a symbolic link to the clone, and a test client naming in
 `X-Tessera-Git-Dir` the clone's `$GIT_DIR` spelled through that link, percent-encoded otherwise than the client does,
 reach the clone's engine. With A's engine running, A moved with `mv` to A2 and `cp -r` of A2 to A's former path, no
@@ -5523,7 +5520,6 @@ minted once in each, so that C has seen both heads:
 - with a third Registry `wip` declared, its remote ref `refs/tessera/alloc/wip` holding a commit that is not a Ledger
   commit, and C holding no high-water mark for `wip`, `tessr mint adr "<title>"` in C exits 0, `tessr mint wip
   "<title>"` exits 1 with `E-ALLOC-REGRESSION` located at `refs/tessera/alloc/wip`, and that ref is unchanged.
-
 
 **A file that states a released number.** After a reset that released `ADR-3` as granted twice, with
 `docs/adr/ADR-3-cache.md` whose first line is `# ADR-3 — Cache`: `check --tree default` refuses the file
