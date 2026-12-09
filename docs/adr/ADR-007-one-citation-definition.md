@@ -82,7 +82,7 @@ be missing from the brief.
   Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
   **code**: code spans, fenced and indented code blocks and raw HTML blocks (RUL-44). Other text
   files are read whole: a test that names a criterion cites it.
-- **A directive takes one line out of the scope** (*amended* on 2026-12-09, RUL-draft-fd7c7f-1; decided, not built).
+- **A directive takes one line out of the scope** (*amended* on 2026-12-09, RUL-202; decided, not built).
   A writer says that one line cites nothing, on the line itself or on the line before it.
   - **Two words, and no block.** `tessr:ignore` names the line it is written on, and `tessr:ignore-next-line` the
     line after it, the next line of the file whatever it holds. Each is read as a word of its own, case-sensitive,
@@ -437,4 +437,4 @@ be missing from the brief.
 - AC-387 — Every file has one of four outcomes, exclude, history, debt or normal: each is in the graph, judged, blocking and counted exactly as its row of the table says
 - AC-388 — Schema 14 renames citations.record to citations.history with no alias, and citations.debt holds files, each one path exactly, never a pattern or a folder
 - AC-466 — Under the relaxed cite policy, the default, a Citation reads an id whatever the leading zeros of its number, in every reader; strict keeps E-CITE-PADDED and E-CITE-WIDTH
-- AC-draft-fd7c7f-2 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
+- AC-523 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter

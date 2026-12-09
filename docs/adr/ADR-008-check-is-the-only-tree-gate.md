@@ -53,7 +53,7 @@ with, including on the commits that change the configuration itself.
     `E-CITE-FROM` is reported, each with its `next:`, so accepting the new token is a person's act, as accepting the
     first one was (ADR-11). Not chosen: leaving an ignored Citation unrewritten, which hides its rot for good.
 - **A directive that takes nothing out, or states no reason, is a finding, and every directive is counted** (*amended* on
-  2026-12-09, RUL-draft-fd7c7f-1; decided, not built).
+  2026-12-09, RUL-202; decided, not built).
   - **`E-IGNORE-UNUSED`**, exit 1, by C4: a directive of ADR-7.2 whose line holds nothing a directive takes out,
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
     token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
@@ -1171,5 +1171,5 @@ with, including on the commits that change the configuration itself.
 - AC-392 — A debt entry naming a file that holds no debt is E-DEBT-STALE, judged on the full check and under --changed when either file changed, and a debt file moved whole keeps its debt
 - AC-393 — A change to the outcome lists alone is judged with its own lists, and a declaration carries the outcomes of the findings it brings, never of findings already there
 - AC-421 — The commit that adds the first configuration to a repository with history passes the hook, judged by its own configuration, and no next line names that commit again
-- AC-draft-fd7c7f-3 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
+- AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 - AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies

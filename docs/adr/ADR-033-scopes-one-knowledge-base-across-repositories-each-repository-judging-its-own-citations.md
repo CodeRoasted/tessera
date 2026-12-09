@@ -99,7 +99,7 @@ the public half once the public repository exists.
   `--fetched` never fetch. The language server follows a store that a fetch made elsewhere moved: its open buffers
   are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for the Ledgers.
 - **A scope declared as not judged is never fetched, and its tokens cite nothing** (*amended* on 2026-12-09,
-  RUL-draft-fd7c7f-1; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
+  RUL-202; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
   tool's or another project's: `adrs::ADR012`.
   - **Declared explicitly.** A scope's table holds exactly one of `url = "<git URL>"` and `judged = false`. A table
     with neither is refused `E-CONFIG-SCHEMA`, as a missing key is, one with both `E-CONFIG-SEMANTIC`, and `judged =
@@ -495,7 +495,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
   that are no part of any foreign name, and hide their own citations.
 - **Debt by default for a foreign break**: debt is the owner's declaration, never inferred (RUL-168).
 - **A token of an undeclared scope read as an id of a numbering Tessera does not know**, never judged
-  (RUL-draft-fd7c7f-1). A declared scope mistyped, and a scope whose table was never added, would go unjudged in
+  (RUL-202). A declared scope mistyped, and a scope whose table was never added, would go unjudged in
   silence. A notice listing the undeclared scopes is a warning, which `check` does not have (ADR-8.2), and a test
   of nearness to the declared names is a guess. Such an id takes a scope declared as not judged (section 2.3).
 - **A table with no `url` as the declaration of a scope that is not judged.** A key lost in an edit would unjudge
@@ -519,4 +519,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-435 — A foreign name Citation is verified, refused or unverified at its scope's fetched coordinate, and a renamed name's citation is rewritten by fix
 - AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope
 - AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row
-- AC-draft-fd7c7f-4 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
+- AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused

@@ -12308,7 +12308,7 @@ with other bytes, so the package on disk is of build `B'`.
 - The engine refuses so where the rewritten file is a module no request had imported before the rewrite, and
   where only the version its package's metadata states changed.
 
-## AC-draft-fd7c7f-2 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
+## AC-523 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
 
 Decided, not built: the directives `tessr:ignore` and `tessr:ignore-next-line`.
 
@@ -12342,7 +12342,7 @@ cited.`; and a line whose code span holds `tessr:ignore` and whose prose holds `
   refused `E-CITE-UNKNOWN`;
 - the Prompt hint, given the prompt `NOTE-3 # tessr:ignore a prompt`, names `NOTE-3`.
 
-## AC-draft-fd7c7f-3 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
+## AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 
 Decided, not built: the findings `E-IGNORE-UNUSED` and `E-IGNORE-REASON`, and the count of the directives.
 
@@ -12402,7 +12402,7 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
 - `tessr explain E-IGNORE-UNUSED` and `tessr explain E-IGNORE-REASON` each print the code's meaning and its
   `next:`.
 
-## AC-draft-fd7c7f-4 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
+## AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 
 Decided, not built: the key `judged` of a scope's table.
 

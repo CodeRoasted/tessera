@@ -2082,7 +2082,7 @@ not built.
 
 **Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
 
-## RUL-draft-fd7c7f-1 — An inline directive takes one line out of the Citation scope and states its reason, an unused one being refused; a scope declared without a source is never judged, and an undeclared one stays refused
+## RUL-202 — An inline directive takes one line out of the Citation scope and states its reason, an unused one being refused; a scope declared without a source is never judged, and an undeclared one stays refused
 
 **Date:** 2026-12-09.
 
@@ -2120,4 +2120,4 @@ placeholder in the front matter of three templates, where no markup exempts a to
 a separator checked by hand that day, 4 of which are an id of another numbering. Every point is decided and not
 built.
 
-**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-8.2; ADR-11.2; ADR-25.2.5; ADR-33.2.3; ADR-33.5; AC-draft-fd7c7f-2; AC-draft-fd7c7f-3; AC-draft-fd7c7f-4.
+**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-8.2; ADR-11.2; ADR-25.2.5; ADR-33.2.3; ADR-33.5; AC-523; AC-524; AC-525.
