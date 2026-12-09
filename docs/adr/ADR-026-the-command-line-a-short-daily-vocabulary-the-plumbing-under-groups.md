@@ -2103,7 +2103,8 @@ commit (RUL-167.7) is decided apart, not here; section 2.24.6 lists where these 
   Where `DN-1` is retired, the message ends `, and DN-1 is retired`, then `, superseded by DN-7` when a successor is
   recorded, and the `next:` reads `if it means the retired DN-1, write DN-1; if it means its successor, write DN-7;
   read them first: tessr brief DN-1`, the finding then carrying both rewrites. In text read whole, the example
-  clause is the fixture clause ADR-7.2 gives that text, `if it is a fixture, list its file in citations.exclude`.
+  clause is the fixture clause ADR-7.2 gives that text, `if it is a fixture, write tessr:ignore <reason> on its line, or
+  list its file in citations.exclude`.
   The same clause about the target's state ends the message of every other finding whose rewrite this rule
   withholds, and its `next:` is the one above without the example clause, which is a lookalike's: `E-CITE-STALE` of
   `DN-1` written in a former prefix, where `NOTE-1` was removed, reads `if it means the removed NOTE-1, read it first,

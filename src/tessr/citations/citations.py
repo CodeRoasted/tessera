@@ -35,12 +35,14 @@ from typing import TYPE_CHECKING, Any, Callable, Collection
 
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import (Block, WrittenLink, conflicts, front_matter_end, inline, parse, split_lines,
-                                  split_row, written_links)
+from ..documents.markdown import (Block, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
+                                  split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite
 from ..foundation.gitio import Git
 from ..foundation.slug import DEFAULT_POLICY, slug_character
+from . import directives as directing
+from .directives import CITATION, LINK, Directive, Unread
 
 if TYPE_CHECKING:
     from ..config.config import DesiredState
@@ -243,7 +245,8 @@ def _runs(lines: set[int]) -> list[list[int]]:
     return out
 
 
-def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any]]:
+def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any],
+                                   set[int]]:
     """A markdown file's one parse (ADR-23.2.8): the lines of code and HTML blocks; per line the character ranges of
     its code spans and of its link destinations, which leave the scope as code does; its links (`written_links`);
     and its scope record (`scope_key`), the name scope that parse yields: the first body line, after the front
@@ -251,9 +254,11 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
     character ranges, `[line, start, end]` each (`excluded`); the runs of lines whose line ending a multi-word name
     may cross, every line of a paragraph or heading but its last (`joined`); the runs of heading lines
     (`headings`); and the runs of lines of code blocks and HTML blocks alone (`code`), where no Citation of any kind
-    is read, as the editor's completion reads them (`navigation.Citable`)."""
+    is read, as the editor's completion reads them (`navigation.Citable`); and the lines of code blocks alone, fenced
+    and indented, where no directive is read either (`directives`), as it is in an HTML block."""
     document = parse(data, tables=True)
     lines: set[int] = set()
+    fenced: set[int] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
     out: set[int] = set()
     joined: set[int] = set()
@@ -264,6 +269,8 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
             covered = range(block.start_line, max(block.end_line, block.start_line) + 1)
             lines.update(covered)
             out.update(covered)
+            if block.kind == "code_block":
+                fenced.update(covered)
             return
         if block.kind == "block_quote":
             out.update(range(block.start_line, max(block.end_line, block.start_line) + 1))
@@ -286,7 +293,59 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
     scope = {"body": front_matter_end(document.source) + 1, "out": _runs(out), "code": _runs(lines),
              "excluded": [[line, start, end] for line in sorted(spans) for start, end in spans[line]],
              "joined": _runs(joined), "headings": _runs(headings)}
-    return lines, spans, links, scope
+    return lines, spans, links, scope, fenced
+
+
+_WORD_BYTES = directing.IGNORE.encode("ascii")
+BOM = "\ufeff"
+"""A byte order mark, which a file may open with: before a directive that opens the file, it is the line's edge."""
+
+
+def _directives(data: bytes, lines: list[SourceLine], fenced: set[int], spans: dict[int, list[tuple[int, int]]]
+                ) -> list[tuple[int, directing.Written, int | None]]:
+    """Every directive of a file (`directives.written`), `(line, directive, the line it names)` each, in line and
+    column order: none in a markdown file's code block (`fenced`), code span or link destination (`spans`). A
+    `NEXT_LINE` on the file's last line names none, and a byte order mark opening the file is the edge of its first
+    line. A file whose bytes never hold the word, nearly every one, is
+    not read line by line."""
+    if _WORD_BYTES not in data:
+        return []
+    last = lines[-1].number if lines else 0
+    out = []
+    for source in lines:
+        if source.number in fenced:
+            continue
+        text = source.text
+        if source.number == 1 and text.startswith(BOM):
+            text = " " + text[len(BOM):]
+        for found in directing.written(text, spans.get(source.number, [])):
+            target = source.number if found.form == directing.LINE else source.number + 1
+            out.append((source.number, found, target if target <= last else None))
+    return out
+
+
+def _reasons(found: list[tuple[int, directing.Written, int | None]]) -> dict[int, list[tuple[int, int]]]:
+    """The character ranges nothing reads, by line: each directive's word and reason (ADR-7.2)."""
+    out: dict[int, list[tuple[int, int]]] = {}
+    for line, written, _ in found:
+        out.setdefault(line, []).append((written.start, written.end))
+    return out
+
+
+def _read_links(written: list[WrittenLink], reasons: dict[int, list[tuple[int, int]]]) -> list[WrittenLink]:
+    """The links a markdown file's scope reads: each but those whose first character stands in a directive's word or
+    reason, which nothing reads (ADR-7.2)."""
+    return [link for link in written
+            if not any(low <= link.column < high for low, high in reasons.get(link.line, ()))]
+
+
+def _scoped(scope: dict[str, Any], found: list[tuple[int, directing.Written, int | None]]) -> dict[str, Any]:
+    """A markdown file's scope record with its directives read (ADR-7.2): the runs of lines they name (`unread`), where
+    no name is read, and each directive's word and reason among the excluded ranges."""
+    reasons = [[line, start, end] for line, spans in sorted(_reasons(found).items()) for start, end in spans]
+    excluded = sorted([*scope["excluded"], *reasons])
+    return {**scope, "excluded": excluded,
+            "unread": _runs({target for _, _, target in found if target is not None})}
 
 
 def padded_tokens(text: str, pattern: re.Pattern[str], excluded: list[tuple[int, int]],
@@ -421,6 +480,15 @@ class Scan:
     scope to the end of the first word after its `::` (`HEAD`), whatever the scope; the name scan claims those of a
     declared scope. A name after a scope is read where a local name is (ADR-33.2.11), so a block quote's line or the
     front matter's, which the name scope blanks, holds no head."""
+    directives: list[tuple[int, directing.Written, int | None]] = field(default_factory=list)
+    """Its directives (ADR-7.2), `(line, directive, the line it names)` each, in line and column order."""
+    link_texts: dict[tuple[int, int], str] = field(default_factory=dict)
+    """The text as written of each link whose first character stands on a line a directive names, by its line and
+    0-based start: what the directive lists it taken out as (ADR-8.2)."""
+
+    def unread(self) -> set[int]:
+        """The lines its directives name."""
+        return {target for _, _, target in self.directives if target is not None}
 
 
 def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None, slugs: str) -> Scan:
@@ -429,11 +497,18 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     if b"\0" in data[:BINARY_PROBE]:
         return Scan([], [], [], [], None)
     code_lines: set[int] = set()
+    fenced: set[int] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
     written: list[WrittenLink] = []
     scope = None
     if path.endswith(".md"):
-        code_lines, spans, written, scope = _parsed(data)
+        code_lines, spans, written, scope, fenced = _parsed(data)
+    lines = split_lines(data)
+    directed = _directives(data, lines, fenced, spans)
+    reasons = _reasons(directed)
+    written = _read_links(written, reasons)
+    if scope is not None:
+        scope = _scoped(scope, directed)
     citations: list[Citation] = []
     lookalikes: list[Citation] = []
     exempt: list[Citation] = []
@@ -444,21 +519,22 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     for link in written:
         destinations.setdefault(link.destination_line, set()).add((link.destination_start, link.destination_end))
     unscoped = {number for first, last in scope["out"] for number in range(first, last + 1)} if scope else set()
-    for source in split_lines(data):
+    for source in lines:
         if source.number in code_lines:
             continue
         if not any(start == 0 for start, _ in spans.get(source.number, [])):
             prose.append((source.number, source.text))
         held = destinations.get(source.number, set())
-        tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held])
+        unread = reasons.get(source.number, [])
+        tokens = foreign_line(source.text, [span for span in spans.get(source.number, []) if span not in held] + unread)
         foreign.extend(foreign_cited(path, source.number, start, end, scope, token)
                        for start, end, scope, token in tokens)
         if scope is not None and source.number >= scope["body"] and source.number not in unscoped:
-            outside = spans.get(source.number, [])
+            outside = spans.get(source.number, []) + unread
             heads.extend((source.number, match.start(), match.end(), match.group(1))
                          for match in HEAD.finditer(source.text)
                          if not any(low < match.end() and match.start() < high for low, high in outside))
-        excluded = spans.get(source.number, [])
+        excluded = spans.get(source.number, []) + unread
         found = scan_line(source.text, pattern, excluded)
         citations.extend(cited(path, source.number, start, end, token) for start, end, token in found)
         if padded is not None:
@@ -468,25 +544,41 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
             exempt.extend(Citation(path, source.number, start, end, token) for start, end, token in silent)
     links = [Link(path, link.line, link.column, link.destination, link.end_line, link.end_column, link.destination_line,
                   link.destination_start, link.destination_end) for link in written]
+    named = {target for _, _, target in directed if target is not None}
+    texts = {(link.line, link.start): lines[link.line - 1].text[link.start:link.end if link.end_line == link.line
+                                                                    else None]
+             for link in links if link.line in named}
     return Scan(citations, lookalikes, exempt, links, scope, conflicts(prose) if scope is not None else [], foreign,
-                heads)
-
-
-def scan_file(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None,
-              slugs: str) -> tuple[list[Citation], list[Citation]]:
-    """The citations of one file and, given `padded` (`padded_pattern`) and the slug policy, its reported zero-padded
-    lookalikes."""
-    found = scan(path, data, pattern, padded, slugs)
-    return found.citations, found.lookalikes
+                heads, directed, texts)
 
 
 def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
-    return scan_file(path, data, pattern, None, DEFAULT_POLICY)[0]
+    """The tokens of one file as written, a line a directive names included: what a shape judges, a field that cites
+    included, and what an adoption reads of a document (C6 judges the line as written, ADR-7.2)."""
+    return scan(path, data, pattern, None, DEFAULT_POLICY).citations
+
+
+def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
+    """The citations of one file the Citation scope reads (`scan_bytes` less the lines its directives name)."""
+    found = scan(path, data, pattern, None, DEFAULT_POLICY)
+    unread = found.unread()
+    return [citation for citation in found.citations if citation.line not in unread]
+
+
+def markdown_links(data: bytes) -> list[WrittenLink]:
+    """The links of a markdown blob its scope reads (ADR-7.2): none whose first character stands on a line a directive
+    names or in a directive's word or reason, so no rewriter changes one."""
+    _, spans, written, _, fenced = _parsed(data)
+    directed = _directives(data, split_lines(data), fenced, spans)
+    unread = {target for _, _, target in directed if target is not None}
+    return [link for link in _read_links(written, _reasons(directed)) if link.line not in unread]
 
 
 def markdown_scope(data: bytes) -> dict[str, Any]:
-    """The scope record of a markdown blob (`_parsed`), for a name scan that found none recorded."""
-    return _parsed(data)[3]
+    """The scope record of a markdown blob (`_parsed`, its directives read), for a name scan that found none
+    recorded."""
+    _, spans, _, scope, fenced = _parsed(data)
+    return _scoped(scope, _directives(data, split_lines(data), fenced, spans))
 
 
 def scope_key(oid: str) -> dict[str, Any]:
@@ -592,6 +684,9 @@ class CitationTable:
     scope_keys: tuple[str, ...] = ()
     """The coordinate of each declared scope whose names `foreign_names` read, `<scope> <tip> <ledger digest>`: a name
     record's key holds them, since a fetch moves where a foreign name ends."""
+    directives: list[Directive] = field(default_factory=list)
+    """Its directives (ADR-7.2), in path, line and column order, each with what it takes out: no citation, lookalike,
+    token in a former prefix, foreign Citation, link or name of the line it names is among the table's."""
 
     def untracked_judged(self) -> list[str]:
         """The untracked candidates whose citations the table reads (ADR-26.2.17): `untracked` less the files the
@@ -629,7 +724,8 @@ class CitationTable:
                              [citation for citation in self.former if keep(citation)], self.untracked,
                              [conflict for conflict in self.conflicts if keep(conflict)],
                              [citation for citation in self.foreign if keep(citation)], self.scopes,
-                             [named for named in self.foreign_names if keep(named)], self.own, self.scope_keys)
+                             [named for named in self.foreign_names if keep(named)], self.own, self.scope_keys,
+                             [directive for directive in self.directives if keep(directive)])
 
 
 @dataclass
@@ -659,8 +755,10 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
                  slugs: str) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
     """One file's address record (`citations`), its citations, its lookalikes reported (`padded`) and exempt
     (`exempt`, the claimed spans the name scan reads, N1), its links, a markdown file's unresolved conflicts
-    (`conflicts`, none for any other file) and first body line; and the scope record of a markdown file, from the same
-    parse."""
+    (`conflicts`, none for any other file) and first body line, its directives (`directives`, `[line, start, form,
+    reason, target]` each) and the text of each link on a line they name (`link_texts`); and the scope record of a
+    markdown file, from the same parse. Every token is recorded, a line a directive names included: the table takes
+    those lines out once the declarations are read (`citation_table`)."""
     lines = git_lines(data)
     found = scan(path, data, pattern, padded, slugs)
     record = {name: [[item.line, lines[item.line - 1], item.start, item.end, item.written] for item in listed]
@@ -672,6 +770,9 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
     record["foreign"] = [[item.line, lines[item.line - 1], item.start, item.end, item.scope,
                           padded_as(item.address, item.zeros)] for item in found.foreign]
     record["heads"] = [list(head) for head in found.heads]
+    record["directives"] = [[line, written.start, written.form, written.reason, target]
+                            for line, written, target in found.directives]
+    record["link_texts"] = [[line, start, text] for (line, start), text in sorted(found.link_texts.items())]
     if path.endswith(".md"):
         record["body"] = front_matter_end(split_lines(data)) + 1
     return record, found.scope
@@ -721,7 +822,7 @@ def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str],
             continue
         data = full.read_bytes()
         if b"\0" not in data[:BINARY_PROBE]:
-            out.extend(scan_bytes(path, data, pattern))
+            out.extend(scan_read(path, data, pattern))
     return out
 
 
@@ -1012,7 +1113,7 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
                 records[path] = scanned(path, data[1])
             else:
                 records[path] = {"citations": [], "padded": [], "exempt": [], "links": [], "conflicts": [],
-                                 "foreign": [], "heads": []}
+                                 "foreign": [], "heads": [], "directives": [], "link_texts": []}
                 index.put("citations", key(path), records[path])
     citations: list[Citation] = []
     lookalikes: list[Citation] = []
@@ -1045,10 +1146,54 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
         citations = [citation for citation in citations if _prefix_of(citation.address) not in stale]
     kept, lookalikes, declared = without_declarations(citations, lookalikes,
                                                       declarations(git, judgements, tree, index, objects, contents))
-    return CitationTable(kept, git_line, blobs, excluded, lookalikes, links, declared, body,
-                         sources=Sources(records, read, scopes), former=written,
-                         untracked=[path for path in untracked if path in objects], conflicts=found, foreign=foreign,
-                         scopes=tuple(sorted(state.scopes)), own=state.scope)
+    read_out = _ReadOut(records)
+    return CitationTable(read_out.citations(kept), git_line, blobs, excluded, read_out.citations(lookalikes),
+                         read_out.links(links), declared, body, sources=Sources(records, read, scopes),
+                         former=read_out.citations(written), untracked=[path for path in untracked if path in objects],
+                         conflicts=found, foreign=read_out.citations(foreign), scopes=tuple(sorted(state.scopes)),
+                         own=state.scope, directives=read_out.directives())
+
+
+class _ReadOut:
+    """What the directives of a table's files take out (ADR-7.2): every citation, zero-padded lookalike, token in a
+    former prefix, foreign Citation and link whose first character stands on a line a directive names, each kept apart
+    by its line for the directives that name it (`directives`). A declaration stays: it is read before (`citation_table`)."""
+
+    def __init__(self, records: dict[str, dict[str, Any]]):
+        self.records = records
+        self.unread = {(path, target) for path, record in records.items()
+                       for _, _, _, _, target in record["directives"] if target is not None}
+        self.taken: dict[tuple[str, int], list[Unread]] = {}
+
+    def citations(self, listed: list[Any]) -> list[Any]:
+        kept = []
+        for item in listed:
+            if (item.path, item.line) in self.unread:
+                self.taken.setdefault((item.path, item.line), []).append(
+                    Unread(CITATION, item.line, item.start, item.written))
+            else:
+                kept.append(item)
+        return kept
+
+    def links(self, listed: list[Link]) -> list[Link]:
+        kept = []
+        texts = {(path, line, start): text for path, record in self.records.items()
+                 for line, start, text in record["link_texts"]}
+        for link in listed:
+            if (link.path, link.line) in self.unread:
+                self.taken.setdefault((link.path, link.line), []).append(
+                    Unread(LINK, link.line, link.start, texts[(link.path, link.line, link.start)]))
+            else:
+                kept.append(link)
+        return kept
+
+    def directives(self) -> list[Directive]:
+        out = []
+        for path in sorted(self.records, key=lambda name: name.encode("utf-8", "surrogateescape")):
+            for line, start, form, reason, target in self.records[path]["directives"]:
+                taken = sorted(self.taken.get((path, target), ()), key=lambda item: (item.line, item.start))
+                out.append(Directive(path, line, start, form, reason, target, tuple(taken)))
+        return out
 
 
 def _prefix_of(address: str) -> str | None:

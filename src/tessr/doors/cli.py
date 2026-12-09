@@ -3743,6 +3743,8 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
         lines.append(f"history: {quantity(len(listed), 'citation', 'citations')} in "
                      f"{quantity(files, 'file', 'files')}, {quantity(unresolved, 'does', 'do')} not resolve "
                      "(tessr check --json lists them)")
+    if payload.get("directives"):
+        lines.append(directives_line(payload["directives"]))
     untracked = payload.get("untracked_links", [])
     if untracked:
         files = len({item["path"] for item in untracked})
@@ -3767,6 +3769,17 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
     else:
         lines.append("ledgers: none read")
     return "\n".join([*lines, *scope_lines(payload)])
+
+
+def directives_line(directives: list[dict[str, Any]]) -> str:
+    """The count of a run's directives (ADR-8.2), beside the history line: the lines they name, the files holding one
+    and the things taken out on those lines, each counted once, as `--json`'s `directives` lists them."""
+    lines = {(item["path"], item["target"]) for item in directives if item["target"] is not None}
+    files = {item["path"] for item in directives}
+    taken = {(item["path"], unread["kind"], unread["line"], unread["column"]) for item in directives
+             for unread in item["unread"]}
+    return (f"directives: {quantity(len(lines), 'line', 'lines')} unread in {quantity(len(files), 'file', 'files')}, "
+            f"{quantity(len(taken), 'token', 'tokens')} on them (tessr check --json lists them)")
 
 
 CHECK_ARMS = (("C1", "configuration"), ("C2", "entries"), ("C3", "unregistered"), ("C4", "citations"), ("C5", "links"),

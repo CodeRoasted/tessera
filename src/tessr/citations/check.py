@@ -98,8 +98,9 @@ from ..registries.trees import (DEFAULT, CommitTree, Tree, by_prefix, head_commi
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
                         other_width, scan_bytes, token_pattern)
+from .directives import FIXTURE_CLAUSE, NUMBERING_CLAUSE, REASON_NEXT, UNUSED_NEXT, Directive
 from .links import Untracked, judge_links, unjudged
-from .resolution import (FIXTURE_CLAUSE, above_view, above_view_after, above_view_before, above_view_found,
+from .resolution import (above_view, above_view_after, above_view_before, above_view_found,
                          above_view_fresh, claim, fetched_unknown, former_reading, hop_title, listing_debt, refetch,
                          superseded_by, uncommitted, unknown_expected, unknown_message, unknown_next, vacant_next)
 
@@ -356,6 +357,10 @@ class Outcome:
     order, history included; empty when the run stopped before C4, and for every tree but the working tree. On the
     wire only when it holds a path, so an answer that judged none is unchanged."""
 
+    directives: list[Directive] | None = None
+    """The directives of the files C4 read (ADR-8.2), history's included, in path, line and column order, each with
+    its reason and what it takes out; None when C4 did not run. On the wire as `directives` whenever C4 ran."""
+
     adopts: int = 0
     """The Unregistered candidates of the working tree the commit hook adopts before it judges, under
     `policy.adopt_on_commit` outside a schema bump (ADR-26.2.13): neither counted nor listed, as `check --propose` reads
@@ -433,6 +438,8 @@ class Outcome:
             out["unfinished"] = [error.to_json() for error in self.unfinished]
         if self.adopts:
             out["adopt"] = {"count": self.adopts}
+        if self.directives is not None:
+            out["directives"] = [directive.to_json() for directive in self.directives]
         if self.horizon:
             out["horizon"] = self.horizon
         if self.debt is not None:
@@ -3166,6 +3173,26 @@ def conflict_error(state: DesiredState, conflict: Conflict) -> Diagnostic:
                       f">>>>>>> at line {conflict.closed}", f"{resolve}, then stage the file: git add {operand(path)}", path=path)
 
 
+def directive_error(directive: Directive) -> Diagnostic | None:
+    """The one finding of a directive (ADR-8.2), None for one that takes something out and states its reason:
+    `E-IGNORE-UNUSED` for one that takes nothing out, read as if no other directive named its line, whatever its
+    reason, since a reason would not keep it; else `E-IGNORE-REASON` for one whose reason is empty. Both are located at
+    the directive's word."""
+    word = directive.word
+    if not directive.unread:
+        why = ("it stands on the last line of its file, so it names no line" if directive.target is None
+               else f"line {directive.target} holds no citation, name or link it would take out")
+        return Diagnostic("E-IGNORE-UNUSED", directive.location, f"the directive {word} takes nothing out: {why}",
+                          "a directive on the line before, or on the line of, a citation, a name or a link",
+                          "a directive that takes nothing out", UNUSED_NEXT, path=directive.path)
+    if not directive.reason:
+        return Diagnostic("E-IGNORE-REASON", directive.location,
+                          f"the directive {word} states no reason, so nothing says why its line cites nothing",
+                          f"{word} <reason>, the reason holding a letter or a digit", "no reason", REASON_NEXT,
+                          path=directive.path)
+    return None
+
+
 def padded_error(lookalike: Citation, read_whole: bool, granted: bool, tree: str, counter: int | None = None,
                  withheld: "Withheld | None" = None) -> Diagnostic:
     """`E-CITE-PADDED` (UG-8.1): a declared prefix's token whose number carries leading zeros cites nothing. When the
@@ -3232,8 +3259,8 @@ def width_error(lookalike: Citation, width: Width, read_whole: bool) -> Diagnost
     """`E-CITE-WIDTH` (ADR-7.2, RUL-162.3, RUL-163.1): a zero-padded lookalike whose digits are not as many as its
     Registry's template pads to (`other_width`) may cite another numbering of the same prefix, so it carries no
     rewrite, `tessr fix` leaves it, and no `next:` offers to. Its `next:` offers the code span in a markdown file's
-    body alone; in text read whole (`read_whole`), where no markup exempts a token, it says so, as `E-CITE-PADDED`
-    says it."""
+    body alone; in text read whole (`read_whole`), where no markup exempts a token, a directive on its line or the
+    exclusion of its file (`NUMBERING_CLAUSE`, ADR-7.2)."""
     entry, _, segments = lookalike.address.partition(".")
     prefix, _, number = entry.rpartition("-")
     resembled = f"{prefix}-{int(number)}"
@@ -3244,9 +3271,10 @@ def width_error(lookalike: Citation, width: Width, read_whole: bool) -> Diagnost
                       f"{lookalike.address} reads as {address} but for a padding of {width.digits} digits, where "
                       f"registry {width.key} {pads}, so it may cite another numbering of {prefix}",
                       "an address without leading zeros", lookalike.address,
-                      f"if it means {address}, write {address}; if it cites another numbering, list its file in "
-                      + ("citations.exclude: the text is read whole, so no markup exempts a token" if read_whole
-                         else "citations.exclude, or write it in a code span"), path=lookalike.path)
+                      f"if it means {address}, write {address}; "
+                      + (NUMBERING_CLAUSE if read_whole
+                         else "if it cites another numbering, list its file in citations.exclude, or write it in a "
+                         "code span"), path=lookalike.path)
 
 
 def lookalike_error(state: DesiredState, judgements: dict[str, Judgement], named: NamesJudgement | None,
@@ -4686,6 +4714,10 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         return state.in_history(citation.path) or carried_history(citation.path, getattr(citation, "address", None))
     historic = table.restricted(in_history)
     table = table.restricted(lambda citation: not in_history(citation))
+    errors += [found for found in map(directive_error, table.directives) if found is not None]
+    directed = sorted([*table.directives, *historic.directives],
+                      key=lambda directive: (directive.path.encode("utf-8", "surrogateescape"), directive.line,
+                                             directive.start))
     if changed is not None:
         errors += withheld_states(state, judgements, table, errors)
     errors += [former_error(state, citation, lambda: drafted().granted, named) for citation in table.former]
@@ -4769,7 +4801,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                    snapshot=taken, untracked_judged=table.untracked_judged(), unfinished=allowed, debt=debt,
                    debt_grown=grown, outcome_lists=state.outcome_lists, outcome_held=None if state.outcome_held is None
                    else {"lists": list(state.outcome_held[0]), "next": state.outcome_held[1]},
-                   foreign=foreign, adopts=adopts,
+                   foreign=foreign, adopts=adopts, directives=directed,
                    horizon=horizon_notices(git, index, state, lambda _: reach.ledgers),
                    projected_rows=named is not None and state.names.key in projection.projected
                    and not (isinstance(bump, Declaration) and state.names.key in bump.declares)

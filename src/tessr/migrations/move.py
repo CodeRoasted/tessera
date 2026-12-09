@@ -16,12 +16,12 @@ import posixpath
 from dataclasses import dataclass
 from typing import Any
 
-from ..citations.citations import rewrite
 from ..documents.destinations import resolve
 from ..config import wildmatch
 from ..config.config import PATTERN_LISTS, REGISTRIES_FILE, ROOT, Registry
 from ..config.template import BoundTemplate, Field
-from ..documents.markdown import masked_form, parse, split_lines, written_links
+from ..citations.citations import markdown_links, rewrite
+from ..documents.markdown import masked_form, split_lines
 from ..foundation.errors import Diagnostic, TesseraError, fail
 
 
@@ -228,11 +228,12 @@ def link_rewrites(source: str, data: bytes, relocated: Relocated, rewritable: bo
     reaches its unmoved target. The new destination keeps the link's form (relative to the linking file's new
     directory, or root-relative when written with `/`), its trailing `/`, and its `?query` and `#fragment` as written.
     A destination that is external, resolves above the root or to nothing tracked, or names the file itself is left
-    alone."""
+    alone, and so is a link whose first character stands on a line a directive names, or in a directive's reason
+    (ADR-7.2), which is no link."""
     lines = {line.number: line.text for line in split_lines(data)}
     moved_to = relocated.file(source)
     out = []
-    for link in written_links(parse(data, tables=True)):
+    for link in markdown_links(data):
         resolved = resolve(source, link.destination)
         written_path = link.destination.split("#", 1)[0].split("?", 1)[0]
         if resolved is None or resolved.above_root or written_path == "" or not relocated.lands(resolved.path):

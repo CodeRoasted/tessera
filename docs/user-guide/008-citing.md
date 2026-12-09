@@ -19,6 +19,7 @@ Tessera reads every text file your repository tracks:
 | the destination of a markdown link | no: `check` judges whether the link's target exists |
 | source code, YAML, plain text | yes, read whole: a comment that names `DEC-12` cites it |
 | a file matched by `citations.exclude` | no |
+| a line that a directive takes out (section 7) | no |
 | a binary file | no |
 
 So in markdown, an id between backticks is an example. `[DEC-2](docs/decisions/DEC-2-cache-reads.md)` cites `DEC-2`
@@ -164,3 +165,44 @@ heading `1.1`, declare a Document form for the Registry, and those labels become
 
 More: `tessr help resolve`, `tessr help fix`, `tessr help fix renumber`, `tessr help fix confirm`, `tessr explain
 UC-2` (questions 2, 3 and 14 to 17), `tessr explain UC-3.4`.
+
+## 7. Taking one line out
+
+A token that reads like an id may be none: a constant in a script, a fixture of a test, a placeholder in a template.
+In a markdown file's body a code span says so. Anywhere else, a directive takes one line out of what Tessera reads:
+
+| Directive | The line it takes out |
+|---|---|
+| `tessr:ignore <reason>` | its own |
+| `tessr:ignore-next-line <reason>` | the next line of the file, whatever it holds |
+
+Write it in a comment of the file's language, and in a markdown file in an HTML comment, so that it does not render:
+
+<!-- replay: not run: a line of the reader's own script -->
+
+```python
+FIXTURE = "DEC-99"  # tessr:ignore a fixture of the parser's test
+```
+
+<!-- replay: not run: a line of the reader's own document -->
+
+```markdown
+<!-- tessr:ignore-next-line the old tracker's numbering, quoted -->
+The old tracker filed it as DEC-0123.
+```
+
+- **A word of its own.** The directive is read with a space, a tab or the edge of the line on each side, in that
+  case and no other, outside a markdown file's code. `#tessr:ignore`, `<!--tessr:ignore-->` and a directive between
+  quotes are none.
+- **Nothing on the line is read.** No Citation, name or link of that line is in `tessr check`, `tessr brief` or the
+  editor's answers, and no rewrite changes it. What the line declares stays: an Entry's own id in its title still
+  declares the Entry.
+- **A reason is required.** Write after the directive, on its line, why the line cites nothing. A directive with no
+  reason is refused `E-IGNORE-REASON`. The reason is read by nothing, so it may name the token.
+- **A directive that takes nothing out is refused**, `E-IGNORE-UNUSED`: remove it and its reason, since it would take
+  out whatever is written there next. A token in its own reason is not taken out: it was never read.
+- **Every run counts them.** `tessr check` prints `directives: <n> lines unread in <f> files, <t> tokens on them`
+  when the files it reads hold one, and `tessr check --json` lists each with its reason and what it takes out.
+
+A directive acts in the change that writes it. A Citation that is one, whose finding you accept, takes an item of
+the ignore list instead (UG-7.3); a whole file of fixtures takes `citations.exclude`.

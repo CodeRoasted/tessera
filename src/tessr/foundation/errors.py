@@ -1010,6 +1010,18 @@ CATALOG: dict[str, Code] = {
          "An item of .tessera/ignore.toml expects its finding more times than the tree holds it. Lower "
          "its count, or remove it."),
         "docs/user-guide/007-a-commit-refused.md#3-when-the-finding-is-wrong"),
+    "E-IGNORE-UNUSED": Code(
+        EXIT_REFUSED,
+        (
+         "A directive takes nothing out: the line it names holds no citation, name or link, or it names no line, "
+         "standing last in its file. Remove it, since it would take out whatever is written there next."),
+        "docs/user-guide/008-citing.md#7-taking-one-line-out"),
+    "E-IGNORE-REASON": Code(
+        EXIT_REFUSED,
+        (
+         "A directive states no reason: after its word, on its line, nothing holds a letter or a digit. Write why "
+         "its line cites nothing after the directive."),
+        "docs/user-guide/008-citing.md#7-taking-one-line-out"),
     "E-EXPLAIN-UNKNOWN": Code(
         EXIT_REFUSED,
         (

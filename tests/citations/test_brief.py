@@ -13,6 +13,7 @@ from support.fixing import offered
 from support.brief import FIXTURE, ROW_TABLE_ROWS, brief_repo, file_lines, remote_pair, row_table_repo, text
 from support.mcp import Mcp, declare_mcp, engine_post
 from support.world import FORMS_REGISTRIES, local_repo_with, write_lf
+from tessr.citations.directives import IGNORE
 
 
 def brief(world, repo: Path, *argv: str):
@@ -417,9 +418,10 @@ def test_ac78a_a_token_padded_to_another_width_is_e_cite_width_and_never_rewritt
         "# PROP-030 — Y\n\nIt follows PROP-29, PROP-0015 and PROP-05.\n", "fix rewrote a padding of another width"
 
 
-WHOLE_NEXT = ("if it means {id}, write {id}; if it cites another numbering, list its file in citations.exclude: the "
-              "text is read whole, so no markup exempts a token")
-"""AC-78.a's `E-CITE-WIDTH` `next:` in a text read whole, where no markup exempts a token."""
+WHOLE_NEXT = ("if it means {id}, write {id}; if it cites another numbering, write " + IGNORE
+              + " <reason> on its line, or list its file in citations.exclude")
+"""AC-78.a's `E-CITE-WIDTH` `next:` in a text read whole, where no markup exempts a token: a directive on its line, or
+the exclusion of its file (ADR-7.2)."""
 
 
 @pytest.mark.parametrize(("path", "text", "location", "whole"), [
@@ -431,7 +433,7 @@ WHOLE_NEXT = ("if it means {id}, write {id}; if it cites another numbering, list
 ], ids=["yaml", "front-matter", "source", "plain-text", "markdown-body"])
 def test_ac78a_the_next_of_e_cite_width_depends_on_the_file_kind(world, path, text, location, whole):
     """AC-78.a, ADR-7.2: in a markdown file's body the `next:` offers the code span; in a text read whole (YAML, front
-    matter, source, plain text) it says no markup exempts a token, and offers none."""
+    matter, source, plain text) it offers a directive on its line, or the exclusion of its file."""
     repo = local_repo_with(world, {**PADDED, path: text}, registries=PADDED_REGISTRIES, adopt=("docs/adr",))
     found = [finding for finding in width_findings(world, repo) if finding[0] == "E-CITE-WIDTH"]
     expected = (WHOLE_NEXT if whole else WIDTH_NEXT).format(id="PROP-15")
