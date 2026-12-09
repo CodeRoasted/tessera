@@ -57,8 +57,9 @@ count = 1
 reason = "A quotation of a former numbering."
 """
 JSON_KEYS = {"arms_run", "baseline_candidate", "configuration", "coordinate", "engine_version", "errors", "exit",
-             "fetched", "ledgers"}
-"""The keys of `check --json` on these fixtures before AC-298, as UG-7.1 lists them: the verdict adds none."""
+             "fetched", "ledgers", "directives"}
+"""The keys of `check --json` on these fixtures before AC-298, as UGD-7.2.10 lists them, `directives` included, which
+every run that judged citations carries (AC-524): the verdict adds none."""
 VERDICT = re.compile(r"^(✓ 0 findings|(cannot judge: )?[0-9]+ findings?( in [0-9]+ files?)?)$")
 """Any verdict line AC-298 states."""
 

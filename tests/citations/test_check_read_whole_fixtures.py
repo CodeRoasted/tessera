@@ -15,6 +15,7 @@ from support.check import offline
 from support.fixing import offered
 from support.paste import paste_defects
 from support.world import local_repo_with, write_lf
+from tessr.citations.directives import IGNORE
 
 PREFIX = "ADR"
 REGISTRIES = """\
@@ -35,7 +36,7 @@ path = "docs/adr"
 file_name = "{n:03}-{title}.md"
 """.replace("@", PREFIX)
 """AC-369's registry `adr`, its files named `{n:03}-{title}.md`, so a token padded to 3 digits is `E-CITE-PADDED`."""
-FIXTURE = "if it is a fixture, list its file in citations.exclude"
+FIXTURE = f"if it is a fixture, write {IGNORE} <reason> on its line, or list its file in citations.exclude"
 
 
 def spelled(text: str) -> str:

@@ -34,6 +34,7 @@ import pytest
 from support import docs_repo_shape as shape
 from support.check import shim
 from support.world import World, remove_tree, run_bounded
+from tessr.citations.directives import IGNORE
 
 ADR_REF = "refs/tessera/alloc/adr"
 CONFIG = ".tessera/registries.toml"
@@ -55,7 +56,8 @@ DEBT_STAKE = "debt: the registries declared above give "
 """The start of the plan's debt line, before one question per folder holding findings (AC-394)."""
 DEBT_ASKED = ". Keep it as debt, record it as history, exclude it, or fix it? [debt]"
 """The end of each folder's question in the plan, its default `debt`."""
-PADDED_NEXT = f"if it means ADR-{6}, write ADR-{6}; if it is a fixture, list its file in citations.exclude"
+PADDED_NEXT = (f"if it means ADR-{6}, write ADR-{6}; if it is a fixture, write {IGNORE} <reason> on its line, or list "
+               "its file in citations.exclude")
 """The `next:` of each padded id of the script of deliberate fixtures (AC-369)."""
 RESOLVED = f"ADR-{6}.D1"
 RETITLED = [f"ADR-{n}.D{k}" for n, k in shape.RETITLED]

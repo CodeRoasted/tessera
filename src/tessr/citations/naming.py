@@ -51,6 +51,7 @@ from ..registries.names import (Creation, NamesJudgement, creation_bindings, cre
                                 shape_refusal)
 from .citations import (BINARY_PROBE, HEAD_ONLY, MATCHED, UNMATCHED, CitationTable, ForeignName, NameCitation,
                         citation_table, markdown_scope, scope_key)
+from .directives import NAME, Directive, Unread
 
 GAP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
 JOINED = "\n"
@@ -124,14 +125,15 @@ class Matcher:
 @dataclass(frozen=True)
 class NameScope:
     """A markdown file's name scope, read from its scope record: its lines out of scope (the front matter's
-    included), per line the excluded character ranges, the lines whose ending N6 crosses, and the lines of
-    headings."""
+    included), per line the excluded character ranges, the lines whose ending N6 crosses, the lines of headings, and
+    the lines its directives name (`unread`, ADR-7.2), where no name is read, in whole or in part."""
 
     out: frozenset[int]
     body: int
     excluded: dict[int, list[tuple[int, int]]]
     joined: frozenset[int]
     headings: frozenset[int]
+    unread: frozenset[int] = frozenset()
 
     @classmethod
     def of(cls, record: dict[str, Any]) -> "NameScope":
@@ -141,10 +143,15 @@ class NameScope:
         excluded: dict[int, list[tuple[int, int]]] = {}
         for line, start, end in record["excluded"]:
             excluded.setdefault(line, []).append((start, end))
-        return cls(lines(record["out"]), record["body"], excluded, lines(record["joined"]), lines(record["headings"]))
+        return cls(lines(record["out"]), record["body"], excluded, lines(record["joined"]), lines(record["headings"]),
+                   lines(record["unread"]))
 
     def outside(self, number: int) -> bool:
-        return number < self.body or number in self.out
+        return number < self.body or number in self.out or number in self.unread
+
+    def as_if_read(self) -> "NameScope":
+        """This scope with the lines its directives name read: what those directives take out (ADR-8.2)."""
+        return replace(self, unread=frozenset())
 
 
 @dataclass
@@ -531,29 +538,59 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
         data = sources.data.get(path)
         if data is None and found.get(oid):
             data = found[oid][1]
-        value: list[list] = []
+        value: dict[str, list[list]] = {"names": [], "unread": []}
         if data is not None and b"\0" not in data[:BINARY_PROBE]:
             record = sources.scopes.get(oid) or index.get("scope", scope_key(oid))
             if record is None:
                 record = markdown_scope(data)
                 index.put("scope", scope_key(oid), record)
             scope = NameScope.of(record)
-            matched = scan_names(path, data, compiled, scope, claimed_spans(sources.records[path], table.scopes,
-                                                                             foreign.get(path, ())))
-            if table.own is not None:
-                matched = sorted([*matched, *own_scope_names(path, data, scope, sources.records[path]["heads"],
-                                                             table.own, names.names, matched)],
-                                 key=lambda item: (item.line, item.start))
-            value = [[item.line, item.start, item.name, item.span, item.first] for item in matched]
+            claimed = claimed_spans(sources.records[path], table.scopes, foreign.get(path, ()))
+            value["names"] = _rows(_names_of(path, data, compiled, scope, claimed, sources.records[path]["heads"],
+                                             table.own, names.names))
+            if scope.unread:
+                value["unread"] = _rows(
+                    item for item in _names_of(path, data, compiled, scope.as_if_read(), claimed,
+                                               sources.records[path]["heads"], table.own, names.names)
+                    if any(line in scope.unread for line, _, _ in item.pieces))
         index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
         rows[path] = value
     out = []
+    taken: dict[str, list[NameCitation]] = {}
     for path in paths:
-        for line, start, name, span, first in rows[path]:
-            citation = NameCitation(path, line, start, name, span, first, names.addresses.get(name))
-            if not names.declares(citation):
-                out.append(citation)
-    return replace(table, names=out)
+        for listed, kind in ((out, "names"), (taken.setdefault(path, []), "unread")):
+            for line, start, name, span, first in rows[path][kind]:
+                citation = NameCitation(path, line, start, name, span, first, names.addresses.get(name))
+                if not names.declares(citation):
+                    listed.append(citation)
+    return replace(table, names=out, directives=[taking(directive, NAME, taken.get(directive.path, ()))
+                                                 for directive in table.directives])
+
+
+def _names_of(path: str, data: bytes, compiled: Matcher, scope: NameScope, claimed: dict[int, list[tuple[int, int]]],
+              heads: list[list], own: str | None, names: tuple[str, ...]) -> list[NameCitation]:
+    """The name citations of one markdown file under `scope`, those written after this repository's own scope
+    included (`own_scope_names`), in line and column order."""
+    matched = scan_names(path, data, compiled, scope, claimed)
+    if own is None:
+        return matched
+    return sorted([*matched, *own_scope_names(path, data, scope, heads, own, names, matched)],
+                  key=lambda item: (item.line, item.start))
+
+
+def _rows(found: Iterable[NameCitation]) -> list[list]:
+    return [[item.line, item.start, item.name, item.span, item.first] for item in found]
+
+
+def taking(directive: Directive, kind: str, taken: Iterable[NameCitation | ForeignName]) -> Directive:
+    """`directive` with the names, local or foreign, it takes out (ADR-8.2): each of `taken` a piece of which stands in
+    its file on the line it names, listed as `kind` with its span as written."""
+    named = [Unread(kind, item.line, item.start, item.span) for item in taken
+             if directive.target is not None and item.path == directive.path
+             and any(line == directive.target for line, _, _ in item.pieces)]
+    if not named:
+        return directive
+    return replace(directive, unread=tuple(sorted([*directive.unread, *named], key=lambda item: (item.line, item.start))))
 
 
 @dataclass(frozen=True)

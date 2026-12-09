@@ -30,6 +30,7 @@ from ..registries.names import NamesJudgement, judge_names
 from ..registries.trees import CommitTree
 from . import naming
 from .resolution import SKIPPED, skipped, unknown_expected
+from .directives import NAME
 from .citations import (BINARY_PROBE, SCOPE, UNMATCHED, CitationTable, ForeignCitation, ForeignName,
                         NameCitation, markdown_scope, scope_key)
 
@@ -693,6 +694,7 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
     unread = sorted({table.blobs[path] for path in paths if path not in sources.data and path in table.blobs})
     found = git.read_objects(unread) if unread else {}
     out: list[ForeignName] = []
+    taken: list[ForeignName] = []
     for path in paths:
         data = sources.data.get(path)
         if data is None and path in table.blobs and found.get(table.blobs[path]):
@@ -704,9 +706,14 @@ def with_foreign_names(git: Git, index: DerivedIndex, state: DesiredState, table
         if record is None:
             record = markdown_scope(data)
         addresses = {(line, start) for line, _, start, *_ in sources.records[path]["foreign"]}
-        out += naming.foreign_scan(path, data, naming.NameScope.of(record), sources.records[path]["heads"],
-                                   addresses, tables)
-    return replace(table, foreign_names=out, scope_keys=keys)
+        scope = naming.NameScope.of(record)
+        out += naming.foreign_scan(path, data, scope, sources.records[path]["heads"], addresses, tables)
+        if scope.unread:
+            taken += [named for named in naming.foreign_scan(path, data, scope.as_if_read(),
+                                                             sources.records[path]["heads"], addresses, tables)
+                      if any(line in scope.unread for line, _, _ in named.pieces)]
+    return replace(table, foreign_names=out, scope_keys=keys,
+                   directives=[naming.taking(directive, NAME, taken) for directive in table.directives])
 
 
 def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStatus]) -> Diagnostic | None:

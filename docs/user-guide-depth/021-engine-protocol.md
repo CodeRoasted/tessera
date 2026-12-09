@@ -841,8 +841,8 @@ verdict is `exit`.
 
 `baseline_candidate` is the commit judged when it would pass as an identity baseline, else `null` (UGD-7.1).
 
-`history` (UGD-8.2), `projected` (UGD-7.1), `baselines` (UGD-14) and `untracked_judged` (UGD-7.2) are among those fields when
-they apply. The answer also carries:
+`history` (UGD-8.2), `projected` (UGD-7.1), `baselines` (UGD-14), `untracked_judged` (UGD-7.2) and `directives`
+(UGD-7.2) are among those fields when they apply. The answer also carries:
 
 | Field | Present when |
 |---|---|

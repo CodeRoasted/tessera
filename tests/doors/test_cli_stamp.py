@@ -73,8 +73,9 @@ HEX12 = re.compile(r"[0-9a-f]{12}")
 STATUS_KEYS = {"configuration", "coordinate", "engine_version", "entries", "kind", "registry"}
 """The fields of `tessr status <registry> --json` before this criterion (ADR-26.2.4)."""
 CHECK_KEYS = {"arms_run", "baseline_candidate", "configuration", "coordinate", "engine_version", "errors",
-              "exit", "fetched", "ledgers"}
-"""The fields of a clean `tessr check --json` on this fixture, before this criterion and after: no stamp field."""
+              "exit", "fetched", "ledgers", "directives"}
+"""The fields of a clean `tessr check --json` on this fixture, before this criterion and after, `directives` included
+(AC-524): no stamp field."""
 
 
 def fixture(world) -> tuple[Path, Path]:

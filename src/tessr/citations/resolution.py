@@ -380,10 +380,6 @@ def undeclared_error(state: DesiredState, git: Git, text: str, prefix: str) -> T
                 f"ledger exists: {declared}")
 
 
-FIXTURE_CLAUSE = "if it is a fixture, list its file in citations.exclude"
-"""What a padded id's `next:` adds in text read whole (ADR-7.2, AC-369): a script, a YAML file or a markdown file's
-front matter holds no markup that exempts a token, so a deliberate fixture there takes the exclusion."""
-
 CORRECT_ID = "correct the id"
 """The `next:` of a Citation of an id that is a wrong one (ADR-26.2.24.7): it names no id, since a near number that
 resolves is a suggestion, never an answer."""
