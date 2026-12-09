@@ -112,6 +112,58 @@ the public half once the public repository exists.
   coordinate (the Address may be newer than the fetch), then judges again (UG-1.2). The commit hook, the doors and
   `--fetched` never fetch. The language server follows a store that a fetch made elsewhere moved: its open buffers
   are judged again (ADR-25.2.6.1). CI runs `tessr system fetch` first, as it does for the Ledgers.
+- **A scope declared as not judged is never fetched, and its tokens cite nothing** (*amended* on 2026-12-09,
+  RUL-202; decided, not built). It is how a text names an id of a numbering Tessera does not read, another
+  tool's or another project's: `adrs::ADR012`.
+  - **Declared explicitly.** A scope's table holds exactly one of `url = "<git URL>"` and `judged = false`. A table
+    with neither is refused `E-CONFIG-SCHEMA`, as a missing key is, one with both `E-CONFIG-SEMANTIC`, and `judged =
+    true` `E-CONFIG-SCHEMA`: the key states one thing, and a scope is never unjudged because a key is missing. The key is admitted as
+    ADR-1.2 admits any, and the table is read from the Desired state as every `[scopes]` table is, so a branch
+    that declares one is judged without it until it lands.
+  - **The token.** After a scope declared so, a token is a maximal match of the scope, `::` and one word, under
+    the left boundary of section 2.2: letters, digits and `_`, with single inner `-` and `.`, so `adrs::ADR012`,
+    `jira::PROJ-123`, `flake8::E402` and `cve::CVE-2024-1234` are each one token, and a final `.` is punctuation.
+    It is read where a foreign Citation is read (section 2.2), and markdown code holds none.
+  - **One span, and nothing else.** No local Citation, no lookalike and no declared name is read inside it, the
+    scope word included (section 2.2). It has no verdict, of the three of section 2.4 or any other, and no
+    notice. It is no Citation and no edge: the Citation table does not hold it, and `brief`, `citers`, `cites`, the
+    graph answer and the Knowledge base list nothing for it. No rewriter changes it.
+  - **Never fetched.** The scope has no store, `tessr sync` and `tessr system fetch` do nothing for it, and no
+    command waits on it.
+  - **Counted.** `check` prints one line per such scope a file it reads writes a token of, beside the history
+    line, `not judged: <n> tokens of scope <scope> (tessr check --json lists them)`, and the stamp's line for
+    the scope is `scope <scope> not judged`. `--json` lists each token under `unjudged`, with its `location`,
+    `scope` and `token`, as it lists an unverified one, and the scope's item of `scopes` holds `"judged": false`.
+  - **As an argument**, `tessr brief adrs::ADR012` and `tessr resolve adrs::ADR012` are refused
+    `E-SCOPE-UNJUDGED`, as are the MCP door's `brief` and `resolve`: Tessera holds nothing of the scope. Its
+    `next:` is `to have adrs read, give [scopes.adrs] its url in place of judged = false`.
+  - **The editor** shows the scope word as a namespace and nothing for the id (ADR-25.2.5).
+  - **`E-CITE-SCOPE` names the route.** Its `next:` becomes `to cite <scope>, declare it in
+    .tessera/registries.toml: [scopes.<scope>] with its url, or with judged = false for a numbering Tessera does not
+    read; else correct the scope`.
+  - **With a directive** (ADR-7.2): on a line a directive names, a token of such a scope is not read and not
+    counted, and it is nothing the directive takes out.
+  - **When the scope gains its `url`**, in place of `judged = false`, every token written after it is a foreign
+    token as section 2.2 reads it, judged from the next fetch.
+  - **A repository with no scope of its own declares none** (section 2.1), this kind included.
+  - **How it divides the work with the directive.** An identifier named like an id cannot take a scope: `const
+    adrs::ADR3` is no program. It is renamed, or its line takes a directive. An id of another numbering written in
+    prose takes the scope: the token says what it is, and the rest of its line stays read, where a directive
+    takes the whole line out and says nothing of why.
+  - **What breaks if this is wrong.**
+    - *Unjudged by omission*, a table with no `url`: a scope whose `url` line was lost in an edit passes every
+      Citation of it, unjudged, with no finding.
+    - *Unjudged when undeclared.* A declared scope mistyped, `pubb::ADR-3`, and a scope whose table was never
+      added would pass in silence: `E-CITE-SCOPE` is what tells them from another numbering.
+    - *As an edge.* Every brief of a citing document would list a node no command can open.
+    - *Declared by the branch that needs it.* A branch would silence its own `E-CITE-SCOPE`: the table waits for
+      the default branch, as every key that loosens judging does (ADR-1.2).
+    - **Accepted.** Nothing judges an id after such a scope: a wrong one is never caught. An Address of a judged
+      scope that does not resolve can be written after an unjudged scope instead, and passes: the count and the
+      change show it. A scope mistyped before an id with no dash is no token, since `a::b` is ordinary code in a
+      text read whole, and nothing reports it; before a dashed id it is `E-CITE-SCOPE`. Of 494 tokens without a
+      separator checked by hand on 2026-12-09 in six repositories, 4 are an id of another numbering, all in
+      Tessera's own two repositories: the form answers few tokens, and its cost is one table per numbering.
 - **An access failure is never an error.** A scope that cannot be fetched (no network, no right, a URL gone) leaves
   its last fetched coordinate in place, or none; its citations are judged against what is there, unverified when
   nothing is. `check` prints one notice per scope that failed, `notice[scope]: <scope>: <n> citations unverified:
@@ -456,6 +508,14 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - **A span past the head before the fetch, to the end of the line or the sentence**: it would claim local words
   that are no part of any foreign name, and hide their own citations.
 - **Debt by default for a foreign break**: debt is the owner's declaration, never inferred (RUL-168).
+- **A token of an undeclared scope read as an id of a numbering Tessera does not know**, never judged
+  (RUL-202). A declared scope mistyped, and a scope whose table was never added, would go unjudged in
+  silence. A notice listing the undeclared scopes is a warning, which `check` does not have (ADR-8.2), and a test
+  of nearness to the declared names is a guess. Such an id takes a scope declared as not judged (section 2.3).
+- **A table with no `url` as the declaration of a scope that is not judged.** A key lost in an edit would unjudge
+  a scope (section 2.3).
+- **A token of a scope that is not judged as an edge to a node outside the graph.** A brief would list what no
+  command opens (section 2.3).
 
 ## 6. Acceptance criteria
 
@@ -473,4 +533,5 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-435 — A foreign name Citation is verified, refused or unverified at its scope's fetched coordinate, and a renamed name's citation is rewritten by fix
 - AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope
 - AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row
+- AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 - AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration

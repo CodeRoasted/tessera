@@ -40,6 +40,20 @@ without a switch that silences the gate.
   entry matches nothing), an entry of the Judged tree's list whose finding the tree holds fewer times
   than its count is refused `E-IGNORE-STALE`, at its line.
 - **Not a bypass**: no flag, environment variable or hook option silences `check`.
+- **A directive is no item of the list** (*amended* on 2026-12-09, RUL-202; decided, not built). The
+  directive of ADR-7.2 takes one line out of the Citation scope: what stood on it was never a Citation, and is in
+  no answer. An item of this list waives one verdict of a Citation that stays in the table, with its reason, once
+  it is on the default branch.
+  - **They never meet on one token.** A token a directive takes out has no finding, so an item that named its
+    finding is `E-IGNORE-STALE`. `E-IGNORE-UNUSED` and `E-IGNORE-REASON` are never ignorable, `E-IGNORE-CODE`.
+  - **Each states a reason.** An item's `reason` is its review record, and a directive's reason is written after
+    it on its line (ADR-7.2); neither is judged beyond being there.
+  - **Which one.** A token that is no Citation, an identifier or a fixture, takes a code span or a directive, in
+    the change that writes it, and an id of another numbering takes a scope declared as not judged (ADR-33.2.3). A
+    Citation whose finding the team accepts takes an item, which lands alone.
+  - **What breaks if this is wrong.** With the list alone, a fixture id in a script needs a landing on the default
+    branch before its own branch passes, or the exclusion of its whole file. With the directive alone, a Citation
+    that is one would have its finding silenced by taking it out of every brief.
 
 - **An ignore entry serves only a finding already on the default branch**. A branch
   never grants itself a silence, so a finding a change introduces is fixed at its source: a code span or a
