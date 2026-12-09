@@ -55,7 +55,8 @@ from ..registries.index import DerivedIndex
 from ..registries.names import NamesJudgement, judge_names, name_key, name_state
 from ..registries.trees import Tree, WorktreeTree
 from . import check, identity, naming, scopes, suggestions
-from .citations import BINARY_PROBE, Citation, CitationTable, Link, NameCitation, citation_table, tree_contents
+from .citations import (BINARY_PROBE, Citation, CitationTable, ForeignCitation, ForeignName, Link, NameCitation,
+                        citation_table, tree_contents)
 from .resolution import global_row, padded_error, resolve, root_title, superseded_by, undeclared_error, unpadded
 
 ADDRESSED = "address"
@@ -178,6 +179,7 @@ class Graph:
         self._routed: Memo[tuple[Citation, ...], list[Diagnostic]] = Memo()
         self._classifications: Memo[tuple[str, str], list[dict[str, Any]]] = Memo()
         self._anchors: Memo[str, list[tuple[int, str]]] = Memo()
+        self._foreign_cards: Memo[tuple[str, str], scopes.Card | None] = Memo()
         self.by_path: dict[str, list[tuple[Registry, EntryState]]] = {}
         for key, registry in state.registries.items():
             for number in sorted(self.judgements[key].entries):
@@ -236,6 +238,17 @@ class Graph:
             return table
         return naming.with_names(self.git, self.index, table, self.state.prefixes(),
                                  naming.name_set(self.state, self.names))
+
+    @kept_property
+    def foreign_refusals(self) -> dict[ForeignCitation | ForeignName, str]:
+        """Each foreign Citation and name of the tree that `check --tree worktree`, fetching nothing, refuses at its
+        store's coordinate, with its finding's code: `check`'s own verdicts (`scopes.judged`, ADR-25.2.6.1), read once
+        per graph from the stores, whose refs and configuration the graph's key holds, and from no record beside
+        them. One whose scope was never fetched is unverified, and absent."""
+        found = scopes.judged(self.git, self.index, self.state, self.table.foreign, False, check.fetch_dependent,
+                              self.table.foreign_names)
+        return {item.citation: item.finding.code for verdicts in found.verdicts.values() for item in verdicts
+                if item.verdict == scopes.REFUSED}
 
     @kept_property
     def citers(self) -> dict[str, list[Cited]]:
@@ -446,6 +459,15 @@ class Graph:
         if slot in self._classifications:
             return self._classifications[slot]
         return self._classifications.keep(slot, classify())
+
+    def foreign_card(self, scope: str, address: str, read: Callable[[], scopes.Card | None]) -> scopes.Card | None:
+        """The hover card of a foreign Address in its scope's store (`scopes.Card`, read by `read`), read once per graph,
+        scope and Address: a member of the graph like its other lazy members (ADR-25.2.10), a function of its key, which
+        holds every store's refs and configuration, and the configuration naming the scope's local clone."""
+        slot = (scope, address)
+        if slot in self._foreign_cards:
+            return self._foreign_cards[slot]
+        return self._foreign_cards.keep(slot, read())
 
     def successors(self, registry: Registry | GlobalRegistry) -> dict[int, str]:
         return ledger.successors(self.heads[registry.key], self.state.as_declared)

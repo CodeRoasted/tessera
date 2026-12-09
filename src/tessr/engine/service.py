@@ -1395,6 +1395,25 @@ def _keyed(digest: Any, tag: bytes, data: bytes) -> None:
     digest.update(tag + b"\0" + len(data).to_bytes(8, "big") + data)
 
 
+def _stores(root: Path) -> list[tuple[bytes, Path, tuple[bytes, bytes], bool]]:
+    """The listing of the Scope stores' directory (ADR-25.2.10): each directory `<scope>.git` under `root`, in name
+    order (UTF-8 bytes), with its name, its path, its `HEAD`'s key item (`_disk_item`: its bytes, or its absence) and
+    whether it holds a `HEAD` file, as `scopes.opened` tests it: the build reads no store that does not, and no git
+    process of the key runs in one."""
+    try:
+        with os.scandir(root) as entries:
+            names = sorted(os.fsencode(entry.name) for entry in entries
+                           if len(entry.name) > len(".git") and entry.name.endswith(".git") and entry.is_dir())
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    found = []
+    for name in names:
+        path = root / os.fsdecode(name)
+        head = path / "HEAD"
+        found.append((name, path, _disk_item(os.fsencode(head)), head.is_file()))
+    return found
+
+
 def _disk_item(full: bytes) -> tuple[bytes, bytes]:
     """The key's item for a path the disk is read at: a file's bytes, a link's target, its absence, or the kind of
     anything else (a directory where an embedded repository stands)."""
@@ -2559,11 +2578,14 @@ class Service:
         the output of `symbolic-ref --quiet refs/remotes/<name>/HEAD`: the ref the record names, empty when the clone
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
-        (`.tessera/moves`); the High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); and each
-        buffer's path, bytes and whether the disk
-        holds a regular file there, in path order. The first four git processes start together, the `symbolic-ref`
-        reads once the configuration's listing has named the remotes. None, so nothing is kept, where one of them
-        fails."""
+        (`.tessera/moves`); the High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each
+        buffer's path, bytes and whether the disk holds a regular file there, in path order; and each Scope's store
+        (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
+        (`for-each-ref`), its configuration (`config --list -z`, both run in the store, never read through
+        `scopes.held_refs`, which a request remembers) and the bytes of its `shallow`, `info/grafts` and
+        `objects/info/alternates`. The first four git processes and each store's two start together, the
+        `symbolic-ref` reads once the configuration's listing has named the remotes. None, so nothing is kept, where
+        one of them fails."""
         files = self._warm_files
         if files is None:
             located = self.git.check("rev-parse", *(arg for name in WARM_GIT_FILES for arg in ("--git-path", name)))
@@ -2572,11 +2594,15 @@ class Service:
                 self._warm_files = files
         index_file, *history_files = files
         buffered = sorted((path.encode("utf-8", "surrogateescape"), data) for path, data in buffers.items())
+        stores = _stores(self.git.git_dir().joinpath(*foreign_scopes.STORES))
+        holding = [path for _, path, _, held in stores if held]
         with ExitStack() as running:
             refs, listing, attributes, configuration = [
                 running.enter_context(self.git.start(*args, piped_input=args[0] == "check-attr")) for args in (
                     ("show-ref", "--head"), ("ls-files", "-z", "-m", "-o", "--exclude-standard"),
                     ("check-attr", "-a", "-z", "--stdin"), ("config", "--list", "-z"))]
+            started = [[running.enter_context(foreign_scopes.store_git(path).start(*args))
+                        for args in (("for-each-ref",), ("config", "--list", "-z"))] for path in holding]
             listed = self.git.finish(listing)
             paths = [path for path in listed.stdout.split(b"\0") if path]
             attributed = self.git.finish(attributes, b"".join(path + b"\0" for path in
@@ -2590,7 +2616,9 @@ class Service:
                 "symbolic-ref", "--quiet", f"refs/remotes/{name.decode('utf-8', 'surrogateescape')}/HEAD"))
                 for name in remotes]
             recorded = [self.git.finish(record) for record in records]
-        if (any(done.returncode != 0 for done in (listed, attributed, configured))
+            read = [[self.git.finish(process) for process in pair] for pair in started]
+        if (any(done.returncode != 0 for done in (listed, attributed, configured, *(done for pair in read
+                                                                                   for done in pair)))
                 or shown.returncode not in (0, 1) or (shown.returncode == 1 and shown.stdout)
                 or any(done.returncode not in (0, 1) for done in recorded)):
             return None
@@ -2615,6 +2643,14 @@ class Service:
             _keyed(digest, b"buffer", path)
             _keyed(digest, b"bytes", data)
             _keyed(digest, b"regular", b"1" if stat.S_ISREG(_lstat_mode(os.path.join(root, path))) else b"0")
+        for name, _, head, _ in stores:
+            _keyed(digest, b"store", name)
+            _keyed(digest, *head)
+        for path, (store_refs, store_configuration) in zip(holding, read):
+            _keyed(digest, b"store refs", store_refs.stdout)
+            _keyed(digest, b"store configuration", store_configuration.stdout)
+            for name in WARM_GIT_FILES[1:]:
+                _keyed(digest, *_disk_item(os.fsencode(path / name)))
         return digest.digest()
 
     def _build_lenient_graph(self, buffers: dict[str, bytes]) -> tuple[briefing.Graph | None, checking.Reach]:
@@ -2673,7 +2709,9 @@ class Service:
                          units: str) -> dict[str, Any] | None:
         """`locate` on a foreign Citation (ADR-33.2.5, ADR-33.2.9): its token's range, the hover card of its node read
         from its scope's store, and the definition the local clone setting opens (`scopes.definition`), None without
-        it; a card of None where the Address does not resolve there. None off a foreign Citation."""
+        it; a card of None where the Address does not resolve there. None off a foreign Citation. The card is read once
+        per graph (`Graph.foreign_card`), so a hit runs no git process beyond the key's; the clone's file, which no key
+        reads, is read by each request and never kept."""
         token = next((item for item in graph.table.foreign if item.path == path and item.line == line
                       and item.start <= column < item.end and item.scope in graph.state.scopes), None)
         if token is None:
@@ -2681,17 +2719,25 @@ class Service:
         lines = navigation.Lines(graph.tree)
         answer = {"address": token.written, "range": lines.range(path, line, token.start, token.end, units),
                   "card": None, "definition": None}
-        view = foreign_scopes.opened(self.git, self.index, token.scope)
+        found = graph.foreign_card(token.scope, token.address, lambda: self._foreign_card(token.scope, token.address))
+        if found is None:
+            return answer
+        return {**answer, "card": {**found.card, "address": token.written},
+                "definition": foreign_scopes.definition(found)}
+
+    def _foreign_card(self, scope: str, address: str) -> foreign_scopes.Card | None:
+        """The card of `address` read in the store of `scope` (`scopes.card_of`), None where the scope was never
+        fetched, its configuration cannot be read at the tip, or the Address does not resolve there."""
+        view = foreign_scopes.opened(self.git, self.index, scope)
         if view is None or view.state is None:
-            return answer
+            return None
         try:
-            found = foreign_scopes.resolved(view, token.address, False)
+            found = foreign_scopes.resolved(view, address, False)
         except TesseraError:
-            return answer
+            return None
         heads = {key: view.head(key) for key in view.state.ledger_keys()}
         shown = navigation.card(briefing.Graph(view.git, self.index, view.state, view.tree, heads), found)
-        return {**answer, "card": {**shown, "address": token.written},
-                "definition": foreign_scopes.definition(view, found)}
+        return foreign_scopes.card_of(view, found, shown)
 
     def text_links(self, body: dict[str, Any]) -> dict[str, Any]:
         """`POST /v1/text-links` (UG-5.2, terminal links): the links of one text (a terminal line, a reply's lines),

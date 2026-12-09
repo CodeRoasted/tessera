@@ -3806,7 +3806,7 @@ same request on the same clone:
 - **A hit builds nothing**: a request repeated with nothing changed builds no graph, spawns exactly the key's four git
   processes (`show-ref --head`, `config --list`, `ls-files -m -o --exclude-standard`, `check-attr -a`) and answers the
   same bytes; on the scopes fixture AC-423 describes, in `priv` with `pub`'s store fetched, the key's processes in
-  `priv` and (decided, not built) `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
+  `priv` and `for-each-ref` and `config --list -z` run in that store, and no other. Each of the
   four reads is repeated on a buffer citing a retired Entry whose retirement records a reason, a Released number and a
   removed Entry of a Temporary registry, `/v1/locate` and `/v1/citers` at each of those citations, so that every member
   a request computes lazily from history is computed by the first request and read from the kept graph by the repeat.
@@ -3835,7 +3835,7 @@ same request on the same clone:
       buffer stays open;
   13. the remote's HEAD record alone: in remote mode, `git remote set-head origin feature`, with `origin/feature` at
       the commit of `origin/main`, so that every ref resolves to the object it resolved to before;
-  14. (decided, not built) a Scope's store, on the names fixture of scopes AC-434 describes, in `priv`, a buffer citing
+  14. a Scope's store, on the names fixture of scopes AC-434 describes, in `priv`, a buffer citing
       `pub::Fresh start` and `pub::ADR-<k>`, and no ref of `priv` moving in any case:
       - the store created: `pub` never fetched, then `tessr system fetch` in `priv` after `pub` declared `Fresh start`
         (`tessr mint lexicon "Fresh start"`, landed) (*differs*: the token covers `pub::Fresh start`, where it covered
@@ -3860,7 +3860,7 @@ same request on the same clone:
   set the test declares (the working tree, the Derived index, the package's own resources, the
   git subcommands the build runs when the criterion lands, and in the system temporary directory only the scratch
   object directories whose names start `tessr-objects-`), the build holding a modified, an untracked and a buffered
-  path, so that it hashes each. The same holds (decided, not built) on the names fixture of scopes AC-434 describes,
+  path, so that it hashes each. The same holds on the names fixture of scopes AC-434 describes,
   in `priv` with `pub`'s store fetched and `tessera.scope.pub.clone` naming `pub`'s clone, the build citing
   `pub::ADR-1` and `pub::Ledger`: every git process runs in `priv` or in `pub`'s store, and each one's subcommand is
   in the set the test declares for its directory.
@@ -9734,7 +9734,7 @@ In `priv` of the scopes fixture AC-423 describes, whose own `ADR-1` exists:
 - in markdown code, `pub::ADR-1` cites nothing; in a link destination it is a foreign Citation;
 - with a declared name `adrs`, `adrs::ADR-1` cites no name, and in prose `adrs` still cites its name;
 - the language server's semantic tokens give `pub::ADR-1.2` one range covering the scope, `::` and the Address;
-- (decided, not built) with `pub`'s store fetched, the token of `pub::ADR-9`, which `pub` never allocated, carries
+- with `pub`'s store fetched, the token of `pub::ADR-9`, which `pub` never allocated, carries
   `refused`, and the session publishes `E-CITE-UNKNOWN` at it; the tokens of `pub::ADR-1`, `pub::ADR-1.2` and
   `pub::ADR-2` carry no modifier; with `pub` never fetched, no token of the file carries `refused`.
 
@@ -9945,7 +9945,7 @@ On the names fixture of scopes AC-434 describes, in a markdown file of `priv`:
   `pub::Ledger` stays verified; after, a full `check` refuses it `E-CITE-NAME-RETIRED` with the rewrite to
   `pub::Journal`, and a commit of `priv` that does not change the citing file passes the commit hook;
 - with `pub` never fetched, each of these is unverified, a notice and no finding, and the exit is that of the rest;
-- (decided, not built) the language server's semantic tokens, with `pub` fetched, mark `refused` the token of
+- the language server's semantic tokens, with `pub` fetched, mark `refused` the token of
   `pub::Old name`, on each line it covers, and the token at `pub::Ledgr`, each under the diagnostic the session
   publishes there, and mark none of `pub::Ledger`, `pub::desired` and `pub::Knowledge base`; with `pub` never fetched,
   none of them.
