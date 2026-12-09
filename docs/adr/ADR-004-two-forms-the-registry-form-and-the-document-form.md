@@ -341,8 +341,9 @@ Tessera must work on their documents as they are, without guessing.
     heading of that Entry holds it, in the order the form declares them, separated by `, ` and the last by ` or `:
     `write the label as "<label>. " (section) or "<label> " (section) in this heading`. With one rule it is the line
     it is today.
-  - **Schema 15** (ADR-1.2; decided, not built). A build that reads schema 14 refuses a configuration of schema 15 at its `schema` key,
-    once, instead of reading two required rules as two demands and refusing every heading.
+  - **No schema bump** (ADR-1.2, RUL-draft-ee7741-1). Schema 14, which no release has carried, absorbs the set.
+    Read before it, a form of two required heading rules refused every heading below the title, since a heading
+    carries one label and each required rule demanded its own; the set refuses no document that passed then.
   - **`setup detect` is unchanged.** It proposes at most one plain heading rule and one identity rule, and marks one
     `required` only when it reads every heading, so the other then reads none and is not proposed. It never proposes a
     set of two, which a team declares by hand.
@@ -358,8 +359,10 @@ Tessera must work on their documents as they are, without guessing.
   - **What breaks if this is wrong.** Without the set, a team whose documents write `## 1. Terms` and `### 1.1 Scope`
     declares two rules and cannot require either: a heading neither rule reads has no Address, `check` says nothing,
     and the gap shows only when someone cites that heading. Read as any-of without the refusal of a rule outside the
-    set, a form could hold a rule every one of whose matches is refused. Shipped without its schema, a build of
-    schema 14 would read a form of two required rules and refuse every heading of the Registry.
+    set, a form could hold a rule every one of whose matches is refused. Absorbed by a schema a release had carried,
+    the set would meet a build of that release, which reads a form of two required rules and refuses every heading of
+    the Registry; before a release, only builds of Tessera's source repository read schema 14, and no configuration
+    they are known to judge holds such a form.
 - **Form migrations** (RUL-16): `tessr registry migrate <registry> [--plan]` moves a Registry from
   one Document form to another and rewrites every Citation whose Address changes; `--plan` writes
   nothing; both are idempotent.

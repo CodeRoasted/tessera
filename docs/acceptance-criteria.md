@@ -12405,9 +12405,8 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
   refused `E-IGNORE-CODE`;
 - a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore a fixture` passes `tessr check
   --tree <rev>` with exit 0, on a default branch that holds no directive, and the run prints the `directives:` line;
-- in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` holds the clause `if it is a fixture, write
-  tessr:ignore <reason> on its line, or list its file in citations.exclude` (decided, not built: AC-369 states that
-  the `next:` of `E-CITE-UNKNOWN` names no exemption, wherever the id stands), and under `cite_policy = "strict"` and a
+- in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` names no exemption, as AC-369 states, and
+  `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>` (decided, not built: the explanation); under `cite_policy = "strict"` and a
   template that pads to three digits the `next:` of `E-CITE-WIDTH` of `NOTE-0003` ends `; if it cites another
   numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;
@@ -12552,7 +12551,7 @@ scope, and where a markdown document of `app` writes `lib::E0277`, `lib::E0277.e
 
 ## AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 
-On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with `required = true`, and holds
 `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by the headings `## 1. Terms`, `### 1.1 Scope`, `### 1.2.
 Units` and `## Notes`:
@@ -12570,7 +12569,7 @@ Units` and `## Notes`:
 
 ## AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 
-On a fixture of schema 15 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
+On a fixture of schema 14 whose Registry `specs` (prefix `SPEC`, template `{PREFIX}-{n}.md`) declares a Document
 form of one heading rule, `number` `"{label}. "` with `required = true`, and one item rule, `code` `"{label}. "` with
 `scope = "parent"`, and holds `SPEC-1.md`, whose title `# SPEC-1 — Wire format` is followed by `## 1. Terms`, the
 item `- D1. Frames are length-prefixed.` and `## Notes`:
@@ -12583,7 +12582,7 @@ item `- D1. Frames are length-prefixed.` and `## Notes`:
 
 ## AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
 
-On a fixture of schema 15 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
+On a fixture of schema 14 whose Registry `specs` declares a Document form of two heading rules, `section` `"{label}.
 "` with `required = true` at index 0 and `section` `"{label} "` with no `required` at index 1, and holds `SPEC-1.md`,
 whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 - `tessr setup validate` exits 1 for one finding, `E-CONFIG-SCHEMA` located at
@@ -12598,7 +12597,8 @@ whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
 
 ## AC-532 — A configuration of schema 14 is refused once, at its schema key, by a build that reads schema 15
 
-Decided, not built: schema 15.
+Decided, not built: withdrawn, never to be built, for its owner to retire; schema 14 carries the heading rules marked
+`required` read as one set.
 
 On a fixture whose configuration states `schema = 14` and is otherwise valid under schema 15, its Registry `specs`
 declaring a Document form of two heading rules, `section` `"{label}. "` and `section` `"{label} "`, each with
@@ -12608,3 +12608,19 @@ declaring a Document form of two heading rules, `section` `"{label}. "` and `sec
 - `tessr check` exits 1 for that one finding and names no `E-FORM-LABEL`;
 - after `schema = 15` is written and nothing else, `tessr setup validate` and `tessr check` exit 0;
 - `tessr init` in a repository with no configuration writes `schema = 15`.
+
+## AC-draft-ee7741-3 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
+
+Decided, not built: a directive on a line that holds a foreign name.
+
+On a fixture whose repository declares the name `State` and a scope `pub`, fetched, that declares the name `Desired
+state`, and that holds a markdown file `docs/names.md` whose line 3 reads `Read pub::Desired State first. <!--
+tessr:ignore a quoted sentence -->`:
+- `tessr check` exits 0 or 1, never 2, and names no finding located in `docs/names.md`; it prints `directives: 1 line
+  unread in 1 file, 1 token on them (tessr check --json lists them)`, and its `--json` item of that directive has one
+  `unread`, of kind `"name"`, written `pub::Desired State`, at the column of `pub`;
+- `tessr brief State` and `tessr brief pub::Desired state` list no citer on that line;
+- the same holds of a `<!-- tessr:ignore-next-line a quoted sentence -->` on line 3 above that sentence on line 4,
+  the item's `target` 4;
+- on the same line without the directive, the foreign Citation `pub::Desired State` is verified, `tessr brief State`
+  lists no citer on it, and no line begins `directives:`.
