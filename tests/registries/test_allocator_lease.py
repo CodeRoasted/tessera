@@ -8,23 +8,18 @@ form of each is read from what git was given, never from what the engine says it
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
 
-from support.world import EXAMPLE_REGISTRIES, local_repo_with, path_first, write_lf
-
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="the engine starts git by CreateProcess, which runs no script "
-                                                       "shim by its bare name, so the test's git is never run")
+from support.world import EXAMPLE_REGISTRIES, command_shim, local_repo_with, path_first
 
 REF = "refs/tessera/alloc/dec"
 LEASE = "--force-with-lease="
 
-WRAPPER = '''#!{python}
-"""The test's git (tests/registries/test_allocator_lease.py)."""
+WRAPPER = '''"""The test's git (tests/registries/test_allocator_lease.py): every git it is given runs as its child, since a Windows
+exec starts a new process and exits, so its parent would read the exit code before the git ends."""
 import json, os, subprocess, sys
 
 REAL, LOG, GUARD, REMOTE, REF = {real!r}, {log!r}, {guard!r}, {remote!r}, {ref!r}
@@ -47,7 +42,7 @@ def refs():
 
 args = sys.argv[1:]
 if command(args) != "push":
-    os.execv(REAL, [REAL, *args])
+    sys.exit(subprocess.run([REAL, *args]).returncode)
 first = not os.path.exists(GUARD) and any(arg.endswith(":" + REF) for arg in args)
 changed = None
 if first:
@@ -85,10 +80,9 @@ def under_change(world, repo: Path, remote: Path, change: list[list[str]], *argv
     bin_dir = world.root / f"lease-{tag}"
     bin_dir.mkdir()
     log = world.root / f"lease-{tag}.log"
-    write_lf(bin_dir / "git", WRAPPER.format(python=sys.executable, real=shutil.which("git"), log=str(log),
-                                             guard=str(world.root / f"lease-{tag}.guard"), remote=str(remote), ref=REF,
-                                             change=change))
-    (bin_dir / "git").chmod(0o755)
+    command_shim(bin_dir, "git", WRAPPER.format(real=shutil.which("git"), log=str(log),
+                                                guard=str(world.root / f"lease-{tag}.guard"), remote=str(remote),
+                                                ref=REF, change=change))
     result = world.tessr(repo, *argv, env={"PATH": path_first(bin_dir, world.env["PATH"])})
     world.tessr(repo, "system", "engine", "stop")
     return Injected(result, log)
@@ -96,6 +90,13 @@ def under_change(world, repo: Path, remote: Path, change: list[list[str]], *argv
 
 def leases(argv: list[str]) -> dict[str, str]:
     return dict(arg[len(LEASE):].split(":", 1) for arg in argv if arg.startswith(LEASE))
+
+
+def refspecs(argv: list[str]) -> list[str]:
+    """The refspecs of a push's `argv`, as git reads them: the operands after `push` and after the repository, so a
+    path given to `-C` or a repository's, `C:\\...` on Windows, is never read as one."""
+    operands = [arg for arg in argv[argv.index("push") + 1:] if not arg.startswith("-")]
+    return operands[1:]
 
 
 def exact(world, repo: Path, injected: Injected) -> None:
@@ -108,8 +109,7 @@ def exact(world, repo: Path, injected: Injected) -> None:
         assert not any(arg in ("--force", "-f") or arg.startswith("--force=") for arg in argv), argv
         assert all(":" in arg[len(LEASE):] for arg in argv if arg.startswith("--force-with-lease")), argv
         named = leases(argv)
-        refspecs = [arg for arg in argv if ":" in arg and not arg.startswith("-")]
-        for refspec in refspecs:
+        for refspec in refspecs(argv):
             commit, ref = refspec.split(":", 1)
             assert ref in named, f"the push of {ref} names no expected commit: {argv}"
             if not ref.startswith("refs/tessera/alloc/"):

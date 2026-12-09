@@ -874,7 +874,6 @@ def test_ac111_no_other_verb_resets(world, tmp_path):
 
 # -- the git floor (UGD-18) ---------------------------------------------------------------------------------
 
-@pytest.mark.skipif(os.name == "nt", reason="tessr starts git by CreateProcess, which runs no .cmd shim by its bare name")
 def test_reset_checks_the_git_floor_before_its_first_git_call(world, tmp_path):
     remote, a = ac103_remote(world)
     ok(run(world, a, "system", "engine", "stop"), "stop the engine")
