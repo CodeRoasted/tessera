@@ -305,7 +305,7 @@ Tessera must work on their documents as they are, without guessing.
     heading of that Entry holds it, in the order the form declares them, separated by `, ` and the last by ` or `:
     `write the label as "<label>. " (section) or "<label> " (section) in this heading`. With one rule it is the line
     it is today.
-  - **Schema 15** (ADR-1.2). A build that reads schema 14 refuses a configuration of schema 15 at its `schema` key,
+  - **Schema 15** (ADR-1.2; decided, not built). A build that reads schema 14 refuses a configuration of schema 15 at its `schema` key,
     once, instead of reading two required rules as two demands and refusing every heading.
   - **`setup detect` is unchanged.** It proposes at most one plain heading rule and one identity rule, and marks one
     `required` only when it reads every heading, so the other then reads none and is not proposed. It never proposes a
