@@ -170,6 +170,9 @@ with, including on the commits that change the configuration itself.
   of structural change from the tree, each in a commit that holds no other kind: the schema bump, the relocation,
   the declaration, a prefix change being the declaration's prefix case, and the form change, below. Only the
   judging follows the tree: the allocator, convergence and every side effect read the Desired state (ADR-1).
+  - *Amended* on 2026-12-09 (RUL-draft-feb824-1; decided, not built): **a fetch is no side effect on what others
+    read.** It writes this clone's view alone, so it reads the Coordinate before it fetches and, while a bump is still
+    in flight after it, the configuration the bump is judged with (the schema bump, below).
 - **The schema bump** (RUL-77): when this tool cannot read the Desired state (another schema, only
   while a bump is in flight), C2–C4 judge a `staged`, `worktree` or `<rev>` tree with that tree's
   own configuration, and the stamp says so. A bump that also changes the Registry set,
@@ -180,6 +183,27 @@ with, including on the commits that change the configuration itself.
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
   this tool cannot load it. A `storage` table is not compared: a storage a bump changes is judged as a relocation's
   is, by the tree's own configuration, where an Entry that no longer binds is refused.
+  - *Amended* on 2026-12-09 (RUL-draft-feb824-1; decided, not built): **what the other verbs read while a bump is
+    in flight.**
+    - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and
+      the Default branch from the working tree's pointers, read as plain TOML, and fetch the Default branch, the
+      ledgers, the reset refs and the floors, and check each Ledger head against its High-water mark, before any
+      configuration is validated.
+    - **After the fetch.** When the Desired state is still of another schema, the working tree's own configuration
+      stands for it, if this tool validates it. The fetch reads its foreign scopes and its configuration line from
+      it, the line in this item's form with `worktree` as the tree. When this tool validates neither configuration,
+      what the fetch brought stays fetched, no Scope is fetched and no store is deleted, and the verb exits 1 with
+      `E-CONFIG-SCHEMA`.
+    - **Every writer waits for the landing.** A verb that writes or plans a write of a Ledger or a tracked file from
+      the Desired state is refused `E-CONFIG-SCHEMA` at its `schema` key, after any fetch it starts.
+    - **The refusal names the bump, never a repair.** It names both schemas and two routes: the bump landed alone,
+      or the verb run with a tool of the Default branch's schema until the bump lands.
+    - **`[allocator]`, `[project]` and `[scopes]` are compared too**, as plain TOML after the bump's own renames, so
+      a bump that `check` accepts declares the Coordinate and the scopes its fetch read.
+    - **What breaks if this is wrong.** Every bump's pull request fails at the shipped Action's `tessr system
+      fetch`, in every repository, as it does at schema 14. If a writer read the tree, a mint on a bump's branch
+      would write the shared Ledger under a configuration that may never land.
+    - Its criterion is AC-draft-feb824-3.
 - **The relocation** (RUL-92, RUL-104): a tree whose configuration differs from the Desired state only by a
   Registry's storage path, kind (with what the new kind requires) or file-name template, and by the patterns of
   `citations.exclude` and `citations.history` rewritten by the same prefix (each list compared as a
@@ -1149,6 +1173,7 @@ with, including on the commits that change the configuration itself.
 - AC-75 — The hook judges what the commit records
 - AC-76 — No Ledger, no verdict
 - AC-119 — Judging a schema bump
+- AC-draft-feb824-3 — The fetch during a schema bump in flight
 - AC-125 — Relocating a Registry's storage
 - AC-126 — A directory Registry becomes a File registry
 - AC-131 — Moving a Registry's files
