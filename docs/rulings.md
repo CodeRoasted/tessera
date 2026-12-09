@@ -2186,3 +2186,105 @@ holds both syntaxes. Every point is decided and not built.
 
 **Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-529; AC-530; AC-531;
 AC-532.
+
+## RUL-205 — Before the first release, a schema absorbs a new meaning of a value it accepts; schema 14 carries the required heading set, and no bump lands
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **A schema no release has carried absorbs a new meaning of a value it accepts**, as it absorbs a key. Its only
+   readers are builds of Tessera's source repository, and the meaning lands only when no configuration those builds
+   are known to judge holds the value under its earlier meaning. From the first release, a new meaning bumps the
+   schema: a released build of the same number would read the file without a refusal and judge its documents
+   another way.
+2. **A key moved or removed, or a configuration file added or removed, still bumps the schema** whether or not a
+   release has carried it. The tool that reads the new shape cannot read the old one; a new meaning leaves the old
+   file readable.
+3. **Schema 14 carries RUL-204's required heading set**, in place of RUL-204's point 4. The build that reads the set
+   reads schema 14, and `tessr init` writes `schema = 14`. AC-532, which states the bump, is withdrawn and never
+   built, for its owner to retire.
+4. **The set refuses no document that passed before it.** Read before it, each required heading rule demanded its
+   own label of every heading, and a heading carries at most one, so a form of two required heading rules refused
+   every heading below the title. A heading rule left out of the set beside it, which the set refuses when the
+   configuration is read, labelled no heading that was not refused.
+5. **How Tessera's source repository lands a bump of its own schema is open**, and is decided before the next bump of
+   any kind, a key moved or removed included.
+6. **Not chosen:** schema 15 landed on its own, which the source repository's gates refuse (point 5); a build that
+   reads schemas 14 and 15 for one release, the compatibility path ADR-1.2 rules out.
+
+On 2026-12-09, the configurations a build of schema 14 is known to judge, those of Tessera's source repository (five
+Document forms), of the private documentation repository its builds also judge (four) and of two scratch repositories
+(none), held no form with two heading rules marked `required` and none with a heading rule beside a required one.
+A rehearsal of the bump on a copy of the source repository found three refusals. The commit hook and the gate refuse
+a bump that carries anything beside the configuration, and the bump's build, tests and guide examples land with it.
+The suite replays guide examples whose configurations state the schema. And every build that reads schema 15 refuses
+`tessr system fetch`, the lazy fetch of `check` and `tessr sync` while the default branch is at schema 14, the
+Desired state they read first being of another schema; the shipped Action runs `tessr system fetch` before `check`.
+Every point is decided and not built.
+
+**Informs:** RUL-204; ADR-1.2; ADR-4.2; AC-529; AC-530; AC-531; AC-532.
+
+## RUL-206 — An inline directive's two open points: E-CITE-UNKNOWN names no exemption in text read whole, and the token count counts what the line would cite
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **`E-CITE-UNKNOWN` names no exemption, in a text read whole as anywhere**, as AC-369 states and ADR-26.2.24.7
+   rules for every `next:`. Its `next:` is the fetch or the correction. AC-524's clause naming the directive in that
+   `next:` is withdrawn, never built, and `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>` beside the
+   code span and `citations.exclude`. Its actions rewrite nothing, so no choice is needed to keep `tessr fix` off a
+   fixture, as `E-CITE-PADDED`'s is. An agent acts on a `next:` alone, and a directive offered there for an unknown id
+   would make the default of a risk ADR-7.2 only accepts: a wrong id taken out in place of the right one.
+2. **ADR-7.2's paragraph that gave `E-CITE-UNKNOWN` the exclusion in a text read whole, and the code span in a
+   markdown file's body, is rewritten to point 1.** ADR-26.2.24.7 and AC-369 had already replaced it.
+3. **The token count of the `directives:` line counts what the named lines would cite were they read**, each once,
+   by its path, kind, line and column. A foreign name is one name, written as its span. A declared name inside that
+   span is no second one, since on a read line it is no name Citation (AC-424).
+4. **A directive on a line that holds a foreign name is a defect of the build.** AC-533 states what it
+   does.
+
+On 2026-12-09, at the merge of #118 (8e33485), `tessr check` of a staged markdown line holding a foreign name of a
+fetched scope and a `tessr:ignore` directive, or below a `tessr:ignore-next-line`, ended `E-ENGINE-INTERNAL`, exit
+2, in the did-you-mean of `E-CITE-UNKNOWN` of a foreign name, for the line with the foreign name alone, `pub::Ledger`,
+as for one with a declared name inside its span, `pub::Desired State`. A directive on a line holding only a declared
+name was counted as one token. Whether a declared name inside a foreign name's span is counted twice could not be
+observed past the crash. Every point is decided and not built.
+
+**Informs:** AC-369; AC-424; AC-524; AC-533; ADR-7.2; ADR-8.2; ADR-26.2.24.7.
+
+## RUL-207 — A draft mint reads nothing from the remote, and a write of several ledgers is one push judged Ledger by Ledger whose next attempt keeps what landed
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **A draft mint reads nothing from the remote** (RUL-193, point 5). `tessr mint --provisional`, and every mint
+   of a tree that drafts, runs no git command against the remote, whether it answers or not, as a drafted name's
+   declaration already does. Its Provisional id depends on the configuration and on the clone alone. A Ledger
+   regressed on the remote is refused by the validation, which fetches before it grants anything.
+2. **A command that writes several ledgers in one step pushes them in one push** (RUL-193, point 3). The steps
+   are a mint whose requests span registries, an adoption across registries, and each step of `tessr sync` and of
+   a validation: the acts it records, the grants, the relinks, the moves and the removals. Each commit is built and
+   every refusal is found on the heads read before that push. Convergence keeps one write per Ledger.
+3. **Each Ledger is judged alone, from one read-back.** A Ledger that landed is granted, written and kept, whatever
+   happens to the others. The ledgers that lost are built again on the heads the read-back brought and pushed
+   together, under the bound a single write has. A refusal stops the command with no further push: a remote that
+   refuses one ref, a refusal found while building again, a regression, the bound passed. The refusal names each
+   Registry that landed, with the ids it granted there, and each that did not.
+4. **The next attempt keeps what landed.** It reads each landed Ledger as every sync reads one: a draft its `map`
+   records keeps its number, an `adopt` line whose candidate a row binds is consumed, and an act the Ledger holds is
+   inert. It writes no commit to a Ledger that landed, and grants only what did not land, however the attempt
+   before it ended, a failed read-back and a stopped engine included.
+5. **Not chosen:**
+   - an atomic push, where one race lost in any Ledger loses them all, so a validation's chance of losing grows
+     with its number of registries;
+   - one push per Ledger, which costs a fetch, a push and a read-back for each Registry after the first;
+   - one push for every step of a sync, which would change what one Ledger commit records;
+   - a draft mint that keeps its fetch, which spends a round trip on a refusal the validation gives anyway.
+
+Every point is decided and not built.
+
+**Informs:** RUL-67; RUL-193; ADR-2.2; ADR-2.4; ADR-5.2; AC-12; AC-275; AC-472; AC-534;
+AC-535; AC-536.
