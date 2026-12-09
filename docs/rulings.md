@@ -2081,3 +2081,38 @@ measured on a Windows desk under load, both on 2026-12-07. Points 1 and 3, and t
 not built.
 
 **Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
+
+## RUL-203 — A Registry may write its ids without a separator, read at exactly the digits Tessera writes; either separator is read only where declared, and no rewriter changes one
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **A Registry may declare that its ids are written without a separator.** With `id_separator = ""`, Tessera writes
+   the id of number 277 as `E277`, and as `E0277` where the Registry declares a width of four digits. The dash stays
+   the default, and no Registry is read without one unless its configuration says so. Identity stays the number.
+2. **Without a separator, a token is read only at exactly the digits Tessera writes**: the declared width, or no
+   leading zero where none is declared. A Citation's boundaries, its segments and its scope are unchanged, and the
+   cite policy's leading zeros stay the dashed form's.
+3. **A Registry reads one form, the one it writes, unless it declares `cite_separator = "either"`.** A token of
+   either separator is then a Citation of it. `either` is never a default, and no draft proposes it.
+4. **No rewriter changes a separator, and `tessr fix` plans none.** A rewriter that changes a token's prefix or its
+   segments keeps the separator and the digits its writer chose. The ids Tessera writes itself, in every answer and
+   at a mint, are in the Registry's declared form.
+5. **A prefix read without a separator ends in a letter, and no other declared prefix is that prefix followed by a
+   digit**: the configuration is refused otherwise, as it is beside the cite policy `strict`. A Provisional id keeps
+   its dashes.
+6. **A foreign Address written without a separator is read only after a declared scope**, and is judged by that
+   scope's configuration.
+7. **An address given as an argument is read in the forms its Registry reads.** In the other spelling it is refused,
+   and the refusal names the Address.
+8. **The drafts propose the separator from the tree**, by the majority of the tokens of the prefix.
+9. **The separator is built with the id width, in one change**: one function writes an id where it leaves Tessera,
+   from its width and its separator.
+
+The decisions rest on a prototype tokenizer run on 2026-12-09 over the pinned clones of rust-lang/rust,
+ethereum/EIPs, ethereum/ERCs and rust-lang/rfcs and over Tessera's source repository, and on a hand check of seeded
+samples of its candidates. Every point is decided and not built.
+
+**Informs:** RUL-182; RUL-199; ADR-4.2; ADR-7.2; ADR-7.5; ADR-33.2.2; AC-526; AC-527;
+AC-528.
