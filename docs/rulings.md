@@ -2082,7 +2082,7 @@ not built.
 
 **Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
 
-## RUL-draft-fd7c7f-1 — A line is taken out of the Citation scope by an inline directive, in two forms and no block; a directive that removes nothing is refused, and a scope no table declares stays refused
+## RUL-draft-fd7c7f-1 — An inline directive takes one line out of the Citation scope, and an unused one is refused; a scope declared without a source is never judged, and a scope no table declares stays refused
 
 **Date:** 2026-12-09.
 
@@ -2101,14 +2101,20 @@ not built.
 6. **A directive takes effect in the tree that holds it**, as a code span does. The ignore list keeps its rule: an
    item applies once it is on the default branch.
 7. **The directive is built before any Registry is read without a separator.**
-8. **A scope no table declares stays refused**, `E-CITE-SCOPE`. No form is added for an id of a numbering Tessera
-   does not read: such an id is written in a code span, or on a line a directive names. A scope declared and never
-   read is not decided here.
+8. **A scope is declared with its source or as not judged, and an undeclared one stays refused.** A scope
+   declared with its `url` is fetched, and its addresses are judged as foreign addresses, as built. A scope declared
+   with `judged = false` and no `url` is never fetched: a token written after it is not judged, makes no edge and is
+   kept as written. A token of a scope no table declares is refused, `E-CITE-SCOPE`, as built.
+9. **A scope is never unjudged by omission.** A scope's table holds its `url` or `judged = false`: a table with
+   neither is refused, and so is one with both.
+10. **The two divide the work.** An identifier named like an id is renamed, or its line takes a directive. An id of
+    another numbering written in prose takes a scope declared as not judged, `adrs::ADR012`, which says what the
+    token is and leaves the rest of its line read.
 
 The decisions rest on a count run on 2026-12-09 over the tracked text of eleven repositories, 96 200 text files,
 none of which holds the letters `tessr:ignore`; on the adoption of adr/madr, whose three findings are one
-placeholder in the front matter of three templates, where no markup exempts a token; and on the 482 tokens without
+placeholder in the front matter of three templates, where no markup exempts a token; and on the 494 tokens without
 a separator checked by hand that day, 4 of which are an id of another numbering. Every point is decided and not
 built.
 
-**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-8.2; ADR-11.2; ADR-33.5; AC-draft-fd7c7f-2; AC-draft-fd7c7f-3.
+**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-8.2; ADR-11.2; ADR-25.2.5; ADR-33.2.3; ADR-33.5; AC-draft-fd7c7f-2; AC-draft-fd7c7f-3; AC-draft-fd7c7f-4.

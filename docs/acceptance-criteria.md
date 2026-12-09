@@ -12386,3 +12386,43 @@ NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore -->`:
   numbering, write tessr:ignore on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;
 - `tessr explain E-IGNORE-UNUSED` prints the code's meaning and that `next:`.
+
+## AC-draft-fd7c7f-4 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
+
+Decided, not built: the key `judged` of a scope's table.
+
+On a fixture repository `app` (scope `app`; a Registry of prefix `NOTE`, cite policy `relaxed`, holding the Entry
+12; a Lexicon declaring the name `Ledger`) whose default branch declares `[scopes.adrs]` with `judged = false` and
+`[scopes.lib]` with the `url` of a second fixture repository, which declares a Registry of prefix `NOTE` holding
+the Entry 12, and where a markdown document writes, in prose,
+`adrs::ADR012`, `adrs::NOTE-12`, `adrs::NOTE-999.x`, `adrs::Ledger`, `lib::NOTE-999`, `adr::NOTE-12` and
+`adr::ADR012`, and writes `adrs::NOTE-998` in a code span, and a script writes `# see adrs::PROJ-123.`:
+- `tessr check`, `lib` fetched, exits 1 for two findings, `E-CITE-UNKNOWN` of `lib::NOTE-999` and `E-CITE-SCOPE` of
+  `adr::NOTE-12`, whose `next:` is `to cite adr, declare it in .tessera/registries.toml: [scopes.adr] with its url,
+  or with judged = false for a numbering Tessera does not read; else correct the scope`; no finding and no notice
+  names a token of `adrs`, or `adr::ADR012`;
+- the run prints the line `not judged: 5 tokens of scope adrs (tessr check --json lists them)` and the stamp's line
+  `scope adrs not judged`; its `--json` answer lists the five under `unjudged`, each with its `location`, the scope
+  `adrs` and its `token` as written, the script's being `adrs::PROJ-123`, and the item of `adrs` in `scopes` holds
+  `"judged": false`;
+- `tessr brief NOTE-12` lists no Citer in the document, and `tessr brief Ledger` none; the `--json` answers of
+  `citers` and `cites`, the graph answer and the Knowledge base file hold no item for a token of `adrs`;
+- no store of `adrs` exists after `tessr sync` and after `tessr system fetch`, neither prints a line that names
+  `adrs`, and with the network cut `tessr check` prints no notice for it;
+- `tessr brief adrs::ADR012` and `tessr resolve adrs::NOTE-12` are refused `E-SCOPE-UNJUDGED`, `next: to have adrs
+  read, give [scopes.adrs] its url in place of judged = false`, and so are the MCP door's `brief` and `resolve`;
+- the language server types the word `adrs` of each of the five tokens `namespace`, with no modifier, gives no
+  token to what follows it, none to `adr::ADR012` and none to the token in the code span, and answers no hover, no
+  definition and no diagnostic at any of the five;
+- after `tessr registry migrate` gives the Registry `NOTE` the prefix `MEMO`, `adrs::NOTE-12` and
+  `adrs::NOTE-999.x` are byte for byte what they were;
+- a line that holds `adrs::ADR012`, no other token, and `<!-- tessr:ignore -->` is refused `E-IGNORE-UNUSED`, and
+  the token is then not counted;
+- a branch commit that adds `[scopes.tool]` with `judged = false` and a document writing `tool::NOTE-1` is refused
+  `E-CITE-SCOPE` for that token under `tessr check --tree <rev>`; once the table alone is on the default branch, the
+  same document passes;
+- a `[scopes.x]` table with neither key is refused `E-CONFIG-SCHEMA`, one with both `url` and `judged = false`
+  `E-CONFIG-SEMANTIC`, and `judged = true` and `judged = "no"` `E-CONFIG-SCHEMA`;
+- on a variant whose default branch gives `[scopes.adrs]` the `url` of a repository that declares the prefix
+  `NOTE` and holds its Entry 12, and no `judged`, `adrs::NOTE-12` is verified once fetched and `adrs::NOTE-999.x` is
+  refused `E-CITE-UNKNOWN`.

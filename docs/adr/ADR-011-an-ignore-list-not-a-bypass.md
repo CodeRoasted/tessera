@@ -46,9 +46,9 @@ without a switch that silences the gate.
   it is on the default branch.
   - **They never meet on one token.** A token a directive takes out has no finding, so an item that named its
     finding is `E-IGNORE-STALE`. `E-IGNORE-UNUSED` is never ignorable, `E-IGNORE-CODE`.
-  - **Which one.** A token that is no Citation, an identifier, a fixture or an id of another numbering, takes a code
-    span or a directive, in the change that writes it. A Citation whose finding the team accepts takes an item,
-    which lands alone.
+  - **Which one.** A token that is no Citation, an identifier or a fixture, takes a code span or a directive, in
+    the change that writes it, and an id of another numbering takes a scope declared as not judged (ADR-33.2.3). A
+    Citation whose finding the team accepts takes an item, which lands alone.
   - **What breaks if this is wrong.** With the list alone, a fixture id in a script needs a landing on the default
     branch before its own branch passes, or the exclusion of its whole file. With the directive alone, a Citation
     that is one would have its finding silenced by taking it out of every brief.

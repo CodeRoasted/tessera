@@ -95,7 +95,8 @@ be missing from the brief.
     block, where a directive is read though nothing else is. A text that is no file, a prompt or an address given
     as an argument, has no scope and no directive.
   - **The line is not read.** On a line a directive names, nothing is a Citation, of this repository or of a
-    foreign scope, nor a zero-padded lookalike, a token in a Former prefix or a Provisional id; no declared name is
+    foreign scope, nor a zero-padded lookalike, a token in a Former prefix, a Provisional id or a token of a scope
+    that is not judged (ADR-33.2.3); no declared name is
     read on it, in whole or in part; and a link whose first character stands on it is no link. None of them is in
     the Citation table or among the links. No arm of `check` judges them; `brief`, `citers`, `cites`, the graph
     answer, the Knowledge base, the language server and the MCP door list nothing for them; and no rewriter changes
@@ -109,6 +110,10 @@ be missing from the brief.
     ignore list, which keeps it in the table and waives one verdict of it (ADR-11.2).
   - **A directive that takes nothing out is refused**, `E-IGNORE-UNUSED`, and `check` counts the directives of the
     tree in every run (ADR-8.2).
+  - **Which remedy.** An identifier named like an id is renamed, or its line takes a directive. A fixture or a
+    placeholder takes a code span in a markdown file's body, and a directive in a text read whole. An id of another
+    numbering written in prose takes a scope declared as not judged, `adrs::ADR012` (ADR-33.2.3), which marks the
+    token alone and says what it is. A Citation whose finding a team accepts takes an item of the ignore list.
   - **In the four outcomes of a path.** An excluded file is not read, its directives included. In a history file a
     directive is read, and none is a finding. In a debt file and in a normal file it is read, and an unused one is
     an error in both: a directive is never old text. A token a directive takes out is no debt finding, and an item

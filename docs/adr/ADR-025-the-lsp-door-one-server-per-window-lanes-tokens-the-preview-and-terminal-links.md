@@ -137,6 +137,15 @@ record states why the door is built as it is, where a choice was made between de
   nowhere, and reusing one would be false. The name is `check`'s word for its verdict, and is false of every Citation
   left without a token; `unresolved` would be true of some of them. A client that does not know the modifier keeps
   the type's colour.
+- **The scope word of a token that is not judged is a `namespace`** (*amended* on 2026-12-09,
+  RUL-draft-fd7c7f-1; decided, not built). In a token of a scope declared `judged = false` (ADR-33.2.3), the scope word
+  carries the standard type `namespace` with no modifier, and the `::` and the id after it carry no token. It is no
+  Citation, so it is no `enumMember`, and it carries no `refused`: nothing refuses it. No hover, definition,
+  reference, completion or diagnostic stands at it, and the preview gives it no link. A scope no table declares
+  gets no such token, so a mistyped scope shows as plain text beside a declared one. How a theme of the workbench
+  renders the type is read in the workbench before this is built. **What breaks if this is wrong:** typed
+  `enumMember`, the token takes a Citation's colour and underline, which say a click leads somewhere; left with no
+  token at all, a declared scope and a mistyped one look alike.
 - **`refused` marks a Citation that leads nowhere, never one that leads to the wrong node.** Telling the wrong node
   would take the identity of cited sections (ADR-6) at every edit. A Citation that opens keeps its link whatever
   `check` says of it, and its diagnostic says why.

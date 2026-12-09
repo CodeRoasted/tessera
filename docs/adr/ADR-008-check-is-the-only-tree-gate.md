@@ -56,7 +56,8 @@ with, including on the commits that change the configuration itself.
   2026-12-09, RUL-draft-fd7c7f-1; decided, not built).
   - **`E-IGNORE-UNUSED`**, exit 1, by C4: a directive of ADR-7.2 whose line holds nothing a directive takes out,
     read as if no other directive named that line, and a `tessr:ignore-next-line` on the last line of its file. A
-    token in a code span, an Entry's own id and a token of an undeclared prefix are nothing it takes out. It is
+    token in a code span, an Entry's own id, a token of an undeclared prefix and a token of a scope that is not
+    judged (ADR-33.2.3) are nothing it takes out. It is
     located at the directive, `<file>:<line>:<column>`, and its `next:` is `remove the directive`.
   - **Judged wherever its file is judged**: on the full check and under `--changed`, since its verdict needs the
     line, the configuration and the declared names, and no other file's text. Never in a history file. In a debt
