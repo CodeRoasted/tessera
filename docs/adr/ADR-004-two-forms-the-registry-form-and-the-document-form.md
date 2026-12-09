@@ -72,11 +72,12 @@ Tessera must work on their documents as they are, without guessing.
       finding's message and its `next:`, both doors, the Knowledge base file, the id `tessr mint` prints and the lead
       it writes, and the number a validation writes over a Provisional id. At one Coordinate an Entry's id is written
       one way in every answer, so two answers are compared by their id strings as before.
-    - **What it never changes.** A token a document already holds: under `relaxed` both spellings are citations, neither
-      is a finding, and a rewriter that changes a token's prefix or segments keeps its digits as written (ADR-7.2):
-      `OLD-296`, `OLD` a Former prefix, becomes `SE-296`, and a finding or a `next:` that states that rewrite states it
-      so, while one that names the Entry names `SE-0296` (amended on 2026-12-07). The width applies to the digits
-      Tessera chooses, never to those a writer chose. **What breaks if this is wrong:** a rewriter that padded the
+    - **What it never changes.** A token a document already holds: under `relaxed` both spellings of a dashed id are
+      citations, neither is a finding (a token without a dash is read at the exact digits, below), and a rewriter
+      that changes a token's prefix or segments keeps its digits as written (ADR-7.2): `OLD-296`, `OLD` a Former
+      prefix, becomes `SE-296`, and a finding or a `next:` that states that rewrite states it so, while one that
+      names the Entry names `SE-0296` (amended on 2026-12-07). The width applies to the digits Tessera chooses, never
+      to those a writer chose. **What breaks if this is wrong:** a rewriter that padded the
       tokens it touches would change digits no finding names, so a `registry migrate` would re-spell every unpadded
       token of the repository along with its prefix, and each rewriter would read `id_width`, one more site of the build
       the width already reaches. A file's name, which the template writes. An address given as an argument, read
@@ -85,8 +86,10 @@ Tessera must work on their documents as they are, without guessing.
       writes its ids with none, so a template's width decides no id.
     - **Refused with `cite_policy = "strict"`** (`E-CONFIG-SEMANTIC`): `strict` refuses the padded token that the
       width has Tessera write.
-    - **A change of the key is an outcome-only change of the configuration** (ADR-8.2): it needs no Ledger act and
-      moves no file. Every id of the Registry is printed at the new width from the commit that lands it.
+    - **A change of the key needs no Ledger act and moves no file**, and on a Registry written with the dash it
+      changes no verdict, since a dashed id is read whatever its padding: every id of the Registry is printed at the
+      new width from the commit that lands it. On a Registry read without a dash it changes which tokens are
+      citations too, as the separator's amendment below states (amended on 2026-12-09).
     - **The drafts propose it from the tree.** `init` and `setup declare` write `id_width = W` for a Registry whose
       template pads to W digits when, among the tokens of its prefix in the Citation scope whose number is below
       10^(W−1), more are written with exactly W digits than with no leading zero. They print `ids: written at <W>
@@ -132,6 +135,31 @@ Tessera must work on their documents as they are, without guessing.
       as they do. Without a dash the width is read too (ADR-7.2): where a dashed id is read whatever its padding, a
       change of `id_width` on such a Registry changes which of its tokens are citations, and it lands with the
       rewrite of the tokens it leaves behind, which no command of Tessera plans.
+    - **Read from the Desired state, the default branch's configuration.** `id_width`, `id_separator` and
+      `cite_separator` are read as `cite_policy` and every key that loosens judging are (ADR-8.2): from the default
+      branch, but for a Registry the Judged tree declares, whose keys come with its declaration. One change is read
+      from the Judged tree, as ADR-8.2 reads a tightening: `cite_separator = "either"` where the Desired state holds
+      `"written"`, which reads every token the Desired state reads and more. The keys are no structure in ADR-8.2's
+      sense: identity is the number, so neither key changes what an Address is, only how its id is written and which
+      tokens are read.
+      - **The order that passes**, for a Registry that changes its separator: `cite_separator = "either"` first, read
+        from the branch, so that every token of both spellings is judged there; then `id_separator`, with the rewrite
+        of the tokens, which under `"either"` changes nothing that is read; then `cite_separator = "written"`, a
+        loosening, which lands alone (ADR-8.2) and takes the other spelling out of the reading once it has landed.
+      - **What breaks if this is wrong.** Read from the Judged tree, a branch drops its own findings by declaring a
+        key: a dashed `ADR-99` refused `E-CITE-UNKNOWN` cites nothing once the branch writes `id_separator = ""`, a
+        token `E0999` nothing once it writes `id_width = 5`, and the branch is green with no finding. It would be the
+        one change of what is read that leaves nothing behind it, where a prefix changed leaves `E-CITE-STALE` on
+        each old token and a form changed the rewrites of its moved citations (ADR-8.2). Read from the Desired state
+        with no exception, `"either"` lands judged under `"written"`, and each token of the other spelling is judged
+        first on the default branch, red there for findings no pull request showed.
+      - **Accepted.** A change out of this order, `id_separator` and the rewrite of its tokens in one commit, is
+        judged under the old reading: its rewritten tokens are read nowhere on the branch, and their findings stand
+        first on the default branch; in a File registry the rows whose ids it rewrites are not read as its entries
+        on the branch either. A width change on a Registry read without a dash has no such order, since `"either"`
+        reads a token without a dash at the exact digits too: the tokens its rewrite writes are judged first on the
+        default branch. Both changes are rare, made once by a team that migrates its spelling, and their failure is a
+        finding, never a silence.
     - **The drafts propose it from the tree.** `init` and `setup declare` write `id_separator = ""` for a Registry
       when, among the tokens of its prefix in the Citation scope, more are written without a separator than with the
       dash, whatever their digits. They print `ids: written without a separator, as <an id>: <p> of <t> tokens of

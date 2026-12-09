@@ -12508,6 +12508,11 @@ markdown document writes `NOTE-12`, `NOTE12`, `NOTE-012`, `NOTE012`, `NOTE7` and
   `MEMO12`, `MEMO-012`, `MEMO7` and `MEMO12.intro`, and its `NOTE012` is unchanged;
 - on a variant that also declares `id_separator = ""`, the same tokens are read, `tessr brief NOTE-12` names the
   Entry `NOTE12`, and the next mint prints `NOTE13`;
+- which configuration reads the keys: on a variant whose Default branch declares neither key, a branch that adds
+  `cite_separator = "either"` and a document writing `NOTE99`, of no Entry, is refused `E-CITE-UNKNOWN` for `NOTE99`
+  by `tessr check`; on the fixture, a branch whose document writes `NOTE-99` and whose configuration removes
+  `cite_separator` and declares `id_separator = ""` is refused `E-CITE-UNKNOWN` for `NOTE-99`, its keys taking
+  effect once they land;
 - on the fixture without the key, `NOTE12`, `NOTE7` and `NOTE12.intro` cite nothing and `tessr check` names none of
   them; `tessr brief NOTE12` is refused, and the first of the refusal's suggestions is `NOTE-12`;
 - `cite_separator = "either"` beside `cite_policy = "strict"`, or on a Registry of prefix `H2`, is refused

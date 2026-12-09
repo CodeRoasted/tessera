@@ -104,6 +104,9 @@ with, including on the commits that change the configuration itself.
     pattern compared as a string, order ignored; a pattern rewritten, even to a narrower one, is a removal and an
     addition, and an addition loosens;
   - `check_links`: `false` in the Desired state, `true` or absent in the tree;
+  - a Registry's `cite_separator`: `"written"` or absent in the Desired state, `"either"` in the tree, which reads
+    every token the Desired state reads and more (*amended* on 2026-12-09; decided, not built; ADR-4.2 reads the
+    Registry's other id keys from the Desired state);
   - an Entry shape: one added to a Registry that declares none, or a shape that tightens the Desired state's in
     every key (from a usage audit of UG-14.1). The two shapes are compared key by key on their
     parsed values, each default written out (`enforce` `"all"`, `headings` `"open"`, `required` `true`), strings
