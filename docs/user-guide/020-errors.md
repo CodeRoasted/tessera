@@ -9,7 +9,8 @@ A Citation names an id the Ledger view of its Registry does not hold. Above the
 view, the number may have been granted in another clone since the last fetch,
 so fetch before anything else, and never mint to make it resolve: a mint grants
 the next number, never the one cited. An id written as an example goes in a
-code span, and a file of fixtures in citations.exclude.
+code span, a line of fixtures takes tessr:ignore <reason>, and a file of
+fixtures goes in citations.exclude.
 see: docs/user-guide-depth/020-errors-by-code.md#37-citations-and-links in Tessera's source repository
 ```
 

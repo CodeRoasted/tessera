@@ -2460,7 +2460,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   `citations.exclude` and `tessr mint` leave the line. The catalog's meaning becomes: `A Citation names an id the
   Ledger view of its Registry does not hold. Above the view, the number may have been granted in another clone since
   the last fetch, so fetch before anything else, and never mint to make it resolve: a mint grants the next number,
-  never the one cited. An id written as an example goes in a code span, and a file of fixtures in citations.exclude.`
+  never the one cited. An id written as an example goes in a code span, a line of fixtures takes tessr:ignore
+  <reason>, and a file of fixtures goes in citations.exclude.`
   - **The fetch is followed by the judgement that states it.** `tessr system fetch` alone would be printed again by the
     next commit: the hook judges the staged tree, which never fetches (ADR-26.2.8), and no verdict reads the age of a
     Ledger view, since equal stamps mean equal answers. The second command, `check --fetched`, states the fetch, so

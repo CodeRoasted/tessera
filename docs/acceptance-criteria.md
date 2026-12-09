@@ -12406,7 +12406,7 @@ Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- tessr:ignore a quote
 - a commit of a branch that adds to a script one line holding `NOTE-99` and `# tessr:ignore a fixture` passes `tessr check
   --tree <rev>` with exit 0, on a default branch that holds no directive, and the run prints the `directives:` line;
 - in a text read whole, the `next:` of `E-CITE-UNKNOWN` of `NOTE-99` names no exemption, as AC-369 states, and
-  `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>` (decided, not built: the explanation); under `cite_policy = "strict"` and a
+  `tessr explain E-CITE-UNKNOWN` names `tessr:ignore <reason>`; under `cite_policy = "strict"` and a
   template that pads to three digits the `next:` of `E-CITE-WIDTH` of `NOTE-0003` ends `; if it cites another
   numbering, write tessr:ignore <reason> on its line, or list its file in citations.exclude`; in a markdown file's body no
   `next:` names a directive;
