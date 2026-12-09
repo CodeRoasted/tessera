@@ -2156,3 +2156,33 @@ samples of its candidates. Every point is decided and not built.
 
 **Informs:** RUL-182; RUL-199; ADR-4.2; ADR-7.2; ADR-7.5; ADR-33.2.2; AC-526; AC-527;
 AC-528.
+
+## RUL-draft-136f0b-1 — The heading rules a Document form marks required are one set: every heading carries the label of one of them, and a heading rule left out of the set beside it is refused
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **The heading rules a Document form marks `required` are one set.** Every heading below the title carries the
+   label of one of them. A form with one such rule reads and refuses its documents as before.
+2. **A heading rule not marked `required` beside one that is is refused when the configuration is read**, at that
+   rule. Under the set it could label no heading without that heading being refused.
+3. **A heading that carries none of the set's labels gets one `E-FORM-LABEL`**, whose `next:` names the syntax of
+   every rule of the set, in the order the form declares them.
+4. **Schema 15 carries the change.** A build that reads schema 14 refuses a configuration of schema 15 once, at its
+   `schema` key. It never reads the file and refuses every heading of a form whose two rules are required.
+5. **`tessr setup detect` proposes as before.** It never proposes a required heading rule beside another heading
+   rule, so it proposes no form that point 2 refuses, and no set of two required rules.
+6. **Not chosen:** a Document form per document, an opt-in report of the headings no rule reads, the gap left as a
+   stated limit, and one rule that reads two syntaxes.
+
+On the clones of ethereum/EIPs, ethereum/ERCs, rust-lang/rfcs, swiftlang/swift-evolution (two registries),
+kubernetes/enhancements (sig-node), adr/madr and rust-lang/rust (error codes) counted on 2026-12-09, no registry
+declares a Document form, and none would get one from `tessr setup detect`. The 20 of their documents that number their
+headings in two syntaxes use both inside one document and choose by depth, `## 1. Terminology` beside `### 3.1 Data
+model`, in each of their 563 numbered headings. It is one convention, declared as two rules, and only a required set of
+rules checks that every heading carries a label. A Document form chosen per document helps none of them, since each
+holds both syntaxes. Every point is decided and not built.
+
+**Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-draft-136f0b-2; AC-draft-136f0b-3; AC-draft-136f0b-4;
+AC-draft-136f0b-5.
