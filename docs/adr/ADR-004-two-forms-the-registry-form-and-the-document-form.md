@@ -102,6 +102,53 @@ Tessera must work on their documents as they are, without guessing.
       that had one: a search for the community's spelling stops finding the citations its agents write, and tools of
       that community that read the padded form miss them. Built with a gap, a surface that misses the width prints the
       other spelling beside the first; the criterion reads every answer of a fixture for an id written off the width.
+  - *Amended* on 2026-12-09 (RUL-draft-10460f-1; decided, not built): **a Registry may declare that its ids are
+    written without a separator.** `registries.<key>.id_separator` is `"-"`, the default, or `""`. With
+    `id_separator = ""`
+    Tessera writes the id of number 277 as `E277`, with `id_width = 4` as `E0277`, and a section's Address as
+    `E0277.examples`. A second key, `registries.<key>.cite_separator`, is `"written"`, the default, or `"either"`:
+    it says whether a token written with the other separator is a Citation too (ADR-7.2). Neither key has a
+    repository default, and the Global registry takes neither: `TERM-<n>` keeps its dash.
+    - **Identity is the number**, as for the width. Inside Tessera an Address is unchanged, in the Ledger, the
+      Citation table, the Derived index and every comparison. The separator is applied where an id leaves Tessera,
+      and read where one enters (ADR-7.2).
+    - **Where it applies: every id Tessera prints or writes**, the list the width has above, and the Registry table of
+      the block `tessr setup agents` writes, which states each Registry's form. One function writes an id from its
+      Registry and its number, and the width and the separator are its two parameters, so the two are built in one
+      change: the width's build already has to reach every output.
+    - **What it never changes.** A token a document already holds: no rewriter changes a separator (ADR-7.2). A
+      file's name, which the template writes: `{PREFIX}{n:04}.md` names `E0277.md` under either separator. A
+      Provisional id, which keeps its dashes, `E-draft-<clone>-<k>`, until a validation writes the id over it in the
+      declared form.
+    - **Refused, `E-CONFIG-SEMANTIC`.** `id_separator = ""` or `cite_separator = "either"` on a Registry whose
+      prefix, or one of whose Former prefixes, ends in a digit: `H2` and `12` written together are also `H21` and
+      `2`. Either of them where another declared prefix or Former prefix of the repository is that prefix followed
+      by a digit, `E` beside `E1`: `E1-2` would read as an id of each. Either of them beside `cite_policy = "strict"`,
+      whose lookalikes are dashed tokens. With these, a token has one reading: its trailing digits are its number.
+      Any other value of either key is `E-CONFIG-SCHEMA`: the separator is the dash or nothing.
+    - **A change of either key needs no Ledger act and moves no file, and it changes what is read.** From the commit
+      that lands `id_separator = ""`, a dashed token of the prefix is no Citation, and under `"-"` one without a
+      dash is none. A repository whose documents hold both spellings declares `cite_separator = "either"`, for as long
+      as they do.
+    - **The drafts propose it from the tree.** `init` and `setup declare` write `id_separator = ""` for a Registry
+      when, among the tokens of its prefix in the Citation scope, more are written without a separator than with the
+      dash, whatever their digits. They print `ids: written without a separator, as <an id>: <p> of <t> tokens of
+      <PREFIX> in the tree write them so`, and the width's count above is then taken over the tokens of that form. No
+      draft writes `cite_separator`. The line can be changed like any of the draft.
+    - **The keys arrive as ADR-1.2 rules a key added**, with the width's.
+    - **A stated limit: no character opens the completion list after such a prefix.** The trigger characters stay
+      `-` and `.` (ADR-25.2.12), so after `E` the list opens when the writer asks for it.
+    - **Alternatives rejected.** *Any string as a separator* (`_`, `#`, a space): each is another grammar, with
+      boundaries of its own to decide and to measure; rust-lang/rfcs writes `RFC 2119` with a space 629 times, for
+      its own RFCs and, a few times, for the IETF's. *Take it from the template*: as for the width, a template
+      decides no id.
+      *One key of three values*: what Tessera writes and what it reads are two facts, and a Registry that changes its
+      separator needs the second while its documents hold both spellings.
+    - **What breaks if this is wrong.** Without the key, a repository whose community writes its ids unseparated has
+      no citations. On the pinned clone of rust-lang/rust (2026-12-09), 518 error-code documents declared under the
+      prefix `E`, upstream's text holds one dashed token of `E`, in a minified script, against 43 963 written as
+      `E0277` is, which name 418 of the 518 documents (ADR-7.2). Built apart from the width, every output is reached
+      twice, and a surface that misses one of the two prints a third spelling.
 - **An id's number is at least 1** (RUL-199, a stated limit). A file whose name states 0 under its
   Registry's template, `0000-use-markdown-architectural-decision-records.md` under `{n:04}-{title}.md`, holds no
   number: it is refused `E-FORM-NAME`, `counter_start` is at least 1, and a token whose digits are all `0` cites
@@ -349,3 +396,4 @@ Tessera must work on their documents as they are, without guessing.
 - AC-495 — A file name Tessera renders from a title holds a title field of at most 60 characters, cut between words
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
+- AC-draft-10460f-2 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
