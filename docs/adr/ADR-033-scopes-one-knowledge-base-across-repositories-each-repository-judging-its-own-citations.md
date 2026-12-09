@@ -442,6 +442,12 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - **A span past the head before the fetch, to the end of the line or the sentence**: it would claim local words
   that are no part of any foreign name, and hide their own citations.
 - **Debt by default for a foreign break**: debt is the owner's declaration, never inferred (RUL-168).
+- **A token of an undeclared scope read as an id of a numbering Tessera does not know**, never judged
+  (RUL-draft-fd7c7f-1, point 8). A declared scope mistyped, and a scope whose table was never added, would go unjudged in
+  silence: `E-CITE-SCOPE` is what tells them from such an id. A notice listing the undeclared scopes is a warning,
+  which `check` does not have (ADR-8.2), and a test of nearness to the declared names is a guess. An id of another
+  numbering is written in a code span, or on a line a directive names (ADR-7.2). A scope declared with no `url`,
+  never fetched and never judged, is not decided here.
 
 ## 6. Acceptance criteria
 

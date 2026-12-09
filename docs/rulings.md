@@ -2081,3 +2081,34 @@ measured on a Windows desk under load, both on 2026-12-07. Points 1 and 3, and t
 not built.
 
 **Informs:** RUL-19; ADR-2.2; ADR-2.5; ADR-3.4; AC-8; AC-473; AC-474; AC-520.
+
+## RUL-draft-fd7c7f-1 — A line is taken out of the Citation scope by an inline directive, in two forms and no block; a directive that removes nothing is refused, and a scope no table declares stays refused
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **A writer takes one line out of the Citation scope with a directive**, written on that line or on the line
+   before it. The two directives are the words `tessr:ignore`, for the line it is written on, and
+   `tessr:ignore-next-line`, for the line after. No form opens and closes a block.
+2. **A directive is a word of its own, anywhere on its line**, in any file of the scope: in a comment of the file's
+   language, and in a markdown file in an HTML comment, so that it does not render. It is not read in markdown code.
+3. **The line is not read.** Nothing on it is a Citation, a declared name or a link: no reader lists it, no arm
+   judges it and no rewriter changes it. A directive is not a waiver of a finding, and it names no code.
+4. **What a line declares stays**: an Entry's own id, a heading, a row's key.
+5. **A directive that takes nothing out is a finding**, `E-IGNORE-UNUSED`, and `check` counts the directives of a
+   tree in every run.
+6. **A directive takes effect in the tree that holds it**, as a code span does. The ignore list keeps its rule: an
+   item applies once it is on the default branch.
+7. **The directive is built before any Registry is read without a separator.**
+8. **A scope no table declares stays refused**, `E-CITE-SCOPE`. No form is added for an id of a numbering Tessera
+   does not read: such an id is written in a code span, or on a line a directive names. A scope declared and never
+   read is not decided here.
+
+The decisions rest on a count run on 2026-12-09 over the tracked text of eleven repositories, 96 200 text files,
+none of which holds the letters `tessr:ignore`; on the adoption of adr/madr, whose three findings are one
+placeholder in the front matter of three templates, where no markup exempts a token; and on the 482 tokens without
+a separator checked by hand that day, 4 of which are an id of another numbering. Every point is decided and not
+built.
+
+**Informs:** RUL-44; RUL-83; RUL-168; RUL-171; ADR-7.2; ADR-8.2; ADR-11.2; ADR-33.5; AC-draft-fd7c7f-2; AC-draft-fd7c7f-3.
