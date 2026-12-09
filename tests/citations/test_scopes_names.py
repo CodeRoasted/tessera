@@ -1,13 +1,14 @@
-"""AC-434, AC-435, AC-436, AC-437 (ADR-33.2.11, RUL-173): a foreign name is read after a declared scope in markdown
-prose and ends at the longest name of that scope, case folded, or at its head before a fetch; it is verified, refused
-or unverified at its scope's fetched coordinate; its number is refused as a local one is; and declaring a scope imports
-none of its names.
+"""AC-434, AC-435, AC-436, AC-437, AC-533 (ADR-33.2.11, RUL-173): a foreign name is read after a declared scope in
+markdown prose and ends at the longest name of that scope, case folded, or at its head before a fetch; it is verified,
+refused or unverified at its scope's fetched coordinate; its number is refused as a local one is; and declaring a scope
+imports none of its names.
 
 Tokens of an Address are spelled with `@` for the fixture's prefix, which this repository declares
 (`support.scopes.spelled`)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ import pytest
 from support.scopes import NUMBER, TERM, edit_row, names_fixture, spelled
 from support.view import ok
 from support.world import write_lf
+from tessr.citations.directives import IGNORE, NEXT_LINE
 
 NOTES = "docs/names.md"
 
@@ -174,6 +176,46 @@ def test_ac434_out_of_the_name_scope_a_scoped_name_is_plain_words_and_an_address
     assert sorted(unverified(answer)) == ([] if fetch else sorted(["pub::Ledger", spelled("pub::@-1")])), \
         shown + f"unverified: {answer['unverified']}"
     assert local_names(world, scopes.priv) == [], shown + "priv::State is out of the name scope too"
+
+
+SENTENCE = "Read pub::Desired State first."
+"""A line holding a foreign name, `pub`'s `Desired state`, whose span holds `priv`'s own `State`."""
+DIRECTED = {"line": f"# Names\n\n{SENTENCE} <!-- {IGNORE} a quoted sentence -->\n",
+            "next-line": f"# Names\n\n<!-- {NEXT_LINE} a quoted sentence -->\n{SENTENCE}\n"}
+"""The sentence taken out by a directive on its own line, and by one on the line above it."""
+
+
+@pytest.mark.parametrize("fetch", [True, False], ids=["fetched", "not fetched"])
+@pytest.mark.parametrize("form", sorted(DIRECTED))
+def test_ac533_a_directive_on_a_foreign_name_takes_out_what_the_line_would_cite_each_once(world, scopes, form, fetch):
+    """AC-533 (ADR-7.2, ADR-8.2, RUL-206): a directive's line reads no name, foreign or local, and `check` counts what
+    the line would cite were it read, each once. Fetched, that is the one foreign name `pub::Desired State`, its span
+    claiming the `State` inside it; before a fetch, its head alone, `pub::Desired`, and the local `State` after it, as
+    the line read would cite them. No head is read on the directive's line, so the engine never judges one (a head read
+    there as empty text was an `E-ENGINE-INTERNAL`, exit 2). Fetched, the fixture's own `docs/notes.md` refuses
+    `pub::@-9`, so the exit is 1 by design; before a fetch it is unverified, and the exit 0."""
+    if fetch:
+        fetched(world, scopes)
+    written(world, scopes.priv, DIRECTED[form])
+    target = 3 if form == "line" else 4
+    shown = f"{form}, {'fetched' if fetch else 'not fetched'}, the file:\n{DIRECTED[form]}\n"
+    text = world.tessr(scopes.priv, "check", "--tree", "staged")
+    answer = judged(world, scopes.priv)
+    assert text.code == (1 if fetch else 0) and "errors" in answer, shown + text.out + text.err
+    assert located(answer) == [] and foreign(answer) == [] and unverified(answer) == [], shown + f"{answer}"
+    taken = [("pub::Desired State", 6)] if fetch else [("pub::Desired", 6), ("State", 19)]
+    counted = [line for line in text.out.splitlines() if line.startswith("directives:")]
+    assert counted == [f"directives: 1 line unread in 1 file, {len(taken)} token{'s' if len(taken) > 1 else ''} on "
+                       "them (tessr check --json lists them)"], shown + text.out
+    listed = [item for item in answer["directives"] if item["path"] == NOTES]
+    assert [(item["target"], [(one["kind"], one["line"], one["written"], one["column"]) for one in item["unread"]])
+            for item in listed] == [(target, [("name", target, written, column) for written, column in taken])], \
+        shown + json.dumps(listed, indent=1)
+    assert local_names(world, scopes.priv) == [], shown + "brief State lists a citer on the directive's line"
+    if fetch:
+        brief = ok(world.tessr(scopes.priv, "brief", "pub::Desired state", "--tree", "staged", "--json"), "brief")
+        citers = [citer for group in brief.json()["cited_by"] for citer in group["citers"] if citer["path"] == NOTES]
+        assert citers == [], shown + f"brief pub::Desired state lists a citer on the directive's line: {citers}"
 
 
 # -- AC-435 -----------------------------------------------------------------------------------------------------------

@@ -296,7 +296,8 @@ def foreign_scan(path: str, data: bytes, scope: NameScope, heads: list[list], ad
     scope never fetched (None) gives its head alone; a fetched one the longest of its names matching after `::`, case
     folded, an exact-case match winning, the match ending where N2 to N4 admit it and touching no excluded range. A
     head where no name matches is `unknown`, located there; where only N2 to N4 refuse every name that matches the
-    text (`pub::Ledger-2`), nothing is cited. Two names matching only after folding tie: `unknown`, naming both."""
+    text (`pub::Ledger-2`), nothing is cited. Two names matching only after folding tie: `unknown`, naming both. A
+    head on a line `scope` leaves out, a line a directive names among them (ADR-7.2), reads nothing."""
     if not heads or b"\0" in data[:BINARY_PROBE]:
         return []
     lines = _joined(data, scope, {})
@@ -304,7 +305,7 @@ def foreign_scan(path: str, data: bytes, scope: NameScope, heads: list[list], ad
     folded = Folded(text)
     out: list[ForeignName] = []
     for line, start, end, name_scope in heads:
-        if name_scope not in tables or (line, start) in addresses:
+        if name_scope not in tables or (line, start) in addresses or scope.outside(line):
             continue
         head = lines.lines[line - 1][start:end]
         table = tables[name_scope]
@@ -531,6 +532,9 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
     foreign: dict[str, list[ForeignName]] = {}
     for named in table.foreign_names:
         foreign.setdefault(named.path, []).append(named)
+    unread_foreign: dict[str, list[ForeignName]] = {}
+    for named in table.unread_foreign_names:
+        unread_foreign.setdefault(named.path, []).append(named)
     unread = sorted({table.blobs[path] for path in missing if path not in sources.data})
     found = git.read_objects(unread) if unread else {}
     for path in missing:
@@ -549,8 +553,10 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
             value["names"] = _rows(_names_of(path, data, compiled, scope, claimed, sources.records[path]["heads"],
                                              table.own, names.names))
             if scope.unread:
+                read = claimed_spans(sources.records[path], table.scopes,
+                                     [*foreign.get(path, ()), *unread_foreign.get(path, ())])
                 value["unread"] = _rows(
-                    item for item in _names_of(path, data, compiled, scope.as_if_read(), claimed,
+                    item for item in _names_of(path, data, compiled, scope.as_if_read(), read,
                                                sources.records[path]["heads"], table.own, names.names)
                     if any(line in scope.unread for line, _, _ in item.pieces))
         index.put("names", names_key(oid, prefixes, digest, table.scopes, table.scope_keys, table.own), value)
