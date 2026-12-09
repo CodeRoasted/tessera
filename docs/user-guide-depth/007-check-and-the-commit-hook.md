@@ -1853,6 +1853,7 @@ The text is for people. A script reads `--json`, which prints this object canoni
 | `untracked_judged` | the paths the verdict's untracked clause counts, sorted as UTF-8 bytes, present only when it holds one |
 | `untracked_links` | section 2.5 |
 | `debt`, `debt_grown` | section 2.4.2 |
+| `directives` | present whenever C4 ran, empty when the files it read hold no directive (UG-8.7): one item per directive, in path and line order, with its `path`, `line` and `column`, its `form`, `"line"` or `"next-line"`, the line it names, `target` (`null` for a `tessr:ignore-next-line` on its file's last line), its `reason`, empty for none, and `unread`, each thing it takes out with its `kind`, `"citation"`, `"name"` or `"link"`, its `line`, `column` and text as `written` |
 
 The object holds the same fields and bytes whatever the text layout, `--verbose` included.
 

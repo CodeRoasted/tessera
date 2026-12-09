@@ -178,9 +178,13 @@ In a markdown file's body a code span says so. Anywhere else, a directive takes 
 
 Write it in a comment of the file's language, and in a markdown file in an HTML comment, so that it does not render:
 
+<!-- replay: not run: a line of the reader's own script -->
+
 ```python
 FIXTURE = "DEC-99"  # tessr:ignore a fixture of the parser's test
 ```
+
+<!-- replay: not run: a line of the reader's own document -->
 
 ```markdown
 <!-- tessr:ignore-next-line the old tracker's numbering, quoted -->
