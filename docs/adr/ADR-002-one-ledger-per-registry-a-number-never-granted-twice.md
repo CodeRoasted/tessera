@@ -118,7 +118,7 @@ discover it at merge.
     does: convergence on what it brought, its refusals, then the push and the read-back. A mint makes one push at most
     that no fetch of its own precedes. A mint that grants in several registries pushes first only where every one of
     them meets the conditions above, and that one push then carries every one of their commits (*One push for several
-    ledgers*, below; decided, not built; RUL-draft-625032-1). Where one of them does not, the mint fetches first, and
+    ledgers*, below; decided, not built; RUL-207). Where one of them does not, the mint fetches first, and
     its one push carries them all. A mint that pushes first takes no
     turn-taking wait: condition 4 made it idle for a cycle, and no wait is longer.
   - **Never twice.** A number is granted by a Ledger commit `C` whose parent `P` holds the counter it counts from. The
@@ -140,7 +140,7 @@ discover it at merge.
     means that no push lands but a fast-forward from the commit it names. And where the bullet on git's own fetch says
     that a grant is built on a head its command fetched, a first push is the one exception: it is built on a head the
     remote must hold.
-  - **One push for several ledgers** (decided, not built; RUL-draft-625032-1; AC-draft-625032-3, AC-draft-625032-4).
+  - **One push for several ledgers** (decided, not built; RUL-207; AC-535, AC-536).
     - **The step.** A command that writes several ledgers in one step builds one child commit per Ledger on the heads
       it read, and finds every refusal on those heads. It then pushes them in one `git push --porcelain`, which
       carries one `--force-with-lease=<ref>:<commit>` and one `<commit>:<ref>` per Ledger, and no `--atomic`, and
@@ -478,7 +478,7 @@ discover it at merge.
     Either way the mint grants a Provisional id (`<PREFIX>-draft-<clone6>-<k>`), which cannot be mistaken
     for a final one, and grants no number. It writes no ref of the remote: it creates, publishes and stamps no
     Ledger. Drafting before a Registry's first grant therefore leaves the shared Ledgers as they were.
-  - **A draft mint reads nothing from the remote** (decided, not built; RUL-draft-625032-1; AC-draft-625032-2).
+  - **A draft mint reads nothing from the remote** (decided, not built; RUL-207; AC-534).
     `tessr mint --provisional`, and every mint of a tree that drafts (ADR-34.2.9), runs no git command against the
     remote, whether the remote answers or not: no fetch, no push, no `ls-remote`. It moves no fetched ref and no
     High-water mark. Its Provisional id depends on the configuration and on the clone's next `k` alone, and every
@@ -744,7 +744,7 @@ discover it at merge.
 - **Not measured yet:** GitLab, Bitbucket and Gitea's handling of custom refs; a remote reached over SSH, and
   `http.proactiveAuth`; a mint that pushes first, against any host; three clones minting at once against a hosted
   remote; one push of several ledgers, each with its own lease, against any hosted remote, and its cost there
-  (decided, not built; RUL-draft-625032-1).
+  (decided, not built; RUL-207).
 
 ## 5. Alternatives rejected
 
@@ -817,6 +817,6 @@ discover it at merge.
 - AC-475 — A mint against a hosted remote takes at most 2.5 s at the median, where its clone holds the Ledger's head
 - AC-494 — A write of a Ledger that landed is won when another clone's write stands on it at the read-back
 - AC-520 — A lost race is refused only once the retry budget has passed and eight attempts have lost, and a write that goes on retrying tells every waiting client
-- AC-draft-625032-2 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
-- AC-draft-625032-3 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
-- AC-draft-625032-4 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
+- AC-534 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
+- AC-535 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
+- AC-536 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land

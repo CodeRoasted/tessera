@@ -634,7 +634,7 @@ guessing which file a vanished one became.
 - **Adoption across registries is all-or-none per Registry** (RUL-67): one invocation is checked
   whole, then lands one Ledger commit per Registry. The commits are pushed in one push, each with its own lease, and
   each Registry lands or not on its own read-back, a later Registry possibly where an earlier one did not (ADR-2.2,
-  *One push for several ledgers*; decided, not built, RUL-draft-625032-1: as built, they land one push each, in key
+  *One push for several ledgers*; decided, not built, RUL-207: as built, they land one push each, in key
   order). A refusal after a Registry landed names each Registry that landed, with its ids, and each that did not.
 - **Getting started** (RUL-11, RUL-17, RUL-111, ADR-26.2.14): `tessr init` drafts the configuration file from the
   recognised folders, `adr` alone when it recognises none (built, ADR-26.2.21: a folder is recognised by its

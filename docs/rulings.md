@@ -2187,7 +2187,7 @@ holds both syntaxes. Every point is decided and not built.
 **Informs:** ADR-1.2; ADR-4.2; ADR-4.4; ADR-26.2.9; AC-529; AC-530; AC-531;
 AC-532.
 
-## RUL-draft-625032-1 — A draft mint reads nothing from the remote, and a write of several ledgers is one push judged Ledger by Ledger whose next attempt keeps what landed
+## RUL-207 — A draft mint reads nothing from the remote, and a write of several ledgers is one push judged Ledger by Ledger whose next attempt keeps what landed
 
 **Date:** 2026-12-09.
 
@@ -2219,5 +2219,5 @@ AC-532.
 
 Every point is decided and not built.
 
-**Informs:** RUL-67; RUL-193; ADR-2.2; ADR-2.4; ADR-5.2; AC-12; AC-275; AC-472; AC-draft-625032-2;
-AC-draft-625032-3; AC-draft-625032-4.
+**Informs:** RUL-67; RUL-193; ADR-2.2; ADR-2.4; ADR-5.2; AC-12; AC-275; AC-472; AC-534;
+AC-535; AC-536.

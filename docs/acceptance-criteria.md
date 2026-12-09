@@ -123,7 +123,7 @@ the clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera
 with the remote unreachable they are byte-unchanged. With the remote reachable and a Ledger the clone saw rewound
 on the remote, the mint exits 1 with `E-ALLOC-REGRESSION` and writes no file. Decided, not built, for the two
 sentences before this one: the mint reads nothing from the remote, reachable or not, its view and marks stay
-byte-unchanged in every mode, and a Ledger rewound on the remote is refused by the validation, as AC-draft-625032-2
+byte-unchanged in every mode, and a Ledger rewound on the remote is refused by the validation, as AC-534
 states. A directory Registry's draft is written at `<storage>/<id>.md`,
 whatever the file-name template. Without `--provisional`, the same mint with the
 remote reachable, and in Local mode, returns a final id.
@@ -5693,7 +5693,7 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
     error) keeps every number of that commit granted and its `map` lines recorded; sync exits 1 naming the draft,
     and the next sync, once the cause is fixed, renames each draft of that commit to its recorded number and
     grants no other. Sync stops there: the registries after it are not tried.
-  - Decided, not built, for the two clauses before this one (AC-draft-625032-3, AC-draft-625032-4): every
+  - Decided, not built, for the two clauses before this one (AC-535, AC-536): every
     Registry's commit is built, and its refusals found, before one push carries them all. A final path held by
     another file, or too long, found on the heads the sync fetched, refuses every Registry, every Ledger head
     unchanged. Found on a head that a lost race brought, it refuses after the ledgers that landed. Which Registry
@@ -11007,7 +11007,7 @@ Each of these, alone, makes the mint fetch first, then push, then read back, as 
   prints none.
 
 `tessr mint --plan` runs the git commands it ran before. `tessr mint --provisional` runs the git commands it ran
-before; decided, not built: it runs none against the remote (AC-draft-625032-2). In Local mode a mint runs
+before; decided, not built: it runs none against the remote (AC-534). In Local mode a mint runs
 no fetch and no push. `tessr adopt`, `tessr retire`, `tessr relink`, `tessr sync` and every other command that
 writes a Ledger fetch before they push.
 
@@ -12625,7 +12625,7 @@ declaring a Document form of two heading rules, `section` `"{label}. "` and `sec
 - after `schema = 15` is written and nothing else, `tessr setup validate` and `tessr check` exit 0;
 - `tessr init` in a repository with no configuration writes `schema = 15`.
 
-## AC-draft-625032-2 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
+## AC-534 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
 
 Decided, not built.
 
@@ -12648,7 +12648,7 @@ registries `adr` and `tasks`, converged; the git commands of `a`'s engine and cl
 - **The rest is unchanged.** `tessr mint adr "<title>" --plan` runs the git commands it ran before. A mint without
   `--provisional`, in a tree that does not draft, fetches or pushes first as AC-472 states.
 
-## AC-draft-625032-3 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
+## AC-535 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
 
 Decided, not built.
 
@@ -12678,7 +12678,7 @@ converged; the git commands of `a`'s engine are traced by the test.
 - **Local mode** runs one `git update-ref` per Ledger, with its old value, and no push, as before.
 - **Convergence** writes as before: creating the ledgers of `adr`, `notes` and `tasks` runs one push per Ledger.
 
-## AC-draft-625032-4 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
+## AC-536 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
 
 Decided, not built.
 
