@@ -138,9 +138,9 @@ be missing from the brief.
     - *With an unused directive passing.* A directive left on a line after its token went, or moved off it by a
       formatter, takes out whatever is written there next: a Citation added to that line is in no brief, with no
       finding.
-    - *Read inside a longer word.* A refusal of Tessera's own, quoted in a string of a test, would be a directive
-      there, and an example of one in a string would act on the file that holds the string. Read as a word of its
-      own, `"tessr:ignore"` is none.
+    - *Read inside a longer word.* The word in quotes, and an example of a directive in a one-line string of a
+      test, `"x = 1  # tessr:ignore\n"`, would each act on the file that holds the string. Read as a word of its
+      own, neither is a directive.
     - *Unread where nothing shows it.* On 2026-12-09 no line of the tracked text of eleven repositories, 96 200
       text files, rust-lang/rust and cockroachdb/cockroach among them, held the letters `tessr:ignore`: no text
       written before the directive is taken out by it.
@@ -151,7 +151,8 @@ be missing from the brief.
       id, in the same change, and the Citation leaves the graph: the count `check` prints and the change itself are
       what show it. A directive glued to its comment's marks, `#tessr:ignore` or `<!--tessr:ignore-->`, is none,
       and nothing reports it: the token it meant is still read, and still a finding where it was one. A sentence
-      of a text read whole that writes the word bare is a directive. A format with no comment, such as JSON, takes
+      of a text read whole that writes the word bare is a directive, a refusal of Tessera's own quoted there
+      included: its line is unread, and refused as unused where it holds nothing else. A format with no comment, such as JSON, takes
       no directive: its file is excluded or read. A line that holds a false token and a true Citation loses both.
 - **A link destination is a path, never a Citation.** Inside a markdown file, the destination of
   an inline link or image and of a reference definition is out of the scope, as code is: no token in it is a
@@ -375,8 +376,8 @@ be missing from the brief.
   verdict of it, which is the ignore list's act (ADR-11.2), here granted by the branch that holds the finding.
 - **A pair of directives around a block.** An end lost in an edit leaves the rest of the file unread, with no
   finding (section 2).
-- **A directive read anywhere in a line's characters, inside a string or a longer word.** A quoted refusal of
-  Tessera's own would be one (section 2).
+- **A directive read anywhere in a line's characters, inside a longer word.** The word in quotes would be one, in
+  the file that holds the string (section 2).
 - **An unused directive as a notice.** `check` has no warning (ADR-8.2), and a directive that takes nothing out
   today takes out what is written on its line tomorrow.
 - **A notice at each commit that adds a directive.** The change shows the directive beside its line, and `check`
