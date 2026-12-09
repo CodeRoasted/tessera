@@ -15,14 +15,14 @@ import socket
 import subprocess
 
 from support.interjecting import Interjecting
-from support.world import WAIT_SECONDS, write_endpoint
+from support.world import COMMAND_SECONDS, WAIT_SECONDS, write_endpoint
 
 REQUEST = b"POST /v1/mint HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\n\r\n"
 
 
 def test_close_ends_a_relay_reading_a_silent_engine_when_shutdown_wakes_no_reader(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=COMMAND_SECONDS)
     engine = socket.socket()
     engine.bind(("127.0.0.1", 0))
     engine.listen(1)
