@@ -77,6 +77,63 @@ be missing from the brief.
     padded-id bullets name `strict`. The
     User guide's UG-8.1 states the policy, and its padded-token errors (UGD-20) name `strict`. AC-466 holds the
     test.
+- **A Registry may be read without the dash** (*amended* on 2026-12-09, RUL-203; decided, not built). A
+  Registry declares the separator its ids are written with, `id_separator`, the dash by default or none, and whether
+  a token of the other separator is a Citation too, `cite_separator` (ADR-4.2). No Registry is read without a dash
+  unless its configuration says so.
+  - **The token.** For a Registry that declares `id_separator = ""`, a Citation is a maximal match of its prefix,
+    directly followed by the digits Tessera writes for a number, then dot-separated segments, under the boundaries
+    of the first bullet: not preceded by a letter, a digit, `_`, `-` or `::`, not followed by a letter, a digit or
+    `_`, a final `.` being punctuation. The digits Tessera writes are those of `id_width`, a longer number whole,
+    and with no width the number without leading zero. Under `id_width = 4`, `E0277`, `E0277.examples` and `E12345`
+    are citations of `E`; `E277`, `E00277`, `E1` and `E0000` cite nothing, and no finding names them.
+  - **The cite policy stays the dashed form's.** `relaxed` reads a dashed number whatever its leading zeros, and a
+    token without a dash is read one way, as Tessera prints it. Neither key stands beside `strict` (ADR-4.2).
+  - **One form per Registry, unless it declares `cite_separator = "either"`.** Under `"written"` a token of the
+    other separator is no Citation and no lookalike: nothing reports it. Under `"either"` both are citations of the
+    same Address, the dashed one read under the cite policy and the other at the exact digits, and neither is a
+    finding.
+  - **Everything else is the one definition.** The scope, markdown code and link destinations, the four outcomes of
+    a path, history and the Cite-from policy apply to the token whatever its separator. A segment that does not
+    resolve is part of the token, so `E0277.rs` in a text read whole is `E-CITE-SECTION`, as `ADR-12.md` is. An
+    Entry's own id declares in any form its Registry reads. A token in a Former prefix is read in its Registry's
+    forms and is `E-CITE-STALE`, its one rewrite the declared prefix with the separator and the digits kept.
+  - **A Provisional id keeps its dashes**, `E-draft-<clone>-<k>`, under either key, and its token is read as built.
+  - **Every reader reads the one table**, which holds each Citation's Address, unchanged, and its token as written.
+    A finding names the token as written and the Entry in its Registry's declared form.
+  - **An address given as an argument is read in the forms its Registry reads**, whatever its padding (ADR-4.2):
+    `tessr brief E277` and `tessr brief E0277` answer for a Registry written without a dash, `tessr brief ADR12` for
+    one that declares `either`. In a spelling its Registry does not read it is refused as built, and the refusal's
+    suggestions name the Address in the declared form, first.
+  - **No rewriter changes a separator.** `tessr fix` plans no rewrite of a token for its separator, under either
+    value of `cite_separator`. A rewriter that changes a token's prefix or segments (`sync`, `fix`, `fix renumber`,
+    `registry migrate`, `registry move`) keeps the separator and the digits as written: `ERR0277`, `ERR` now a
+    Former prefix of `E`, becomes `E0277`, and under `either` `ERR-277` becomes `E-277`. The id a validation writes
+    over a Provisional id is Tessera's own, in the declared form.
+  - **What bounds a false Citation**: the declared prefix alone; the exact digits; the boundaries; the code spans,
+    the excluded files and the history of the one scope. Nothing else is added, and no minimum of digits.
+  - **What breaks if this is wrong.** The figures are a prototype's, run on 2026-12-09 with the engine's own scope
+    and line scan over five pinned trees, its candidates hand-checked on seeded samples.
+    - *Without the exact digits.* On rust-lang/rust, declared with the prefix `E` and four digits, 43 963 tokens
+      are read. 282 name no document (`E-CITE-UNKNOWN`: a commented list of codes that have none, two files of
+      fixture codes) and 437 more are file names (`E-CITE-SECTION`, `E0642.rs`), in 265 of the 11 244 files that
+      hold a token. Ten are no id, eight Unicode escapes such as `\u{E0001}` and two colours of a minified script:
+      eight of them are among the 282, and two land on a document with no finding. Read at any digits, 620 more
+      tokens are citations: the type parameters and enum names `E1`, `E2`, `E3` and lint codes such as `E402`, of
+      which 530 land on an existing document with no finding.
+    - *With `either` as a default.* A token without a dash, of a declared prefix, is seldom a Citation outside
+      prose. In Tessera's source repository 12 such tokens stand beside 13 139 dashed ones: nine are identifiers of
+      tests (`AC338 = […]`), two belong to another numbering, one is a Citation, and all twelve resolve, so none
+      would be a finding. In ethereum/ERCs, 2 561 beside 11 379: of a sample of 120, 25 cite a proposal and 95 are
+      contract names, import paths and revert tags, 17 of them with a segment (`ERC721.sol`, `ERC721.ownerOf`),
+      `E-CITE-SECTION` in a text no code span exempts; in its markdown files alone, 55 of a sample of 60 cite a
+      proposal. In ethereum/EIPs, 88 beside 4 673, of which 31 cite a proposal.
+    - *With `tessr fix` writing the declared form.* It would rewrite those identifiers: `AC338 = […]` into a line
+      that no longer parses, `contract ERC721` into another contract.
+    - **Accepted.** Under `"written"`, a writer's `ADR12` cites nothing and nothing says so, as today. Under either
+      key, an identifier named after an Entry, in a text read whole, is its Citer; `citations.exclude` is the remedy,
+      as for any prefix that is also ordinary text (section 4). A token right after `::` is no local Citation
+      (ADR-33.2.2): rust-lang/rust writes an error code so 24 times, `TypeAnnotationNeeded::E0282`.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
   test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
   Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
@@ -402,6 +459,17 @@ be missing from the brief.
   today takes out what is written on its line tomorrow.
 - **A notice at each commit that adds a directive.** The change shows the directive beside its line, and `check`
   prints the tree's count in every run.
+- **A minimum of digits for a token without a dash**, in place of the exact digits. `ADR12` would cite where `ADR7`
+  does not, a rule no writer can predict; on rust-lang/rust a minimum of three still reads 17 tokens the width
+  refuses, lint codes among them.
+- **Reading either separator by default, or reporting the other spelling as a lookalike.** Outside prose the token
+  is mostly an identifier (section 2): read by default it adds citers nobody wrote, and reported it would refuse
+  them, 2 561 times in ethereum/ERCs.
+- **A left boundary of its own for the form without a dash**, refusing a token after `/`, `{` or `#`. It would spare
+  the file names and the escapes measured in section 2, about one token in a hundred on rust-lang/rust, at the cost
+  of a second boundary rule beside the one every reader shares; a dashed id after `/` is a Citation today.
+- **The form without a dash read in markdown alone.** Two scopes for one prefix, and a test that names a criterion
+  would cite it under one separator and not the other.
 - **Read citations in code too, with an escape for examples.** Every specification would need the
   escape, and the gate would red on examples until then.
 - **Never read a segment equal to a file extension.** A list someone must keep.
@@ -438,3 +506,4 @@ be missing from the brief.
 - AC-388 — Schema 14 renames citations.record to citations.history with no alias, and citations.debt holds files, each one path exactly, never a pattern or a folder
 - AC-466 — Under the relaxed cite policy, the default, a Citation reads an id whatever the leading zeros of its number, in every reader; strict keeps E-CITE-PADDED and E-CITE-WIDTH
 - AC-523 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
+- AC-527 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose

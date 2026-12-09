@@ -56,6 +56,20 @@ the public half once the public repository exists.
   `SCOPE` the scope grammar of section 2.1, `PREFIX` any `[A-Z][A-Z0-9]{0,7}`, the prefix grammar of the
   configuration, `n` and `segment` as UG-8.1 and UG-8.2 define them. It is read in the same places as a Citation:
   outside markdown code, a markdown link's destination included, a non-markdown file read whole.
+  - *Amended* on 2026-12-09 (RUL-203; decided, not built): **written without a separator, a foreign
+    Address is read only after a declared scope.** `<scope>::`, a prefix of the grammar that ends in a letter, and
+    digits, with the segments of any Citation, is a foreign Citation where `[scopes.<scope>]` is declared:
+    `ercs::ERC20`. Its trailing digits are its number. After any other word it is no token, and never
+    `E-CITE-SCOPE`. After this repository's own scope it is read as a local token is, in the forms the local
+    Registry reads (ADR-7.2).
+    - **Judged by the scope's configuration** (section 2.4). It is verified where the Registry of that prefix reads
+      ids without a dash and holds the number at the digits written. It is refused `E-CITE-UNKNOWN`, with its scope,
+      where the prefix is declared and the token is not one that Registry reads, its `next:` naming the Address as
+      that scope writes it where the number resolves. A scope never fetched leaves it unverified.
+    - **What breaks if this is wrong.** Read after any word of the scope grammar, source text read whole fills with
+      foreign tokens of scopes nobody declared: on the pinned clone of rust-lang/rust (2026-12-09), 473 paths such
+      as `types::I64` and `crate::E1` would each be `E-CITE-SCOPE`. Never read, `ercs::ERC20`, written by an
+      author who named the scope, cites nothing and no reader says so.
 - **A local Citation gains one condition**: `(?<!::)`. An id written right after `::` is never this repository's
   Citation. That is the only change to UG-8.1's grammar, and it is what makes `logcraft::ADR-10` never also a
   Citation of the local `ADR-10`.
@@ -520,3 +534,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-436 — A foreign name's number is refused as a local one is, its next naming the name with its scope
 - AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row
 - AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
+- AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration

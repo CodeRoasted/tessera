@@ -1,7 +1,7 @@
 """AC-197: the engine's record cache. With the budget at 0 and at its default, the answers of `status`, `resolve`,
 `check`, `brief` and the language server's hover on a fixed corpus the test builds from bytes it holds are
 byte-identical, each asked twice so the second reads what the first cached, and at the default budget the cache
-stores and later serves a record of each of AC-197's fourteen kinds; across a session of 1 000 requests on a fixture
+stores and later serves a record of each of AC-197's fifteen kinds; across a session of 1 000 requests on a fixture
 whose records exceed a small budget, the cache holds no more than its budget after any request, and serves hits.
 
 Determinism: the corpus is the test's own bytes in a local-mode repository, so neither its size nor its answers move
@@ -181,12 +181,12 @@ def corpus(world) -> Path:
 
 
 KINDS = ("walks", "nodes", "rows", "row-history", "citations", "declarations", "anchors", "attributions",
-         "attribution-last", "path-logs", "path-log-last", "timelines", "node-facts", "lineage")
+         "attribution-last", "path-logs", "path-log-last", "timelines", "node-facts", "lineage", "first-parents")
 """The record kinds AC-197 requires the run at the default budget to store and later serve."""
 
 UNREACHED: dict[str, str] = {}
 """AC-197's declared exceptions: each kind of `KINDS` the corpus's run cannot reach, with the reason. Empty: the run
-stores and serves all fourteen."""
+stores and serves all fifteen."""
 
 TOKEN = r"(?<![\w.-]){}(?![\w-]|\.\w)"
 """A citation token on a line: not inside a longer token, and not followed by a section segment."""

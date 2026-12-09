@@ -3116,7 +3116,8 @@ commit after its citations were introduced, so its attribution is extended from 
 moved by an exact move after it was cited and the move recorded by `tessr sync`, so its path history is walked; and one markdown link whose fragment names
 a heading of another document. During the run at the default budget, the cache stores and later serves at least one
 record of each of these kinds: `walks`, `nodes`, `rows`, `row-history`, `citations`, `declarations`, `anchors`,
-`attributions`, `attribution-last`, `path-logs`, `path-log-last`, `timelines`, `node-facts` and `lineage`; a kind
+`attributions`, `attribution-last`, `path-logs`, `path-log-last`, `timelines`, `node-facts`, `lineage` and
+(amended on 2026-12-09, as built) `first-parents`; a kind
 the run cannot reach is named, with the reason, in the test's declared list of exceptions; across a session of 1 000 requests on a fixture whose records
 exceed the budget, the cache holds no more than its budget after any request.
 - **A scan does not empty the cache.** With the budget set to half of W, the encoded size of the records one `check
@@ -12442,3 +12443,85 @@ the Entry 12, and where a markdown document writes, in prose,
 - on a variant whose default branch gives `[scopes.adrs]` the `url` of a repository that declares the prefix
   `NOTE` and holds its Entry 12, and no `judged`, `adrs::NOTE-12` is verified once fetched and `adrs::NOTE-999.x` is
   refused `E-CITE-UNKNOWN`.
+
+## AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
+
+Decided, not built: the key `id_separator`.
+
+On a fixture whose Registry `errors` (prefix `E`, template `{PREFIX}{n:04}.md`, cite policy `relaxed`) declares
+`id_separator = ""` and `id_width = 4` and holds the entries 1 and 277, the Entry 277 with a section `examples`, and
+where a markdown document writes, in prose, `E0277`, `E0277.examples`, `E0999`, `E277`, `E00277`, `E1`, `E0000`,
+`E-277`, `xE0277`, `E0277x`, `E0277_` and `a::E0277`, and writes `E0001` in a code span:
+- the citations of the document are `E0277`, `E0277.examples` and `E0999`, and no other token of it is a Citation
+  or a finding;
+- `tessr check` exits 1 for one finding, `E-CITE-UNKNOWN`, which names the token `E0999`;
+- `tessr brief E0277` and `tessr brief E277` print the same bytes, which name the Entry `E0277` and list the two
+  tokens among its citers, the second under `E0277.examples`; `tessr brief E-277` is refused, and the first of the
+  refusal's suggestions is `E0277`;
+- every id of the Registry is written `E` and four digits in the text and in the `--json` answer of `brief`,
+  `resolve`, `cites`, `citers`, `status` and `check`, in each tool's answer on the MCP door, in the hover and the
+  completion of the LSP door, in the Knowledge base file and in the block `tessr setup agents` writes: a search of
+  those outputs for `E-` followed by a digit finds only text quoted from the document;
+- `tessr mint errors "Next"` prints `E0278` and writes `E0278.md`, whose lead holds `E0278`; a draft of the Registry
+  is printed `E-draft-<clone>-<k>`, cited so, and validated it is rewritten `E0279` in every file that cited it;
+- on a variant whose counter stands at 12344, the next mint prints `E12345`, and a document's `E12345` cites it;
+- on a variant without `id_width`, a document's `E277` cites the Entry 277, its `E0277` cites nothing, and every id
+  is printed without leading zeros;
+- a text file read whole that writes `E0277.rs` is refused `E-CITE-SECTION` for it;
+- on a variant where `ERR` is a Former prefix of `errors` and a document writes `ERR0277` and `ERR277`, `tessr
+  check` refuses `ERR0277` alone, `E-CITE-STALE`, its one rewrite `E0277`, which `tessr fix` writes;
+- the Ledger of the fixture is byte for byte the Ledger of the same fixture without the key;
+- `id_separator = ""` is refused `E-CONFIG-SEMANTIC` on a Registry of prefix `H2`, on one that has a Former prefix
+  `H2`, on the Registry `E` of a configuration that also declares a prefix `E1`, and beside `cite_policy = "strict"`;
+  `id_separator = "_"` is refused `E-CONFIG-SCHEMA`, and so is the key in `[global]`;
+- on a fixture with no configuration whose files write five tokens of `E` without a separator and one with a dash,
+  `tessr setup declare errors --prefix E` writes `id_separator = ""` and prints the line that begins `ids: written
+  without a separator`; with one token without a separator and five with a dash it writes no `id_separator` line;
+  in neither case does it write `cite_separator`.
+
+## AC-527 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
+
+Decided, not built: the key `cite_separator`.
+
+On a fixture whose Registry `notes` (prefix `NOTE`, template `NOTE-{n:03}-{title}.md`, cite policy `relaxed`)
+declares `cite_separator = "either"` and holds the entries 7 and 12, the Entry 12 with a section `intro`, where a
+markdown document writes `NOTE-12`, `NOTE12`, `NOTE-012`, `NOTE012`, `NOTE7` and `NOTE12.intro`, and a file
+`test_notes.py` holds the line `NOTE12 = [1]`:
+- `tessr check` exits 0; the citers of the Entry 12 are the tokens `NOTE-12`, `NOTE12`, `NOTE-012` and
+  `NOTE12.intro` of the document and the token of `test_notes.py`, each listed as written; `NOTE7` cites the Entry
+  7; `NOTE012` cites nothing and is no finding;
+- `tessr brief NOTE12` and `tessr brief NOTE-12` print the same bytes, which name the Entry `NOTE-12`; `tessr mint
+  notes "Next"` prints `NOTE-13`;
+- `tessr fix --plan` plans no rewrite, and after `tessr fix` every file of the fixture is byte for byte what it was;
+- on a variant where `OLD` is a Former prefix of `notes` and a document writes `OLD12` and `OLD-012`, `tessr check`
+  refuses each `E-CITE-STALE`, the one rewrite of `OLD12` being `NOTE12` and that of `OLD-012` being `NOTE-012`, and
+  `tessr fix` writes them so;
+- after `tessr registry migrate` gives the Registry the prefix `MEMO`, the document's tokens read `MEMO-12`,
+  `MEMO12`, `MEMO-012`, `MEMO7` and `MEMO12.intro`, and its `NOTE012` is unchanged;
+- on a variant that also declares `id_separator = ""`, the same tokens are read, `tessr brief NOTE-12` names the
+  Entry `NOTE12`, and the next mint prints `NOTE13`;
+- on the fixture without the key, `NOTE12`, `NOTE7` and `NOTE12.intro` cite nothing and `tessr check` names none of
+  them; `tessr brief NOTE12` is refused, and the first of the refusal's suggestions is `NOTE-12`;
+- `cite_separator = "either"` beside `cite_policy = "strict"`, or on a Registry of prefix `H2`, is refused
+  `E-CONFIG-SEMANTIC`; `cite_separator = "both"` is refused `E-CONFIG-SCHEMA`;
+- on a fixture with no configuration whose files write tokens of `NOTE` in both spellings, `tessr setup declare
+  notes --prefix NOTE` writes no `cite_separator` line.
+
+## AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
+
+Decided, not built: the foreign Address without a separator.
+
+On two fixture repositories, `lib` (scope `lib`; a Registry of prefix `E` with `id_separator = ""` and `id_width =
+4`, holding the Entry 277 with a section `examples`; a Registry of prefix `NOTE` with no separator key, holding the
+Entry 12) and `app`, which declares `[scopes.lib]` and no other scope, and where a markdown document of `app` writes
+`lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`, `lib::NOTE12`, `lib::NOTE-12`, `other::E0277` and
+`other::NOTE-12`, and a text file of `app` writes `crate::E0277`:
+- before any fetch of `lib`, `tessr check` lists `lib::E0277`, `lib::E0277.examples`, `lib::E277`, `lib::E0999`,
+  `lib::NOTE12` and `lib::NOTE-12` as unverified, and refuses `other::NOTE-12` alone, `E-CITE-SCOPE`;
+- once `lib` is fetched, `lib::E0277`, `lib::E0277.examples` and `lib::NOTE-12` are verified; `lib::E277`,
+  `lib::E0999` and `lib::NOTE12` are each refused `E-CITE-UNKNOWN` with the scope, the `next:` of `lib::E277` naming
+  `lib::E0277` and that of `lib::NOTE12` naming `lib::NOTE-12`;
+- `other::E0277` and `crate::E0277` are no token: no finding names them, at either step, and no answer lists them;
+- `tessr brief lib::E0277` in `app` names the Entry `lib::E0277` and lists the two tokens of the document among its
+  citers;
+- in `lib`, a document's `lib::E0277` is a Citation of its own Entry 277, judged as `E0277` is.

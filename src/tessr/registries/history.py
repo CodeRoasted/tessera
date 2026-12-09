@@ -211,6 +211,13 @@ def walk(git: Git, tip: str, storage_paths: tuple[str, ...], locators: list[str]
     return tracks
 
 
+def first_parent_of(git: Git, commit: str, tip: str) -> bool:
+    """Whether `commit`, a full object id, is a commit of `tip`'s first-parent history, `tip` included: `tip` itself,
+    or a commit `first_parent_reaches`, whose walk is the distance from `commit` to `tip`, never the history's depth
+    (ADR-3.2, row D)."""
+    return commit == tip or first_parent_reaches(git, commit, tip)
+
+
 def first_parent_reaches(git: Git, ancestor: str, tip: str) -> bool:
     """Whether `ancestor` is on `tip`'s first-parent chain: the oldest first-parent commit after it in
     `ancestor..tip` has `ancestor` as its first parent. `ancestor` is a tip the Derived index recorded, a range's
