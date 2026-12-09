@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from support.scopes import CITING, configured, scopes_fixture, spelled
+from support.view import ok
 from support.world import local_repo_with, write_lf
 
 REGISTRIES = """\
@@ -198,6 +199,126 @@ def test_ac424_the_language_server_gives_a_foreign_token_one_range(world):
     start = text.index(token)
     assert (2, start, len(token)) in tokens, tokens
 
+
+
+def foreign_tokens(world, clone: Path, text: str, names: list[str],
+                   published: bool) -> tuple[dict[str, int], dict[tuple[int, int], str]]:
+    """The modifiers of the token at each of `names` (spelled, each one token of its own length) on the third line of
+    `CITING`, which reads `text`, as the language server gives them; and the findings standing in `CITING`, by 0-based
+    line and character: the diagnostics the session publishes where `published`, else the errors there of `check
+    --fetched --json`, which fetches nothing, as a file with no finding is published nothing."""
+    from support.lsp import tokens_and_diagnostics
+
+    found, diagnostics = tokens_and_diagnostics(world, clone, CITING, published)
+    line = text.split("\n")[2]
+    starts = {line.index(spelled(name)): name for name in names}
+    on_line = {column: (length, modifiers) for at, column, length, modifiers in found if at == 2}
+    assert set(starts) <= set(on_line), f"tokens on the line: {on_line}"
+    for column, name in starts.items():
+        assert on_line[column][0] == len(spelled(name).rstrip(",")), (name, on_line[column])
+    if diagnostics is None:
+        errors = world.tessr(clone, "check", "--fetched", "--json").json()["errors"]
+        standing = {(int(error["location"].split(":")[1]) - 1, int(error["location"].split(":")[2]) - 1): error["code"]
+                    for error in errors if error["location"].startswith(CITING + ":")}
+    else:
+        standing = {(item["range"]["start"]["line"], item["range"]["start"]["character"]): item["code"]
+                    for item in diagnostics}
+    return {name: on_line[column][1] for column, name in starts.items()}, standing
+
+
+@pytest.mark.parametrize("fetch", [True, False], ids=["fetched", "never fetched"])
+def test_ac424_a_foreign_citation_check_refuses_carries_refused_under_its_diagnostic(world, fetch):
+    """With `pub`'s store fetched, the token of `pub::@-9`, which `pub` never allocated, carries `refused` under the
+    `E-CITE-UNKNOWN` the session publishes there, and the tokens of `pub::@-1`, `pub::@-1.2` and `pub::@-2` carry no
+    modifier; with `pub` never fetched, no token of the file carries `refused` and no finding stands there."""
+    from support.lsp import REFUSED_MODIFIER
+
+    fixture = scopes_fixture(world)
+    if fetch:
+        ok(world.tessr(fixture.priv, "system", "fetch"), "fetch")
+    text = (fixture.priv / CITING).read_text("utf-8")
+    modifiers, standing = foreign_tokens(world, fixture.priv, text,
+                                         ["pub::@-1,", "pub::@-1.2", "pub::@-9", "pub::@-2"], fetch)
+    refused = REFUSED_MODIFIER if fetch else 0
+    assert modifiers == {"pub::@-1,": 0, "pub::@-1.2": 0, "pub::@-9": refused, "pub::@-2": 0}, modifiers
+    line = text.split("\n")[2]
+    assert standing == ({(2, line.index(spelled("pub::@-9"))): "E-CITE-UNKNOWN"} if fetch else {}), standing
+
+
+IGNORING = spelled('schema = 1\n\n[[ignore]]\ncode = "E-CITE-UNKNOWN"\npath = "docs/notes.md"\naddress = "@-9"\n'
+                   'reason = "A quoted number."\n')
+"""An ignore list whose one entry names `E-CITE-UNKNOWN` in `CITING` at the Address the foreign Citation `pub::@-9`
+holds. `check` keys a foreign Citation's refusal with no Address, since no local Citation stands at its location
+(`ignore.apply`), so the entry ignores nothing there."""
+
+
+def test_ac424_an_ignore_entry_naming_a_foreign_address_leaves_its_refusal_and_its_token_refused(world):
+    """With `IGNORING` on the default branch and in the tree, `check` still refuses `pub::@-9` and the session
+    publishes the refusal, and its token carries `refused`: the token applies the list as `check` does, never by the
+    Address the foreign Citation holds."""
+    from support.lsp import REFUSED_MODIFIER
+
+    fixture = scopes_fixture(world)
+    ok(world.tessr(fixture.priv, "system", "fetch"), "fetch")
+    write_lf(fixture.priv / ".tessera/ignore.toml", IGNORING)
+    world.git(fixture.priv, "add", ".tessera/ignore.toml")
+    world.git(fixture.priv, "commit", "-q", "--no-verify", "-m", "an ignore entry")
+    world.git(fixture.priv, "push", "-q", "origin", "main")
+    world.git(fixture.priv, "fetch", "-q", "origin")
+    errors = world.tessr(fixture.priv, "check", "--json").json()["errors"]
+    assert [error["code"] for error in errors if error["location"].startswith(CITING + ":")] == ["E-CITE-UNKNOWN"], \
+        errors
+    text = (fixture.priv / CITING).read_text("utf-8")
+    modifiers, standing = foreign_tokens(world, fixture.priv, text, ["pub::@-9"], True)
+    line = text.split("\n")[2]
+    assert modifiers == {"pub::@-9": REFUSED_MODIFIER}, modifiers
+    assert standing == {(2, line.index(spelled("pub::@-9"))): "E-CITE-UNKNOWN"}, standing
+
+
+def test_ac424_a_foreign_citation_in_a_history_file_carries_no_refused(world):
+    """`CITING` made history (`citations.history`): `check` judges none of its foreign Citations, so with `pub`
+    fetched no finding stands there and the token of `pub::@-9` carries no modifier."""
+    fixture = scopes_fixture(world)
+    ok(world.tessr(fixture.priv, "system", "fetch"), "fetch")
+    path = fixture.priv / ".tessera/registries.toml"
+    text = path.read_text("utf-8")
+    history = f'history = ["{CITING}"]\n'
+    write_lf(path, text.replace("\n[citations]\n", "\n[citations]\n" + history) if "\n[citations]\n" in text
+             else text + "\n[citations]\n" + history)
+    world.commit_all(fixture.priv, "the notes are history")
+    world.git(fixture.priv, "push", "-q", "origin", "main")
+    text = (fixture.priv / CITING).read_text("utf-8")
+    modifiers, standing = foreign_tokens(world, fixture.priv, text, ["pub::@-9"], False)
+    assert (modifiers, standing) == ({"pub::@-9": 0}, {}), (modifiers, standing)
+
+
+def test_ac424_a_citation_of_an_undeclared_scope_carries_refused_under_its_diagnostic(world):
+    """`other::@-1`, of a scope `priv` declares no table for: `E-CITE-SCOPE` stands at it and its token carries
+    `refused`, beside `pub::@-1`, never fetched, which carries none."""
+    from support.lsp import REFUSED_MODIFIER
+
+    fixture = scopes_fixture(world)
+    text = spelled("# Notes\n\nSee other::@-1 and pub::@-1 here.\n")
+    staged(world, fixture.priv, CITING, text)
+    modifiers, standing = foreign_tokens(world, fixture.priv, text, ["other::@-1", "pub::@-1"], True)
+    assert modifiers == {"other::@-1": REFUSED_MODIFIER, "pub::@-1": 0}, modifiers
+    assert standing == {(2, len("See ")): "E-CITE-SCOPE"}, standing
+
+
+def test_ac424_where_check_stops_before_judging_citations_no_foreign_token_is_refused(world):
+    """`pub` fetched and the working tree's configuration unreadable: `check` stops at C1 and locates no refusal at a
+    Citation, so neither `pub::@-9` nor `other::@-1` carries `refused`, read with the default branch's configuration."""
+    fixture = scopes_fixture(world)
+    ok(world.tessr(fixture.priv, "system", "fetch"), "fetch")
+    text = spelled("# Notes\n\nSee pub::@-9 and other::@-1 here.\n")
+    staged(world, fixture.priv, CITING, text)
+    write_lf(fixture.priv / ".tessera/registries.toml", "schema = [unreadable\n")
+    from support.lsp import tokens_and_diagnostics
+
+    found, _ = tokens_and_diagnostics(world, fixture.priv, CITING, False)
+    line = text.split("\n")[2]
+    on_line = {column: modifiers for at, column, _, modifiers in found if at == 2}
+    assert on_line == {line.index(spelled("pub::@-9")): 0, line.index(spelled("other::@-1")): 0}, found
 
 # -- AC-425 -----------------------------------------------------------------------------------------------------------
 

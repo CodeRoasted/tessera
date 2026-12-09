@@ -320,3 +320,34 @@ def test_ac434_the_language_server_gives_a_foreign_name_one_token(world, scopes)
     assert (2, 5, len("pub::Desired State")) in tokens and not [item for item in tokens if item[0] == 2
                                                                 and item != (2, 5, len("pub::Desired State"))], tokens
 
+
+
+@pytest.mark.parametrize("fetch", [True, False], ids=["fetched", "never fetched"])
+def test_ac435_the_language_server_marks_refused_each_refused_name_under_its_diagnostic(world, scopes, fetch):
+    """With `pub` fetched, the token of `pub::Old name`, on each line it covers, and the token at `pub::Ledgr`, one
+    piece covering the head, carry `refused`, each under the diagnostic the session publishes there; `pub::Ledger`,
+    `pub::desired` and `pub::Knowledge base` carry none. With `pub` never fetched, each is its head alone, none carries
+    `refused`, and no finding stands."""
+    from support.lsp import REFUSED_MODIFIER, tokens_and_diagnostics
+
+    if fetch:
+        fetched(world, scopes)
+    text = "# Names\n\nSee pub::Old\nname, pub::Ledgr, pub::Ledger, pub::desired and pub::Knowledge base.\n"
+    written(world, scopes.priv, text)
+    found, diagnostics = tokens_and_diagnostics(world, scopes.priv, NOTES, fetch)
+    second = text.split("\n")[3]
+    pieces = {(2, len("See ")): len("pub::Old"), **({(3, 0): len("name")} if fetch else {}),
+              **{(3, second.index(name)): len(name) for name in ("pub::Ledgr", "pub::Ledger", "pub::desired")},
+              (3, second.index("pub::Knowledge base")): len("pub::Knowledge base" if fetch else "pub::Knowledge")}
+    held = {(line, column): (length, modifiers) for line, column, length, modifiers in found if line in (2, 3)}
+    assert held == {at: (length, held.get(at, (None, None))[1]) for at, length in pieces.items()}, held
+    refused = {at for at, (_, modifiers) in held.items() if modifiers == REFUSED_MODIFIER}
+    ledgr = (3, second.index("pub::Ledgr"))
+    assert refused == ({(2, len("See ")), (3, 0), ledgr} if fetch else set()), held
+    if fetch:
+        standing = {(item["range"]["start"]["line"], item["range"]["start"]["character"]): item["code"]
+                    for item in diagnostics}
+        assert standing == {(2, len("See ")): "E-CITE-NAME-RETIRED", ledgr: "E-CITE-UNKNOWN"}, diagnostics
+    else:
+        answer = world.tessr(scopes.priv, "check", "--fetched", "--json").json()
+        assert located(answer) == [], answer["errors"]

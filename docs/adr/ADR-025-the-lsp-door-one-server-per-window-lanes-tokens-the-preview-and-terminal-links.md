@@ -236,7 +236,7 @@ record states why the door is built as it is, where a choice was made between de
   server sends `workspace/semanticTokens/refresh` to a client that declares `workspace.semanticTokens.refreshSupport`,
   so the token turns red with its diagnostic and no gesture. Once the judgement that follows the last change is
   published, no token is red without its reason in the Problems list. A foreign Citation and a foreign name are under
-  the same rule (decided, not built), whatever their Scope: `refused` where `check --tree worktree`, fetching nothing,
+  the same rule, whatever their Scope: `refused` where `check --tree worktree`, fetching nothing,
   refuses them at their store's coordinate, by the verdict `check` computes (ADR-33.2.4, ADR-33.2.11), never by a second
   rule of the door's; an unverified one, its Scope never fetched, carries none, as no diagnostic stands there. **What
   breaks if this is wrong:** a foreign Citation refused while its token stays plain reads as a link under a squiggle,
@@ -317,11 +317,11 @@ column says:
 | the moves file, whose `section` lines the identity of cited sections follows and whose `adopt` lines make a candidate a draft | the Judged tree's `.tessera/moves`, outside the Citation scope | its bytes, or its absence |
 | this clone's High-water marks, which a judgement reads a Ledger behind its mark at (ADR-2.2, rule 1) | `Allocator.marked`, `Runtime.high_water_read` | the bytes of `high-water.json`, or its absence |
 | the editor buffers | `WorktreeTree.overlay`, which takes a buffer only where the disk holds a regular file | each buffer's path and bytes, in path order (UTF-8 bytes), and whether the disk holds a regular file at that path |
-| (decided, not built) each Scope's store (ADR-33.2.3), a bare repository under the worktree's own git directory: the foreign tip, Ledger heads, reset refs and floors as last fetched, which give a foreign name its extent and status and a foreign Citation its verdict | `scopes.opened` and `held_refs`, from `with_foreign_names` and the classification's verdicts (section 2.6.1) | the listing of `$GIT_DIR/tessera/scopes/`: each directory `<scope>.git`, in name order (UTF-8 bytes), with the bytes of its `HEAD` or its absence; then each store holding a `HEAD`, read as the clone's own git directory is read above: every ref with the object it resolves to (`git for-each-ref`, replace refs included), its configuration as git resolves it (`git config --list -z`, both run in the store), and the bytes of its `shallow`, `info/grafts` and `objects/info/alternates`, or their absence |
+| each Scope's store (ADR-33.2.3), a bare repository under the worktree's own git directory: the foreign tip, Ledger heads, reset refs and floors as last fetched, which give a foreign name its extent and status and a foreign Citation its verdict | `scopes.opened` and `held_refs`, from `with_foreign_names` and the classification's verdicts (section 2.6.1) | the listing of `$GIT_DIR/tessera/scopes/`: each directory `<scope>.git`, in name order (UTF-8 bytes), with the bytes of its `HEAD` or its absence; then each store holding a `HEAD`, read as the clone's own git directory is read above: every ref with the object it resolves to (`git for-each-ref`, replace refs included), its configuration as git resolves it (`git config --list -z`, both run in the store), and the bytes of its `shallow`, `info/grafts` and `objects/info/alternates`, or their absence |
 
 Each item enters the digest as a fixed tag, its length and its bytes, in the table's order, so that two different sets
 of inputs never give one key. The key's first four git processes start together and their order of completion
-changes nothing; each store's two git processes (decided, not built) start with them. The `symbolic-ref` reads start
+changes nothing; each store's two git processes start with them. The `symbolic-ref` reads start
 once the configuration's listing has named the remotes. No input leaves the key to save time.
 
 **Fixed for an engine's lifetime**, so out of the key: the engine's code and version (a client restarts an engine
@@ -390,7 +390,7 @@ debris in the clone instead of where the system cleans.
   show the miss. As built, a missed input lags the five reads (a title, a line, a list of citers, a colour) while
   the diagnostics stay current, until the next change of any input; no verb drops the slot alone, since a missed
   input is a defect of the key, fixed by adding it to the table and its test to AC-225.
-- **A Scope's store is keyed as the clone's own git directory is** (decided, not built). The build reads each store
+- **A Scope's store is keyed as the clone's own git directory is**. The build reads each store
   through git, at the refs it holds: the tip gives a foreign name's declaration and a foreign Address's document, the
   Ledger heads its binding and its grant. So the store enters the key by the rows of the table that apply to a bare
   repository, refs, configuration and history files, and by no narrower summary. Every store on the disk is keyed, not
@@ -414,7 +414,7 @@ debris in the clone instead of where the system cleans.
   directory is declared by the prefix, never whole: a file opened there under another name, a configuration or a cache
   another program left, could carry an input. So a change that adds a read to the build fails the fence and reopens the
   table before it lands. A read the fence's clone does not exercise is not audited, so the clone exercises every kind of
-  git directory the build reads (decided, not built): it cites a fetched Scope's Address and name, with the Scope's
+  git directory the build reads: it cites a fetched Scope's Address and name, with the Scope's
   clone setting set, and the audit admits a git process in the clone or in one of its stores alone, each with its
   declared subcommands. **What breaks if this is wrong:** without the fence, a new read joins the build silently, and
   the first sign is a colour that lags its diagnostic in someone's editor.

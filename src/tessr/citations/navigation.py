@@ -31,8 +31,8 @@ from ..registries.ledger import ACTIVE, VACATED
 from ..registries.trees import WORKTREE, Tree
 from . import check, ignore, naming
 from .brief import Cited, Graph, LinkEdge, Span, lead_paragraph, row_meaning
-from .citations import (Citation, NameCitation, cited, other_width, padded_line, padded_pattern, rewrite, scan_line,
-                        scope_key, token_pattern)
+from .citations import (Citation, ForeignCitation, ForeignName, NameCitation, cited, other_width, padded_line,
+                        padded_pattern, rewrite, scan_line, scope_key, token_pattern)
 from .resolution import global_row
 
 UTF16 = "utf-16"
@@ -336,9 +336,28 @@ class Classes:
             return None, None
         return (None, None) if code is None else (REFUSED, code)
 
-    def settled(self, refused: list[tuple[Citation, str]]) -> list[Citation]:
-        """The refused citations and lookalikes of this file, each with its code (`of`), less those the ignore list
-        ignores as `check` applies it (UG-7.3): by code, path and address, up to its count in location order. None
+    def foreign_refusals(self, foreign: list[ForeignCitation | ForeignName]) -> list[tuple[Any, str]]:
+        """The foreign Citations and names of this file among `foreign` that `check --tree worktree`, fetching nothing,
+        refuses where they stand, each with its code (ADR-25.2.6.1): `E-CITE-SCOPE` for a scope the configuration does
+        not declare (`check.scope_error`), else `check`'s own verdict at the store's coordinate
+        (`Graph.foreign_refusals`), read only when the file holds a foreign token of a declared scope; none in a history
+        file, where `check` judges no foreign Citation. Before the ignore list (`settled`)."""
+        if self.historic:
+            return []
+        state = self.graph.state
+        out: list[tuple[Any, str]] = []
+        for item in foreign:
+            if item.scope not in state.scopes:
+                out.append((item, check.scope_error(state, item).code))
+            elif (code := self.graph.foreign_refusals.get(item)) is not None:
+                out.append((item, code))
+        return out
+
+    def settled(self, refused: list[tuple[Citation, str]], foreign: list[tuple[Any, str]] = ()) -> list[Any]:
+        """The refused citations and lookalikes of this file, each with its code (`of`), and its refused foreign
+        Citations and names (`foreign_refusals`), less those the ignore list ignores as `check` applies it (UG-7.3): by
+        code, path and address, up to its count in location order, a foreign one keyed with no address, as `check`
+        keys a finding no local Citation stands at (`ignore.apply`). None
         where `check` stops before C4 in the working tree (`check.Reach.stop`: a shallow repository, an unreadable
         configuration, ledgers never fetched, an absent ledger whose initialisation does not decide the tree), and
         no routed one where the identity of cited sections refuses its judgement as a whole
@@ -346,26 +365,28 @@ class Classes:
         and the lists are read only when something is refused, and once per graph (`Graph.history_refusal`,
         `Graph.ignore_lists`, `Graph.routed_verdicts`): a graph the LSP door keeps answers a repeat with no git
         process beyond its key's (AC-225). A text with no path reads no ignore list: every entry names a path."""
-        if not refused or self.stop is not None:
+        if not (refused or foreign) or self.stop is not None:
             return []
         if any(code == check.ROUTED for _, code in refused) and self.graph.history_refusal is not None:
             refused = [(citation, code) for citation, code in refused if code != check.ROUTED]
-            if not refused:
+            if not (refused or foreign):
                 return []
         if self.path is None:
-            return [citation for citation, _ in refused]
+            return [*(citation for citation, _ in refused), *(item for item, _ in foreign)]
         lists = self.graph.ignore_lists(WORKTREE)
         if not lists.applies:
-            return [citation for citation, _ in refused]
+            return [*(citation for citation, _ in refused), *(item for item, _ in foreign)]
         named = {(path, address) for _, path, address in lists.applies}
         asked = [citation for citation, code in refused
                  if code == check.ROUTED and (self.path, citation.address) in named]
         codes = dict(refused)
         if asked:
             codes.update(self._routed_codes(asked))
-        ordered = sorted(refused, key=lambda pair: (pair[0].line, pair[0].start))
-        findings = [(codes[citation], self.path, citation.address) for citation, _ in ordered]
-        return [citation for (citation, _), hit in zip(ordered, ignore.ignores(findings, lists.applies)) if not hit]
+        ordered = sorted([*((citation, codes[citation], citation.address) for citation, _ in refused),
+                          *((item, code, None) for item, code in foreign)],
+                         key=lambda found: (found[0].line, found[0].start))
+        findings = [(code, self.path, address) for _, code, address in ordered]
+        return [token for (token, _, _), hit in zip(ordered, ignore.ignores(findings, lists.applies)) if not hit]
 
     def _routed_codes(self, asked: list[Citation]) -> dict[Citation, str]:
         """The codes the identity of cited sections gives routed citations whose address names no node, as C4's
@@ -375,10 +396,12 @@ class Classes:
         return {citation: by_location.get(citation.location, check.ROUTED) for citation in asked}
 
 
-def classified(classes: Classes, cited: list[Citation], lookalikes: list[Citation]) -> list[tuple[Citation, str]]:
-    """The class of each of `cited` that has one (`Classes.of`), and `REFUSED` for each refusal of them and of the
+def classified(classes: Classes, cited: list[Citation], lookalikes: list[Citation],
+               foreign: list[tuple[Any, str]] = ()) -> list[tuple[Any, str]]:
+    """The class of each of `cited` that has one (`Classes.of`), and `REFUSED` for each refusal of them, of the
     zero-padded `lookalikes` (`WIDTH` when padded to another width than its Registry's, `check.lookalike_error`, else
-    `PADDED`; none in a history file) that `Classes.settled` keeps: citations first, in
+    `PADDED`; none in a history file) and of the `foreign` refusals (`Classes.foreign_refusals`) that `Classes.settled`
+    keeps: citations first, in
     their order, then the refused ones. Every other citation (provisional, unbound, of an entry whose document holds
     a form error, history's that does not resolve, ignored) is absent. The editor's semantic tokens (`citations`)
     and a text's links (`text_links`) read it, so the two never classify an address apart."""
@@ -394,7 +417,7 @@ def classified(classes: Classes, cited: list[Citation], lookalikes: list[Citatio
         state = classes.graph.state
         refused.extend((lookalike, PADDED if other_width(state, lookalike) is None else WIDTH)
                        for lookalike in lookalikes)
-    out.extend((token, REFUSED) for token in classes.settled(refused))
+    out.extend((token, REFUSED) for token in classes.settled(refused, foreign))
     return out
 
 
@@ -514,8 +537,10 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
     token, or none, and splits the span, as a refused lookalike does. Each distinct address is classified once, no card
     or refusal message is built, and of the tree's files only `path`'s shown text is read for the ranges. A foreign
     Citation (ADR-33.2.2) is one token covering its scope, `::` and its Address, carrying `refused` where its scope is
-    one the configuration does not declare (`E-CITE-SCOPE`); a foreign name one token covering its scope, `::` and the
-    name, one per line it crosses (ADR-33.2.11). The semantic
+    one the configuration does not declare (`E-CITE-SCOPE`) or where `check`, fetching nothing, refuses it at its store's
+    coordinate (ADR-25.2.6.1); a foreign name one token covering its scope, `::` and the name, one per line it crosses
+    (ADR-33.2.11), each carrying `refused` where `check` refuses the name; both less what the ignore list ignores, as
+    `check` applies it (`Classes.foreign_refusals`, `Classes.settled`). The semantic
     tokens and the Markdown preview's spans are both answered from it (`served`), so the preview's colours and links
     and the editor's tokens and F12 never classify or open an address apart."""
     lines = Lines(graph.tree)
@@ -527,18 +552,23 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
     for citation in cited:
         by_line.setdefault(citation.line, []).append(citation)
     classes = Classes(graph, path, reach)
-    for token, kind in classified(classes, cited, lookalikes):
+    foreign: list[ForeignCitation | ForeignName] = [*(item for item in graph.table.foreign if item.path == path),
+                                                    *(item for item in graph.table.foreign_names if item.path == path)]
+    refused_foreign = set()
+    for token, kind in classified(classes, cited, lookalikes, classes.foreign_refusals(foreign)):
+        if isinstance(token, (ForeignCitation, ForeignName)):
+            refused_foreign.add(token)
+            continue
         found.append((token.line, token.start, token.end, None if kind == OPENS else kind,
                       token.address if kind == OPENS else None))
         if token in padded:
             by_line.setdefault(token.line, []).append(token)
-    for foreign in graph.table.foreign:
-        if foreign.path == path:
-            refused = reach.stop is None and foreign.scope not in graph.state.scopes
-            found.append((foreign.line, foreign.start, foreign.end, REFUSED if refused else None, None))
-    for named in graph.table.foreign_names:
-        if named.path == path:
-            found.extend((line, start, end, None, None) for line, start, end in named.pieces)
+    for item in foreign:
+        modifier = REFUSED if item in refused_foreign else None
+        if isinstance(item, ForeignName):
+            found.extend((line, start, end, modifier, None) for line, start, end in item.pieces)
+        else:
+            found.append((item.line, item.start, item.end, modifier, None))
     for named in graph.table.names:
         if named.path != path or named.address is None:
             continue

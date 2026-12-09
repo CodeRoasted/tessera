@@ -29,7 +29,7 @@ What the engine does today, on 2026-11-18:
 ## 2. Decision
 
 Decided (RUL-171): the contract of the scopes build, built on 2026-11-19 and 2026-11-20 but for what this section
-marks decided, not built where it stands: section 2.9's colouring of a foreign Citation by its verdict and its
+marks decided, not built where it stands: section 2.9's grey token for a foreign Citation of a retired Entry and its
 `<scope>::` completion in the language server, and section 2.10's conveniences that may follow and its citations of
 the public half once the public repository exists.
 
@@ -247,8 +247,8 @@ the public half once the public repository exists.
   foreign repository's, so it is no zero standing for "not counted" and gives no count of another repository's own
   citations.
 - The language server colours a foreign Citation as it colours a local one, by its verdict, completes `<scope>::`
-  with the scope's prefixes and numbers from its store (the colouring and the completion decided, not built), and
-  renames no foreign token.
+  with the scope's prefixes and numbers from its store (the completion, and the grey token of a retired Entry, decided,
+  not built; the red token of a refused one is built, ADR-25.2.6.1), and renames no foreign token.
 
 ### 2.10. Tessera's own split
 
