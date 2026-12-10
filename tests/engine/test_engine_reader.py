@@ -7,7 +7,6 @@ whose reader failed writes no record though its reads carry on, and the next req
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -19,9 +18,6 @@ import pytest
 
 from support.catfile import GitLog, decisions, edit_staged, engine_pid, is_batch
 from support.world import path_first, write_sitecustomize
-
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="tessr starts git by CreateProcess, which runs no .cmd shim by "
-                                "its bare name: the Windows run is a hand procedure")
 
 REQUESTS = {
     "check-worktree": ("check", "--tree", "worktree", "--json"),

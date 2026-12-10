@@ -18,9 +18,6 @@ from tessr.foundation import gitio
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.gitio import Git
 
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="tessr starts git by CreateProcess, which runs no .cmd shim by "
-                                "its bare name: the Windows run is a hand procedure")
-
 
 @pytest.fixture
 def logged(world, monkeypatch, tmp_path) -> GitLog:

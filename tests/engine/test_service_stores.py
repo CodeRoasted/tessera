@@ -34,9 +34,6 @@ from tessr.foundation.wire import canonical_json
 from tessr.registries import entries, ledger, trees
 from tessr.registries import index as index_module
 
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="the decisions fixture starts the CLI by its bare name: the "
-                                "Windows run is a hand procedure")
-
 FAILED, CLEAN = "failed", "clean"
 
 
