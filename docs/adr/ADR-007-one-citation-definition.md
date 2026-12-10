@@ -135,6 +135,64 @@ be missing from the brief.
       directive (below); `citations.exclude` comes last, for a file that holds no true Citation (section 4). A
       token right after `::` is no local Citation (ADR-33.2.2): rust-lang/rust writes an error code so 24 times,
       `TypeAnnotationNeeded::E0282`.
+- **A Registry may read its ids cited with a space** (*amended* on 2026-12-10, RUL-210; decided, not
+  built). `cite_separator = "space"` (ADR-4.2) makes a token of the prefix, one space and a number a Citation of the
+  Registry, beside the form it writes. Tessera never writes the space.
+  - **The token.** The prefix, exactly one space (U+0020), the number, then dot-separated segments, under the
+    boundaries of the first bullet: not preceded by a letter, a digit, `_`, `-` or `::`, not followed by a letter, a
+    digit or `_`, a final `.` being punctuation. The number is read as the dashed form reads it under the cite policy,
+    so under `relaxed` `ADR 7`, `ADR 29`, `ADR 0029` and `ADR 29.2` cite `ADR-7`, `ADR-29`, `ADR-29` and `ADR-29.2`.
+    Two spaces, a tab, a no-break space or a line break between the prefix and the number make no token, and no
+    finding names it. The prefix grammar is upper case, so `Step 3` and `Task 5` are never tokens.
+  - **Neither the width nor a minimum of digits.** The space bounds the prefix as the dash does: what the exact digits
+    guard without a separator, `E1` and `E402` read as identifiers, has no counterpart here.
+  - **Everything else is the one definition.** The scope, markdown code and link destinations, the four outcomes of a
+    path, history and the Cite-from policy apply to it. A link's text is in the scope: `[ADR 29](0029-x.md)` cites
+    `ADR-29` once, by its text, and the link edge to the same Entry is not listed beside it (RUL-200). An Entry's own
+    id declares in this form too, `# ADR 29: Title` in its own file. A token in a Former prefix is `E-CITE-STALE`, its
+    one rewrite the declared prefix with the space and the digits kept. No rewriter changes the separator and `tessr
+    fix` plans none: `ADR 29` renumbered is `ADR 30`.
+  - **Printed whole.** A finding names the token as written, its space included, quoted as one value as a message
+    quotes what it read, and the Entry in its Registry's declared form: `E-CITE-UNKNOWN` of `ADR 99` names the token
+    `"ADR 99"` and the Entry `ADR-99`. An operand of a suggested command that holds the token is quoted as one
+    operand. The `next:` of each finding is the dashed token's, so `E-CITE-UNKNOWN` names no exemption (section 2,
+    the directive). An ignore entry or a debt finding names the address as written, `ADR 99`. The language server
+    gives the token one range, from its first character to its last, the space included, for its semantic token,
+    hover, definition and references.
+  - **An address given as an argument is read in the forms its Registry reads**: `tessr brief "ADR 29"`, one
+    operand, answers for a Registry that declares `"space"`. Two operands are two arguments, as built.
+  - **What bounds a false Citation**: the declared prefix in upper case, the one space on one line, the boundaries,
+    and the code spans, the excluded files and the history of the one scope. The directive of section 2 takes out the
+    rest, and a Scope declared as not judged takes out an id of another numbering, `ietf::RFC 2119` (ADR-33.2.2).
+  - **What breaks if this is wrong.** The figures are a prototype's, run on 2026-12-10 with the engine's own scope and
+    line scan over a generated adoption corpus of 57 files, the pinned clones of ethereum/EIPs, ethereum/ERCs,
+    rust-lang/rfcs and rust-lang/rust, and this repository. It read 822 tokens with a space of the declared prefixes.
+    - *Without the reading.* The corpus writes `ADR <n>` 62 times, 28 in prose and 34 as the text of a link to the
+      record, every one naming one of its 40 records. rust-lang/rfcs writes `RFC <n>` 622 times against 14 dashed.
+      None of them is a Citation, and nothing says so.
+    - *With a minimum of digits, or the exact digits.* 11 of the corpus's 62 tokens are a single digit, each a record
+      of the corpus. The corpus pads its dashed ids to four digits, `ADR-0028`, and writes none of the 62 so: at the
+      exact digits of `id_width = 4` none of them is read.
+    - *With the reading.* Of the 120 tokens followed by a lowercase word, none is a count such as `ADR 2 options`.
+      Each names its record (`EIP 1559 is`, `ERC 20 token`, `EIP 1066 codes`). The tokens that land nowhere, 7 of 36
+      in ethereum/EIPs and 123 of 622 in rust-lang/rfcs, cite a record with no document, mostly through the text of a
+      link to its discussion, or one of another numbering (`IETF RFC 2119`, `Ember RFC 364`). Each is refused
+      `E-CITE-UNKNOWN` on the first check. An id of another numbering whose number lands on a record is a Citation of
+      the wrong document with no finding, as its dashed spelling is: its remedy is the Scope declared as not judged.
+    - **Accepted.** `ADR 2 options` in prose, where `ADR-2` exists, is a Citation with no finding. The prefix is a
+      Registry's own, so a writer reads it as one, and the directive takes it out. A token split over two lines of a
+      paragraph is not read: 10 of rust-lang/rfcs's 632 such tokens are. Reading across a line break would make a
+      Citation span two lines, where the directive, the language server's ranges and every location are of one line.
+- **A file named in prose with a section is no Citation, for good** (*decided* on 2026-12-10,
+  RUL-210). `web-client.md §4.1`, `scheduler.md D3` and `roadmap §14` cite a file, which may be a
+  Registry's, and no Entry of a Registry: a token is a declared prefix and a number. Neither a file's name nor a word
+  is ever read as an Address with a section after it. The writer writes the Address, or links the file and its
+  heading, and a link that lands on an Entry's document is an edge to that Entry (above). A `§` after an Address is
+  text: `ADR-29 §2` and `ADR 29 §2` cite the Entry `ADR-29`, and a section is written as a segment, `ADR-29.2`. This
+  is a non-goal and stays one. **What breaks if it were read:** a file's name is no number, so its Citation would
+  have no Ledger to judge it, and no rewrite when the file moves; a word such as `roadmap` is a Registry's only by a
+  guess. The adoption corpus of 2026-12-10 writes 91 such references, and no tree measured writes `§` after an
+  Address.
 - **One scope.** Citations are read in every tracked text file of the Judged tree (git's own binary
   test), and in the working tree also in its unmerged paths and in the untracked candidates of the declared
   Registries (ADR-26.2.17), except files matched by `citations.exclude`, `.tessera/`, and, inside markdown files,
@@ -486,6 +544,21 @@ be missing from the brief.
   of a second boundary rule beside the one every reader shares; a dashed id after `/` is a Citation today.
 - **The form without a dash read in markdown alone.** Two scopes for one prefix, and a test that names a criterion
   would cite it under one separator and not the other.
+- **Writing the space, `id_separator = " "`.** An id would be two words wherever it leaves Tessera: two operands to a
+  shell and to a pasted `next:`, two fields to a reader that splits a line. The cost of reading without writing is a
+  second spelling in a repository whose community writes the space, the one ADR-4.2 names for the width; under
+  `"space"` the dashed id an agent copies is read as well.
+- **A minimum of digits, or the exact digits, for the token with a space.** It would lose `ADR 7` where `ADR 12` is
+  read, and every token of a Registry whose dashed ids are padded and whose prose is not (section 2).
+- **Any whitespace between the prefix and the number, or a line break.** A tab or two spaces is no prose writer's id;
+  a line break would make one Citation two lines (section 2).
+- **A key of its own, or a list of separators.** A second key splits one fact, what is read, over two places; a list
+  admits a combination no measured tree writes, a dash, nothing and a space. A value added later is a key's value
+  added (ADR-1.2).
+- **`§` as a segment marker**, `ADR-29 §2` read as `ADR-29.2`. A second grammar for a segment, which no measured tree
+  writes after an Address.
+- **A file's name or a word with a section read as an Address**, `web-client.md §4.1`, `roadmap §14`. It is a
+  non-goal (section 2).
 - **Read citations in code too, with an escape for examples.** Every specification would need the
   escape, and the gate would red on examples until then.
 - **Never read a segment equal to a file extension.** A list someone must keep.
@@ -523,3 +596,4 @@ be missing from the brief.
 - AC-466 — Under the relaxed cite policy, the default, a Citation reads an id whatever the leading zeros of its number, in every reader; strict keeps E-CITE-PADDED and E-CITE-WIDTH
 - AC-523 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
 - AC-527 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
+- AC-544 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one

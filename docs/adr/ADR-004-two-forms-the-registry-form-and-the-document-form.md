@@ -172,13 +172,15 @@ Tessera must work on their documents as they are, without guessing.
       when, among the tokens of its prefix in the Citation scope, more are written without a separator than with the
       dash, whatever their digits. They print `ids: written without a separator, as <an id>: <p> of <t> tokens of
       <PREFIX> in the tree write them so`, and the width's count above is then taken over the tokens of that form. No
-      draft writes `cite_separator`. The line can be changed like any of the draft.
+      draft writes `cite_separator = "either"`, and a draft writes `"space"` on the evidence of the amendment below
+      (amended on 2026-12-10). The line can be changed like any of the draft.
     - **The keys arrive as ADR-1.2 rules a key added**, with the width's.
     - **A stated limit: no character opens the completion list after such a prefix.** The trigger characters stay
       `-` and `.` (ADR-25.2.12), so after `E` the list opens when the writer asks for it.
     - **Alternatives rejected.** *Any string as a separator* (`_`, `#`, a space): each is another grammar, with
       boundaries of its own to decide and to measure; rust-lang/rfcs writes `RFC 2119` with a space 629 times, for
-      its own RFCs and, a few times, for the IETF's. *Take it from the template*: as for the width, a template
+      its own RFCs and, a few times, for the IETF's. *Amended* on 2026-12-10: the space is read where a Registry
+      declares it, and never written (the amendment below). *Take it from the template*: as for the width, a template
       decides no id.
       *One key of three values*: what Tessera writes and what it reads are two facts, and a Registry that changes its
       separator needs the second while its documents hold both spellings.
@@ -187,6 +189,38 @@ Tessera must work on their documents as they are, without guessing.
       prefix `E`, upstream's text holds one dashed token of `E`, in a minified script, against 43 963 written as
       `E0277` is, which name 418 of the 518 documents (ADR-7.2). Built apart from the width, every output is reached
       twice, and a surface that misses one of the two prints a third spelling.
+  - *Amended* on 2026-12-10 (RUL-210; decided, not built): **a Registry may read its ids cited with a
+    space, and Tessera never writes one.** `cite_separator` takes a third value, `"space"`: a token of the prefix,
+    one space and a number is a Citation of the Registry, beside the form `id_separator` writes (ADR-7.2). Every value
+    of the key reads the written form; `"either"` adds the other separator Tessera writes, `"space"` the space.
+    `id_separator` stays `"-"` or `""`, and every id Tessera prints or writes is in that form. The Global registry
+    takes no value of the key.
+    - **Refused, `E-CONFIG-SEMANTIC`, beside `cite_policy = "strict"`**: rule S19 names `"space"` too, since the
+      lookalikes of `strict` are dashed tokens. Rules S17 and S18 do not name it: with a space between them, a prefix
+      that ends in a digit and its number are one reading, `H2 12`, and `E 12` is no token of `E1`.
+    - **Read from the Desired state, but one change.** `cite_separator = "space"` where the Desired state holds
+      `"written"` reads every token the Desired state reads and more, and is read from the Judged tree, as
+      `"either"` is (above). A change between `"either"` and `"space"` reads neither set whole, and is read from the
+      Desired state, as every other change of the key is.
+    - **The drafts propose it from the tree, on evidence alone.** `init` and `setup declare` write
+      `cite_separator = "space"` for a Registry when the tokens of its prefix written with a space, as ADR-7.2 reads
+      them, name at least 3 distinct numbers and every number they name is an Entry of the draft. They print `ids:
+      also cited with a space, as <an id with a space>: <t> tokens of <PREFIX> name <d> numbers, each an Entry`.
+      When the tree holds such tokens and the bar is not met, they write no key and print what they counted: the
+      tokens, the distinct numbers and how many of them name no Entry of the draft. Tokens with a space count towards
+      neither `id_separator` nor `id_width`. A Registry the draft declares `strict` (ADR-7.2) is never proposed
+      `"space"`, and its count is printed.
+      - **Why this bar.** It is the bar a prefix is proposed by when no link anchors it: tokens that name one number
+        are no evidence (`UTF-8`), and a token that names no Entry, read on the first check, is a refusal the draft
+        would have caused. On the adoption corpus of 2026-12-10, declared with the prefix `ADR`, 62 tokens with a
+        space name 32 numbers, each a record, and the draft proposes the key. On rust-lang/rfcs, 622 tokens name 210
+        numbers, and 123 of the tokens name no record: 93 are the text of a link to a discussion that has no document,
+        and some are the IETF's (`RFC 2119`). The draft prints the count and writes no key.
+    - **What breaks if this is wrong.** Proposed on any token, a repository adopted in one command reads a
+      numbering it never meant as its own, `IETF RFC 2119` among them, refused on the first check or, in range,
+      silent. Never proposed, the 62 citations of the adoption corpus stay text with nothing to say so but the printed
+      count. Written as a separator, every id Tessera prints is two words to a shell and to every reader of a line
+      (ADR-7.5).
 - **An id's number is at least 1** (RUL-199, a stated limit). A file whose name states 0 under its
   Registry's template, `0000-use-markdown-architectural-decision-records.md` under `{n:04}-{title}.md`, holds no
   number: it is refused `E-FORM-NAME`, `counter_start` is at least 1, and a token whose digits are all `0` cites
@@ -478,6 +512,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
+- AC-546 — The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
 - AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 - AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 - AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read

@@ -29,10 +29,11 @@ What the engine does today, on 2026-11-18:
 ## 2. Decision
 
 Decided (RUL-171): the contract of the scopes build, built on 2026-11-19 and 2026-11-20 but for what this section
-marks decided, not built where it stands: section 2.2's foreign Address written without a separator; section 2.3's
-scope declared as not judged, with section 2.1's leave to declare one with no scope of its own; section 2.9's grey
-token for a foreign Citation of a retired Entry and its `<scope>::` completion in the language server; and section
-2.10's conveniences that may follow and its citations of the public half once the public repository exists.
+marks decided, not built where it stands: section 2.2's foreign Address written without a separator or with a
+space; section 2.3's scope declared as not judged, with section 2.1's leave to declare one with no scope of its
+own; section 2.9's grey token for a foreign Citation of a retired Entry and its `<scope>::` completion in the
+language server; and section 2.10's conveniences that may follow and its citations of the public half once the
+public repository exists.
 
 ### 2.1. A scope, and how it is named
 
@@ -79,6 +80,19 @@ token for a foreign Citation of a retired Entry and its `<scope>::` completion i
       author who named the scope, cites nothing and no reader says so. Read after any scope that has a table,
       `adrs::ADR012` after `[scopes.adrs] judged = false` is an unverified foreign Citation: a notice in every run,
       and a lazy fetch of a scope that has no URL.
+  - *Amended* on 2026-12-10 (RUL-210; decided, not built): **written with a space, a foreign Address is
+    read after a declared Scope as one written without a separator is.** `<scope>::`, a prefix of the grammar, one
+    space and digits, with the segments of any Citation: `lib::ADR 29`. After a Scope declared with its `url` it is
+    a foreign Citation, verified where the Registry of that prefix declares `cite_separator = "space"` and holds the
+    number, and refused `E-CITE-UNKNOWN`, with its Scope, where the prefix is declared and the Registry does not read
+    the space, its `next:` naming the Address as that Scope writes it where the number resolves. After a Scope
+    declared `judged = false` it is that Scope's token: `ietf::RFC 2119` cites nothing, makes no edge, is kept as
+    written, and its line is read for the rest. After any other word it is no token, and never `E-CITE-SCOPE`.
+    After this repository's own Scope it is read as a local token is, where the local Registry declares `"space"`.
+    - **What breaks if this is wrong.** The Scope declared as not judged is the remedy ADR-7.2 names for an id of
+      another numbering written with a space, and rust-lang/rfcs writes the IETF's `RFC 2119` so: not read after
+      `ietf::`, its writer has only the directive, which takes the whole line out. Read after any word, source text
+      read whole would make tokens of a Scope nobody declared, as the form without a separator would.
 - **A local Citation gains one condition**: `(?<!::)`. An id written right after `::` is never this repository's
   Citation. That is the only change to UG-8.1's grammar, and it is what makes `logcraft::ADR-10` never also a
   Citation of the local `ADR-10`.
@@ -567,3 +581,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row
 - AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 - AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
+- AC-545 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged

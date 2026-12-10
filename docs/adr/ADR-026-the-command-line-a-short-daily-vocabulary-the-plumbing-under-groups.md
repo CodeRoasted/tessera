@@ -3933,6 +3933,12 @@ For each numbered folder the draft declares, with N the set of numbers its propo
   `ADR-0028` written 24 times proposes `id_width = 4`. The spellings no key reads are counted and printed, never
   proposed. In that run, this gives `held: 28 tokens write ADR <n> with a space; Tessera reads an id with a dash or with
   nothing, so they cite nothing`.
+  - *Amended* on 2026-12-10 (RUL-210; decided, not built): **a spelling with a space has a key once `cite_separator =
+    "space"` is built.** The tokens of the evidenced prefix written with a space are then counted by ADR-4.2's rule
+    for that value, and are no longer held: in that run, 62 tokens, the 28 in prose and the text of the 34 links,
+    name 32 numbers, each a record of the folder, and the draft proposes `cite_separator = "space"` with its line
+    `ids: also cited with a space, as ADR <n>: …`. Below that rule's bar they are printed with their counts, as any
+    held evidence is. Until the value is built, the `held:` line above stands.
 - **The line:** `prefix [ADR]: 34 links name a file of docs/decisions as ADR <n>, each its own number; 24 tokens
   ADR-<n> name 18 numbers the folder holds (the folder's name gives DEC)`.
 - **What breaks if this is wrong.** A wrong prefix makes another family's tokens citations of this Registry. A token
@@ -4018,16 +4024,17 @@ Measured on that run's corpus with the rules above applied by hand (inferred, no
 |---|---|---|
 | a section link into a design document | 23 | 23 resolve (22 today, and `index.md`'s one) |
 | a link into the roadmap, `[roadmap §6](../roadmap.md#6-…)` | 28 | 28 resolve, as link edges |
-| `web-client.md §4.1`, a file name and a section | 28 | none |
-| `scheduler.md D3`, a file name and a slot | 39 | none |
-| `roadmap §14`, a word and a section | 24 | none |
+| `web-client.md §4.1`, a file name and a section | 28 | none, for good |
+| `scheduler.md D3`, a file name and a slot | 39 | none, for good |
+| `roadmap §14`, a word and a section | 24 | none, for good |
 | `ADR-0028` | 24 | 24 resolve, under the prefix `ADR` |
-| `ADR 29`, and `[ADR 29](…)` as text | 28 and 34 | the plain 28 none; the 34 links already resolve as link edges |
+| `ADR 29`, and `[ADR 29](…)` as text | 28 and 34 | the 34 links resolve as link edges; all 62 resolve as citations once `cite_separator = "space"` is built and proposed (2.26.2) |
 
-The run's count would read 51 of 142, from 22. The other 91 name a document by its file name or by a word, which
-the one Citation definition does not read (ADR-7.2: a path is not an Address), and a space is no separator (RUL-203).
-Whether Tessera should read either spelling is a change of ADR-7.2 and of RUL-203, and it is the Founder's to rule.
-No proposal of this section depends on it.
+The run's count would read 51 of 142, from 22. The other 91 name a document by its file name or by a word. *Amended*
+on 2026-12-10 (RUL-210): they are no Citation, for good, a non-goal ADR-7.2 states: they cite a file, which may be a
+Registry's, and no Entry of a Registry. The writer writes the Address, or links the file and its heading. The tokens
+written with a space, outside the 142, are read where a Registry declares `cite_separator = "space"` (ADR-4.2,
+ADR-7.2), which the draft proposes on this corpus. No proposal of this section depends on it.
 
 #### 2.26.7. Built in one change, in this order
 
