@@ -212,7 +212,10 @@ on the default branch); and the Ledger's counter is ≥ the highest
 id among those files. For the three file registries of heading rows, `acceptance`
 (`docs/acceptance-criteria.md`), `rulings` (`docs/rulings.md`) and `tasks` (`docs/tasks.md`): the
 storage is exactly that one file; every row `## <PREFIX>-<n> — <title>` is an Entry with an active
-Ledger row; the rows are in id order; and the Ledger's counter is ≥ the highest row id. (Ledger ids
+Ledger row; the rows are in id order; and the Ledger's counter is ≥ the highest row id. In every one of these
+registries, a row or Entry file whose Entry the judged commit's `.tessera/moves` holds a `retire` line for is a
+finding that names the Entry and the line, so an ending lands in the pull request that removes its row or file
+(decided, not built). (Ledger ids
 without a landed file or row are allowed gaps.) The adopted documents of the other registries are
 judged by AC-88.
 
@@ -12715,3 +12718,87 @@ injected by the test; the git commands of `a`'s engine are traced.
   landed: tasks`, and the next `tessr adopt` of the `tasks` candidate adopts it alone. Two queued mints in `adr` and
   `tasks`, `b` minting in `tasks` in the window: each request is answered with its number, `adr`'s from the first
   push and `tasks'` from the second, the one after `b`'s.
+
+## AC-537 — The fetch during a schema bump in flight
+
+Decided, not built.
+
+A fetch reads the Coordinate alone before it fetches. While a schema bump is in flight it reads the working tree's
+own configuration after the fetch, and every writer waits for the landing. The fixture is a bare remote whose
+Default branch's `.tessera/registries.toml` is of schema N and declares `[identity] baseline` at its tip, with two
+directory registries, each holding one Entry. The tool reads schema N + 1 only, the schema file of N with its
+`schema` constant changed. Branch `bump` holds that configuration with `schema = N + 1` and no other change. "A
+fresh clone" is `git clone -b bump` of the remote with `git remote set-head origin --auto` run, and no ref under
+`refs/tessera/`.
+
+- **The fetch, remote mode.** In a fresh clone:
+  - `tessr system fetch` exits 0, its answer listing each of the two ledgers `new`, and moves each High-water
+    mark to its Ledger head.
+  - Its configuration line reads `configuration: worktree (default branch at schema N, this tool reads schema N +
+    1)`, and `--json` carries `"configuration": {"source": "tree", "tree": "worktree", "default_schema": N,
+    "tool_schema": N + 1}`.
+  - `tessr system fetch --plan` prints the `git fetch` command it prints at schema N, and the same configuration
+    line, and moves no ref.
+- **The judgement after it.** In that clone, `tessr check --tree HEAD --fetched` then exits 0 with 0 findings, its
+  stamp's configuration part reading `commit (default branch at schema N, this tool reads schema N + 1)`.
+- **The Action's sequence.** The steps `remote`, `ledgers` and `judge` of the shipped Action's script, run in that
+  order in another fresh clone, each exit 0.
+- **The lazy fetch.** In a third fresh clone, `tessr check` runs its lazy fetch and exits 0 with 0 findings, its
+  stamp's Ledger part marked `(fetched by this run)`.
+- **The foreign scopes.** With `[scopes.pub]` declared alike in both configurations (a second bare remote,
+  converged at schema N + 1), `tessr system fetch` in a fresh clone prints `scope pub: fetched`, and the Scope's
+  store holds its tip.
+- **A stale record of the Default branch.** A fresh clone is made while the remote's `main` is at schema N. The
+  remote's `main` is then fast-forwarded to `bump`, and the clone does not fetch, so its `origin/main` is still at
+  schema N. `tessr system fetch` exits 0, and its configuration line names the fetched Default branch's commit with
+  no schema clause.
+- **Neither configuration read.** A fresh clone of a branch whose configuration is still at schema N:
+  - `tessr system fetch` fetches the Default branch and the ledgers (each `refs/tessera/` ref of the view present
+    afterwards), then exits 1 with `E-CONFIG-SCHEMA` at `origin/main:.tessera/registries.toml#schema`.
+  - Its `next:` names schema N and schema N + 1 and does not contain `repair`.
+  - It fetches no Scope; with `[scopes.pub]` declared and its store fetched before by a tool of schema N, that store
+    is byte-unchanged.
+- **Local mode.** The same repository in Local mode (`allocator.remote = ""`, `project.default_branch = "main"`),
+  `bump` checked out:
+  - `tessr system fetch` exits 0, its `--json` carrying `"mode": "local"` and the configuration of the first
+    bullet.
+  - `tessr check` exits 0 with 0 findings.
+  - With `[scopes.pub]` declared alike in both configurations, the fetch prints `scope pub: fetched`.
+- **Every writer waits.** In the fresh clone of the first bullet, after its fetch, each of these exits 1 with
+  `E-CONFIG-SCHEMA` at the Desired state's `schema` key and the `next:` of the bullet above: `tessr sync`, `tessr
+  sync --plan`, `tessr mint <registry> "<title>"`, `tessr retire <id> --now --reason "<reason>"` and `tessr setup
+  converge`. Every ref under `refs/tessera/` of the remote and every tracked file are byte-unchanged afterwards.
+  `tessr sync` fetches first: a commit pushed to the remote's `main` after the clone's fetch is the clone's
+  `origin/main` afterwards.
+- **The Coordinate's tables ride no bump.** A staged tree at schema N + 1 that also changes `allocator.remote`, adds
+  or removes a `[scopes.<scope>]` table, or changes `project.scope` is refused `E-CHECK-BUMP` with exit 1, located
+  at `.tessera/registries.toml`, as AC-119 refuses a bump that adds a Registry.
+- **Each bullet fails on the code before it.** On the build this criterion amends, the first, the Action's, the lazy
+  fetch's, the stale record's and the Local mode bullets each fail with `E-CONFIG-SCHEMA` at the Default branch's
+  `schema` key.
+
+## AC-538 — A foreign Citation reads the endings its Scope's tip drafts
+
+Decided, not built.
+
+A foreign Citation is judged against its Scope's tip as the Scope's own judgement of its Default branch reads that
+tip. The drafted retirements and relinks of the Scope's Moves file are applied to its Ledger heads. The fixture is two
+bare remotes, `pub` and `cit`, in remote mode, converged:
+- `pub` declares `decisions` (`DEC`, directory `docs/decisions`) with DEC-1 and DEC-2, its own Scope `pub`;
+- `cit` declares `[scopes.pub]` and holds `docs/notes.md` citing `pub::DEC-1` and `pub::DEC-1.2`, DEC-1's file
+  holding a section 2.
+
+- **A drafted retirement, its file removed.** `pub`'s `main` lands one commit holding the line that `tessr retire DEC-1 --by DEC-2
+  --reason <reason>` drafts in `.tessera/moves`, and deleting DEC-1's file, and no `tessr sync` runs in `pub`. In `cit`, after
+  `tessr system fetch`:
+  - the Citation of `pub::DEC-1` is judged as a retired foreign Entry, and `tessr check` reports no finding on it;
+  - `pub::DEC-1.2` is refused `E-CITE-SECTION`, its `next:` naming `pub::DEC-2`;
+  - `tessr resolve pub::DEC-1` answers DEC-1 retired, with DEC-2 as its successor.
+  - After `pub`'s `tessr sync` records the line and `cit` fetches again, every one of these answers is the same.
+- **A drafted relink.** `pub`'s `main` moves DEC-2's file and edits it in the same commit, with the line that `tessr relink
+  DEC-2 <its new path>` drafts. In `cit`, `pub::DEC-2` is verified, at the new path, before the recording.
+- **A line the Scope's own judgement refuses is not applied.** With DEC-1's file kept, and a retirement line naming
+  DEC-9, never granted, as its successor, written by hand in `pub`'s Moves file and landed: `cit` judges
+  `pub::DEC-1` as `pub`'s Ledger records it, active and bound, and reports no finding on it.
+- **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
+  exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.

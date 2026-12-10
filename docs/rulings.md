@@ -2288,3 +2288,146 @@ Every point is decided and not built.
 
 **Informs:** RUL-67; RUL-193; ADR-2.2; ADR-2.4; ADR-5.2; AC-12; AC-275; AC-472; AC-534;
 AC-535; AC-536.
+
+## RUL-208 — During a schema bump in flight, a fetch reads no configuration before it fetches, its reads follow the tree check judges, and every writer waits for the landing
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **A fetch reads the Coordinate, never a configuration, before it fetches.** `tessr system fetch`, the lazy fetch
+   (ADR-26.2.8) and the fetch that `tessr sync` starts locate the remote and the Default branch as every command
+   locates them, from the working tree's `allocator.remote` and `project.default_branch` read as plain TOML
+   (ADR-1.2). They then fetch the Default branch, the ledgers, the reset refs and the floors, and check every Ledger
+   head against its High-water mark, before any configuration is validated. Nothing in that fetch depends on a
+   schema. In Local mode it has nothing to fetch.
+2. **After the fetch, while a bump is in flight, the fetch reads the configuration that `check` judges the bump
+   with.** The fetch then reads the Desired state as just fetched. When it is still of another schema (UGD-7.1.14),
+   the working tree's own configuration takes its place, if this tool validates it. From it the fetch reads the
+   foreign scopes it fetches and its configuration line: `configuration: worktree (default branch at schema <n>,
+   this tool reads schema <m>)`, and under `--json` `{"source": "tree", "tree": "worktree", "default_schema",
+   "tool_schema"}`, the form `check` prints for a bump. A fetch writes this clone's view alone: the remote-tracking
+   ref, the fetched ledgers, the High-water marks, the stores of the foreign scopes and git's fetch lines. It never
+   writes a Ledger or a tracked file, so reading a configuration that has not landed shares nothing.
+3. **When this tool validates neither configuration**, what the fetch brought stays fetched. No foreign scope is
+   fetched, and no scope store is deleted. The verb exits 1 with `E-CONFIG-SCHEMA` at
+   `<ref>:.tessera/registries.toml#schema`, and its `next:` is the one in point 5.
+4. **Every writer waits for the landing.** While a bump is in flight, a verb that writes a Ledger or a tracked file
+   from the Desired state, or plans such a write, is refused after any fetch it starts, `E-CONFIG-SCHEMA` at the
+   Desired state's `schema` key, exit 1, with the `next:` of point 5. These verbs are `tessr sync` and `tessr draft
+   stop` (each with `--plan` too), `tessr mint`, `tessr retire`, `tessr adopt`, `tessr setup converge` and the
+   `tessr ledger` verbs. The staged adoption keeps its silent no-op (UGD-7.3.3.2). A Ledger write made under a
+   configuration that has not landed would change what every clone reads before that configuration lands, so a
+   writer reads only a Desired state that this tool validates, as the consent of ADR-5.2 is read.
+5. **A Desired state of another integer schema is no defect to repair.** Its refusal names both schemas and two
+   routes: the bump landed alone and judged by its own configuration (`tessr check --tree staged`), or the verb run
+   with a tool of the Default branch's schema until the bump lands. It never says "repair
+   `.tessera/registries.toml`", which today sends the owner of a correct bump to edit a correct file.
+6. **A bump that changes `[allocator]`, `[project]` or `[scopes]` is refused `E-CHECK-BUMP`.** The tables are
+   compared as plain TOML, as written, after the bump's own renames (as `citations.record` is read as
+   `citations.history`). A bump that `check` accepts then locates the same Default branch and declares the same
+   scopes as the Desired state, so the fetch of point 2 fetched what the Default branch declares.
+   **What breaks without it:** a change of mode or a new Scope rides a commit judged by its own configuration, and
+   the fetch brings a Scope that the Default branch never declared.
+7. **What breaks if this ruling is wrong.** If a fetch still validated a configuration first, every bump's pull
+   request would fail at the shipped Action's `tessr system fetch`, in every repository, and the lazy fetch would
+   refuse every `tessr check` of a fresh clone. If a writer followed the tree, a mint or a sync on a bump's branch
+   would write the shared Ledger under a configuration that may never land.
+8. **Not chosen:**
+   - The fetch reads the scopes of the Desired state's file as plain TOML. That binds every later schema to the old
+     file's shape: the build of a bump that moves one of those keys could not fetch its own bump. Schema 10's
+     bump removed `project.default_branch`.
+   - A build that reads schemas N and N + 1. This is the compatibility path that ADR-1.2 rules out.
+   - The Action fetches the ledgers with plain git. The lazy fetch and every user's `tessr system fetch` would still
+     refuse.
+   - `tessr sync` refuses before its fetch. A clone whose record of the Default branch is stale would see a bump in
+     flight that has already landed, and the refusal would block its own cure.
+9. **Tessera's source repository is only partly settled by this ruling** (RUL-205, point 5). This ruling settles
+   the `tessr system fetch` of its own gate, which runs the Action at the pull request's commit. It leaves four
+   points open:
+   - **(a) The bump carries its build.** `E-CHECK-BUMP` refuses a bump whose tree changes a judged path since its
+     identity baseline. The build and its guide examples (UGD-8 replays configurations that state `schema = 14`)
+     are judged paths, and the repository declares no identity baseline.
+   - **(b) The dogfood test's `check --tree default`** runs with the pull request's build and is refused, by design
+     (AC-119), while the Default branch is of the old schema.
+   - **(c) The pinned build of the validation and the verdict workflows.** A pin of the old schema refuses the
+     Default branch once the bump lands. A pin of the new schema is a writer that point 4 refuses until the bump
+     lands, and it cannot read the bump's head before that.
+   - **(d) The order of those three moves**, which one ruling decides.
+
+On 2026-12-09, in scratch repositories, with the build of `815bc55` and the same build reading schema 15, in a fresh
+clone of a branch holding only `schema = 15` over a Default branch at schema 14 with an identity baseline at its tip:
+
+- **Remote mode.** `tessr system fetch`, `tessr check` (its lazy fetch) and `tessr sync --plan` each exited 1 with
+  `E-CONFIG-SCHEMA` at `origin/main:.tessera/registries.toml#schema` and the repair's `next:`.
+  `tessr check --tree HEAD --fetched` exited 2 with two `E-CHECK-LEDGER`, whose `next:` is the `tessr system fetch`
+  that refuses.
+- **Local mode.** `tessr system fetch` exited 1 the same way, at `main:`.
+- **After the fetch.** Once the build of schema 14 had fetched in the same kind of clone,
+  `tessr check --tree HEAD --fetched` of the schema 15 build exited 0 with 0 findings. What the fetch writes is the
+  same whichever build runs it.
+
+Every point is decided and not built.
+
+**Informs:** ADR-1.2; ADR-8.2; ADR-26.2.8; RUL-205; AC-119; AC-537.
+
+## RUL-209 — An ending lands with its row or file removed, every reader of a tip reads the endings it drafts, and its recording waits for the next validation
+
+**Date:** 2026-12-09.
+
+**Decision:**
+
+1. **The pull request that drafts an ending removes the ended Entry's row or file, in Tessera's source repository.**
+   AC-17 admits only active Entries in its registries' files. A row or Entry file kept beside the line of the same
+   tree's Moves file that retires it is a finding of the dogfood test, so the kept row is refused on its
+   own pull request. Before, the refusal came after an unrelated validation recorded the ending, and it reached
+   every branch at once. `tessr check` admits the removal: a tree's judgement reads its drafted lines, so the Entry
+   reads as retired, and a retired Entry whose file or row is gone is cited as before (UG-9.4 already says to delete
+   the file in the same commit).
+2. **In the window before the recording, every reader of the Default branch's tip reads its drafted endings.**
+   - **The tip's own judgement** (`check`, `resolve`, `brief`, the dogfood test's `tessr resolve`) already reads
+     them.
+   - **The dogfood test's raw Ledger read** sees no row, so nothing disagrees.
+   - **A foreign judgement** (ADR-33.2.4) must read the same: the Scope's tip with the Scope's own Moves file,
+     its drafted endings and relinks applied to the Scope's Ledger heads as the Scope's own judgement of its
+     Default branch applies them. Today it reads them only to propose a rewrite.
+   **What breaks without it:** between the landing and the recording, each Citation of the ended Entry in every
+   repository that cites it through a Scope is `E-CITE-PENDING`. Its `next:` there is "cite it once its document
+   has landed", which is false. Meanwhile the Scope's own `check --tree default` of the same tip passes.
+3. **No new writer records a landed ending promptly, for graduation or anything else.** With point 2, the time of
+   the recording changes no verdict at any tip. The recording stays where ADR-34.2.11.7 and the validator put it:
+   the next validation records every ending the Default branch drafts, and names it in its commit and its
+   attestation. A graduation (a temporary Entry retired by a durable successor) then lands in one pull request.
+   The successor is drafted, the validation grants it and binds the line to it, and the ended Entry's file leaves
+   in the same tree.
+   **What breaks if this is wrong:** a reader of the Ledger that reads no tip would see the ending late, by the gap
+   between two validations (hours in this repository, days in a quiet week). None is known on 2026-12-09. The
+   remedy for one found later is that reader reading the tip as point 2 does, not a writer racing the landing.
+4. **Until point 2 is built,** an ending of an Entry that another repository cites through a Scope is followed,
+   once it lands, by one validation (any open pull request's, or a dispatch of the validator) that records it. The
+   citing repository's CI is red from the landing until that recording.
+5. **Not chosen:**
+   - **The row kept until the recording, then removed by a second pull request (as for AC-532).** The Default
+     branch and every branch are red from the recording until the second landing. That is one red window per
+     ending, opened by whichever validation comes next.
+   - **A workflow on the push to the Default branch that records at once.** It is a new privileged path that writes
+     the Ledger with no review at that moment. It only narrows the window of point 2, and a fetch made inside the
+     window still reads it.
+   - **A validation that records the ending before the merge.** An ending changes what other people's Citations
+     mean, so it waits for the landing (ADR-34.2.11.7). A recorded ending of a branch that never lands would end
+     the Entry for every reader.
+
+On 2026-12-09, in scratch repositories, with the build of `815bc55`:
+
+- **The cited repository.** A Scope `pub` drafted `retire DEC-1 --by DEC-2`, deleted DEC-1's file in the same
+  commit and landed it unrecorded. Its `tessr check --tree default` printed 0 findings.
+- **The citing repository.** After `tessr system fetch`, at the same tip, the repository citing `pub::DEC-1`
+  exited 1 with `E-CITE-PENDING`.
+- **After the recording.** Once `tessr sync` in `pub` recorded the retirement, the citing repository's fetch and
+  check exited 0, at the same tip.
+- **Tessera's source repository.** A copy at `815bc55` that drafts `retire AC-20` and deletes AC-20's row in the
+  same tree passed `tessr check` with 0 findings.
+
+Every point is decided and not built.
+
+**Informs:** ADR-33.2.4; ADR-34.2.11.7; AC-17; AC-482; AC-538.

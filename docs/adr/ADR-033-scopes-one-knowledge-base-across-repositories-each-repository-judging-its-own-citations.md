@@ -267,6 +267,14 @@ token for a foreign Citation of a retired Entry and its `<scope>::` completion i
   (ADR-6) and its findings. A foreign section is resolved as it stands at the tip; a move the foreign `.tessera/moves`
   records is read only to propose a fix (section 2.6). A foreign name is judged by the same three verdicts (section
   2.11).
+  - *Amended* on 2026-12-09 (RUL-209; decided, not built): **the Scope's tip is read as the Scope's own
+    judgement of its Default branch reads it.** Its Moves file's drafted retirements and relinks are applied to its
+    Ledger heads, as a local judgement applies the tree's lines. Each line the Scope's own judgement refuses is
+    left unapplied, and a section move is still read only to propose a fix.
+    - **What breaks without it.** Between the landing of an ending and its recording, an Entry whose file left
+      with its retirement is `E-CITE-PENDING` in every citing repository, with a `next:` that says its document has
+      not landed. Meanwhile the Scope's own `check --tree default` of the same tip passes.
+    - Its criterion is AC-538.
 
 ### 2.5. The local clone, for navigation
 
@@ -547,6 +555,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-424 — A foreign Citation is one token, and an id written after :: is never a local Citation
 - AC-425 — A foreign scope the configuration does not declare is refused, so a repository cites only the scopes it declares
 - AC-426 — A foreign scope is fetched into a store of its own when the Ledgers are, and the clone's shallow file never changes
+- AC-538 — A foreign Citation reads the endings its Scope's tip drafts
 - AC-427 — Each foreign Citation is verified, refused or unverified at its scope's fetched coordinate, which the stamp names
 - AC-428 — A foreign scope that cannot be fetched leaves its citations unverified, with one notice, and never an error
 - AC-429 — brief, resolve and the MCP door answer a foreign Address from its scope's store
