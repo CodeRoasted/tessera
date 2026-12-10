@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import stat
 import subprocess
@@ -56,13 +57,25 @@ the test fails, naming the command (`run_bounded`)."""
 def run_bounded(argv: list[str], **options) -> subprocess.CompletedProcess:
     """`subprocess.run(argv, **options)`, bounded: a process that has not exited `COMMAND_SECONDS` after it started
     is killed, and the test fails with a message naming the command, where it ran, and what it wrote to its error
-    stream."""
+    stream. A program named bare is the one the PATH of the environment it is given names, on Windows as on POSIX
+    (`on_its_path`)."""
     try:
-        return subprocess.run(argv, timeout=COMMAND_SECONDS, **options)
+        return subprocess.run(on_its_path(argv, options.get("env")), timeout=COMMAND_SECONDS, **options)
     except subprocess.TimeoutExpired as expired:
         told = expired.stderr.decode("utf-8", "replace") if isinstance(expired.stderr, bytes) else expired.stderr
         raise AssertionError(f"{' '.join(map(str, argv))} in {options.get('cwd') or os.getcwd()} had not exited "
                              f"{COMMAND_SECONDS} s after it started; its error stream: {told!r}") from None
+
+
+def on_its_path(argv: list, env: dict[str, str] | None) -> list:
+    """`argv`, its program found on `env`'s PATH when it is named bare on Windows. A POSIX exec searches the PATH of the
+    environment the child is given; Windows' CreateProcess searches the PATH of the process that starts it, so a test
+    that put a shim first on its own PATH (`catfile.log_this_process`) ran it where it meant the world's git, without
+    the shim's environment."""
+    if os.name != "nt" or env is None or "PATH" not in env or os.path.dirname(argv[0]):
+        return argv
+    found = shutil.which(argv[0], path=env["PATH"])
+    return argv if found is None else [found, *argv[1:]]
 
 
 def finished(proc: subprocess.Popen, what: str) -> tuple[int, Any, Any]:
@@ -307,6 +320,44 @@ sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
 """
 """A `git` shim's source: `--version` answers `version`, every other call runs the real git at `real`; with `calls` a
 path, each call's arguments are appended to it as one line."""
+
+
+def pause(pid: int) -> None:
+    """Every thread of process `pid` stopped until `resume`: `SIGSTOP` on POSIX; on Windows, which has no signal to
+    stop a process, ntdll's `NtSuspendProcess`, which suspends each of its threads."""
+    if os.name != "nt":
+        os.kill(pid, signal.SIGSTOP)
+    else:
+        _suspension(pid, "NtSuspendProcess")
+
+
+def resume(pid: int) -> None:
+    """Process `pid`, which `pause` stopped, run again: `SIGCONT` on POSIX, ntdll's `NtResumeProcess` on Windows."""
+    if os.name != "nt":
+        os.kill(pid, signal.SIGCONT)
+    else:
+        _suspension(pid, "NtResumeProcess")
+
+
+def _suspension(pid: int, call: str) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    ntdll = ctypes.WinDLL("ntdll")
+    getattr(ntdll, call).argtypes = [wintypes.HANDLE]
+    getattr(ntdll, call).restype = ctypes.c_long
+    handle = kernel32.OpenProcess(0x0800, False, pid)  # PROCESS_SUSPEND_RESUME
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        status = getattr(ntdll, call)(handle)
+        assert status == 0, f"{call} of process {pid}: NTSTATUS {status & 0xFFFFFFFF:#010x}"
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 @contextmanager

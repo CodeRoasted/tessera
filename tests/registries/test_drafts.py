@@ -951,11 +951,10 @@ exit 0
 """
 
 
-@POSIX_ONLY
 def test_ac275_the_registries_before_a_refusing_one_stay_granted_and_its_moves_lines_stay(world):
     """The remote's `update` hook refuses `refs/tessera/alloc/tasks` alone: `adr` and `notes`, whose keys sort before
     `tasks`, are granted, recorded and written, and their lines deleted; `tasks` is refused `E-ALLOC-REMOTE`, its
-    Ledger head, its file and its line unchanged. POSIX: git runs the hook as an executable file."""
+    Ledger head, its file and its line unchanged. Git for Windows runs the hook by its first line."""
     built = drafted(world)
     world, a, remote = built.world, built.a, built.remote
     assert world.tessr(a, "mint", "notes", "Quokka", "--provisional").code == 0
