@@ -23,10 +23,10 @@ from ..foundation.gitio import Git
 from ..foundation.runtime import remove_tree
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
-from ..registries import ledger, moves as moving
+from ..registries import drafted, ledger, moves as moving
 from ..registries.entries import (BOUND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW, UNBOUND, Judgement, judge)
 from ..registries.index import DerivedIndex
-from ..registries.names import NamesJudgement, judge_names
+from ..registries.names import NamesJudgement, default_declared, judge_names
 from ..registries.trees import CommitTree
 from . import naming
 from .resolution import SKIPPED, skipped, unknown_expected
@@ -498,6 +498,7 @@ class Foreign:
     _judged: dict[str, Judgement] = field(default_factory=dict, repr=False)
     _names: list[NamesJudgement] = field(default_factory=list, repr=False)
     _moves: list[moving.Moves] = field(default_factory=list, repr=False)
+    _heads: list[dict[str, ledger.LedgerHead | None]] = field(default_factory=list, repr=False)
 
     @property
     def tree(self) -> CommitTree:
@@ -511,10 +512,38 @@ class Foreign:
     def to_json(self) -> dict[str, Any]:
         return {"tip": self.tip, "ledgers": self.digest}
 
-    def head(self, key: str) -> ledger.LedgerHead | None:
+    def recorded(self, key: str) -> ledger.LedgerHead | None:
+        """`key`'s Ledger head as the scope's Ledger records it, None when the store holds none of it."""
         commit = self.refs.get(key)
         found = ledger.read_head(self.git, commit) if commit is not None else None
         return found if found is not None and found.registry == key else None
+
+    def head(self, key: str) -> ledger.LedgerHead | None:
+        """`key`'s Ledger head as the scope's own judgement of its Default branch reads it at the tip (ADR-33.2.4,
+        RUL-209): the drafted retirements and restorations of its Moves file applied to its recorded heads
+        (`drafted.apply`), so an ending that landed reads as made before a validation records it. A line the scope's
+        own judgement refuses is left unapplied. Its relinks are read by the judgement of the tip (`judge`)."""
+        if self.state is None:
+            return self.recorded(key)
+        if not self._heads:
+            recorded = {declared: self.recorded(declared) for declared in self.state.ledger_keys()}
+            self._heads.append(drafted.apply(recorded, self.moves(), self._reading()).heads)
+        return self._heads[0].get(key)
+
+    def _reading(self) -> drafted.Reading:
+        """What the tip's drafted acts are applied against (`drafted.Reading`), as the scope's own judgement of its
+        Default branch reads them: the names the tip declares; a Temporary registry's Entry removed where the tip
+        deletes its row or file. The store holds the tip alone, so no removal is read from its history."""
+        names = self.state.names
+
+        def removed(registry: Registry, head: ledger.LedgerHead, number: int) -> bool:
+            tree = self.tree
+            tree.prepare([registry])
+            return judge(self.git, registry, head, tree, self.index).entries[number].state == REMOVED
+
+        return drafted.reading_of(self.git, self.state,
+                                  lambda: default_declared(self.git, self.state, names) if names is not None
+                                  else frozenset(), removed)
 
     def judgement(self, registry: Registry) -> Judgement:
         if registry.key not in self._judged:
@@ -533,7 +562,8 @@ class Foreign:
         return self._names[0]
 
     def moves(self) -> moving.Moves:
-        """The scope's moves file at its tip, read only to propose a rewrite (ADR-33.2.4, ADR-33.2.6)."""
+        """The scope's moves file at its tip: its drafted acts read into its heads (`head`), its section moves only to
+        propose a rewrite (ADR-33.2.4, ADR-33.2.6)."""
         if not self._moves:
             self._moves.append(moving.read(self.tree, self.state.as_declared))
         return self._moves[0]
@@ -1153,10 +1183,10 @@ def resolved(view: Foreign, written: str, fetched: bool) -> dict[str, Any]:
         address = addressed(view, relaxed_reading(state, written) or written)
         found = resolve_address(
             state, view.tree, address, view.index, judge=view.judgement,
-            reasons=lambda registry: ledger.retirement_reasons(view.git, view.refs[registry.key])
-            if registry.key in view.refs else {},
-            releases=lambda registry: ledger.release_epochs(view.git, view.refs[registry.key])
-            if registry.key in view.refs else {},
+            reasons=lambda registry: ledger.reasons_of(view.git, head)
+            if (head := view.head(registry.key)) is not None else {},
+            releases=lambda registry: ledger.release_epochs(view.git, head.commit)
+            if (head := view.head(registry.key)) is not None else {},
             removal=lambda registry, entry: None,
             successors=lambda registry: ledger.successors(view.head(registry.key), state.as_declared),
             named=view.names, fetched=fetched)
