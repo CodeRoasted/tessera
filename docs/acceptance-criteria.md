@@ -3858,6 +3858,13 @@ same request on the same clone:
   16. (amended on 2026-12-09, as built) the tracked listing alone: with `core.trustctime` false, a modified tracked
       file's bytes and modification time restored, which takes it off the listing with no index write, while another
       tracked file is rewritten with the bytes the first held (*differs*: the first file's Entry's hover title).
+  17. (amended on 2026-12-10) the configuration file as C1 opens it: `.tessera/registries.toml` a symbolic link left in
+      the working tree, once to a file `.gitignore` ignores and once to a file outside the working tree, each holding
+      the committed configuration's bytes, so that git's listings name the link alone, as before, at every step: the
+      target's bytes made unreadable TOML (*differs*: `/v1/locate` at a refused Citation reports the configuration
+      unreadable), restored (*differs*: readable again), replaced by a directory (*differs*: unreadable) and by the
+      file again (*differs*: readable), then removed, the link left dangling (*differs*: unreadable), and written
+      again empty.
 - **A torn build is not kept**: an input changed after the key is computed and before the build ends (the test changes
   a cited title from inside the build) leaves the request answered and nothing kept: the next request builds.
 - **One slot**: requests with buffers A, then B, then A: the third builds.
