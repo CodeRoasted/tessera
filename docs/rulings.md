@@ -2289,7 +2289,7 @@ Every point is decided and not built.
 **Informs:** RUL-67; RUL-193; ADR-2.2; ADR-2.4; ADR-5.2; AC-12; AC-275; AC-472; AC-534;
 AC-535; AC-536.
 
-## RUL-draft-feb824-1 — During a schema bump in flight, a fetch reads no configuration before it fetches, its reads follow the tree check judges, and every writer waits for the landing
+## RUL-208 — During a schema bump in flight, a fetch reads no configuration before it fetches, its reads follow the tree check judges, and every writer waits for the landing
 
 **Date:** 2026-12-09.
 
@@ -2369,9 +2369,9 @@ clone of a branch holding only `schema = 15` over a Default branch at schema 14 
 
 Every point is decided and not built.
 
-**Informs:** ADR-1.2; ADR-8.2; ADR-26.2.8; RUL-205; AC-119; AC-draft-feb824-3.
+**Informs:** ADR-1.2; ADR-8.2; ADR-26.2.8; RUL-205; AC-119; AC-537.
 
-## RUL-draft-feb824-2 — An ending lands with its row or file removed, every reader of a tip reads the endings it drafts, and its recording waits for the next validation
+## RUL-209 — An ending lands with its row or file removed, every reader of a tip reads the endings it drafts, and its recording waits for the next validation
 
 **Date:** 2026-12-09.
 
@@ -2430,4 +2430,4 @@ On 2026-12-09, in scratch repositories, with the build of `815bc55`:
 
 Every point is decided and not built.
 
-**Informs:** ADR-33.2.4; ADR-34.2.11.7; AC-17; AC-482; AC-draft-feb824-4.
+**Informs:** ADR-33.2.4; ADR-34.2.11.7; AC-17; AC-482; AC-538.

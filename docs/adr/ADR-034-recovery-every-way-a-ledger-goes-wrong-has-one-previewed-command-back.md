@@ -1090,7 +1090,7 @@ table of refusals first, holds for both. What a reader is told, an agent and a p
   changed, `.tessera/moves` and, when it created it, `.tessera/.gitattributes`; run again before the commit, it
   prints `drafting: .tessera/moves already holds the line "drafting"` and the same `next:`. Once `HEAD`'s tree holds
   the line, it prints no `next:`.
-- *Amended* on 2026-12-09 (RUL-draft-feb824-2; decided, not built): **the time of the recording changes no verdict
+- *Amended* on 2026-12-09 (RUL-209; decided, not built): **the time of the recording changes no verdict
   at a tip.** Every reader of a tip reads its drafted endings, a foreign one included (ADR-33.2.4), so an Entry whose
   file or row leaves in the tree that drafts its retirement reads as retired from the landing on. No writer is added
   to record a landed ending before the next validation does. Tessera's source repository removes the ended Entry's

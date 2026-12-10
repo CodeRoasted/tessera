@@ -12731,7 +12731,7 @@ injected by the test; the git commands of `a`'s engine are traced.
   `tasks`, `b` minting in `tasks` in the window: each request is answered with its number, `adr`'s from the first
   push and `tasks'` from the second, the one after `b`'s.
 
-## AC-draft-feb824-3 — The fetch during a schema bump in flight
+## AC-537 — The fetch during a schema bump in flight
 
 Decided, not built.
 
@@ -12789,7 +12789,7 @@ fresh clone" is `git clone -b bump` of the remote with `git remote set-head orig
   fetch's, the stale record's and the Local mode bullets each fail with `E-CONFIG-SCHEMA` at the Default branch's
   `schema` key.
 
-## AC-draft-feb824-4 — A foreign Citation reads the endings its Scope's tip drafts
+## AC-538 — A foreign Citation reads the endings its Scope's tip drafts
 
 Decided, not built.
 
