@@ -267,7 +267,7 @@ token for a foreign Citation of a retired Entry and its `<scope>::` completion i
   (ADR-6) and its findings. A foreign section is resolved as it stands at the tip; a move the foreign `.tessera/moves`
   records is read only to propose a fix (section 2.6). A foreign name is judged by the same three verdicts (section
   2.11).
-  - *Amended* on 2026-12-09 (RUL-209; decided, not built): **the Scope's tip is read as the Scope's own
+  - *Amended* on 2026-12-09 (RUL-209): **the Scope's tip is read as the Scope's own
     judgement of its Default branch reads it.** Its Moves file's drafted retirements and relinks are applied to its
     Ledger heads, as a local judgement applies the tree's lines. Each line the Scope's own judgement refuses is
     left unapplied, and a section move is still read only to propose a fix.

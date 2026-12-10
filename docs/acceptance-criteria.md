@@ -12779,8 +12779,6 @@ fresh clone" is `git clone -b bump` of the remote with `git remote set-head orig
 
 ## AC-538 — A foreign Citation reads the endings its Scope's tip drafts
 
-Decided, not built.
-
 A foreign Citation is judged against its Scope's tip as the Scope's own judgement of its Default branch reads that
 tip. The drafted retirements and relinks of the Scope's Moves file are applied to its Ledger heads. The fixture is two
 bare remotes, `pub` and `cit`, in remote mode, converged:

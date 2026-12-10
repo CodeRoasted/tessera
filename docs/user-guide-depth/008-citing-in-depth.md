@@ -745,7 +745,10 @@ above the view (UGD-7.1). The doors and `check --fetched` never fetch.
 Each Citation of a declared Scope is then one of three things:
 
 - Verified, when its Address resolves at the Scope's fetched tip. It is read with the Scope's own configuration and
-  ledgers, as a local Address resolves. A retired Entry's Citation passes, as a local one does.
+  ledgers, as a local Address resolves. A retired Entry's Citation passes, as a local one does. The tip is read as
+  the Scope's own `check` of its Default branch reads it: the retirements, restorations and relinks its
+  `.tessera/moves` drafts apply over its ledgers, so an Entry retired with its file removed reads as retired from the
+  landing on, before any validation records it. A line the Scope's own judgement refuses is not applied.
 - Refused, when it does not resolve, with the local codes (`E-CITE-UNKNOWN`, `E-CITE-SECTION`, `E-CITE-PENDING`)
   and the token written `logcraft::DEC-10`. Before this run fetched the Scope, the `next:` of such a refusal names
   `tessr system fetch` first, since the Address may be newer than the fetch. A section the Scope's `.tessera/moves`
