@@ -18,7 +18,9 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -34,16 +36,25 @@ SAMPLE_SECONDS = 0.010
 UNLIMITED = "unlimited"
 
 
+INFINITY = -1
+"""The stand-in `resource` module's infinite limit."""
+
+
+def _soft_limit(patch, connections, read: Callable[[], int]) -> None:
+    """`connections` reads its soft open-file limit from `read()`, through a stand-in for the `resource` module, which
+    Windows lacks: so the substitution runs on every platform, the platform `capacity` reads substituted too."""
+    patch.setattr(connections, "resource", SimpleNamespace(RLIMIT_NOFILE=7, RLIM_INFINITY=INFINITY,
+                                                           getrlimit=lambda which: (read(), INFINITY)), raising=False)
+
+
 def _capacity_at(monkeypatch, platform: str, soft, count: int):
     """`capacity()` with the platform, the soft open-file limit and the CPUs available substituted, the count as
     `capacity` reads it (`identity.cpus`), which macOS, with no `os.sched_getaffinity`, reads too."""
-    import resource
-
     from tessr.engine import connections
 
-    limit = resource.RLIM_INFINITY if soft == UNLIMITED else soft
+    limit = INFINITY if soft == UNLIMITED else soft
     with monkeypatch.context() as patch:
-        patch.setattr(resource, "getrlimit", lambda which: (limit, resource.RLIM_INFINITY))
+        _soft_limit(patch, connections, lambda: limit)
         patch.setattr(connections, "cpus", lambda: count)
         patch.setattr(os, "name", platform)
         return connections.capacity()
@@ -58,7 +69,6 @@ TABLE = [
 ]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the substitution reads RLIMIT_NOFILE, which Windows lacks")
 @pytest.mark.parametrize("platform, soft, cpus, w, n", TABLE)
 def test_ac249_the_workers_and_n_at_each_limit_and_cpu_count_of_the_table(monkeypatch, platform, soft, cpus, w, n):
     found = _capacity_at(monkeypatch, platform, soft, cpus)
@@ -71,7 +81,6 @@ def test_ac249_the_workers_and_n_at_each_limit_and_cpu_count_of_the_table(monkey
 CEILING_TABLE = [(soft, cpus, w, n) for soft in (1025, 4096, 65536, 1048576) for cpus, w, n in ((8, 8, 896), (768, 118, 16))]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the substitution reads RLIMIT_NOFILE, which Windows lacks")
 @pytest.mark.parametrize("soft, cpus, w, n", CEILING_TABLE)
 def test_ac251_a_soft_limit_above_1024_gives_the_budget_1024_and_its_workers_and_n(monkeypatch, soft, cpus, w, n):
     found = _capacity_at(monkeypatch, "posix", soft, cpus)
@@ -80,39 +89,37 @@ def test_ac251_a_soft_limit_above_1024_gives_the_budget_1024_and_its_workers_and
         f"budget 1024, w {w}, N {n}, those of a soft limit of 1024")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the substitution reads RLIMIT_NOFILE, which Windows lacks")
 @pytest.mark.parametrize("soft", [88, 256, 1000, 1023, 1024])
 def test_ac251_a_soft_limit_of_1024_or_less_is_the_budget(monkeypatch, soft):
     found = _capacity_at(monkeypatch, "posix", soft, 8)
     assert found.budget == soft, f"soft limit {soft}: budget {found.budget}, the soft limit expected"
 
 
-@pytest.mark.skipif(os.name == "nt", reason="the substitution reads RLIMIT_NOFILE, which Windows lacks")
 def test_ac249_every_soft_limit_from_88_to_4096_and_every_count_from_1_to_1024_keeps_n_s_floor(monkeypatch):
     """N + 64 + 8 × w is at most the budget, and w is the CPU count whenever the budget less 64 less 8 per CPU leaves
     16 or more: every pair, read through `capacity()` with its inputs substituted. The budget is the soft limit or
     1 024, whichever is less (AC-251)."""
-    import resource
-
     from tessr.engine import connections
 
     soft = [0]
     count = [0]
-    monkeypatch.setattr(resource, "getrlimit", lambda which: (soft[0], resource.RLIM_INFINITY))
-    monkeypatch.setattr(connections, "cpus", lambda: count[0])
     over: list[tuple[int, int, int, int]] = []
     capped: list[tuple[int, int, int]] = []
     budgets: list[tuple[int, int]] = []
-    for soft[0] in range(88, 4097):
-        budget = min(soft[0], 1024)
-        for count[0] in range(1, 1025):
-            found = connections.capacity()
-            if found.budget != budget:
-                budgets.append((soft[0], found.budget))
-            if found.connections + 64 + 8 * found.workers > budget:
-                over.append((soft[0], count[0], found.workers, found.connections))
-            if budget - 64 - 8 * count[0] >= 16 and found.workers != count[0]:
-                capped.append((soft[0], count[0], found.workers))
+    with monkeypatch.context() as patch:
+        _soft_limit(patch, connections, lambda: soft[0])
+        patch.setattr(os, "name", "posix")
+        patch.setattr(connections, "cpus", lambda: count[0])
+        for soft[0] in range(88, 4097):
+            budget = min(soft[0], 1024)
+            for count[0] in range(1, 1025):
+                found = connections.capacity()
+                if found.budget != budget:
+                    budgets.append((soft[0], found.budget))
+                if found.connections + 64 + 8 * found.workers > budget:
+                    over.append((soft[0], count[0], found.workers, found.connections))
+                if budget - 64 - 8 * count[0] >= 16 and found.workers != count[0]:
+                    capped.append((soft[0], count[0], found.workers))
     assert not budgets, f"{len(budgets)} (soft limit, budget) not the lesser of the limit and 1024, the first {budgets[:5]}"
     assert not over, f"{len(over)} (soft limit, CPUs, w, N) past the budget, the first {over[:5]}"
     assert not capped, f"{len(capped)} (soft limit, CPUs, w) capped though N's floor was kept, the first {capped[:5]}"

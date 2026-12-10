@@ -12806,6 +12806,120 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
   exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.
 
+## AC-539 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
+
+Decided, not built: the evidence lines of the drafts.
+
+The fixture is a repository holding `docs/decisions/0001-a.md` to `0005-e.md` and `docs/notes.md`, which writes
+`ADR-0002`, `ADR-0003` and `ADR-0004` and the link `[ADR 5](decisions/0005-e.md)`.
+- **One tree, one draft.** `tessr init --plan` run twice, and run again in a second clone of the same commit, prints the
+  same bytes, and so does its `--json` answer.
+- **A value that evidence sets prints its evidence.** The plan's `prefix` line for `docs/decisions` reads `prefix
+  [ADR]`, followed by the count of links and of tokens that bind it. The `--json` proposal of the Registry holds an
+  `evidence` item with `"key": "prefix"`, `"value": "ADR"` and the counts the line prints.
+- **Evidence below the bar is held, never dropped.** On a variant where `docs/notes.md` writes only `ADR-0002` and
+  `ADR-0003`, and no link names a record, the prefix line reads `prefix [DEC]`. A `held:` line names `ADR`, its 2
+  tokens and their 2 distinct numbers, and says that 3 distinct numbers propose it.
+- **No network, no model.** The plan runs with no network interface, and with no provider key or model program in its
+  environment, and prints the same bytes.
+- **It fails on the code before it.** On the build this criterion amends, the first variant's prefix line reads
+  `prefix [DEC]`, and no `evidence` item exists.
+
+## AC-540 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
+
+Decided, not built: the prefix proposed from the corpus's citations.
+
+The fixture holds a folder `docs/decisions` of 40 records named `0001-<slug>.md` to `0040-<slug>.md`, and
+documents that write 24 tokens `ADR-00<nn>` naming 18 distinct numbers between 1 and 40, 28 tokens `ADR <n>` with
+a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file's number.
+- **A link binds, and the line says so.** `tessr init --plan` proposes `prefix = "ADR"` for `docs/decisions`. Its
+  line names the 34 links, the 24 dashed tokens and their 18 numbers, and the prefix the folder name gives, `DEC`.
+- **The width follows the prefix**, once the width is built: the draft proposes `id_width = 4`.
+- **A spelling no key reads is held.** A `held:` line counts the 28 tokens written with a space and says they cite
+  nothing. *Amended* on 2026-12-10, to sign: once `cite_separator = "space"` is built, on a fixture whose 28 tokens
+  with a space each name a number of the folder, the draft proposes `cite_separator = "space"` in place of that line,
+  its line naming the 62 tokens with a space, the 28 and the text of the 34 links, as AC-546 states it.
+- **After adoption, the dashed tokens resolve.** With the plan's draft committed and `tessr init` run again, `tessr
+  brief ADR-28` lists every line of the fixture that writes `ADR-0028` among its citers.
+- **Dashed tokens alone.** On a variant with no link, the 24 tokens still propose `ADR`, since they name 18 distinct
+  numbers, all of them the folder's. On a variant where one more document writes `ADR-0099`, outside the folder's
+  numbers, the draft proposes `DEC` and holds `ADR`, naming `ADR-0099`.
+- **One number does not bind.** On a variant whose only tokens are 12 tokens `UTF-8`, the draft proposes `DEC`
+  and prints no `held:` line for `UTF`, because one distinct number is below the bar.
+- **A contradiction proposes neither.** On a variant where one link reads `[ADR 7](0008-<slug>.md)`, the draft
+  proposes `DEC` and holds `ADR`, naming that link. On a variant where a second numbered folder, `docs/rfcs` with
+  records 1 to 40, is bound to `ADR` by a link too, neither folder is proposed `ADR`.
+- **The names come first.** On a variant whose records are named `ADR-0001-<slug>.md` and whose documents
+  link them as `[DR 3](…)`, the draft proposes `ADR` and holds `DR`.
+- **It fails on the code before it.** On the build this criterion amends, the first bullet's plan proposes `prefix
+  [DEC]`.
+
+## AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
+
+Decided, not built: the storage key `include`, and a single file drafted as a Registry.
+
+- **The key.** A directory Registry with `candidates = "named"`, template `{PREFIX}-{n}.md` and `include =
+  ["roadmap.md"]` at `docs` holds `docs/roadmap.md` as its one candidate: `tessr adopt docs/roadmap.md` adopts it, and
+  `tessr check` raises no `E-ENTRY-UNREGISTERED` for any other file of `docs`. A path that `exclude` also covers is
+  refused `E-CONFIG-SEMANTIC`, located at the `include` key. A listed path the tree does not hold raises no finding.
+- **The draft.** The fixture holds `docs/roadmap.md`, with 30 headings `## <n>. <Title>`, and 28 links of other files
+  of the form `[roadmap §6](../roadmap.md#6-<slug>)`. `tessr init --plan` asks `docs/roadmap.md: a document cited by
+  section. Declare it as a registry? [Y/n]` with the key `roadmap` and the prefix `RM`. It declares it with
+  `candidates = "named"`, `include = ["roadmap.md"]` and a heading rule `number`, `"{label}. "`, and prints its
+  evidence: 30 labelled headings and 28 links into them.
+- **The links resolve.** With the draft committed and the file adopted, each of the 28 links is a link edge to the
+  section its anchor names: `tessr brief RM-1.6` lists each link to `#6-<slug>` among its citers.
+- **Without evidence, reported.** On a variant whose roadmap no link cites by anchor, the draft declares nothing for it
+  and prints a `held:` line naming the file and the declaration command. On a variant whose file is named
+  `docs/plan-of-record.md`, a stem the recognised names do not hold, the draft declares nothing and reports the file
+  with `tessr setup declare docs/plan-of-record.md --prefix <PREFIX>`.
+- **`setup declare <file>`** writes the declaration of the second bullet for `docs/roadmap.md`, where the build before
+  it refuses `E-DECLARE-PATH`.
+- **It fails on the code before it.** On the build this criterion amends, `include` is refused `E-CONFIG-SCHEMA`,
+  and the draft of the second bullet declares no Registry for the roadmap.
+
+## AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
+
+Decided, not built: a file of the four names drafted as a document on evidence.
+
+The fixture holds `docs/design/` with 14 documents named `<subject>.md` and `docs/design/index.md`. Each of them
+has numbered headings `## 1 <Title>` and `### 1.1 <Title>`. `index.md` has 10 numbered headings, and one link of
+another file reads `[Index design §2.1](../design/index.md#21-<slug>)`.
+- **Both pieces of evidence, included.** `tessr init --plan` drafts `docs/design` with `include = ["index.md"]` and no
+  `exclude` pattern for it, and prints the evidence: 10 labelled headings, 1 link. After adoption, `index.md` is an
+  Entry, and the link is a link edge to its section 2.1.
+- **Headings only, held.** On a variant where no file links to `index.md`, the draft writes `exclude = ["index.md"]`
+  and a `held:` line naming the file, its 10 labelled headings, no citing link, and the `include` line that brings it
+  in.
+- **A citing link only, held.** On a variant where `index.md` holds only a list of links to its siblings, and
+  another file links to it, the draft writes `exclude = ["index.md"]` and a `held:` line naming its 1 link and its 0
+  labelled nodes.
+- **The rule stands without the key.** With `include` absent, `index.md` is no candidate, `tessr adopt` refuses it
+  `E-ADOPT-OUTSIDE` with the message naming the four names, and `tessr check` raises no finding for it.
+- **It fails on the code before it.** On the build this criterion amends, the first bullet's draft writes `exclude =
+  ["index.md"]` and no `include`.
+
+## AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
+
+Decided, not built: the label rule `on = "paragraph"`.
+
+The fixture is a Registry of design documents whose Document form declares a heading rule `number`, `"{label} "` and
+a paragraph rule `on = "paragraph"`, shape `code`, syntax `"{label}. "`. Document DN-1 holds `## 2 Interfaces`, then
+the paragraphs `D2. State batch…` and `D3. Change release…`, then a list item `- D9. not a paragraph`.
+- **A paragraph slot is a node.** `tessr resolve DN-1.D3` answers the paragraph's lines, and its parent is section 2.
+  `D9` is no paragraph node: under this form it is no node at all, as no item rule is declared.
+- **No other Address moves.** The node table of every document of the fixture under the form with the paragraph rule
+  equals its table under the form without it, plus the paragraph nodes. No node's Address, range or parent differs.
+- **Labels are unique.** A document holding two paragraphs `D3.` is refused `E-FORM-LABEL` at the second.
+- **Never required.** A paragraph rule with `required = true` is refused `E-CONFIG-SEMANTIC`, and a document with no
+  paragraph slot reads with no finding.
+- **Detection proposes it.** `tessr setup detect --plan`, on the fixture without the paragraph rule and with 77
+  paragraphs `D<n>. ` across 15 documents, proposes the paragraph rule. On a variant where the only matching
+  paragraph is one `Q1. …`, it proposes none. On a variant whose paragraphs open `S3 stores…` and `H2 headings…`, it
+  proposes none.
+- **It fails on the code before it.** On the build this criterion amends, a paragraph rule is refused
+  `E-CONFIG-SCHEMA`.
+
 ## AC-544 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
 
 Decided, not built: the value `"space"` of the key `cite_separator`.

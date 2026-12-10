@@ -4,7 +4,6 @@ so the object reads of a request's pool tasks go through that request's one read
 
 from __future__ import annotations
 
-import os
 
 import pytest
 
@@ -12,9 +11,6 @@ from support.catfile import GitLog, batches_of_this_process, commit_of, log_this
 from tessr.citations import identity
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
-
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="tessr starts git by CreateProcess, which runs no .cmd shim by "
-                                "its bare name: the Windows run is a hand procedure")
 
 
 @pytest.fixture

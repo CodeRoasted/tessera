@@ -16,8 +16,7 @@ from tessr.foundation.lock import held
 
 from support.world import SRC, World, command_shim, path_first, run_bounded, write_lf
 
-RELAY = r'''import fcntl
-import json
+RELAY = r'''import json
 import os
 import subprocess
 import sys
@@ -28,22 +27,100 @@ LOG = os.environ["TESSR_TEST_GIT_LOG"]
 REAL = os.environ["TESSR_TEST_REAL_GIT"]
 INJECTED = b"fatal: injected\n"
 
+if os.name == "nt":
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD),
+                    ("heap", ctypes.c_size_t), ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                    ("ppid", wintypes.DWORD), ("priority", ctypes.c_long), ("flags", wintypes.DWORD),
+                    ("exe", ctypes.c_char * 260)]
+
+    kernel32.Process32First.argtypes = kernel32.Process32Next.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    HOLD = ("import msvcrt, os, sys, time\n"
+            "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT | os.O_BINARY, 0o600)\n"
+            "os.lseek(fd, 1 << 30, os.SEEK_SET)\n"
+            "msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)\n"
+            "time.sleep(3600)\n")
+
+    def lock_own(path):
+        """The lock `tessr.foundation.lock.held` reads on Windows: the byte at offset 2**30, let go with the process."""
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_BINARY, 0o600)
+        os.lseek(fd, 1 << 30, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        return fd
+
+    def open_append(path):
+        """A handle opened to append alone (FILE_APPEND_DATA), whose every write the OS lands whole at the file's end:
+        the C runtime's O_APPEND seeks, then writes, so two processes appending at once overwrite each other."""
+        handle = kernel32.CreateFileW(path, 0x4, 0x7, None, 4, 0x80, None)
+        if handle == wintypes.HANDLE(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        return msvcrt.open_osfhandle(handle, os.O_WRONLY | os.O_BINARY)
+
+    def processes():
+        """Every process's parent and program file name, as the system's process snapshot names them."""
+        snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)
+        table = {}
+        try:
+            entry = Entry(size=ctypes.sizeof(Entry))
+            found = kernel32.Process32First(snapshot, ctypes.byref(entry))
+            while found:
+                table[entry.pid] = (entry.ppid, entry.exe.decode("mbcs").lower())
+                found = kernel32.Process32Next(snapshot, ctypes.byref(entry))
+        finally:
+            kernel32.CloseHandle(snapshot)
+        return table
+
+    # Run by its `git.exe`, a launcher that starts the interpreter its first line names and waits for it, the relay is
+    # known by the launcher's pid, the process its caller started; between the two, a virtual environment's
+    # `python.exe` starts the base interpreter, one more process. The launcher is the nearest ancestor run from a
+    # file of this program's name.
+    pid, ppid = os.getpid(), os.getppid()
+    if sys.argv[0].lower().endswith(".exe"):
+        table, name, seen = processes(), os.path.basename(sys.argv[0]).lower(), set()
+        while ppid in table and ppid not in seen and table[ppid][1] != name:
+            seen.add(ppid)
+            ppid = table[ppid][0]
+        if ppid not in table or ppid in seen:
+            raise OSError(f"no ancestor of process {pid} runs {name}")
+        pid, ppid = ppid, table[ppid][0]
+else:
+    import fcntl
+
+    def lock_own(path):
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+
+    def open_append(path):
+        return os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+
+    pid, ppid = os.getpid(), os.getppid()
+
 
 def append(name, record):
-    """One whole line appended (O_APPEND, one write)."""
-    fd = os.open(os.path.join(LOG, name), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+    """One whole line appended, in one write."""
+    fd = open_append(os.path.join(LOG, name))
     try:
         os.write(fd, (json.dumps(record) + "\n").encode("utf-8"))
     finally:
         os.close(fd)
 
 
-pid = os.getpid()
-lock = os.open(os.path.join(LOG, "live", str(pid)), os.O_RDWR | os.O_CREAT, 0o600)
-fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+lock = lock_own(os.path.join(LOG, "live", str(pid)))
 argv = sys.argv[1:]
-append("calls.jsonl", {"pid": pid, "ppid": os.getppid(), "argv": argv})
-inherit = {"pass_fds": (lock,)}
+append("calls.jsonl", {"pid": pid, "ppid": ppid, "argv": argv})
+inherit = {"pass_fds": (lock,)} if os.name != "nt" else {}
 if not ("cat-file" in argv and "--batch" in argv):
     sys.exit(subprocess.run([REAL, *argv], **inherit).returncode)
 
@@ -117,12 +194,19 @@ if mode == "exit":
     said()
     sys.exit(1)
 if mode == "hang":
-    subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"], **inherit)
+    if os.name == "nt":
+        subprocess.Popen([sys.executable, "-c", HOLD, os.path.join(LOG, "live", f"{pid}.child")])
+    else:
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"], **inherit)
     time.sleep(3600)
 sys.exit(code)
 '''
-"""The `git` shim's source, POSIX only (it locks with `fcntl.flock`, which a child's inherited descriptor holds too; it
-imports no tessr, so each git process it wraps costs one interpreter start, not a package import): every process logged to `calls.jsonl` and locked at `live/<pid>`; a `git cat-file --batch`
+"""The `git` shim's source (it imports no tessr, so each git process it wraps costs one interpreter start, not a package
+import): every process logged to `calls.jsonl` and locked at `live/<pid>`, by `tessr.foundation.lock`'s lock, so that
+`held` reads it. On POSIX the lock is an `fcntl.flock`, which every process the relay starts holds too, by the descriptor
+it inherits. On Windows a byte-range lock is let go with the process that took it, whatever handles its children
+inherit: the relay waits for every process it starts but `hang`'s, which takes a lock of its own at `live/<pid>.child`;
+and a process is known by its launcher's pid (`command_shim`), the process its caller started. A `git cat-file --batch`
 relayed, each line written to it appended to `batch-<pid>.in`, its answers altered as `case.json` says: `die` (the
 first `k` answers relayed, then `fatal: injected` on its standard error and exit 128), `die-once` (`die`, in the first
 `git cat-file --batch` started once the case was set, and every later one relayed unaltered), `halfway` (`fatal: injected`,
@@ -175,8 +259,10 @@ class GitLog:
         return path.read_bytes().splitlines(keepends=True) if path.exists() else []
 
     def running(self, calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """The calls whose process, or a process it started, still runs: its lock is held."""
-        return [call for call in calls if held(self.log / "live" / str(call["pid"]))]
+        """The calls whose process, or a process it started, still runs: its lock, or its child's, is held."""
+        live = self.log / "live"
+        return [call for call in calls
+                if any(held(path) for path in (live / str(call["pid"]), live / f"{call['pid']}.child") if path.exists())]
 
 
 def log_this_process(world: World, monkeypatch, root: Path) -> GitLog:

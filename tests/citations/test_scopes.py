@@ -7,7 +7,6 @@ Tokens are spelled with `@` for the fixture's prefix, which this repository decl
 
 from __future__ import annotations
 
-import signal
 import threading
 from pathlib import Path
 
@@ -17,7 +16,7 @@ from support.interjecting import Interjecting
 from support.remotes import Daemon, Refusing, Silent, Throttle
 from support.scopes import CITING, ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
-from support.world import SRC, path_first, remove_tree, run_bounded, write_lf, write_sitecustomize
+from support.world import SRC, path_first, pause, remove_tree, resume, run_bounded, write_lf, write_sitecustomize
 
 STORE = "tessera/scopes/pub.git"
 
@@ -632,10 +631,8 @@ def test_adr3_4_an_interim_answer_comes_only_while_bytes_arrive(world, verb):
 
 
 @pytest.mark.slow
-@pytest.mark.skipif(not hasattr(signal, "SIGSTOP"), reason="Windows has no SIGSTOP to pause the engine with")
 def test_ac428_an_engine_paused_mid_fetch_fails_engine_lost_ninety_seconds_after_its_last_interim_answer(world):
     import json
-    import os
     import subprocess
     import sys
     import time
@@ -656,14 +653,14 @@ def test_ac428_an_engine_paused_mid_fetch_fails_engine_lost_ninety_seconds_after
             while not any(proxy.interims) and fetching.poll() is None and time.monotonic() < deadline:
                 time.sleep(0.1)
             assert any(proxy.interims), "no interim answer within 60 s of the fetch"
-            os.kill(pid, signal.SIGSTOP)
+            pause(pid)
             paused = pid
             out, err = fetching.communicate(timeout=ANSWER_SECONDS + 60)
             ended = time.monotonic()
             last = max(instant for request in proxy.interims for instant in request)
         finally:
             if paused is not None:
-                os.kill(paused, signal.SIGCONT)
+                resume(paused)
             proxy.close()
     finally:
         throttle.close()
