@@ -20,7 +20,10 @@ packages = ["src/tessr"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: criteria whose verdict or figure reads time or the CPUs, so they need the machine to themselves; run serially (tools/suite.py)"]
+markers = [
+    "slow: criteria whose verdict or figure reads time or the CPUs, so they need the machine to themselves; run serially (tools/suite.py)",
+    "lazy_fetch_deadline: criteria that prove the lazy fetch's 5 s deadline, whose engines keep it; every other test's engines give the lazy fetch the harness's 60 s (tests/support/world.py, LAZY_FETCH_ENV)",
+]
 
 # The one linter, pinned with its hash in .github/test-requirements.txt and run by the tests and tessera workflows
 # on src/, tests/, tools/ and ci/. Its rules catch defects, not style: every Pyflakes check (F: an unused import or
