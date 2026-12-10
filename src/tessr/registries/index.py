@@ -18,9 +18,7 @@ Record kinds:
 - `declarations`: per (document object, entry id, form key), the line of an entry document's root title heading,
   where it declares its own id (UGD-8.2; `citations.py`), keyed by the git blob id (or the `sha256:` of the
   working-tree bytes) so an unchanged document is never read again to find it;
-- the citation table's `citations` and the identity judge's records (`identity.py`, `citations.py`);
-- `evidence`: per (file path, digest of its bytes), the dashed and spaced tokens and the links a draft counts in the
-  file (ADR-26.2.26, `citations.evidence_of`).
+- the citation table's `citations` and the identity judge's records (`identity.py`, `citations.py`).
 
 Serialisation is canonical JSON (sorted keys, no insignificant whitespace) and one newline, so two clones
 holding the same inputs hold byte-identical files.

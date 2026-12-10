@@ -288,8 +288,6 @@ required = true
      ".tessera/registries.toml#registries.dec.document.labels[0].syntax"),
     (EXAMPLE_REGISTRIES + DOCUMENT.replace('syntax = "{label} "', 'syntax = "no field"'),
      ".tessera/registries.toml#registries.dec.document.labels[0].syntax"),
-    (EXAMPLE_REGISTRIES + DOCUMENT.replace('on = "heading"', 'on = "item"'),
-     ".tessera/registries.toml#registries.dec.document.labels[0].required"),
     (EXAMPLE_REGISTRIES + DOCUMENT.replace('shape = "number"', 'shape = "roman"'),
      ".tessera/registries.toml#registries.dec.document.labels[0].shape"),
     (EXAMPLE_REGISTRIES + '\n[registries.dec.document]\nkind = "markdown"\nlabels = []\n',
@@ -313,6 +311,14 @@ def test_schema_3_document_form_and_exclude_defects(world, registries, location)
     result = world.tessr(repo, "setup", "validate", "--worktree", "--json")
     assert result.code == 1, result.out
     assert errors_of(result) == [("E-CONFIG-SCHEMA", location)]
+
+
+def test_schema_3_an_item_rule_marked_required_breaks_rule_s22(world):
+    repo = world.repo("repo")
+    world.write_config(repo, EXAMPLE_REGISTRIES + DOCUMENT.replace('on = "heading"', 'on = "item"'), remote="")
+    result = world.tessr(repo, "setup", "validate", "--worktree", "--json")
+    assert result.code == 1, result.out
+    assert errors_of(result) == [("E-CONFIG-SEMANTIC", ".tessera/registries.toml#registries.dec.document.labels[0].required")]
 
 
 @pytest.mark.parametrize("shape", ["number", "section", "code", "token"])

@@ -833,18 +833,22 @@ def _text_end(node: Node) -> int:
 
 
 def structure_nodes(data: bytes) -> list[tuple[str, str]]:
-    """Every non-root heading and every addressable list item of a document, as (kind, raw text): the
-    nodes a label rule is matched against (UG-16.3), whatever the form."""
-    _, sections, items = _structure(parse(data))
+    """Every non-root heading, every addressable list item and every paragraph a paragraph rule is matched against
+    (ADR-26.2.26.5: the document's own, outside a list and a block quote) of a document, as (kind, raw text), in
+    document order, from its one parse: the nodes a label rule is matched against (UG-16.3), whatever the form."""
+    document = parse(data)
+    _, sections, items = _structure(document)
     nodes = [(heading.block.start_line, "heading", heading.text) for heading in sections]
     nodes += [(item.block.start_line, "item", item.text or "") for item in items]
+    nodes += [(block.start_line, PARAGRAPH, block.text()) for block in document.root.children
+              if block.kind == "paragraph" and block.lines]
     return [(kind, text) for _, kind, text in sorted(nodes)]
 
 
-def paragraph_texts(data: bytes) -> list[str]:
-    """The text of every paragraph a paragraph rule is matched against (ADR-26.2.26.5): the document's own
-    paragraphs, outside a list and a block quote, in document order."""
-    return [block.text() for block in parse(data).root.children if block.kind == "paragraph" and block.lines]
+def root_title(document: Document) -> str:
+    """The root title of the entry `document` holds, parsed already, as `default_table` reads it: its root title
+    heading's text on one line, else the title its front matter states, else empty."""
+    return _root(document, "X-1", _structure(document)[0], False).title
 
 
 def node_table(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str = DEFAULT_POLICY,

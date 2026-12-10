@@ -1,4 +1,4 @@
-"""Configuration: TOML parsing, validation against the published JSON Schema, semantic rules S1-S15,
+"""Configuration: TOML parsing, validation against the published JSON Schema, semantic rules S1-S22,
 and the desired state read from the default branch. The configuration is one file, `.tessera/registries.toml` (ADR-1)."""
 
 from __future__ import annotations
@@ -687,10 +687,11 @@ def _storage_path(key: str, *names: str) -> tuple[str, ...]:
 
 
 def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
-    """Two rules of a Document form's label rules the schema subset cannot express (UGD-15.9): `required = true` only
-    with `on = "heading"` (UG-15.3); and the heading rules marked `required` read as one set (ADR-4.2), so a heading
-    rule not marked beside one that is is refused at that rule, one error per rule, `required = false` written out
-    counting as not marked. A rule whose `on` or `required` the schema already refused is not judged again."""
+    """S22 (UGD-15.8, ADR-4.2): what a label rule carries under its `on`, each break `E-CONFIG-SEMANTIC`, so a commit
+    holding one stays readable (`unreadable`): `required = true` only with `on = "heading"` (UG-15.3); the heading
+    rules marked `required` read as one set, so a heading rule not marked beside one that is is refused at that rule,
+    one error per rule, `required = false` written out counting as not marked; and a paragraph rule's own keys
+    (`_paragraph_rule`). A rule whose `on` or `required` the schema already refused is not judged again."""
     out: list[Diagnostic] = []
     registries = reg.get("registries") if isinstance(reg, dict) else None
     if not isinstance(registries, dict):
@@ -710,10 +711,10 @@ def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
             path = ("registries", key, "document", "labels", index, "required")
             if f"{REGISTRIES_FILE}#{dotted(path)}" in flagged or not isinstance(rule.get("on"), str):
                 continue
-            out.append(Diagnostic("E-CONFIG-SCHEMA", f"{REGISTRIES_FILE}#{dotted(path)}",
+            out.append(Diagnostic("E-CONFIG-SEMANTIC", f"{REGISTRIES_FILE}#{dotted(path)}",
                                   "required = true is allowed only on a heading rule", 'on = "heading"',
                                   f"on = {describe(rule.get('on'))}", "remove required from this item rule",
-                                  "required", path=REGISTRIES_FILE))
+                                  "S22", path=REGISTRIES_FILE))
         headings = [(index, rule) for index, rule in enumerate(labels)
                     if isinstance(rule, dict) and rule.get("on") == "heading"]
         if not any(rule.get("required") is True for _, rule in headings):
@@ -725,11 +726,11 @@ def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                                                    for name in ("on", "required")):
                 continue
             found = f"required = {describe(rule['required'])}" if "required" in rule else "no required"
-            out.append(Diagnostic("E-CONFIG-SCHEMA", f"{REGISTRIES_FILE}#{dotted(path)}",
+            out.append(Diagnostic("E-CONFIG-SEMANTIC", f"{REGISTRIES_FILE}#{dotted(path)}",
                                   "a heading rule not marked required beside a heading rule marked required",
                                   "required = true", found,
                                   f"add required = true to this rule, or remove required from every heading rule of "
-                                  f"{form}", "required", path=REGISTRIES_FILE))
+                                  f"{form}", "S22", path=REGISTRIES_FILE))
     return out
 
 
@@ -2297,7 +2298,7 @@ def unreadable(diagnostics: Iterable[Diagnostic]) -> bool:
     """Whether a configuration's defects leave it unreadable, the one definition `check`'s run and the readable boundary
     share (UGD-7.1, ADR-6.2): it does not parse as TOML (`E-CONFIG-SYNTAX`), is absent (`E-CONFIG-SOURCE`), or holds a
     schema defect (`E-CONFIG-SCHEMA`, another schema's included) in a key the arms after C1 read. A schema defect in a
-    table of `ARMLESS_TABLES`, and a rule of S1-S15 broken (`E-CONFIG-SEMANTIC`), leave it readable."""
+    table of `ARMLESS_TABLES`, and a rule of S1-S22 broken (`E-CONFIG-SEMANTIC`), leave it readable."""
     for diagnostic in diagnostics:
         if diagnostic.code in ("E-CONFIG-SYNTAX", "E-CONFIG-SOURCE"):
             return True

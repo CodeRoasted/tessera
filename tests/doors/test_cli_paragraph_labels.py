@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from support.world import local_repo_with, write_lf
 from tessr.documents.forms import DocumentForm, FormError, LabelRule, node_table
 
@@ -79,6 +81,22 @@ def test_ac543_a_required_paragraph_rule_is_refused_semantic_and_a_document_with
     write_lf(repo / ".tessera/registries.toml", registries(True, required=True) + '\n[allocator]\nremote = ""\n')
     refused = world.tessr(repo, "setup", "validate", "--worktree")
     assert refused.code != 0 and "E-CONFIG-SEMANTIC" in refused.err, shown(refused)
+
+
+@pytest.mark.parametrize(("written", "key"), [
+    ('shape = "number"', "shape"), ('syntax = "{label} "', "syntax"), ('at = "end"', "at"), ("required = true", "required"),
+], ids=["shape", "syntax", "at", "required"])
+def test_ac543_a_paragraph_rule_carrying_another_value_is_refused_semantic_at_that_key(world, written, key):
+    repo = local_repo_with(world, {"docs/dn/DN-2.md": DN2}, registries=registries(True), name="plain")
+    name = written.split(" = ", 1)[0]
+    rule_text = PARAGRAPH.replace(next((line for line in PARAGRAPH.splitlines() if line.startswith(name + " = ")),
+                                       "\n"), written) if name in ("shape", "syntax") else PARAGRAPH + written + "\n"
+    world.write_config(repo, HEAD + STORAGE + FORM + rule_text, remote="")
+    refused = world.tessr(repo, "setup", "validate", "--worktree", "--json")
+    assert refused.code == 1, shown(refused)
+    found = [(error["code"], error["location"]) for error in refused.json()["error"]]
+    assert found == [("E-CONFIG-SEMANTIC", f".tessera/registries.toml#registries.dn.document.labels[1].{key}")], \
+        shown(refused)
 
 
 def slots(count: int, documents: int, opening: str = "D{n}. Decide {n}.") -> dict[str, str]:

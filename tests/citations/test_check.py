@@ -67,6 +67,36 @@ def table_of(repo: Path) -> str:
     return "".join(f"{c.path}\t{c.line}\t{c.column}\t{c.address}\n" for c in table.citations)
 
 
+def shared_table(repo: Path, parsed: dict) -> str:
+    """`table_of`, from a cold index, its markdown files scanned from `parsed` where it holds their bytes' parse."""
+    from tessr.citations.citations import citation_table
+    from tessr.engine.service import Service
+    from tessr.registries.trees import WorktreeTree
+    shutil.rmtree(repo / ".git/tessera/index", ignore_errors=True)
+    service = Service(repo)
+    state = service.desired()
+    tree = WorktreeTree(service.git, "worktree", service.git.resolve("HEAD"))
+    table = citation_table(service.git, tree, state, service.index,
+                           service._judge(state, service._view(state), tree), parsed=parsed)
+    return "".join(f"{c.path}\t{c.line}\t{c.column}\t{c.address}\n" for c in table.citations)
+
+
+def test_ac539_the_citation_table_scans_from_the_drafts_parse_only_of_the_bytes_it_parsed(world):
+    import hashlib
+    from tessr.citations.citations import Parsed, read_parse
+    from tessr.documents.markdown import parse
+    repo = token_repo(world)
+    path = "docs/tokens.md"
+    data = (repo / path).read_bytes()
+    golden = shared_table(repo, {})
+    assert golden.count(path) >= 10, golden
+    same = Parsed(hashlib.sha256(data).hexdigest(), read_parse(parse(data, tables=True)))
+    assert shared_table(repo, {path: same}) == golden
+    fenced = b"```\n" + data + b"\n```\n"
+    other = Parsed(hashlib.sha256(fenced).hexdigest(), read_parse(parse(fenced, tables=True)))
+    assert shared_table(repo, {path: other}) == golden, "a parse of other bytes was scanned from"
+
+
 def test_ac68_the_token(world):
     repo = token_repo(world)
     golden = (FIXTURE / "table.tsv").read_text("utf-8")

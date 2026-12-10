@@ -22,7 +22,7 @@ from typing import Any
 
 from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, UNLABELLED_DEFAULT, UNLABELLED_NONE,
                                DocumentForm, FormError, LabelRule, Outline, claimed_entry, compile_rule, match_rule,
-                               node_table, outline, paragraph_texts, structure_nodes)
+                               node_table, outline, structure_nodes)
 from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW, HEADINGS_CLOSED, HEADINGS_OPEN, TEXT,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, section_name)
@@ -533,10 +533,9 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     current = [node_table(document.data, document.entry_id or placeholder, registry.form, registry.slugs)
                for document in read]
     nodes = [structure_nodes(data) for _, data in documents]
-    paragraphs = [[(PARAGRAPH, text) for text in paragraph_texts(data)] for _, data in documents]
     if registry.form is not None and all(not table.errors for table in current):
-        kept = _with_paragraphs(registry.form, read, placeholder, paragraphs)
-        return FormProposal(kept, _coverage(kept, [[*document, *own] for document, own in zip(nodes, paragraphs)]), 0)
+        kept = _with_paragraphs(registry.form, read, placeholder, nodes)
+        return FormProposal(kept, _coverage(kept, nodes), 0)
     chosen: dict[str, LabelRule] = {}
     for kind in ("heading", "item"):
         texts = [text for document in nodes for node_kind, text in document if node_kind == kind]
@@ -558,8 +557,7 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     if form is None and chosen:
         form = DocumentForm(tuple(chosen.values()))
     if form is not None:
-        form = _with_paragraphs(form, read, placeholder, paragraphs)
-    nodes = [[*document, *own] for document, own in zip(nodes, paragraphs)]
+        form = _with_paragraphs(form, read, placeholder, nodes)
     proposed = [node_table(document.data, document.entry_id or placeholder, form, registry.slugs) for document in read]
     kept = {(index, node.kind, node.line) for index, table in enumerate(proposed) for node in table.nodes}
     dropped = sum(1 for index, table in enumerate(current) for node in table.nodes
@@ -574,7 +572,7 @@ to be proposed (ADR-26.2.26.5): one `Q1.` opening a report is no slot."""
 
 
 def _with_paragraphs(form: DocumentForm, documents: list[_Document], placeholder: str,
-                     paragraphs: list[list[tuple[str, str]]]) -> DocumentForm:
+                     nodes: list[list[tuple[str, str]]]) -> DocumentForm:
     """`form` with the paragraph rule (ADR-26.2.26.5) when at least `PARAGRAPH_LEAST` paragraphs match it, their
     labels all one run of letters, and every document reads with no form error under the form with it; a form that
     declares a paragraph rule, or none of heading and item, as it is: the rule adds nodes to a declared form, and
@@ -582,8 +580,8 @@ def _with_paragraphs(form: DocumentForm, documents: list[_Document], placeholder
     if any(rule.on == PARAGRAPH for rule in form.labels):
         return form
     compiled = compile_rule(PARAGRAPH_RULE)
-    labels = [found.label for document in paragraphs for _, text in document
-              if (found := match_rule(compiled, text)) is not None]
+    labels = [found.label for document in nodes for kind, text in document
+              if kind == PARAGRAPH and (found := match_rule(compiled, text)) is not None]
     letters = {label.rstrip("0123456789") for label in labels}
     if len(labels) < PARAGRAPH_LEAST or len(letters) != 1:
         return form

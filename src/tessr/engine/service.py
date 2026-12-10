@@ -18,14 +18,15 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple
 
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import knowledge, links as linking
-from ..citations.citations import (Citation, CitationTable, NameCitation, citation_table, evidence_of, other_width,
-                                   rewrite, rewrite_spans, scan_bytes, token_pattern, untracked_citations)
+from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
+                                   other_width, read_parse, rewrite, rewrite_spans, scan_bytes, token_pattern,
+                                   untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
@@ -47,8 +48,8 @@ from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
 from ..documents.anchors import heading_anchors
 from ..documents.destinations import redirect
-from ..documents.markdown import split_lines
-from ..documents.forms import SAME, DocumentForm, node_table, outline, supported_pair
+from ..documents.markdown import parse as parse_markdown, split_lines
+from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
@@ -596,51 +597,58 @@ class _Asking(Exception):
                 **({"after": list(self.after)} if self.after else {})}
 
 
-EVIDENCE_RECORD = "evidence"
-"""The derived index's record of one file's evidence for a draft (ADR-26.2.26, `_Readings`)."""
-
-
 class _Readings:
-    """The tree's evidence a draft reads once (ADR-26.2.26), at the first question that needs it: every token and link
-    of the Citation scope, the default branch's tracked files as the working tree holds them, outside `.tessera/`."""
+    """What a draft reads of the tree once (ADR-26.2.26), at the first question that needs it: every token and link
+    of the Citation scope, the default branch's tracked files as the working tree holds them, outside `.tessera/`;
+    the root title of each markdown file of `folders`; and each markdown file's parse, which the draft's citation
+    table scans from (`parsed`): one parse of each file for all three."""
 
     def __init__(self, service: "Service", tracked: list[str], folders: list[declaring.Folder]):
         self.service, self.tracked, self.folders = service, tracked, folders
         self._read: tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]] | None = None
+        self._titles: dict[str, str] = {}
+        self.parsed: dict[str, Parsed] = {}
 
     def corpus(self) -> tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]]:
         if self._read is None:
             dashed: list[declaring.Written] = []
             spaced: list[declaring.Written] = []
             links: list[declaring.Linked] = []
+            titled = {f"{found.path}/{name}" for found in self.folders for name in found.files}
             for path in self.tracked:
                 if path.split("/", 1)[0] in RESERVED_FOLDERS:
                     continue
                 full = self.service.worktree / path
                 if full.is_symlink() or not full.is_file():
                     continue
-                found = self._evidence(path, full.read_bytes())
+                data = full.read_bytes()
+                document = parse_markdown(data, tables=True) if path.endswith(".md") else None
+                reading = read_parse(document) if document is not None else None
+                if reading is not None:
+                    self.parsed[path] = Parsed(hashlib.sha256(data).hexdigest(), reading)
+                    if path in titled:
+                        self._titles[path] = root_title(document)
+                found = evidence_of(path, data, reading, document.source if document is not None else None)
                 dashed.extend(found[0])
                 spaced.extend(found[1])
                 links.extend(found[2])
             self._read = dashed, spaced, links
         return self._read
 
-    def _evidence(self, path: str, data: bytes
-                  ) -> tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]]:
-        """`evidence_of` one file, recorded in the derived index (`evidence`) by its path and the digest of its
-        bytes, so the plan, the draft and the run after them scan a file once."""
-        key = {"path": path, "object": "sha256:" + hashlib.sha256(data).hexdigest()}
-        cached = self.service.index.get(EVIDENCE_RECORD, key, decode=lambda value: value)
-        if cached is None:
-            found = evidence_of(path, data)
-            cached = [[[item.line, item.prefix, item.number, item.text] for item in found[0]],
-                      [[item.line, item.prefix, item.number, item.text] for item in found[1]],
-                      [[item.line, item.text, item.target, item.fragment] for item in found[2]]]
-            self.service.index.put(EVIDENCE_RECORD, key, cached, cached)
-        dashed, spaced, links = cached
-        return ([declaring.Written(path, *item) for item in dashed], [declaring.Written(path, *item) for item in spaced],
-                [declaring.Linked(path, *item) for item in links])
+    def titles(self, found: declaring.Folder) -> list[tuple[str, str | None]]:
+        """Each markdown file of `found` by name, with its root title read in the working tree under the default
+        Document form (`forms.root_title`), from the parse `corpus` read it with; a file `corpus` does not read, a
+        symbolic link, read on its own; None for a file the working tree does not hold."""
+        self.corpus()
+        out = []
+        for name in found.files:
+            path = f"{found.path}/{name}"
+            full = self.service.worktree / path
+            title = self._titles.get(path)
+            if title is None and full.is_file():
+                title = root_title(parse_markdown(full.read_bytes(), tables=True))
+            out.append((name, title))
+        return out
 
     def prefix(self, folder: str, default: str | None) -> declaring.PrefixReading:
         """What the evidence says of `folder`'s prefix, `default` today's (`declaring.read_prefixes`)."""
@@ -743,6 +751,8 @@ class _Decided:
     declined: bool
     fallback: bool
     asked: bool
+    readings: _Readings
+    """What the questions read of the tree (ADR-26.2.26), which detection and the reports read again, read once."""
     horizon: str | None = None
     """The `[horizon] start` the head holds, the newest ever declared (ADR-6.2), None when none ever was."""
     roots: tuple[dict[str, Any], ...] = ()
@@ -750,8 +760,6 @@ class _Decided:
     prefix their names state: none when it holds none, or when their one prefix's Registry is drafted there."""
     judged: frozenset[str] = frozenset()
     """The numbered folders a terminal answered `judge`, judged as they stand (ADR-26.2.23)."""
-    readings: _Readings | None = None
-    """The tree's evidence the questions read (ADR-26.2.26), which detection reads again, scanned once."""
     held: tuple[declaring.Evidence, ...] = ()
     """The `held:` lines on files no folder holds (ADR-26.2.26.3): a document cited by section the draft declares
     nothing for, with the declaration that would."""
@@ -7386,7 +7394,7 @@ class Service:
                               "staged": configs, "removed": removed,
                               "next": AGENTS_NEXT if not plan_only and self._stale_agents() else None}, dirty)
 
-    def _links_rule(self, text: str, keys: list[str]) -> str:
+    def _links_rule(self, text: str, keys: list[str], parsed: Mapping[str, Parsed] | None = None) -> str:
         """The one rule, and the one writer, of `check_links` for a Registry's table, whatever writes it: `init`'s
         draft, `tessr setup declare`, `tessr setup detect` for a Registry the default branch does not declare, or
         `tessr registry move` of a Registry with no entry (ADR-26.2.21, ADR-8.2). `text` with `check_links = false` in
@@ -7395,7 +7403,8 @@ class Service:
         under the configuration `text` declares, on the working tree; a table that already sets the key is never
         rewritten. So the line stands only while a link it hides would be refused. A Registry at the repository root
         gets it whatever its links, as ADR-26.2.21 drafts one. A `text` that declares no valid configuration is returned unchanged: no link
-        of it can be judged, and the writer refuses its defects."""
+        of it can be judged, and the writer refuses its defects. `parsed` holds the parses a draft read the tree with,
+        which the citation table scans from (`citation_table`)."""
         tables = tomllib.loads(text).get("registries", {}) if keys else {}
         judged = [key for key in keys if CHECK_LINKS not in tables[key]]
         for key in [key for key in judged if tables[key].get(detect.STORAGE_TABLE, {}).get(detect.PATH_KEY) == ROOT]:
@@ -7412,7 +7421,7 @@ class Service:
         if not held:
             return text
         tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git))
-        table = citation_table(self.git, tree, state, self.index, {})
+        table = citation_table(self.git, tree, state, self.index, {}, parsed=parsed)
         for key in held:
             registry = state.registries[key]
             refused = linking.judge_links(self.index, self.git, tree, table,
@@ -7963,7 +7972,7 @@ class Service:
             if not found.reported or found.path in named:
                 continue
             holders = {held.prefix: key for key, held in declared.items()}
-            twice = declaring.second_numbering(self._root_titles(found), holders)
+            twice = declaring.second_numbering(readings.titles(found), holders)
             default = declaring.EXCLUDE if twice is not None else declaring.JUDGE
             facts = declaring.folder_facts(found, twice, holders.get(twice))
             picked = answers.ask(f"{found.path}: {facts}. Declare it, exclude it, or judge it as it stands? "
@@ -7982,8 +7991,8 @@ class Service:
             beside = bool(folders) and not fallback
             declined = declined or not fallback
         return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
-                        answers.given is not None, horizon, tuple(roots), frozenset(judged), readings, tuple(single_held),
-                        beside)
+                        answers.given is not None, readings, horizon, tuple(roots), frozenset(judged),
+                        tuple(single_held), beside)
 
     def _single_documents(self, tracked: list[str], folders: list[str], readings: _Readings
                           ) -> list[tuple[str, declaring.SingleReading]]:
@@ -8009,13 +8018,17 @@ class Service:
             if full.is_symlink() or not full.is_file():
                 continue
             data = full.read_bytes()
+            headings = heading_anchors(data)
+            targeted = {link.fragment for link in anchored.get(path, [])}
+            if stem is None and not any(anchor in targeted for _, anchor in headings):
+                continue
             proposed = detect.propose_form(make_registry("x", "X", "X", 1, folder or ROOT, None, DEFAULT_POLICY),
                                            [(path, data)]).form
             if proposed is None or not any(rule.on == "heading" for rule in proposed.labels):
                 continue
             table = node_table(data, "X-1", proposed)
             lines = {node.line for node in table.nodes if node.kind == "heading" and node.label is not None}
-            anchors = {anchor for line, anchor in heading_anchors(data) if line in lines}
+            anchors = {anchor for line, anchor in headings if line in lines}
             into = [link for link in anchored.get(path, []) if link.fragment in anchors]
             if stem is None and not into:
                 continue
@@ -8467,20 +8480,22 @@ class Service:
         if errors:
             raise _single(errors)
         drafted_keys = [item["registry"] for item in proposals if item["declared"]]
-        texts = {**texts, REGISTRIES_FILE: self._links_rule(texts[REGISTRIES_FILE], drafted_keys)}
+        texts = {**texts, REGISTRIES_FILE: self._links_rule(texts[REGISTRIES_FILE], drafted_keys,
+                                                            decided.readings.parsed)}
         tables = tomllib.loads(texts[REGISTRIES_FILE]).get("registries", {})
         for item in proposals:
             if item["declared"]:
                 item[CHECK_LINKS] = tables[item["registry"]].get(CHECK_LINKS, True)
         named = {item.folder for item in decided.chosen if item.how != TAKEN}
         proposals += _reported(tables, [found for found in decided.folders if found.path not in named],
-                               self._root_titles, decided.excluded, decided.judged)
+                               decided.readings.titles, decided.excluded, decided.judged)
         proposals.extend(decided.roots)
         if not tables:
             if decided.fallback:
                 folder, (key, prefix, title) = declaring.FALLBACK_FOLDER
                 texts = {REGISTRIES_FILE: self._links_rule(detect.append_registry(texts[REGISTRIES_FILE], key, prefix,
-                                                                                  title, folder), [key])}
+                                                                                  title, folder), [key],
+                                                           decided.readings.parsed)}
             elif decided.beside and plan:
                 return None, proposals
             elif decided.beside:
@@ -8549,15 +8564,6 @@ class Service:
             return
         raise fail("E-INIT-EMPTY", REGISTRIES_FILE, "the configuration declares no registry", "a registry declared",
                    "none", INIT_UNCOMMENT_NEXT)
-
-    def _root_titles(self, found: declaring.Folder) -> list[tuple[str, str | None]]:
-        """Each markdown file of `found` by name, with its root title read in the working tree under the default
-        Document form; None for a file the working tree does not hold."""
-        out = []
-        for name in found.files:
-            full = self.worktree / found.path / name
-            out.append((name, node_table(full.read_bytes(), "X-1", None).root.title if full.is_file() else None))
-        return out
 
     def _records(self, answers: _Answers, registry: Registry, recorded: tuple[str, ...] | list[str] = ()
                  ) -> tuple[tuple[int, str], ...]:
