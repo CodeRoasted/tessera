@@ -274,12 +274,12 @@ Tessera checks that every Address is unique. It does not check that `1.1` sits u
 
 | Key | Meaning |
 |---|---|
-| `on` | the node kind carrying the label: `"heading"` (every heading except the root title, section 1.1) or `"item"` (a list item at any depth) |
+| `on` | the node kind carrying the label: `"heading"` (every heading except the root title, section 1.1), `"item"` (a list item at any depth) or `"paragraph"` (a paragraph of a section, outside a list and a block quote, that opens with a `code` label and `. `; a paragraph no rule matches is no node, rule S22, UGD-15.8) |
 | `shape` | what a label is: one of the four shapes below |
 | `syntax` | how the label is written: literals around exactly one `{label}` field, and at most one of each identity field of section 1.8.4; `{{` and `}}` are literal braces; any other brace is refused (`E-CONFIG-SCHEMA`, format `tessera-label-syntax`) |
 | `at` | `"start"` (default): the node's text begins with the syntax; `"end"`: it ends with it |
 | `scope` | `"entry"` (default): the Address is `<id>.<label>`; `"parent"`: the Address of the nearest labelled ancestor, then `.<label>` (with no labelled ancestor, `<id>.<label>`) |
-| `required` | `true` (headings only): every non-root heading carries the label of one of the heading rules marked `required`. Once one heading rule is marked, every heading rule of the form must be: one left unmarked, or marked `false`, is refused `E-CONFIG-SCHEMA` at that rule (UGD-15.9) |
+| `required` | `true` (headings only): every non-root heading carries the label of one of the heading rules marked `required`. Once one heading rule is marked, every heading rule of the form must be: one left unmarked, or marked `false`, is refused `E-CONFIG-SEMANTIC` at that rule (rule S22, UGD-15.8) |
 
 #### 1.8.2. The four shapes
 
