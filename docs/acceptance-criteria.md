@@ -12604,6 +12604,11 @@ whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
   and `labels[2]`, in that order;
 - on a variant whose rule at index 1 is `on = "item"` with no `required`, `tessr setup validate` exits 0;
 - on a variant where no heading rule is marked `required`, `tessr setup validate` exits 0.
+- *Amended* on 2026-12-10, to sign (ADR-4.2, rule S22): the finding above is `E-CONFIG-SEMANTIC`, its location and
+  its `next:` unchanged. On a variant whose rule at index 1 is `on = "item"` with `required = true`, `tessr setup
+  validate` exits 1 for one finding, `E-CONFIG-SEMANTIC` at `registries.specs.document.labels[1].required`. On a
+  variant whose history holds a commit with the unmarked heading rule, then a commit that marks it, a Citation of
+  `SPEC-1.1` written in the first commit gets no `E-CITE-HISTORY` from `tessr check` at the second.
 
 ## AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 
@@ -12901,8 +12906,9 @@ the paragraphs `D2. State batch…` and `D3. Change release…`, then a list ite
 - **No other Address moves.** The node table of every document of the fixture under the form with the paragraph rule
   equals its table under the form without it, plus the paragraph nodes. No node's Address, range or parent differs.
 - **Labels are unique.** A document holding two paragraphs `D3.` is refused `E-FORM-LABEL` at the second.
-- **Never required.** A paragraph rule with `required = true` is refused `E-CONFIG-SEMANTIC`, and a document with no
-  paragraph slot reads with no finding.
+- **Never required.** A paragraph rule with `required = true` is refused `E-CONFIG-SEMANTIC`, rule S22, and a document
+  with no paragraph slot reads with no finding. A paragraph rule of shape `number`, of syntax `"{label} "` or with `at =
+  "end"` is refused `E-CONFIG-SEMANTIC`, rule S22, at that key.
 - **Detection proposes it.** `tessr setup detect --plan`, on the fixture without the paragraph rule and with 77
   paragraphs `D<n>. ` across 15 documents, proposes the paragraph rule. On a variant where the only matching
   paragraph is one `Q1. …`, it proposes none. On a variant whose paragraphs open `S3 stores…` and `H2 headings…`, it
