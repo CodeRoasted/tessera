@@ -2829,6 +2829,26 @@ def _foreign_tail(message: str) -> tuple[str, str]:
     return (message, "") if found is None else (message[:found.start()], found.group(0))
 
 
+STILL_CARRIED = "; this draft still carries it"
+"""What the message of an `E-CITE-STALE` at a draft's own declaration ends with (`draft_error`)."""
+DECLARED_STALE_NEXT = "tessr sync"
+"""The `next:` of an `E-CITE-STALE` at a draft's own declaration (`draft_error`): the sync that renames the draft."""
+GRANTED_DRAFT_NEXT = ("a validation granted this draft and its commit never landed; the next validation renames it under "
+                      "its number (an agent shows its plan to its human): tessr draft stop --plan")
+"""`DECLARED_STALE_NEXT` on a tree that drafts every act (ADR-34.2.9), where `tessr sync` writes nothing and answers
+the validation's plan: the one command that renames a draft a validation already granted is the validation, which
+judges the draft as its own (`Drafts.validating`) and finishes it (`drafted_stale_said`)."""
+
+
+def drafted_stale_said(error: Diagnostic) -> Diagnostic:
+    """`error`, its `next:` `GRANTED_DRAFT_NEXT` in place of `DECLARED_STALE_NEXT`, on a tree that drafts every act:
+    an `E-CITE-STALE` at a draft's own declaration, the draft a validation granted and no commit of it landed. Any
+    other finding as it is."""
+    if error.code != "E-CITE-STALE" or error.next != DECLARED_STALE_NEXT or not error.message.endswith(STILL_CARRIED):
+        return error
+    return replace(error, next=GRANTED_DRAFT_NEXT)
+
+
 def drafted_adoption_said(error: Diagnostic) -> Diagnostic:
     """`error`, its message ending `FOR_GOOD_DRAFTED` in place of `FOR_GOOD`, on a tree that drafts every act, a
     `FOREIGN_SAID` clause kept last; any other finding as it is."""
@@ -3994,8 +4014,8 @@ def draft_error(code: str, citation: Citation, drafted: Drafts) -> Diagnostic:
         final = drafted.granted[head] + citation.address[len(head):]
         message = f"{head} is a provisional id that tessr sync granted {drafted.granted[head]}"
         if (citation.path, citation.line) in drafted.declared:
-            return Diagnostic("E-CITE-STALE", citation.location, f"{message}; this draft still carries it", final,
-                              citation.address, "tessr sync", path=citation.path)
+            return Diagnostic("E-CITE-STALE", citation.location, f"{message}{STILL_CARRIED}", final,
+                              citation.address, DECLARED_STALE_NEXT, path=citation.path)
         return Diagnostic("E-CITE-STALE", citation.location, message, final, citation.address, identity.STALE_NEXT,
                           rewrites=(citation.rewritten(final),), path=citation.path)
     return Diagnostic("E-CITE-PROVISIONAL", citation.location,
@@ -4767,7 +4787,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
                                else checked_out_branch(git, state) if tree.kind in ("worktree", "index") else None,
                                ungranted)
     if tree.kind in ("worktree", "index") and (state.draft_all or moving.read(tree, state.as_declared).drafting):
-        errors = [drafted_adoption_said(error) for error in errors]
+        errors = [drafted_stale_said(drafted_adoption_said(error)) for error in errors]
     kept, ignored = ignore.apply(_sorted(errors), tokens, lists.applies, lists.judged,
                                  not changed_only and proposed is None)
     lineage = None if changed is not None else any(error.code in LINEAGE_CODES

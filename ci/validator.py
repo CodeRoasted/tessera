@@ -1050,11 +1050,32 @@ def stop_engine(work: str) -> None:
         tessr(["system", "engine", "stop"], work)
 
 
-def plan_json(work: str) -> tuple[dict, str]:
-    done = tessr(["draft", "stop", "--plan", "--json"], work)
+WAY_OUT = ("Fix the branch until tessr check passes on it (a finding a change of the Default branch brought goes once"
+           " the branch is updated from it), then approve its new head: that validation grants what is left and"
+           " renames under its number every draft the Ledger grants already.")
+"""What the owner does after a validation refused for the tree's findings, whether or not it granted first: a draft
+the Ledger already grants is judged as the validation's own (ADR-34.2.11.1) and the next validation finishes it."""
+
+
+def with_findings(work: str, text: str, extra: dict | None = None) -> str:
+    """`text`, a refusal of `tessr draft stop`; refused for the tree's findings (`E-DRAFT-FINDINGS`, judged against
+    the refs the validation read from the remote, before it granted anything), followed by each finding, read by `tessr
+    check` once the clone has fetched those refs, and the way out. `extra`, the step's credentials for git, if any."""
+    if "E-DRAFT-FINDINGS" not in text:
+        return text
+    fetched = tessr(["system", "fetch"], work, extra)
+    checked = tessr(["check"], work) if fetched.returncode == 0 else fetched
+    return text + "\n\n" + (checked.stdout + checked.stderr).strip() + "\n\n" + WAY_OUT
+
+
+def plan_json(work: str, extra: dict | None = None) -> tuple[dict, str]:
+    """The validation's plan and its digest, read from the remote with `extra`, the step's credentials for git if any,
+    or a Refusal that says why (`with_findings`)."""
+    done = tessr(["draft", "stop", "--plan", "--json"], work, extra)
     if done.returncode != 0:
-        shown = tessr(["draft", "stop", "--plan"], work)
-        raise Refusal("the draft's plan is refused:\n" + (shown.stdout + shown.stderr).strip())
+        shown = tessr(["draft", "stop", "--plan"], work, extra)
+        raise Refusal("the draft's plan is refused:\n"
+                      + with_findings(work, (shown.stdout + shown.stderr).strip(), extra))
     answer = json.loads(done.stdout)
     return answer, answer["sync"]["digest"]
 
@@ -1251,11 +1272,15 @@ def apply() -> int:
             say("validator", (done.stdout + done.stderr).strip())
             if done.returncode == 0:
                 break
-            if "E-SYNC-MOVED" not in done.stdout + done.stderr or attempt == 3:
+            said = done.stdout + done.stderr
+            if "E-DRAFT-FINDINGS" in said:
+                return refusal_check(chosen, "the validation is refused before it granted anything:\n"
+                                     + with_findings(work, said.strip(), push))
+            if "E-SYNC-MOVED" not in said or attempt == 3:
                 return refusal_check(chosen, "the validation is refused; its numbers may be granted already, and"
-                                     " running the validator again finishes it:\n" + done.stdout + done.stderr)
+                                     " running the validator again finishes it:\n" + said)
             try:
-                answer, digest = plan_json(work)
+                answer, digest = plan_json(work, push)
             except Refusal as refusal:
                 return refusal_check(chosen, str(refusal))
             # The plan applied now is the one this run records: the commit message and the App's `validation` name
@@ -1271,7 +1296,7 @@ def apply() -> int:
         checked = tessr(["check"], work)
         if checked.returncode != 0:
             return refusal_check(chosen, "the validated tree fails tessr check, so it is not committed; its numbers"
-                                 " are granted:\n" + checked.stdout + checked.stderr)
+                                 " are granted:\n" + checked.stdout + checked.stderr + "\n" + WAY_OUT)
     finally:
         stop_engine(work)
     tree = git(work, "write-tree").stdout.strip()
