@@ -1424,6 +1424,16 @@ def _disk_item(full: bytes) -> tuple[bytes, bytes]:
     return (b"absent", b"") if mode == 0 else (b"other", b"%o" % stat.S_IFMT(mode))
 
 
+def _followed_item(full: str) -> tuple[bytes, bytes]:
+    """The key's item for the file C1 opens, a symbolic link followed, as `WorktreeTree.followed` reads it: the bytes
+    of the regular file the path leads to, or its absence where it leads to none (nothing there, a dangling link, a
+    directory)."""
+    if not Path(full).is_file():
+        return b"absent", b""
+    with open(full, "rb") as handle:
+        return b"followed", handle.read()
+
+
 def _view_namespaces(remote: str) -> dict[str, str]:
     """Where a clone holds its view of `remote` (ADR-26.2.7): the ledgers, the reset refs and the floors, as fetched."""
     return {"ledgers": f"refs/tessera/fetched/{remote}/", "resets": f"{ledger.FETCHED_RESET_PREFIX}{remote}/",
@@ -2594,8 +2604,9 @@ class Service:
         the output of `symbolic-ref --quiet refs/remotes/<name>/HEAD`: the ref the record names, empty when the clone
         records none (the refs hold only the object the record resolves to, the same for two branches at one commit);
         the bytes of `shallow`, `info/grafts` and `objects/info/alternates`; the working tree's moves file
-        (`.tessera/moves`); the High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each
-        buffer's path, bytes and whether the disk holds a regular file there, in path order; and each Scope's store
+        (`.tessera/moves`); the configuration file as C1 opens it, a symbolic link followed (`_followed_item`); the
+        High-water file, whose marks a judgement reads (`Allocator.marked`, ADR-2.2); each buffer's path, bytes and
+        whether the disk holds a regular file there, in path order; and each Scope's store
         (`_stores`): its name and its `HEAD`'s bytes or absence, then for each store holding a `HEAD`, every ref
         (`for-each-ref`), its configuration (`config --list -z`, both run in the store, never read through
         `scopes.held_refs`, which a request remembers) and the bytes of its `shallow`, `info/grafts` and
@@ -2655,6 +2666,7 @@ class Service:
         for path in history_files:
             _keyed(digest, *_disk_item(os.fsencode(path)))
         _keyed(digest, *_disk_item(os.fsencode(self.worktree / movesfile.MOVES_FILE)))
+        _keyed(digest, *_followed_item(os.path.join(self.worktree, REGISTRIES_FILE)))
         _keyed(digest, *_disk_item(os.fsencode(self.runtime.high_water_path)))
         for path, data in buffered:
             _keyed(digest, b"buffer", path)

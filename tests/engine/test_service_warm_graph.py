@@ -40,7 +40,7 @@ from support.scopes import CITING, names_fixture, scopes_fixture, spelled
 from support.view import ok
 from support.serving import credential, run_engine, stop_engine
 from support.words import NOTES as WORD_NOTES, words_fixture
-from support.world import World, clone_of, run_bounded, write_lf
+from support.world import SYMLINKS, World, clone_of, run_bounded, write_lf
 from tessr import API_VERSION
 from tessr.citations import navigation
 from tessr.engine.engine import SHUTDOWN_PATH, Engine
@@ -1029,6 +1029,68 @@ def test_ac225_key_16_the_tracked_listing_alone(world, doors):
         assert clone.listing() == "docs/dec/DEC-2.md\0", f"the listing after the move is {clone.listing()!r}"
 
     walk(doors, clone.path, [(move, {TITLE: holds(b"Alpha")})])
+
+
+CONFIGURATION = ".tessera/registries.toml"
+UNREADABLE = b'"unreadable_configuration":true'
+
+
+@SYMLINKS
+@pytest.mark.parametrize("where", ["ignored", "outside"])
+def test_ac225_key_17_the_configuration_file_as_c1_opens_it_a_symbolic_link_followed(world, doors, where):
+    """`.tessera/registries.toml` is a symbolic link, left in the working tree, to a file git never lists: one in
+    `scratch/`, which `.gitignore` ignores, or one outside the working tree, holding the committed configuration's
+    bytes. C1 opens the configuration through the
+    link, so its target's bytes are what the build reads, while git's listings name the link alone, every step
+    alike, and the key reads the link's target path from the listing. Each step changes only the target: its bytes
+    made unreadable TOML (*differs*: `/v1/locate` at the refused `DEC-3` reports the configuration unreadable), its
+    bytes restored (*differs*: readable again), the target replaced by a directory (*differs*: unreadable, as C1
+    reads no file there) and by the file again (*differs*: readable), then the target removed, the link left dangling
+    (*differs*: unreadable), and last written again empty: as unreadable as the dangling link, so the answer need not
+    differ, but an empty file is not an absent one, and the request builds."""
+    clone = Clone(world)
+    target = clone.path / "scratch" / "registries.toml" if where == "ignored" else clone.path.parent / "registries.toml"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    link = clone.path / CONFIGURATION
+    committed = link.read_bytes()
+    target.write_bytes(committed)
+    link.unlink()
+    link.symlink_to(os.path.relpath(target, link.parent))
+    listed = clone.listing()
+    assert listed == CONFIGURATION + "\0", f"the warmed listing is {listed!r}"
+
+    def unreadable() -> None:
+        target.write_bytes(committed + b"\n[[[\n")
+        assert clone.listing() == listed, f"the listing after the edit is {clone.listing()!r}"
+
+    def readable() -> None:
+        target.write_bytes(committed)
+        assert clone.listing() == listed, f"the listing after the restore is {clone.listing()!r}"
+
+    def directory() -> None:
+        target.unlink()
+        target.mkdir()
+        assert clone.listing() == listed, f"the listing with a directory there is {clone.listing()!r}"
+
+    def file_again() -> None:
+        target.rmdir()
+        readable()
+
+    def removed() -> None:
+        target.unlink()
+        assert link.is_symlink() and not link.exists(), "the link does not dangle"
+        assert clone.listing() == listed, f"the listing after the removal is {clone.listing()!r}"
+
+    def emptied() -> None:
+        target.write_bytes(b"")
+        assert clone.listing() == listed, f"the listing with an empty target is {clone.listing()!r}"
+
+    walk(doors, clone.path, [(unreadable, {DEC_3_LOCATED: holds(UNREADABLE)}),
+                             (readable, {DEC_3_LOCATED: holds(UNREADABLE, absent=True)}),
+                             (directory, {DEC_3_LOCATED: holds(UNREADABLE)}),
+                             (file_again, {DEC_3_LOCATED: holds(UNREADABLE, absent=True)}),
+                             (removed, {DEC_3_LOCATED: holds(UNREADABLE)}),
+                             (emptied, {})])
 
 
 def test_ac225_a_torn_build_answers_its_request_and_keeps_nothing(world, doors):
