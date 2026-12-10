@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 20
     environment: validation
     env:
-      TESSR_COMMIT: 3aa7cd5a598023c0234b158577b7cb67f8ffca7c
+      TESSR_COMMIT: f49eace65efe7e59e6da8cef84381697fae3b121
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
