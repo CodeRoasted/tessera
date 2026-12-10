@@ -409,8 +409,16 @@ def windows_launcher(source: str) -> bytes:
 
 ENGINE_STARTS_ENV = "TESSR_TEST_ENGINE_STARTS"
 """The directory where every engine process a world's environment starts records itself (`ENGINE_STARTS_SHIM`)."""
+LAZY_FETCH_ENV = "TESSR_TEST_LAZY_FETCH_SECONDS"
+"""The deadline, in seconds, that every engine process a world's environment starts gives a lazy fetch in place of the
+product's `LAZY_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to `WAIT_SECONDS` in every world but one whose test is marked
+`lazy_fetch_deadline`, whose engines keep the product's 5 s. The product reads no such variable: the harness's own
+`sitecustomize` rebinds the constant before the engine imports it."""
 ENGINE_STARTS_SHIM = """import os as _os, sys as _sys
 if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
+    if _os.environ.get("TESSR_TEST_LAZY_FETCH_SECONDS"):
+        import tessr.engine.service as _service
+        _service.LAZY_FETCH_SECONDS = float(_os.environ["TESSR_TEST_LAZY_FETCH_SECONDS"])
     import tessr.foundation.lock as _lock
     _start = [_lock.open_lock(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], f"{_os.getpid()}.lock"))]
     _lock.try_lock(_start[0])
@@ -461,7 +469,12 @@ environment: the engine's own record comes only once its interpreter has started
 without waiting for it (a completion's `unanswered`, ADR-31.2.7) can exit, and a stop run after it, before then. The
 engine deletes it once its own record is locked, so an engine's start is in flight from its spawn until it takes its
 clone's engine lock or exits, with no instant uncounted (`starts_in_flight`). A process that is no engine and no
-`tessr`, or that runs outside a world's environment, records nothing."""
+`tessr`, or that runs outside a world's environment, records nothing.
+
+An engine process first takes, as its lazy fetch's deadline, the seconds `LAZY_FETCH_ENV` names, when it names any. The
+product's fixed 5 s is a property AC-287's tests of the deadline prove, with the product's own value; any other test
+needs the fetch to succeed, and its verdict must not depend on how loaded the runner is (hosted Windows, 8 workers:
+AC-314's fetch test, run 40 times beside tests/citations, once answered as a run whose fetch passed its 5 s)."""
 
 
 def write_sitecustomize(directory: Path, source: str = "") -> None:
@@ -877,9 +890,10 @@ class World:
     its own `build-under-test/`, a shim of this build: the hooks `tessr init` installs `exec tessr`, and a hook a
     commit of the world runs must run the build under test, never a `tessr` the machine installed, or none at all."""
 
-    def __init__(self, root: Path, templates: Path | None = None):
+    def __init__(self, root: Path, templates: Path | None = None, lazy_fetch_seconds: float | None = WAIT_SECONDS):
         """`templates`: the session's directory of repositories built once and copied per test (`from_template`);
-        None builds each in place."""
+        None builds each in place. `lazy_fetch_seconds`: the lazy fetch's deadline every engine of this world gives
+        (`LAZY_FETCH_ENV`); None keeps the product's."""
         self.root = root
         self.templates = templates
         home = root / "home"
@@ -894,6 +908,7 @@ class World:
             "HOME": str(home), "GIT_CONFIG_GLOBAL": str(gitconfig),
             "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": path_first(root / "engine-starts-shim", str(SRC)),
             ENGINE_STARTS_ENV: str(root / "engine-starts"), "TESSR_ENGINE_IDLE_SECONDS": "60",
+            **({} if lazy_fetch_seconds is None else {LAZY_FETCH_ENV: str(float(lazy_fetch_seconds))}),
             "LANG": "C.UTF-8", "PYTHONUTF8": "1",
             **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
         }
@@ -916,13 +931,18 @@ class World:
         `PYTHONPATH`), so `stop_all` waits for it too. Unrecorded, a second engine whose start was in flight, started
         beside the first by a concurrent request or once the start interval passed (UG-21.1), takes the lock once
         `stop_all` has stopped the first and serves past the test (measured 2026-12-05: AC-230's buffer-change tests,
-        under 12 busy processes on 8 CPUs, left one in 14 runs of 30)."""
+        under 12 busy processes on 8 CPUs, left one in 14 runs of 30). That engine gives a lazy fetch this world's
+        deadline (`LAZY_FETCH_ENV`), or the product's when the world keeps it."""
         for name in list(os.environ):
             if name.startswith("GIT_") or name == "XDG_CONFIG_HOME":
                 monkeypatch.delenv(name)
         for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
             monkeypatch.setenv(name, self.env[name])
         monkeypatch.setenv(ENGINE_STARTS_ENV, str(self.starts))
+        if LAZY_FETCH_ENV in self.env:
+            monkeypatch.setenv(LAZY_FETCH_ENV, self.env[LAZY_FETCH_ENV])
+        else:
+            monkeypatch.delenv(LAZY_FETCH_ENV, raising=False)
         monkeypatch.setenv("PYTHONPATH", path_first(self.root / "engine-starts-shim", os.environ["PYTHONPATH"]))
 
     def from_template(self, name: str, key: str, build: Callable[[World, str], Path]) -> Path:

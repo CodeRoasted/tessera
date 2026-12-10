@@ -26,6 +26,8 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from tessr.engine.engine import Progress
 from tessr.engine.service import Service
 from tessr.foundation.gitio import Git
@@ -40,7 +42,9 @@ from support.view import ok
 from support.world import SRC, WAIT_SECONDS, Result, finished, path_first, run_bounded, write_lf, write_sitecustomize
 
 DEADLINE = 5.0
-"""The lazy fetch's fixed deadline (DEC-26.2.8)."""
+"""The lazy fetch's fixed deadline (DEC-26.2.8), which the tests marked `lazy_fetch_deadline` prove, their engines
+keeping it; every other test's engines give the lazy fetch the harness's `WAIT_SECONDS` (`LAZY_FETCH_ENV`),
+so that a fetch they need never fails because a loaded runner served it in more than 5 s."""
 SLACK = 1.0
 """AC-287's allowance over the deadline: a run against a remote that never answers takes at most 6 s more than one
 against a closed port."""
@@ -274,11 +278,12 @@ def started(world, clone: Path, *argv: str) -> subprocess.Popen:
 
 
 def fetch_begun(remote: Remote, proc: subprocess.Popen, served: int, what: str) -> None:
-    """Wait until the remote has begun serving a fetch after `served`, `proc` still running, within the deadline."""
+    """Wait until the remote has begun serving a fetch after `served`, `proc` still running, within `WAIT_SECONDS`: a
+    bound on a defect, which the time the run takes to reach its fetch on a loaded runner never decides."""
     begun = time.monotonic()
     while remote.served() == served:
         assert proc.poll() is None, f"{what} ended before its fetch began: {finished(proc, what + ', ended early')}"
-        assert time.monotonic() - begun < DEADLINE, f"{what}: no fetch began within {DEADLINE} s"
+        assert time.monotonic() - begun < WAIT_SECONDS, f"{what}: no fetch began within {WAIT_SECONDS:.0f} s"
         time.sleep(0.02)
 
 
@@ -392,6 +397,7 @@ def test_ac287_a_write_during_the_fetch_sends_the_run_back_to_its_first_judgemen
     assert (stamp.fetched, stamp.coordinate) == ("", before), out
 
 
+@pytest.mark.lazy_fetch_deadline
 def test_ac287_a_check_queued_behind_a_held_sync_gives_up_at_the_deadline(world):
     """The deadline counts from the moment the run asks for the fetch, its wait in the engine's queue included: while
     a `tessr sync` whose fetch the remote holds is ahead of it in the queue, `tessr check` takes at most 6 s more than
@@ -509,6 +515,7 @@ def closed_port() -> int:
     return port
 
 
+@pytest.mark.lazy_fetch_deadline
 def test_ac287_offline_gives_up_within_the_deadline(world):
     """With `origin` at a port that accepts and never answers, `check` takes at most 6 s more than with `origin` at a
     closed port, and both print the bytes of a run that never tried: the stale `next:`, and `ledgers:` bare."""
@@ -616,13 +623,24 @@ def assert_fetches(world, remote: Remote, clone: Path, what: str) -> None:
 
 
 def test_ac287_a_failed_lazy_fetch_pauses_the_next_for_60_s(world):
-    """A check whose fetch fails at a closed port, then one whose fetch passes its deadline at a port that never
-    answers: with `origin` restored, the next check attempts no fetch, the remote serving none, and prints the failed
-    run's bytes, its exit included. A stopped engine forgets the pause."""
+    """A check whose fetch fails at a closed port: with `origin` restored, the next check attempts no fetch, the remote
+    serving none, and prints the failed run's bytes, its exit included. A stopped engine forgets the pause."""
     remote, _, (clone,) = stale_pair(world, "A")
     citing(world, clone, "See DEC-3.")
     failed = failed_then_restored(world, remote, clone, closed_port())
     assert_paused(world, remote, clone, failed, "a fetch refused at a closed port")
+    ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, which forgets the pause")
+    assert_fetches(world, remote, clone, "after the engine's stop")
+
+
+@pytest.mark.lazy_fetch_deadline
+def test_ac287_a_lazy_fetch_past_its_deadline_pauses_the_next_for_60_s(world):
+    """A check whose fetch passes its deadline at a port that never answers prints the bytes of one whose fetch failed
+    at a closed port; with `origin` restored, the next check attempts no fetch, the remote serving none, and prints
+    them again. No fetch here has to succeed, so no runner's load decides the verdict."""
+    remote, _, (clone,) = stale_pair(world, "A")
+    citing(world, clone, "See DEC-3.")
+    failed = failed_then_restored(world, remote, clone, closed_port())
     ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, which forgets the pause")
     listener, silent = silent_port()
     try:
@@ -631,8 +649,6 @@ def test_ac287_a_failed_lazy_fetch_pauses_the_next_for_60_s(world):
         listener.close()
     assert (hung.code, hung.out, hung.err) == (failed.code, failed.out, failed.err), (hung, failed)
     assert_paused(world, remote, clone, hung, "a fetch past its deadline")
-    ok(world.tessr(clone, "system", "engine", "stop"), "stop the engine, which forgets the pause")
-    assert_fetches(world, remote, clone, "after the engine's stop")
 
 
 def cite_landed(world, minter: Path, clone: Path, title: str, number: str) -> None:
@@ -686,6 +702,7 @@ def test_ac287_the_pause_ends_after_60_s(world, monkeypatch):
     assert_fetches(world, remote, clone, "60 s after the refused fetch")
 
 
+@pytest.mark.lazy_fetch_deadline
 def test_ac287_a_lazy_fetch_that_waited_past_its_deadline_pauses_the_next(world, monkeypatch):
     """The engine served in this process, its serial queue held by a job the test releases: a check's lazy fetch waits
     behind it past its deadline, the run answering as one whose fetch failed; with the queue released and the remote

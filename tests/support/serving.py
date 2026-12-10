@@ -20,7 +20,7 @@ from concurrent.futures import Future
 from pathlib import Path
 from typing import Any, Callable
 
-from support.world import EXAMPLE_REGISTRIES
+from support.world import EXAMPLE_REGISTRIES, LAZY_FETCH_ENV
 from tessr.doors.client import Client
 from tessr.engine import connections
 from tessr.engine import engine as engine_module
@@ -99,7 +99,10 @@ def serve_in_thread(world, monkeypatch, repo: Path, engine_class: type | None = 
     """`serve(repo)` on a daemon thread, the engine built of `engine_class` (the engine's own by default) and, when
     `handler` is given, answered by `handler(make_handler(engine), engine)`. Returns once the endpoint file names this
     process: a read of it is tried again while it is absent, half written, or, on Windows, held by the rename that
-    replaces it, which refuses the read with `PermissionError`."""
+    replaces it, which refuses the read with `PermissionError`. Its lazy fetch is given the world's deadline, as a
+    spawned engine's is (`LAZY_FETCH_ENV`), or the product's when the world keeps it."""
+    if LAZY_FETCH_ENV in world.env:
+        monkeypatch.setattr(engine_module, "LAZY_FETCH_SECONDS", float(world.env[LAZY_FETCH_ENV]))
     if idle_seconds is not None:
         monkeypatch.setenv(IDLE_ENV, str(idle_seconds))
     built: list[Any] = []

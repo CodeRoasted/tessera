@@ -20,7 +20,7 @@ from support.order import dealt
 from support.stacks import (pytest_addoption, pytest_configure, pytest_runtest_makereport,  # noqa: F401 -- pytest finds a hook by its name in conftest
                             pytest_runtest_protocol, pytest_unconfigure)
 from support.leaks import descriptors_under, threads_started_since
-from support.world import SRC, World, engines_left, foreign_tessr, run_bounded
+from support.world import SRC, WAIT_SECONDS, World, engines_left, foreign_tessr, run_bounded
 from tessr.citations import identity
 
 pytest_plugins = ["support.reads", "support.shards"]
@@ -95,13 +95,18 @@ def templates(sandboxed_process, tmp_path_factory: pytest.TempPathFactory) -> Pa
 
 
 @pytest.fixture
-def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, templates: Path):
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, templates: Path, request: pytest.FixtureRequest):
     """The test's world, whose git configuration this process's git reads until the test ends, as the git of every
     process the world spawns does (`World.sandbox_this_process`); through the test's own `monkeypatch`, so its undo
     order stays one, and a test that undoes it mid-test drops the world's sandbox with it. At teardown, its engines
     stopped, then this process's attribution pool ended (`identity.POOL.end`): a `Service` a test builds over one of
-    its clones sizes the pool, and its workers are this process's until an engine's stop or this ends them."""
-    sandbox = World(tmp_path, templates)
+    its clones sizes the pool, and its workers are this process's until an engine's stop or this ends them.
+
+    Its engines give a lazy fetch the harness's `WAIT_SECONDS`, a bound on a defect, in place of the product's 5 s
+    deadline (`LAZY_FETCH_ENV`); a test marked `lazy_fetch_deadline`, one that proves that deadline, keeps the
+    product's."""
+    kept = request.node.get_closest_marker("lazy_fetch_deadline") is not None
+    sandbox = World(tmp_path, templates, lazy_fetch_seconds=None if kept else WAIT_SECONDS)
     sandbox.sandbox_this_process(monkeypatch)
     yield sandbox
     sandbox.stop_all()
