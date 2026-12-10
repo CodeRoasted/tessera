@@ -80,7 +80,7 @@ public repository exists.
       author who named the scope, cites nothing and no reader says so. Read after any scope that has a table,
       `adrs::ADR012` after `[scopes.adrs] judged = false` is an unverified foreign Citation: a notice in every run,
       and a lazy fetch of a scope that has no URL.
-  - *Amended* on 2026-12-10 (RUL-draft-b84a1d-1; decided, not built): **written with a space, a foreign Address is
+  - *Amended* on 2026-12-10 (RUL-210; decided, not built): **written with a space, a foreign Address is
     read after a declared Scope as one written without a separator is.** `<scope>::`, a prefix of the grammar, one
     space and digits, with the segments of any Citation: `lib::ADR 29`. After a Scope declared with its `url` it is
     a foreign Citation, verified where the Registry of that prefix declares `cite_separator = "space"` and holds the
@@ -581,4 +581,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-437 — Declaring a scope imports none of its names, and a row redeclaring a foreign name is an ordinary row
 - AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 - AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
-- AC-draft-b84a1d-3 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
+- AC-545 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged

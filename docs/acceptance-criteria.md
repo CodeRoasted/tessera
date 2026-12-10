@@ -12806,7 +12806,7 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
   exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.
 
-## AC-draft-b84a1d-2 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
+## AC-544 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
 
 Decided, not built: the value `"space"` of the key `cite_separator`.
 
@@ -12848,7 +12848,7 @@ comment `# see ADR 7`:
   of prefix `H2` holds the Entry 12 it is accepted, and a document's `H2 12` cites that Entry; `id_separator = " "` is refused
   `E-CONFIG-SCHEMA`, and so is `cite_separator = "space"` in `[global]`.
 
-## AC-draft-b84a1d-3 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
+## AC-545 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
 
 Decided, not built: the foreign Address written with a space.
 
@@ -12868,7 +12868,7 @@ and `other::ADR 29`, and a text file of `app` writes `crate::ADR 29`:
   its citers, the second under `lib::ADR-29.2`;
 - in `lib`, a document's `lib::ADR 29` is a Citation of its own Entry 29, judged as `ADR 29` is.
 
-## AC-draft-b84a1d-4 — The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
+## AC-546 — The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
 
 Decided, not built: the drafts' proposal of `cite_separator = "space"`.
 

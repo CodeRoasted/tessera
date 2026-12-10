@@ -135,7 +135,7 @@ be missing from the brief.
       directive (below); `citations.exclude` comes last, for a file that holds no true Citation (section 4). A
       token right after `::` is no local Citation (ADR-33.2.2): rust-lang/rust writes an error code so 24 times,
       `TypeAnnotationNeeded::E0282`.
-- **A Registry may read its ids cited with a space** (*amended* on 2026-12-10, RUL-draft-b84a1d-1; decided, not
+- **A Registry may read its ids cited with a space** (*amended* on 2026-12-10, RUL-210; decided, not
   built). `cite_separator = "space"` (ADR-4.2) makes a token of the prefix, one space and a number a Citation of the
   Registry, beside the form it writes. Tessera never writes the space.
   - **The token.** The prefix, exactly one space (U+0020), the number, then dot-separated segments, under the
@@ -184,7 +184,7 @@ be missing from the brief.
       paragraph is not read: 10 of rust-lang/rfcs's 632 such tokens are. Reading across a line break would make a
       Citation span two lines, where the directive, the language server's ranges and every location are of one line.
 - **A file named in prose with a section is no Citation, for good** (*decided* on 2026-12-10,
-  RUL-draft-b84a1d-1). `web-client.md §4.1`, `scheduler.md D3` and `roadmap §14` cite a file, which may be a
+  RUL-210). `web-client.md §4.1`, `scheduler.md D3` and `roadmap §14` cite a file, which may be a
   Registry's, and no Entry of a Registry: a token is a declared prefix and a number. Neither a file's name nor a word
   is ever read as an Address with a section after it. The writer writes the Address, or links the file and its
   heading, and a link that lands on an Entry's document is an edge to that Entry (above). A `§` after an Address is
@@ -596,4 +596,4 @@ be missing from the brief.
 - AC-466 — Under the relaxed cite policy, the default, a Citation reads an id whatever the leading zeros of its number, in every reader; strict keeps E-CITE-PADDED and E-CITE-WIDTH
 - AC-523 — An inline directive takes its own line, or the next one, out of the Citation scope: no Citation, no declared name and no link of that line is read by any reader or changed by any rewriter
 - AC-527 — A Registry that declares either separator reads both spellings of an id, and no rewriter and no fix changes the separator a writer chose
-- AC-draft-b84a1d-2 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
+- AC-544 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one

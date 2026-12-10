@@ -2432,7 +2432,7 @@ Every point is decided and not built.
 
 **Informs:** ADR-33.2.4; ADR-34.2.11.7; AC-17; AC-482; AC-538.
 
-## RUL-draft-b84a1d-1 — A Registry may read its ids written with a space, and never writes one; a file named in prose with a section is no Citation, for good
+## RUL-210 — A Registry may read its ids written with a space, and never writes one; a file named in prose with a section is no Citation, for good
 
 **Date:** 2026-12-10.
 
@@ -2484,5 +2484,5 @@ lowercase word, none was a count such as `ADR 2 options`: each names its record.
 digits, each its Entry. The tokens that land nowhere name a record with no document or one of another numbering. Every
 point is decided and not built.
 
-**Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-draft-b84a1d-2; AC-draft-b84a1d-3;
-AC-draft-b84a1d-4.
+**Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
+AC-546.

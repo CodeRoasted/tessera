@@ -189,7 +189,7 @@ Tessera must work on their documents as they are, without guessing.
       prefix `E`, upstream's text holds one dashed token of `E`, in a minified script, against 43 963 written as
       `E0277` is, which name 418 of the 518 documents (ADR-7.2). Built apart from the width, every output is reached
       twice, and a surface that misses one of the two prints a third spelling.
-  - *Amended* on 2026-12-10 (RUL-draft-b84a1d-1; decided, not built): **a Registry may read its ids cited with a
+  - *Amended* on 2026-12-10 (RUL-210; decided, not built): **a Registry may read its ids cited with a
     space, and Tessera never writes one.** `cite_separator` takes a third value, `"space"`: a token of the prefix,
     one space and a number is a Citation of the Registry, beside the form `id_separator` writes (ADR-7.2). Every value
     of the key reads the written form; `"either"` adds the other separator Tessera writes, `"space"` the space.
@@ -505,7 +505,7 @@ Tessera must work on their documents as they are, without guessing.
 - AC-515 — A file whose name states 0 holds no number: the draft keeps the template and excludes the file, and the refusal's next line names an action that works
 - AC-516 — A Registry that declares an id width has every id written at that width, in every answer and every rewrite, and its numbers are read as before
 - AC-526 — A Registry that declares an empty id separator has every id written and read without the dash, and a token is read only at exactly the digits Tessera writes
-- AC-draft-b84a1d-4 — The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
+- AC-546 — The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
 - AC-529 — A Document form whose heading rules are all marked required reads every heading under one of them, and refuses a heading that carries none of their labels once, naming every required syntax
 - AC-530 — A Document form with a single heading rule marked required reads and refuses its documents as before
 - AC-531 — A heading rule not marked required beside a heading rule marked required is refused when the configuration is read
