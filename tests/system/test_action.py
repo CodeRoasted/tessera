@@ -1553,6 +1553,160 @@ def test_a_change_to_the_gate_that_drafts_nothing_posts_nothing_and_one_that_dra
     assert "desk" not in text and "draft stop" not in text
 
 
+class ArmingHost:
+    """The host as `arm` reads it: the pull request's head at each read, in turn, the last repeated, and the arms it
+    refuses for their head before it takes one. `armed` lists each arm and merge it took."""
+
+    def __init__(self, module, heads, mismatches=0, clean=False):
+        self.module, self.heads, self.mismatches, self.clean = module, list(heads), mismatches, clean
+        self.reads, self.armed = 0, []
+        self.repository = "o/r"
+
+    def repo(self, path):
+        return f"repos/o/r/{path}"
+
+    def get(self, path):
+        assert path == "repos/o/r/pulls/7", path
+        head = self.heads[min(self.reads, len(self.heads) - 1)]
+        self.reads += 1
+        return {"head": {"sha": head}}
+
+    def graphql(self, query, variables):
+        if query == self.module.ARMED:
+            return {"node": {"autoMergeRequest": None}}
+        if query == self.module.ARM and self.mismatches:
+            self.mismatches -= 1
+            raise self.module.GraphqlError("Failed to add PR #7: expected head oid does not match the current head oid")
+        if query == self.module.ARM and self.clean:
+            raise self.module.GraphqlError("Pull request is in clean status")
+        self.armed.append(("arm" if query == self.module.ARM else "merge", variables["head"]))
+        return {}
+
+
+def arming(module, monkeypatch, host, validated):
+    """`arm` of pull request 7 at `validated`, approved at `APPROVED`, its waits counted rather than slept."""
+    slept = []
+
+    class Clock:
+        """Time as `arm` reads it: each sleep moves it on by the seconds slept, and nothing else does."""
+        now = 0
+
+        @staticmethod
+        def monotonic():
+            return Clock.now
+
+        @staticmethod
+        def sleep(seconds):
+            slept.append(seconds)
+            Clock.now += seconds
+
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(module, "time", Clock)
+    status = module.arm(host, {"number": 7, "node": "N", "approved": APPROVED}, validated)
+    return status, slept
+
+
+APPROVED, VALIDATED = "a" * 40, "c" * 40
+
+
+@pytest.mark.reads_repository
+def test_the_merge_is_armed_once_the_host_reads_the_validation_commit_as_the_head(monkeypatch):
+    """tessera-private#34 (validator run 48513290288): the arm sent right after `createCommitOnBranch` was refused,
+    "expected head oid does not match", since the host still read the approved commit as the head, and the merge was
+    left to the owner. `arm` now reads the head back until it is the validation commit, and tries again an arm the
+    host refused for its head."""
+    module = validator_module()
+    host = ArmingHost(module, [APPROVED, APPROVED, VALIDATED], mismatches=1)
+    status, slept = arming(module, monkeypatch, host, VALIDATED)
+    assert status == 0 and host.armed == [("arm", VALIDATED)]
+    assert slept == [module.ARM_POLL] * 3
+
+
+@pytest.mark.reads_repository
+def test_a_head_mergeable_already_is_merged_at_the_commit_the_host_reads(monkeypatch):
+    module = validator_module()
+    host = ArmingHost(module, [VALIDATED], clean=True)
+    assert arming(module, monkeypatch, host, VALIDATED) == (0, [])
+    assert host.armed == [("merge", VALIDATED)]
+
+
+@pytest.mark.reads_repository
+def test_no_merge_is_armed_on_a_head_pushed_after_the_validation_or_one_the_host_never_shows(monkeypatch):
+    """A head that is neither the commit armed nor the approved one came after the validation, so no approval covers
+    it; a host that never shows the commit within `ARM_WAIT` leaves the arm to a run of the validator again."""
+    module = validator_module()
+    pushed = ArmingHost(module, [APPROVED, "d" * 40])
+    assert arming(module, monkeypatch, pushed, VALIDATED) == (1, [module.ARM_POLL])
+    assert pushed.armed == []
+    behind = ArmingHost(module, [APPROVED])
+    status, slept = arming(module, monkeypatch, behind, VALIDATED)
+    assert status == 1 and behind.armed == [] and len(slept) == module.ARM_WAIT // module.ARM_POLL
+
+
+class RulesOfMain:
+    """The host's rules of `main`, requiring `contexts`."""
+
+    def __init__(self, contexts, status=200):
+        self.contexts, self.status = contexts, status
+
+    def repo(self, path):
+        return f"repos/o/r/{path}"
+
+    def call(self, method, path, body=None):
+        assert (method, path) == ("GET", "repos/o/r/rules/branches/main?per_page=100"), (method, path)
+        return self.status, [{"type": "required_status_checks", "parameters": {"required_status_checks": [
+            {"context": context, "integration_id": 1} for context in self.contexts]}}]
+
+
+@pytest.mark.reads_repository
+def test_a_head_that_drafts_nothing_may_be_armed_only_when_verdict_and_every_required_job_are_known(monkeypatch):
+    """Approving a head that drafts nothing means merging it once green: the App arms it only when the rules of the
+    Default branch require `verdict`, which judges the approval, and every other required check is a job a pull
+    request runs; a rule it cannot read arms nothing."""
+    module = validator_module()
+    monkeypatch.setenv("DEFAULT_BRANCH", "main")
+    monkeypatch.setattr(module, "required_jobs", lambda api, git_dir, branch, commit: [])
+    assert module.unarmable(RulesOfMain(["verdict", "linux"]), "trusted") == ""
+    assert "do not require verdict" in module.unarmable(RulesOfMain(["linux"]), "trusted")
+    assert "cannot be read (HTTP 404)" in module.unarmable(RulesOfMain(["verdict"], status=404), "trusted")
+
+    def missing(api, git_dir, branch, commit):
+        raise module.Refusal("the required check windows is a job of tests-windows.yml, which no pull request runs")
+    monkeypatch.setattr(module, "required_jobs", missing)
+    assert "no pull request runs" in module.unarmable(RulesOfMain(["verdict", "windows"]), "trusted")
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("unarmed", ["", "the rules of main do not require verdict"])
+def test_an_approved_head_that_drafts_nothing_is_armed_at_the_approved_commit(tmp_path, monkeypatch, unarmed):
+    """The Founder's decision of 2026-12-10: approving a pull request that mints nothing means merging it once green.
+    `plan` reads that the head drafts nothing and whether it may be armed, and `apply`, which validates nothing,
+    arms the merge at the approved commit, or says why not; it posts no check `validation` either way."""
+    module = validator_module()
+    chosen = authorised(module, monkeypatch, ["docs/a.md"])
+    for name, value in {"READ_TOKEN": "r", "TRUSTED": str(tmp_path), "DISPATCHED": "7", "WORK": str(tmp_path / "work"),
+                        "RUNNER_TEMP": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "output"), "APP_TOKEN": "a",
+                        "GITHUB_SERVER_URL": "https://github.com"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(module, "authorise", lambda api, trusted, number: chosen)
+    monkeypatch.setattr(module, "fetch_build", lambda trusted: None)
+    monkeypatch.setattr(module, "subprocess", type("Clone", (), {"run": staticmethod(lambda *args, **options: None)}))
+    monkeypatch.setattr(module, "git", lambda git_dir, *args, **options: None)
+    monkeypatch.setattr(module, "stop_engine", lambda work: None)
+    monkeypatch.setattr(module, "tessr", lambda arguments, cwd, extra=None:
+                        subprocess.CompletedProcess(arguments, 0, "", ""))
+    monkeypatch.setattr(module, "plan_json", lambda work: (GATE_PLANS["none"], "d"))
+    monkeypatch.setattr(module, "unarmable", lambda api, trusted: unarmed)
+    monkeypatch.setattr(module, "file_changes", lambda work, approved: {"additions": [], "deletions": []})
+    posted, armed = [], []
+    monkeypatch.setattr(module, "post_check", lambda *args, **options: posted.append(args))
+    monkeypatch.setattr(module, "arm", lambda app, chosen, validated: armed.append(validated) or 0)
+    assert module.plan() == 0
+    assert module.apply() == 0
+    assert armed == ([] if unarmed else [chosen["approved"]]) and posted == []
+
+
 BASE_CHANGED = "2026-12-07T11:36:31Z"
 
 

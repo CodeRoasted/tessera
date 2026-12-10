@@ -359,9 +359,9 @@ def of_this_pull_request(run: dict, pull: dict) -> bool:
         (run.get("head_repository") or {}).get("full_name") == head
 
 
-def required_checks(api: Api, branch: str) -> list[tuple[str, int | None]]:
-    """The checks the rules of `branch` require, each with the integration its rule names, read from the host now,
-    `verdict` itself left out. A Refusal when they cannot be read, so the verdict fails closed."""
+def required_contexts(api: Api, branch: str) -> dict[str, int | None]:
+    """Every check the rules of `branch` require, `verdict` included, each with the integration its rule names, read
+    from the host now. A Refusal when they cannot be read, so whatever reads them fails closed."""
     status, answer = api.call("GET", api.repo(f"rules/branches/{urllib.parse.quote(branch, safe='')}?per_page=100"))
     if status != 200 or not isinstance(answer, list):
         raise Refusal(f"the rules of {branch} cannot be read (HTTP {status}), so no required check can be judged")
@@ -373,11 +373,17 @@ def required_checks(api: Api, branch: str) -> list[tuple[str, int | None]]:
         for rule in rules:
             for check in rule["parameters"]["required_status_checks"]:
                 context, integration = str(check["context"]), check.get("integration_id")
-                if context != VERDICT:
-                    found[context] = int(integration) if integration is not None else None
+                found[context] = int(integration) if integration is not None else None
     except (KeyError, TypeError, ValueError) as error:
         raise Refusal(f"the rules of {branch} hold a required check this check does not read: {error!r}") from error
-    return sorted(found.items())
+    return found
+
+
+def required_checks(api: Api, branch: str) -> list[tuple[str, int | None]]:
+    """The checks the rules of `branch` require, each with the integration its rule names, `verdict` itself left out
+    (`required_contexts`)."""
+    return sorted((context, integration) for context, integration in required_contexts(api, branch).items()
+                  if context != VERDICT)
 
 
 def job_names(text: str) -> list[str]:
@@ -445,6 +451,21 @@ def required_jobs(api: Api, git_dir: str, branch: str, commit: str) -> list[tupl
                           f" {context} from the required checks of {branch}'s rules")
         jobs.append((defined[0], context, integration))
     return jobs
+
+
+def unarmable(api: Api, git_dir: str) -> str:
+    """Why the App may not arm the merge of an approved head that drafts nothing, or "" when it may: the rules of the
+    Default branch must require `verdict`, which alone judges the owner's approval, and every other required check must
+    be a job a pull request runs (`required_jobs`), so that the armed merge waits for a known set of jobs and never
+    lands on a rule this script cannot read."""
+    default = os.environ["DEFAULT_BRANCH"]
+    try:
+        if VERDICT not in required_contexts(api, default):
+            return f"the rules of {default} do not require {VERDICT}, so nothing would hold the merge for the approval"
+        required_jobs(api, git_dir, default, "refs/validator/main")
+    except Refusal as refusal:
+        return str(refusal)
+    return ""
 
 
 RERUN_BY_HAND = "push a commit, or close and reopen the pull request"
@@ -1189,6 +1210,10 @@ def plan() -> int:
     if chosen["gate"]:
         return gate_change(chosen, answer)
     chosen.update(digest=digest, grants=grants(answer, "->"), recorded=recorded(answer))
+    if not chosen["grants"] and not chosen["recorded"]:
+        # Nothing to validate: approving the head means merging it once green, so `apply` arms it if it may.
+        chosen.update(unarmed=unarmable(api, trusted) if chosen["head"] == chosen["approved"] else
+                      f"the head {chosen['head'][:12]} is not the approved commit {chosen['approved'][:12]}")
     say("validator", f"#{chosen['number']}: {chosen['login']} approved {chosen['approved']} (review {chosen['review']})")
     say("validator", f"plan {digest}: " + (", ".join(chosen["grants"]) or "grants nothing")
         + "".join(f"; records {line}" for line in chosen["recorded"]))
@@ -1250,10 +1275,10 @@ ARMED = """query($id: ID!) { node(id: $id) { ... on PullRequest { autoMergeReque
 
 
 def apply() -> int:
-    """Apply the plan, commit it on the branch as the App, attest it, and arm the merge. Each write can run again:
-    the Ledger keeps a draft's granted number (`tessr draft stop` from any clone finishes a validation another run
-    recorded), the commit is made only while the branch is at the approved commit, and an armed merge is left as it
-    is."""
+    """Apply the plan, commit it on the branch as the App, attest it, and arm the merge; with nothing to validate, arm
+    the approved head's merge when `plan` found it may (`unarmable`). Each write can run again: the Ledger keeps a
+    draft's granted number (`tessr draft stop` from any clone finishes a validation another run recorded), the commit
+    is made only while the branch is at the approved commit, and an armed merge is left as it is."""
     chosen = json.loads(state_path().read_text("utf-8"))
     if chosen["outcome"] == "refuse":
         return refusal_check(chosen, chosen["text"])
@@ -1266,6 +1291,7 @@ def apply() -> int:
     push = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.https://x-access-token:{os.environ['APP_TOKEN']}@"
             f"{url.split('://', 1)[1]}.insteadOf", "GIT_CONFIG_VALUE_0": url}
     digest = chosen["digest"]
+    nothing = False
     try:
         for attempt in range(1, 4):
             done = tessr(["draft", "stop", "--digest", digest], work, push)
@@ -1292,13 +1318,21 @@ def apply() -> int:
         if not changes["additions"] and not changes["deletions"]:
             say("validator", f"#{chosen['number']}: nothing to validate at {chosen['approved']}")
             summary(f"#{chosen['number']}: nothing to validate")
-            return 0
-        checked = tessr(["check"], work)
-        if checked.returncode != 0:
-            return refusal_check(chosen, "the validated tree fails tessr check, so it is not committed; its numbers"
-                                 " are granted:\n" + checked.stdout + checked.stderr + "\n" + WAY_OUT)
+            unarmed = chosen.get("unarmed", "the plan read by this run's first step grants or records something")
+            if unarmed:
+                say("validator", f"#{chosen['number']}: the merge is not armed: {unarmed}")
+                summary(f"#{chosen['number']}: the merge is not armed: {code(unarmed)}")
+                return 0
+            nothing = True
+        else:
+            checked = tessr(["check"], work)
+            if checked.returncode != 0:
+                return refusal_check(chosen, "the validated tree fails tessr check, so it is not committed; its"
+                                     " numbers are granted:\n" + checked.stdout + checked.stderr + "\n" + WAY_OUT)
     finally:
         stop_engine(work)
+    if nothing:
+        return arm(app, chosen, chosen["approved"])
     tree = git(work, "write-tree").stdout.strip()
     pull = app.get(app.repo(f"pulls/{chosen['number']}"))
     head = pull["head"]["sha"]
@@ -1328,23 +1362,58 @@ def apply() -> int:
     return arm(app, chosen, validated)
 
 
+ARM_WAIT = 120
+"""How many seconds `arm` waits for the pull request's head to read as the commit it arms."""
+ARM_POLL = 5
+HEAD_MISMATCH = "expected head oid does not match"
+"""What the host answers an arm or a merge whose `expectedHeadOid` is not the pull request's head as it reads it."""
+
+
 def arm(app: Api, chosen: dict, validated: str) -> int:
-    """Ask the host to merge the pull request at `validated` once its requirements are met, as the App, so that the
-    merge is a push that starts the Default branch's own runs. Left as it is when armed already; merged at once when
-    the host reads it as mergeable now, which it refuses to arm."""
+    """Ask the host to merge the pull request at `validated`, the App's validation commit or an approved head that
+    drafts nothing, once its requirements are met, as the App, so that the merge is a push that starts the Default
+    branch's own runs. Left as it is when armed already; merged at once when the host reads it as mergeable now,
+    which it refuses to arm.
+
+    The host moves a pull request's head some time after `createCommitOnBranch` answers, and refuses an arm whose
+    head it does not read yet (tessera-private#34, validator run 48513290288). So the head is read back until it is
+    `validated`, for at most `ARM_WAIT` seconds, and an arm refused for its head is tried again within that time.
+    While the head still reads as the approved commit, the host is behind; any other head is a push after the
+    validation, which no approval covers: nothing is armed, and the owner approves the new head."""
+    number = chosen["number"]
     armed = app.graphql(ARMED, {"id": chosen["node"]})["node"]["autoMergeRequest"]
     if armed:
-        say("validator", f"#{chosen['number']}: the merge was armed already, at {armed['enabledAt']}")
+        say("validator", f"#{number}: the merge was armed already, at {armed['enabledAt']}")
         return 0
-    try:
-        app.graphql(ARM, {"id": chosen["node"], "head": validated})
-        say("validator", f"#{chosen['number']}: the merge is armed; it lands once {VERDICT} and every check pass")
-    except GraphqlError as error:
-        if "clean status" not in str(error):
-            raise
-        app.graphql(MERGE, {"id": chosen["node"], "head": validated})
-        say("validator", f"#{chosen['number']}: mergeable already, so merged at {validated}")
-    summary(f"#{chosen['number']}: merge armed at {code(validated)}")
+    deadline = time.monotonic() + ARM_WAIT
+    while True:
+        head = app.get(app.repo(f"pulls/{number}"))["head"]["sha"]
+        if head == validated:
+            try:
+                app.graphql(ARM, {"id": chosen["node"], "head": validated})
+                say("validator", f"#{number}: the merge is armed; it lands once {VERDICT} and every check pass")
+                break
+            except GraphqlError as error:
+                if "clean status" in str(error):
+                    app.graphql(MERGE, {"id": chosen["node"], "head": validated})
+                    say("validator", f"#{number}: mergeable already, so merged at {validated}")
+                    break
+                if HEAD_MISMATCH not in str(error):
+                    raise
+        elif head != chosen["approved"]:
+            text = (f"#{number}: the head moved to {head} after {validated}, so the merge is not armed: approve the new"
+                    " head")
+            say("validator", text)
+            summary(code(text))
+            return 1
+        if time.monotonic() >= deadline:
+            text = (f"#{number}: the host still reads the head as {head}, not {validated}, after {ARM_WAIT} s, so the"
+                    " merge is not armed: run the validator again for this pull request")
+            say("validator", text)
+            summary(code(text))
+            return 1
+        time.sleep(ARM_POLL)
+    summary(f"#{number}: merge armed at {code(validated)}")
     return 0
 
 

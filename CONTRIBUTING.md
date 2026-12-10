@@ -45,6 +45,10 @@ approving review of its head is the validation, and nobody types a command:
    the Default branch's `src/`. It commits the result on the branch as the App, `Validate the draft`, signed by GitHub,
    while the branch is still at the approved commit. It reads the commit's tree back, attests it with the App's check
    `validation`, and arms auto-merge as the App. A refusal is that check, failed, on the head, with its reason.
+   An approved head that drafts nothing has nothing to validate, and the App arms its auto-merge all the same, so
+   approving it means merging it once green. It does so only when the rules of `main` require `verdict` and every
+   other required check is a job that a pull request runs; otherwise the run says why, and nothing is armed. The App
+   never arms a change to the gate: its owner merges it.
 3. **The checks run again, and `verdict` decides.** The validation commit starts `tessera`, `tests` and `identity`
    like any push. `.github/workflows/verdict.yml` posts the check `verdict`, which the ruleset of `main` requires from
    the App. It passes when every other check the rules of `main` require, read from GitHub at each run, is a job that
