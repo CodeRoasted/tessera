@@ -12799,7 +12799,7 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
   exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.
 
-## AC-draft-a6bae6-1 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
+## AC-539 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
 
 Decided, not built: the evidence lines of the drafts.
 
@@ -12818,7 +12818,7 @@ The fixture is a repository holding `docs/decisions/0001-a.md` to `0005-e.md` an
 - **It fails on the code before it.** On the build this criterion amends, the first variant's prefix line reads
   `prefix [DEC]`, and no `evidence` item exists.
 
-## AC-draft-a6bae6-2 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
+## AC-540 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
 
 Decided, not built: the prefix proposed from the corpus's citations.
 
@@ -12845,7 +12845,7 @@ a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's plan proposes `prefix
   [DEC]`.
 
-## AC-draft-a6bae6-3 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
+## AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
 
 Decided, not built: the storage key `include`, and a single file drafted as a Registry.
 
@@ -12869,7 +12869,7 @@ Decided, not built: the storage key `include`, and a single file drafted as a Re
 - **It fails on the code before it.** On the build this criterion amends, `include` is refused `E-CONFIG-SCHEMA`,
   and the draft of the second bullet declares no Registry for the roadmap.
 
-## AC-draft-a6bae6-4 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
+## AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 
 Decided, not built: a file of the four names drafted as a document on evidence.
 
@@ -12890,7 +12890,7 @@ another file reads `[Index design §2.1](../design/index.md#21-<slug>)`.
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's draft writes `exclude =
   ["index.md"]` and no `include`.
 
-## AC-draft-a6bae6-5 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
+## AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
 
 Decided, not built: the label rule `on = "paragraph"`.
 

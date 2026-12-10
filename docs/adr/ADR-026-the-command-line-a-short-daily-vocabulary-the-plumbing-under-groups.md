@@ -4031,7 +4031,7 @@ No proposal of this section depends on it.
 
 #### 2.26.7. Built in one change, in this order
 
-The criteria are AC-draft-a6bae6-1 to AC-draft-a6bae6-5.
+The criteria are AC-539 to AC-543.
 
 1. The evidence rule and the `held:` lines (2.26.1). Nothing below prints its evidence without them.
 2. The prefix (2.26.2), with the width rule of ADR-4.2 when that rule is built.
@@ -4234,8 +4234,8 @@ which change only where their output is quoted.
 - AC-467 — Every next: line of the guide and the manual follows the grammar
 - AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
 - AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
-- AC-draft-a6bae6-1 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
-- AC-draft-a6bae6-2 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
-- AC-draft-a6bae6-3 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
-- AC-draft-a6bae6-4 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
-- AC-draft-a6bae6-5 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
+- AC-539 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
+- AC-540 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
+- AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
+- AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
+- AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
