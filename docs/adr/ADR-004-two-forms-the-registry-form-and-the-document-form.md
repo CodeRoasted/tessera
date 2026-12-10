@@ -272,6 +272,13 @@ Tessera must work on their documents as they are, without guessing.
 - **Label shapes**: `number` (`4`, `4.1`), `section` (`7a`, `14a.1`, RUL-49), `code` (`D4`), and
   `token` (for delimited syntaxes such as `{#d4}`). An anchored or labelled node has exactly one
   Address; its slug path stops resolving (RUL-30). Anchors may stand on list items (RUL-31).
+  - *Amended* on 2026-12-10 (decided, not built; ADR-26.2.26.5): **a label rule may stand on a paragraph.** `on =
+    "paragraph"`, shape `code`, syntax `"{label}. "` at the start: a paragraph of a section that opens with such a
+    label is a node, child of its section, addressed `<id>.<label>` and ranged over its own lines. A paragraph no
+    rule matches is no node and takes no default Address, so the rule adds nodes and moves no other Address. It is
+    never `required`. **What breaks if this is wrong:** without it, a design document that writes its decisions as
+    `D3.` paragraphs has no Address for a decision; with a default Address for paragraphs, every declared form would
+    renumber the default Addresses of the nodes after the first paragraph.
 - **The Document form covers anything a user can declare** (RUL-156). A team writes its labels in its own convention, and a convention whose label
   text is made of fixed literals, one label and the Entry's own identity is declarable.
   - **Literals alone hold one Entry.** Literals around exactly one `{label}`, `{{` and `}}` being literal braces: a
