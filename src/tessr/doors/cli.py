@@ -2373,7 +2373,8 @@ def _shape_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
 
 def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False) -> list[str]:
     """`detect`'s coverage of one registry (UGD-2): its file-name template, its files' outcomes, counted unless
-    `verbose` (`_coverage`), its renames, its exclude patterns, its document form and, when it was read, its entry
+    `verbose` (`_coverage`), its renames, its exclude patterns, the evidence lines of what the tree's evidence sets
+    and the `held:` lines of what it does not (ADR-26.2.26), its document form and, when it was read, its entry
     shape; a file registry's shape alone, and nothing when no shape was read (ADR-26.2.24.12)."""
     shaped = _shape_lines(report["shape"]) if "shape" in report else []
     if report["kind"] == "file":
@@ -2403,6 +2404,7 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
                      f"({first}{' …' if len(unnamed) > 1 else ''})")
     if report["exclude"]:
         lines.append("  exclude " + ", ".join(report["exclude"]))
+    lines += [f"  {item['line']}" for item in (*report.get("evidence", ()), *report.get("held", ()))]
     for rule in report["rules"]:
         rest = (f"{rule['unmatched']} unmatched" if rule["unlabelled"] is None
                 else f"{rule['unlabelled']} unlabelled, kept by the default form")
@@ -2736,6 +2738,10 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                                  if proposal.get("cite_policy") == "strict"),
                                *(line for proposal in payload["proposals"] if proposal["declared"]
                                  for line in _naming_lines(proposal)),
+                               *(item["line"] for proposal in payload["proposals"]
+                                 for item in proposal.get("evidence", ()) if item["key"] != "prefix"),
+                               *(item["line"] for proposal in payload["proposals"] for item in proposal.get("held", ())),
+                               *(item["line"] for item in payload.get("held", ())),
                                *_debt_questions(payload.get("debt"), wire.DEBT_INIT_SUBJECT),
                                *(_numbering_line(item) for item in payload.get("numbering", ())),
                                *([f"would write {REGISTRIES_FILE}:", payload["draft"].removesuffix("\n")]
@@ -2762,10 +2768,13 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
                              f"{quantity(count, 'file', 'files')}, {proposal['template']}{unjudged}")
                 lines.extend(_coverage(proposal["files"], verbose))
                 lines.extend(_naming_lines(proposal))
+            lines.extend(f"  {item['line']}" for item in proposal.get("evidence", ()))
+            lines.extend(item["line"] for item in proposal.get("held", ()))
             if proposal.get("off_template"):
                 lines.append(_off_template_line(proposal))
             if proposal.get("cite_policy") == "strict":
                 lines.append(_strict_line(proposal))
+        lines.extend(item["line"] for item in payload.get("held", ()))
         if payload.get("debt") is not None and not payload["debt"]["computed"]:
             lines.extend(_debt_questions(payload["debt"], wire.DEBT_INIT_SUBJECT))
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
@@ -4162,6 +4171,10 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print("\n".join([*_further(steps[0]["answer"]), colour.out.next(payload["next"])]))
         return EXIT_OK
     for item in payload.get("not_adopted", ()):
+        if item.get("included"):
+            print(f"not adopted: {item['path']}, which {item['registry']}'s include lists, states no number; its "
+                  "adoption gives it the next one")
+            continue
         if "states" in item:
             print(f"not adopted: {item['path']} is not numbered; the name states {item['states']}, an id of another "
                   "numbering")

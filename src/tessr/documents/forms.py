@@ -30,6 +30,14 @@ SHAPES = {
 }
 
 
+PARAGRAPH = "paragraph"
+"""A label rule's `on` for a paragraph slot (ADR-4.2, ADR-26.2.26.5): a paragraph of a section, outside a list and a
+block quote, that opens with a `code` label and `. `; a paragraph no rule matches is no node."""
+PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX = "code", "{label}. "
+"""The one shape and the one syntax a paragraph rule takes (ADR-26.2.26.5): without the dot, `S3 stores…` would be a
+label."""
+
+
 # -- the result ------------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -650,6 +658,7 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
     compiled = [compile_rule(rule) for rule in form.labels]
     heading_rules = [rule for rule in compiled if rule.rule.on == "heading"]
     item_rules = [rule for rule in compiled if rule.rule.on == "item"]
+    paragraph_rules = [rule for rule in compiled if rule.rule.on == PARAGRAPH]
     # The heading rules marked `required`, one set (ADR-4.2): every heading below the title carries one's label.
     required = tuple(rule.rule for rule in heading_rules if rule.rule.required)
     errors: list[FormError] = []
@@ -681,7 +690,7 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         other = claimed_entry(found, entry_id, form.formers)
         if other is None:
             return False
-        node, place = ("heading", "section") if kind == "heading" else ("item", "item")
+        node, place = {"heading": ("heading", "section"), PARAGRAPH: ("paragraph", "paragraph")}.get(kind, ("item", "item"))
         errors.append(_label_error(line, column + found.start + 1, "a label names another entry",
                                    f"{other}.{found.label} in {entry_id}",
                                    f"write {entry_id} in this {node}'s label, or move the {place} to {other}"))
@@ -751,6 +760,37 @@ def declared_table(data: bytes, entry_id: str, form: DocumentForm, slugs: str, r
         node.body_start = _after_line(document, item.line)
         nodes.append(node)
         candidates.append((node, item.column + found.start))
+    if paragraph_rules:
+        by_block = {id(heading.block): heading for heading in sections}
+        section: _Heading | None = None
+        for block in document.root.children:
+            if block.kind == "heading":
+                section = by_block.get(id(block))
+                continue
+            if block.kind != "paragraph" or not block.lines:
+                continue
+            text = block.text()
+            first = block.lines[0]
+            match = chosen(text, labels_of(text, paragraph_rules), first.line, first.column)
+            if match is None:
+                continue
+            rule, found = match
+            if contradicts(found, PARAGRAPH, first.line, first.column):
+                continue
+            owner = nearest_labelled_heading(section) if rule.rule.scope == "parent" else None
+            address = f"{owner or entry_id}.{found.label}"
+            node = _node(document, address, PARAGRAPH, block.start_line,
+                         _trim_blank(document, block.start_line, max(block.end_line, block.start_line)))
+            node.label, node.block = found.label, block
+            node.label_line, node.label_column = _source_at(block, found.label_start)
+            node.text_line, node.text_column, node.text = first.line, first.column, text
+            node.label_span = (found.start, found.end)
+            node.declared = _declared_spans(block, found.start, found.end)
+            node.slot = f"l:{address}"
+            node.title = _one_line((text[:found.start] + text[found.end:]).split("\n", 1)[0])
+            node.body_start = _after_line(document, first.line)
+            nodes.append(node)
+            candidates.append((node, first.column + found.start))
     if form.unlabelled == UNLABELLED_DEFAULT:
         _keep_default(default_table(data, entry_id, slugs, row), read, nodes, errors)
     seen: dict[str, Node] = {}
@@ -799,6 +839,12 @@ def structure_nodes(data: bytes) -> list[tuple[str, str]]:
     nodes = [(heading.block.start_line, "heading", heading.text) for heading in sections]
     nodes += [(item.block.start_line, "item", item.text or "") for item in items]
     return [(kind, text) for _, kind, text in sorted(nodes)]
+
+
+def paragraph_texts(data: bytes) -> list[str]:
+    """The text of every paragraph a paragraph rule is matched against (ADR-26.2.26.5): the document's own
+    paragraphs, outside a list and a block quote, in document order."""
+    return [block.text() for block in parse(data).root.children if block.kind == "paragraph" and block.lines]
 
 
 def node_table(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str = DEFAULT_POLICY,

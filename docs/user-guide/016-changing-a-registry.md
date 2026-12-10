@@ -67,6 +67,10 @@ syntax = "{label}. "
 scope = "parent"
 ```
 
+A paragraph can carry a label too: a rule `on = "paragraph"`, shape `code` and syntax `"{label}. "` makes each
+paragraph opening on `D3. ` a node of the section it stands in, addressed `<id>.D3`. A paragraph in a list or a quote
+is none. The rule adds nodes and moves no other Address, and it is never `required`.
+
 Under a declared form the labels are the only addresses of a document. Changing form changes addresses, so:
 
 1. add the label rules, and run `tessr setup validate --worktree`;

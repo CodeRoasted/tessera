@@ -44,7 +44,7 @@ guessing which file a vanished one became.
     pattern the drafts wrote would reach only the registries drafted after it. The rule reaches every Registry,
     changes no configuration, and leaves no `next:` to follow.
   - **Why these four.** They are the names the drafts already leave out. No name is added without a case.
-  - *Amended* on 2026-12-10 (decided, not built; ADR-26.2.26.4): **a path the storage's `include` lists is a
+  - *Amended* on 2026-12-10 (ADR-26.2.26.4): **a path the storage's `include` lists is a
     candidate, whatever its name.** The drafts list a file of the four names there only when it holds labelled
     sections under its Registry's Document form and another file cites or links it, and print a `held:` line where
     only one of the two holds. The rule stands for every file `include` does not list. **What breaks if this is

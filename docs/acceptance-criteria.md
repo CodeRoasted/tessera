@@ -12808,8 +12808,6 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
 
 ## AC-539 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
 
-Decided, not built: the evidence lines of the drafts.
-
 The fixture is a repository holding `docs/decisions/0001-a.md` to `0005-e.md` and `docs/notes.md`, which writes
 `ADR-0002`, `ADR-0003` and `ADR-0004` and the link `[ADR 5](decisions/0005-e.md)`.
 - **One tree, one draft.** `tessr init --plan` run twice, and run again in a second clone of the same commit, prints the
@@ -12826,8 +12824,6 @@ The fixture is a repository holding `docs/decisions/0001-a.md` to `0005-e.md` an
   `prefix [DEC]`, and no `evidence` item exists.
 
 ## AC-540 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
-
-Decided, not built: the prefix proposed from the corpus's citations.
 
 The fixture holds a folder `docs/decisions` of 40 records named `0001-<slug>.md` to `0040-<slug>.md`, and
 documents that write 24 tokens `ADR-00<nn>` naming 18 distinct numbers between 1 and 40, 28 tokens `ADR <n>` with
@@ -12856,8 +12852,6 @@ a space, and 34 links `[ADR <n>](<the record's file>)`, each naming its own file
 
 ## AC-541 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
 
-Decided, not built: the storage key `include`, and a single file drafted as a Registry.
-
 - **The key.** A directory Registry with `candidates = "named"`, template `{PREFIX}-{n}.md` and `include =
   ["roadmap.md"]` at `docs` holds `docs/roadmap.md` as its one candidate: `tessr adopt docs/roadmap.md` adopts it, and
   `tessr check` raises no `E-ENTRY-UNREGISTERED` for any other file of `docs`. A path that `exclude` also covers is
@@ -12880,8 +12874,6 @@ Decided, not built: the storage key `include`, and a single file drafted as a Re
 
 ## AC-542 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
 
-Decided, not built: a file of the four names drafted as a document on evidence.
-
 The fixture holds `docs/design/` with 14 documents named `<subject>.md` and `docs/design/index.md`. Each of them
 has numbered headings `## 1 <Title>` and `### 1.1 <Title>`. `index.md` has 10 numbered headings, and one link of
 another file reads `[Index design §2.1](../design/index.md#21-<slug>)`.
@@ -12900,8 +12892,6 @@ another file reads `[Index design §2.1](../design/index.md#21-<slug>)`.
   ["index.md"]` and no `include`.
 
 ## AC-543 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
-
-Decided, not built: the label rule `on = "paragraph"`.
 
 The fixture is a Registry of design documents whose Document form declares a heading rule `number`, `"{label} "` and
 a paragraph rule `on = "paragraph"`, shape `code`, syntax `"{label}. "`. Document DN-1 holds `## 2 Interfaces`, then

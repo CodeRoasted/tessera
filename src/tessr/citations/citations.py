@@ -33,7 +33,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Collection
 
+from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
+from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
 from ..documents.markdown import (Block, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
                                   split_lines, split_row, written_links)
@@ -556,6 +558,59 @@ def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citatio
     """The tokens of one file as written, a line a directive names included: what a shape judges, a field that cites
     included, and what an adoption reads of a document (C6 judges the line as written, ADR-7.2)."""
     return scan(path, data, pattern, None, DEFAULT_POLICY).citations
+
+
+ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Z][A-Z0-9]{0,7}[- ]0*[1-9][0-9]*")
+"""A token of any prefix the configuration takes, then `-` or one space, then a number (ADR-26.2.26): what a draft
+counts before a prefix is declared, read as `token_pattern` reads a declared one, its leading zeros whatever they are;
+the space is a spelling no key of this build reads (ADR-26.2.26.2)."""
+_READ_ANY = re.compile(r"([A-Z][A-Z0-9]*)([- ])0*([1-9][0-9]*)")
+_TITLE_LINE = re.compile(r" {0,3}# ")
+
+
+def evidence_of(path: str, data: bytes) -> tuple[list[declaring.Written], list[declaring.Written],
+                                                 list[declaring.Linked]]:
+    """What a draft counts in one file of the Citation scope (ADR-26.2.26), in one scan, outside code and the lines
+    its directives leave unread, as `scan_read` reads it: its dashed tokens of any prefix; its tokens written with a
+    space, outside a link's text and outside a level-1 heading, where a record states its own id (`# ADR 29: Use
+    queues`), a declaration and no Citation (ADR-7.2); and its links written on one line, each with its text, the
+    repository path its destination resolves to and its fragment, an external destination left out."""
+    found = scan(path, data, ANY_ID, None, DEFAULT_POLICY)
+    unread = found.unread()
+    lines = split_lines(data)
+    linked: list[declaring.Linked] = []
+    spans: dict[int, list[tuple[int, int]]] = {}
+    for link in found.links:
+        if link.destination_line != link.line or link.line in unread:
+            continue
+        text = lines[link.line - 1].text[link.start:link.destination_start].removeprefix("!").removeprefix("[")
+        for close in ("](<", "]("):
+            if text.endswith(close):
+                text = text[:-len(close)]
+                break
+        else:
+            continue
+        spans.setdefault(link.line, []).append((link.start, link.destination_start))
+        target = resolve_destination(path, link.destination)
+        if target is not None:
+            linked.append(declaring.Linked(path, link.line, text, target.path, target.fragment))
+    dashed: list[declaring.Written] = []
+    spaced: list[declaring.Written] = []
+    for citation in found.citations:
+        if citation.line in unread:
+            continue
+        source = lines[citation.line - 1].text
+        written = source[citation.start:citation.end]
+        match = _READ_ANY.match(written)
+        if match is None:
+            continue
+        token = declaring.Written(path, citation.line, match.group(1), int(match.group(3)), written)
+        if match.group(2) == "-":
+            dashed.append(token)
+        elif not _TITLE_LINE.match(source) and not any(low <= citation.start < high
+                                                       for low, high in spans.get(citation.line, [])):
+            spaced.append(token)
+    return dashed, spaced, linked
 
 
 def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:

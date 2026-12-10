@@ -52,6 +52,26 @@ next: git add .tessera && git commit -m "Declare Tessera registries" && git push
 The draft takes the naming your files already follow, here `{n:04}-{title}.md`. Keep the proposed prefix to keep the
 numbers your files state.
 
+The draft departs from its defaults only on what your documents show, and it prints what it counted. When the prefix
+it would take from the folder's name is not the one your documents write, it proposes theirs, on a line that names the
+evidence:
+
+<!-- replay: not run: a tree the reader holds, its counts their own -->
+
+```
+    prefix [RFC]: 34 links name a file of docs/decisions as RFC <n>, each its own number; 24 tokens RFC-<n> name 18 numbers the folder holds (the folder's name gives DEC)
+```
+
+The file names stating a prefix come first, then links whose text names the number of the file they target, then
+tokens such as `RFC-0028` naming at least 3 numbers, all of the folder's. Evidence below that bar, or evidence that
+contradicts itself, changes nothing: a `held:` line prints it, with the key that would declare it. A token written
+with a space, as `RFC 29`, cites nothing, and a `held:` line counts those too.
+
+Two more proposals rest on evidence. A single file such as `docs/roadmap.md`, with numbered sections that other files
+link by their anchors, is drafted as a Registry of its own, holding that one document. And a `README.md` or `index.md`
+in a declared folder is brought in when it has labelled sections and another file cites it: the draft lists it under
+`include` (UG-15.4). With one of the two, a `held:` line names it and the line that brings it in.
+
 After its questions about folders, `init` judges your documents with the draft and asks about each folder that holds
 findings. Those findings are your debt (section 2).
 
@@ -89,6 +109,8 @@ For a folder `init` does not recognise, or files that follow a numbering of thei
 ```
 tessr setup declare <folder> --prefix <PREFIX> --plan
 ```
+
+Name one markdown file in place of the folder, and `setup declare` drafts a Registry holding that document alone.
 
 It proposes the naming that fits your files and lists those with no number. Once the declaration is on your Default
 branch, `tessr init` adopts the files whose names state a number and lists the others on a `not adopted:` line; `tessr

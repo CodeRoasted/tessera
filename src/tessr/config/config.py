@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 from .. import quantity
-from ..documents.forms import SHAPES, UNLABELLED_NONE, DocumentForm, LabelRule, parse_syntax
+from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHAPES, UNLABELLED_NONE, DocumentForm, LabelRule,
+                              parse_syntax)
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
@@ -25,7 +26,7 @@ from . import wildmatch
 from .template import (DEFAULT_TEMPLATE, NOT_NUMBERED, NUMBERED, BoundTemplate, check as check_name_template, fold_key,
                        parse_template, unportable)
 
-STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates")
+STORAGE_KEYS = ("kind", "path", "file_name", "exclude", "candidates", "include")
 SCHEMA_VERSION = 14
 SCHEMA_FILE = f"schema/tessera-config-{SCHEMA_VERSION}.json"
 
@@ -37,7 +38,7 @@ _SUPPORTED_KEYWORDS = {
 _SUPPORTED_FORMATS = {
     "tessera-git-branch", "tessera-git-remote", "tessera-storage-path", "tessera-name-template",
     "tessera-label-syntax", "tessera-exclude-pattern", "tessera-row-syntax", "tessera-citation-pattern",
-    "tessera-debt-path",
+    "tessera-debt-path", "tessera-include-path",
 }
 DIRECTORY = "directory"
 FILE = "file"
@@ -258,6 +259,15 @@ def _check_format(name: str, value: str, ctx: FormatContext) -> tuple[str, str, 
             f"not one file's repository path ({why})",
             "the path of one file relative to the repository root, as git lists it, never a pattern or a folder",
             'write the path like "docs/notes.md", one entry per file',
+        )
+    if name == "tessera-include-path":
+        why = check_debt_path(value)
+        if why is None:
+            return None
+        return (
+            f"not one file's path below the storage path ({why})",
+            "the path of one file relative to the storage path, matched byte for byte, never a pattern or a folder",
+            'write the path like "roadmap.md", one entry per file',
         )
     if name == "tessera-row-syntax":
         if syntax_fields(value) is not None:
@@ -692,6 +702,9 @@ def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
         if not isinstance(labels, list):
             continue
         for index, rule in enumerate(labels):
+            if isinstance(rule, dict) and rule.get("on") == PARAGRAPH:
+                out.extend(_paragraph_rule(key, index, rule, flagged))
+                continue
             if not isinstance(rule, dict) or rule.get("required") is not True or rule.get("on") == "heading":
                 continue
             path = ("registries", key, "document", "labels", index, "required")
@@ -717,6 +730,25 @@ def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnost
                                   "required = true", found,
                                   f"add required = true to this rule, or remove required from every heading rule of "
                                   f"{form}", "required", path=REGISTRIES_FILE))
+    return out
+
+
+def _paragraph_rule(key: str, index: int, rule: dict[str, Any], flagged: set[str]) -> list[Diagnostic]:
+    """S22 (ADR-4.2, ADR-26.2.26.5): a paragraph rule is of shape `code`, its syntax `"{label}. "` read at the start,
+    and never `required`, since most paragraphs are prose: one `E-CONFIG-SEMANTIC` per key that breaks it, a key the
+    schema already refused not judged again."""
+    wanted = (("shape", PARAGRAPH_SHAPE, f'shape = "{PARAGRAPH_SHAPE}"'),
+              ("syntax", PARAGRAPH_SYNTAX, f'syntax = "{PARAGRAPH_SYNTAX}"'), ("at", "start", 'at = "start", or no at'),
+              ("required", False, "no required"))
+    out = []
+    for name, value, expected in wanted:
+        path = ("registries", key, "document", "labels", index, name)
+        if name not in rule or rule[name] == value or f"{REGISTRIES_FILE}#{dotted(path)}" in flagged:
+            continue
+        out.append(Diagnostic("E-CONFIG-SEMANTIC", f"{REGISTRIES_FILE}#{dotted(path)}",
+                              f"a paragraph rule takes {expected}", expected, f"{name} = {describe(rule[name])}",
+                              f'write {expected} in this rule: a paragraph opens with its label and ". "',
+                              "S22", path=REGISTRIES_FILE))
     return out
 
 
@@ -776,16 +808,27 @@ def _file_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnosti
                     "no rows table on a directory registry", "a rows table",
                     f'remove [registries.{key}.rows], or set registries.{key}.storage.kind = "file"')
             if kind == FILE:
-                for name in ("file_name", "exclude", "candidates"):
+                for name in ("file_name", "exclude", "candidates", "include"):
                     if name in where:
                         sem(REGISTRIES_FILE, _storage_path(key, name), "S5", f"`{name}` is set on a file storage",
-                            "file_name, exclude and candidates on directory storages only", f"key `{name}`",
+                            "file_name, exclude, candidates and include on directory storages only", f"key `{name}`",
                             f"remove `{name}` from [registries.{key}.storage]")
                 if "reused" in decl:
                     sem(REGISTRIES_FILE, ("registries", key, "reused"), "S5",
                         "a reused table is set on a file registry, whose rows have no history read",
                         "reused on directory registries only", "a reused table",
                         f"remove [registries.{key}.reused]")
+            elif isinstance(where.get("include"), list) and isinstance(where.get("exclude"), list):
+                patterns = [pattern for pattern in where["exclude"] if isinstance(pattern, str)]
+                for index, listed in enumerate(where["include"]):
+                    covering = next((pattern for pattern in patterns
+                                     if isinstance(listed, str) and wildmatch.matches(pattern, listed)), None)
+                    if covering is not None:
+                        sem(REGISTRIES_FILE, (*_storage_path(key, "include"), index), "S21",
+                            "a path include lists is one exclude leaves out",
+                            "each include path outside every exclude pattern",
+                            f"{describe(listed)}, which exclude's {describe(covering)} covers",
+                            f"remove it from include, or the pattern from exclude, in [registries.{key}.storage]")
         if isinstance(rows, dict) and rows.get("on") in ROW_KEYS:
             on = rows["on"]
             for name in sorted(rows):
@@ -1040,6 +1083,9 @@ class Registry:
     candidates: str = CANDIDATES_ALL
     """Which files under a directory storage are candidates (ADR-5.2): every markdown file (`"all"`), or exactly the
     files its file-name template names (`"named"`)."""
+    include: tuple[str, ...] = ()
+    """`storage.include` (ADR-26.2.26.3): exact paths relative to the storage path, each a candidate whatever
+    `candidates` and the names of `NEVER_ENTRIES` say, so long as it is a markdown file the tree holds."""
     cite_policy: str = RELAXED
     """`cite_policy` (ADR-7.2): `relaxed`, a Citation of its prefix reads the number after it whatever its leading
     zeros; `strict`, a padded id cites nothing and is a finding (`E-CITE-PADDED`, `E-CITE-WIDTH`)."""
@@ -1134,13 +1180,19 @@ class Registry:
         its way or not, a date lead aside (UGD-16.1, step 2): a candidate of a `"named"` storage (ADR-5.2)."""
         return self.template.parse(self.locator(path)).kind != NOT_NUMBERED
 
+    def included(self, path: str) -> bool:
+        """Whether `storage.include` lists the repository path `path` (ADR-26.2.26.3), byte for byte below the
+        storage path."""
+        return bool(self.include) and not self.is_file and self.contains(path) and self.locator(path) in self.include
+
     def holds(self, path: str) -> bool:
         """Whether a repository path is one of this registry's files (UGD-7.1): any file under a directory
-        registry's storage path, of a `"named"` storage only those its template names or a draft (ADR-5.2), a file
-        registry's one file."""
+        registry's storage path, of a `"named"` storage only those its template names, a draft, or a path `include`
+        lists (ADR-5.2, ADR-26.2.26.3), a file registry's one file."""
         if self.is_file:
             return path == self.path
-        return self.contains(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None)
+        return self.contains(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None
+                                        or self.included(path))
 
     def excluded(self, locator: str) -> bool:
         return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
@@ -1155,7 +1207,7 @@ class Registry:
         the template does not number (ADR-5.2): no candidate, whatever the `exclude` list says. A file the template
         numbers, `{PREFIX}-{n:03}-{title}/README.md` among them, is a candidate as any other."""
         return (not self.is_file and path.rsplit("/", 1)[-1] in NEVER_ENTRIES
-                and self.template.parse(self.locator(path)).kind != NUMBERED)
+                and self.template.parse(self.locator(path)).kind != NUMBERED and not self.included(path))
 
     def follows(self, path: str) -> bool:
         """Whether an exact move of an Entry's file to `path` is followed (UG-9.2): to a candidate, and, under
@@ -1174,7 +1226,8 @@ class Registry:
     def _document(self, path: str) -> bool:
         """A candidate as UG-15.3 defines it, a draft included: a markdown file under the storage path, not excluded,
         and under `"named"` a name the template names or a draft's (ADR-5.2)."""
-        return self._markdown(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None)
+        return self._markdown(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None
+                                         or self.included(path))
 
     def scopes(self, path: str) -> bool:
         """Whether an untracked file at `path` joins the working tree's citation scope (ADR-26.2.17): a file
@@ -1240,10 +1293,10 @@ def make_registry(key: str, prefix: str, title: str, counter_start: int, path: s
                   peers: tuple[str, ...] = (), lifetime: str = DURABLE, max_age: int | None = None,
                   shape: Shape | None = None, check_links: bool = True, names: tuple[str, ...] = (),
                   description: str | None = None, candidates: str = CANDIDATES_ALL,
-                  cite_policy: str = RELAXED) -> Registry:
+                  cite_policy: str = RELAXED, include: tuple[str, ...] = ()) -> Registry:
     template = parse_template(DEFAULT_TEMPLATE if file_name is None else file_name).bind(prefix)
     return Registry(key, prefix, title, counter_start, path, template, slugs, form, exclude, kind, rows, peers,
-                    lifetime, max_age, shape, check_links, names, description, candidates, cite_policy)
+                    lifetime, max_age, shape, check_links, names, description, candidates, include, cite_policy)
 
 
 def row_form(declaration: dict[str, Any] | None) -> RowForm | None:
@@ -1547,7 +1600,7 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
                                         decl.get("lifetime", DURABLE), decl.get("max_age"), shape_of(decl.get("shape")),
                                         decl.get("check_links", True), tuple(decl.get("names", ())),
                                         decl.get("description"), where.get("candidates", CANDIDATES_ALL),
-                                        decl.get("cite_policy", RELAXED))
+                                        decl.get("cite_policy", RELAXED), tuple(where.get("include", ())))
         if "reused" in decl:
             registries[key] = replace(registries[key], reused=tuple(sorted(
                 (int(number), commit.lower()) for number, commit in decl["reused"].items())))

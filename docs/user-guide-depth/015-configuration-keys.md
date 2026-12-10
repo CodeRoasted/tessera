@@ -192,7 +192,7 @@ These are the keys every configuration holds, and the ones each Registry needs:
 | `registries.<key>.lifetime` | Optional: `"durable"` or `"temporary"`, default `"durable"` (UG-13). |
 | `registries.<key>.max_age` | Optional integer, 1 to 3,650 (days), temporary registries only: the age past which `tessr status` gives a notice (UG-13.4). |
 | `registries.<key>.document` | Optional table: a declared Document form. Without it, the Registry uses the Default form (UGD-8.1). When present, it holds `kind = "markdown"`, at least one `labels` entry, and optionally `unlabelled`, which is `"none"` (the default) or `"default"`. It is refused on a Registry of table rows. |
-| `registries.<key>.document.labels[]` | Required: `on` (`"heading"` or `"item"`), `shape` (`"number"`, `"section"`, `"code"`, `"token"`) and `syntax` (the format `tessera-label-syntax`, section 9). Optional: `at` (`"start"` or `"end"`), `scope` (`"entry"` or `"parent"`) and `required` (boolean, headings only; marked on one heading rule, it is marked on every heading rule of the form, section 9). |
+| `registries.<key>.document.labels[]` | Required: `on` (`"heading"`, `"item"` or `"paragraph"`; a paragraph rule is of shape `code` and syntax `"{label}. "` at the start, and never `required`, S22), `shape` (`"number"`, `"section"`, `"code"`, `"token"`) and `syntax` (the format `tessera-label-syntax`, section 9). Optional: `at` (`"start"` or `"end"`), `scope` (`"entry"` or `"parent"`) and `required` (boolean, headings only; marked on one heading rule, it is marked on every heading rule of the form, section 9). |
 | `registries.<key>.rows` | Required for a File registry, refused otherwise: `on = "heading"` with `level` (1 to 6) and `syntax` (default `"{id} — {title}"`), or `on = "table"` with `column`, `key` (`"id"` or `"text"`) and, with `key = "id"`, `title_column`. |
 | `registries.<key>.check_links` | Optional boolean, default `true`. `false` leaves the links written in this Registry's files unjudged by `check`'s link check (UGD-7.1). `tessr status` then gives a links notice. `init`, `setup declare`, `setup detect` and `registry move` write `false` for a Registry they declare over documents that hold a link `check` would refuse. Otherwise they write no line (UGD-2). |
 | `citations.exclude` | Optional list of git wildmatch patterns relative to the repository root; matched files are outside the Citation scope. |
@@ -250,6 +250,7 @@ A Registry's `storage` table is `[registries.<key>.storage]`.
 | `registries.<key>.storage.path` | Required; the format `tessera-storage-path` (section 9), or `.` alone for the repository root. For a File registry, one `.md` file. |
 | `registries.<key>.storage.file_name` | Directory only; a file-name template (UGD-16.1), default `"{PREFIX}-{n}.md"`. |
 | `registries.<key>.storage.exclude` | Directory only; git wildmatch patterns relative to `path`; excluded files are outside the Registry. |
+| `registries.<key>.storage.include` | Directory only; optional list of unique exact paths, relative to `path`, each a candidate whatever `candidates` and the four names say (UG-15.4). A path the tree does not hold, or no `.md` file, is no candidate and raises no finding. A path `exclude` covers is refused (S21). |
 | `registries.<key>.storage.candidates` | Directory only; `"all"`, the default, or `"named"`. `path = "."` takes `"named"` alone. |
 
 Under `candidates = "all"`, a directory Registry's candidates are the `.md` files under its path, at any depth. Under
@@ -283,7 +284,7 @@ A string that breaks the rule is refused with `E-CONFIG-SCHEMA` at its key. A ti
 status` (UGD-17) and as a name in `brief`. Where a Global registry is declared, the strings a Registry's `names` lists
 are judged as names too (UGD-12).
 
-## 8. The rules across keys, S1 to S15
+## 8. The rules across keys, S1 to S22
 
 These rules are checked after the schema. Each break is refused with `E-CONFIG-SEMANTIC`.
 
@@ -295,7 +296,7 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   `adr-{n:03}-{title}.md` and `rulings`
   at `docs/rulings` both validate, and `{title}/{PREFIX}-{n}.md` at `.` beside `docs/rulings` is refused. A storage at
   `.` declares `candidates = "named"`.
-- S5. `file_name`, `exclude` and `candidates` are refused on a file storage.
+- S5. `file_name`, `exclude`, `candidates` and `include` are refused on a file storage.
 - S6. A Registry has a `rows` table if and only if its storage is a file.
 - S8. A File registry's path is not a candidate of any directory Registry.
 - S9. A `rows` table carries only the keys its `on` allows and requires (`title_column` exactly when `key = "id"`). A
@@ -312,11 +313,15 @@ These rules are checked after the schema. Each break is refused with `E-CONFIG-S
   rule, a storage with `candidates = "named"` holds only the files its template names. The Global registry's
   `rows.aliases` is not its `rows.column`.
 - S15. `citations.debt` names each file once.
+- S21. No path `storage.include` lists is covered by a pattern of the same storage's `exclude`.
+- S22. A label rule `on = "paragraph"` is of shape `code`, its syntax `"{label}. "`, read at the start, and it is
+  never `required`.
 
 A field's `cites` that names the Global registry's key is refused `E-CONFIG-SCHEMA` at that key. No rule of this list
 refuses it: a name is cited by writing it (UG-12.2).
 
-S2, S4 and S7 are retired. No rule bears those numbers.
+S2, S4 and S7 are retired. No rule bears those numbers. S16 to S20 are decided and not built: the keys they relate
+are not in this schema.
 
 ## 9. Where an error points, and what each format accepts
 

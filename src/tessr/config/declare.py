@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib import resources
 
+from .. import quantity
 from ..foundation.errors import operand
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
@@ -410,3 +411,340 @@ def folder_facts(found: Folder, numbered_twice: str | None, holder: str | None) 
     if numbered_twice is not None:
         return f"{counted} titled under {numbered_twice}, the prefix of {holder}"
     return f"{counted} ({found.prefix})" if found.prefix is not None else counted
+
+
+# -- the evidence a draft reads in the tree (ADR-26.2.26) ------------------------------------------------------------
+
+DISTINCT_LEAST = 3
+"""The distinct numbers dashed tokens of a prefix name, at least, every one a number of one folder, to bind the prefix
+to that folder without a link (ADR-26.2.26.2); two are held, one is no evidence (`UTF-8`)."""
+PREFIX_KEY = "prefix"
+SPACED_KEY = "cite_separator"
+"""The key a `held:` line on the tokens written with a space names (ADR-4.2): none takes them in this build."""
+LINK_TOKEN = re.compile(r"(?<![A-Za-z0-9_])(?:([A-Z][A-Z0-9]{0,7})[- ]|([A-Z]{1,8}))(0*[1-9][0-9]*)(?![A-Za-z0-9_])")
+"""A token of a link's text that names a file's number (ADR-26.2.26.2): a prefix the configuration takes, then `-`,
+one space or nothing, then digits holding one other than `0`, whatever their padding; written with nothing between
+them, the prefix is letters alone, so `ADR29` reads `ADR` and 29."""
+
+
+@dataclass(frozen=True)
+class Written:
+    """A token of the Citation scope as written (ADR-26.2.26): its file and line, the prefix and the number it reads,
+    and its text."""
+
+    path: str
+    line: int
+    prefix: str
+    number: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Linked:
+    """A link of the Citation scope (ADR-26.2.26.2): its file and line, its text between the brackets, the
+    repository path its destination resolves to, its query left out, and its fragment, percent-decoded, None for
+    none."""
+
+    path: str
+    line: int
+    text: str
+    target: str
+    fragment: str | None = None
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """A value the tree's evidence sets, or holds (ADR-26.2.26.1): the key, the value, the line `init` prints and
+    the counts that line prints."""
+
+    key: str
+    value: str
+    line: str
+    counts: tuple[tuple[str, int], ...]
+
+    def to_json(self) -> dict[str, object]:
+        return {"key": self.key, "value": self.value, "line": self.line, "counts": dict(self.counts)}
+
+
+@dataclass(frozen=True)
+class PrefixReading:
+    """What the evidence says of one numbered folder's prefix (ADR-26.2.26.2): the prefix it proposes, None for
+    today's default, with its evidence; and every value held, each with its line."""
+
+    prefix: str | None
+    evidence: Evidence | None
+    held: tuple[Evidence, ...]
+
+
+@dataclass
+class _Bound:
+    """What binds one prefix to one folder: the file names stating it, the anchored links, the links that write it
+    with a number other than their file's, and its dashed tokens."""
+
+    names: int = 0
+    links: list[Linked] | None = None
+    contradicting: list[Linked] | None = None
+
+
+def folder_numbers(found: Folder) -> dict[str, int]:
+    """Each markdown file of `found` by name, with the number a candidate template reads in it (`N`, ADR-26.2.26.2):
+    the names the template the draft proposes numbers, a name stating no number left out."""
+    out = {}
+    for name in found.files:
+        stated = stated_number("", found.prefix or _UNSTATED, name)
+        if stated is not None:
+            out[name] = stated.number
+    return out
+
+
+def link_tokens(text: str) -> dict[str, list[int]]:
+    """The numbers each prefix's tokens in a link's text read (`LINK_TOKEN`), in order, by prefix."""
+    out: dict[str, list[int]] = {}
+    for match in LINK_TOKEN.finditer(text):
+        out.setdefault(match.group(1) or match.group(2), []).append(int(match.group(3)))
+    return out
+
+
+def _tokens_phrase(prefix: str, tokens: list[Written], held: set[int]) -> str:
+    distinct = {token.number for token in tokens if token.number in held}
+    return (f"{quantity(len(tokens), 'token', 'tokens')} {prefix}-<n> name "
+            f"{quantity(len(distinct), 'number', 'numbers')} the folder holds")
+
+
+def _links_phrase(prefix: str, folder: str, links: list[Linked]) -> str:
+    return f"{quantity(len(links), 'link names', 'links name')} a file of {folder} as {prefix} <n>, each its own number"
+
+
+def _names_phrase(prefix: str, count: int) -> str:
+    return f"{quantity(count, 'file name states', 'file names state')} {prefix}"
+
+
+def _counts(names: int, links: int, tokens: list[Written], numbers: set[int]) -> tuple[tuple[str, int], ...]:
+    return (("names", names), ("links", links), ("tokens", len(tokens)),
+            ("numbers", len({token.number for token in tokens if token.number in numbers})))
+
+
+def _held(prefix: str, folder: str, why: str, counts: tuple[tuple[str, int], ...]) -> Evidence:
+    return Evidence(PREFIX_KEY, prefix, f"held: prefix {prefix} for {folder}: {why}; prefix = \"{prefix}\" declares it",
+                    counts)
+
+
+def read_prefixes(folders: list[Folder], dashed: list[Written], links: list[Linked],
+                  defaults: dict[str, str | None]) -> dict[str, PrefixReading]:
+    """The prefix the tree's own citations give each folder of `defaults` (ADR-26.2.26.2), by its path, `defaults`
+    holding today's default prefix of each, None for none: the prefix the file names state (`Folder.prefix`); else
+    the one prefix an anchored link binds, a link of the Citation scope whose destination is a file of the folder and
+    whose text holds exactly one token of it reading that file's number; else the one prefix whose dashed tokens
+    (`dashed`) name at least `DISTINCT_LEAST` distinct numbers, every one a number of the folder and of no other
+    numbered folder of `folders`; else the default. A value of a later rank never overrides an earlier one, and gets a
+    `held:` line where it differs. An anchored binding is held, at every rank, when a link writes the prefix with a
+    number other than its file's, when a link binds it to another folder, or when a link binds another prefix to the
+    folder; two values of one rank are both held, and the default stands. Tokens naming two distinct numbers of the
+    folder are held; one names no number. The default itself is never held: it stands without evidence; and the
+    dashed tokens of a prefix another folder of `folders` states in its names, or is recognised by, are that folder's
+    evidence, never this one's. Pure: the same inputs give the same reading, byte for byte."""
+    numbered = {found.path: folder_numbers(found) for found in folders}
+    numbered = {path: numbers for path, numbers in numbered.items() if numbers}
+    anchored: dict[str, dict[str, _Bound]] = {}
+    for link in links:
+        folder, _, name = link.target.rpartition("/")
+        if name not in numbered.get(folder, {}):
+            continue
+        for prefix, read in link_tokens(link.text).items():
+            if len(read) != 1:
+                continue
+            bound = anchored.setdefault(folder, {}).setdefault(prefix, _Bound(links=[], contradicting=[]))
+            (bound.links if read[0] == numbered[folder][name] else bound.contradicting).append(link)
+    by_prefix: dict[str, list[Written]] = {}
+    for token in dashed:
+        by_prefix.setdefault(token.prefix, []).append(token)
+    out = {}
+    for found in folders:
+        if found.path not in defaults:
+            continue
+        owned = {other.prefix for other in folders if other.path != found.path and other.prefix is not None} | {
+            other.recognised[1] for other in folders if other.path != found.path and other.recognised is not None}
+        out[found.path] = _read_folder(found, numbered, anchored,
+                                       {prefix: tokens for prefix, tokens in by_prefix.items() if prefix not in owned},
+                                       defaults[found.path])
+    return out
+
+
+def _read_folder(found: Folder, numbered: dict[str, dict[str, int]], anchored: dict[str, dict[str, _Bound]],
+                 by_prefix: dict[str, list[Written]], default: str | None) -> PrefixReading:
+    folder = found.path
+    numbers = set(numbered.get(folder, {}).values())
+    if not numbers:
+        return PrefixReading(None, None, ())
+    held: list[Evidence] = []
+    mine = anchored.get(folder, {})
+    bound_links = {prefix: bound for prefix, bound in mine.items() if bound.links}
+    barred: set[str] = set()
+    for prefix, bound in sorted(mine.items()):
+        tokens = by_prefix.get(prefix, [])
+        counts = _counts(0, len(bound.links or []), tokens, numbers)
+        if bound.contradicting:
+            first = bound.contradicting[0]
+            more = f" and {len(bound.contradicting) - 1} more" if len(bound.contradicting) > 1 else ""
+            held.append(_held(prefix, folder, f"{first.path}:{first.line} links {first.target} as {first.text}, a "
+                                              f"file of another number{more}", counts))
+            barred.add(prefix)
+            continue
+        elsewhere = sorted(other for other, bound_there in anchored.items()
+                           if other != folder and (bound_there.get(prefix) or _Bound()).links)
+        if elsewhere and bound.links:
+            held.append(_held(prefix, folder, f"links bind it to {folder} and to {', '.join(elsewhere)}", counts))
+            barred.add(prefix)
+    if len(bound_links) > 1:
+        for prefix in sorted(set(bound_links) - barred):
+            others = ", ".join(sorted(set(bound_links) - {prefix}))
+            held.append(_held(prefix, folder, f"{_links_phrase(prefix, folder, bound_links[prefix].links or [])}; "
+                                              f"links bind {folder} to {others} too, so neither is proposed",
+                              _counts(0, len(bound_links[prefix].links or []), by_prefix.get(prefix, []), numbers)))
+        barred |= set(bound_links)
+    unanchored: dict[str, list[Written]] = {}
+    for prefix, tokens in sorted(by_prefix.items()):
+        if prefix in barred:
+            continue
+        distinct = {token.number for token in tokens}
+        inside = distinct & numbers
+        counts = _counts(0, 0, tokens, numbers)
+        if len(distinct) == 2 and distinct <= numbers:
+            held.append(_held(prefix, folder, f"{_tokens_phrase(prefix, tokens, numbers)}, and "
+                                              f"{DISTINCT_LEAST} distinct numbers propose it", counts))
+        elif len(distinct) >= DISTINCT_LEAST and distinct <= numbers:
+            shared = sorted(other for other, held_there in numbered.items()
+                            if other != folder and distinct <= set(held_there.values()))
+            if shared:
+                held.append(_held(prefix, folder, f"{_tokens_phrase(prefix, tokens, numbers)}, numbers "
+                                                  f"{', '.join(shared)} holds too", counts))
+            else:
+                unanchored[prefix] = tokens
+        elif len(inside) >= DISTINCT_LEAST:
+            outside = [token for token in tokens if token.number not in numbers]
+            more = " …" if len(outside) > 1 else ""
+            held.append(_held(prefix, folder, f"{_tokens_phrase(prefix, tokens, numbers)}, and "
+                                              f"{quantity(len(outside), 'token names', 'tokens name')} no file of "
+                                              f"it ({outside[0].text}{more})", counts))
+    named = found.prefix if found.prefix is not None and found.prefix not in barred else None
+    anchored_free = {prefix: bound for prefix, bound in bound_links.items() if prefix not in barred}
+    ranks = [{named: "names"} if named is not None else {}, {prefix: "links" for prefix in anchored_free},
+             {prefix: "tokens" for prefix in unanchored}]
+    proposed: str | None = None
+    for rank in ranks:
+        if len(rank) > 1:
+            for prefix in sorted(rank):
+                others = ", ".join(sorted(set(rank) - {prefix}))
+                held.append(_held(prefix, folder, f"{_tokens_phrase(prefix, unanchored[prefix], numbers)}; "
+                                                  f"{others} has evidence too, so neither is proposed",
+                                  _counts(0, 0, unanchored[prefix], numbers)))
+            break
+        if rank:
+            proposed = next(iter(rank))
+            break
+    for rank in ranks:
+        for prefix, kind in sorted(rank.items()):
+            if prefix == proposed or proposed is None:
+                continue
+            phrase = (_links_phrase(prefix, folder, anchored_free[prefix].links or []) if kind == "links"
+                      else _tokens_phrase(prefix, unanchored[prefix], numbers))
+            held.append(_held(prefix, folder, f"{phrase}; {_source(proposed, ranks, folder)}, which comes first",
+                              _counts(0, len(anchored_free.get(prefix, _Bound(links=[])).links or []),
+                                      unanchored.get(prefix, []), numbers)))
+    held = [item for item in held if item.value != default]
+    if proposed is None:
+        return PrefixReading(None, None, tuple(held))
+    names = sum(1 for name in numbered[folder] if _stated(name)[1] == proposed)
+    links = anchored_free.get(proposed, _Bound(links=[])).links or []
+    tokens = by_prefix.get(proposed, [])
+    parts = ([_names_phrase(proposed, names)] if names else []) + ([_links_phrase(proposed, folder, links)] if links
+                                                                     else [])
+    parts += [_tokens_phrase(proposed, tokens, numbers)] if tokens else []
+    given = f" (the folder's name gives {default})" if default is not None and default != proposed else ""
+    line = f"prefix [{proposed}]: {'; '.join(parts)}{given}"
+    return PrefixReading(proposed, Evidence(PREFIX_KEY, proposed, line, _counts(names, len(links), tokens, numbers)),
+                         tuple(held))
+
+
+def _source(proposed: str, ranks: list[dict[str, str]], folder: str) -> str:
+    """What sets `proposed`, as a `held:` line on a later rank names it."""
+    kind = next(rank[proposed] for rank in ranks if proposed in rank)
+    return {"names": f"the file names state {proposed}", "links": f"links name the files of {folder} as {proposed}",
+            "tokens": f"dashed tokens name {proposed}"}[kind]
+
+
+def refused_prefix(reading: PrefixReading, folder: str, why: str) -> PrefixReading:
+    """`reading` with its prefix held for `why`, a rule of the configuration it breaks (ADR-26.2.26.2): no prefix
+    proposed, today's default kept."""
+    evidence = reading.evidence
+    if evidence is None:
+        return reading
+    found = evidence.line.split(": ", 1)[1]
+    return PrefixReading(None, None, (*reading.held, _held(evidence.value, folder, f"{found}; {why}", evidence.counts)))
+
+
+def spaced_held(prefix: str, spaced: list[Written]) -> Evidence | None:
+    """The `held:` line on the tokens of `prefix` written with a space outside a link's text (ADR-26.2.26.2): no key
+    of this build reads them, so they cite nothing; None when there are none."""
+    tokens = [token for token in spaced if token.prefix == prefix]
+    if not tokens:
+        return None
+    verb = "it cites" if len(tokens) == 1 else "they cite"
+    return Evidence(SPACED_KEY, prefix,
+                    f"held: {quantity(len(tokens), 'token writes', 'tokens write')} {prefix} <n> with a space; "
+                    f"Tessera reads an id written with a dash, so {verb} nothing",
+                    (("tokens", len(tokens)), ("numbers", len({token.number for token in tokens}))))
+
+
+INCLUDE_KEY = "include"
+
+
+def labelled_nodes(kinds: Iterable[str]) -> str:
+    """The labelled nodes of a document counted by kind, as a line of evidence names them (`10 labelled headings, 3
+    labelled paragraphs`), headings first; `0 labelled nodes` for none."""
+    counted: dict[str, int] = {}
+    for kind in kinds:
+        counted[kind] = counted.get(kind, 0) + 1
+    words = {"heading": ("labelled heading", "labelled headings"), "item": ("labelled item", "labelled items"),
+             "paragraph": ("labelled paragraph", "labelled paragraphs")}
+    parts = [quantity(counted[kind], *words[kind]) for kind in words if kind in counted]
+    return ", ".join(parts) if parts else "0 labelled nodes"
+
+
+def reserved_evidence(key: str, locator: str, path: str, nodes: list, citing: list[Linked]) -> Evidence:
+    """The line on a file of the four names a draft reads (ADR-26.2.26.4): with both pieces of evidence, the
+    `include` that brings it in and what shows it; with one, its `held:` line, naming the file, what it holds and the
+    `include` line that brings it in."""
+    held = f"{labelled_nodes(node.kind for node in nodes)}, {quantity(len(citing), 'link', 'links')} from another file"
+    counts = (("nodes", len(nodes)), ("links", len(citing)))
+    if nodes and citing:
+        return Evidence(INCLUDE_KEY, locator, f"include [{locator}]: {path}: {held}", counts)
+    return Evidence(INCLUDE_KEY, locator, f"held: {path}: {held}; include = [\"{locator}\"] in "
+                                          f"[registries.{key}.storage] brings it in", counts)
+
+
+@dataclass(frozen=True)
+class SingleReading:
+    """What a draft reads of one markdown file as a document of its own (ADR-26.2.26.3): the key, prefix and title
+    its recognised stem gives, None for a stem the draft does not recognise; its line, the evidence that declares it
+    or the `held:` line that names the declaration; and whether it is held."""
+
+    recognised: tuple[str, str, str] | None
+    evidence: Evidence
+    held: bool
+
+
+def single_reading(path: str, recognised_as: tuple[str, str, str] | None, headings: int,
+                   into: list[Linked]) -> SingleReading:
+    """A markdown file whose own heading rule labels `headings` headings and which the links `into` target by an
+    anchor of one of them (ADR-26.2.26.3): declared when its stem is recognised and a link targets it, else held, its
+    line naming the `tessr setup declare` that declares it, `--prefix <PREFIX>` for a stem not recognised."""
+    seen = f"{quantity(headings, 'labelled heading', 'labelled headings')} and " \
+           f"{quantity(len(into), 'link into them', 'links into them')}"
+    counts = (("headings", headings), ("links", len(into)))
+    if recognised_as is not None and into:
+        return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"{path}: a document cited by section: {seen}",
+                                                     counts), False)
+    declare = f"tessr setup declare {operand(path)}" + (" --prefix <PREFIX>" if recognised_as is None else "")
+    return SingleReading(recognised_as, Evidence(INCLUDE_KEY, path, f"held: {path}: {seen}; to declare it as a "
+                                                                    f"registry: {declare}", counts), True)

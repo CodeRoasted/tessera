@@ -3879,7 +3879,7 @@ bullets of this record then lose their marks.
 
 ### 2.26. The drafts propose what the tree's own citations show, and print what they saw
 
-Decided, not built (2026-12-10). An adoption run on 2026-12-10 ran `tessr init` on a generated documentation set of 57
+Decided on 2026-12-10, and built but for the value `cite_separator = "space"` (2.26.2). An adoption run on 2026-12-10 ran `tessr init` on a generated documentation set of 57
 files and 228 cross-references: 40 records in the adr-tools layout, 15 unnumbered design documents with numbered
 sections and `D<n>.` decision paragraphs, and one roadmap file. The draft proposed the prefix `DEC` from the folder's
 name, where the corpus writes `ADR-0028` 24 times and links a record as `[ADR 29](0029-….md)` 34 times. It proposed
