@@ -2141,7 +2141,7 @@ def drafting_pull_request(world) -> tuple[Path, Path, Path]:
 
 
 def close_the_task(world, main: Path) -> None:
-    """The Default branch removes ITEM-2's row, the task done, as tessera-private#36 removed TASK-14's."""
+    """The Default branch removes ITEM-2's row, the task done, as tessera-private#36 removed a task's row."""
     from support.restore import land
 
     world.git(main, "pull", "-q", "origin", "main")
