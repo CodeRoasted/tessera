@@ -170,7 +170,7 @@ with, including on the commits that change the configuration itself.
   of structural change from the tree, each in a commit that holds no other kind: the schema bump, the relocation,
   the declaration, a prefix change being the declaration's prefix case, and the form change, below. Only the
   judging follows the tree: the allocator, convergence and every side effect read the Desired state (ADR-1).
-  - *Amended* on 2026-12-09 (RUL-208; decided, not built): **a fetch is no side effect on what others
+  - *Amended* on 2026-12-09 (RUL-208): **a fetch is no side effect on what others
     read.** It writes this clone's view alone, so it reads the Coordinate before it fetches and, while a bump is still
     in flight after it, the configuration the bump is judged with (the schema bump, below).
 - **The schema bump** (RUL-77): when this tool cannot read the Desired state (another schema, only
@@ -183,7 +183,7 @@ with, including on the commits that change the configuration itself.
   change is not refused (RUL-78). The comparison reads the Desired state's `registries.toml` as plain TOML, since
   this tool cannot load it. A `storage` table is not compared: a storage a bump changes is judged as a relocation's
   is, by the tree's own configuration, where an Entry that no longer binds is refused.
-  - *Amended* on 2026-12-09 (RUL-208; decided, not built): **what the other verbs read while a bump is
+  - *Amended* on 2026-12-09 (RUL-208): **what the other verbs read while a bump is
     in flight.**
     - **The fetch.** `tessr system fetch`, the lazy fetch and the fetch `tessr sync` starts locate the remote and
       the Default branch from the working tree's pointers, read as plain TOML, and fetch the Default branch, the

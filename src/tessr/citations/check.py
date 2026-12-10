@@ -578,6 +578,11 @@ def _tree_config(git: Git, tree: Tree) -> tuple[dict[str, bytes], list[Diagnosti
     return {REGISTRIES_FILE: data}, []
 
 
+COORDINATE_TABLES = ("allocator", "project", "scopes")
+"""The tables a fetch reads during a schema bump in flight from the bump's own configuration (RUL-208): the Coordinate
+and the foreign scopes. A bump that changes one is refused `E-CHECK-BUMP` (`_bump_changes`)."""
+
+
 def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
     """What a schema bump changes besides the schema (UGD-7.1), the two registries files read as plain TOML:
     the registry set (keys and prefixes), the `[global]` table, `citations.exclude`, a registry's document form, and
@@ -587,7 +592,10 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
     none). A list is compared as written. The bump to schema 14 renames `citations.record` to `citations.history`
     (ADR-26.2.25): the desired configuration's history is the list under either name, so the rename alone is the bump's
     shape and no change beside it. `max_age` is not compared: it changes no verdict of `check`; nor is a storage
-    table, which a relocation's judging covers (ADR-8.2)."""
+    table, which a relocation's judging covers (ADR-8.2). The `[allocator]`, `[project]` and `[scopes]` tables are
+    compared whole, as written (RUL-208, point 6): a fetch during the bump reads the Coordinate and the scopes from the
+    bump's own configuration, so a bump `check` accepts locates the Default branch and declares the scopes the Desired
+    state does."""
     def declared(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
         registries = document.get("registries")
         return {key: decl for key, decl in registries.items() if isinstance(decl, dict)} \
@@ -625,6 +633,7 @@ def _bump_changes(desired: dict[str, Any], judged: dict[str, Any]) -> list[str]:
         out.append("links.untracked")
     if desired.get("global") != judged.get("global"):
         out.append("the global registry")
+    out.extend(f"the {table} table" for table in COORDINATE_TABLES if desired.get(table) != judged.get(table))
     shared = sorted(set(before) & set(after))
     out.extend(f"the document form of registry {key}" for key in shared
                if before[key].get("document") != after[key].get("document"))

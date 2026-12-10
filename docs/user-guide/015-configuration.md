@@ -115,8 +115,17 @@ numbering of its own, so a Registry inside another's folder is declared by two c
 
 ## 5. When the schema changes
 
-A new version of `tessr` that reads another schema refuses your configuration `E-CONFIG-SCHEMA` until you move it to
-that schema, in one commit of its own.
+A new version of `tessr` reads one schema. Move your configuration to it in one commit of its own, the schema bump,
+which changes nothing else. Until the bump lands on your Default branch, that version:
+
+- fetches as before, with `tessr system fetch` or the fetch `tessr check` makes, and reads your working tree's
+  configuration in place of the Default branch's. The configuration line reads `worktree (default branch at schema
+  <n>, this tool reads schema <m>)`;
+- judges the bump with its own configuration (UGD-7.1);
+- refuses every command that writes a Ledger or a tracked file, `E-CONFIG-SCHEMA` at the Default branch's `schema`
+  key, after any fetch it makes: `tessr sync`, `tessr draft stop`, `tessr mint`, `tessr retire`, `tessr adopt`,
+  `tessr setup converge` and the `tessr ledger` commands. Land the bump first, or run the command with a `tessr` of
+  your Default branch's schema until the bump lands.
 
 More: `tessr help setup validate`, `tessr help setup declare`, `tessr help setup detect`, `tessr help setup
 converge`, `tessr explain UC-3.13`.
