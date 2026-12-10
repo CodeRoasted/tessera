@@ -313,14 +313,21 @@ def _lines(data: bytes) -> list[str]:
     return data.decode("utf-8", "replace").replace("\r", "\n").split("\n")
 
 
-def push_refusal(result: Completed, remote: str | None) -> PushRefusal:
+def _of_ref(line: str, ref: str | None) -> bool:
+    """Whether the porcelain line `line`, `<flag>\t<from>:<to>\t<summary>`, reports `ref`; every line for no `ref`."""
+    fields = line.split("\t")
+    return ref is None or (len(fields) > 1 and fields[1].endswith(f":{ref}"))
+
+
+def push_refusal(result: Completed, remote: str | None, ref: str | None = None) -> PushRefusal:
     """The quote and the code of a refused push to `remote` (None: local mode): every line of git's standard error,
     then every line of its standard output whose flag is `!`, each stripped, a blank line and a bare `remote:` left
-    out, joined by ` | ` after `git said: `, else `no output from git`. The rest of the standard output, the per-ref
-    report, is never quoted: on GitHub it can name a ref that did not land (measured 2026-10-26: a losing atomic
-    push's report listed its rolled-back ref as updated)."""
+    out, joined by ` | ` after `git said: `, else `no output from git`. With `ref`, one ref of a push of several
+    (ADR-2.2, *One push for several ledgers*), only the `!` line whose destination is `ref` is quoted. The rest of the
+    standard output, the per-ref report, is never quoted: on GitHub it can name a ref that did not land (measured
+    2026-10-26: a losing atomic push's report listed its rolled-back ref as updated)."""
     said = [line.strip() for line in _lines(result.stderr)]
-    said += [line.strip() for line in _lines(result.stdout) if line.startswith("!")]
+    said += [line.strip() for line in _lines(result.stdout) if line.startswith("!") and _of_ref(line, ref)]
     said = [line for line in said if line and line != "remote:"]
     words = f"git said: {' | '.join(said)}" if said else NO_OUTPUT
     if remote is None:

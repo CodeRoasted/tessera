@@ -117,14 +117,10 @@ and Local mode, each in two fixtures: one whose declared Registries are converge
 declares three Registries and whose remote, or repository in Local mode, holds no ref under `refs/tessera/`. In
 each, nothing is granted and no Ledger is created, published or stamped: the set of Ledger, reset and floor refs
 (`refs/tessera/alloc/*`, `refs/tessera/reset/*`, `refs/tessera/floor/*`) and each of their values are byte-unchanged
-on the remote, and in Local mode in the repository. With the remote reachable, the mint reads the remote first, so
-the clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera/fetched-reset/<remote>/*`,
-`refs/tessera/fetched-floor/<remote>/*`) and its high-water marks may move to the remote's heads, and only to them;
-with the remote unreachable they are byte-unchanged. With the remote reachable and a Ledger the clone saw rewound
-on the remote, the mint exits 1 with `E-ALLOC-REGRESSION` and writes no file. Decided, not built, for the two
-sentences before this one: the mint reads nothing from the remote, reachable or not, its view and marks stay
-byte-unchanged in every mode, and a Ledger rewound on the remote is refused by the validation, as AC-534
-states. A directory Registry's draft is written at `<storage>/<id>.md`,
+on the remote, and in Local mode in the repository. The mint reads nothing from the remote, reachable or not: the
+clone's view of the remote (`refs/tessera/fetched/<remote>/*`, `refs/tessera/fetched-reset/<remote>/*`,
+`refs/tessera/fetched-floor/<remote>/*`) and its high-water marks are byte-unchanged in every mode, and a Ledger the
+clone saw rewound on the remote is refused by the validation, as AC-534 states. A directory Registry's draft is written at `<storage>/<id>.md`,
 whatever the file-name template. Without `--provisional`, the same mint with the
 remote reachable, and in Local mode, returns a final id.
 
@@ -5670,31 +5666,29 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
   mint in `adr` after the plan, a second `tessr sync --plan` lists the ids the grants get now, and `tessr sync`
   grants exactly those, printing each, and asks for no digest.
 - **Refusals: each Registry is granted whole, or not at all.** Sync grants a Registry's drafts and `adopt` lines in
-  one Ledger commit, consecutive numbers in grant order, and finds every refusal it can before that commit is
+  one Ledger commit, consecutive numbers in grant order, and finds every refusal it can before the commits are
   pushed:
   - **Before any grant, in every Registry**: a draft file, named after its Provisional id, whose first line no
     longer carries it (`E-SYNC-CONFLICT`); a file to rewrite whose git conversion changes more than its line
     endings (`E-REWRITE-FILTER`). Either makes sync exit 1
     with every Ledger head unchanged, in every Registry: with `DEC-draft-<a6>-3`'s first line lost, neither
     `DEC-draft-<a6>-1` nor `CHORE-draft-<a6>-2` is granted.
-  - **Before its Registry's commit is pushed**, against the numbers that commit grants: a final path, the
+  - **Before the push**, against the numbers each commit grants on the heads sync fetched: a final path, the
     template's rendering of a granted number, held by another file (`E-SYNC-CONFLICT`), or holding a component
-    over 255 bytes (`E-MINT-TITLE`); an unreachable remote, a lost race past the retry budget or a regressed
-    Ledger (`E-ALLOC-*`). Sync handles registries in the order of their keys (UTF-8 bytes) and stops at the first
-    that refuses: that Registry's Ledger head is unchanged, so none of its drafts is granted, the ones before the
-    refusing draft included; the registries before it stay granted, recorded and written; those after it are not
-    tried. With another file at the final path of `DEC-draft-<a6>-1`, sync exits 1, the Ledger head of `adr` is
-    unchanged, `DEC-draft-<a6>-3` is not granted, and `tasks`, whose key sorts after `adr`, is not tried.
-  - **After the push**, a write that fails (the final path taken between the check and the rename, a file system
-    error) keeps every number of that commit granted and its `map` lines recorded; sync exits 1 naming the draft,
-    and the next sync, once the cause is fixed, renames each draft of that commit to its recorded number and
-    grants no other. Sync stops there: the registries after it are not tried.
-  - Decided, not built, for the two clauses before this one (AC-535, AC-536): every
-    Registry's commit is built, and its refusals found, before one push carries them all. A final path held by
-    another file, or too long, found on the heads the sync fetched, refuses every Registry, every Ledger head
-    unchanged. Found on a head that a lost race brought, it refuses after the ledgers that landed. Which Registry
-    landed is read Ledger by Ledger from the read-back, never by key order: the refusal names each that landed, with
-    its ids, and each that did not, and the next sync grants only what did not land.
+    over 255 bytes (`E-MINT-TITLE`). Either makes sync exit 1 with every Ledger head unchanged, in every Registry:
+    with another file at the final path of `DEC-draft-<a6>-1`, sync exits 1, no Ledger head moves, and neither
+    `DEC-draft-<a6>-3` nor a draft of `tasks` is granted.
+  - **The push, and after it.** Every Registry's commit is pushed in one push and judged Ledger by Ledger from its
+    read-back, never by key order (AC-535, AC-536). A Registry that landed is granted, recorded and written, the
+    registries in the order of their keys (UTF-8 bytes); one that lost is built again on the head the read-back
+    brought, its refusals found again there, and pushed with the others that lost. A refused ref, a lost race past
+    the retry budget, a regressed Ledger (`E-ALLOC-*`), or a refusal found when built again, stops the sync: the
+    registries that landed stay granted, the refusal names each that landed, with its ids, and each that did not,
+    and the next sync grants only what did not land. A write that fails after the push (the final path taken
+    between the check and the rename, a file system error) keeps every number of that commit granted and its `map`
+    lines recorded, and so does every other commit that landed; sync exits 1 naming the draft and each Ledger that
+    landed, and the next sync, once the cause is fixed, renames each draft of those commits to its recorded number
+    and grants no other.
   - **How each case is proven.** The class `E-ALLOC-*` at a Registry after another was granted is proven with a
     bare remote whose `update` hook refuses `refs/tessera/alloc/tasks` alone (`E-ALLOC-REMOTE`): `adr` and `notes`
     stay granted, `tasks` is not. A lost race shares that branch of sync and is proven by the allocator's own
@@ -5704,7 +5698,7 @@ AC-274's fixture, with a third Registry, a File registry `notes` of table rows k
     the same branch, and is not raced in a test.
   - The grant order is never broken: no draft of a Registry is granted while a draft before it in grant order,
     moves-file lines first, is left ungranted by the same sync. A moves-file line is deleted only once its
-    Registry's commit is pushed.
+    Registry's commit landed.
   - A row is a draft only while it carries its Provisional id, or while an `adopt` line names its key. A `tasks`
     row whose Provisional id was deleted is no draft: sync exits 0 and grants nothing for it, as for an absent
     draft, and `check --tree staged` refuses the row `E-ENTRY-UNREGISTERED`.
@@ -11002,8 +10996,8 @@ Each of these, alone, makes the mint fetch first, then push, then read back, as 
   a row refused, a convergence refused) is computed on heads that mint fetched, and a mint that has not fetched
   prints none.
 
-`tessr mint --plan` runs the git commands it ran before. `tessr mint --provisional` runs the git commands it ran
-before; decided, not built: it runs none against the remote (AC-534). In Local mode a mint runs
+`tessr mint --plan` runs the git commands it ran before. `tessr mint --provisional` runs none against the remote
+(AC-534). In Local mode a mint runs
 no fetch and no push. `tessr adopt`, `tessr retire`, `tessr relink`, `tessr sync` and every other command that
 writes a Ledger fetch before they push.
 
@@ -12617,8 +12611,6 @@ tessr:ignore a quoted sentence -->`:
 
 ## AC-534 — A draft mint runs no git command against the remote, and a Ledger regressed there is found by the validation
 
-Decided, not built.
-
 A draft mint reads nothing from the remote. Remote mode, clone `a` of a bare remote that declares the directory
 registries `adr` and `tasks`, converged; the git commands of `a`'s engine and client are traced by the test.
 
@@ -12639,8 +12631,6 @@ registries `adr` and `tasks`, converged; the git commands of `a`'s engine and cl
   `--provisional`, in a tree that does not draft, fetches or pushes first as AC-472 states.
 
 ## AC-535 — A command that writes several ledgers in one step pushes them in one push, each with its own lease, and reads them back once
-
-Decided, not built.
 
 A command that writes several ledgers in one step pushes them in one push, then reads them back with one fetch.
 Remote mode, clone `a` of a bare remote that declares the directory registries `adr`, `notes` and `tasks`,
@@ -12669,8 +12659,6 @@ converged; the git commands of `a`'s engine are traced by the test.
 - **Convergence** writes as before: creating the ledgers of `adr`, `notes` and `tasks` runs one push per Ledger.
 
 ## AC-536 — A write of several ledgers that lands in part grants every number once and loses none, and its next attempt grants only what did not land
-
-Decided, not built.
 
 A write of several ledgers that lands in part is judged Ledger by Ledger, and the next attempt grants only what did
 not land. Clones `a` and `b` of a bare remote that declares the directory registries `adr`, `notes` and `tasks`,

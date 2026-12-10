@@ -287,20 +287,28 @@ unregistered row.
 ## 7. When `tessr sync` refuses to grant
 
 `tessr sync` grants each Registry whole, or not at all, so the order you chose is never broken. It checks everything
-it can before it grants, and handles registries in the order of their keys.
+it can before it grants, builds the commit of every Registry it grants in, and pushes them all in one push. Each
+Registry then lands or not on its own: one whose race is lost is built again on the Ledger as it now stands, and
+pushed again with the others that lost.
 
 | Cause | Code | What is granted |
 |---|---|---|
 | a draft file, named after its Provisional id, no longer carries it on its first line | `E-SYNC-CONFLICT` | nothing, in any Registry |
 | `tessr sync --digest` after its plan changed: a Ledger, your Default branch or your working tree moved | `E-SYNC-MOVED` | nothing, in any Registry |
 | a file to rewrite has a git conversion that changes more than its line endings | `E-REWRITE-FILTER` | nothing, in any Registry |
-| another file holds a final path, the template's rendering of a number the Registry's grant would give | `E-SYNC-CONFLICT` | the registries before this one; nothing in it or after it |
-| a final path holds a component over 255 bytes | `E-MINT-TITLE` | the registries before this one; nothing in it or after it |
-| the remote is unreachable, the race is lost until the retry budget has passed and eight attempts have lost, or the Ledger moved backwards | `E-ALLOC-*` | the registries before this one; nothing in it or after it |
+| another file holds a final path, the template's rendering of a number the Registry's grant would give | `E-SYNC-CONFLICT` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
+| a final path holds a component over 255 bytes | `E-MINT-TITLE` | before the push, nothing, in any Registry; once a lost race made the Registry build again, the registries that landed |
+| the remote refuses a Ledger, the race is lost until the retry budget has passed and eight attempts have lost, or a Ledger moved backwards | `E-ALLOC-*` | the registries that landed |
+| the remote is unreachable before the push | `E-ALLOC-REMOTE` | nothing, in any Registry |
 
-Fix the cause, then run `tessr sync` again. A write can fail after a Registry's numbers are granted, by a file system
-error or a file that appeared at a final path meanwhile. Those numbers stay its drafts': the next `tessr sync`
-renames each draft to its number and grants no other.
+A refusal that comes after a push ends with what landed and what did not: `; already landed: adr (DEC-4); not
+landed: tasks`. The registries that landed keep their numbers, and their files are written, except after a Ledger
+that moved backwards or a read of the remote that failed: then no file is written, since the next sync writes them.
+
+Fix the cause, then run `tessr sync` again. It grants only what did not land: a draft whose number a Ledger
+records is renamed to that number and granted no other. A write can also fail after a Registry's numbers are
+granted, by a file system error or a file that appeared at a final path meanwhile. Those numbers stay its drafts'
+the same way.
 
 A drafted line the Ledger contradicts, `E-DRAFT-CONFLICT`, does not refuse the sync, which exits 0 (section 10).
 

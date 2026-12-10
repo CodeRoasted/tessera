@@ -41,10 +41,10 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get(%(env)r):
 
         _push = _allocator.Allocator.push
 
-        def _superseded(self, commit, registry, expected):
-            pushed = _push(self, commit, registry, expected)
-            if registry == _plan["registry"]:
-                _landed(commit, pushed)
+        def _superseded(self, writes):
+            pushed = _push(self, writes)
+            if _plan["registry"] in writes:
+                _landed(writes[_plan["registry"]][0], pushed)
             return pushed
 
         _allocator.Allocator.push = _superseded

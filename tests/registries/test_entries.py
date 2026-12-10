@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from support.granting import mint_in
 from support.check import shim
 from support.identity import SPEC_DOC, commit, fixture
 from support.paste import paste_defects
@@ -637,10 +638,12 @@ def test_ac39_error_shape(world, argv, code, exit_code):
     assert result.code == exit_code
 
 
-def test_adopt_across_registries_lands_in_key_order_and_names_a_partial_landing(world, monkeypatch):
-    """UG-17.2 (amended after slice 1): one ledger commit per registry, in registry-key order; a refusal
-    computed against a moved head after an earlier registry landed exits 1 naming what landed. The concurrent
-    mint renders SPEC-1.md itself, so the moved head's refusal is E-ADOPT-KNOWN."""
+def test_adopt_across_registries_pushes_once_and_names_a_landing_in_part(world, monkeypatch):
+    """ADR-5.2, ADR-2.2 (*One push for several ledgers*): an adoption across registries writes one Ledger commit per
+    registry in one step. A concurrent mint in `spec` made in the window, after the commits are built and before
+    they are written, loses `spec` alone; built again on the moved head, `spec`'s commit is refused (the concurrent
+    mint renders SPEC-1.md itself, so the refusal is E-ADOPT-KNOWN), which exits 1 naming `dec` landed, with its id,
+    and `spec` not landed, and writes nothing more."""
     from tessr.registries.allocator import Allocator
     from tessr.foundation.errors import TesseraError
     from tessr.engine.service import Service
@@ -648,23 +651,27 @@ def test_adopt_across_registries_lands_in_key_order_and_names_a_partial_landing(
     repo = local_repo_with(world, {"docs/dec/.keep.md": "", "docs/spec/.keep.md": ""})
     write(repo, {"docs/dec/DEC-5.md": "# DEC-5\n", "docs/spec/SPEC-1.md": "# SPEC-1\n"})
     world.commit_all(repo, "two numbered documents")
-    original = Allocator.write
-    order: list[str] = []
+    original = Allocator._write_refs
+    injected: list[list[str]] = []
+    written: list[list[str]] = []
 
-    def write_with_a_concurrent_mint(self, key, compute, prefetched=None, started=None):
-        order.append(key)
-        if key == "spec" and order.count("spec") == 1:
-            self.mint(self.state.registries["spec"], ["Concurrent"])
-        return original(self, key, compute, prefetched, started)
+    def in_the_window(self, writes):
+        if not injected:
+            injected.append(sorted(writes))
+            mint_in(Allocator(self.git, self.runtime, self.state), self.state.registries["spec"], ["Concurrent"])
+        written.append(sorted(writes))
+        return original(self, writes)
 
-    monkeypatch.setattr(Allocator, "write", write_with_a_concurrent_mint)
+    monkeypatch.setattr(Allocator, "_write_refs", in_the_window)
     with pytest.raises(TesseraError) as refused:
         Service(repo).adopt(["docs/spec/SPEC-1.md", "docs/dec/DEC-5.md"], False)
     diagnostic, = refused.value.diagnostics
     assert (diagnostic.code, refused.value.exit_code) == ("E-ADOPT-KNOWN", 1), diagnostic
-    assert diagnostic.message.endswith("; already landed: dec (DEC-5)"), diagnostic.message
-    assert order[:2] == ["dec", "spec"], f"ledger writes in order {order}, expected dec before spec"
+    assert diagnostic.message.endswith("; already landed: dec (DEC-5); not landed: spec"), diagnostic.message
+    assert injected == [["dec", "spec"]], f"the adoption's first write must carry both ledgers: {injected}"
+    assert written == [["spec"], ["dec", "spec"]], f"the concurrent mint's write, then the adoption's one: {written}"
     assert "5\tactive\tDEC-5.md\t" in world.ledger_file(repo, "refs/tessera/alloc/dec", "entries")
+    assert world.ledger_file(repo, "refs/tessera/alloc/spec", "op") == "mint 1 Concurrent\n"
 
 
 # -- AC-200: a move with a line-ending flip -------------------------------------------------------------------------

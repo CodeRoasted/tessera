@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from support.granting import mint_in
 from support.world import COMMAND_SECONDS, WAIT_SECONDS, Result, check_only_errors, joined, run_bounded, write_lf
 from tessr.engine.service import Service
 from tessr.registries.allocator import Allocator
@@ -191,11 +192,11 @@ class CountingAllocator(Allocator):
         self.barrier = barrier
         self.pushes = 0
 
-    def push(self, commit, registry, expected):
+    def push(self, writes):
         self.pushes += 1
         if self.pushes == 1:
             self.barrier.wait(timeout=30)
-        return super().push(commit, registry, expected)
+        return super().push(writes)
 
 
 def test_ac165_a_group_commit_reads_the_day_once_even_when_it_retries(world):
@@ -218,7 +219,7 @@ def test_ac165_a_group_commit_reads_the_day_once_even_when_it_retries(world):
         allocator = CountingAllocator(service.git, service.runtime, state, barrier=barrier, day=day,
                                       sleep=lambda _: None)
         allocators[clone.name] = allocator
-        minted[clone.name] = allocator.mint(state.registries["notes"], ["one", "two", "three"])
+        minted[clone.name] = mint_in(allocator, state.registries["notes"], ["one", "two", "three"])
 
     threads = [threading.Thread(target=mint, args=item) for item in ((clones[0], "2026-10-01"),
                                                                        (clones[1], "2026-10-02"))]

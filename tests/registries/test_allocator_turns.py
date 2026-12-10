@@ -67,11 +67,11 @@ class Engine:
             made = built(state)
             push = made.push
 
-            def timed(commit, registry, expected):
+            def timed(writes):
                 if self.before_push is not None:
                     self.before_push()
                 self.clock.now += self.cycle
-                pushed = push(commit, registry, expected)
+                pushed = push(writes)
                 if self.after_push is not None:
                     self.after_push(pushed)
                 return pushed
@@ -355,7 +355,7 @@ def test_ac472_a_draft_a_plan_and_local_mode_run_what_they_ran(world, monkeypatc
     remote, a, _, engine, _ = owned(world, monkeypatch, tmp_path)
     before = world.remote_refs(remote)
     (draft,), network, _ = engine.serve(MintRequest("dec", "a draft", provisional=True))
-    assert network == ["fetch"] and draft["provisional"], (draft, network)
+    assert network == [] and draft["provisional"], f"a draft mint runs nothing against the remote (AC-534): {network}"
     ran = len(engine.commands())
     engine.service.begin_operation()
     planned = engine.service.mint_plan(MintRequest("dec", "a plan", provisional=False, plan=True))

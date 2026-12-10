@@ -1066,7 +1066,7 @@ def _adopt_projection(allocator: Allocator, key: str, first: Initial, heads: dic
                                 dates={row.number: first.day for row in first.rows if first.day is not None})
         return built, built.commit
 
-    commit, _ = allocator.write(key, compute, heads)
+    commit, _ = allocator.write({key: compute}, heads)[key]
     return {**heads, key: commit}
 
 
@@ -1081,7 +1081,7 @@ def _record_start(allocator: Allocator, key: str, start: str, heads: dict[str, s
                                 f"Record horizon {start[:12]} of {key}\n", start=start)
         return built, built.commit
 
-    commit, _ = allocator.write(key, compute, heads)
+    commit, _ = allocator.write({key: compute}, heads)[key]
     return {**heads, key: commit}
 
 
@@ -1105,5 +1105,5 @@ def _record_prefix(allocator: Allocator, key: str, prefix: str, raised: int | No
                                 f"Record prefix {prefix} of {key}\n", prefixes=ledger.with_prefix(head.prefixes, prefix))
         return built, built.commit
 
-    commit, _ = allocator.write(key, compute, heads)
+    commit, _ = allocator.write({key: compute}, heads)[key]
     return {**heads, key: commit}

@@ -1,10 +1,10 @@
 """The git-ref allocator: counters live in `refs/tessera/alloc/<registry>`, never in a branch.
 
-Remote mode: fetch, check the high-water mark, build a child commit, push it as an exact compare-and-swap on the
-head it was built on (`lease`), and count the push as won only when the remote ref read back equals the commit built
-here.
-Local mode: the same protocol with an atomic compare-and-swap `git update-ref` instead of the push.
-One mint cycle grants every number of a group (UG-10.2) in one ledger commit.
+Remote mode: fetch, check the high-water mark, build a child commit per Ledger a step writes, push them in one push,
+each as an exact compare-and-swap on the head it was built on (`lease`), and count each ref as won only when the
+remote ref read back is the commit built here or descends from it (ADR-2.2, *One push for several ledgers*).
+Local mode: the same protocol with one atomic compare-and-swap `git update-ref` per Ledger instead of the push.
+One mint cycle grants every number of a group (UG-10.2) in one ledger commit per Registry.
 """
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from __future__ import annotations
 import random
 import secrets
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, TypeVar
 
 from ..config.config import DesiredState, Registry, describe, head_ref, set_head_next
@@ -173,14 +173,102 @@ class Minted:
 
 
 @dataclass(frozen=True)
-class First:
-    """What a mint's first push did (`Allocator.mint_first`): the numbers it granted, None where the push lost;
-    `heads`, every Ledger head its read-back brought; `started`, the clock when the push's cycle began, from which a
-    lost push's retries count their budget."""
+class Wanting:
+    """What a mint asks of one Registry (`Allocator.mint`): its `titles`, in grant order; `render` and `refuse`, as
+    `mint` reads them; `batches`, the batch of each title (RUL-193.4), a title refused leaving its whole batch out and
+    the rest granted, or None, where the first refusal raises `TitleRefused`."""
 
-    minted: list[Minted] | None
+    registry: Registry
+    titles: list[str]
+    render: Callable[[int, str, str], tuple[str, bytes]] | None = None
+    refuse: Callable[[int, str], TesseraError | None] | None = None
+    batches: list[int] | None = None
+
+
+@dataclass(frozen=True)
+class Granted:
+    """What a mint granted in one Registry: `minted`, one per title granted, in order; `positions`, the index of each
+    of those titles in `Wanting.titles`; `refused`, the refusal of each title left out, by index."""
+
+    minted: list[Minted]
+    positions: list[int]
+    refused: dict[int, TesseraError]
+
+
+@dataclass(frozen=True)
+class First:
+    """What a mint's first push did (`Allocator.mint_first`): `won`, what it granted in each Registry whose commit
+    landed, by key, a Registry that lost absent; `heads`, every Ledger head its read-back brought; `started`, the clock
+    when the push's cycle began, from which a lost Registry's retries count their budget; `landing`, what the push
+    landed, which the retries' refusals name."""
+
+    won: dict[str, Granted]
     heads: dict[str, str]
     started: float
+    landing: Landing
+
+
+WON, LOST, REFUSED = "won", "lost", "refused"
+"""A ref's verdict after one push and its read-back (`Allocator._verdicts`)."""
+
+
+@dataclass(frozen=True)
+class Settled:
+    """One attempt's outcome (`Allocator._attempt`): each ref's verdict, by key; every Ledger head the read-back
+    brought; and what git answered for each key's write."""
+
+    verdicts: dict[str, str]
+    heads: dict[str, str]
+    written: dict[str, Completed]
+
+
+def in_key_order(keys: Iterable[str]) -> list[str]:
+    """`keys` in key order, by their UTF-8 bytes."""
+    return sorted(keys, key=lambda key: key.encode("utf-8"))
+
+
+def nobody_landed(*_: object) -> None:
+    """What a write tells of a Ledger done where no caller writes files after it (`Allocator.write`'s and `mint`'s
+    `landed`): nothing."""
+
+
+def no_ids(key: str, result: object) -> Sequence[str]:
+    """The ids a write names for a Ledger that landed where its caller names none: none."""
+    return ()
+
+
+@dataclass
+class Landing:
+    """What the pushes of one write landed so far (ADR-2.2, *One push for several ledgers*): `landed`, the ids each
+    Ledger that landed was granted or recorded, by key; `several`, whether the write's first push carried more than
+    one Ledger, so that a refusal names what landed."""
+
+    landed: dict[str, list[str]] = field(default_factory=dict)
+    several: bool | None = None
+
+    def pushed(self, count: int) -> None:
+        """Record a push of `count` ledgers: the first push says whether the write carries several."""
+        if self.several is None:
+            self.several = count > 1
+
+    def refuse(self, refused: TesseraError, missing: Sequence[str]) -> TesseraError:
+        """`refused`, once a push of several ledgers was made, its every message ending `; already landed: <key> (<id>,
+        <id>…)[; <key> (…)]…; not landed: <key>[, <key>]…`, `missing` the ledgers not landed, each list in key order,
+        either part left out when it is empty (ADR-2.2, *A refusal stops the command*). A `ConvergenceRefusal` stays
+        one, about the same Registry. Unchanged before any push, and for a write of one Ledger."""
+        parts = []
+        if self.landed:
+            parts.append("already landed: " + "; ".join(
+                f"{key} ({', '.join(self.landed[key])})" if self.landed[key] else key
+                for key in in_key_order(self.landed)))
+        if missing:
+            parts.append(f"not landed: {', '.join(in_key_order(missing))}")
+        if not self.several or not parts:
+            return refused
+        tail = "".join(f"; {part}" for part in parts)
+        diagnostics = [replace(diag, message=diag.message + tail) for diag in refused.diagnostics]
+        error = TesseraError(diagnostics if refused.is_list else diagnostics[0])
+        return ConvergenceRefusal(error, refused.registry) if isinstance(refused, ConvergenceRefusal) else error
 
 
 @dataclass(frozen=True)
@@ -517,50 +605,85 @@ class Allocator:
 
     # -- writing the ledgers -------------------------------------------------------
 
-    def push(self, commit: str, registry: str, expected: str | None) -> Completed:
-        """Push `commit`, a child of `expected` or a first commit where `expected` is None, as an exact
-        compare-and-swap (ADR-2.2, `lease`): it lands only where the remote holds `expected`, so a ref forced back,
-        deleted or pointed elsewhere keeps its value where a plain push would land on it; `commit` descends from
-        `expected`, so a push that lands is a fast-forward. The outcome is never read from git's words: the caller
-        decides by reading the ref back. Refused `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`), as every
-        write of a Ledger is."""
-        ref = ledger.ledger_ref(registry)
-        moves.guard_shared(self.git, ref, self.state)
-        return self.git.run("push", "--porcelain", lease(ref, expected), self.remote, f"{commit}:{ref}")
+    def push(self, writes: dict[str, tuple[str, str | None]]) -> Completed:
+        """Push the Ledger commit of each key of `writes`, `(commit, expected)`, `commit` a child of `expected` or a
+        first commit where `expected` is None, in one `git push --porcelain` (ADR-2.2, *One push for several ledgers*):
+        one exact compare-and-swap per ref (`lease`), so each lands only where the remote holds its `expected`, and a
+        ref forced back, deleted or pointed elsewhere keeps its value where a plain push would land on it; no
+        `--atomic`, so each ref lands or not on its own. Each `commit` descends from its `expected`, so a ref that lands
+        is fast-forwarded. The outcome is never read from git's words or its exit status: the caller decides each ref by
+        reading it back. Refused `E-DRAFT-SHARED` in a drafting tree (`moves.guard_shared`), as every write of a Ledger
+        is."""
+        order = in_key_order(writes)
+        refs = {key: ledger.ledger_ref(key) for key in order}
+        for ref in refs.values():
+            moves.guard_shared(self.git, ref, self.state)
+        return self.git.run("push", "--porcelain", *(lease(refs[key], writes[key][1]) for key in order), self.remote,
+                            *(f"{writes[key][0]}:{refs[key]}" for key in order))
 
     def read_back(self) -> dict[str, str]:
         """Read every ledger head back from where the counters live. In remote mode this is a fetch:
         it returns the head and brings its objects, so a loser retries from it without another round trip."""
         return self.fetch()
 
-    def _write_ref(self, registry: str, commit: str, expected_old: str | None) -> Completed:
-        moves.guard_shared(self.git, ledger.ledger_ref(registry), self.state)
-        if self.state.local_mode:
-            return self.git.run("update-ref", ledger.ledger_ref(registry), commit, expected_old or "")
-        return self.push(commit, registry, expected_old)
+    def _write_refs(self, writes: dict[str, tuple[str, str | None]]) -> dict[str, Completed]:
+        """Write the refs of `writes` (`push`), each key with what git answered for it: in local mode one atomic
+        `git update-ref` per Ledger with its old value, which costs no round trip; else the one push, its answer every
+        key's."""
+        if not self.state.local_mode:
+            pushed = self.push(writes)
+            return {key: pushed for key in writes}
+        written = {}
+        for key in in_key_order(writes):
+            commit, expected = writes[key]
+            moves.guard_shared(self.git, ledger.ledger_ref(key), self.state)
+            written[key] = self.git.run("update-ref", ledger.ledger_ref(key), commit, expected or "")
+        return written
 
-    def _settle(self, registry: str, commit: str, expected_old: str | None) -> tuple[bool, dict[str, str]]:
-        """Write the ref, then decide by state alone: (won, every head read back).
+    def _verdicts(self, writes: dict[str, tuple[str, str | None]], heads: dict[str, str],
+                  written: dict[str, Completed]) -> dict[str, str]:
+        """Each ref of `writes` judged alone on `heads`, a read-back, never on git's exit status, which is non-zero for
+        a push of several refs when any one of them is refused (ADR-2.2, *Never twice*, *Each Ledger is judged alone*):
+        `WON` where it reads back as its commit or as a descendant of it, since the commit holds a nonce drawn for this
+        write, so another clone builds on it only after the remote held it; `REFUSED` where the write failed and the
+        ref reads back at the head it was built on, so no other minter moved it; `LOST` where it moved elsewhere."""
+        verdicts = {}
+        for key, (commit, expected) in writes.items():
+            head = heads.get(key)
+            if head == commit or (head is not None and self.git.is_ancestor(commit, head)):
+                verdicts[key] = WON
+            elif written[key].returncode != 0 and head == expected:
+                verdicts[key] = REFUSED
+            else:
+                verdicts[key] = LOST
+        return verdicts
 
-        Won only when the ref reads back as `commit` or as a descendant of it (ADR-2.2, *Never twice*): `commit` holds
-        a nonce drawn for this write, so another clone builds on it only after the remote held it, and a head that
-        descends from it is that clone's write made between the push and the read-back. A failed write that left the
-        ref where it was is a refusal (no other minter moved it), raised with the remote's own words; a ref that moved
-        elsewhere is a loss."""
-        written = self._write_ref(registry, commit, expected_old)
-        heads = self.read_back()
-        head = heads.get(registry)
-        if head == commit or (head is not None and self.git.is_ancestor(commit, head)):
-            return True, heads
-        if written.returncode != 0 and head == expected_old:
-            raise self._refusal(registry, written)
-        return False, heads
+    def _attempt(self, writes: dict[str, tuple[str, str | None]], landing: Landing,
+                 ids: dict[str, Sequence[str]]) -> Settled:
+        """One attempt: the refs of `writes` written (`_write_refs`), then read back once, and each judged
+        (`_verdicts`). A read-back that finds a regression refuses with each ref of `writes` that landed named
+        landed, by its `ids`, and the others not landed; a read-back that fails refuses naming none of them, since
+        the clone does not know which landed (`Landing.refuse`)."""
+        landing.pushed(len(writes))
+        written = self._write_refs(writes)
+        try:
+            heads = self.read_back()
+        except ConvergenceRefusal as regressed:
+            verdicts = self._verdicts(writes, self.fetched_view(), written)
+            for key in in_key_order(writes):
+                if verdicts[key] == WON:
+                    landing.landed[key] = list(ids[key])
+            raise landing.refuse(regressed, [key for key in in_key_order(writes) if verdicts[key] != WON]) \
+                from regressed
+        except TesseraError as failed:
+            raise landing.refuse(failed, []) from failed
+        return Settled(self._verdicts(writes, heads, written), heads, written)
 
     def _refusal(self, registry: str, result: Completed):
-        """A refused ledger write that left every ref where it was, with git's words (UG-18.2, *What a refused push
-        quotes*)."""
+        """A refused ledger write that left its ref where it was, with git's words for that ref (UG-18.2, *What a
+        refused push quotes*)."""
         ref = ledger.ledger_ref(registry)
-        refusal = push_refusal(result, None if self.state.local_mode else self.remote)
+        refusal = push_refusal(result, None if self.state.local_mode else self.remote, ref)
         message = {"E-GIT": "the local ledger ref could not be updated",
                    "E-ALLOC-REMOTE-RULESET": "a push ruleset on the remote refuses the ledger update",
                    "E-ALLOC-REMOTE-ARCHIVED": "the remote repository is archived and read-only"}
@@ -571,12 +694,14 @@ class Allocator:
     def initialise(self, registry: str, built: ledger.BuiltCommit) -> str:
         """Create the ledger; if another clone created it first, the ledger found is accepted as is."""
         built.write(self.git)
-        _, heads = self._settle(registry, built.commit, None)
-        head = heads.get(registry)
+        settled = self._attempt({registry: (built.commit, None)}, Landing(), {registry: ()})
+        head = settled.heads.get(registry)
+        if settled.verdicts[registry] == REFUSED:
+            raise self._refusal(registry, settled.written[registry])
         if head is None:
             raise fail("E-ALLOC-REMOTE", ledger.ledger_ref(registry), "the ledger could not be created",
                        "the ref present after the write", "no ref",
-                       "check that the remote accepts refs under refs/tessera/")
+                       "check that the remote accepts refs/tessera/")
         return head
 
     def publish(self, registry: str, local_head: str, remote_head: str | None, resets: dict[str, str]) -> str | None:
@@ -700,50 +825,76 @@ class Allocator:
         fetched = f"{FETCHED_RESET_PREFIX}{self.remote}/"
         return {name[len(fetched):]: oid for name, oid in self.git.refs(fetched).items()}
 
-    def mint(self, registry: Registry, titles: list[str], prefetched: dict[str, str] | None = None,
-             render: Callable[[int, str, str], tuple[str, bytes]] | None = None,
-             refuse: Callable[[int, str], TesseraError | None] | None = None,
-             started: float | None = None) -> list[Minted]:
-        """Grant one number per title, consecutive and in the order given, in one ledger commit; each grant
-        records the locator and the blob of what the mint writes, as `render(number, title, day)` gives them (`day`
-        the grant day the commit records, which a shape's `granted` field holds, UG-14): by
-        default a directory registry's entry file (`Registry.entry_bytes`); a file registry's row depends on
-        the file's bytes, so its caller always passes `render`. `refuse(number, title)` judges each title against
-        the number it would be granted, before the commit is built: its first refusal raises `TitleRefused`, and no
-        number is allocated. `started`, when a first push lost (`mint_first`): the retries go on from `prefetched`,
-        its read-back, at once and within the budget counted from that push (`write`).
+    def mint(self, wanted: dict[str, Wanting], prefetched: dict[str, str] | None = None, started: float | None = None,
+             landing: Landing | None = None, landed: Callable[[str, Granted], None] = nobody_landed
+             ) -> dict[str, Granted]:
+        """Grant each Registry of `wanted` one number per title, consecutive and in the order given, in one Ledger
+        commit per Registry, the commits written together (`write`); each grant records the locator and the blob of
+        what the mint writes, as `render(number, title, day)` gives them (`day` the grant day the commit records, which
+        a shape's `granted` field holds, UG-14): by default a directory registry's entry file (`Registry.entry_bytes`);
+        a file registry's row depends on the file's bytes, so its caller always passes `render`. `refuse(number,
+        title)` judges each title against the number it would be granted, before the commit is built: with no
+        `batches`, its first refusal raises `TitleRefused` and no number is allocated; with them, the refused title's
+        batch is left out and the rest judged again on the same head (`Granted.refused`). `started`, when a first push
+        lost (`mint_first`): the retries go on from `prefetched`, its read-back, at once and within the budget counted
+        from that push, and `landing` is what that push landed. `landed` is told each Registry's grants once its
+        commit landed, in key order (`write`).
 
         note: the blob is computed in-process on the bytes written, so a clean filter configured on the
         entry's path would make git store another blob; the row's blob is a witness, never the binding."""
-        compute, day = self._granting(registry, titles, render, refuse)
-        granted, attempts = self.write(registry.key, compute, prefetched, started)
-        return [Minted(number, registry.entry_id(number), commit, attempts, day) for number, commit in granted]
+        computes = {key: self._granting(want) for key, want in wanted.items()}
+        written = self.write(computes, prefetched, started, landing=landing,
+                             landed=lambda key, granted, attempts: landed(key, self._attempts(granted, attempts)),
+                             ids=lambda key, granted: [minted.entry_id for minted in granted.minted])
+        return {key: self._attempts(granted, attempts) for key, (granted, attempts) in written.items()}
 
-    def mint_first(self, registry: Registry, titles: list[str], heads: dict[str, str],
-                   render: Callable[[int, str, str], tuple[str, bytes]] | None = None,
-                   refuse: Callable[[int, str], TesseraError | None] | None = None) -> First | None:
+    def mint_first(self, wanted: dict[str, Wanting], heads: dict[str, str],
+                   landed: Callable[[str, Granted], None] = nobody_landed) -> First | None:
         """`mint`'s one cycle on `heads`, the Ledger view the clone holds, with no fetch before its push (ADR-2.2,
-        *When a mint pushes first*): the grants built on the view's head, pushed naming it (`push`), then read back.
-        None where the grant refuses a title, or its rendering, on that head: a refusal a fetch could lift is never
-        given by a mint that has not fetched, so the caller fetches first. Else what the cycle did (`First`): a
-        push the remote refused wrote nothing, and its read-back is the fetch the mint goes on from."""
-        compute, day = self._granting(registry, titles, render, refuse)
-        key = registry.key
-        pace = self.pace.setdefault(key, Pace())
+        *When a mint pushes first*): every Registry's grants built on the view's head, pushed together naming each
+        (`push`), then read back once. None where a grant refuses a title, or its rendering, on that head: a refusal a
+        fetch could lift is never given by a mint that has not fetched, so the caller fetches first. Else what the
+        cycle did (`First`): `landed` told each Registry whose commit landed, in key order; a Registry the remote
+        refused refuses the mint (`Landing.refuse`); a lost one wrote nothing, and the read-back is the fetch the mint
+        goes on from."""
+        order = in_key_order(wanted)
+        computes = {key: self._granting(wanted[key]) for key in order}
         started = self._clock()
-        parent = heads[key]
-        try:
-            built, granted = compute(self._read_head(key, parent))
-        except (TitleRefused, TesseraError):
-            return None
-        built.write(self.git)
-        won, read = self._settle(key, built.commit, parent)
+        built: dict[str, tuple[ledger.BuiltCommit, Granted]] = {}
+        for key in order:
+            try:
+                commit, granted = computes[key](self._read_head(key, heads[key]))
+            except (TitleRefused, TesseraError):
+                return None
+            if commit is None or granted.refused:
+                return None
+            built[key] = (commit, granted)
+        for commit, _ in built.values():
+            commit.write(self.git)
+        landing = Landing()
+        settled = self._attempt({key: (commit.commit, heads[key]) for key, (commit, _) in built.items()}, landing,
+                                {key: [minted.entry_id for minted in granted.minted]
+                                 for key, (_, granted) in built.items()})
         now = self._clock()
-        pace.cycle, pace.ended = now - started, now
-        if not won:
+        for key in order:
+            pace = self.pace.setdefault(key, Pace())
+            pace.cycle, pace.ended = now - started, now
+        won = {key: built[key][1] for key in order if settled.verdicts[key] == WON}
+        for key in won:
+            landing.landed[key] = [minted.entry_id for minted in won[key].minted]
+        for key in won:
+            landed(key, won[key])
+        refused = [key for key in order if settled.verdicts[key] == REFUSED]
+        missing = [key for key in order if key not in won]
+        if refused:
+            raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), missing)
+        if missing:
             self.lost()
-        minted = [Minted(number, registry.entry_id(number), commit, 1, day) for number, commit in granted]
-        return First(minted if won else None, read, started)
+        return First(won, settled.heads, started, landing)
+
+    @staticmethod
+    def _attempts(granted: Granted, attempts: int) -> Granted:
+        return replace(granted, minted=[replace(minted, attempts=attempts) for minted in granted.minted])
 
     def idle(self, key: str) -> bool:
         """Whether this engine's last write of the Ledger `key` ended at least as long ago as that write took, or it
@@ -753,12 +904,11 @@ class Allocator:
         pace = self.pace.get(key)
         return pace is None or pace.ended is None or self._clock() - pace.ended >= (pace.cycle or 0.0)
 
-    def _granting(self, registry: Registry, titles: list[str],
-                  render: Callable[[int, str, str], tuple[str, bytes]] | None,
-                  refuse: Callable[[int, str], TesseraError | None] | None
-                  ) -> tuple[Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit, list[tuple[int, str]]]], str]:
-        """What `mint` computes on a head, and the grant day it records: the commit granting the next numbers to
-        `titles` (`mint`)."""
+    def _granting(self, want: Wanting) -> Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, Granted]]:
+        """What `mint` computes on a head for one Registry (`Wanting`): the commit granting the next numbers to its
+        titles, each refused title's batch left out (`Wanting.batches`), and what it grants (`Granted`); no commit
+        where every title is refused."""
+        registry, render = want.registry, want.render
         if render is None:
             if registry.is_file:
                 raise ValueError(f"minting into file registry {registry.key} needs its row rendering")
@@ -768,12 +918,13 @@ class Allocator:
 
         day = self.today()
 
-        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit, list[tuple[int, str]]]:
+        def build(head: ledger.LedgerHead, positions: list[int]) -> tuple[ledger.BuiltCommit, list[Minted]]:
+            titles = [want.titles[position] for position in positions]
             numbers = range(head.counter + 1, head.counter + 1 + len(titles))
-            for position, (number, title) in enumerate(zip(numbers, titles)):
-                refusal = refuse(number, title) if refuse is not None else None
+            for at, (number, title) in enumerate(zip(numbers, titles)):
+                refusal = want.refuse(number, title) if want.refuse is not None else None
                 if refusal is not None:
-                    raise TitleRefused(position, refusal)
+                    raise TitleRefused(positions[at], refusal)
             rendered = [render(number, title, day) for number, title in zip(numbers, titles)]
             rows = [ledger.Row(number, ledger.ACTIVE, locator, self.git.object_oid("blob", data))
                     for number, (locator, data) in zip(numbers, rendered)]
@@ -782,9 +933,27 @@ class Allocator:
             message = f"Mint {first}\n" if len(titles) == 1 else f"Mint {first} to {last}\n"
             built = self.child(head, head.counter + len(titles), ledger.with_rows(head, rows), op, message,
                                dates={number: day for number in numbers})
-            return built, [(number, built.commit) for number in numbers]
+            return built, [Minted(number, registry.entry_id(number), built.commit, 1, day) for number in numbers]
 
-        return compute, day
+        def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, Granted]:
+            positions = list(range(len(want.titles)))
+            refused: dict[int, TesseraError] = {}
+            while positions:
+                try:
+                    built, minted = build(head, positions)
+                except TitleRefused as title:
+                    if want.batches is None:
+                        raise
+                    batch = want.batches[title.position]
+                    for position in positions:
+                        if want.batches[position] == batch:
+                            refused[position] = title.error
+                    positions = [position for position in positions if want.batches[position] != batch]
+                    continue
+                return built, Granted(minted, positions, refused)
+            return None, Granted([], [], refused)
+
+        return compute
 
     def child(self, head: ledger.LedgerHead, counter: int, rows: list[ledger.Row], op: str,
               message: str, prefixes: tuple[str, ...] | None = None, dates: dict[int, str] | None = None,
@@ -794,57 +963,109 @@ class Allocator:
         return ledger.build_child(self.git, head, counter, rows, op, self.runtime.clone_id(), secrets.token_hex(8),
                                   message, prefixes, dates, superseded, names, author, drafts, start, acts)
 
-    def write(self, key: str, compute: Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, T]],
-              prefetched: dict[str, str] | None = None, started: float | None = None) -> tuple[T, int]:
-        """Write one ledger commit computed from the head by `compute`, with the protocol of ADR-2.2 (how a mint wins):
-        build the child, push it naming its parent (`push`), confirm the win by reading back, retry at once on loss
-        from the heads the read-back brought (ADR-2.2, *The bound*). An attempt is one push and its read-back, with
-        what is built before them. A write that has just lost an attempt is refused E-ALLOC-CONTENTION once both hold:
-        `retry_seconds` have passed since its first attempt began, and `CONTENTION_ATTEMPTS` attempts have lost. Each
-        lost attempt the write goes on from is told to `lost`. `started`, a first push that lost (`mint_first`), whose
-        read-back `prefetched` is: the retries then go on from it at once, with no turn taken, since the clone that
-        lost never waits, and that push is the first attempt, the budget and the count both starting at it.
-        `compute` may refuse (raise) against the head it is given, or find nothing to write (no commit); a
-        refusal is never retried. Returns what `compute` returned for the winning head, and the number of
-        attempts it took.
+    def write(self, computes: dict[str, Callable[[ledger.LedgerHead], tuple[ledger.BuiltCommit | None, T]]],
+              prefetched: dict[str, str] | None = None, started: float | None = None, landing: Landing | None = None,
+              landed: Callable[[str, T, int], None] = nobody_landed,
+              ids: Callable[[str, T], Sequence[str]] = no_ids) -> dict[str, tuple[T, int]]:
+        """Write one Ledger commit per key of `computes`, each computed from its Ledger's head by its compute, with the
+        protocol of ADR-2.2 (how a mint wins; *One push for several ledgers*): build every child on the heads read,
+        push them together, each naming its parent (`push`), read back once, and judge each ref alone (`_verdicts`).
+        One key is the case of one Ledger, written by the same steps.
+
+        Each Ledger that landed, and each whose compute found nothing to write (no commit), is done: `landed` is told
+        it with what its compute returned and the attempts it took, in key order, after the read-back and before anything is built again. The
+        ledgers that lost are built again on the heads the read-back brought and pushed together, at once, with no
+        turn taken (ADR-2.2, *The bound*). An attempt is one push and its read-back, with what is built before them;
+        each Ledger still to write has lost every attempt so far. A write that has just lost an attempt is refused
+        `E-ALLOC-CONTENTION`, at the first Ledger still to write, once both hold: `retry_seconds` have passed since its
+        first attempt began, and `CONTENTION_ATTEMPTS` attempts have lost. Each lost attempt the write goes on from is
+        told to `lost`.
+
+        A refusal stops the write with no further push: a compute's (raised against the head it is given, never
+        retried), a ref the remote refused (`_refusal`), `E-ALLOC-CONTENTION`, a regression or a failed read-back
+        (`_attempt`). Once a push carried several ledgers, its message ends with what landed, by `ids`, and what did
+        not (`Landing.refuse`). `started`, a first push that lost (`mint_first`), whose read-back `prefetched` is, and
+        `landing` what it landed: the retries then go on from it at once, since the clone that lost never waits, and
+        that push is the first attempt, the budget and the count both starting at it. Returns, by key, what its compute
+        returned on the head it was done on, and the number of attempts it took.
 
         The random wait of at most one measured cycle is taken by the clone that granted the current head
         while another clone is known to be writing (`_yield_turn`), never by the loser: a loser that waits
         builds on heads the winner's next push has already replaced. Measured on a local remote, two clones
         minting back to back: with the wait on the loser, half of the 1 000-mint runs had one mint lose for
         the whole 30 s; with the wait on the winner, the longest mint took about 1 s and both clones won alike."""
-        clone_id = self.runtime.clone_id()
-        pace = self.pace.setdefault(key, Pace())
+        pending = in_key_order(computes)
+        landing = Landing() if landing is None else landing
         if started is None:
-            heads, attempt = self._yield_turn(key, pace, clone_id, prefetched), 0
+            heads, attempt = self._yield_turn(pending, prefetched), 0
             started = self._clock()
         else:
             heads, attempt = prefetched, 1
+        done: dict[str, tuple[T, int]] = {}
         while True:
             attempt += 1
             cycle_started = self._clock()
             if heads is None:
                 heads = self.fetch()
-            parent = heads.get(key)
-            if parent is None:
-                raise fail("E-ALLOC-REGRESSION", ledger.ledger_ref(key), "the ledger ref is absent",
-                           "an initialised ledger", "no ref", "tessr setup converge")
-            built, result = compute(self._read_head(key, parent))
-            if built is None:
-                return result, attempt
-            built.write(self.git)
-            won, heads = self._settle(key, built.commit, parent)
+            built: dict[str, tuple[ledger.BuiltCommit, str, T]] = {}
+            finished = []
+            for key in pending:
+                try:
+                    parent = heads.get(key)
+                    if parent is None:
+                        raise fail("E-ALLOC-REGRESSION", ledger.ledger_ref(key), "the ledger ref is absent",
+                                   "an initialised ledger", "no ref", "tessr setup converge")
+                    commit, result = computes[key](self._read_head(key, parent))
+                except TesseraError as refused:
+                    raise landing.refuse(refused, [key for key in pending if key not in done]) from refused
+                if commit is None:
+                    done[key] = (result, attempt)
+                    finished.append(key)
+                else:
+                    built[key] = (commit, parent, result)
+            if not built:
+                self._hand(finished, done, landed, landing, pending)
+                return done
+            for commit, _, _ in built.values():
+                commit.write(self.git)
+            settled = self._attempt({key: (commit.commit, parent) for key, (commit, parent, _) in built.items()},
+                                    landing, {key: ids(key, result) for key, (_, _, result) in built.items()})
             now = self._clock()
-            pace.cycle, pace.ended = now - cycle_started, now
-            if won:
-                return result, attempt
+            for key in built:
+                pace = self.pace.setdefault(key, Pace())
+                pace.cycle, pace.ended = now - cycle_started, now
+            for key in built:
+                if settled.verdicts[key] == WON:
+                    done[key] = (built[key][2], attempt)
+                    landing.landed[key] = list(ids(key, built[key][2]))
+            self._hand(in_key_order([*finished, *(key for key in built if key in done)]), done, landed, landing,
+                       pending)
+            pending = [key for key in pending if key not in done]
+            refused = [key for key in pending if settled.verdicts[key] == REFUSED]
+            if refused:
+                raise landing.refuse(self._refusal(refused[0], settled.written[refused[0]]), pending)
+            if not pending:
+                return done
+            heads = settled.heads
             if now - started >= self.retry_seconds and attempt >= CONTENTION_ATTEMPTS:
-                raise fail("E-ALLOC-CONTENTION", ledger.ledger_ref(key),
-                           f"every attempt lost the race for the ledger for {now - started:.1f} s",
-                           f"a won push within the retry budget of {self.retry_seconds:g} s or within "
-                           f"{CONTENTION_ATTEMPTS} attempts", f"{attempt} lost attempts",
-                           f"retry the command, or raise {RETRY_ENV} for this user")
+                raise landing.refuse(fail(
+                    "E-ALLOC-CONTENTION", ledger.ledger_ref(pending[0]),
+                    f"every attempt lost the race for the ledger for {now - started:.1f} s",
+                    f"a won push within the retry budget of {self.retry_seconds:g} s or within "
+                    f"{CONTENTION_ATTEMPTS} attempts", f"{attempt} lost attempts",
+                    f"retry the command, or raise {RETRY_ENV} for this user"), pending)
             self.lost()
+
+    @staticmethod
+    def _hand(keys: Iterable[str], done: dict[str, tuple[T, int]], landed: Callable[[str, T, int], None],
+              landing: Landing, pending: Sequence[str]) -> None:
+        """Hand each of `keys`, landed, to `landed`, in their order; a refusal raised there, a file the caller could not
+        write, names each Ledger that landed and each of `pending` that did not (`Landing.refuse`)."""
+        for key in keys:
+            try:
+                landed(key, *done[key])
+            except TesseraError as failed:
+                raise landing.refuse(failed, [key for key in pending if key not in done]) from failed
 
     def head(self, key: str, heads: dict[str, str]) -> ledger.LedgerHead | None:
         """The ledger head of `key` among `heads`, read and checked; None when the registry has no ledger."""
@@ -865,21 +1086,25 @@ class Allocator:
             self._heads[commit] = ledger.require_head(self.git, registry, commit)
         return self._heads[commit]
 
-    def _yield_turn(self, registry: str, pace: Pace, clone_id: str,
-                    heads: dict[str, str] | None) -> dict[str, str] | None:
-        """Before a mint: when this clone granted the current head and a read of the remote brought the evidence that
-        another clone is writing (`observe`) within the retry budget, wait a random time of at most its last measured
-        cycle, then return None so the cycle fetches afresh. A clone that wins keeps the objects of every head it builds on,
-        so its fetches are shorter than a loser's and its next push lands first unless it leaves a gap."""
+    def _yield_turn(self, keys: list[str], heads: dict[str, str] | None) -> dict[str, str] | None:
+        """Before a write: when this clone granted the current head of one of `keys` and a read of the remote brought
+        the evidence that another clone is writing it (`observe`) within the retry budget, wait once a random time of
+        at most the longest last measured cycle among those ledgers, then return None so the cycle fetches afresh
+        (ADR-2.2, *One push for several ledgers*). A clone that wins keeps the objects of every head it builds on, so
+        its fetches are shorter than a loser's and its next push lands first unless it leaves a gap."""
         if heads is None:
             heads = self.fetch()
-        parent = heads.get(registry)
-        if parent is None:
-            return heads
-        minter = self._read_head(registry, parent).minter_clone
+        clone_id = self.runtime.clone_id()
         now = self._clock()
-        contended = pace.foreign_at is not None and now - pace.foreign_at < self.retry_seconds
-        if minter == clone_id and contended and pace.cycle:
-            self._sleep(self._rng.uniform(0, pace.cycle))
+        cycles = []
+        for key in keys:
+            parent, pace = heads.get(key), self.pace.get(key)
+            if parent is None or pace is None or not pace.cycle:
+                continue
+            contended = pace.foreign_at is not None and now - pace.foreign_at < self.retry_seconds
+            if contended and self._read_head(key, parent).minter_clone == clone_id:
+                cycles.append(pace.cycle)
+        if cycles:
+            self._sleep(self._rng.uniform(0, max(cycles)))
             return None
         return heads

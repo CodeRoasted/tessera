@@ -1009,9 +1009,10 @@ def test_ac275_a_final_path_component_over_255_bytes_is_found_before_the_push(wo
 @pytest.mark.skipif(os.name != "nt" and os.geteuid() == 0, reason="root writes in a read-only directory")
 def test_ac275_a_write_that_fails_after_the_push_keeps_the_numbers_and_stops_there(world):
     """`docs/adr` is made read-only after the plan and before the sync: every final path is free, so the check passes
-    and the renames fail after `adr`'s commit is pushed. Both numbers stay granted and recorded, sync stops there and
-    `tasks`, after `adr`, is not tried; the next sync, the directory writable again, renames each draft to its number,
-    grants `adr` no other, and grants `tasks`. POSIX: a directory's mode bits are what make it read-only."""
+    and the renames fail after the one push that carries `adr`'s and `tasks`' commits (AC-535). Every number of both
+    stays granted and recorded, sync stops at `adr`, the first in key order, naming each Ledger that landed; the next
+    sync, the directory writable again, renames each draft to its number and grants neither Registry another.
+    POSIX: a directory's mode bits are what make it read-only."""
     built = drafted(world)
     world, a, remote = built.world, built.a, built.remote
     adr_before, tasks_before = built.head(ADR), built.head(TASKS_REF)
@@ -1028,13 +1029,16 @@ def test_ac275_a_write_that_fails_after_the_push_keeps_the_numbers_and_stops_the
         "E-SYNC-CONFLICT", built.d1, "a writable docs/adr/DEC-2.md with no file at it"), \
         f"the refusal is located at the draft and expects its target free: {result.out}"
     assert world.ledger_file(remote, ADR, "map") == f"draft\t{built.d1}\tDEC-2\ndraft\t{built.d3}\tDEC-3\n"
+    assert world.ledger_file(remote, TASKS_REF, "map") == f"draft\t{built.t2}\tCHORE-2\n"
     assert commits(world, remote, adr_before, ADR) == 1
-    assert built.head(TASKS_REF) == tasks_before, "a Registry after the failure was tried"
-    pushed = built.head(ADR)
+    assert commits(world, remote, tasks_before, TASKS_REF) == 1, "tasks' commit landed in the same push"
+    assert error["message"].endswith("; already landed: adr (DEC-2, DEC-3); tasks (CHORE-2)"), error["message"]
+    pushed, tasks_pushed = built.head(ADR), built.head(TASKS_REF)
 
     again = world.tessr(a, "sync", "--json")
     assert again.code == 0, again.out
     assert built.head(ADR) == pushed, "the next sync granted adr another number"
+    assert built.head(TASKS_REF) == tasks_pushed, "the next sync granted tasks another number"
     assert (a / "docs/adr/DEC-2.md").read_text("utf-8").startswith("# DEC-2 — Draft A\n")
     assert (a / "docs/adr/DEC-3.md").read_text("utf-8").startswith("# DEC-3 — Draft C\n")
     assert world.ledger_file(remote, TASKS_REF, "map") == f"draft\t{built.t2}\tCHORE-2\n"

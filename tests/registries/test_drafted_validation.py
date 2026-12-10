@@ -282,7 +282,7 @@ def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):
     state = service.desired()
     allocator = service.allocator(state)
     head = world.git(a, "rev-parse", "HEAD")
-    writers = [lambda: allocator.push(head, "decisions", None), lambda: allocator._write_ref("decisions", head, None),
+    writers = [lambda: allocator.push({"decisions": (head, None)}), lambda: allocator._write_refs({"decisions": (head, None)}),
                lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x"),
                lambda: service.purger(state).push(None, ()),
                lambda: clearing.Clear(service.git, service.index, service.worktree, service.runtime.dir, state, None,
@@ -393,6 +393,6 @@ def test_ac469_in_local_mode_the_same_commands_are_refused_alike_and_move_no_ref
 
     service = Service(repo)
     with pytest.raises(TesseraError) as written:
-        service.allocator(service.desired())._write_ref("decisions", world.git(repo, "rev-parse", "HEAD"), None)
+        service.allocator(service.desired())._write_refs({"decisions": (world.git(repo, "rev-parse", "HEAD"), None)})
     assert written.value.diagnostics[0].code == "E-DRAFT-SHARED", "Local mode's update-ref of a Ledger refuses too"
     assert refs_of(world, repo) == before

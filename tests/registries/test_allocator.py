@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 
+from support.granting import mint_in
 from support.world import joined
 from tessr.engine.service import Service
 from tessr.foundation.gitio import Completed
@@ -27,11 +28,11 @@ class BarrierAllocator(Allocator):
         self.barrier = barrier
         self.pushes = 0
 
-    def push(self, commit, registry, expected):
+    def push(self, writes):
         self.pushes += 1
         if self.pushes == 1:
             self.barrier.wait(timeout=30)
-        return super().push(commit, registry, expected)
+        return super().push(writes)
 
 
 def test_ac10_simultaneous_pushes_one_winner(world):
@@ -44,7 +45,7 @@ def test_ac10_simultaneous_pushes_one_winner(world):
         service = Service(clone)
         state = service.desired()
         allocator = BarrierAllocator(service.git, service.runtime, state, barrier=barrier, sleep=lambda _: None)
-        results[label], = allocator.mint(state.registries["dec"], [f"from {label}"])
+        results[label], = mint_in(allocator, state.registries["dec"], [f"from {label}"])
 
     threads = [threading.Thread(target=mint, args=(clone, label)) for clone, label in zip(clones, ("p", "q"))]
     for thread in threads:
@@ -65,14 +66,14 @@ class FalseWinAllocator(Allocator):
         self.rival = rival
         self.injected = False
 
-    def push(self, commit, registry, expected):
+    def push(self, writes):
         if not self.injected:
             self.injected = True
             rival_service = Service(self.rival)
             state = rival_service.desired()
-            Allocator(rival_service.git, rival_service.runtime, state).mint(state.registries["dec"], ["rival"])
+            mint_in(Allocator(rival_service.git, rival_service.runtime, state), state.registries["dec"], ["rival"])
             return Completed(0, b"", b"")
-        return super().push(commit, registry, expected)
+        return super().push(writes)
 
 
 def test_ac10_exit_zero_with_foreign_head_is_a_loss(world):
@@ -82,7 +83,7 @@ def test_ac10_exit_zero_with_foreign_head_is_a_loss(world):
     service = Service(clone)
     state = service.desired()
     allocator = FalseWinAllocator(service.git, service.runtime, state, rival=rival, sleep=lambda _: None)
-    minted, = allocator.mint(state.registries["dec"], ["victim"])
+    minted, = mint_in(allocator, state.registries["dec"], ["victim"])
     assert allocator.injected
     assert (minted.attempts, minted.number) == (2, 2), f"a false win must be retried: {minted}"
     assert world.ledger_file(remote, REF, "op") == "mint 2 victim\n"
@@ -96,14 +97,14 @@ class SupersededAllocator(Allocator):
         self.rival = rival
         self.landed: list[str] = []
 
-    def push(self, commit, registry, expected):
-        result = super().push(commit, registry, expected)
+    def push(self, writes):
+        result = super().push(writes)
         if not self.landed:
             assert result.returncode == 0, result.stderr
-            self.landed.append(commit)
+            self.landed.append(writes["dec"][0])
             rival_service = Service(self.rival)
             state = rival_service.desired()
-            Allocator(rival_service.git, rival_service.runtime, state).mint(state.registries["dec"], ["rival"])
+            mint_in(Allocator(rival_service.git, rival_service.runtime, state), state.registries["dec"], ["rival"])
         return result
 
 
@@ -117,7 +118,7 @@ def test_ac494_a_push_that_landed_and_was_built_upon_before_its_read_back_is_won
     service = Service(clone)
     state = service.desired()
     allocator = SupersededAllocator(service.git, service.runtime, state, rival=rival, sleep=lambda _: None)
-    minted, = allocator.mint(state.registries["dec"], ["victim"])
+    minted, = mint_in(allocator, state.registries["dec"], ["victim"])
     head = world.remote_refs(remote)[REF]
     log = world.git(remote, "log", "--format=%H %s", REF)
     assert world.git(remote, "rev-parse", f"{head}^") == allocator.landed[0], \
@@ -134,9 +135,9 @@ class SilentNoopAllocator(Allocator):
 
     calls = 0
 
-    def push(self, commit, registry, expected):
+    def push(self, writes):
         self.calls += 1
-        return Completed(0, b"", b"") if self.calls == 1 else super().push(commit, registry, expected)
+        return Completed(0, b"", b"") if self.calls == 1 else super().push(writes)
 
 
 def test_ac10_exit_zero_with_unchanged_head_is_a_loss(world):
@@ -145,7 +146,7 @@ def test_ac10_exit_zero_with_unchanged_head_is_a_loss(world):
     service = Service(clone)
     state = service.desired()
     allocator = SilentNoopAllocator(service.git, service.runtime, state, sleep=lambda _: None)
-    minted, = allocator.mint(state.registries["dec"], ["once"])
+    minted, = mint_in(allocator, state.registries["dec"], ["once"])
     assert (minted.attempts, minted.number) == (2, 1), minted
     assert world.git(remote, "rev-list", "--count", REF) == "2"
 
@@ -155,7 +156,7 @@ class RefusingAllocator(Allocator):
 
     message = b""
 
-    def push(self, commit, registry, expected):
+    def push(self, writes):
         return Completed(1, b"", self.message)
 
 
@@ -173,7 +174,7 @@ def test_refusal_named_by_server_text(world):
         allocator = RefusingAllocator(service.git, service.runtime, state, sleep=lambda _: None)
         allocator.message = message
         try:
-            allocator.mint(state.registries["dec"], ["refused"])
+            mint_in(allocator, state.registries["dec"], ["refused"])
         except Exception as exc:
             diag = exc.diagnostics[0]
             assert diag.code == code, f"{message!r}: expected {code}, got {diag.code}"
@@ -202,7 +203,7 @@ class FakeClock:
 def rival_mint(rival):
     rival_service = Service(rival)
     rival_state = rival_service.desired()
-    Allocator(rival_service.git, rival_service.runtime, rival_state).mint(rival_state.registries["dec"], ["rival"])
+    mint_in(Allocator(rival_service.git, rival_service.runtime, rival_state), rival_state.registries["dec"], ["rival"])
 
 
 def test_contention_gives_up_when_the_retry_budget_is_spent(world):
@@ -216,14 +217,14 @@ def test_contention_gives_up_when_the_retry_budget_is_spent(world):
     clock = FakeClock(cycle=1.5)
 
     class AlwaysBeaten(Allocator):
-        def push(self, commit, registry, expected):
+        def push(self, writes):
             clock.now += clock.cycle
             rival_mint(rival)
             return Completed(1, b"!\trefs/tessera/alloc/dec\t[rejected] (fetch first)\n", b"")
 
     allocator = AlwaysBeaten(service.git, service.runtime, state, retry_seconds=10.0, sleep=clock.sleep, clock=clock)
     try:
-        allocator.mint(state.registries["dec"], ["x"])
+        mint_in(allocator, state.registries["dec"], ["x"])
     except Exception as exc:
         diag = exc.diagnostics[0]
         assert diag.code == "E-ALLOC-CONTENTION", diag
@@ -253,15 +254,15 @@ def test_a_loss_retries_at_once_from_the_heads_read_back(world):
             self.fetches += 1
             return super().fetch()
 
-        def push(self, commit, registry, expected):
+        def push(self, writes):
             clock.now += clock.cycle
             if self.losses < 2:
                 self.losses += 1
                 rival_mint(rival)
-            return super().push(commit, registry, expected)
+            return super().push(writes)
 
     allocator = BeatenTwice(service.git, service.runtime, state, sleep=clock.sleep, clock=clock)
-    minted, = allocator.mint(state.registries["dec"], ["x"])
+    minted, = mint_in(allocator, state.registries["dec"], ["x"])
     assert (minted.attempts, minted.number) == (3, 3), minted
     assert clock.sleeps == [], clock.sleeps
     assert allocator.fetches == 4, f"one fetch to start, then one read-back per cycle: {allocator.fetches}"
@@ -277,13 +278,13 @@ def test_the_clone_holding_the_head_yields_while_another_clone_mints(world):
     pace: dict = {}
 
     class Timed(Allocator):
-        def push(self, commit, registry, expected):
+        def push(self, writes):
             clock.now += clock.cycle
-            return super().push(commit, registry, expected)
+            return super().push(writes)
 
     def mint(title):
         allocator = Timed(service.git, service.runtime, state, pace=pace, sleep=clock.sleep, clock=clock)
-        return allocator.mint(state.registries["dec"], [title])[0].number
+        return mint_in(allocator, state.registries["dec"], [title])[0].number
 
     assert (mint("alone 1"), mint("alone 2")) == (1, 2)
     assert clock.sleeps == [], f"a clone minting alone never waits: {clock.sleeps}"
@@ -303,7 +304,7 @@ def test_one_cycle_grants_a_group_in_order(world):
     service = Service(clone)
     state = service.desired()
     titles = ["first", "second", "third"]
-    granted = Allocator(service.git, service.runtime, state).mint(state.registries["dec"], titles)
+    granted = mint_in(Allocator(service.git, service.runtime, state), state.registries["dec"], titles)
     assert [(m.number, m.entry_id) for m in granted] == [(1, "DEC-1"), (2, "DEC-2"), (3, "DEC-3")], granted
     assert len({m.commit for m in granted}) == 1
     assert world.ledger_file(remote, REF, "op") == "mint 1 first\nmint 2 second\nmint 3 third\n"

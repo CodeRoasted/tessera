@@ -627,7 +627,7 @@ def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
         allocator = service.allocator(state)
         head = world.git(a, "rev-parse", "HEAD")
         before = shared()
-        for writer in (lambda: allocator.push(head, "decisions", None), lambda: allocator._write_ref("decisions", head, None),
+        for writer in (lambda: allocator.push({"decisions": (head, None)}), lambda: allocator._write_refs({"decisions": (head, None)}),
                        lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x"),
                        lambda: service.purger(state).push(None, ()),
                        lambda: clearing.Clear(service.git, service.index, service.worktree, service.runtime.dir, state,
@@ -1114,7 +1114,7 @@ def test_ac478_the_engine_s_writers_read_head_s_line_too(world):
     service = Service(a)
     allocator = service.allocator(service.desired())
     head = world.git(a, "rev-parse", "HEAD")
-    for writer in (lambda: allocator.push(head, "decisions", None), lambda: allocator._write_ref("decisions", head, None)):
+    for writer in (lambda: allocator.push({"decisions": (head, None)}), lambda: allocator._write_refs({"decisions": (head, None)})):
         with pytest.raises(TesseraError) as refused:
             writer()
         assert (refused.value.diagnostics[0].code, refused.value.diagnostics[0].found) == ("E-DRAFT-SHARED", HEAD_FOUND)
@@ -1138,7 +1138,7 @@ def test_ac479_the_engine_s_guard_reads_the_policy_the_default_branch_holds_at_t
     world.git(b, "fetch", "-q", "origin")
     before = untouched(world, remote, b)[:2]
     with pytest.raises(TesseraError) as refused:
-        allocator.push(world.git(b, "rev-parse", "HEAD"), "decisions", None)
+        allocator.push({"decisions": (world.git(b, "rev-parse", "HEAD"), None)})
     assert (refused.value.diagnostics[0].code, refused.value.diagnostics[0].found) == ("E-DRAFT-SHARED", POLICY_FOUND)
     assert untouched(world, remote, b)[:2] == before
 
