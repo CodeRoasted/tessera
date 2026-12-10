@@ -5,7 +5,8 @@ registries (`adr`, `user-guide`), the storage names their numbering `file_name` 
 storage directory is an entry file, or an entry's folder holding its entry file when the template names one, that `resolve --tree default` answers bound or followed at its own path, so an exact
 move sync has not recorded yet still counts; for the file registries of
 heading rows (`acceptance`, `rulings`), every row is an entry with an active row in the ledger, in id
-order; and each counter is at least the highest id. AC-88, dogfooding
+order; each counter is at least the highest id; and no row or entry file is kept beside the line of the same tree's
+`.tessera/moves` that retires its entry. AC-88, dogfooding
 complete: every document of the public half's document registries is an entry at its path; every criterion is a row of
 `docs/acceptance-criteria.md` shaped heading, blank line, text, whose text stands alone (no `Specified in` line,
 no citation, by tessr's own citation rules, of a registry other than acceptance and the lexicon), and every row and
@@ -39,6 +40,7 @@ PRIVATE_HALF = ("audit", "baseline", "design-notes", "measurements", "tasks")
 """The private half's registries, declared in this repository until the public half's snapshot leaves them out
 (ADR-33.2.10, AC-422); the private half judges its own documents."""
 CRITERIA = "docs/acceptance-criteria.md"
+MOVES = ".tessera/moves"
 ORIGIN_TIP = "refs/dogfood/origin-tip"
 """Where the clone holds the origin's default branch, fetched with its ledgers in one fetch (`fetch_origin_ledgers`)."""
 NUMBERED = {"adr": "{PREFIX}-{n:03}-{title}.md", "user-guide": "{n:03}-{title}.md", "user-guide-depth": "{n:03}-{title}.md"}
@@ -185,6 +187,26 @@ def rows_without_an_active_entry(rows: list[str], recorded: dict[int, str], at_t
             and not (state is not None and entry_id in ended_since)]
 
 
+def retire_lines(cwd: Path, commit: str) -> dict[str, list[int]]:
+    """The entries the Moves file of `commit` retires, each id with the numbers of its `retire` lines (a drafted
+    retirement, ADR-34.2.9, which the validation keeps once it records it); none where `commit` holds no Moves file."""
+    shown = run_bounded(["git", "show", f"{commit}:{MOVES}"], cwd=cwd, capture_output=True, encoding="utf-8")
+    retired: dict[str, list[int]] = {}
+    for number, line in enumerate(shown.stdout.split("\n") if shown.returncode == 0 else [], start=1):
+        kind, _, rest = line.partition("\t")
+        if kind == "retire" and rest:
+            retired.setdefault(rest.partition("\t")[0], []).append(number)
+    return retired
+
+
+def kept_beside_their_retire(held: dict[str, str], retired: dict[str, list[int]]) -> list[str]:
+    """The rows and entry files of a tree (`held`, each entry's id to its row or file) whose entry a line of the same
+    tree's Moves file retires (`retired`, `retire_lines`), each a finding naming the entry, its row or file, and the
+    line (AC-17): an ending lands in the pull request that removes its row or file (RUL-209)."""
+    return [f"{entry_id} at {locator}, retired by {MOVES}:{number}"
+            for entry_id, locator in sorted(held.items()) for number in retired.get(entry_id, [])]
+
+
 @pytest.mark.reads_repository
 def test_ac17_dogfooding(clone):
     registries = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=clone))
@@ -194,12 +216,16 @@ def test_ac17_dogfooding(clone):
             lexicon["key"]: lexicon["prefix"]} == DECLARED
     fetched = f"refs/tessera/fetched/{registries['allocator']['remote']}"
     templates = {key: storage[key].get("file_name") for key in NUMBERED}
+    retired = retire_lines(clone, "HEAD")
     assert templates == NUMBERED, f"minted directory registries naming another file_name: {templates}"
     for key, template in NUMBERED.items():
         assert storage[key]["kind"] == "directory", f"{key}: {storage[key]}"
         path = storage[key]["path"]
         numbers, unjudged, strays = judge_entry_files(clone, DECLARED[key], template, path, lambda argv: answered(
             (run := tessr(clone, *argv)).returncode, run.stdout))
+        kept = kept_beside_their_retire({f"{DECLARED[key]}-{number}": f"{path}/{name}"
+                                         for name, number in numbers.items()}, retired)
+        assert kept == [], f"{key}: entry files kept beside the line of {MOVES} that retires their entry: {kept}"
         assert unjudged == [], f"{key}: entry files resolve answers neither bound nor followed: {unjudged}"
         counter = int(git("cat-file", "-p", f"{fetched}/{key}:counter", cwd=clone))
         assert counter >= max(numbers.values(), default=0), \
@@ -214,6 +240,8 @@ def test_ac17_dogfooding(clone):
             if entries.returncode == 0 else {}
         rows = heading_rows(clone, "HEAD", rowed, DECLARED[key])
         numbers = [int(entry_id.split("-")[1]) for entry_id in rows]
+        kept = kept_beside_their_retire({entry_id: f"{rowed}, row {entry_id}" for entry_id in rows}, retired)
+        assert kept == [], f"{key}: rows kept beside the line of {MOVES} that retires their entry: {kept}"
         missing = rows_without_an_active_entry(rows, recorded, heading_rows(clone, ORIGIN_TIP, rowed, DECLARED[key]))
         assert missing == [], f"{key}: rows of {rowed} without an active ledger row: {missing}"
         assert numbers == sorted(numbers), f"{key}: rows of {rowed} not in id order: {numbers}"
@@ -560,3 +588,39 @@ def test_ac17_a_row_ended_after_the_judged_commit_is_no_finding_and_one_never_gr
     by_hand = [*rows, "WRK-9"]
     assert rows_without_an_active_entry(by_hand, recorded, heading_rows(repo, tip, "docs/work.md", "WRK")) == \
         ["WRK-9"]
+
+
+def test_ac17_a_row_kept_beside_its_drafted_retire_is_a_finding_and_its_removal_is_none(world):
+    """A drafting branch retires WRK-2 (`tessr retire`, a line of its Moves file) and keeps its row: the judgement of
+    its tree finds the row, naming the entry, the row and the line, and so does the judgement of the tree it lands as
+    once its draft is validated, which keeps the line (`landed_default_branch`, the dogfood test's coordinate); the
+    same tree with the row removed holds none. WRK-1, which no line retires, is never a finding."""
+    repo = local_repo_with(world, {"docs/work.md": "# Work\n"}, WORK_REGISTRIES, "dogfood-ending")
+    for title in ("One", "Two"):
+        assert world.tessr(repo, "mint", "work", title).code == 0
+    world.commit_all(repo, "two work items")
+    world.git(repo, "switch", "-q", "-c", "ending")
+    started = world.tessr(repo, "draft", "start")
+    assert started.code == 0, started.out + started.err
+    retired = world.tessr(repo, "retire", "WRK-2", "--force", "--reason", "done")
+    assert retired.code == 0, retired.out + retired.err
+    kept = world.commit_all(repo, "WRK-2 retired, its row kept")
+    lines = retire_lines(repo, kept)
+    assert list(lines) == ["WRK-2"], ("the drafted retirement", git("show", f"{kept}:{MOVES}", cwd=repo))
+
+    def judged(commit: str) -> list[str]:
+        rows = heading_rows(repo, commit, "docs/work.md", "WRK")
+        return kept_beside_their_retire({entry_id: f"docs/work.md, row {entry_id}" for entry_id in rows},
+                                        retire_lines(repo, commit))
+
+    assert judged(kept) == [f"WRK-2 at docs/work.md, row WRK-2, retired by {MOVES}:{lines['WRK-2'][0]}"]
+    validated = world.tessr(repo, "draft", "stop")
+    assert validated.code == 0, validated.out + validated.err
+    landed = world.commit_all(repo, "validate the draft")
+    assert judged(landed) == \
+        [f"WRK-2 at docs/work.md, row WRK-2, retired by {MOVES}:{retire_lines(repo, landed)['WRK-2'][0]}"]
+    text = (repo / "docs/work.md").read_text("utf-8")
+    write_lf(repo / "docs/work.md", text[:text.index("\n## WRK-2 — ")] + "\n")
+    removed = world.commit_all(repo, "WRK-2's row removed with its ending")
+    assert heading_rows(repo, removed, "docs/work.md", "WRK") == ["WRK-1"]
+    assert judged(removed) == [], "the ending landed with its row removed"
