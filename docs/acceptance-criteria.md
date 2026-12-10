@@ -12604,7 +12604,7 @@ whose title is followed by `## 1. Terms` and `### 1.1 Scope`:
   and `labels[2]`, in that order;
 - on a variant whose rule at index 1 is `on = "item"` with no `required`, `tessr setup validate` exits 0;
 - on a variant where no heading rule is marked `required`, `tessr setup validate` exits 0.
-- *Amended* on 2026-12-10, to sign (ADR-4.2, rule S22): the finding above is `E-CONFIG-SEMANTIC`, its location and
+- *Amended* on 2026-12-10, to sign (rule S22): the finding above is `E-CONFIG-SEMANTIC`, its location and
   its `next:` unchanged. On a variant whose rule at index 1 is `on = "item"` with `required = true`, `tessr setup
   validate` exits 1 for one finding, `E-CONFIG-SEMANTIC` at `registries.specs.document.labels[1].required`. On a
   variant whose history holds a commit with the unmarked heading rule, then a commit that marks it, a Citation of
