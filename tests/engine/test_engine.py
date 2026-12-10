@@ -668,7 +668,9 @@ from tessr.foundation.wire import build_digest
 
 FAKE = '''
 import json, os, socket, sys, time
+from pathlib import Path
 from tessr.foundation.lock import open_lock, try_lock
+from tessr.foundation.runtime import write_private
 lock, endpoint, build = sys.argv[1:4]
 assert try_lock(open_lock(lock))
 peer = socket.socket()
@@ -680,9 +682,8 @@ if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
 port_held.bind(("127.0.0.1", 0))
 port_held.connect(peer.getsockname())
 port = port_held.getsockname()[1]
-with open(endpoint, "w") as out:
-    json.dump({"pid": os.getpid(), "port": port, "key": "5e" * 32, "build": build,
-               "answer_seconds": 90.0}, out)
+write_private(Path(endpoint), json.dumps({"pid": os.getpid(), "port": port, "key": "5e" * 32, "build": build,
+                                          "answer_seconds": 90.0}).encode())
 time.sleep(0.8)
 '''
 
@@ -711,7 +712,10 @@ it: no socket listens there, so every connection to it is refused at once while 
 engine gone, and no other process can bind it meanwhile. A port bound only to learn its number, then closed, can be
 bound by another test's engine, which answers; a port bound and never connected is refused at once on Linux and
 Windows, but macOS drops the connection's SYN, and the client's connect waits until a SYN sent again after the fake
-exited is refused (hosted macOS 26 runner, 2026-12-06)."""
+exited is refused (hosted macOS 26 runner, 2026-12-06). The fake writes `engine.json` as an engine does, whole, by the
+engine's own `write_private`: a file opened in place, then written, is there before its bytes, and a client that reads
+it in between finds no JSON, so no live engine, and starts one at once (2 of 72 runs of the late-first-start test
+below under 16 busy processes on 8 CPUs, 2026-12-10, before the fake wrote it whole)."""
 
 
 def test_ac183_engines_that_take_the_lock_and_die_do_not_move_the_deadline(world):
