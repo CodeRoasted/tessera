@@ -1446,7 +1446,7 @@ def test_a_validation_records_the_grants_of_the_plan_it_applied_when_the_ledger_
 
     monkeypatch.setattr(module, "Api", App)
     monkeypatch.setattr(module, "tessr", tessr)
-    monkeypatch.setattr(module, "plan_json", lambda work: (moved, "second"))
+    monkeypatch.setattr(module, "plan_json", lambda work, extra=None: (moved, "second"))
     monkeypatch.setattr(module, "file_changes", lambda work, commit: {"additions": [{"path": "docs/a.md"}],
                                                                       "deletions": []})
     monkeypatch.setattr(module, "git", lambda git_dir, *args, **options: subprocess.CompletedProcess(args, 0,
@@ -2081,3 +2081,248 @@ def test_verdict_judges_the_checks_the_rules_require_now_and_fails_closed_when_i
         "pull_request", "push"}
     assert module.job_names("on: push\njobs:\n  a:\n    runs-on: x\n  b:\n    name: B\n    steps: []\n"
                             "  c:\n    name: part ${{ matrix.part }}\n") == ["a", "B"]
+
+
+# -- the validation against the Default branch it lands on --------------------------------------------------------------
+
+RACED_REGISTRIES = """
+[project]
+name = "raced"
+
+[registries.tasks]
+prefix = "ITEM"
+title = "Tasks"
+counter_start = 1
+lifetime = "temporary"
+
+[registries.tasks.storage]
+kind = "file"
+path = "docs/tasks.md"
+
+[registries.tasks.rows]
+on = "heading"
+level = 2
+
+[registries.decisions]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.decisions.storage]
+kind = "directory"
+path = "docs/decisions"
+"""
+RACED_TASK = "## ITEM-2 — Second\n\nDo the second thing.\n\n"
+RACED_TASKS = "# Tasks\n\n## ITEM-1 — First\n\nDo it.\n\n" + RACED_TASK + "## ITEM-3 — Third\n\nAnd this.\n"
+DECISIONS = "refs/tessera/alloc/decisions"
+
+
+def drafting_pull_request(world) -> tuple[Path, Path, Path]:
+    """CodeRoasted/tessera-private#39's shape: a remote whose `main` drafts every act (`policy.draft = "all"`) and
+    holds the temporary registry `tasks`, ITEM-1 to ITEM-3, and `decisions`, DEC-1; the branch `work`, pushed, cut
+    from it and minting one decision, drafted; and clone `main`, on `main`, from which the Default branch moves."""
+    from tessr.config.config import SCHEMA_VERSION
+    from support.restore import land
+
+    remote = world.seeded_remote(f"schema = {SCHEMA_VERSION}\n" + RACED_REGISTRIES,
+                                 {"docs/tasks.md": RACED_TASKS, "docs/decisions/DEC-1.md": "# DEC-1 — One\n\nBody.\n"})
+    author = world.clone(remote, "author")
+    assert world.tessr(author, "setup", "converge").code == 0
+    configuration = author / ".tessera/registries.toml"
+    write_lf(configuration, configuration.read_text("utf-8") + '\n[policy]\ndraft = "all"\n')
+    land(world, author, "Draft every act")
+    world.git(author, "switch", "-q", "-c", "work")
+    minted = world.tessr(author, "mint", "decisions", "Two")
+    assert minted.code == 0 and "DEC-draft-" in minted.out, minted.out + minted.err
+    world.commit_all(author, "A decision, drafted")
+    world.git(author, "push", "-q", "origin", "work")
+    main = world.clone(remote, "main")
+    return remote, author, main
+
+
+def close_the_task(world, main: Path) -> None:
+    """The Default branch removes ITEM-2's row, the task done, as tessera-private#36 removed a task's row."""
+    from support.restore import land
+
+    world.git(main, "pull", "-q", "origin", "main")
+    write_lf(main / "docs/tasks.md", RACED_TASKS.replace(RACED_TASK, ""))
+    land(world, main, "ITEM-2 is done")
+
+
+class ValidatingApp:
+    """The host as `apply` reads and writes it with the App's token: the pull request at `head`, the commit the
+    validation makes, and the App's `validation` check runs, recorded."""
+
+    repository = "o/r"
+    head = ""
+    commits: list[dict] = []
+    checks: list[tuple[str, str, str]] = []
+
+    def __init__(self, token, repository):
+        pass
+
+    def repo(self, path):
+        return f"repos/o/r/{path}"
+
+    def get(self, path):
+        if path.endswith("pulls/7"):
+            return {"head": {"sha": ValidatingApp.head}}
+        return {"tree": {"sha": ValidatingApp.commits[-1]["tree"]}}
+
+    def graphql(self, query, variables):
+        made = variables["input"]
+        ValidatingApp.commits.append({"body": made["message"]["body"], "tree": ValidatingApp.tree,
+                                      "changes": made["fileChanges"]})
+        return {"createCommitOnBranch": {"commit": {"oid": "c" * 40}}}
+
+
+def validator_on(world, monkeypatch, tmp_path, remote: Path, name: str) -> tuple[object, Path]:
+    """`ci/validator.py` as the workflow runs it, its `tessr` this repository's build, and the clone `plan` makes of
+    the branch `work` at its head, with the refs `tessr system fetch` brings: the module and the clone."""
+    world.sandbox_this_process(monkeypatch)
+    module = validator_module()
+    for variable, value in {"RUNNER_TEMP": str(tmp_path), "WORK": str(world.root / name), "APP_TOKEN": "a",
+                            "GITHUB_REPOSITORY": "o/r", "TESSR_BUILD": str(REPO)}.items():
+        monkeypatch.setenv(variable, value)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    work = world.clone(remote, name)
+    world.git(work, "switch", "-q", "work")
+    fetched = module.tessr(["system", "fetch"], str(work))
+    assert fetched.returncode == 0, fetched.stdout + fetched.stderr
+    ValidatingApp.commits, ValidatingApp.checks = [], []
+    ValidatingApp.head = world.git(work, "rev-parse", "HEAD")
+    monkeypatch.setattr(module, "Api", ValidatingApp)
+    monkeypatch.setattr(module, "post_check", lambda api, check, head, status, conclusion, title, text, external_id="":
+                        ValidatingApp.checks.append((conclusion, title, text)))
+    monkeypatch.setattr(module, "arm", lambda app, chosen, validated: 0)
+    return module, work
+
+
+def applying(module, work: Path, plan: tuple[dict, str], tmp_path: Path) -> int:
+    """`apply` of the plan `plan` computed in `work`, at the branch's head, approved."""
+    answer, digest = plan
+    head = ValidatingApp.head
+    write_lf(tmp_path / "validation.json", json.dumps({
+        "outcome": "apply", "number": 7, "ref": "work", "head": head, "approved": head, "login": "owner",
+        "review": 9, "node": "N", "digest": digest, "grants": module.grants(answer, "->"),
+        "recorded": module.recorded(answer)}))
+    ValidatingApp.tree = ""
+    real_write_tree = module.git
+
+    def git(git_dir, *args, **options):
+        done = real_write_tree(git_dir, *args, **options)
+        if args == ("write-tree",):
+            ValidatingApp.tree = done.stdout.strip()
+        return done
+
+    module.git = git
+    try:
+        return module.apply()
+    finally:
+        module.git = real_write_tree
+
+
+def planned(module, work: Path) -> tuple[dict, str]:
+    try:
+        return module.plan_json(str(work))
+    finally:
+        module.stop_engine(str(work))
+
+
+@pytest.mark.reads_repository
+def test_a_validation_grants_nothing_when_the_default_branch_moved_under_its_plan_to_fail_its_tree(
+        world, monkeypatch, tmp_path):
+    """tessera-private#39 (validator run 48535088457): the Default branch removed a row the branch still holds between
+    the plan and its apply. The validation reads the moved Default branch, judges the tree against it, and is refused
+    before it grants: no Ledger moves, nothing is committed, and the refusal names the finding and the way out."""
+    remote, _, main = drafting_pull_request(world)
+    module, work = validator_on(world, monkeypatch, tmp_path, remote, "work-clone")
+    plan = planned(module, work)
+    assert [line.split(" -> ")[1] for line in module.grants(plan[0], "->")] == ["DEC-2"]
+    close_the_task(world, main)
+    ledger = world.git(remote, "rev-parse", DECISIONS)
+    assert applying(module, work, plan, tmp_path) == 1
+    assert world.git(remote, "rev-parse", DECISIONS) == ledger, "the refused validation granted nothing"
+    assert ValidatingApp.commits == []
+    ((conclusion, title, text),) = ValidatingApp.checks
+    assert (conclusion, title) == ("failure", "not validated")
+    assert "E-DRAFT-FINDINGS" in text and "E-ENTRY-UNREGISTERED: docs/tasks.md:" in text, text
+    assert module.WAY_OUT in text and "its numbers are granted" not in text, text
+
+
+@pytest.mark.reads_repository
+def test_a_plan_read_after_the_default_branch_moved_judges_the_tree_against_it(world, monkeypatch, tmp_path):
+    """The same race, the Default branch moving between the clone's fetch and the plan: the plan reads the remote's
+    Default branch, so its findings are judged there too, and it is refused rather than offered with a digest its apply
+    would grant against a tree that fails."""
+    remote, _, main = drafting_pull_request(world)
+    module, work = validator_on(world, monkeypatch, tmp_path, remote, "work-clone")
+    close_the_task(world, main)
+    with pytest.raises(module.Refusal) as refused:
+        planned(module, work)
+    assert "E-DRAFT-FINDINGS" in str(refused.value) and "E-ENTRY-UNREGISTERED" in str(refused.value), refused.value
+
+
+@pytest.mark.reads_repository
+def test_a_draft_granted_by_a_validation_that_never_committed_is_finished_by_the_next_on_the_updated_branch(
+        world, monkeypatch, tmp_path):
+    """The state run 48535088457 left: the Ledger grants the branch's draft, no commit carries it, and the branch
+    still holds the row the Default branch removed. A validation of that head is refused for that row alone, never for
+    its own grant; once the branch is updated from the Default branch (the host's merge, which runs no hook), the
+    validation of the new head grants nothing new, renames the draft under the number already granted, and commits a
+    tree tessr check passes."""
+    remote, author, main = drafting_pull_request(world)
+    earlier = world.clone(remote, "earlier-run")
+    world.git(earlier, "switch", "-q", "work")
+    assert world.tessr(earlier, "system", "fetch").code == 0
+    granted = world.tessr(earlier, "draft", "stop")
+    assert granted.code == 0 and "DEC-2" in granted.out, granted.out + granted.err
+    ledger = world.git(remote, "rev-parse", DECISIONS)
+    close_the_task(world, main)
+
+    module, work = validator_on(world, monkeypatch, tmp_path, remote, "stale-head")
+    with pytest.raises(module.Refusal) as refused:
+        planned(module, work)
+    text = str(refused.value)
+    assert "found 1 finding" in text and "E-ENTRY-UNREGISTERED: docs/tasks.md:" in text, text
+    assert module.WAY_OUT in text
+
+    world.git(author, "pull", "-q", "--no-rebase", "--no-edit", "origin", "main")
+    world.git(author, "push", "-q", "origin", "work")
+    module, work = validator_on(world, monkeypatch, tmp_path, remote, "updated-head")
+    plan = planned(module, work)
+    assert [line.split(" -> ")[1] for line in module.grants(plan[0], "->")] == ["DEC-2"]
+    assert applying(module, work, plan, tmp_path) == 0
+    assert world.git(remote, "rev-parse", DECISIONS) == ledger, "the number granted earlier is the one written"
+    ((commit,),) = [ValidatingApp.commits]
+    assert [line for line in commit["body"].splitlines() if line.startswith("Granted: ")] == [
+        f"Granted: {module.grants(plan[0], '->')[0]}"], commit["body"]
+    assert "docs/decisions/DEC-2.md" in [item["path"] for item in commit["changes"]["additions"]]
+    ((conclusion, _, _),) = ValidatingApp.checks
+    assert conclusion == "success"
+
+
+GRANTED_DRAFT_NEXT = ("a validation granted this draft and its commit never landed; the next validation renames it "
+                      "under its number (an agent shows its plan to its human): tessr draft stop --plan")
+
+
+@pytest.mark.reads_repository
+def test_at_the_desk_a_draft_a_validation_granted_without_its_commit_names_the_validation_as_its_way_out(world):
+    """The desk of tessera-private#39: merging the Default branch into the drafting branch is refused, the draft's
+    declaration `E-CITE-STALE`, its number granted by a validation whose commit never landed. In a tree that drafts,
+    `tessr sync` renames nothing, so the `next:` names the validation, whose plan the staged merge passes."""
+    remote, author, main = drafting_pull_request(world)
+    earlier = world.clone(remote, "earlier-run")
+    world.git(earlier, "switch", "-q", "work")
+    assert world.tessr(earlier, "system", "fetch").code == 0
+    assert world.tessr(earlier, "draft", "stop").code == 0
+    close_the_task(world, main)
+    assert world.tessr(author, "system", "fetch").code == 0
+    world.git(author, "merge", "-q", "--no-commit", "--no-ff", "origin/main")
+    staged = world.tessr(author, "check", "--tree", "staged", "--json").json()
+    ((error,),) = [[error for error in staged["errors"] if error["code"] == "E-CITE-STALE"]]
+    assert error["message"].endswith("this draft still carries it") and error["next"] == GRANTED_DRAFT_NEXT, error
+    assert [error["code"] for error in staged["errors"]] == ["E-CITE-STALE"], staged["errors"]
+    plan = world.tessr(author, "draft", "stop", "--plan", "--json")
+    assert plan.code == 0, plan.err
+    assert [grant["id"] for grant in plan.json()["sync"]["grants"]] == ["DEC-2"]

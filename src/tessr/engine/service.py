@@ -4941,7 +4941,8 @@ class Service:
             full.unlink(missing_ok=True)
         return [{"line": inert[number]} for number in sorted(inert)]
 
-    def sync(self, plan_only: bool = False, digest: str | None = None, validate: bool = False) -> dict[str, Any]:
+    def sync(self, plan_only: bool = False, digest: str | None = None, validate: bool = False,
+             judge: Callable[[], None] | None = None) -> dict[str, Any]:
         """`tessr sync [--plan]` (ADR-2.2, RUL-153, UG-3): grant the drafts and the `adopt` lines of
         the working tree their final ids, each registry whole or not at all (`_sync_drafts`), rewrite every stale
         Citation, then record the moves and removals of the default branch, and delete from the working tree's moves
@@ -4968,7 +4969,10 @@ class Service:
         answer the validation's plan (`_validation_plan`), and `--digest` is refused `E-DRAFT-SHARED`. `validate`,
         `tessr draft stop`'s apply under `movesfile.VALIDATING`, binds the successor of each drafted rename before any
         grant (`_bind_drafted_successors`), and once every step has written, deletes the line `drafting`
-        (`_stop_drafting`), its `next` committing it under `VALIDATE_COMMIT`."""
+        (`_stop_drafting`), its `next` committing it under `VALIDATE_COMMIT`. `judge`, the validation's findings
+        (`_validation_findings`), runs before anything moves, against the refs the act reads from the remote, never the
+        clone's older ones (`_read_remote`, `gitio.overlaid`): a validation never grants against a Default branch, or
+        a Ledger, its tree was not judged against."""
         drafting = self._drafting()
         if drafting is not None:
             if digest is not None:
@@ -4978,6 +4982,8 @@ class Service:
         if plan_only or digest is not None:
             found, read = (None, {}) if located.local_mode else self._read_remote(located, "tessr sync --plan")
             with gitio.overlaid(read):
+                if judge is not None:
+                    judge()
                 state = self.desired()
                 fetch = None if found is None else {**found.answer(state.ledger_keys()),
                                                     **self._repaired_lines(located, plan=True)}
@@ -4991,6 +4997,12 @@ class Service:
                            "Default branch or this tree moved; nothing is written", f"the plan of digest {digest}",
                            f"the plan of digest {planned['digest']}",
                            f"read the plan again, then apply it by its digest: {again}")
+        elif judge is not None:
+            if located.local_mode:
+                judge()
+            else:
+                with gitio.overlaid(self._read_remote(located, STOP)[1]):
+                    judge()
         found = None if located.local_mode else self._fetch_all(located, "tessr sync", repair=True)
         state = self.desired()
         fetch = None if found is None else found.answer(state.ledger_keys())
@@ -5029,11 +5041,12 @@ class Service:
         computed as the validation would apply it, marked `drafting` with the working tree's line, which it deletes,
         None where `HEAD`'s alone holds one (ADR-34.2.11.3), its `next` the validation by its digest, named for its
         owner. Refused `E-DRAFT-FINDINGS` at `location`, the command typed, where the tree holds a finding a commit
-        refuses (`_validation_findings`). It writes nothing."""
-        self._validation_findings(location)
+        refuses (`_validation_findings`), judged against the refs the plan reads from the remote, so that a Default
+        branch or a Ledger that moved since the clone's last fetch is judged as the validation will grant against it. It
+        writes nothing."""
         token = movesfile.VALIDATING.set(True)
         try:
-            planned = self.sync(plan_only=True)
+            planned = self.sync(plan_only=True, judge=lambda: self._validation_findings(location))
         finally:
             movesfile.VALIDATING.reset(token)
         return {**planned, "drafting": {"line": drafting.here, "policy": drafting.policy is not None,
@@ -5086,16 +5099,16 @@ class Service:
             return {"written": [], "deleted": [], "drafting": False, "already": True}
         if plan_only:
             return {"sync": self._validation_plan(drafting, STOP), "drafting": True, "already": False}
-        self._validation_findings(STOP)
         policy = drafting.policy is not None
+        judge = partial(self._validation_findings, STOP)
         token = movesfile.VALIDATING.set(True)
         try:
-            if drafting.here is None and digest is None and not _writes(self.sync(plan_only=True)):
+            if drafting.here is None and digest is None and not _writes(self.sync(plan_only=True, judge=judge)):
                 state = self.desired()
                 return {"written": [], "deleted": [], "drafting": False, "already": False, "policy": policy,
                         "validated": True, "next": None if policy else self._synced_next(
                             state, set(self._changed_paths()), set(), VALIDATE_COMMIT, why=VALIDATE_WHY)}
-            synced = self.sync(digest=digest, validate=True)
+            synced = self.sync(digest=digest, validate=True, judge=judge)
         finally:
             movesfile.VALIDATING.reset(token)
         stopped = synced.pop("stopped", None) or {"written": [], "deleted": []}
