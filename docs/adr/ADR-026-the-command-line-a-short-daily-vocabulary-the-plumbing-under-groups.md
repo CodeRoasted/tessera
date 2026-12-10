@@ -3877,6 +3877,172 @@ bullets of this record then lose their marks.
   file Tessera itself writes cannot be committed; one that accepts debt in silence makes the gate a bypass; one whose
   answers have no written form leaves an agent to invent them.
 
+### 2.26. The drafts propose what the tree's own citations show, and print what they saw
+
+Decided, not built (2026-12-10). An adoption run on 2026-12-10 ran `tessr init` on a generated documentation set of 57
+files and 228 cross-references: 40 records in the adr-tools layout, 15 unnumbered design documents with numbered
+sections and `D<n>.` decision paragraphs, and one roadmap file. The draft proposed the prefix `DEC` from the folder's
+name, where the corpus writes `ADR-0028` 24 times and links a record as `[ADR 29](0029-….md)` 34 times. It proposed
+nothing for `docs/roadmap.md`, which 28 links cite by section. It had no rule for the decision paragraphs. And it left
+`docs/design/index.md` out by its name, though that file is a design document like its 14 siblings and a section
+link cites it. Of the 142 citations of a section or a slot, 22 resolved. This section rules how `init`, `setup
+declare` and `setup detect` read the tree's own evidence. Section 2.26.6 names what no proposal can fix.
+
+#### 2.26.1. The rule over every proposal: evidence or today's default, and the evidence printed
+
+- **A draft departs from today's default only on evidence counted in the tree it reads.** Evidence is what the
+  documents themselves state: the tokens and the links of the Citation scope, the names of the files, and the
+  headings and paragraphs the candidate rules match. It is counted at the draft's coordinate, with no network, no
+  model and no similarity measure, so one tree gives one draft, byte for byte.
+- **Every value that evidence sets prints its evidence**, in the form the width's line has (ADR-4.2): what was
+  counted, and how many of the tokens or links counted agree. In `--json` each proposal carries an `evidence` list of
+  `{ "key", "value", "line", "counts" }`.
+- **Evidence below the bar changes nothing and is printed.** A `held:` line names the file or the key, what the draft
+  saw and the declaration that would act on it. A draft never leaves out a file, a prefix or a label in silence.
+- **When two values have evidence, the draft proposes neither.** It keeps today's default, prints both values with
+  their counts, and lets the user choose, as `init` already asks a prefix (section 2.23).
+- **Why.** A draft's value becomes permanent fast. A prefix stays taken once a Ledger records it (section 2.14), a
+  number adopted under a wrong reading is given for good, and an excluded document gets no finding. **What breaks if
+  this is wrong:** if a value comes from a guess, the adopter learns of it only when a citation resolves to the wrong
+  document. If held evidence is dropped in silence, a document stays unaddressable and nothing says so, which is what
+  that run measured.
+
+#### 2.26.2. A prefix from the ids the corpus's own citations use
+
+For each numbered folder the draft declares, with N the set of numbers its proposed template reads in the names:
+
+- **A link names the prefix.** A link of the Citation scope is an *anchored* binding of prefix P to the folder when its
+  destination is a file of the folder whose name states the number n, and its text holds exactly one token of P
+  followed by `-`, by nothing or by one space, then digits that read as n, whatever their padding. `[ADR 29](0029-….md)`
+  binds `ADR` to `docs/decisions`. Such a link is the author's own statement that `P n` is that file.
+- **Dashed tokens name the prefix.** Without an anchored binding, the dashed tokens `P-<digits>` of the Citation scope
+  are an *unanchored* binding of P when they name at least 3 distinct numbers, every number they name is in N, and they
+  meet the same test for no other numbered folder. `UTF-8` names one number. `RFC-9110` names a number outside a
+  folder of 40 records. Neither binds. Tokens of P that name a single number are no evidence at all, and get no
+  `held:` line, so `UTF-8` and `H-1` stay out of the plan. Tokens that name two distinct numbers, all of them in N,
+  are held.
+- **The order of the evidence.** A prefix the names state (`ADR-001-x.md`, `Folder.prefix` today) comes first. An
+  anchored binding comes next, then an unanchored binding, and last the prefix of the recognised folder name
+  (`decisions` gives `DEC`). A value of a later rank never overrides an earlier one. When the two disagree, the earlier
+  value is proposed and the later one gets its `held:` line.
+- **Proposed only when it holds whole.** An anchored binding is held when a link of the folder writes P with a
+  number that is not its file's, when P is bound to a second folder, or when a second prefix is bound to the folder.
+  The prefix must also pass every rule of the configuration: the prefix grammar, no other Registry's prefix or Former
+  prefix, not the Global registry's, and rules S17 and S18. A held binding proposes nothing and prints why.
+- **The width follows the prefix.** With the evidenced prefix, ADR-4.2's width rule counts that prefix's tokens, so
+  `ADR-0028` written 24 times proposes `id_width = 4`. The spellings no key reads are counted and printed, never
+  proposed. In that run, this gives `held: 28 tokens write ADR <n> with a space; Tessera reads an id with a dash or with
+  nothing, so they cite nothing`.
+- **The line:** `prefix [ADR]: 34 links name a file of docs/decisions as ADR <n>, each its own number; 24 tokens
+  ADR-<n> name 18 numbers the folder holds (the folder's name gives DEC)`.
+- **What breaks if this is wrong.** A wrong prefix makes another family's tokens citations of this Registry. A token
+  whose number is in N then resolves to a record it never meant, silently, in every hover and every brief. A token
+  outside N is refused on the first `check`. Both last, since the Ledger keeps the prefix. That is why an unanchored
+  binding needs three distinct numbers, all of them the folder's: a single external token of P withholds the
+  proposal, because declaring P would refuse that token on day one.
+
+#### 2.26.3. A document of its own file: `storage.include`
+
+- **The key.** `registries.<key>.storage.include` is optional, directory storage only, a list of paths relative to
+  `path`. Each path is exact and not a pattern. Each names a candidate whatever `candidates = "named"` and the four
+  names of ADR-5.2 say. A path that `exclude` also covers is refused `E-CONFIG-SEMANTIC`. A listed path that the tree
+  does not hold, or that is no `.md` file, is no candidate and raises no finding, as an `exclude` pattern that covers
+  nothing does. One key serves the two cases below. A path brings a file in by its name and never by its content, so
+  what is a candidate stays a function of the configuration and the file names (UGD-2.1).
+- **A single file as a Registry.** For a markdown file that no proposed Registry holds and that is none of the four
+  names, the draft proposes a Registry when all three hold:
+  - the recognised-name table (`declare.RECOGNISED_FOLDERS`) knows its stem, as `roadmap` gives `RM`. An unknown stem
+    is reported, as an unrecognised folder is (section 2.21), with the command that declares it;
+  - the Document-form candidates (UGD-2.4), run over that file alone, propose a heading rule;
+  - at least one link from another file of the Citation scope targets a heading of the file by its anchor.
+
+  The draft is a directory Registry at the file's folder, with `candidates = "named"`, `include = ["<file>"]` and the
+  proposed Document form. The file is adopted as one Entry, and its sections become nodes. The links into it then
+  become link edges to those nodes (ADR-7.2), as the section links into a design document already do. `setup declare
+  <file>` writes the same declaration, in place of the refusal `E-DECLARE-PATH`.
+- **Why not a File registry of rows.** The corpus writes `roadmap §6`: a section of one document, not an id. ADR-9.2
+  keys an unnumbered row heading by its slug and numbers it in file order. So `## 12. Title` would be an Entry with a
+  number other than 12. Each of the 30 headings would take a number for good, and the detection of Row forms stays
+  deferred until public repositories show it (RUL-47). **What breaks if this is wrong:** read as rows, a roadmap that
+  is renumbered or reordered (a roadmap often is) leaves Ledger rows that no longer match their headings. Read as one
+  document, the same edit changes only section labels, which the identity rules of ADR-6 already follow.
+
+#### 2.26.4. A document never left out by its name
+
+- **The drafts bring a file of the four names in when the evidence says it is a document.** A `README.md`,
+  `index.md`, `template.md` or `_template.md` in a folder the draft declares, that the template does not number, is
+  written into `include`, and not into `exclude`, when both hold:
+  - under the Document form proposed for its Registry it has at least one labelled node, so it holds addressable
+    sections, as its siblings do;
+  - at least one link or Citation from another file of the Citation scope targets it.
+
+  When one holds and not the other, the file goes into `exclude` as today, and a `held:` line names it, the evidence
+  it has and the line that brings it in. In that run, `docs/design/index.md` has 10 numbered headings and 3 decision
+  paragraphs, and one section link cites it, so it is included.
+- **ADR-5.2's rule holds otherwise.** A file of the four names that `include` does not list is no candidate, at every
+  judgement, as decided on 2026-11-26.
+- **What breaks if this is wrong.** Two errors are possible, and they do not cost the same.
+  - *A real document left out.* It gets no Address, its sections no Citation can reach, and nothing says so. That
+    error is silent.
+  - *An index brought in.* It gets a number for good and appears in `status`, and `retire` ends it. That error is
+    visible.
+
+  The rule takes the visible error over the silent one, and only on both pieces of evidence. A file with one piece is
+  never brought in in silence either: it gets its `held:` line.
+
+#### 2.26.5. A label for decision paragraphs: `on = "paragraph"`
+
+- **The Document form reads a paragraph slot** (amending ADR-4.2). A label rule may declare `on = "paragraph"`, shape
+  `code` only, with the syntax `"{label}. "` at the start. A paragraph of a section whose text begins with a label of
+  that shape is a node. Its parent is the section it stands in, its Address is `<id>.<label>`, its range is the
+  paragraph's lines, and it is labelled under `scope`, as an item is. A paragraph inside a list item or a block quote
+  is no such node. Labels are unique as item labels are (`E-FORM-LABEL`). A paragraph rule is never `required`.
+- **A paragraph matched by no rule is no node.** No paragraph takes a default Address. So declaring a paragraph rule
+  adds nodes and changes the Address of no other node: the node table of a document under the form with the rule is
+  the node table without it, plus the paragraph nodes.
+- **Detection proposes it** when at least two paragraphs of the Registry's documents match `"{label}. "` with the
+  shape `code`, every match uses one run of letters, and the form reads with no form error together with the heading
+  and item rules proposed. The rule "half of that kind's nodes" does not apply, since most paragraphs are prose. The
+  syntax without the dot, `"{label} "`, is no paragraph candidate: a paragraph opening on `S3 stores…` or `H2
+  headings…` would match it.
+- **What breaks if this is wrong.** A spurious paragraph label, such as `Q1.` opening two paragraphs of a report,
+  adds Addresses that nobody cites. It raises no finding, since the rule is never `required`, and it moves no other
+  Address. A slot that is missed costs the adopter the decision as a unit: they cannot cite `DN-5.D3`, and a brief
+  cannot show it.
+
+#### 2.26.6. What no proposal fixes: the corpus's own spellings that are not citations
+
+Measured on that run's corpus with the rules above applied by hand (inferred, not run on a build):
+
+| Reference written as | Count | After this section |
+|---|---|---|
+| a section link into a design document | 23 | 23 resolve (22 today, and `index.md`'s one) |
+| a link into the roadmap, `[roadmap §6](../roadmap.md#6-…)` | 28 | 28 resolve, as link edges |
+| `web-client.md §4.1`, a file name and a section | 28 | none |
+| `scheduler.md D3`, a file name and a slot | 39 | none |
+| `roadmap §14`, a word and a section | 24 | none |
+| `ADR-0028` | 24 | 24 resolve, under the prefix `ADR` |
+| `ADR 29`, and `[ADR 29](…)` as text | 28 and 34 | the plain 28 none; the 34 links already resolve as link edges |
+
+The run's count would read 51 of 142, from 22. The other 91 name a document by its file name or by a word, which
+the one Citation definition does not read (ADR-7.2: a path is not an Address), and a space is no separator (RUL-203).
+Whether Tessera should read either spelling is a change of ADR-7.2 and of RUL-203, and it is the Founder's to rule.
+No proposal of this section depends on it.
+
+#### 2.26.7. Built in one change, in this order
+
+The criteria are AC-draft-a6bae6-1 to AC-draft-a6bae6-5.
+
+1. The evidence rule and the `held:` lines (2.26.1). Nothing below prints its evidence without them.
+2. The prefix (2.26.2), with the width rule of ADR-4.2 when that rule is built.
+3. `storage.include`, with the four names (2.26.4) and the single file (2.26.3), its schema key and `setup declare
+   <file>`. The key arrives as ADR-1.2 rules a key added.
+4. The paragraph label (2.26.5), last. It moves none of that run's resolved counts, since the corpus cites its slots by
+   file name.
+
+The User guide (UG-2.1, UG-15.4, UG-16.3) and UGD-2 (sections 2.3 and 2.4, and a new section on the prefix) are
+rewritten in the commit that builds each step.
+
 ## 3. Why
 
 - **Fewer words for the daily task, and every word a user meets names a task.** A user numbers, cites, checks and
@@ -4068,3 +4234,8 @@ which change only where their output is quoted.
 - AC-467 — Every next: line of the guide and the manual follows the grammar
 - AC-514 — setup declare writes candidates named on request and where the folder holds another numbering, so a Registry nested in another's folder is declared by commands alone
 - AC-519 — Before the first landing every next line ends on tessr init, a declaration's included, and init names the adoption plan while a document of a declared Registry has no number
+- AC-draft-a6bae6-1 — A draft departs from its default only on evidence counted in the tree, prints that evidence, and holds in a printed line what falls below the bar
+- AC-draft-a6bae6-2 — init proposes the prefix that the corpus's links and dashed tokens bind to a numbered folder, and none on a contradiction
+- AC-draft-a6bae6-3 — storage.include makes the listed paths candidates, and the drafts declare a single file cited by section as a document Registry
+- AC-draft-a6bae6-4 — A README.md or index.md with labelled sections that another file cites is drafted into include, and one with only one of the two is held
+- AC-draft-a6bae6-5 — A paragraph label rule addresses decision paragraphs and moves no other Address, and detection proposes it
