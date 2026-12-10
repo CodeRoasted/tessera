@@ -482,8 +482,8 @@ def judge_jobs(runs: list[dict], jobs_of: Callable[[dict], list[dict]], pull: di
     skipped is a job that did not pass: the tests workflow skips `linux` on a head that drafts acts. `required` holds
     each job's workflow file, name and the integration its rule names (None: any). A run created before `since`, when
     the pull request's base last changed, ran against another base and is not read: the host names its present base
-    in every run's `pull_requests`, whatever base it ran against (measured on #66, 2026-12-07). `rerun` says what
-    brings a run on the new base."""
+    in every run's `pull_requests`, whatever base it ran against (measured on CodeRoasted/tessera#66, 2026-12-07).
+    `rerun` says what brings a run on the new base."""
     waiting, failed = [], []
     for path, job, integration in required:
         mine = [run for run in runs if run.get("event") == "pull_request" and run.get("head_sha") == head
@@ -1376,8 +1376,9 @@ def arm(app: Api, chosen: dict, validated: str) -> int:
     which it refuses to arm.
 
     The host moves a pull request's head some time after `createCommitOnBranch` answers, and refuses an arm whose
-    head it does not read yet (tessera-private#34, validator run 48513290288). So the head is read back until it is
-    `validated`, for at most `ARM_WAIT` seconds, and an arm refused for its head is tried again within that time.
+    head it does not read yet (CodeRoasted/tessera-private#34, validator run 48513290288). So the head is read back
+    until it is `validated`, for at most `ARM_WAIT` seconds, and an arm refused for its head is tried again within that
+    time.
     While the head still reads as the approved commit, the host is behind; any other head is a push after the
     validation, which no approval covers: nothing is armed, and the owner approves the new head."""
     number = chosen["number"]
