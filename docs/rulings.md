@@ -2431,3 +2431,58 @@ On 2026-12-09, in scratch repositories, with the build of `815bc55`:
 Every point is decided and not built.
 
 **Informs:** ADR-33.2.4; ADR-34.2.11.7; AC-17; AC-482; AC-538.
+
+## RUL-draft-b84a1d-1 — A Registry may read its ids written with a space, and never writes one; a file named in prose with a section is no Citation, for good
+
+**Date:** 2026-12-10.
+
+**Decision:**
+
+1. **A Registry may declare that its ids are cited with a space too**, `cite_separator = "space"`. A token of its
+   prefix, one space and a number is then a Citation of it, beside the form it writes. The value is a third one of
+   the key RUL-203 decided, beside `"written"` and `"either"`. It is never a default, no repository default exists,
+   and the Global registry takes none.
+2. **Tessera never writes the space.** `id_separator` stays the dash or nothing, and every id Tessera prints or
+   writes is in the Registry's declared form. An id is one word wherever it leaves Tessera: in a command, a `next:`
+   line, an answer and the Knowledge base.
+3. **The token is the prefix, exactly one space (U+0020) and the number, on one line**, then the segments of any
+   Citation, under the boundaries of the one definition. The number is read as the dashed form reads it under the
+   Registry's cite policy: `ADR 7`, `ADR 29` and `ADR 0029` are citations of their Entry. There is no minimum of
+   digits and the width is not applied. Two spaces, a tab, a no-break space or a line break between the prefix and the
+   number make no token.
+4. **Refused beside `cite_policy = "strict"`**, as the separator's keys are (rule S19). Rules S17 and S18 do not
+   apply to it, since the space bounds the prefix. Any other value of the key stays `E-CONFIG-SCHEMA`.
+5. **Everything else is the one definition, unchanged.** The scope, markdown code, link text and destinations, the
+   declarations, the Former prefixes, history and the Cite-from policy apply to the token. No rewriter changes its
+   separator and `tessr fix` plans none. A false Citation is taken out by the directive of RUL-202. `E-CITE-UNKNOWN`
+   keeps its one `next:`, the fetch or the correction, as RUL-206 rules it.
+6. **A token with a space is printed whole.** A finding names the token as written, its space included, quoted as
+   one value, and the Entry in its Registry's declared form. Written as an operand of a suggested command it is
+   quoted as one operand. In the language server it is one range, its first character to its last, the space
+   included, and no character opens completion after the prefix.
+7. **An address given as an argument is read in the forms its Registry reads** (RUL-203.7): `tessr brief "ADR 29"`
+   answers for a Registry that declares `"space"`, and in the other spelling it is refused as built.
+8. **A foreign token with a space is read after a declared Scope, as RUL-203.6 reads one without a separator.** After a
+   Scope declared with its `url` it is a foreign Citation judged by that Scope's configuration. After a Scope declared
+   `judged = false` it is that Scope's token: `ietf::RFC 2119` cites nothing and is kept as written. After any other
+   word it is no token.
+9. **The drafts propose `"space"` only on evidence counted in the tree.** `init` and `setup declare` write it when
+   the tokens of the prefix written with a space name at least 3 distinct numbers and every number they name is an
+   Entry of the draft. They print the count when they write it and when they hold it. They never propose it beside
+   a drafted `strict`. Tokens with a space do not count towards `id_separator`, and no draft writes `"either"`.
+10. **A file's name or a word followed by a section or a slot is no Citation, for good.** `web-client.md §4.1`,
+    `scheduler.md D3` and `roadmap §14` cite a file, which may be a Registry's, and no Entry of a Registry. The one
+    definition states it as a non-goal. The writer writes the Address, or links the file and its heading. A `§` after
+    an Address is text: `ADR 29 §2` cites the Entry `ADR-29`, and its section is written `ADR 29.2`.
+11. **Built with the width and the separator, in one change** (RUL-203.9). The tokenizer that change rewrites reads
+    the third form too.
+
+The decisions rest on a prototype tokenizer run on 2026-12-10 with the engine's own scope and line scan over a
+generated adoption corpus of 57 files and over the pinned clones of ethereum/EIPs, ethereum/ERCs, rust-lang/rfcs,
+rust-lang/rust and this repository. It read 822 tokens with a space of the declared prefixes. Of the 120 followed by a
+lowercase word, none was a count such as `ADR 2 options`: each names its record. 11 of the corpus's 62 are single
+digits, each its Entry. The tokens that land nowhere name a record with no document or one of another numbering. Every
+point is decided and not built.
+
+**Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-draft-b84a1d-2; AC-draft-b84a1d-3;
+AC-draft-b84a1d-4.

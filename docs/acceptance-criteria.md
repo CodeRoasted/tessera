@@ -12805,3 +12805,88 @@ bare remotes, `pub` and `cit`, in remote mode, converged:
   `pub::DEC-1` as `pub`'s Ledger records it, active and bound, and reports no finding on it.
 - **It fails on the code before it.** On the build this criterion amends, the first bullet's `tessr check` in `cit`
   exits 1 with `E-CITE-PENDING` on `pub::DEC-1` before the recording.
+
+## AC-draft-b84a1d-2 — A Registry that declares cite_separator space reads its ids written with one space, under its cite policy, and never writes one
+
+Decided, not built: the value `"space"` of the key `cite_separator`.
+
+On a fixture whose Registry `adr` (prefix `ADR`, template `{n:04}-{title}.md`, cite policy `relaxed`) declares
+`cite_separator = "space"` and `id_width = 4` and holds the entries 7 and 29, the Entry 29 titled `# ADR 29: Use
+queues` with a section `2`, where a markdown document writes, in prose, each on a line of its own, `ADR 7`, `ADR 29`,
+`ADR 0029`, `ADR 29.2`, `See ADR 29.`, `[ADR 29](0029-use-queues.md)`, `ADR 99`, `ADR 29 §2`, `ADR-29`, `ADR29`,
+`ADR  29` (two spaces), `ADR` and a no-break space and `29`, `ADR` at the end of a line and `29` at the start of the
+next, `MADR 29`, `ADR 29x`, `a::ADR 29`, `0029-use-queues.md §2`, `roadmap §14` and `adr §2`, writes `ADR 7` in a
+code span, and writes `ADR 98` on a line that holds `tessr:ignore not an id`, and where a file `queue.py` holds the
+comment `# see ADR 7`:
+- the citations of the document are, as written, `ADR 7`, `ADR 29` (four times: the second line, `See ADR 29.`, the
+  link's text and `ADR 29 §2`), `ADR 0029`, `ADR 29.2`, `ADR 99` and `ADR-29`, and that of `queue.py` is `ADR 7`; no
+  other token of either file is a Citation or a finding, and the title of the Entry 29 is no Citation of it;
+- `tessr check` exits 1 for one finding, `E-CITE-UNKNOWN`, whose message quotes the token `"ADR 99"` and names the
+  Entry `ADR-0099`, and whose `next:` is the `next:` the same fixture gives a document writing `ADR-99`; `tessr check
+  --json` gives the finding the token `ADR 99` and the range of its 6 characters;
+- `tessr brief "ADR 29"`, `tessr brief ADR-29` and `tessr brief ADR-0029` print the same bytes, which name the Entry
+  `ADR-0029` and list among its citers each token above as written, the link's once, by its text, and `ADR 29.2`
+  under `ADR-0029.2`; `tessr resolve "ADR 29.2"` answers the section's lines;
+- every id of the Registry is written `ADR-` and four digits in the text and the `--json` answer of `brief`,
+  `resolve`, `cites`, `citers`, `status` and `check`, in each tool's answer on the MCP door, in the hover and the
+  completion of the LSP door and in the Knowledge base file: a search of those outputs for `ADR` followed by a space
+  and a digit finds only text quoted from the documents; `tessr mint adr "Next"` prints `ADR-0030`;
+- in the LSP door, the semantic token of `ADR 29.2` is one range from its `A` to its last `2`; a hover requested at
+  the column of its space answers for `ADR-0029.2`; the server's completion trigger characters are `-` and `.`;
+- `tessr fix --plan` plans no rewrite, and after `tessr fix` every file of the fixture is byte for byte what it was;
+- on a variant where `DEC` is a Former prefix of `adr` and the document writes `DEC 29`, `tessr check` refuses it
+  `E-CITE-STALE`, its one rewrite `ADR 29`, which `tessr fix` writes; after `tessr registry migrate` gives the
+  Registry the prefix `REC`, the document's tokens read `REC 7`, `REC 29`, `REC 0029`, `REC 29.2` and `REC-29`;
+- on the fixture without the key, no token with a space is a Citation or a finding, `tessr check` exits 0, and
+  `tessr brief "ADR 29"` is refused, the first of the refusal's suggestions being `ADR-0029`;
+- which configuration reads the key: on a variant whose Default branch declares no `cite_separator`, a branch that
+  adds `cite_separator = "space"` is refused `E-CITE-UNKNOWN` for the document's `ADR 99` by `tessr check`; on a
+  variant whose Default branch declares `cite_separator = "either"`, a branch that declares `"space"` and writes
+  `ADR 99` is judged under `"either"`, and `tessr check` names no token with a space;
+- the Ledger of the fixture is byte for byte the Ledger of the same fixture without the key;
+- `cite_separator = "space"` beside `cite_policy = "strict"` is refused `E-CONFIG-SEMANTIC`; on a variant whose Registry
+  of prefix `H2` holds the Entry 12 it is accepted, and a document's `H2 12` cites that Entry; `id_separator = " "` is refused
+  `E-CONFIG-SCHEMA`, and so is `cite_separator = "space"` in `[global]`.
+
+## AC-draft-b84a1d-3 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
+
+Decided, not built: the foreign Address written with a space.
+
+On two fixture repositories, `lib` (scope `lib`; a Registry of prefix `ADR` with `cite_separator = "space"`, holding
+the Entry 29 with a section `2`; a Registry of prefix `NOTE` with no separator key, holding the Entry 12) and `app`,
+which declares `[scopes.lib]` with its url, `[scopes.ietf]` with `judged = false` and no other scope, and where a
+markdown document of `app` writes `lib::ADR 29`, `lib::ADR 29.2`, `lib::ADR 99`, `lib::NOTE 12`, `ietf::RFC 2119`
+and `other::ADR 29`, and a text file of `app` writes `crate::ADR 29`:
+- before any fetch of `lib`, `tessr check` lists `lib::ADR 29`, `lib::ADR 29.2`, `lib::ADR 99` and `lib::NOTE 12`
+  as unverified, and refuses nothing;
+- once `lib` is fetched, `lib::ADR 29` and `lib::ADR 29.2` are verified; `lib::ADR 99` is refused `E-CITE-UNKNOWN`
+  with the scope; `lib::NOTE 12` is refused `E-CITE-UNKNOWN` with the scope, its `next:` naming `lib::NOTE-12`;
+- `ietf::RFC 2119` is a token of the unjudged scope alone, at either step: `--json` lists it under `unjudged`, no
+  notice names `ietf`, no fetch is made for it, and `tessr fix` leaves it as written;
+- `other::ADR 29` and `crate::ADR 29` are no token: no finding names them, at either step, and no answer lists them;
+- `tessr brief "lib::ADR 29"` in `app` names the Entry `lib::ADR-29` and lists the two tokens of the document among
+  its citers, the second under `lib::ADR-29.2`;
+- in `lib`, a document's `lib::ADR 29` is a Citation of its own Entry 29, judged as `ADR 29` is.
+
+## AC-draft-b84a1d-4 — The drafts propose cite_separator space only when the tree's tokens with a space name at least three numbers, every one of them an Entry of the draft, and print the count either way
+
+Decided, not built: the drafts' proposal of `cite_separator = "space"`.
+
+On a fixture with no configuration whose folder `docs/decisions` holds five records, `0001-a.md` to `0005-e.md`, and
+whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again and `ADR-0005`:
+- `tessr setup declare decisions --prefix ADR` writes `cite_separator = "space"` and prints a line that begins
+  `ids: also cited with a space, as ADR ` and names 5 tokens and 4 numbers; it writes no `id_separator` line, and
+  writes `id_width = 4`, the tokens with a space not counted; `tessr check` then exits 0, and the five tokens with a
+  space are citations of their entries;
+- on a variant that also writes `ADR 9`, it writes no `cite_separator` line and prints a line that names 6 tokens, 5
+  numbers and 1 number with no Entry; `tessr check` then exits 0 and names no token with a space;
+- on a variant that writes `ADR 1` and `ADR 2` alone with a space, it writes no `cite_separator` line and prints a
+  line that names 2 tokens and 2 numbers;
+- on a variant that writes no token with a space, it prints no line about a space;
+- on a variant that also writes `ADR3` once, the draft still writes `cite_separator = "space"`, never `"either"`,
+  and writes no `id_separator` line;
+- on a variant whose records are named `ADR-0001-a.md` to `ADR-0005-e.md` and whose link lands on `ADR-0004-d.md`,
+  `tessr init --plan` proposes the prefix `ADR` and `cite_separator = "space"`, with the same line;
+- on a variant whose tree holds a second numbering of the prefix, so that the draft declares `cite_policy =
+  "strict"`, it writes no `cite_separator` line and prints the count.
+
