@@ -2026,9 +2026,27 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
     return ref, commit, branch, remote
 
 
+def coordinate_state(git: Git) -> DesiredState:
+    """The Coordinate alone (RUL-208, point 1): the allocator remote and the Default branch the working tree's pointers
+    locate, read as plain TOML (`locate_coordinate`), as a state that declares no Registry and validated no
+    configuration. A fetch reads it before it fetches, so that what it fetches depends on no schema; every other read
+    of a configuration takes the Desired state."""
+    _, commit, branch, remote = locate_coordinate(git)
+    return DesiredState(commit, "", branch, remote, {})
+
+
 REPAIR_NEXT = (f"repair {REGISTRIES_FILE} and land it: the commit hook judges a repair by its own configuration")
 """The `next:` of the default branch's refused configuration (ADR-8.2): every side effect refuses until the repair
 lands, and the commit hook lets the repair through."""
+
+
+def bump_next(default_schema: int) -> str:
+    """The `next:` of a Desired state of another integer schema than this tool reads (RUL-208, point 5): a bump in
+    flight is no defect to repair. It names both schemas and the two routes: the bump landed alone, judged by its own
+    configuration, or the verb run with a tool of the Default branch's schema until the bump lands."""
+    return (f"the default branch is at schema {default_schema} and this tool reads schema {SCHEMA_VERSION}: land the "
+            f"schema bump alone, judged by its own configuration (tessr check --tree staged), or run this command with "
+            f"a tool of schema {default_schema} until the bump lands")
 
 
 @dataclass(frozen=True)
@@ -2047,12 +2065,13 @@ class Repair:
 class DesiredRefused(TesseraError):
     """The Desired state's configuration, which parses as TOML, refused by validation (ADR-8.2): bytes that are no
     TOML stay `E-CONFIG-SYNTAX`, which every verb and the commit hook's adoption refuse as before (AC-119). Each defect located
-    `<default ref>:<file>#<key>` with `REPAIR_NEXT`, so that no `next:` names a key the working tree holds right; it
-    carries the commit refused and the default branch located, which a repair is judged against."""
+    `<default ref>:<file>#<key>` with `REPAIR_NEXT`, so that no `next:` names a key the working tree holds right, or,
+    for a file of another integer schema, a bump in flight, with `bump_next` (RUL-208); it carries the commit refused
+    and the default branch located, which a repair is judged against."""
 
-    def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str):
+    def __init__(self, diagnostics: list[Diagnostic], commit: str, branch: str, remote: str, next_action: str):
         shown = branch if remote == "" else f"{remote}/{branch}"
-        super().__init__([replace(diagnostic, location=f"{shown}:{diagnostic.location}", next=REPAIR_NEXT,
+        super().__init__([replace(diagnostic, location=f"{shown}:{diagnostic.location}", next=next_action,
                                   path=NOWHERE) for diagnostic in diagnostics])
         self.refused = diagnostics
         self.commit = commit
@@ -2136,7 +2155,9 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
     if diagnostics and any(diagnostic.code == "E-CONFIG-SYNTAX" for diagnostic in diagnostics):
         raise TesseraError(diagnostics)
     if diagnostics:
-        raise DesiredRefused(diagnostics, commit, branch, remote)
+        schema = documents[REGISTRIES_FILE].get("schema")
+        raise DesiredRefused(diagnostics, commit, branch, remote,
+                             bump_next(schema) if type(schema) is int and schema != SCHEMA_VERSION else REPAIR_NEXT)
     state = state_from(documents, commit, contents[REGISTRIES_FILE], branch if remote != "" else None)
     named_by = "the working tree" if pointers is None else "HEAD's committed .tessera/"
     if state.remote != remote or remote == "" and state.default_branch != branch:

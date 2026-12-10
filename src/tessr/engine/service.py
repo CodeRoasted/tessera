@@ -35,12 +35,12 @@ from ..config import debt as owed, wildmatch
 from ..config import detect
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, REGISTRIES_FILE, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
-                             GlobalRegistry, Registry, bump_in_flight,
+                             GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state,
                              checked_out, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
                              load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
-                             validate_documents, validate_worktree)
+                             read_worktree_files, validate_documents, validate_worktree)
 from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFUSED, Folded, after_lead, fold_key, name_title,
                                oversized_component, unportable)
 from ..documents import rows as rowform
@@ -1443,12 +1443,34 @@ def _unreached(remote: str, what: str, result: Any, again: str) -> TesseraError:
                 f"check that this clone reaches the remote: git ls-remote {operand(remote)}; once it answers, run it again: {again}")
 
 
-def _fetch_answer(state: DesiredState, held: dict[str, dict[str, str]], now: dict[str, dict[str, str]],
-                  before: str | None, after: str | None) -> dict[str, Any]:
-    """The answer of a fetch of `state`'s remote, or of a plan's read of it (ADR-26.2.7): the default branch's commit
+@dataclass(frozen=True)
+class FetchRead:
+    """What a fetch of the Coordinate's remote moved, or what a plan's read of it found (ADR-26.2.7): the remote and
+    the default branch it located, each ref of the view `held` before and `now` after by kind, and the default branch's
+    commit `before` and `after`. It is read before any configuration is (RUL-208), so its answer (`answer`) lists the
+    registries of the configuration read after it."""
+
+    remote: str
+    branch: str
+    held: dict[str, dict[str, str]]
+    now: dict[str, dict[str, str]]
+    before: str | None
+    after: str | None
+    extra: dict[str, Any] = field(default_factory=dict)
+    """What the answer carries beside the moves: the repair of the fetch lines (`fetch`), a plan's `"read": true`."""
+
+    def answer(self, keys: Iterable[str]) -> dict[str, Any]:
+        """The answer, each Registry of `keys`, the ledgers the configuration read after the fetch declares, listed."""
+        return {**_fetch_answer(self.remote, self.branch, tuple(keys), self.held, self.now, self.before, self.after),
+                **self.extra}
+
+
+def _fetch_answer(remote: str, branch: str, keys: tuple[str, ...], held: dict[str, dict[str, str]],
+                  now: dict[str, dict[str, str]], before: str | None, after: str | None) -> dict[str, Any]:
+    """The answer of a fetch of `remote`, or of a plan's read of it (ADR-26.2.7): the default branch `branch`'s commit
     `before` and `after`, then each ref of the view, `held` before and `now` after by kind, by name in byte order, each
-    registry the configuration declares listed."""
-    namespaces = _view_namespaces(state.remote)
+    Registry of `keys`, the ledgers the configuration declares, listed."""
+    namespaces = _view_namespaces(remote)
 
     def moves(kind: str, field: str, named: str = "", keys: list[str] | tuple[str, ...] = ()) -> list[dict[str, Any]]:
         prefix = namespaces[kind]
@@ -1457,9 +1479,9 @@ def _fetch_answer(state: DesiredState, held: dict[str, dict[str, str]], now: dic
         return [{field: named + name, "before": held[kind].get(prefix + name), "after": now[kind].get(prefix + name)}
                 for name in names]
 
-    return {"mode": "remote", "remote": state.remote,
-            "default_branch": {"branch": state.default_branch, "before": before, "after": after},
-            "ledgers": moves("ledgers", "registry", keys=state.ledger_keys()),
+    return {"mode": "remote", "remote": remote,
+            "default_branch": {"branch": branch, "before": before, "after": after},
+            "ledgers": moves("ledgers", "registry", keys=keys),
             "resets": moves("resets", "ref", ledger.RESET_PREFIX), "floors": moves("floors", "prefix")}
 
 
@@ -3379,20 +3401,23 @@ class Service:
         in local mode no run asks for one, no finding there naming the fetch (`checking.fetch_next`). A job the queue
         starts past its deadline runs no git: it reads no desired state, and its answer carries its own null
         coordinate, so the queue locates none; it pauses nothing, the run that gave up on it having paused the lazy
-        fetch then, and a `tessr sync` it waited behind may have ended that pause since."""
+        fetch then, and a `tessr sync` it waited behind may have ended that pause since. The Ledgers are fetched from
+        the Coordinate alone, before any configuration is read, and the scopes are those of the configuration
+        `_fetched_configuration` reads after it (RUL-208)."""
         if time.monotonic() >= deadline:
             return {"fetched": None, "coordinate": None}
-        state = self.desired()
-        allocator = self.allocator(state)
-        if state.local_mode:
-            if not state.scopes:
+        located = coordinate_state(self.git)
+        allocator = self.allocator(located)
+        if located.local_mode:
+            scopes = self._fetched_configuration()[0].scopes
+            if not scopes:
                 return {"fetched": None}
-            return {"fetched": Fetched(allocator.view_refs()), "scopes": state.scopes}
+            return {"fetched": Fetched(allocator.view_refs()), "scopes": scopes}
         fetched = allocator.fetch_within(deadline - time.monotonic())
         if fetched is None:
             self.pause_lazy_fetch()
             return {"fetched": None}
-        return {"fetched": fetched, "scopes": state.scopes}
+        return {"fetched": fetched, "scopes": self._fetched_configuration()[0].scopes}
 
     def lazy_fetch_scopes(self, fetched: Fetched, declared: dict[str, str]) -> Fetched:
         """The lazy fetch's foreign scopes (ADR-33.2.3), on the request's thread, beside the serial queue, once its
@@ -3527,18 +3552,45 @@ class Service:
         ref is answered before and after, None for a ref it did not hold or no longer holds; in Local mode there is
         nothing to fetch (`{"mode": "local"}`), and the act's answer says `"mode": "remote"` (UG-17.1). The foreign
         scopes are fetched after it, beside the serial queue (`fetch_scopes`). `rebuild` (`--rebuild-marks`,
-        ADR-34.2.7) first writes a High-water file that does not read again (`_rebuilt_marks`), then fetches as ever."""
-        state = self.desired()
-        rebuilt = self._rebuilt_marks(state) if rebuild else {}
+        ADR-34.2.7) first writes a High-water file that does not read again (`_rebuilt_marks`), then fetches as ever.
+
+        **During a schema bump in flight** (RUL-208): the fetch reads the Coordinate alone before it fetches
+        (`coordinate_state`), then the configuration of `_fetched_configuration`, whose line it answers; in Local
+        mode, that line only where the working tree's configuration stands in. Where neither configuration is read,
+        what it fetched stays fetched, and the refusal is the Desired state's."""
+        located = coordinate_state(self.git)
+        rebuilt = self._rebuilt_marks(located) if rebuild else {}
+        if located.local_mode:
+            _, configuration, bump = self._fetched_configuration()
+            return {"mode": "local", **({} if plan_only else rebuilt),
+                    **({"configuration": configuration} if bump else {})}
         if plan_only:
-            if state.local_mode:
-                return {"mode": "local"}
-            return {"mode": "remote", "command": ledger.fetch_command(state.remote, state.default_branch),
-                    **self._repaired_lines(state, plan=True), "configuration": self._configuration(state)}
-        if state.local_mode:
-            return {"mode": "local", **rebuilt}
-        return {**rebuilt, **self._fetch_all(state, "tessr system fetch", repair=True),
-                "configuration": self._configuration(self.desired())}
+            return {"mode": "remote", "command": ledger.fetch_command(located.remote, located.default_branch),
+                    **self._repaired_lines(located, plan=True), "configuration": self._fetched_configuration()[1]}
+        moved = self._fetch_all(located, "tessr system fetch", repair=True)
+        state, configuration, _ = self._fetched_configuration()
+        return {**rebuilt, **moved.answer(state.ledger_keys()), "configuration": configuration}
+
+    def _fetched_configuration(self) -> tuple[DesiredState, dict[str, Any], bool]:
+        """The configuration a fetch reads once it has fetched (RUL-208, point 2): the Desired state, its configuration
+        line, False; while a schema bump is in flight (`bump_in_flight`), the working tree's own configuration in its
+        place, where this tool validates it, with the line `check` prints for a bump of the working tree (`Bump`),
+        True. A fetch writes this clone's view alone, so reading a configuration that has not landed shares nothing;
+        the bump's `check` refuses one whose Coordinate or scopes differ (`check._bump_changes`). Where this tool
+        validates neither, the Desired state's refusal, its `next:` the bump's (`bump_next`)."""
+        try:
+            state = self.desired()
+        except DesiredRefused as refused:
+            bump = bump_in_flight(self.git)
+            if bump is None:
+                raise
+            contents = read_worktree_files(self.git)
+            documents, diagnostics = validate_documents(contents, format_context(self.git))
+            if diagnostics:
+                raise refused from None
+            tree = state_from(documents, None, contents[REGISTRIES_FILE], bump[1] if refused.remote != "" else None)
+            return tree, checking.Bump(WORKTREE, bump[2], SCHEMA_VERSION).to_json(), True
+        return state, self._configuration(state), False
 
     def _rebuilt_marks(self, state: DesiredState) -> dict[str, Any]:
         """`tessr system fetch --rebuild-marks` (ADR-34.2.7): one mark per Ledger of this clone's view, at the view's
@@ -3564,17 +3616,19 @@ class Service:
         declares fetched into its store, `pulse` told of the bytes each fetch receives, answered `{"scopes": [{"scope",
         "fetched", "error"}]}` in scope order, a scope that cannot be fetched answered with git's first line of error,
         credentials removed, never refused; nothing when it declares none. The store of a scope it declares no table for
-        is deleted first (`scopes.undeclared_stores`)."""
-        state = self.desired()
+        is deleted first (`scopes.undeclared_stores`). The scopes are those of the configuration the fetch read
+        (`_fetched_configuration`, RUL-208)."""
+        state = self._fetched_configuration()[0]
         foreign_scopes.undeclared_stores(self.git, state)
         if not state.scopes:
             return {}
         return {"scopes": [item.to_json() for item in foreign_scopes.fetch_all(self.git, state.scopes, pulse=pulse)]}
 
-    def _fetch_all(self, state: DesiredState, again: str, repair: bool = False) -> dict[str, Any]:
+    def _fetch_all(self, state: DesiredState, again: str, repair: bool = False) -> FetchRead:
         """`tessr system fetch`'s act, which `tessr sync` runs first (ADR-26.2.7): one `git fetch --prune` of the
         default branch, the ledgers, the reset refs and the floors of `state`'s remote, then each Ledger head checked
-        against the high-water mark and each mark moved. Each ref is answered before and after. A failed fetch is
+        against the high-water mark and each mark moved. It reads `state`'s remote and default branch alone, so `state`
+        may be the Coordinate's (`coordinate_state`, RUL-208). Each ref is answered before and after. A failed fetch is
         `E-ALLOC-REMOTE`, its `next:` naming `again`, the command to run once the remote answers. With `repair`
         (`tessr system fetch`, `tessr sync`), the lines of Tessera's in git's fetch configuration are put right first
         (`_repaired_lines`), answered under `fetch`."""
@@ -3591,7 +3645,7 @@ class Service:
         allocator.accept(allocator.fetched_view())
         self._lazy_paused_until = float("-inf")
         now = {kind: self.git.refs(prefix) for kind, prefix in namespaces.items()}
-        return {**_fetch_answer(state, held, now, tracked, self.git.resolve(_tracking(remote, branch))), **repaired}
+        return FetchRead(remote, branch, held, now, tracked, self.git.resolve(_tracking(remote, branch)), repaired)
 
     def _repaired_lines(self, state: DesiredState, plan: bool) -> dict[str, Any]:
         """`tessr system fetch`'s and `tessr sync`'s repair of the lines of Tessera's in git's fetch configuration
@@ -3608,15 +3662,15 @@ class Service:
             fetchlines.apply(self.git, repair)
         return {"fetch": repair.to_json()}
 
-    def _read_remote(self, state: DesiredState, again: str) -> tuple[dict[str, Any], dict[str, str | None]]:
+    def _read_remote(self, state: DesiredState, again: str) -> tuple[FetchRead, dict[str, str | None]]:
         """What a plan reads in place of `_fetch_all` (ADR-26.2.24.3, RUL-167.4): the default branch, the ledgers,
         the reset refs and the floors of `state`'s remote, listed by one `git ls-remote` and their objects brought by
         one `git fetch --no-auto-maintenance --no-write-fetch-head --refmap=`, which moves no ref, no remote-tracking
         ref and no high-water mark, and writes no `FETCH_HEAD`, as `ledger reset --plan` reads them. Each Ledger head
         read is checked against the high-water mark as a fetch checks it, and refused as the command refuses it.
-        Returns the answer `_fetch_all` gives, marked `"read": true`, and the refs read by the name the clone's view
-        gives each, None for one the remote no longer holds: the plan computes against them (`gitio.overlaid`). A
-        failed read is `E-ALLOC-REMOTE`, its `next:` naming `again`."""
+        Returns what `_fetch_all` returns, its answer marked `"read": true`, and the refs read by the name the clone's
+        view gives each, None for one the remote no longer holds: the plan computes against them (`gitio.overlaid`).
+        A failed read is `E-ALLOC-REMOTE`, its `next:` naming `again`."""
         self.runtime.high_water()
         remote, branch = state.remote, state.default_branch
         namespaces = _view_namespaces(remote)
@@ -3652,7 +3706,7 @@ class Service:
         allocator = self.allocator(state)
         with gitio.overlaid(read):
             allocator.verify(allocator.fetched_view())
-        return {**_fetch_answer(state, held, now, tracked, read[tracking]), "read": True}, read
+        return FetchRead(remote, branch, held, now, tracked, read[tracking], {"read": True}), read
 
     def mint(self, requests: list[MintRequest]) -> list[dict[str, Any] | TesseraError]:
         """Serve a group of mint requests in one operation: one convergence, then one ledger commit per
@@ -4039,7 +4093,8 @@ class Service:
             self._check_count(reg, list(range(count)))
             if reg.is_file:
                 render = self._check_row(reg, unit.title, rows)
-        fetch, read = (None, {}) if state.local_mode else self._read_remote(state, request.command(reg.key))
+        found, read = (None, {}) if state.local_mode else self._read_remote(state, request.command(reg.key))
+        fetch = None if found is None else found.answer(state.ledger_keys())
         with gitio.overlaid(read):
             state = self.desired()
             reg = state.registries[reg.key]
@@ -4882,10 +4937,12 @@ class Service:
         the grants in grant order with the ids they would get at the ledger heads it fetched, every Citation and link
         it would rewrite, the stale rewrites, the moves and removals it would record, the `relink` lines it would
         delete, and the heads (ADR-26.2.7: sync prints each grant it makes). `sync` first fetches what `tessr system
-        fetch` fetches (`_fetch_all`), answered as `fetch`, then reads the configuration from the default branch as just
-        fetched; `--plan` reads the same refs of the remote and moves none (`_read_remote`, ADR-26.2.24.3), answered
-        as `fetch` marked `"read"`, and computes against them; in local mode there is nothing to fetch, and `fetch` is
-        None. The foreign scopes are fetched after the act, beside the serial queue (`fetch_scopes`).
+        fetch` fetches (`_fetch_all`), located by the Coordinate alone (`coordinate_state`), answered as `fetch`, then
+        reads the configuration from the default branch as just fetched, so a schema bump in flight is refused after
+        the fetch, never before it (RUL-208, point 4); `--plan` reads the same refs of the remote and moves none
+        (`_read_remote`, ADR-26.2.24.3), answered as `fetch` marked `"read"`, and computes against them; in local mode
+        there is nothing to fetch, and `fetch` is None. The foreign scopes are fetched after the act, beside the serial
+        queue (`fetch_scopes`).
 
         **The apply of a draft** (ADR-34.2.9): sync records what the Default branch's tree drafts, in the order of its
         lines, one Ledger commit per Registry (`_record_landed`), lists each act as `"acts"`, and deletes from the
@@ -4905,13 +4962,13 @@ class Service:
             if digest is not None:
                 raise movesfile.shared_refusal("--digest", drafting, movesfile.REVIEW_NEXT)
             return self._validation_plan(drafting, "tessr sync")
-        state = self.desired()
+        located = coordinate_state(self.git)
         if plan_only or digest is not None:
-            fetch, read = (None, {}) if state.local_mode else self._read_remote(state, "tessr sync --plan")
-            if fetch is not None:
-                fetch = {**fetch, **self._repaired_lines(state, plan=True)}
+            found, read = (None, {}) if located.local_mode else self._read_remote(located, "tessr sync --plan")
             with gitio.overlaid(read):
                 state = self.desired()
+                fetch = None if found is None else {**found.answer(state.ledger_keys()),
+                                                    **self._repaired_lines(located, plan=True)}
                 planned = {**self._sync_plan(state, fetch is not None), "fetch": fetch,
                            "configuration": self._configuration(state)}
             if plan_only:
@@ -4922,8 +4979,9 @@ class Service:
                            "Default branch or this tree moved; nothing is written", f"the plan of digest {digest}",
                            f"the plan of digest {planned['digest']}",
                            f"read the plan again, then apply it by its digest: {again}")
-        fetch = None if state.local_mode else self._fetch_all(state, "tessr sync", repair=True)
+        found = None if located.local_mode else self._fetch_all(located, "tessr sync", repair=True)
         state = self.desired()
+        fetch = None if found is None else found.answer(state.ledger_keys())
         reach = {"fetch": fetch, "configuration": self._configuration(state)}
         _, fetched = self._converge(state, apply=True, fetched=fetch is not None, record=False)
         landed = self._record_landed(state)

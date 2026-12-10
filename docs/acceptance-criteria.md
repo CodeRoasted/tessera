@@ -12721,8 +12721,6 @@ injected by the test; the git commands of `a`'s engine are traced.
 
 ## AC-537 — The fetch during a schema bump in flight
 
-Decided, not built.
-
 A fetch reads the Coordinate alone before it fetches. While a schema bump is in flight it reads the working tree's
 own configuration after the fetch, and every writer waits for the landing. The fixture is a bare remote whose
 Default branch's `.tessera/registries.toml` is of schema N and declares `[identity] baseline` at its tip, with two

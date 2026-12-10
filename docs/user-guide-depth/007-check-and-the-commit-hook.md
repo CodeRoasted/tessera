@@ -844,6 +844,8 @@ A bump lands alone. A tree whose configuration is of another schema is refused `
 
 - its Registry set (keys and prefixes);
 - the `[global]` table (UGD-12);
+- the `[allocator]`, `[project]` and `[scopes]` tables, each compared whole, which locate the Default branch and
+  declare the foreign scopes a fetch reads during the bump (section 1.14.3);
 - `citations.exclude`;
 - any Document form.
 
@@ -886,6 +888,26 @@ A bump is refused `E-CHECK-BUMP` before C2 in three cases:
 
 The `next:` is `declare [identity] baseline = <the default branch's tip> and land it alone, then stage the bump on
 it`.
+
+#### 1.14.3. The other commands during a bump
+
+- **A fetch.** `tessr system fetch`, the lazy fetch of `check`, `brief` and `resolve`, and the fetch `tessr sync`
+  makes first, locate the remote and the Default branch from the working tree's `allocator.remote` and
+  `project.default_branch`, read as plain TOML. They fetch the Default branch, the ledgers, the reset refs and the
+  floors, and check each Ledger head against its High-water mark, before any configuration is read. A fetch then
+  reads the Desired state as just fetched. While it is of another schema, the working tree's own configuration takes
+  its place, if this tool reads it: the foreign scopes fetched are its own, and the configuration line is `worktree
+  (default branch at schema <n>, this tool reads schema <m>)`, `{"source": "tree", "tree": "worktree",
+  "default_schema", "tool_schema"}` under `--json`. In Local mode the answer carries that line too.
+- **Neither configuration read.** What the fetch brought stays fetched, no Scope is fetched and no store is deleted,
+  and the command exits 1 with `E-CONFIG-SCHEMA` at `<default branch>:.tessera/registries.toml#schema`.
+- **Every writer waits for the landing.** `tessr sync` and `tessr draft stop` (each with `--plan` too), `tessr mint`,
+  `tessr retire`, `tessr adopt`, `tessr setup converge` and the `tessr ledger` commands exit 1 with `E-CONFIG-SCHEMA`
+  at the Desired state's `schema` key, after any fetch they make. The staged adoption of the commit hook writes
+  nothing (section 3.3.2).
+- **The refusal names the bump.** Its `next:` names both schemas and two routes: land the bump alone, judged by its
+  own configuration (`tessr check --tree staged`), or run the command with a tool of the Default branch's schema until
+  the bump lands.
 
 ### 1.15. An identity baseline
 

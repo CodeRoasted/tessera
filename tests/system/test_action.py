@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from support.bump import bump_remote, fresh_clone
 from support.check import NEXT_FETCH
 from support.identity import DEC_DOC, PLAN, SPEC_DOC
 from support.world import (FORMS_REGISTRIES, REPO, SRC, TESSR_SHIM, command_shim, git_shell,
@@ -333,6 +334,22 @@ def test_ac115_ledgers_fetched_and_the_remote_untouched(world):
     fetched = world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/fetched/origin/").splitlines()
     assert fetched == [f"refs/tessera/fetched/origin/{key}" for key in declared], fetched
     assert remote_refs(world, remote) == before, "the Action never pushes"
+
+
+@pytest.mark.reads_repository
+def test_ac537_a_schema_bump_in_flight_passes_the_actions_sequence(world):
+    """AC-537: the steps `remote`, `ledgers` and `judge`, in that order, in a fresh clone of a configuration-only bump
+    holding no ref under `refs/tessera/`, each exit 0 with the build of the bump's schema (`support.bump`)."""
+    remote, _ = bump_remote(world)
+    clone = fresh_clone(world, remote, "runner")
+    ran = {}
+    for name in ("remote", "ledgers", "judge"):
+        ran[name] = phase(world, clone, name)
+        if ran[name].returncode != 0:
+            break
+    assert phase(world, clone, "stop").returncode == 0
+    assert {name: result.returncode for name, result in ran.items()} == {"remote": 0, "ledgers": 0, "judge": 0}, \
+        "\n".join(f"step {name}, exit {result.returncode}:\n{result.stdout}{result.stderr}" for name, result in ran.items())
 
 
 @pytest.mark.reads_repository
