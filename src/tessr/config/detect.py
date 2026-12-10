@@ -20,8 +20,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from ..documents.forms import (UNLABELLED_DEFAULT, UNLABELLED_NONE, DocumentForm, FormError, LabelRule, Outline,
-                               claimed_entry, compile_rule, match_rule, node_table, outline, structure_nodes)
+from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, UNLABELLED_DEFAULT, UNLABELLED_NONE,
+                               DocumentForm, FormError, LabelRule, Outline, claimed_entry, compile_rule, match_rule,
+                               node_table, outline, structure_nodes)
 from ..documents.shapes import (ADDRESS_SEPARATOR, ADDRESSES, DATE, ENFORCE_NEW, HEADINGS_CLOSED, HEADINGS_OPEN, TEXT,
                                 EntryFacts, FieldRule, Finding, SectionRule, Shape, cited_registry, field_names,
                                 fields_of, is_date, judge_entry, matches_section, section_name)
@@ -35,6 +36,7 @@ STORAGE_TABLE = "storage"
 PATH_KEY = "path"
 FILE_NAME_KEY = "file_name"
 EXCLUDE_KEY = "exclude"
+INCLUDE_KEY = "include"
 CANDIDATES_KEY = "candidates"
 EXCLUDED = "excluded"
 """The coverage outcome of a file the proposed `exclude` covers (UGD-2), judged by no template."""
@@ -426,15 +428,16 @@ def propose(registry: Registry, paths: list[str], held: dict[int, str] | None = 
 def propose_exclude(registry: Registry, paths: list[str], template: str, duplicates: tuple[Duplicate, ...] = (),
                     records: dict[int, str] | None = None) -> tuple[str, ...]:
     """The declared patterns, then, sorted: the files among README.md, index.md, template.md and _template.md at any
-    depth that `template` does not number (their locators), when no declared pattern covers them, none for a
-    `"named"` storage, whose template names no such file a candidate (ADR-5.2); each file whose name states 0 under
+    depth that `template` does not number (their locators) and `include` does not list (ADR-26.2.26.4), when no
+    declared pattern covers them, none for a `"named"` storage, whose template names no such file a candidate (ADR-5.2); each file whose name states 0 under
     `template`, which holds no number (ADR-4.2); and each file of each of `duplicates` but the one its owner named the
     record (`records`, number to locator); each as a pattern matching it alone (`wildmatch.literal`): no file is
     chosen for the owner, and the number stays free (ADR-26.2.21)."""
     bound = parse_template(template).bind(registry.prefix)
     found = set() if registry.named else {
         registry.locator(path) for path in paths
-        if path.rsplit("/", 1)[-1] in NEVER_ENTRIES and bound.parse(registry.locator(path)).kind != NUMBERED}
+        if path.rsplit("/", 1)[-1] in NEVER_ENTRIES and bound.parse(registry.locator(path)).kind != NUMBERED
+        and not registry.included(path)}
     found.update(registry.locator(path) for path in paths if bound.parse(registry.locator(path)).states_zero)
     found.update(locator for item in duplicates for locator in item.locators
                  if (records or {}).get(item.number) != locator)
@@ -531,7 +534,8 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
                for document in read]
     nodes = [structure_nodes(data) for _, data in documents]
     if registry.form is not None and all(not table.errors for table in current):
-        return FormProposal(registry.form, _coverage(registry.form, nodes), 0)
+        kept = _with_paragraphs(registry.form, read, placeholder, nodes)
+        return FormProposal(kept, _coverage(kept, nodes), 0)
     chosen: dict[str, LabelRule] = {}
     for kind in ("heading", "item"):
         texts = [text for document in nodes for node_kind, text in document if node_kind == kind]
@@ -552,11 +556,37 @@ def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> Form
     form, held = _identity(registry, read, placeholder, chosen)
     if form is None and chosen:
         form = DocumentForm(tuple(chosen.values()))
+    if form is not None:
+        form = _with_paragraphs(form, read, placeholder, nodes)
     proposed = [node_table(document.data, document.entry_id or placeholder, form, registry.slugs) for document in read]
     kept = {(index, node.kind, node.line) for index, table in enumerate(proposed) for node in table.nodes}
     dropped = sum(1 for index, table in enumerate(current) for node in table.nodes
                   if (index, node.kind, node.line) not in kept)
     return FormProposal(form, _coverage(form, nodes) if form is not None else (), dropped, held)
+
+
+PARAGRAPH_RULE = LabelRule(PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX)
+PARAGRAPH_LEAST = 2
+"""The paragraphs of a Registry's documents, at least, that open with one code label and `. ` for the paragraph rule
+to be proposed (ADR-26.2.26.5): one `Q1.` opening a report is no slot."""
+
+
+def _with_paragraphs(form: DocumentForm, documents: list[_Document], placeholder: str,
+                     nodes: list[list[tuple[str, str]]]) -> DocumentForm:
+    """`form` with the paragraph rule (ADR-26.2.26.5) when at least `PARAGRAPH_LEAST` paragraphs match it, their
+    labels all one run of letters, and every document reads with no form error under the form with it; a form that
+    declares a paragraph rule, or none of heading and item, as it is: the rule adds nodes to a declared form, and
+    never takes the default form's Addresses away."""
+    if any(rule.on == PARAGRAPH for rule in form.labels):
+        return form
+    compiled = compile_rule(PARAGRAPH_RULE)
+    labels = [found.label for document in nodes for kind, text in document
+              if kind == PARAGRAPH and (found := match_rule(compiled, text)) is not None]
+    letters = {label.rstrip("0123456789") for label in labels}
+    if len(labels) < PARAGRAPH_LEAST or len(letters) != 1:
+        return form
+    widened = replace(form, labels=(*form.labels, PARAGRAPH_RULE))
+    return form if _form_errors(documents, placeholder, widened) else widened
 
 
 def _identity(registry: Registry, documents: list[_Document], placeholder: str, chosen: dict[str, LabelRule]

@@ -1,7 +1,8 @@
 """AC-529 to AC-531 (ADR-4.2, RUL-204): the heading rules a Document form marks `required` are one set. Every
 heading below the title carries the label of one of them; a heading carrying none gets one `E-FORM-LABEL` whose `next:`
 names every syntax of the set in declared order; and a heading rule not marked `required` beside a marked one is
-refused `E-CONFIG-SCHEMA` at that rule when the configuration is read.
+refused `E-CONFIG-SEMANTIC`, rule S22, at that rule when the configuration is read, as an item rule marked `required`
+is; a commit holding such a rule stays readable, so a Citation written under it gets no `E-CITE-HISTORY`.
 
 Placement: the command line on a local-mode repository, `check`, `resolve` and `setup validate` as a team runs them,
 beside the Document form's own tests. Determinism: every file, rule and expected byte is fixed."""
@@ -146,6 +147,9 @@ def test_ac530_one_required_token_rule_names_its_syntax_unescaped(world):
 
 TWO = TITLE + "\n## 1. Terms\n\n### 1.1 Scope\n"
 LABELS = f"{CONFIG}#registries.specs.document.labels"
+REPAIR_NEXT = "repair .tessera/registries.toml and land it: the commit hook judges a repair by its own configuration"
+"""The `next:` of the same rule broken on the default branch, which `check` reads once the working tree's
+configuration is readable: a semantic break leaves it readable (`config.unreadable`)."""
 OUTSIDE_NEXT = ("add required = true to this rule, or remove required from every heading rule of "
                 "registries.specs.document")
 
@@ -174,18 +178,39 @@ def config_findings(world, repo: Path, *argv: str) -> tuple[int, list[tuple[str,
 @pytest.mark.parametrize("second", [None, "false"], ids=["not-written", "written-false"])
 def test_ac531_a_heading_rule_outside_the_required_set_is_refused_at_that_rule(world, second):
     repo = unconverged(world, registries(rule(*DOT), rule(*SPACE, required=second)))
-    expected = [("E-CONFIG-SCHEMA", f"{LABELS}[1]", OUTSIDE_NEXT)]
-    for argv in (("setup", "validate"), ("check",)):
+    expected = [("E-CONFIG-SEMANTIC", f"{LABELS}[1]", OUTSIDE_NEXT)]
+    landed = [("E-CONFIG-SEMANTIC", f"main:{LABELS}[1]", REPAIR_NEXT)]
+    for argv, findings in ((("setup", "validate"), expected), (("check",), expected + landed)):
         code, found, result = config_findings(world, repo, *argv)
-        assert (code, found) == (1, expected), f"{argv}: {shown(result)}"
+        assert (code, found) == (1, findings), f"{argv}: {shown(result)}"
         assert "E-FORM-LABEL" not in result.out + result.err, f"{argv}: {shown(result)}"
 
 
 def test_ac531_each_rule_outside_the_set_is_its_own_finding_in_index_order(world):
     repo = unconverged(world, registries(rule(*DOT), rule(*SPACE, required=None), rule(*COLON, required=None)))
     code, found, result = config_findings(world, repo, "setup", "validate")
-    assert (code, found) == (1, [("E-CONFIG-SCHEMA", f"{LABELS}[1]", OUTSIDE_NEXT),
-                                 ("E-CONFIG-SCHEMA", f"{LABELS}[2]", OUTSIDE_NEXT)]), shown(result)
+    assert (code, found) == (1, [("E-CONFIG-SEMANTIC", f"{LABELS}[1]", OUTSIDE_NEXT),
+                                 ("E-CONFIG-SEMANTIC", f"{LABELS}[2]", OUTSIDE_NEXT)]), shown(result)
+
+
+def test_ac531_an_item_rule_marked_required_is_refused_at_its_key(world):
+    repo = unconverged(world, registries(rule(*DOT), rule("code", '"{label}. "', "true", "item")))
+    code, found, result = config_findings(world, repo, "setup", "validate")
+    assert (code, found) == (1, [("E-CONFIG-SEMANTIC", f"{LABELS}[1].required", "remove required from this item rule")]), \
+        shown(result)
+
+
+def test_ac531_a_citation_written_under_a_rule_outside_the_set_gets_no_history_finding_once_repaired(world):
+    marked = registries(rule(*DOT), rule(*SPACE))
+    repo = adopted(world, marked, NUMBERED)
+    world.write_config(repo, registries(rule(*DOT), rule(*SPACE, required=None)), remote="")
+    write_lf(repo / "docs/notes.md", "# Notes\n\nSee SPEC-1.1 for the terms.\n")
+    world.commit_all(repo, "a citation, under a rule outside the set")
+    world.write_config(repo, marked, remote="")
+    world.commit_all(repo, "the rule marked")
+    code, errors, result = check(world, repo)
+    assert "E-CITE-HISTORY" not in [error["code"] for error in errors], shown(result)
+    assert (code, errors) == (0, []), shown(result)
 
 
 @pytest.mark.parametrize("rules", [

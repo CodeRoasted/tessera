@@ -2602,7 +2602,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
                                       f"the number {outcome.number}",
                                       f"rename the file so that its name states {number}, or name it without a number",
                                       path=entry.path))
-            elif registry.named and not registry.template_names(entry.path):
+            elif registry.named and not registry.template_names(entry.path) and not registry.included(entry.path):
                 out.append(off_template_entry(registry, entry, tree))
         data = judgement.data if registry.is_file else contents[entry.path]
         table = index.entry_addresses(registry, data, entry.entry_id, entry.key)

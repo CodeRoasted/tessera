@@ -31,11 +31,13 @@ import hashlib
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Collection
+from typing import TYPE_CHECKING, Any, Callable, Collection, Mapping
 
+from ..config import declare as declaring
 from ..documents.address import parse as parse_address, provisional_prefix
+from ..documents.destinations import resolve as resolve_destination
 from ..documents.forms import form_key, node_table
-from ..documents.markdown import (Block, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
+from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conflicts, front_matter_end, inline, parse,
                                   split_lines, split_row, written_links)
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite
@@ -256,7 +258,26 @@ def _parsed(data: bytes) -> tuple[set[int], dict[int, list[tuple[int, int]]], li
     (`headings`); and the runs of lines of code blocks and HTML blocks alone (`code`), where no Citation of any kind
     is read, as the editor's completion reads them (`navigation.Citable`); and the lines of code blocks alone, fenced
     and indented, where no directive is read either (`directives`), as it is in an HTML block."""
-    document = parse(data, tables=True)
+    return read_parse(parse(data, tables=True))
+
+
+ParseReading = tuple[set[int], dict[int, list[tuple[int, int]]], list[WrittenLink], dict[str, Any], set[int]]
+"""A markdown file's one parse as a scan reads it (`_parsed`): its code lines, its excluded spans by line, its links,
+its scope record and its fenced lines. No reader mutates one, so a draft's evidence and its citation table share it."""
+
+
+@dataclass(frozen=True)
+class Parsed:
+    """The parse a draft read a markdown file's evidence from (`evidence_of`), with the digest of the bytes it parsed:
+    the citation table that judges the same bytes scans from it rather than parsing them again (`citation_table`)."""
+
+    digest: str
+    reading: ParseReading
+
+
+def read_parse(document: Document) -> ParseReading:
+    """`_parsed`'s reading of a document already parsed with tables (`parse(data, tables=True)`): the one parse a
+    draft shares between a file's evidence and its root title (`evidence_of`)."""
     lines: set[int] = set()
     fenced: set[int] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
@@ -491,9 +512,11 @@ class Scan:
         return {target for _, _, target in self.directives if target is not None}
 
 
-def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None, slugs: str) -> Scan:
+def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str] | None, slugs: str,
+         reading: ParseReading | None = None) -> Scan:
     """The scan of one file: given `padded` (`padded_pattern`) and the slug policy, its lookalikes too; a markdown
-    file is parsed once, for its code, its links and its scope record."""
+    file is parsed once, for its code, its links and its scope record, or read from `reading`, the parse of these
+    bytes a caller already holds."""
     if b"\0" in data[:BINARY_PROBE]:
         return Scan([], [], [], [], None)
     code_lines: set[int] = set()
@@ -502,7 +525,7 @@ def scan(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[st
     written: list[WrittenLink] = []
     scope = None
     if path.endswith(".md"):
-        code_lines, spans, written, scope, fenced = _parsed(data)
+        code_lines, spans, written, scope, fenced = reading if reading is not None else _parsed(data)
     lines = split_lines(data)
     directed = _directives(data, lines, fenced, spans)
     reasons = _reasons(directed)
@@ -556,6 +579,75 @@ def scan_bytes(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citatio
     """The tokens of one file as written, a line a directive names included: what a shape judges, a field that cites
     included, and what an adoption reads of a document (C6 judges the line as written, ADR-7.2)."""
     return scan(path, data, pattern, None, DEFAULT_POLICY).citations
+
+
+ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Z][A-Z0-9]{0,7}[- ]0*[1-9][0-9]*")
+"""A token of any prefix the configuration takes, then `-` or one space, then a number (ADR-26.2.26): what a draft
+counts before a prefix is declared, read as `token_pattern` reads a declared one, its leading zeros whatever they are;
+the space is a spelling no key of this build reads (ADR-26.2.26.2)."""
+ANY_ID_BYTES = re.compile(ANY_ID.pattern.encode("ascii"))
+"""`ANY_ID` over a file's bytes: a token holds no line end and only ASCII, so a file it finds nothing in holds none."""
+_READ_ANY = re.compile(r"([A-Z][A-Z0-9]*)([- ])0*([1-9][0-9]*)")
+_TITLE_LINE = re.compile(r" {0,3}# ")
+
+
+def evidence_of(path: str, data: bytes, reading: ParseReading | None, lines: list[SourceLine] | None = None
+                ) -> tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]]:
+    """What a draft counts in one file of the Citation scope (ADR-26.2.26), read as `scan_read` reads it, outside
+    code and the lines its directives leave unread: its dashed tokens of any prefix; its tokens written with a space,
+    outside a link's text and outside a level-1 heading, where a record states its own id (`# ADR 29: Use queues`), a
+    declaration and no Citation (ADR-7.2); and its links written on one line, each with its text, the repository path
+    its destination resolves to and its fragment, an external destination left out. `reading` is a markdown file's
+    one parse as a scan reads it (`read_parse`), which the draft also reads its root title from and its citation
+    table scans from; None for any other file, read as text. `lines` are the file's lines (`split_lines`), the
+    parse's own for a markdown file; any other file holding no token of `ANY_ID` holds no evidence, and is not split
+    into lines."""
+    if b"\0" in data[:BINARY_PROBE] or reading is None and ANY_ID_BYTES.search(data) is None:
+        return [], [], []
+    lines = lines if lines is not None else split_lines(data)
+    code_lines: set[int] = set()
+    fenced: set[int] = set()
+    spans: dict[int, list[tuple[int, int]]] = {}
+    written_links_: list[WrittenLink] = []
+    if reading is not None:
+        code_lines, spans, written_links_, _, fenced = reading
+    directed = _directives(data, lines, fenced, spans)
+    reasons = _reasons(directed)
+    unread = {target for _, _, target in directed if target is not None}
+    linked: list[declaring.Linked] = []
+    link_spans: dict[int, list[tuple[int, int]]] = {}
+    for link in _read_links(written_links_, reasons):
+        if link.destination_line != link.line or link.line in unread:
+            continue
+        text = lines[link.line - 1].text[link.column:link.destination_start].removeprefix("!").removeprefix("[")
+        for close in ("](<", "]("):
+            if text.endswith(close):
+                text = text[:-len(close)]
+                break
+        else:
+            continue
+        link_spans.setdefault(link.line, []).append((link.column, link.destination_start))
+        target = resolve_destination(path, link.destination)
+        if target is not None:
+            linked.append(declaring.Linked(path, link.line, text, target.path, target.fragment))
+    dashed: list[declaring.Written] = []
+    spaced: list[declaring.Written] = []
+    for source in lines:
+        if source.number in code_lines or source.number in unread:
+            continue
+        for start, end, _ in scan_line(source.text, ANY_ID, spans.get(source.number, []) + reasons.get(source.number,
+                                                                                                      [])):
+            written = source.text[start:end]
+            match = _READ_ANY.match(written)
+            if match is None:
+                continue
+            token = declaring.Written(path, source.number, match.group(1), int(match.group(3)), written)
+            if match.group(2) == "-":
+                dashed.append(token)
+            elif not _TITLE_LINE.match(source.text) and not any(low <= start < high
+                                                                for low, high in link_spans.get(source.number, [])):
+                spaced.append(token)
+    return dashed, spaced, linked
 
 
 def scan_read(path: str, data: bytes, pattern: re.Pattern[str]) -> list[Citation]:
@@ -756,7 +848,7 @@ def git_lines(data: bytes) -> list[int]:
 
 
 def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pattern[str],
-                 slugs: str) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
+                 slugs: str, reading: ParseReading | None = None) -> tuple[dict[str, list[list]], dict[str, Any] | None]:
     """One file's address record (`citations`), its citations, its lookalikes reported (`padded`) and exempt
     (`exempt`, the claimed spans the name scan reads, N1), its links, a markdown file's unresolved conflicts
     (`conflicts`, none for any other file) and first body line, its directives (`directives`, `[line, start, form,
@@ -764,7 +856,7 @@ def _scan_record(path: str, data: bytes, pattern: re.Pattern[str], padded: re.Pa
     markdown file, from the same parse. Every token is recorded, a line a directive names included: the table takes
     those lines out once the declarations are read (`citation_table`)."""
     lines = git_lines(data)
-    found = scan(path, data, pattern, padded, slugs)
+    found = scan(path, data, pattern, padded, slugs, reading)
     record = {name: [[item.line, lines[item.line - 1], item.start, item.end, item.written] for item in listed]
               for name, listed in (("citations", found.citations), ("padded", found.lookalikes),
                                    ("exempt", found.exempt))}
@@ -1045,7 +1137,7 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
 
 
 def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
-                   former: Collection[str] = ()) -> CitationTable:
+                   former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None) -> CitationTable:
     """The citation table of `tree` (UG-8.1), as `state`, the judging configuration, scopes it: its tracked files
     outside `citations.exclude`, and in the working tree its unmerged paths and the untracked candidates of `state`'s
     Registries (ADR-26.2.17), each scanned from the bytes the tree read once and its stamp digested, never the disk
@@ -1055,7 +1147,9 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     of the `former` prefixes (ADR-1.2) is scanned as a citation is, in the citation scope, and kept apart
     (`CitationTable.former`), an entry's own id written in one included; a zero-padded lookalike of one is not read. A
     foreign token (ADR-33.2.2) is one span: written in this repository's own scope (`project.scope`), its Address is a
-    local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`)."""
+    local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`). `parsed`, by path, holds the parses a
+    draft read the tree's evidence from (`Parsed`): a file whose bytes are those it parsed is scanned from it, never
+    parsed again."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
     pattern = token_pattern([*prefixes, *former], relaxed)
     padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed])
@@ -1092,7 +1186,9 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     scopes: dict[str, dict[str, Any]] = {}
 
     def scanned(path: str, data: bytes) -> dict[str, list[list]]:
-        record, scope = _scan_record(path, data, pattern, padded, slugs)
+        held = parsed.get(path) if parsed else None
+        reading = held.reading if held is not None and held.digest == hashlib.sha256(data).hexdigest() else None
+        record, scope = _scan_record(path, data, pattern, padded, slugs, reading)
         index.put("citations", key(path), record)
         if scope is not None:
             scopes[blobs[path]] = scope

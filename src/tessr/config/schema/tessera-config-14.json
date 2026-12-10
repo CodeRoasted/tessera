@@ -21,7 +21,7 @@
       "additionalProperties": false,
       "required": ["on", "shape", "syntax"],
       "properties": {
-        "on": {"type": "string", "pattern": "^(heading|item)$"},
+        "on": {"type": "string", "pattern": "^(heading|item|paragraph)$"},
         "shape": {"type": "string", "pattern": "^(number|section|code|token)$"},
         "syntax": {"type": "string", "format": "tessera-label-syntax"},
         "at": {"type": "string", "pattern": "^(start|end)$"},
@@ -107,7 +107,8 @@
         "path": {"type": "string", "format": "tessera-storage-path"},
         "file_name": {"type": "string", "format": "tessera-name-template"},
         "exclude": {"type": "array", "items": {"type": "string", "format": "tessera-exclude-pattern"}},
-        "candidates": {"type": "string", "pattern": "^(all|named)$"}
+        "candidates": {"type": "string", "pattern": "^(all|named)$"},
+        "include": {"type": "array", "uniqueItems": true, "items": {"type": "string", "format": "tessera-include-path"}}
       }
     },
     "registries": {

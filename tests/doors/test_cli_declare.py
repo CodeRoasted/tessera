@@ -334,17 +334,20 @@ def test_ac318_a_second_folder_declared_before_the_commit_makes_one_declaration_
 # -- refused, with nothing written --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize(("argv", "code"), [
-    (("docs/specs/wire-format.md", "--prefix", "SPEC"), "E-DECLARE-PATH"),
+    (("docs/adr/old/notes.txt", "--prefix", "SPEC"), "E-DECLARE-PATH"),
+    (("docs/adr/old/README.md", "--prefix", "SPEC"), "E-DECLARE-PATH"),
     (("docs/none", "--prefix", "NONE"), "E-DECLARE-PATH"),
     ((".tessera", "--prefix", "TES"), "E-DECLARE-PATH"),
     (("docs/adr/old", "--prefix", "OLD"), "E-CONFIG-SEMANTIC"),
     (("docs/specs", "--prefix", "ADR"), "E-DECLARE-TAKEN"),
     (("docs/specs", "--key", "adr", "--prefix", "SPEC"), "E-DECLARE-TAKEN"),
-], ids=["a file", "no folder", ".tessera", "inside adr's storage", "a prefix taken", "a key taken"])
+], ids=["a file not markdown", "a file of the four names", "no folder", ".tessera", "inside adr's storage", "a prefix taken", "a key taken"])
 def test_ac318_refused_with_nothing_written(world, tmp_path, argv, code):
     repo = project(world, tmp_path)
     (repo / "docs/adr/old").mkdir()
     write_lf(repo / "docs/adr/old/0002-older.md", "# Older\n")
+    write_lf(repo / "docs/adr/old/notes.txt", "Notes.\n")
+    write_lf(repo / "docs/adr/old/README.md", "# Old records\n")
     before = tree_state(world, repo)
     result = declare(world, repo, tmp_path, *argv)
     refused(result, code)

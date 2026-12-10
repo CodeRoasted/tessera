@@ -306,11 +306,11 @@ Tessera must work on their documents as they are, without guessing.
 - **Label shapes**: `number` (`4`, `4.1`), `section` (`7a`, `14a.1`, RUL-49), `code` (`D4`), and
   `token` (for delimited syntaxes such as `{#d4}`). An anchored or labelled node has exactly one
   Address; its slug path stops resolving (RUL-30). Anchors may stand on list items (RUL-31).
-  - *Amended* on 2026-12-10 (decided, not built; ADR-26.2.26.5): **a label rule may stand on a paragraph.** `on =
+  - *Amended* on 2026-12-10 (ADR-26.2.26.5): **a label rule may stand on a paragraph.** `on =
     "paragraph"`, shape `code`, syntax `"{label}. "` at the start: a paragraph of a section that opens with such a
     label is a node, child of its section, addressed `<id>.<label>` and ranged over its own lines. A paragraph no
     rule matches is no node and takes no default Address, so the rule adds nodes and moves no other Address. It is
-    never `required`. **What breaks if this is wrong:** without it, a design document that writes its decisions as
+    never `required` (rule S22, below). **What breaks if this is wrong:** without it, a design document that writes its decisions as
     `D3.` paragraphs has no Address for a decision; with a default Address for paragraphs, every declared form would
     renumber the default Addresses of the nodes after the first paragraph.
 - **The Document form covers anything a user can declare** (RUL-156). A team writes its labels in its own convention, and a convention whose label
@@ -377,6 +377,22 @@ Tessera must work on their documents as they are, without guessing.
     one error per such rule, with the `next:` `add required = true to this rule, or remove required from every heading
     rule of registries.<key>.document`. Under the set it could label no heading without that heading being refused.
     `required = false` written out is not marked. Item rules take no `required` and stay outside the rule.
+    - *Amended* on 2026-12-10 (ADR-26.2.26.5): **a label rule's keys under its `on` are rule S22 of the rules across
+      keys, refused `E-CONFIG-SEMANTIC`**, as S9 is for a `rows` table. S22: `required = true` stands only on a heading
+      rule; where one heading rule of a form is marked, every heading rule is; a paragraph rule is of shape `code`,
+      syntax `"{label}. "`, at the start. Each break keeps its location and its `next:`. `E-CONFIG-SCHEMA` stays for a
+      value the build cannot read: a key, a type, a pattern, a section with neither title nor label.
+      - **Why.** `E-CONFIG-SCHEMA` makes a configuration unreadable (ADR-6.2). A commit holding one is then a
+        readable boundary: every Citation written before the commit that repairs it, of every Registry, gets
+        `E-CITE-HISTORY` and loses its own verdict. A configuration that breaks S22 still has one reading. A
+        `required` on an item or a paragraph rule changes no node. A heading rule outside the set has its headings
+        refused. In the working tree the two codes refuse alike: exit 1, every writer refused, no arm after C1 run.
+        Only `E-CONFIG-SEMANTIC` carries a rule number a reader looks up, where the published schema admits
+        `required` on every label rule.
+      - **What breaks if this is wrong.** A commit that breaks S22 is read with the rule it declares, as one that
+        breaks S1 to S21 is. A paragraph rule without its dot can then make `S3 stores…` a node of that commit's
+        reading, so a Citation's lineage there may rest on a node ADR-26.2.26.5 rules out. Under `E-CONFIG-SCHEMA`,
+        every Citation written before the repair would get `E-CITE-HISTORY` instead.
   - **The refusal names the whole set.** A heading that carries none of the set's labels gets one `E-FORM-LABEL`, `a
     heading lacks a required label`, whatever the number of rules. Its `next:` renders each rule of the set as a
     heading of that Entry holds it, in the order the form declares them, separated by `, ` and the last by ` or `:

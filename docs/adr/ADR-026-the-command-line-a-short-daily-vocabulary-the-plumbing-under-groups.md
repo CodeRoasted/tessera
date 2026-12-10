@@ -3879,7 +3879,7 @@ bullets of this record then lose their marks.
 
 ### 2.26. The drafts propose what the tree's own citations show, and print what they saw
 
-Decided, not built (2026-12-10). An adoption run on 2026-12-10 ran `tessr init` on a generated documentation set of 57
+Decided on 2026-12-10, and built but for the value `cite_separator = "space"` (2.26.2). An adoption run on 2026-12-10 ran `tessr init` on a generated documentation set of 57
 files and 228 cross-references: 40 records in the adr-tools layout, 15 unnumbered design documents with numbered
 sections and `D<n>.` decision paragraphs, and one roadmap file. The draft proposed the prefix `DEC` from the folder's
 name, where the corpus writes `ADR-0028` 24 times and links a record as `[ADR 29](0029-….md)` 34 times. It proposed
@@ -3951,7 +3951,8 @@ For each numbered folder the draft declares, with N the set of numbers its propo
 
 - **The key.** `registries.<key>.storage.include` is optional, directory storage only, a list of paths relative to
   `path`. Each path is exact and not a pattern. Each names a candidate whatever `candidates = "named"` and the four
-  names of ADR-5.2 say. A path that `exclude` also covers is refused `E-CONFIG-SEMANTIC`. A listed path that the tree
+  names of ADR-5.2 say. A path that `exclude` also covers is refused `E-CONFIG-SEMANTIC`, rule S21 of the rules
+  across keys, after ADR-33's S20. A listed path that the tree
   does not hold, or that is no `.md` file, is no candidate and raises no finding, as an `exclude` pattern that covers
   nothing does. One key serves the two cases below. A path brings a file in by its name and never by its content, so
   what is a candidate stays a function of the configuration and the file names (UGD-2.1).
@@ -4003,6 +4004,7 @@ For each numbered folder the draft declares, with N the set of numbers its propo
   that shape is a node. Its parent is the section it stands in, its Address is `<id>.<label>`, its range is the
   paragraph's lines, and it is labelled under `scope`, as an item is. A paragraph inside a list item or a block quote
   is no such node. Labels are unique as item labels are (`E-FORM-LABEL`). A paragraph rule is never `required`.
+  These constraints are rule S22 of the rules across keys, refused `E-CONFIG-SEMANTIC` (ADR-4.2).
 - **A paragraph matched by no rule is no node.** No paragraph takes a default Address. So declaring a paragraph rule
   adds nodes and changes the Address of no other node: the node table of a document under the form with the rule is
   the node table without it, plus the paragraph nodes.

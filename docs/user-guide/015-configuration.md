@@ -105,8 +105,24 @@ package, `tessera-config-14.json`, and each refusal names the key, what was expe
 ## 4. Which files a Registry holds
 
 A directory Registry's candidates are the `.md` files under its path, at any depth. A file named `README.md`,
-`index.md`, `template.md` or `_template.md` is never one. A candidate with no number is refused at the commit until
-you adopt it or exclude it.
+`index.md`, `template.md` or `_template.md` is never one, unless `include` lists it. A candidate with no number is
+refused at the commit until you adopt it or exclude it.
+
+`include` in the storage table lists exact paths, relative to the Registry's path, that are candidates whatever their
+name:
+
+<!-- replay: not run: a configuration the reader writes -->
+
+```toml
+[registries.roadmap.storage]
+kind = "directory"
+path = "docs"
+candidates = "named"
+include = ["roadmap.md"]
+```
+
+A Registry of one document is declared this way, and so is an `index.md` that is a document like its siblings. A path
+`exclude` also covers is refused. A listed path the tree does not hold is no candidate and raises no finding.
 
 When the Registry shares its folder with files that are not its own, set `candidates = "named"` in its storage table:
 only the files the template names are then candidates. The repository root takes that setting alone. `tessr setup

@@ -135,6 +135,13 @@ states 0 under the proposed template, such as `0000-use-records.md` under `{n:04
 least 1, so that file holds no number, and it counts against no candidate template. A pattern you wrote is never
 removed.
 
+A file of the four names is written into `include` instead (UGD-15), and into no pattern, when `init`'s draft has
+both pieces of evidence for it: under the Document form proposed for its Registry it has at least one labelled node,
+and a link or a Citation from another file of the Citation scope targets it. It prints `include [<name>]: <path>: <n>
+labelled headings, <n> links from another file`. With one piece of evidence the file is excluded as above, and a
+`held:` line names it, its counts and the `include` that brings it in. A file `include` lists is never proposed for
+`exclude`.
+
 ## 4. How the Document form is proposed
 
 The form is proposed over the Registry's candidate documents. The nodes judged are every heading below the title and
@@ -157,6 +164,14 @@ every list item that can carry an Address (UG-8.2). The candidate rules are trie
 - A declared form under which every document reads without a form error is kept.
 - Every candidate carries `scope = "entry"`. A numbering that starts again in each section, such as `D1.` under each
   heading, is therefore not proposed. Declare `scope = "parent"` yourself (UGD-8.1).
+
+Once a heading or item rule is proposed, or a declared form is kept, one more rule is tried: `on = "paragraph"`, shape
+`code`, syntax `"{label}. "`. It is added when at least 2 of the documents' own paragraphs, outside lists and block
+quotes, open with a label of it, every label is one run of letters then digits, such as `D3`, and every document reads
+with no form error under the form with it. The half-of-the-nodes bar does not apply, since most paragraphs are prose.
+The syntax without the dot is never tried for a paragraph: `S3 stores…` would match it. The coverage prints `document
+paragraph code "{label}. ": <n> matched, 0 unmatched`, counting the matches. The rule adds nodes and moves no other
+Address (UG-16.3), so it is never proposed alone, in place of the Default form.
 
 ### 4.1. Headings that hold the Entry's own id
 
@@ -511,3 +526,54 @@ Three refusals stop the creation, and nothing is written:
 
 A draft is a file named after a Provisional id, or a row carrying one. It is not adopted, whichever clone minted it:
 `tessr sync` gives it its number (UGD-3).
+
+## 12. How `tessr init` proposes a prefix, and the lines that show its evidence
+
+`tessr init` drafts each folder it declares with a prefix: the one its file names state, else the one the recognised
+folder name gives (UG-2.1). It departs from that default only on evidence counted at the draft's coordinate, in the
+Citation scope, with no network: one tree gives one draft, byte for byte. Its evidence for a prefix P and a numbered
+folder, whose numbers are N, ranks in this order:
+
+1. the file names state P;
+2. links: a link whose destination is a numbered file of the folder, whose text holds exactly one token of P (`P-29`,
+   `P 29` or `P29`) and whose number is that file's own;
+3. dashed tokens `P-<n>` naming at least 3 distinct numbers, all of them in N, when no other numbered folder holds
+   every one of them;
+4. the recognised folder name.
+
+The first rank that has evidence sets the prefix, and its line prints what every rank counted:
+
+<!-- replay: not run: a tree the reader holds, its counts their own -->
+
+```
+    prefix [RFC]: 34 links name a file of docs/decisions as RFC <n>, each its own number; 24 tokens RFC-<n> name 18 numbers the folder holds (the folder's name gives DEC)
+```
+
+The draft keeps its default, and prints a `held:` line naming the evidence and the key that declares it, `held: prefix
+<P> for <folder>: <why>; prefix = "<P>" declares it`, when:
+
+- the tokens name 2 distinct numbers of the folder, below the bar of 3; tokens naming one number are no evidence and
+  get no line;
+- a token names a number outside N, or another numbered folder holds every number the tokens name;
+- a link names a file as `P <n>` with another number than the file's;
+- links bind P to two folders, or two prefixes to one folder;
+- two prefixes have evidence at one rank;
+- a later rank names another prefix than the one set: the line says which rank comes first;
+- the configuration refuses the prefix, as one already declared.
+
+The default is never held. A token of a prefix another numbered folder's names state is that folder's evidence only.
+Tokens of the proposed prefix written with a space, `RFC 29`, cite nothing: `held: <n> tokens write RFC <n> with a
+space; Tessera reads an id written with a dash, so they cite nothing`. The token in a document's level-1 heading, where
+a record states its own id, is no Citation and is not counted.
+
+A markdown file that no proposed Registry holds, none of the four names, whose stem the recognised names know (as
+`roadmap` gives `RM`), whose headings the Document-form candidates read with a heading rule, and into whose headings at
+least one link from another file points by its anchor, is drafted as a Registry of that one document: a directory
+Registry at its folder, `candidates = "named"`, `include = ["<file>"]` and the proposed form. Its line is `<path>: a
+document cited by section: <n> labelled headings and <n> links into them`. Without such a link, or with a stem the
+names do not know, a `held:` line names the counts and the command that declares it, `tessr setup declare <path>`,
+with `--prefix <PREFIX>` for an unknown stem. Once declared, the file is adopted by `tessr adopt <path>`, which the
+second `init` names.
+
+In `--json`, each proposal carries `evidence`, a list of `{ "key", "value", "line", "counts" }`, and `held`, the
+lines held for it; the draft's answer carries `held`, the lines held for no proposal.

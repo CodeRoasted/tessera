@@ -18,14 +18,15 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple
 
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
 from ..citations import knowledge, links as linking
-from ..citations.citations import (Citation, CitationTable, NameCitation, citation_table, other_width, rewrite,
-                                   rewrite_spans, scan_bytes, token_pattern, untracked_citations)
+from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
+                                   other_width, read_parse, rewrite, rewrite_spans, scan_bytes, token_pattern,
+                                   untracked_citations)
 from ..citations import horizon as horizons
 from ..citations import resolution, scopes as foreign_scopes
 from ..citations.resolution import ABOVE_VIEW_PLAN_NEXT, above_view, relaxed_reading, resolve as resolve_address
@@ -33,7 +34,7 @@ from ..config import declare as declaring
 from ..documents import address as grammar
 from ..config import debt as owed, wildmatch
 from ..config import detect
-from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, REGISTRIES_FILE, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
+from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state,
                              checked_out, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
@@ -45,9 +46,10 @@ from ..config.template import (COMPONENT_MAX_BYTES, NOT_NUMBERED, NUMBERED, REFU
                                oversized_component, unportable)
 from ..documents import rows as rowform
 from ..documents.address import parse as parse_address, provisional_prefix
+from ..documents.anchors import heading_anchors
 from ..documents.destinations import redirect
-from ..documents.markdown import split_lines
-from ..documents.forms import SAME, node_table, outline, supported_pair
+from ..documents.markdown import parse as parse_markdown, split_lines
+from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
 from ..documents.shapes import GRANTED, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
@@ -595,6 +597,69 @@ class _Asking(Exception):
                 **({"after": list(self.after)} if self.after else {})}
 
 
+class _Readings:
+    """What a draft reads of the tree once (ADR-26.2.26), at the first question that needs it: every token and link
+    of the Citation scope, the default branch's tracked files as the working tree holds them, outside `.tessera/`;
+    the root title of each markdown file of `folders`; and each markdown file's parse, which the draft's citation
+    table scans from (`parsed`): one parse of each file for all three."""
+
+    def __init__(self, service: "Service", tracked: list[str], folders: list[declaring.Folder]):
+        self.service, self.tracked, self.folders = service, tracked, folders
+        self._read: tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]] | None = None
+        self._titles: dict[str, str] = {}
+        self.parsed: dict[str, Parsed] = {}
+
+    def corpus(self) -> tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]]:
+        if self._read is None:
+            dashed: list[declaring.Written] = []
+            spaced: list[declaring.Written] = []
+            links: list[declaring.Linked] = []
+            titled = {f"{found.path}/{name}" for found in self.folders for name in found.files}
+            for path in self.tracked:
+                if path.split("/", 1)[0] in RESERVED_FOLDERS:
+                    continue
+                full = self.service.worktree / path
+                if full.is_symlink() or not full.is_file():
+                    continue
+                data = full.read_bytes()
+                document = parse_markdown(data, tables=True) if path.endswith(".md") else None
+                reading = read_parse(document) if document is not None else None
+                if reading is not None:
+                    self.parsed[path] = Parsed(hashlib.sha256(data).hexdigest(), reading)
+                    if path in titled:
+                        self._titles[path] = root_title(document)
+                found = evidence_of(path, data, reading, document.source if document is not None else None)
+                dashed.extend(found[0])
+                spaced.extend(found[1])
+                links.extend(found[2])
+            self._read = dashed, spaced, links
+        return self._read
+
+    def titles(self, found: declaring.Folder) -> list[tuple[str, str | None]]:
+        """Each markdown file of `found` by name, with its root title read in the working tree under the default
+        Document form (`forms.root_title`), from the parse `corpus` read it with; a file `corpus` does not read, a
+        symbolic link, read on its own; None for a file the working tree does not hold."""
+        self.corpus()
+        out = []
+        for name in found.files:
+            path = f"{found.path}/{name}"
+            full = self.service.worktree / path
+            title = self._titles.get(path)
+            if title is None and full.is_file():
+                title = root_title(parse_markdown(full.read_bytes(), tables=True))
+            out.append((name, title))
+        return out
+
+    def prefix(self, folder: str, default: str | None) -> declaring.PrefixReading:
+        """What the evidence says of `folder`'s prefix, `default` today's (`declaring.read_prefixes`)."""
+        dashed, _, links = self.corpus()
+        return declaring.read_prefixes(self.folders, dashed, links, {folder: default})[folder]
+
+    def spaced(self, prefix: str | None) -> declaring.Evidence | None:
+        """The `held:` line on `prefix`'s tokens written with a space (`declaring.spaced_held`)."""
+        return declaring.spaced_held(prefix, self.corpus()[1]) if prefix is not None else None
+
+
 class _Answers:
     """The answers a draft is written from (ADR-26.2.23): `given`, each answer a terminal gave so far, in the order of
     the questions, as typed less its line end; None for every default, nothing asked (`--defaults`, `--plan`). The
@@ -658,6 +723,12 @@ class _Chosen:
     records: tuple[tuple[int, str], ...] = ()
     """For each number two files of the folder state, the locator of the one answered the record (ADR-26.2.21);
     a number answered `neither` has none."""
+    evidence: tuple[declaring.Evidence, ...] = ()
+    """Each value of its declaration the tree's evidence set, with its line (ADR-26.2.26.1)."""
+    held: tuple[declaring.Evidence, ...] = ()
+    """Each value the tree's evidence holds below its bar, or against an earlier rank, with its `held:` line."""
+    include: tuple[str, ...] = ()
+    """The paths its `storage.include` lists (ADR-26.2.26.3): a single file drafted as a Registry."""
 
 
 @dataclass(frozen=True)
@@ -680,6 +751,8 @@ class _Decided:
     declined: bool
     fallback: bool
     asked: bool
+    readings: _Readings
+    """What the questions read of the tree (ADR-26.2.26), which detection and the reports read again, read once."""
     horizon: str | None = None
     """The `[horizon] start` the head holds, the newest ever declared (ADR-6.2), None when none ever was."""
     roots: tuple[dict[str, Any], ...] = ()
@@ -687,6 +760,9 @@ class _Decided:
     prefix their names state: none when it holds none, or when their one prefix's Registry is drafted there."""
     judged: frozenset[str] = frozenset()
     """The numbered folders a terminal answered `judge`, judged as they stand (ADR-26.2.23)."""
+    held: tuple[declaring.Evidence, ...] = ()
+    """The `held:` lines on files no folder holds (ADR-26.2.26.3): a document cited by section the draft declares
+    nothing for, with the declaration that would."""
     beside: bool = False
     """Whether the default registry was offered beside folders of documents, none numbered and none recognised, and
     declined (ADR-26.2.21): the draft then declares nothing, and `init` refuses `E-INIT-EMPTY`, which its plan
@@ -703,7 +779,7 @@ def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = 
     exclude = detect.propose_exclude(registry, files, naming.template, naming.duplicates, records)
     return naming, exclude, make_registry(registry.key, registry.prefix, registry.title, registry.counter_start,
                                           registry.path, naming.file_name, registry.slugs, registry.form, exclude,
-                                          candidates=registry.candidates)
+                                          candidates=registry.candidates, include=registry.include)
 
 
 def _plain_beside_records(registry: Registry, files: list[str]) -> list[str]:
@@ -7318,7 +7394,7 @@ class Service:
                               "staged": configs, "removed": removed,
                               "next": AGENTS_NEXT if not plan_only and self._stale_agents() else None}, dirty)
 
-    def _links_rule(self, text: str, keys: list[str]) -> str:
+    def _links_rule(self, text: str, keys: list[str], parsed: Mapping[str, Parsed] | None = None) -> str:
         """The one rule, and the one writer, of `check_links` for a Registry's table, whatever writes it: `init`'s
         draft, `tessr setup declare`, `tessr setup detect` for a Registry the default branch does not declare, or
         `tessr registry move` of a Registry with no entry (ADR-26.2.21, ADR-8.2). `text` with `check_links = false` in
@@ -7327,7 +7403,8 @@ class Service:
         under the configuration `text` declares, on the working tree; a table that already sets the key is never
         rewritten. So the line stands only while a link it hides would be refused. A Registry at the repository root
         gets it whatever its links, as ADR-26.2.21 drafts one. A `text` that declares no valid configuration is returned unchanged: no link
-        of it can be judged, and the writer refuses its defects."""
+        of it can be judged, and the writer refuses its defects. `parsed` holds the parses a draft read the tree with,
+        which the citation table scans from (`citation_table`)."""
         tables = tomllib.loads(text).get("registries", {}) if keys else {}
         judged = [key for key in keys if CHECK_LINKS not in tables[key]]
         for key in [key for key in judged if tables[key].get(detect.STORAGE_TABLE, {}).get(detect.PATH_KEY) == ROOT]:
@@ -7344,7 +7421,7 @@ class Service:
         if not held:
             return text
         tree = WorktreeTree(self.git, WORKTREE, head_commit(self.git))
-        table = citation_table(self.git, tree, state, self.index, {})
+        table = citation_table(self.git, tree, state, self.index, {}, parsed=parsed)
         for key in held:
             registry = state.registries[key]
             refused = linking.judge_links(self.index, self.git, tree, table,
@@ -7614,6 +7691,8 @@ class Service:
             if stated is not None:
                 foreign.append({"path": item["path"], "registry": registry.key, "states": stated,
                                 "next": adoption.foreign_next(registry, item["path"])})
+            elif registry.included(item["path"]):
+                foreign.append({"path": item["path"], "registry": registry.key, "included": True})
             else:
                 folders.setdefault(registry.path, []).append(item["path"])
         groups = [{"folder": folder, "files": files} for folder, files in folders.items()]
@@ -7679,6 +7758,7 @@ class Service:
         numbering = self._draft_numbering(text) if text is not None and tomllib.loads(text).get("registries") else []
         told = {"files": [], "preset": preset, "remote": decided.remote, "default_branch": decided.branch,
                 "proposals": proposals, "horizon": decided.horizon, "numbering": numbering,
+                "held": [item.to_json() for item in decided.held],
                 **({"debt": debt} if debt is not None else {})}
         if text is None and plan:
             return {"drafted": False, "plan": True, **told, "questions": questions, "draft": None,
@@ -7812,22 +7892,36 @@ class Service:
         if drafted_root is not None:
             declared[drafted_root.key] = _Declared(drafted_root.prefix, drafted_root.title, ROOT)
 
+        readings = _Readings(self, tracked, folders)
+
+        def evidenced(folder: str, prefix: str | None) -> declaring.PrefixReading:
+            reading = readings.prefix(folder, prefix)
+            if reading.prefix == prefix:
+                return replace(reading, evidence=None)
+            why = held_prefix(reading.prefix, None) if reading.prefix is not None else None
+            return declaring.refused_prefix(reading, folder, why) if why is not None else reading
+
         def declaration(folder: str, key: str | None, prefix: str | None, title: str | None) -> _Chosen:
             key = answers.ask(f"  key [{key}]" if key is not None else "  key", key,
                               lambda value: declaring.key_problem(value) or held_key(value))
             moving = declared[key] if key in declared else None
-            prefix = moving.prefix if moving is not None else prefix
-            prefix = answers.ask(f"  prefix [{prefix}]" if prefix is not None else "  prefix", prefix,
+            reading = evidenced(folder, prefix) if moving is None else declaring.PrefixReading(None, None, ())
+            prefix = moving.prefix if moving is not None else reading.prefix or prefix
+            shown = f"  {reading.evidence.line}" if reading.evidence is not None else f"  prefix [{prefix}]"
+            prefix = answers.ask(shown if prefix is not None else "  prefix", prefix,
                                  lambda value: declaring.prefix_problem(value)
                                  or held_prefix(value, key if moving is not None else None))
+            spaced = readings.spaced(prefix)
+            evidence = (reading.evidence,) if reading.evidence is not None and reading.evidence.value == prefix else ()
+            held = (*reading.held, *((spaced,) if spaced is not None else ()))
             named = moving.title if moving is not None else title if title is not None else declaring.derived_title(key)
             if title is not None:
                 named = answers.ask(f"  title [{named}]", named, declaring.title_problem)
             declared[key] = _Declared(prefix, named, folder)
             records = self._records(answers, make_registry(key, prefix, named, 1, folder, None, DEFAULT_POLICY))
             if moving is not None:
-                return _Chosen(folder, MOVED, key, prefix, named, moving.path, records=records)
-            return _Chosen(folder, ADDED, key, prefix, named, records=records)
+                return _Chosen(folder, MOVED, key, prefix, named, moving.path, records=records, held=held)
+            return _Chosen(folder, ADDED, key, prefix, named, records=records, evidence=evidence, held=held)
 
         chosen: list[_Chosen] = [drafted_root] if drafted_root is not None else []
         declined = False
@@ -7843,7 +7937,8 @@ class Service:
                 continue
             key, prefix, title = found.recognised
             moving = declared[key] if key in declared and declared[key].movable else None
-            held = held_key(key) or held_prefix(moving.prefix if moving is not None else prefix,
+            held = held_key(key) or held_prefix(moving.prefix if moving is not None
+                                                else evidenced(found.path, prefix).prefix or prefix,
                                                 key if moving is not None else None)
             counted = drafted_count(found.path, key, moving.prefix if moving is not None else prefix, files)
             asked = f"{found.path}: {quantity(counted, 'file', 'files')}. Declare it as a registry?"
@@ -7854,6 +7949,22 @@ class Service:
                 chosen.append(_Chosen(found.path, TAKEN, key, reason=held))
             else:
                 declined = True
+        single_held: list[declaring.Evidence] = []
+        for path, reading in self._single_documents(tracked, [item.folder for item in chosen], readings):
+            if reading.held:
+                single_held.append(reading.evidence)
+                continue
+            offered = True
+            folder, _, name = path.rpartition("/")
+            folder = folder or ROOT
+            key, prefix, title = reading.recognised
+            held = held_key(key) or held_prefix(prefix, None)
+            if answered_yes(answers.ask(f"{path}: a document cited by section. Declare it as a registry? "
+                                        f"{'[y/N]' if held else '[Y/n]'}", "n" if held else "y", yes_no)):
+                drafted = declaration(folder, key, prefix, title)
+                chosen.append(replace(drafted, include=(name,), evidence=(*drafted.evidence, reading.evidence)))
+            else:
+                declined = True
         excluded: dict[str, str] = {}
         judged: set[str] = set()
         named = {item.folder for item in chosen}
@@ -7861,7 +7972,7 @@ class Service:
             if not found.reported or found.path in named:
                 continue
             holders = {held.prefix: key for key, held in declared.items()}
-            twice = declaring.second_numbering(self._root_titles(found), holders)
+            twice = declaring.second_numbering(readings.titles(found), holders)
             default = declaring.EXCLUDE if twice is not None else declaring.JUDGE
             facts = declaring.folder_facts(found, twice, holders.get(twice))
             picked = answers.ask(f"{found.path}: {facts}. Declare it, exclude it, or judge it as it stands? "
@@ -7880,7 +7991,49 @@ class Service:
             beside = bool(folders) and not fallback
             declined = declined or not fallback
         return _Decided(header, remote, branch, checked_out, folders, chosen, excluded, declined, fallback,
-                        answers.given is not None, horizon, tuple(roots), frozenset(judged), beside)
+                        answers.given is not None, readings, horizon, tuple(roots), frozenset(judged),
+                        tuple(single_held), beside)
+
+    def _single_documents(self, tracked: list[str], folders: list[str], readings: _Readings
+                          ) -> list[tuple[str, declaring.SingleReading]]:
+        """The markdown files of `tracked` the draft reads as a document of its own (ADR-26.2.26.3), in byte order of
+        their paths: each that no folder of `folders` holds, that is none of the four names, and whose stem the draft
+        recognises or that a link of another file targets by an anchor, read by `declaring.single_reading` over the
+        heading rule the Document-form candidates propose for it alone."""
+        links = readings.corpus()[2]
+        anchored: dict[str, list[declaring.Linked]] = {}
+        for link in links:
+            if link.fragment and link.target != link.path:
+                anchored.setdefault(link.target, []).append(link)
+        out = []
+        for path in sorted(tracked, key=lambda name: name.encode("utf-8", "surrogateescape")):
+            folder, _, name = path.rpartition("/")
+            if not path.endswith(".md") or name in NEVER_ENTRIES or any(part.startswith(".") for part in path.split("/")) \
+                    or any(folder == held or held == ROOT or folder.startswith(held + "/") for held in folders):
+                continue
+            stem = declaring.recognised(path[:-len(".md")])
+            if stem is None and path not in anchored:
+                continue
+            full = self.worktree / path
+            if full.is_symlink() or not full.is_file():
+                continue
+            data = full.read_bytes()
+            headings = heading_anchors(data)
+            targeted = {link.fragment for link in anchored.get(path, [])}
+            if stem is None and not any(anchor in targeted for _, anchor in headings):
+                continue
+            proposed = detect.propose_form(make_registry("x", "X", "X", 1, folder or ROOT, None, DEFAULT_POLICY),
+                                           [(path, data)]).form
+            if proposed is None or not any(rule.on == "heading" for rule in proposed.labels):
+                continue
+            table = node_table(data, "X-1", proposed)
+            lines = {node.line for node in table.nodes if node.kind == "heading" and node.label is not None}
+            anchors = {anchor for line, anchor in headings if line in lines}
+            into = [link for link in anchored.get(path, []) if link.fragment in anchors]
+            if stem is None and not into:
+                continue
+            out.append((path, declaring.single_reading(path, stem, len(lines), into)))
+        return out
 
     def _root_reports(self, paths: list[str], held_key: Callable[[str], str | None] = lambda key: None,
                       held_prefix: Callable[[str, str | None], str | None] = lambda prefix, moving: None
@@ -8113,7 +8266,7 @@ class Service:
                       key=lambda name: name.encode("utf-8", "surrogateescape"))
 
     def _propose(self, registry: Registry, texts: dict[str, str], held: dict[int, str] | None = None,
-                 records: dict[int, str] | None = None
+                 records: dict[int, str] | None = None, readings: _Readings | None = None
                  ) -> tuple[dict[str, str], dict[str, Any], Registry, list[tuple[str, bytes]]]:
         """The full proposal of UG-14.1 for one registry (file_name, exclude, document form) and the edited
         configuration texts; the documents are read from the working tree, and a `"named"` storage's template is
@@ -8132,25 +8285,33 @@ class Service:
             naming, exclude, judged = _naming(registry, files, held, records)
         documents = [(path, (self.worktree / path).read_bytes()) for path in files if judged.is_candidate(path)]
         form = detect.propose_form(judged, documents)
+        judged, included, evidence, withheld = self._reserved_documents(judged, registry.exclude, files, form.form,
+                                                                        readings)
+        documents += [(path, (self.worktree / path).read_bytes()) for path in included]
         registries = texts[REGISTRIES_FILE]
+        if judged.include != registry.include:
+            registries = detect.set_storage_key(registries, registry.key, detect.INCLUDE_KEY, list(judged.include))
+        exclude = judged.exclude
         if naming.template != registry.template.source:
             registries = detect.set_storage_key(registries, registry.key, detect.FILE_NAME_KEY, naming.file_name)
         if judged.named and naming.file_name is None and detect.FILE_NAME_KEY not in tomllib.loads(registries)[
                 "registries"][registry.key][detect.STORAGE_TABLE]:
             registries = detect.set_storage_key(registries, registry.key, detect.FILE_NAME_KEY, naming.template)
         if exclude != registry.exclude:
-            registries = detect.set_storage_key(registries, registry.key, detect.EXCLUDE_KEY, list(exclude))
+            registries = detect.set_storage_key(registries, registry.key, detect.EXCLUDE_KEY, list(exclude) or None)
         if form.form != registry.form:
             registries = detect.set_document_form(registries, registry.key, form.form)
         named = [path for path in files if not judged.named or judged.template_names(path)]
         unnamed = [path for path in files if judged.named and not judged.template_names(path)
-                   and not judged.excluded(judged.locator(path))]
+                   and not judged.excluded(judged.locator(path)) and not judged.included(path)]
         plain = _plain_beside_records(judged, files)
         report = {"registry": registry.key, "path": registry.path, "declared": registry.template.source,
                   "template": naming.template, "file_name": naming.file_name, "files": naming.rows_json(judged, named),
                   **({"not_candidates": unnamed} if unnamed else {}), **({"not_numbered": plain} if plain else {}),
                   **({"entry_folders": companions} if companions else {}),
                   "exclude": list(exclude), "declared_exclude": list(registry.exclude),
+                  **({"include": list(judged.include)} if judged.include else {}),
+                  "evidence": [item.to_json() for item in evidence], "held": [item.to_json() for item in withheld],
                   "document": form.form.to_json() if form.form is not None else None,
                   "declared_document": registry.form.to_json() if registry.form is not None else None,
                   "rules": [coverage.to_json() for coverage in form.coverage], "dropped": form.dropped,
@@ -8162,6 +8323,44 @@ class Service:
                       "duplicated": naming.not_proposed.duplicated}}
         proposed = replace(judged, form=form.form, shape=registry.shape)
         return {**texts, REGISTRIES_FILE: registries}, report, proposed, documents
+
+    def _reserved_documents(self, registry: Registry, declared: tuple[str, ...], files: list[str],
+                            form: DocumentForm | None, readings: _Readings | None
+                            ) -> tuple[Registry, list[str], list[declaring.Evidence], list[declaring.Evidence]]:
+        """The files of the four names (`NEVER_ENTRIES`) of `registry`'s folder its template does not number, that
+        `include` brings in (ADR-26.2.26.4): each that holds at least one labelled node under the proposed `form`,
+        reading with no form error, and that a link of another file of the Citation scope targets; the registry with
+        them in `include` and out of the proposed `exclude`, those files, and the evidence line of each. A file with
+        one of the two pieces of evidence stays out, with its `held:` line; one a declared `exclude` pattern covers is
+        the owner's choice, and left as it is."""
+        included: list[str] = []
+        evidence: list[declaring.Evidence] = []
+        withheld: list[declaring.Evidence] = []
+        reserved = [path for path in files if path.rsplit("/", 1)[-1] in NEVER_ENTRIES
+                    and not registry.is_file and not registry.named
+                    and registry.template.parse(registry.locator(path)).kind != NUMBERED
+                    and not registry.included(path)
+                    and not any(wildmatch.matches(pattern, registry.locator(path)) for pattern in declared)]
+        if not reserved:
+            return registry, included, evidence, withheld
+        readings = readings if readings is not None else _Readings(self, self._candidate_paths(), [])
+        links = readings.corpus()[2]
+        for path in reserved:
+            table = node_table((self.worktree / path).read_bytes(), registry.entry_id(1), form, registry.slugs)
+            nodes = [node for node in table.nodes if node.label is not None] if not table.errors and form else []
+            citing = [link for link in links if link.target == path and link.path != path]
+            item = declaring.reserved_evidence(registry.key, registry.locator(path), path, nodes, citing)
+            if nodes and citing:
+                included.append(path)
+                evidence.append(item)
+            elif nodes or citing:
+                withheld.append(item)
+        if included:
+            locators = {registry.locator(path) for path in included}
+            registry = replace(registry, include=(*registry.include, *sorted(locators, key=lambda name: name.encode("utf-8"))),
+                               exclude=tuple(pattern for pattern in registry.exclude
+                                             if not any(wildmatch.matches(pattern, locator) for locator in locators)))
+        return registry, included, evidence, withheld
 
     def _redirects(self, registry: Registry, item: detect.Duplicate) -> dict[str, str]:
         """Each file of the duplicate `item` of `registry` that is a redirect to another file of it, read in the working
@@ -8253,7 +8452,9 @@ class Service:
             drafted: dict[str, str] = {}
             if item.how == ADDED:
                 text = detect.append_registry(text, item.key, item.prefix, item.title, item.folder,
-                                              CANDIDATES_NAMED if item.folder == ROOT else None)
+                                              CANDIDATES_NAMED if item.folder == ROOT or item.include else None)
+                if item.include:
+                    text = detect.set_storage_key(text, item.key, detect.INCLUDE_KEY, list(item.include))
                 drafted = {"drafted": ADDED} if preset is not None else {}
             elif item.how == MOVED:
                 held = tomllib.loads(text)["registries"][item.key]
@@ -8267,29 +8468,34 @@ class Service:
             decl = declaration["registries"][item.key]
             reg = make_registry(item.key, decl["prefix"], decl["title"], decl["counter_start"], item.folder, None,
                                 declaration["project"].get("slugs", DEFAULT_POLICY),
-                                candidates=decl[detect.STORAGE_TABLE].get(detect.CANDIDATES_KEY, CANDIDATES_ALL))
-            texts, report, proposed, _ = self._propose(reg, texts, None, dict(item.records))
+                                candidates=decl[detect.STORAGE_TABLE].get(detect.CANDIDATES_KEY, CANDIDATES_ALL),
+                                include=tuple(decl[detect.STORAGE_TABLE].get(detect.INCLUDE_KEY, ())))
+            texts, report, proposed, _ = self._propose(reg, texts, None, dict(item.records), decided.readings)
             errors.extend(converge.form_name_error(reg, row["path"], reg.template.parse(reg.locator(row["path"])))
                           for row in report["files"] if row["outcome"] == REFUSED)
             off = [path for path, _ in adoption.stating_off_template(proposed, self._markdown_files(proposed.path))]
-            proposals.append({**report, "declared": True, **drafted, **({"off_template": off, "prefix": reg.prefix} if off else {})})
+            proposals.append({**report, "declared": True, **drafted, **({"off_template": off, "prefix": reg.prefix} if off else {}),
+                              "evidence": [*(found.to_json() for found in item.evidence), *report["evidence"]],
+                              "held": [*(found.to_json() for found in item.held), *report["held"]]})
         if errors:
             raise _single(errors)
         drafted_keys = [item["registry"] for item in proposals if item["declared"]]
-        texts = {**texts, REGISTRIES_FILE: self._links_rule(texts[REGISTRIES_FILE], drafted_keys)}
+        texts = {**texts, REGISTRIES_FILE: self._links_rule(texts[REGISTRIES_FILE], drafted_keys,
+                                                            decided.readings.parsed)}
         tables = tomllib.loads(texts[REGISTRIES_FILE]).get("registries", {})
         for item in proposals:
             if item["declared"]:
                 item[CHECK_LINKS] = tables[item["registry"]].get(CHECK_LINKS, True)
         named = {item.folder for item in decided.chosen if item.how != TAKEN}
         proposals += _reported(tables, [found for found in decided.folders if found.path not in named],
-                               self._root_titles, decided.excluded, decided.judged)
+                               decided.readings.titles, decided.excluded, decided.judged)
         proposals.extend(decided.roots)
         if not tables:
             if decided.fallback:
                 folder, (key, prefix, title) = declaring.FALLBACK_FOLDER
                 texts = {REGISTRIES_FILE: self._links_rule(detect.append_registry(texts[REGISTRIES_FILE], key, prefix,
-                                                                                  title, folder), [key])}
+                                                                                  title, folder), [key],
+                                                           decided.readings.parsed)}
             elif decided.beside and plan:
                 return None, proposals
             elif decided.beside:
@@ -8359,15 +8565,6 @@ class Service:
         raise fail("E-INIT-EMPTY", REGISTRIES_FILE, "the configuration declares no registry", "a registry declared",
                    "none", INIT_UNCOMMENT_NEXT)
 
-    def _root_titles(self, found: declaring.Folder) -> list[tuple[str, str | None]]:
-        """Each markdown file of `found` by name, with its root title read in the working tree under the default
-        Document form; None for a file the working tree does not hold."""
-        out = []
-        for name in found.files:
-            full = self.worktree / found.path / name
-            out.append((name, node_table(full.read_bytes(), "X-1", None).root.title if full.is_file() else None))
-        return out
-
     def _records(self, answers: _Answers, registry: Registry, recorded: tuple[str, ...] | list[str] = ()
                  ) -> tuple[tuple[int, str], ...]:
         """The file answered the record of each number two files of `registry`'s folder state (ADR-26.2.21): once per
@@ -8427,7 +8624,7 @@ class Service:
                                 decl[detect.STORAGE_TABLE]["path"], None,
                                 declaration["project"].get("slugs", DEFAULT_POLICY))
             texts, report, _, _ = self._propose(reg, texts)
-            proposals.append({**report, "declared": True})
+            proposals.append({**report, "declared": True, "evidence": [], "held": []})
         return texts, proposals
 
     def _renames(self, registry: Registry, head: ledger.LedgerHead | None, documents: list[tuple[str, bytes]],
@@ -8738,6 +8935,13 @@ class Service:
                           outcomes: dict[str, list[str]], answers: list[str] | None, ended: str | None,
                           recorded: list[str], reused: list[str], candidates: str | None) -> dict[str, Any]:
         self._declarable(path)
+        single = path if path and (self.worktree / path).is_file() else None
+        if single is not None:
+            path, _, document = single.rpartition("/")
+            include: tuple[str, ...] = (document,)
+            candidates = CANDIDATES_NAMED
+        else:
+            include = ()
         path = path or ROOT
         present = (self.worktree / REGISTRIES_FILE).is_file()
         horizon = None
@@ -8781,22 +8985,26 @@ class Service:
         if owner is not None:
             landing = self._declaring_next(state, landed, remote, branch, False)
             raise self._known(path, owner, f"{edit}; {landing}" if edit is not None else landing)
-        stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT else None
-        chosen, chosen_prefix, chosen_title = self._declaration(path, key, prefix, title, taken, stated)
-        self._untaken(taken, chosen, chosen_prefix, path, title)
+        stated = declaring.root_prefix(self._candidate_paths()) if path == ROOT and single is None else None
+        chosen, chosen_prefix, chosen_title = self._declaration(single or path, key, prefix, title, taken, stated)
+        self._untaken(taken, chosen, chosen_prefix, single or path, title)
         numberings = self._numberings_below(path, state) if path != ROOT else []
         since = numberings[0] if candidates is None and numberings else None
         named = candidates == CANDIDATES_NAMED or candidates is None and (path == ROOT or since is not None)
         text = detect.append_registry(base, chosen, chosen_prefix, chosen_title, path,
                                       CANDIDATES_NAMED if named else None)
+        if include:
+            text = detect.set_storage_key(text, chosen, detect.INCLUDE_KEY, list(include))
         given = _Answers(None if plan_only or answers is None else answers)
         records = {chosen: dict(self._records(given, make_registry(chosen, chosen_prefix, chosen_title, 1, path, None,
-                                                                   DEFAULT_POLICY), recorded))}
+                                                                   DEFAULT_POLICY, candidates=CANDIDATES_NAMED
+                                                                   if named else CANDIDATES_ALL, include=include),
+                                              recorded))}
         declared = self._worktree_state(text)
         text, first = self._detection(declared, [chosen], text, commit, records)
         proposed = self._worktree_state(text)
         _, reports = self._detection(proposed, [chosen], text, commit, records)
-        rerun = declaring.rerun(path, key, prefix, title)
+        rerun = declaring.rerun(single or path, key, prefix, title)
         command = declaring.typed(rerun, outcomes, recorded)
         given_reused = "".join(f" --reused {operand(given)}" for given in reused)
         typed_candidates = f" --candidates {candidates}" if candidates is not None else ""
@@ -9146,12 +9354,16 @@ class Service:
             message, found = f"the path cannot hold a registry: it is {why}", path or "."
         elif not full.exists():
             message, found = "the folder does not exist in the working tree", "nothing"
+        elif full.is_file() and not full.is_symlink() and path.endswith(".md") \
+                and path.rsplit("/", 1)[-1] not in NEVER_ENTRIES:
+            return
         elif not full.is_dir():
-            message, found = "the path is a file, not a folder", "a file"
+            message, found = "the path is a file, not a folder or a markdown document", "a file"
         else:
             return
-        raise fail("E-DECLARE-PATH", path or ".", message, "a folder of the working tree, not under .git or .tessera",
-                   found, "name the folder that holds the documents: tessr setup declare <path>")
+        raise fail("E-DECLARE-PATH", path or ".", message, "a folder of the working tree, or one markdown document of "
+                   "it, not under .git or .tessera", found,
+                   "name the folder that holds the documents or the one markdown document: tessr setup declare <path>")
 
     def _candidate_paths(self) -> list[str]:
         """The files of the working tree `git add` would hold: the index and the untracked files git does not ignore,
@@ -9221,8 +9433,9 @@ class Service:
             drafted = (key or rooted[0], prefix, rooted[1] if key in (None, rooted[0]) else declaring.derived_title(key)) \
                 if rooted is not None else None
         else:
-            drafted = declaring.recognised(path)
-        chosen = key if key is not None else drafted[0] if drafted is not None else declaring.derived_key(path)
+            drafted = declaring.recognised(path.removesuffix(".md"))
+        chosen = key if key is not None else drafted[0] if drafted is not None else \
+            declaring.derived_key(path.removesuffix(".md"))
         prefix = prefix if prefix is not None else drafted[1] if drafted is not None else None
         if chosen is None:
             raise fail("E-DECLARE-PREFIX", path, "tessr derives no registry key from this folder's name, and a key "
