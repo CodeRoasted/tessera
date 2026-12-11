@@ -12,6 +12,9 @@ must never change shared state, and must be closable at once without stopping th
   the engine's answer verbatim, as one text item of canonical JSON; it holds no resolution, parsing,
   Citation, bounding or policy logic and imports only what the CLI and the language server import.
   It serves one clone, the working tree it started in, and ignores MCP `roots`.
+  *Amended* on 2026-12-11 (decided, not built): started in a folder that is no Tessera clone, it serves the one
+  Tessera clone 1 or 2 levels below it, every path of its answers written from that folder, and serves none where there
+  are several (ADR-37.2.1).
 - **Eight read-only tools**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list` and `kinds` (RUL-113;
   `hint` by RUL-157, decided, not built), listed in that order, annotated read-only and idempotent; `kinds` lists every
   declared Registry and the Address forms it serves, `list` every allocated number of one Registry with its title and
