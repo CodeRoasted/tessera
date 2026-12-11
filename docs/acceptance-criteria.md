@@ -13055,7 +13055,7 @@ Decided, not built: the hint's header, the wording of `brief`, and the plugin's 
 - **It fails on the code before it.** On the build this criterion amends, the header ends `read one with tessr brief
   <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
 
-## AC-draft-45d5f4-1 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 
 Decided, not built: the hint leaves out the project's own Entry.
 

@@ -436,4 +436,4 @@ configuration and no language data.
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
-- AC-draft-45d5f4-1 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+- AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
