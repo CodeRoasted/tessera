@@ -43,6 +43,15 @@ must never change shared state, and must be closable at once without stopping th
     sentences after it are the door's today, `hint` added to the list of what each tool answers.
     *Amended* (decided on 2026-12-02, built; RUL-189): they end with the sentences on drafting that ADR-34.2.11.8
     fixes, for an agent that also holds a shell.
+- **A brief is where to read, not what to answer** (decided on 2026-12-11, not built). The door's instructions, the
+  `brief` tool's description and its `short` property, and the plugin's skill said to ask for the short brief first
+  "then only what it does not answer". An agent read a declared name's row as answering, and answered from it without
+  reading the section the row cites. All three now say that the short brief is a map, a document's outline or what a
+  row cites (ADR-10.2), each with its path and lines, and that the answer comes from reading the lines that hold what
+  was asked. The texts are fixed in the criterion below. **What breaks if this is wrong:** on questions an address or a
+  title answers, the agent may read in two calls what it reads in one today, and cost rises with no gain in
+  correctness; a measurement of the same bench with and without this wording separates its effect from the short
+  brief's.
 - **Read-only, enforced in the engine**: a request carrying `X-Tessera-Door: mcp` to any
   side-effecting endpoint is refused `E-MCP-READONLY` before it is queued. Agents mint and adopt
   through the CLI, under the human's review of the commit. The door has no write tool: the clone-local
@@ -140,3 +149,4 @@ must never change shared state, and must be closable at once without stopping th
 - AC-169 — The list and kinds reads
 - AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
 - AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id
+- AC-draft-4f8ee2-1 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer

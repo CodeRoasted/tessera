@@ -129,7 +129,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   reads:
 
   ```
-  tessr system hint: declared addresses this prompt names. Pointers, not answers: read one with tessr brief <address> before relying on it.
+  tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.
   - TERM-35 "Ledger" (name "ledger")
   - ADR-3 "One engine per clone, thin doors" (title words "engine per clone, thin doors")
   - ADR-4 "Old title" (retired; superseded by ADR-9 "New title")
@@ -137,8 +137,13 @@ are indicative only, taken under load; the budget below is judged by its own mea
   ```
 
   Each item is an Address, its title in double quotes, and in parentheses why it matched, quoting the prompt's
-  span, never the node's text. The header is fixed text: it names the note as pointers and the command that
-  reads one.
+  span, never the node's text. The header is fixed text: it names the note as pointers, the command that shows where
+  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (decided, not built): it said "read one
+  with tessr brief <address or name> before relying on it", which an agent given a declared name's row took as leave
+  to answer from the brief; it now says that the brief shows where each is written and that the answer comes from
+  those lines (ADR-10.2, the short brief of a row). **What breaks if this is wrong:** if the new header makes the agent
+  search before it briefs, the first move the hint exists for is lost; the header keeps `tessr brief` as its one
+  command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
   up at a deadline of 1 000 ms counted from its own start; at the deadline, on any refusal or failure, and when
   no engine answers, it prints nothing. When no engine answers it requests a start (ADR-3) without waiting for
@@ -416,3 +421,4 @@ configuration and no language data.
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
+- AC-draft-4f8ee2-1 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
