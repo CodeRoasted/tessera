@@ -13000,3 +13000,41 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 - on a variant whose tree holds a second numbering of the prefix, so that the draft declares `cite_policy =
   "strict"`, it writes no `cite_separator` line and prints the count.
 
+
+## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
+
+Decided, not built: the short brief of a row lists what the row cites.
+
+The fixture is a repository in local mode with a directory Registry `doc`, prefix `DOC`, whose Entry `DOC-2` holds the
+section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table declares two names:
+`Widget` (`LEX-1`), whose row's meaning writes `Widget`, then `Gadget`, then `DOC-2.1`, then `DOC-2.1` again, and
+`Gadget` (`LEX-2`), whose row cites nothing.
+- **A row's cites are listed, not counted.** `tessr brief LEX-1 --short` prints, under `== cites (2) ==`, the two lines
+  `  LEX-2 · Gadget · lexicon · docs/lexicon.md · lines <a>-<b> · <n> bytes` and
+  `  DOC-2.1 · Setup · doc · docs/doc/DOC-2.md · lines <a>-<b> · <n> bytes`, in that order (the order of first
+  occurrence in the row), where each line and byte range is the one `tessr resolve` prints for that Address and `<n>`
+  is the range's end less its start. `LEX-1`, which the row's own name cites, is not listed and not counted, and
+  `DOC-2.1` is listed once. No `list: tessr brief Widget --list cites` line is printed.
+- **The rest of the short brief does not change.** `== cited by (n) ==` is still one count per Registry, with its
+  `list:` line, and the node's text is still the row's one line under `== text ==`.
+- **The JSON.** `tessr brief LEX-1 --short --json` holds `cites` as a list of two items, each with `address`, `title`,
+  `registry`, `state`, `path`, `lines` (`[a, b]`) and `bytes` (`[start, end]`), the values the text prints, and
+  `cited_by` as `{"total", "counts"}`. The MCP door's `brief` with `address` `LEX-1` and `short` true answers the same
+  JSON, with bounds that cut nothing.
+- **An item no range is given for.** On a variant where `DOC-2` is retired, the item reads
+  `  DOC-2.1 · Setup · doc · retired`, and its JSON item has `state` `retired` and no `lines` or `bytes`.
+- **A row that cites nothing.** `tessr brief LEX-2 --short` prints `== cites (0) ==` and no line under it, and its JSON
+  `cites` is `[]`.
+- **A cite that does not resolve.** On a variant where `Widget`'s row also writes `DOC-9`, never granted, the list
+  ends with `  DOC-9 · <code>`, the code the long brief prints beside it, and the JSON item holds `address` `DOC-9`
+  and that `code`, with `title`, `registry`, `state` and `path` null.
+- **A node with no title.** An item whose node has no title in the tree is printed without the title field, its JSON
+  `title` null.
+- **A foreign cite.** On a variant where `Widget`'s row writes `pub::DOC-1` of a declared Scope `pub` whose store is
+  fetched, the item is written `pub::DOC-1`, its Registry `pub::<key>`, with the path, lines and bytes `tessr resolve
+  pub::DOC-1` prints, and its JSON item carries `scope` `pub`. The short brief of the Scope's own row,
+  `pub::<name>`, lists its cites the same way.
+- **A document's short brief is unchanged.** `tessr brief DOC-2 --short`, as text and as JSON, prints the same bytes
+  on the build this criterion amends and on the build that meets it.
+- **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
+  `== cites (3) ==`, the counts `  doc: 1` and `  lexicon: 2`, and its JSON's `cites` is `{"total": 3, "counts": [...]}`.

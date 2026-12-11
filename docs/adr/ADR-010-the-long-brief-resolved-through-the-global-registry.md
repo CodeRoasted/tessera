@@ -58,6 +58,39 @@ deterministic, and honest about its edges, with no markers to add to the documen
     document, the Entry or one of its sections; a File registry's or the Global registry's row keeps its one line, and
     a retired or removed node keeps its marked text, since `tessr resolve` gives it no range. `--json` replaces `"text"` with `"outline"`, a list of `{"address", "title", "depth", "lines": [a, b],
     "bytes": [start, end]}` in the text's order, depth 0 for the node.
+  - **The short brief of a row lists what the row cites** (decided on 2026-12-11, not built). A row has no heading to
+    outline, so its short brief served its one line and counted its cites: a map for a document, an answer for a row.
+    In a measurement on 2026-12-11 of agent sessions over this repository with the plugin, the agent read the gold file
+    after the brief in each of the 15 sessions whose brief was an outline, and in none of the 9 whose brief was a
+    declared name's row alone; one of those answers missed the point that only the guide section the row links to
+    holds. Under `--short`, for a row node (a Global entry's row, or a File registry's table row), `== cites (n) ==`
+    lists its items in place of the counts, one line per distinct Address the row cites, in the order of its first
+    occurrence in the row, the node's own Address left out of the list and the count: `<address> · <title> ·
+    <registry> · <path> · lines <a>-<b> · <n> bytes`, the ranges `tessr resolve` gives, `<n>` the end less the start.
+    An item `tessr resolve` gives no range, a retired or removed node, reads `<address> · <title> · <registry> ·
+    <state>`. No `list: … --list cites` line is printed for a row, since nothing of the list is left out. `cited by`
+    and the outside-policy block stay counted, and a document's short brief does not change. `--json` gives the row's
+    `cites` as a list of `{"address", "title", "registry", "state", "path", "lines": [a, b], "bytes": [start,
+    end]}`, without `lines` and `bytes` where no range is given; the MCP door's `brief` with `short` serves the same
+    JSON, under its bounds and Truncation record. **Why the two sides differ:** what a row cites is bounded by the row,
+    one line its authors wrote; what cites it is bounded by nothing (the name `Ledger` has over a thousand citers). **Why
+    ranges and not text:** the agent reads the cited lines where they are written, as it reads an outlined section;
+    serving their text would be an answer without its source (ADR-22.5). **What breaks if this is wrong:** if agents
+    still answer from the row, a name's short brief is a few hundred bytes longer for nothing, and the wording that
+    tells the agent the brief is a map (ADR-12.2, ADR-22.2) is what was missing; if agents read each cited item whole
+    rather than its range, a question about a name costs a file read, a whole glossary for a cited name.
+    **Four edges, settled on 2026-12-11** (decided with the build): (1) *Which nodes are rows* follows the node's
+    Registry, never its content: a node of the Global registry, or of a File registry whose rows are a table, of this
+    repository or of a Scope. A row that cites nothing prints `== cites (0) ==` with no line, and its JSON `cites` is
+    `[]`, so the shape of `cites` is a function of the Registry alone. (2) *A cite that does not resolve* (a number
+    never granted, a section that does not exist) keeps the long brief's form, `<address> · <code>`; its JSON item
+    holds `address` and `code`, its `title`, `registry`, `state` and `path` null. It is listed, never dropped: the
+    agent learns the row points nowhere before it reads. (3) *A node with no title in the tree* is printed without the
+    title field, and its JSON `title` is null, never an empty string. (4) *A foreign cite* (ADR-33.2.9) is written with
+    its Scope, `<scope>::<address>`, its Registry `<scope>::<key>`, and the path and ranges `tessr resolve
+    <scope>::<address>` gives, which are in that Scope's tree, not in the working tree; its JSON item carries `scope`.
+    **What breaks if (4) is wrong:** an agent that reads the path in its own working tree reads nothing, or a file that
+    shares the path; the Scope written on the line, and `brief <scope>::<address>`, are how it reads the right one.
 - **Resolution through the Global registry, never by guess.** An argument that parses as an Address of a
   declared prefix is that Address. Otherwise it is matched against the names of the Global registry (ADR-23): the
   same name, then a name with the same slug. Otherwise `E-BRIEF-TERM`, stating the Global registry searched and its
@@ -198,3 +231,4 @@ deterministic, and honest about its edges, with no markers to add to the documen
 - AC-159 — Suggestions are deterministic
 - AC-199 — The short brief's coverage as counts
 - AC-293 — Did you mean, a name: a term refusal suggests near names of the Global registry, and its next line names their brief before the mint
+- AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
