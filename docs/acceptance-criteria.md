@@ -13003,7 +13003,7 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 
 ## AC-draft-45d5f4-1 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 
-Decided, not built: ADR-22.2, the project's own Entry.
+Decided, not built: the hint leaves out the project's own Entry.
 
 The fixture is a repository in local mode whose `.tessera/registries.toml` holds `[project] name = "widget"`, with a
 directory Registry `doc`, prefix `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table
