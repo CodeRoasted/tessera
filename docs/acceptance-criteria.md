@@ -13023,3 +13023,52 @@ declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), e
   answers on the build that meets this criterion what it answers on the build before it.
 - **It fails on the code before it.** On the build this criterion amends, "How do I install Widget?" answers `LEX-1`,
   of class `name`, its span `Widget`, and the hook prints a note and a notice.
+
+## AC-draft-7280ea-1 — The Prompt hint's name class matches a declared name written in its plural
+
+Decided, not built: ADR-22.2.2, plurals.
+
+The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
+`DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, declaring `Ledger` (`LEX-1`), `Entry` (`LEX-2`),
+`Provisional id` (`LEX-3`), `RAG` (`LEX-4`) and `Widget` (`LEX-5`), each bound. Each prompt is sent to `tessr system
+hint --json` once the title table is complete.
+- **A plural names the Entry.** "how do ledgers work" answers `LEX-1`, class `name`, span `ledgers`, why `name
+  "ledgers"`; "list the entries" answers `LEX-2`, span `entries`; "where do provisional ids come from" answers `LEX-3`,
+  span `provisional ids`; "the Ledgers' heads" answers `LEX-1`, span `Ledgers`.
+- **Only the three forms.** "the ledgered rows" and "a ledgerful" print nothing.
+- **`es` and `ies` need 4 code points.** "rages" prints nothing; "rags" answers `LEX-4`, span `rags`.
+- **The project's own Entry stays out.** "two widgets" prints nothing.
+- **Partial answers keep plurals.** While the title table is incomplete, "how do ledgers work" answers `LEX-1` with
+  `"partial": true`.
+- **Citations do not change.** `tessr check` on a tree whose `docs/doc/DOC-1.md` writes "Ledgers" reports no
+  Citation of `LEX-1` there, and `tessr brief LEX-1` lists no Citer in that file, on this build and the one before it.
+- **It fails on the code before it.** On the build this criterion amends, "how do ledgers work" and "list the entries"
+  print nothing.
+
+## AC-draft-7280ea-2 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
+
+Decided, not built: ADR-22.2.2, misspellings.
+
+The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
+`DOC`, whose Entry `DOC-1`'s text writes "The ledges hold nothing.", and a Global registry over `docs/lexicon.md`,
+prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`), `Debt` (`LEX-4`) and `Widget`
+(`LEX-5`), each bound. Each prompt is sent to `tessr system hint --json` and to `tessr system hint --hook claude-code`,
+once the title table is complete.
+- **A word one edit from a name, that the repository never writes.** "or the adress is resolved automatically?"
+  answers one item, `LEX-1`, class `near`, span `adress`, why `did you mean, for "adress"`; the notice reads `tessr:
+  did you mean "Address" (for "adress")`. "where is the ledgr kept" answers `LEX-2`, span `ledgr`; "print the lable"
+  answers `LEX-3`, span `lable` (two code points swapped).
+- **A word the repository writes is a word.** "the ledges" prints nothing, since `DOC-1` writes "ledges".
+- **The first code point stays, and 5 code points at least.** "an edger" prints nothing (another first code point);
+  "the debit" prints nothing (`Debt` has 4 code points); "the adres" (5 code points, two edits from `address`) prints
+  nothing.
+- **Prose only.** A prompt whose only text is a fenced block holding `adress = 1` prints nothing, and so does "set
+  `adress_line`".
+- **After every other class.** `Explain "Ledgr" and the adress` answers `LEX-2`, class `near`, span `Ledgr` (today's
+  near item of a quoted span), then `LEX-1`, span `adress`. "the address and the adress" answers `LEX-1` once, class
+  `name`.
+- **The project's own Entry stays out.** "the widgte" prints nothing.
+- **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
+  prints nothing.
+- **It fails on the code before it.** On the build this criterion amends, "or the adress is resolved automatically?"
+  and "where is the ledgr kept" print nothing.
