@@ -13038,3 +13038,21 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
   on the build this criterion amends and on the build that meets it.
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
   `== cites (3) ==`, the counts `  doc: 1` and `  lexicon: 2`, and its JSON's `cites` is `{"total": 3, "counts": [...]}`.
+
+## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
+
+Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
+
+- **The hint's header** is, byte for byte, `tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.`. The note of every prompt of AC-202's tests changes in that line
+  alone, and no notice changes.
+- **The MCP door's instructions** hold, in place of the sentence on `brief` they hold today, the sentences
+  `brief: everything the repository declares about an address or a declared name, one hop each way. The short brief (short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it first, then read the lines that hold what you were asked, by path and line range, before you answer.`; nothing else of them changes.
+- **The `brief` tool's description** is `Everything the repository declares about an address or a declared name: the node's text, its cites and citers, and what one hop does not cover. The short brief (short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it first, then read the lines that hold what you were asked before you answer: the long brief, the default, can be many times the node's text.`. Its `short` property's description is `the short brief: the node's text as its outline (each addressed heading with its lines and bytes), a row's cites listed with their paths, lines and bytes, and the coverage and the other neighbours as counts per registry, with the commands that list them; default false`.
+- **The plugin's skill** `tessera-lookup`, as `tessr setup agents` writes it, holds in its first bullet `It gives a map: a document's outline, each addressed heading with its lines and size, or the addresses a row cites, each with its path and lines; and what cites it as counts, with the commands that list them.` in place
+  of the sentence on counts it holds today, and its second bullet begins `The short brief is where to read, not what to answer: read the lines that hold what you were asked, by path and line range, before you answer. Read more through the MCP door, which bounds every answer:`, the rest of that bullet unchanged.
+- **The note still fits.** A prompt that names five entries of the fixture, each titled with more than 96 bytes and
+  each matched by a name of at most 32 bytes, prints a note of at most 1 024 bytes of UTF-8 that shows all five items,
+  with no `(+<k> not shown)` line.
+- **It fails on the code before it.** On the build this criterion amends, the header ends `read one with tessr brief
+  <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
+
