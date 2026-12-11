@@ -13195,8 +13195,13 @@ The fixture is `ws` of AC-draft-522676-3. Each door is started in `ws`, then in 
   prompt names, in the Tessera clone widget below this folder.` and goes on as the header printed in `widget`; its item
   lines equal those printed in `widget`, and so does its `systemMessage`. `tessr system hint --json "how does the
   Ledger work"` in `ws` holds `"clone": "widget"`.
-- **The session's start warms the clone.** With no engine running, `tessr system hint --hook claude-code --session` in
-  `ws` prints nothing, exits 0, and `widget`'s engine is running within 10 s.
+- **The session's start warms the clone and says so, once.** With no engine running, `tessr system hint --hook
+  claude-code --session` in `ws` exits 0 and prints one JSON object: its `systemMessage` `tessr: reading the Tessera
+  clone widget, below this folder`, its `hookSpecificOutput.hookEventName` `SessionStart`, and its `additionalContext`
+  `tessr: this folder is no Tessera clone; tessr and its MCP door read the one below it, widget, and every path they
+  print is relative to this folder.`; `widget`'s engine is running within 10 s. In `widget`, and in a plain folder
+  holding no Tessera clone, the same command prints nothing and exits 0. The hook given the prompt "thanks" in `ws`
+  prints nothing.
 - **The MCP door reads the clone.** `tessr system mcp --client claude-code` started in `ws` answers `initialize` with
   `instructions` whose second paragraph is "This session's folder is no Tessera clone: this door reads the one below
   it, widget, and every path in its answers is relative to this folder."; its `resolve` tool called with `DOC-1`
@@ -13223,14 +13228,22 @@ Each fixture folder is a plain folder that is no git working tree; each clone in
   more)`.
 - **Worktrees of one repository are several clones.** In a folder holding `widget` and `widget-wt`, a linked worktree
   of it, `tessr brief DOC-1` is refused `E-ROOT-CLONES`.
-- **The hint stays silent, the MCP door refuses.** In `ws3`, `tessr system hint --hook claude-code` prints nothing on
-  either stream and exits 0; `tessr system mcp --client claude-code` answers its first request with JSON-RPC error
-  -32000 carrying `E-ROOT-CLONES`.
+- **The hint's prompts stay silent, the MCP door refuses.** In `ws3`, `tessr system hint --hook claude-code` given the
+  prompt "how does the Ledger work" prints nothing on either stream and exits 0; `tessr system mcp --client
+  claude-code` answers its first request with JSON-RPC error -32000 carrying `E-ROOT-CLONES`.
+- **The session's start says it once.** In `ws3`, `tessr system hint --hook claude-code --session` exits 0, starts no
+  engine, and prints one JSON object whose `systemMessage` is `tessr: 3 Tessera clones below this folder, none read
+  here` and whose `additionalContext` is `tessr: this folder is no Tessera clone, and 3 lie below it: gadget,
+  group/gizmo, widget. tessr and its MCP door read none of them here: run tessr inside the one the task is about.`. In
+  the folder of 12 clones, the names end `c10 (+2 more)`, and the notice holds at most 96 bytes.
 - **The bound is 10 000 entries.** In `big`, holding `widget` and a folder `many` of 9 998 empty files, `tessr brief
   DOC-1 --json` answers with `"clone": "widget"` (10 000 entries read). With 9 999 files in `many` it is refused
-  `E-ROOT-WIDE`, exit 1, and no engine is started.
+  `E-ROOT-WIDE`, exit 1, and no engine is started. There, `tessr system hint --hook claude-code --session` prints one
+  JSON object whose `systemMessage` is `tessr: no Tessera clone read here, the folder is too wide` and whose
+  `additionalContext` is `tessr: this folder is no Tessera clone, and the search for one below it stopped at 10 000
+  entries. tessr and its MCP door read none here: run tessr inside the project's clone.`.
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief DOC-1` in `ws3` and in `big`
-  is refused `E-GIT`, exit 2.
+  is refused `E-GIT`, exit 2, and `tessr system hint --hook claude-code --session` prints nothing in either.
 
 ## AC-draft-522676-6 — A command that changes a clone is refused at the folder above it, and its next line runs it inside
 

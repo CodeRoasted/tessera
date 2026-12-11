@@ -104,12 +104,41 @@ The clone is read as if the door had started in it. Three things differ.
 None is chosen. A read is refused `E-ROOT-CLONES`, exit 1. The refusal names the candidates by their path from the
 folder, in byte order, at most 10, then `(+<k> more)`; its `next:` line reads "run the command inside the clone it is
 about, one of: gadget, widget", with the same names. The MCP door answers its first request with that refusal, as it
-answers `E-GIT` today, and the Prompt hint prints nothing and exits 0, as it does today at such a folder.
+answers `E-GIT` today. The Prompt hint prints nothing on a prompt, as it does today at such a folder; the session's
+start says once what the folder holds (section 2.5).
 
 A workspace that holds several worktrees of one repository is refused like any other: they are several clones, each
 with its own working tree, and the door does not know which one the session is about.
 
-### 2.5. Determinism and latency
+### 2.5. The session's start says what the folder holds
+
+*Decided on 2026-12-11, not built.* At a folder above its clones, a prompt that names nothing gets nothing, as inside
+a clone, and an agent could not tell that silence from a folder where there is no Tessera at all. So the `SessionStart`
+hook (ADR-22.2), which prints nothing today, prints once, at the session's start, one note for the agent and one notice
+for the user, when the folder is no Tessera clone and the search of section 2.2 finds something below it:
+
+| Below the folder | The note, `additionalContext` | The notice, `systemMessage` |
+|---|---|---|
+| one clone | `tessr: this folder is no Tessera clone; tessr and its MCP door read the one below it, widget, and every path they print is relative to this folder.` | `tessr: reading the Tessera clone widget, below this folder` |
+| several | `tessr: this folder is no Tessera clone, and 3 lie below it: gadget, group/gizmo, widget. tessr and its MCP door read none of them here: run tessr inside the one the task is about.` | `tessr: 3 Tessera clones below this folder, none read here` |
+| past the bound | `tessr: this folder is no Tessera clone, and the search for one below it stopped at 10 000 entries. tessr and its MCP door read none here: run tessr inside the project's clone.` | `tessr: no Tessera clone read here, the folder is too wide` |
+
+- **Bounded.** The names are those of `E-ROOT-CLONES`, in byte order, at most 10, then `(+<k> more)`; a name over 64
+  bytes is cut at a code-point boundary and ends with `…`. The note holds at most 1 024 bytes. The notice holds at
+  most 96: the one clone's name in it is cut further, the same way, until it fits.
+- **Nothing else changes.** In a folder that lies in a clone, and in one with no Tessera clone below it, the session's
+  start prints nothing, as today: silence at the start then means no Tessera clone here or below. A prompt is answered
+  by section 2.3's rules or not at all; no prompt carries this note.
+- **It never blocks.** The hook exits 0 in every case, under the hint's deadline of 1 000 ms, the search included; at
+  the deadline or on any failure it prints nothing. It still requests the clone's engine start without waiting, where
+  there is one clone.
+- **Why once, at the start, and not on each prompt.** The note answers a question about the folder, which does not
+  change within a session, not about a prompt. Printed on every prompt, it would add the same line to the agent's
+  context at each turn, the noise the hint's "no match, no output" exists to avoid. **What breaks if this is wrong:** a
+  clone added below the folder during the session is not announced, though the next prompt's hint and every command
+  read it (section 2.2); and an agent that discards the start's context loses the note, and is where it is today.
+
+### 2.6. Determinism and latency
 
 - **Deterministic.** An answer read at the folder is a function of the inputs the same read has in the clone
   (ADR-12.2, ADR-22.2) and of the folder's directory entries to level 2. The same layout gives the same bytes.
@@ -117,7 +146,7 @@ with its own working tree, and the door does not know which one the session is a
   folder of at least 20 repositories, one of them this repository's Tessera clone, under the same budget: a 95th
   percentile under 500 ms. The deadline stays 1 000 ms counted from the door's start, the search included.
 
-### 2.6. What breaks if this is wrong
+### 2.7. What breaks if this is wrong
 
 - **The one clone is not the repository the prompt is about.** A prompt about another repository's "ADR 12", in a
   folder holding one Tessera clone and repositories that declare nothing, gets pointers into the clone. The note's
@@ -168,6 +197,8 @@ with its own working tree, and the door does not know which one the session is a
   answers differently on a warm disk and a cold one.
 - **Following symbolic links**: a link to a clone counts it twice, and a link to a parent loops.
 - **Honouring ignore files**: a superproject's own ignore file lists the children the search is for.
+- **A note on every prompt at a folder of several clones**: the same line at each turn, for a fact that does not
+  change within a session (section 2.5).
 - **Choosing among several clones** (the first by name, the nearest, the last used): each answers about a repository
   the session may not be about, and says nothing of it.
 - **Paths relative to the clone, with the clone named once**: one failed open for every file the agent reads from
