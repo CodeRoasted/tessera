@@ -13000,7 +13000,6 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 - on a variant whose tree holds a second numbering of the prefix, so that the draft declares `cite_policy =
   "strict"`, it writes no `cite_separator` line and prints the count.
 
-
 ## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
 Decided, not built: the short brief of a row lists what the row cites.
@@ -13055,4 +13054,27 @@ Decided, not built: the hint's header, the wording of `brief`, and the plugin's 
   with no `(+<k> not shown)` line.
 - **It fails on the code before it.** On the build this criterion amends, the header ends `read one with tessr brief
   <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
+
+## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+
+Decided, not built: the hint leaves out the project's own Entry.
+
+The fixture is a repository in local mode whose `.tessera/registries.toml` holds `[project] name = "widget"`, with a
+directory Registry `doc`, prefix `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table
+declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), each bound. Each prompt is sent to
+`tessr system hint --json` and to `tessr system hint --hook claude-code`, once the title table is complete.
+- **The project's name names nothing.** "How do I install Widget?" and "how do I install WIDGET" print nothing on
+  standard output, as a prompt that names nothing does.
+- **The other items stay.** "What is the ledger of widget?" answers one item, `LEX-3`, of class `name`, its span
+  `ledger`; the note and the notice hold it alone.
+- **A longer name that holds it is another Entry.** "Restart the Widget engine" answers `LEX-2`, of class `name`, its
+  span `Widget engine`.
+- **Its Address is still an item.** "What does LEX-1 say?" answers `LEX-1`, of class `address`.
+- **Quoted, it is no near item either.** `What is "widget"?` and `What is "Widgte"?` print nothing.
+- **By an alias too.** On a variant whose table declares `Gizmo`, with the alias `Widget`, as `LEX-1`, "what is
+  widget" and "what is a gizmo" print nothing, and "What does LEX-1 say?" answers `LEX-1`.
+- **No project name in the lexicon, nothing changes.** On a variant whose project name is `other`, every prompt above
+  answers on the build that meets this criterion what it answers on the build before it.
+- **It fails on the code before it.** On the build this criterion amends, "How do I install Widget?" answers `LEX-1`,
+  of class `name`, its span `Widget`, and the hook prints a note and a notice.
 
