@@ -154,7 +154,7 @@ It has seven tools:
 
 | Tool | Answers |
 |---|---|
-| `brief` | everything declared about an Address or a name, one hop each way; with `short`, as counts |
+| `brief` | everything declared about an Address or a name, one hop each way; with `short`, as counts, a row's cites as the lines to read |
 | `resolve` | the file and lines of one Address |
 | `cites`, `citers` | what an Address cites, and what cites it |
 | `check` | the verdict on a tree; with `changed`, on the agent's own edits |

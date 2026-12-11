@@ -1203,10 +1203,11 @@ def scoped(scope: str, item: dict[str, Any]) -> dict[str, Any]:
             "registry": f"{scope}::{registry}" if registry is not None else None, "scope": scope}
 
 
-def cited(local: Any, citations: list[ForeignCitation | ForeignName]) -> list[tuple[int, int, dict[str, Any]]]:
+def cited(local: Any, citations: list[ForeignCitation | ForeignName],
+          ranged: bool = False) -> list[tuple[int, int, dict[str, Any]]]:
     """Each foreign Citation of `citations`, which a node of `local` (a `brief.Graph`) holds, as its cites list it
     (ADR-33.2.9): its line, its column and its item, the node it cites described as the scope resolves it at its
-    fetched tip, written with the scope (`scoped`). One that does not resolve there has the code `tessr resolve`
+    fetched tip, written with the scope (`scoped`), with its range there under `ranged` (`brief.describe`). One that does not resolve there has the code `tessr resolve`
     refuses it with, its fields None: `E-CITE-SCOPE` for a scope `local` declares no table for, `E-SCOPE-UNFETCHED` for
     one never fetched at a readable tip, else the refusal of the scope's own resolution."""
     from .brief import describe
@@ -1231,7 +1232,7 @@ def cited(local: Any, citations: list[ForeignCitation | ForeignName]) -> list[tu
         except TesseraError as refusal:
             out.append((citation.line, citation.start, _unresolved(scope, written, refusal.diagnostics[0].code)))
             continue
-        out.append((citation.line, citation.start, scoped(scope, describe(graph, address, None))))
+        out.append((citation.line, citation.start, scoped(scope, describe(graph, address, None, ranged))))
     return out
 
 
