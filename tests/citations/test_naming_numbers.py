@@ -19,6 +19,7 @@ from support.hint import hook_answer
 from support.lsp import Session
 from support.world import World, run_bounded, write_lf
 from tessr.citations.brief import row_meaning
+from tessr.foundation import notes
 from tessr.registries.names import DeclaredName, DeclaringRow
 
 PREFIX = "NA" + "ME"
@@ -208,8 +209,7 @@ def test_ac433_the_hint_names_the_name_and_its_json_keeps_the_address(world, tmp
     repo = named(world, tmp_path)
     note = world.tessr(repo, "system", "hint", "how does the ledger work")
     lines = note.out.splitlines()
-    assert lines[0].endswith("read one with tessr brief <address or name> before relying on it.") or \
-        "read one with tessr brief <address or name>" in lines[0], note.out
+    assert lines[0] == notes.HEADER, note.out
     assert '- "Ledger" (name "ledger")' in lines and f"{PREFIX}-" not in note.out, note.out
     answer = world.tessr(repo, "system", "hint", "how does the ledger work", "--json").json()
     assert [item["address"] for item in answer["items"]] == [f"{PREFIX}-1"], answer

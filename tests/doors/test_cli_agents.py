@@ -793,3 +793,27 @@ def test_ac480_two_clones_write_the_same_bytes_and_each_command_named_parses(wor
     assert named >= 20, named
     checked = world.tessr(one, "check")
     assert checked.code == 0, checked.out + checked.err
+
+
+# -- AC-548: the lookup skill says a brief is where to read (ADR-12.2) ----------------------------------
+
+LOOKUP_MAP = ("It gives a map: a document's outline, each addressed heading with its lines and size, or the addresses a "
+              "row cites, each with its path and lines; and what cites it as counts, with the commands that list them.")
+LOOKUP_READ = ("- The short brief is where to read, not what to answer: read the lines that hold what you were asked, by "
+               "path and line range, before you answer. Read more through the MCP door, which bounds every answer: its "
+               "`brief` tool without `short` gives the node's full text and its neighbours, and with `list` one list of "
+               "them, page by page from a truncation record's `next_offset`.")
+
+
+def test_the_lookup_skill_says_a_brief_is_where_to_read(world):
+    """AC-548: the `tessera-lookup` skill `tessr setup agents` writes holds `LOOKUP_MAP` in its first bullet,
+    in place of the sentence on counts it held, and its second bullet begins `LOOKUP_READ`, the rest unchanged."""
+    repo = set_up(world)
+    assert world.tessr(repo, "setup", "agents").code == 0
+    lookup = (repo / ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md").read_text("utf-8")
+    bullets = [line for line in lookup.splitlines() if line.startswith("- ")]
+    assert bullets[0].startswith("- Ask for the short brief first: ") and LOOKUP_MAP in bullets[0], bullets[0]
+    assert "and what it cites and what cites it as counts" not in bullets[0], bullets[0]
+    assert bullets[1].startswith(LOOKUP_READ), bullets[1]
+    assert bullets[1].endswith("`tessr brief` in a shell prints the long brief whole, which no bound cuts; there, "
+                               "read one list with `--list` and `--offset`."), bullets[1]

@@ -19,8 +19,8 @@ from __future__ import annotations
 
 from typing import Any
 
-HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: read one with tessr brief "
-          "<address or name> before relying on it.")
+HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
+          "name> shows where each is written; read those lines before you answer.")
 MAX_ITEMS = 5
 MAX_BYTES = 1024
 TITLE_BYTES = 96
