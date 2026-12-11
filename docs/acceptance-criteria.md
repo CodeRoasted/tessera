@@ -13000,8 +13000,62 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 - on a variant whose tree holds a second numbering of the prefix, so that the draft declares `cite_policy =
   "strict"`, it writes no `cite_separator` line and prints the count.
 
+## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
-## AC-draft-45d5f4-1 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+Decided, not built: the short brief of a row lists what the row cites.
+
+The fixture is a repository in local mode with a directory Registry `doc`, prefix `DOC`, whose Entry `DOC-2` holds the
+section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table declares two names:
+`Widget` (`LEX-1`), whose row's meaning writes `Widget`, then `Gadget`, then `DOC-2.1`, then `DOC-2.1` again, and
+`Gadget` (`LEX-2`), whose row cites nothing.
+- **A row's cites are listed, not counted.** `tessr brief LEX-1 --short` prints, under `== cites (2) ==`, the two lines
+  `  LEX-2 · Gadget · lexicon · docs/lexicon.md · lines <a>-<b> · <n> bytes` and
+  `  DOC-2.1 · Setup · doc · docs/doc/DOC-2.md · lines <a>-<b> · <n> bytes`, in that order (the order of first
+  occurrence in the row), where each line and byte range is the one `tessr resolve` prints for that Address and `<n>`
+  is the range's end less its start. `LEX-1`, which the row's own name cites, is not listed and not counted, and
+  `DOC-2.1` is listed once. No `list: tessr brief Widget --list cites` line is printed.
+- **The rest of the short brief does not change.** `== cited by (n) ==` is still one count per Registry, with its
+  `list:` line, and the node's text is still the row's one line under `== text ==`.
+- **The JSON.** `tessr brief LEX-1 --short --json` holds `cites` as a list of two items, each with `address`, `title`,
+  `registry`, `state`, `path`, `lines` (`[a, b]`) and `bytes` (`[start, end]`), the values the text prints, and
+  `cited_by` as `{"total", "counts"}`. The MCP door's `brief` with `address` `LEX-1` and `short` true answers the same
+  JSON, with bounds that cut nothing.
+- **An item no range is given for.** On a variant where `DOC-2` is retired, the item reads
+  `  DOC-2.1 · Setup · doc · retired`, and its JSON item has `state` `retired` and no `lines` or `bytes`.
+- **A row that cites nothing.** `tessr brief LEX-2 --short` prints `== cites (0) ==` and no line under it, and its JSON
+  `cites` is `[]`.
+- **A cite that does not resolve.** On a variant where `Widget`'s row also writes `DOC-9`, never granted, the list
+  ends with `  DOC-9 · <code>`, the code the long brief prints beside it, and the JSON item holds `address` `DOC-9`
+  and that `code`, with `title`, `registry`, `state` and `path` null.
+- **A node with no title.** An item whose node has no title in the tree is printed without the title field, its JSON
+  `title` null.
+- **A foreign cite.** On a variant where `Widget`'s row writes `pub::DOC-1` of a declared Scope `pub` whose store is
+  fetched, the item is written `pub::DOC-1`, its Registry `pub::<key>`, with the path, lines and bytes `tessr resolve
+  pub::DOC-1` prints, and its JSON item carries `scope` `pub`. The short brief of the Scope's own row,
+  `pub::<name>`, lists its cites the same way.
+- **A document's short brief is unchanged.** `tessr brief DOC-2 --short`, as text and as JSON, prints the same bytes
+  on the build this criterion amends and on the build that meets it.
+- **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
+  `== cites (3) ==`, the counts `  doc: 1` and `  lexicon: 2`, and its JSON's `cites` is `{"total": 3, "counts": [...]}`.
+
+## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
+
+Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
+
+- **The hint's header** is, byte for byte, `tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.`. The note of every prompt of AC-202's tests changes in that line
+  alone, and no notice changes.
+- **The MCP door's instructions** hold, in place of the sentence on `brief` they hold today, the sentences
+  `brief: everything the repository declares about an address or a declared name, one hop each way. The short brief (short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it first, then read the lines that hold what you were asked, by path and line range, before you answer.`; nothing else of them changes.
+- **The `brief` tool's description** is `Everything the repository declares about an address or a declared name: the node's text, its cites and citers, and what one hop does not cover. The short brief (short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it first, then read the lines that hold what you were asked before you answer: the long brief, the default, can be many times the node's text.`. Its `short` property's description is `the short brief: the node's text as its outline (each addressed heading with its lines and bytes), a row's cites listed with their paths, lines and bytes, and the coverage and the other neighbours as counts per registry, with the commands that list them; default false`.
+- **The plugin's skill** `tessera-lookup`, as `tessr setup agents` writes it, holds in its first bullet `It gives a map: a document's outline, each addressed heading with its lines and size, or the addresses a row cites, each with its path and lines; and what cites it as counts, with the commands that list them.` in place
+  of the sentence on counts it holds today, and its second bullet begins `The short brief is where to read, not what to answer: read the lines that hold what you were asked, by path and line range, before you answer. Read more through the MCP door, which bounds every answer:`, the rest of that bullet unchanged.
+- **The note still fits.** A prompt that names five entries of the fixture, each titled with more than 96 bytes and
+  each matched by a name of at most 32 bytes, prints a note of at most 1 024 bytes of UTF-8 that shows all five items,
+  with no `(+<k> not shown)` line.
+- **It fails on the code before it.** On the build this criterion amends, the header ends `read one with tessr brief
+  <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
+
+## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 
 Decided, not built: the hint leaves out the project's own Entry.
 
