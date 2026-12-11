@@ -13001,7 +13001,7 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
   "strict"`, it writes no `cite_separator` line and prints the count.
 
 
-## AC-draft-8d4884-1 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
+## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
 Decided, not built: ADR-10.2, the short brief of a row.
 

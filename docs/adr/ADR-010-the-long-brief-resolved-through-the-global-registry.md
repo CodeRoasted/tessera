@@ -219,4 +219,4 @@ deterministic, and honest about its edges, with no markers to add to the documen
 - AC-159 — Suggestions are deterministic
 - AC-199 — The short brief's coverage as counts
 - AC-293 — Did you mean, a name: a term refusal suggests near names of the Global registry, and its next line names their brief before the mint
-- AC-draft-8d4884-1 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
+- AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
