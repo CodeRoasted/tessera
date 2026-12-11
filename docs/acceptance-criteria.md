@@ -13102,21 +13102,23 @@ hint --json` once the title table is complete.
 
 ## AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 
-Decided, not built: the hint names a near miss for a misspelt declared name.
+Decided, not built: the hint names a near miss for a misspelt declared name, words and names of 6 code points at
+least.
 
 The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
 `DOC`, whose Entry `DOC-1`'s text writes "The ledges hold nothing.", and a Global registry over `docs/lexicon.md`,
-prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`), `Debt` (`LEX-4`) and `Widget`
-(`LEX-5`), each bound. Each prompt is sent to `tessr system hint --json` and to `tessr system hint --hook claude-code`,
-once the title table is complete.
+prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`) and `Widget` (`LEX-4`), each
+bound. Each prompt is sent to `tessr system hint --json` and to `tessr system hint --hook claude-code`, once the title
+table is complete.
 - **A word one edit from a name, that the repository never writes.** "or the adress is resolved automatically?"
   answers one item, `LEX-1`, class `near`, span `adress`, why `did you mean, for "adress"`; the notice reads `tessr:
-  did you mean "Address" (for "adress")`. "where is the ledgr kept" answers `LEX-2`, span `ledgr`; "print the lable"
-  answers `LEX-3`, span `lable` (two code points swapped).
+  did you mean "Address" (for "adress")`. "where is the ledgre kept" answers `LEX-2`, span `ledgre` (two code points
+  swapped, word and name of 6 code points).
 - **A word the repository writes is a word.** "the ledges" prints nothing, since `DOC-1` writes "ledges".
-- **The first code point stays, and 5 code points at least.** "an edger" prints nothing (another first code point);
-  "the debit" prints nothing (`Debt` has 4 code points); "the adres" (5 code points, two edits from `address`) prints
-  nothing.
+- **The first code point stays, and 6 code points at least, on the word and on the name.** "the hedger" prints
+  nothing (another first code point). "where is the ledgr kept" prints nothing (`ledgr` has 5 code points). "print
+  the lable" and "print the labell" print nothing (`Label` has 5 code points). "the adrees" (6 code points, two edits
+  from `address`) prints nothing.
 - **Prose only.** A prompt whose only text is a fenced block holding `adress = 1` prints nothing, and so does "set
   `adress_line`".
 - **After every other class.** `Explain "Ledgr" and the adress` answers `LEX-2`, class `near`, span `Ledgr` (today's
@@ -13125,5 +13127,6 @@ once the title table is complete.
 - **The project's own Entry stays out.** "the widgte" prints nothing.
 - **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
   prints nothing.
-- **It fails on the code before it.** On the build this criterion amends, "or the adress is resolved automatically?"
-  and "where is the ledgr kept" print nothing.
+- **It fails on the code before it.** On a build without this rule, "or the adress is resolved automatically?" and
+  "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
+  `LEX-2` and "print the lable" answers `LEX-3`.

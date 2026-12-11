@@ -377,7 +377,8 @@ configuration and no language data.
 
 ### 2.2. Plurals and misspellings of declared names
 
-*Decided on 2026-12-11, not built.*
+*Decided on 2026-12-11 and built with a bound of 5 code points; the bound of 6 is amended the same day, decided,
+not built.*
 
 **The problem.** A long prompt names an idea in passing, in its plural or misspelt, and the name class matches only
 the declared spelling. "how does this work when docs point at each other: do I write markers like in rst, or is the
@@ -395,11 +396,11 @@ of it. A plural
   why `name "<span>"`. Plurals need no table, so a partial answer holds them.
 - **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
   markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
-  already read, has at least 5 code points, and no resolving Entry's document holds it: its use's first count
+  already read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count
   (section 2.1) is 0. A declared name or alias matches by misspelling when its tokens occur contiguous in the prompt,
   each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string alignment:
   one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which has at
-  least 5 code points and the same first code point. Distances are over the code points of the pinned slug's
+  least 6 code points and the same first code point. Distances are over the code points of the pinned slug's
   tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its
   why `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come
   after the class's other items, in prompt order, ties by Address; one item per Address, its first class, as
@@ -415,13 +416,28 @@ of it. A plural
   is that an ordinary word sits at distance 1 from a name, `ledge` from `ledger`. A repository's own documents hold
   its ordinary words: a word they hold is no misspelling, whatever its distance. The guard needs no language data and
   is the count section 2.1 already keeps.
-- **The first code point and 5 code points.** Typing errors seldom fall on the first letter, and a short word has
-  many neighbours at distance 1. Over the 50 000 most frequent English words absent from this repository's 809
-  documents, distance 1 to a name of at least 5 code points would offer one of the lexicon's 39 single-word names for 57 words, with a
-  frequency mass of 213 per million words of English (`pound` and `wound` for Bound, `lending` for Pending); with the
-  first code point and 5 code points on both sides, 23 words, 2 of them inflections of their name (`horizons`,
-  `coordinated`), and the other 21 a mass of 37 per million words: about one false item in 270 prompts of 100 words.
-  The 21 are words like `slope` for Scope, `swamp` and `stump` for Stamp, `libel` for Label and `lodger` for Ledger.
+- **The first code point.** Typing errors seldom fall on the first letter. Over the 50 000 most frequent English
+  words absent from this repository's 809 documents, with words and names of at least 5 code points, distance 1
+  would offer one of the lexicon's 39 single-word names for 57 words, a frequency mass of 213 per million words of
+  English (`pound` and `wound` for Bound, `lending` for Pending); with the first code point, 23 words, 2 of them
+  inflections of their name (`horizons`, `coordinated`), the other 21 a mass of 37 per million.
+- **6 code points, on the word and on the name's token.** A word of 5 code points has many English neighbours at
+  distance 1, and a repository that never writes them does not guard them, so the false rate is set by the names
+  first and by the corpus only after. Measured on 2026-12-11 over the same English list, on three public
+  repositories, each with its proposals adopted as one Registry and a lexicon of 20 to 30 of its own terms, in false
+  near items per million words of English (200 is one false item in 50 prompts of 100 words):
+
+  | Repository | Registry documents | At 5 code points | At 6 code points |
+  |---|---|---|---|
+  | reactjs/rfcs | 19 | 280 | 34 |
+  | celestiaorg/CIPs | 54 | 183 | 0 |
+  | golang/proposal | 122 | 21 | 13 |
+
+  At 5, one name of 5 code points sets each rate: `Store` gives 15 of reactjs/rfcs' 18 false words (`score`,
+  `stone`, `storm`), `Share` all 15 of celestiaorg/CIPs' (`shame`, `sharp`, `shake`). At 6 the words left are
+  `contest` for `Context`, and `genetics`, `chanel`, `linger`, `subtext` and `chancel` for golang/proposal's names.
+  The word's bound is the token's because the dense neighbourhood is the 5-code-point words on either side: a name
+  of 6 code points stands one deletion from a common word of 5 (`liner` for `Linker`, `serve` for `Server`).
 - **Plurals by three forms, not by a stemmer.** The three forms cover the plural of English and French nouns, which is
   what a name is. Measured over the same English list, the forms match 17 words, every one the plural of its name but
   `rags` for RAG. A suffix rule without a list (any 1 to 3 code points after the name) matches 49, among them
@@ -440,16 +456,25 @@ project's own Entry left out (section 2):
 | "Can two branches mint entries at once, and what do the ledgers say about provisional ids?" | Provisional id, Entry and Ledger, each by its plural |
 | 68 paragraphs of at least 200 bytes, 5 766 words, of this repository's README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE-FAQ and llms.txt, files no Registry holds | 0 misspellings; 23 plurals, each naming the Entry its word means (2 of them verbs: "it drafts", "the change lands") |
 
+The table was measured with words and names of at least 5 code points, and holds at 6: `adress` has 6 and Address 7,
+and a higher bound only removes items.
+
 The word "cite" names no Entry: it is neither a plural nor a misspelling of Citation, and no rule here derives a noun
 from a verb. A declared alias is the one way it can (ADR-23), and an alias makes every "cite" of the prose a Citation
 for good: that is a choice about the lexicon, not about the hint.
 
 **What breaks if this is wrong.**
 
-- **A correct word the repository never writes, one edit from a name**, is offered as a near miss: `slope` for Scope.
-  The user sees it in the notice as "did you mean", and the agent may brief it, one call. The rate above holds for a
-  corpus of this size; a small repository writes fewer words, so more correct words pass the guard. Near items come
-  after every other item, inside the bound of 5.
+- **A correct word the repository never writes, one edit from a name**, is offered as a near miss: `contest` for
+  `Context`. The user sees it in the notice as "did you mean", and the agent may brief it, one call. Near items come
+  after every other item, inside the note's bound of 5 items. A repository at its first documents writes fewer words, so more
+  correct words pass the guard: with no registry document at all, the lexicons of reactjs/rfcs and golang/proposal
+  give 216 and 283 near items per million words at 6 code points, about a third of them a word the name derives
+  from (`profile` for `Profiler`, `schedule` for `Scheduler`). Over 20 random draws of each repository's documents,
+  the median falls under 200 from 5 documents on reactjs/rfcs and from 10 on golang/proposal, the worst draw from
+  10 and from 20.
+- **A misspelling of 5 code points names nothing.** `ledgr` for Ledger names nothing, and a name of 5 code points
+  (`Store`, `Proxy`, `Arena`) is offered for no misspelling. Quoted, `"ledgr"` still reaches "did you mean".
 - **The answer depends on every document's words**, as section 2.1's anchors already do: a document that starts to
   write "adress" removes the item. The title table's key already holds every resolving Entry's blob.
 - **A pasted log or code outside markdown code** is prose to the rule, and an identifier one edit from a name, never
@@ -463,7 +488,15 @@ for good: that is a choice about the lexicon, not about the hint.
 - **"Did you mean" over every word** (section 5): `ledge` for Ledger. The corpus guard is what makes the class safe.
 - **Any 1 to 3 code points after a name**: 49 matches over the English list, 17 of them another word or a proper noun.
 - **A stemmer per language**: a dependency, a declared language, and no gain on the derivations measured.
-- **Distance 1 without the first code point or with 4 code points**: 57 words and 213 per million, above.
+- **Distance 1 without the first code point**: 57 words and 213 per million, above.
+- **5 code points**: 280 and 183 false items per million on reactjs/rfcs and celestiaorg/CIPs, one false item in 36
+  and in 55 prompts of 100 words, set by `Store` and `Share` alone.
+- **A minimum corpus size**, the rule off below a count of registry documents or of distinct words written. Alone it
+  does not bound the rate: at 5 code points reactjs/rfcs gives 293 near items per million with all 19 of its
+  documents and celestiaorg/CIPs 242 with all 54, so the floor would have to be about 80 documents, the whole of
+  both. Beside 6 code points, a floor that bounds the worst draw above, about 20 documents or 5 000 distinct words,
+  switches the rule off on reactjs/rfcs (19 documents, 3 326 distinct words), where it gives 34 false items per
+  million. And at the floor one more document turns on a class of item that no document's text explains.
 - **A misspelling as a match of the name class**: the user would see it as a match; a guess at a typo is a near miss,
   shown as one.
 
@@ -505,7 +538,7 @@ for good: that is a choice about the lexicon, not about the hint.
   and every prompt would pay a call (ADR-10.5).
 - **"Did you mean" over every word of the prompt.** Ordinary words sit at distance 1 from terms (`ledge` and
   `ledger`): a stream of false pointers. *Amended* on 2026-12-11: the near class now reads a prompt word the repository never
-  writes, one edit from a name, of 5 code points at least and with the name's first code point (section 2.2).
+  writes, one edit from a name, of 6 code points at least and with the name's first code point (section 2.2).
 - **Matching section titles.** Repeated across entries, so a match names no node.
 - **Waiting for the engine to start.** A first prompt would wait up to the start timeout, 15 s.
 - **Serving the matched node's text or lead paragraph.** An answer presented without its source.
