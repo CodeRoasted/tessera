@@ -13136,7 +13136,7 @@ table is complete.
   "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
   `LEX-2` and "print the lable" answers `LEX-3`.
 
-## AC-draft-522676-2 — A command run in a folder that is no Tessera clone reads the one Tessera clone below it
+## AC-552 — A command run in a folder that is no Tessera clone reads the one Tessera clone below it
 
 Decided, not built: a door started in a folder that is no Tessera clone reads the one Tessera clone 1 or 2 levels
 below it.
@@ -13162,12 +13162,12 @@ command runs with the named folder as its working directory.
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief DOC-1` is refused `E-GIT`,
   exit 2, in `ws` and in `ws2`, and `E-CONFIG-SOURCE`, exit 1, in `sp`.
 
-## AC-draft-522676-3 — Read from the folder above its clone, every answer is the clone's own, its paths written from the folder
+## AC-553 — Read from the folder above its clone, every answer is the clone's own, its paths written from the folder
 
 Decided, not built: an answer read from the folder above a clone is the same read's answer inside the clone, but for
 its paths and the field that names the clone.
 
-The fixture is `ws` of AC-draft-522676-2, where `widget` also holds `DOC-2`, which cites `DOC-1` and `DOC-9`, a number
+The fixture is `ws` of AC-552, where `widget` also holds `DOC-2`, which cites `DOC-1` and `DOC-9`, a number
 never allocated, and a Global registry over `docs/lexicon.md`, prefix `LEX`, declaring `Ledger` (`LEX-1`), bound;
 `widget`'s Default branch admits `claude-code` to the MCP door. Each read below runs once in `ws` and once in `widget`:
 `tessr brief DOC-1 --json`, `tessr brief DOC-1 --short --json`, `tessr brief Ledger --json`, `tessr resolve DOC-1
@@ -13184,12 +13184,12 @@ Ledger work" as it takes, through `tessr system mcp --client claude-code` starte
 - **It fails on the code before it.** On the build this criterion amends, each read in `ws` is refused `E-GIT`, and
   the MCP door started there answers `initialize` with an error.
 
-## AC-draft-522676-4 — The Prompt hint and the MCP door at the folder above their clone name the clone they read
+## AC-554 — The Prompt hint and the MCP door at the folder above their clone name the clone they read
 
 Decided, not built: the Prompt hint and the MCP door, started in the folder above their clone, read it and say which
 clone they read.
 
-The fixture is `ws` of AC-draft-522676-3. Each door is started in `ws`, then in `widget`.
+The fixture is `ws` of AC-553. Each door is started in `ws`, then in `widget`.
 - **The hint's note names the clone.** `tessr system hint --hook claude-code`, given the hook's JSON whose `prompt` is
   "how does the Ledger work", prints in `ws` a note whose header begins `tessr system hint: declared addresses this
   prompt names, in the Tessera clone widget below this folder.` and goes on as the header printed in `widget`; its item
@@ -13214,13 +13214,13 @@ The fixture is `ws` of AC-draft-522676-3. Each door is started in `ws`, then in 
 - **It fails on the code before it.** On the build this criterion amends, the hook in `ws` prints nothing, and the
   MCP door started there answers `initialize` with JSON-RPC error -32000 carrying `E-GIT`.
 
-## AC-draft-522676-5 — With several Tessera clones below the folder, or more entries than the search reads, no clone is read
+## AC-555 — With several Tessera clones below the folder, or more entries than the search reads, no clone is read
 
 Decided, not built: when the folder holds several Tessera clones below it, or more entries than the search reads, no
 clone is chosen and the refusal says where to go.
 
 Each fixture folder is a plain folder that is no git working tree; each clone in it is a repository in local mode like
-`widget` of AC-draft-522676-2, with a project name of its own.
+`widget` of AC-552, with a project name of its own.
 - **Several clones.** In `ws3`, holding `gadget`, `widget` and `group/gizmo`, `tessr brief DOC-1` is refused
   `E-ROOT-CLONES`, exit 1. The refusal's found part names `gadget, group/gizmo, widget`; its `next:` line reads `run
   the command inside the clone it is about, one of: gadget, group/gizmo, widget`. No engine is started in any of them.
@@ -13245,12 +13245,12 @@ Each fixture folder is a plain folder that is no git working tree; each clone in
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief DOC-1` in `ws3` and in `big`
   is refused `E-GIT`, exit 2, and `tessr system hint --hook claude-code --session` prints nothing in either.
 
-## AC-draft-522676-6 — A command that changes a clone is refused at the folder above it, and its next line runs it inside
+## AC-556 — A command that changes a clone is refused at the folder above it, and its next line runs it inside
 
 Decided, not built: at the folder above a clone, a command that changes the clone is refused, and its `next:` line is
 the same command run inside the clone.
 
-The fixture is `ws` of AC-draft-522676-2, where `widget`'s Ledger holds `DOC-1`, and `sp` of the same criterion. Each
+The fixture is `ws` of AC-552, where `widget`'s Ledger holds `DOC-1`, and `sp` of the same criterion. Each
 command runs in `ws`, and the state of `widget` (its working tree, its index and every ref) is recorded before it.
 - **Refused, nothing written.** `tessr mint doc "Next step"` is refused `E-ROOT-WRITE`, exit 1, its `next:` line `cd
   widget && tessr mint doc 'Next step'`; `widget`'s working tree, index and refs are unchanged. So are `tessr draft
@@ -13262,7 +13262,7 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
 - **It fails on the code before it.** On the build this criterion amends, `tessr mint doc "Next step"` in `ws` is
   refused `E-GIT`, exit 2.
 
-## AC-draft-522676-7 — E-CONFIG-SOURCE's next line says what the HEAD commit holds
+## AC-557 — E-CONFIG-SOURCE's next line says what the HEAD commit holds
 
 Decided, not built: `E-CONFIG-SOURCE`'s `next:` line for a configuration file absent from the working tree depends on
 whether the `HEAD` commit holds it.
@@ -13271,7 +13271,7 @@ whether the `HEAD` commit holds it.
   `.tessera/registries.toml` and which holds no Tessera clone below it, `tessr brief DOC-1` is refused
   `E-CONFIG-SOURCE`, exit 1, its `next:` line `if the project has a clone elsewhere: run the command inside it; if
   this repository is the project: tessr init`. No line of the refusal says "restore" or "again".
-- **A clone whose file was deleted.** In `widget` of AC-draft-522676-2, with `.tessera/registries.toml` deleted from
+- **A clone whose file was deleted.** In `widget` of AC-552, with `.tessera/registries.toml` deleted from
   the working tree and `widget/vendor/gizmo` a Tessera clone below it, `tessr brief DOC-1` is refused
   `E-CONFIG-SOURCE`, exit 1, its `next:` line `restore the file: git checkout HEAD -- .tessera/registries.toml`, and
   `gizmo` is not read. Once that command is run, `tessr brief DOC-1` answers `DOC-1`.

@@ -31,7 +31,7 @@ record states why the door is built as it is, where a choice was made between de
   candidate, the candidates being the folders' own served clones and the shown clones below a folder, and only when
   that one is a folder's own: the server cannot know that a clone below a folder is the only one (section 2.6).
   The agent doors, whose first read comes before any document is opened, search their folder to two levels under a
-  bound of entries and keep no list (ADR-draft-522676-1.2.2); the language server keeps this rule.
+  bound of entries and keep no list (ADR-37.2.2); the language server keeps this rule.
 - **The extension starts the server where its manifest's glob, `**/.tessera/registries.toml`, finds a file in a
   folder**; which documents are answered stays the server's. The start is wider than the serving: a file found at no
   clone's root starts a server that answers nothing.
