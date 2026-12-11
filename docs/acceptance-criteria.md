@@ -13078,7 +13078,7 @@ declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), e
 - **It fails on the code before it.** On the build this criterion amends, "How do I install Widget?" answers `LEX-1`,
   of class `name`, its span `Widget`, and the hook prints a note and a notice.
 
-## AC-draft-7280ea-1 — The Prompt hint's name class matches a declared name written in its plural
+## AC-550 — The Prompt hint's name class matches a declared name written in its plural
 
 Decided, not built: the hint matches a declared name's plural.
 
@@ -13099,7 +13099,7 @@ hint --json` once the title table is complete.
 - **It fails on the code before it.** On the build this criterion amends, "how do ledgers work" and "list the entries"
   print nothing.
 
-## AC-draft-7280ea-2 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
+## AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 
 Decided, not built: the hint names a near miss for a misspelt declared name.
 

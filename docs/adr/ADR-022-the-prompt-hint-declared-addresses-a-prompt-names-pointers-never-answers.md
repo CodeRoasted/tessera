@@ -532,5 +532,5 @@ for good: that is a choice about the lexicon, not about the hint.
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
-- AC-draft-7280ea-1 — The Prompt hint's name class matches a declared name written in its plural
-- AC-draft-7280ea-2 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
+- AC-550 — The Prompt hint's name class matches a declared name written in its plural
+- AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
