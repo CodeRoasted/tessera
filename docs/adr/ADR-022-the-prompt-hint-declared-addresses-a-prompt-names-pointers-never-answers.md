@@ -421,4 +421,4 @@ configuration and no language data.
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
-- AC-draft-4f8ee2-1 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
+- AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer

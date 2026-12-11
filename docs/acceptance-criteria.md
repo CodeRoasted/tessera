@@ -13028,7 +13028,7 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
   `== cites (3) ==`, the counts `  doc: 1` and `  lexicon: 2`, and its JSON's `cites` is `{"total": 3, "counts": [...]}`.
 
-## AC-draft-4f8ee2-1 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
+## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
 
 Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
 
