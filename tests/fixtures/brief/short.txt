@@ -8,7 +8,8 @@ node: Ledger · global (Names) · docs/lexicon.md:11-11 · bound
 | <a id="ledger"></a>**Ledger** | The per-registry allocation history; its layout is DEC-2.d4, its writer DEC-1. |
 
 == cites (2) ==
-  dec: 2
+  DEC-2.d4 · D4 · dec · docs/dec/DEC-2.md · lines 7-9 · 47 bytes
+  DEC-1 · One engine per clone · dec · docs/dec/DEC-1.md · lines 1-5 · 125 bytes
 
 == cited by (6) ==
   dec: 3
@@ -20,6 +21,5 @@ beyond one hop: 0 addresses cited by neighbours, 2 citers of neighbours
 case variants (4)
 equal titles (1)
 excluded from citation scope: 1 file, 1 holds case variants
-list: tessr brief Ledger --list cites
 list: tessr brief Ledger --list cited-by
 list: tessr brief Ledger

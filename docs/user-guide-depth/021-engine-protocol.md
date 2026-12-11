@@ -492,7 +492,8 @@ With `"short": true`, the answer is the short brief (UG-4.2):
 
 - the node's `text` is replaced by its `outline` where it has one, each item `{"address", "title", "depth", "lines",
   "bytes"}`;
-- `cites`, `cited_by` and `outside_policy` are `{"total", "counts": [{"registry", "count"}]}`;
+- `cites`, `cited_by` and `outside_policy` are `{"total", "counts": [{"registry", "count"}]}`, but a row's `cites`
+  stay a list, each item with the line and byte ranges `tessr resolve` gives (UGD-4.7.1);
 - the coverage lists are counts;
 - `list` holds the commands that list what a count stands for.
 
