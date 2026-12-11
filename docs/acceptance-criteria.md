@@ -13030,7 +13030,7 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
 
 ## AC-draft-4f8ee2-1 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
 
-Decided, not built: ADR-22.2's header, ADR-12.2's wording of `brief`, and the plugin's skill.
+Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
 
 - **The hint's header** is, byte for byte, `tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.`. The note of every prompt of AC-202's tests changes in that line
   alone, and no notice changes.
