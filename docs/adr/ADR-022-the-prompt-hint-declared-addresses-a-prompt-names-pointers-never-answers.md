@@ -141,7 +141,8 @@ are indicative only, taken under load; the budget below is judged by its own mea
   each is written, and the read the answer comes from. *Amended* on 2026-12-11 (decided, not built): it said "read one
   with tessr brief <address or name> before relying on it", which an agent given a declared name's row took as leave
   to answer from the brief; it now says that the brief shows where each is written and that the answer comes from
-  those lines (ADR-10.2, the short brief of a row). **What breaks if this is wrong:** if the new header makes the agent
+  those lines (ADR-10.2, the short brief of a row). The header's text is fixed by AC-548, which ADR-12 lists, since
+  the same amendment rewords the MCP door and the skill. **What breaks if this is wrong:** if the new header makes the agent
   search before it briefs, the first move the hint exists for is lost; the header keeps `tessr brief` as its one
   command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
@@ -421,4 +422,3 @@ configuration and no language data.
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
-- AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
