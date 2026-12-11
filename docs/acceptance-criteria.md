@@ -13023,6 +13023,17 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
   JSON, with bounds that cut nothing.
 - **An item no range is given for.** On a variant where `DOC-2` is retired, the item reads
   `  DOC-2.1 · Setup · doc · retired`, and its JSON item has `state` `retired` and no `lines` or `bytes`.
+- **A row that cites nothing.** `tessr brief LEX-2 --short` prints `== cites (0) ==` and no line under it, and its JSON
+  `cites` is `[]`.
+- **A cite that does not resolve.** On a variant where `Widget`'s row also writes `DOC-9`, never granted, the list
+  ends with `  DOC-9 · <code>`, the code the long brief prints beside it, and the JSON item holds `address` `DOC-9`
+  and that `code`, with `title`, `registry`, `state` and `path` null.
+- **A node with no title.** An item whose node has no title in the tree is printed without the title field, its JSON
+  `title` null.
+- **A foreign cite.** On a variant where `Widget`'s row writes `pub::DOC-1` of a declared Scope `pub` whose store is
+  fetched, the item is written `pub::DOC-1`, its Registry `pub::<key>`, with the path, lines and bytes `tessr resolve
+  pub::DOC-1` prints, and its JSON item carries `scope` `pub`. The short brief of the Scope's own row,
+  `pub::<name>`, lists its cites the same way.
 - **A document's short brief is unchanged.** `tessr brief DOC-2 --short`, as text and as JSON, prints the same bytes
   on the build this criterion amends and on the build that meets it.
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
