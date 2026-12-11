@@ -42,19 +42,35 @@ are indicative only, taken under load; the budget below is judged by its own mea
      contiguous and in order, in the prompt's tokens (ADR-23). The prompt is read from the left, and at each position the longest declared name that matches there
      is taken, so no match overlaps another (ADR-23.2.3, N7). No name matches where the code point just before
      or just after it is `/` or `\`, or where it is followed by `.` and a word character (ADR-23.2.3, N4). An
-     Entry's item spans its first match that stands. Case-folding stays (ADR-23.2.1);
+     Entry's item spans its first match that stands. Case-folding stays (ADR-23.2.1). A token of a name also matches
+     its plural (section 2.2);
   3. **title**: an Entry's title (a document's root title or a row's title, never a section's) of at least 2
      tokens, whose slug no other bound Entry shares, when the prompt holds a contiguous run of at least
      max(2, ⌈n/2⌉) of its n tokens, contiguous in the title too, that also holds every
      token of the title's anchor (ADR-22.2.1);
   4. **near**: "did you mean" (ADR-10.2), its candidate function unchanged, applied to each address-shaped
      span of the prompt (`<prefix>-<n>[.<sections>]`, any case) that does not resolve, and to each span of at
-     most 64 bytes between backticks or double quotes that matched nothing above, as a name. It is never
-     applied to the prompt's other words: a word at distance 1 from a name is usually another word.
+     most 64 bytes between backticks or double quotes that matched nothing above, as a name. Of the prompt's other
+     words it reads only those its repository never writes, one edit from a declared name, after the spans above
+     (section 2.2): a word at distance 1 from a name that the repository writes is another word.
 
   A spelling a declaration lists as an alias is matched in class 2; any other variant reaches the hint through
   class 4 only. The
   four classes are all: the catalogue lines once planned as a fifth were retired with the knowledge cache.
+- **The project's own Entry is never an item unless its Address is written** (decided on 2026-12-11, not built). A
+  Global entry one of whose names or aliases has the slug of `project.name`, under the project's slug policy, is the
+  project's own Entry: it is no item of the name, title or near classes, nor a candidate of the near class, and an
+  address-shaped span that names it is still an item of class 1. The Entry is left out whole, by every name it
+  declares, since each of them names the project. A longer name that holds the project's name, such as `Tessera
+  engine`, is another Entry and still matches. **Why:** in this repository the name Tessera matched nearly every
+  prompt. In a measurement on 2026-12-11 of agent sessions with the plugin, 5 of the 6 sessions on control questions
+  whose only item was Tessera briefed it, and no answer used that brief. **Why this rule and not a general one:** a
+  citer count would drop the useful items first (`Ledger` and `Address` have more citers than `Tessera`, and ADR-22.2.1
+  records that dense citers give no specific signal); a document frequency needs a threshold tuned between `Ledger`
+  and `Tessera`; a declared exclusion list is a per-name setting, which section 5 defers until a second case. The
+  configuration already declares the project's name. **What breaks if this is wrong:** a prompt about the product
+  itself ("What is Tessera?") loses its pointer to the product's definition, and the agent finds the README by
+  search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
 - **What it cannot resolve, it names** (built on 2026-11-18;
   RUL-167.3, RUL-167.9). An address-shaped span the four classes leave
   with no item is never dropped. A span of a declared prefix whose "did you mean" offers no candidate, and a padded
@@ -129,7 +145,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   reads:
 
   ```
-  tessr system hint: declared addresses this prompt names. Pointers, not answers: read one with tessr brief <address> before relying on it.
+  tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.
   - TERM-35 "Ledger" (name "ledger")
   - ADR-3 "One engine per clone, thin doors" (title words "engine per clone, thin doors")
   - ADR-4 "Old title" (retired; superseded by ADR-9 "New title")
@@ -137,8 +153,14 @@ are indicative only, taken under load; the budget below is judged by its own mea
   ```
 
   Each item is an Address, its title in double quotes, and in parentheses why it matched, quoting the prompt's
-  span, never the node's text. The header is fixed text: it names the note as pointers and the command that
-  reads one.
+  span, never the node's text. The header is fixed text: it names the note as pointers, the command that shows where
+  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (decided, not built): it said "read one
+  with tessr brief <address or name> before relying on it", which an agent given a declared name's row took as leave
+  to answer from the brief; it now says that the brief shows where each is written and that the answer comes from
+  those lines (ADR-10.2, the short brief of a row). The header's text is fixed by AC-548, which ADR-12 lists, since
+  the same amendment rewords the MCP door and the skill. **What breaks if this is wrong:** if the new header makes the agent
+  search before it briefs, the first move the hint exists for is lost; the header keeps `tessr brief` as its one
+  command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
   up at a deadline of 1 000 ms counted from its own start; at the deadline, on any refusal or failure, and when
   no engine answers, it prints nothing. When no engine answers it requests a start (ADR-3) without waiting for
@@ -353,6 +375,98 @@ configuration and no language data.
    golden does not change.
 3. **The strict rule**, not the weighted runner-up: "the ledger" no longer names UG-1.2.
 
+### 2.2. Plurals and misspellings of declared names
+
+*Decided on 2026-12-11, not built.*
+
+**The problem.** A long prompt names an idea in passing, in its plural or misspelt, and the name class matches only
+the declared spelling. "how does this work when docs point at each other: do I write markers like in rst, or is the
+adress resolved automatically?" names Address, misspelt, and the hint at the build this section amends names nothing
+of it. A plural
+("entries", "ledgers", "provisional ids") names nothing either.
+
+**The rules.**
+
+- **Plurals, in the name class.** Each token of a declared name or alias also matches the prompt's token written
+  with `s` after it; a token of at least 4 code points also with `es` after it; and a token of at least 4 code points
+  ending in `y` also with `ies` in place of its `y`. Every token of a name may be so written ("ledger heads",
+  "provisional ids", and a French compound whose every word takes the plural). The rest of class 2 is unchanged: the
+  longest name in tokens first, from the left (N7), the path rule (N4), and the span quoting the prompt's words, its
+  why `name "<span>"`. Plurals need no table, so a partial answer holds them.
+- **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
+  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
+  already read, has at least 5 code points, and no resolving Entry's document holds it: its use's first count
+  (section 2.1) is 0. A declared name or alias matches by misspelling when its tokens occur contiguous in the prompt,
+  each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string alignment:
+  one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which has at
+  least 5 code points and the same first code point. Distances are over the code points of the pinned slug's
+  tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its
+  why `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come
+  after the class's other items, in prompt order, ties by Address; one item per Address, its first class, as
+  everywhere.
+- **What every name class leaves out.** The project's own Entry (section 2) is neither matched in its plural nor
+  offered for a misspelling.
+- **Citations do not change.** A plural or a misspelling is never a Citation (ADR-23.2.7): this section is the
+  Prompt hint's alone, a pointer and never an edge.
+
+**Why these rules.**
+
+- **A word the repository writes is a word.** The objection that rejected "did you mean" over every word (section 5)
+  is that an ordinary word sits at distance 1 from a name, `ledge` from `ledger`. A repository's own documents hold
+  its ordinary words: a word they hold is no misspelling, whatever its distance. The guard needs no language data and
+  is the count section 2.1 already keeps.
+- **The first code point and 5 code points.** Typing errors seldom fall on the first letter, and a short word has
+  many neighbours at distance 1. Over the 50 000 most frequent English words absent from this repository's 809
+  documents, distance 1 to a name of at least 5 code points would offer one of the lexicon's 39 single-word names for 57 words, with a
+  frequency mass of 213 per million words of English (`pound` and `wound` for Bound, `lending` for Pending); with the
+  first code point and 5 code points on both sides, 23 words, 2 of them inflections of their name (`horizons`,
+  `coordinated`), and the other 21 a mass of 37 per million words: about one false item in 270 prompts of 100 words.
+  The 21 are words like `slope` for Scope, `swamp` and `stump` for Stamp, `libel` for Label and `lodger` for Ledger.
+- **Plurals by three forms, not by a stemmer.** The three forms cover the plural of English and French nouns, which is
+  what a name is. Measured over the same English list, the forms match 17 words, every one the plural of its name but
+  `rags` for RAG. A suffix rule without a list (any 1 to 3 code points after the name) matches 49, among them
+  `boundary` for Bound, `horizontal` for Horizon, `anchorage` for Anchor and `stampede` for Stamp. A stemmer (Snowball)
+  would be the package's first dependency and a model of each language, declared per repository; and it does not join
+  `cite` to `citation` either (`cite` and `citat`).
+
+**Measured** on 2026-12-11 with a throwaway instrument in the engine's process, over this repository's tree at
+`7c7e01d` with its agent install removed, the plurals and misspellings added to the build of that commit, and the
+project's own Entry left out (section 2):
+
+| Prompts | Items gained by plurals and misspellings |
+|---|---|
+| 14 benchmark questions, one or two lines each | none |
+| "how does this work when docs point at each other: do I write markers like in rst, or is the adress resolved automatically?" | Address, `did you mean, for "adress"` |
+| "Can two branches mint entries at once, and what do the ledgers say about provisional ids?" | Provisional id, Entry and Ledger, each by its plural |
+| 68 paragraphs of at least 200 bytes, 5 766 words, of this repository's README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE-FAQ and llms.txt, files no Registry holds | 0 misspellings; 23 plurals, each naming the Entry its word means (2 of them verbs: "it drafts", "the change lands") |
+
+The word "cite" names no Entry: it is neither a plural nor a misspelling of Citation, and no rule here derives a noun
+from a verb. A declared alias is the one way it can (ADR-23), and an alias makes every "cite" of the prose a Citation
+for good: that is a choice about the lexicon, not about the hint.
+
+**What breaks if this is wrong.**
+
+- **A correct word the repository never writes, one edit from a name**, is offered as a near miss: `slope` for Scope.
+  The user sees it in the notice as "did you mean", and the agent may brief it, one call. The rate above holds for a
+  corpus of this size; a small repository writes fewer words, so more correct words pass the guard. Near items come
+  after every other item, inside the bound of 5.
+- **The answer depends on every document's words**, as section 2.1's anchors already do: a document that starts to
+  write "adress" removes the item. The title table's key already holds every resolving Entry's blob.
+- **A pasted log or code outside markdown code** is prose to the rule, and an identifier one edit from a name, never
+  written in the repository, is offered.
+- **A plural that is another word**: `rags` for RAG, `landes` (French) for Land. One item, labelled with the word.
+- **Latency.** Each prompt word is compared only with the names that share its first code point and whose length is
+  within 1 of its own; the hint's budget (AC-205) is measured again before the rules ship.
+
+**Alternatives rejected.**
+
+- **"Did you mean" over every word** (section 5): `ledge` for Ledger. The corpus guard is what makes the class safe.
+- **Any 1 to 3 code points after a name**: 49 matches over the English list, 17 of them another word or a proper noun.
+- **A stemmer per language**: a dependency, a declared language, and no gain on the derivations measured.
+- **Distance 1 without the first code point or with 4 code points**: 57 words and 213 per million, above.
+- **A misspelling as a match of the name class**: the user would see it as a match; a guess at a typo is a near miss,
+  shown as one.
+
 ## 3. Why
 
 - The prompt names what the session is about before the agent's first call, and matching it costs no model
@@ -390,7 +504,8 @@ configuration and no language data.
 - **Embeddings or a model call to extract meaning.** A model has a version, so two clones would hint two lists,
   and every prompt would pay a call (ADR-10.5).
 - **"Did you mean" over every word of the prompt.** Ordinary words sit at distance 1 from terms (`ledge` and
-  `ledger`): a stream of false pointers.
+  `ledger`): a stream of false pointers. *Amended* on 2026-12-11: the near class now reads a prompt word the repository never
+  writes, one edit from a name, of 5 code points at least and with the name's first code point (section 2.2).
 - **Matching section titles.** Repeated across entries, so a match names no node.
 - **Waiting for the engine to start.** A first prompt would wait up to the start timeout, 15 s.
 - **Serving the matched node's text or lead paragraph.** An answer presented without its source.
@@ -416,3 +531,6 @@ configuration and no language data.
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
+- AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+- AC-550 — The Prompt hint's name class matches a declared name written in its plural
+- AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it

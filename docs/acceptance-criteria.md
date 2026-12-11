@@ -13000,7 +13000,6 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 - on a variant whose tree holds a second numbering of the prefix, so that the draft declares `cite_policy =
   "strict"`, it writes no `cite_separator` line and prints the count.
 
-
 ## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
 Decided, not built: the short brief of a row lists what the row cites.
@@ -13038,3 +13037,92 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
   on the build this criterion amends and on the build that meets it.
 - **It fails on the code before it.** On the build this criterion amends, `tessr brief LEX-1 --short` prints, under
   `== cites (3) ==`, the counts `  doc: 1` and `  lexicon: 2`, and its JSON's `cites` is `{"total": 3, "counts": [...]}`.
+
+## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
+
+Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
+
+- **The hint's header** is, byte for byte, `tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.`. The note of every prompt of AC-202's tests changes in that line
+  alone, and no notice changes.
+- **The MCP door's instructions** hold, in place of the sentence on `brief` they hold today, the sentences
+  `brief: everything the repository declares about an address or a declared name, one hop each way. The short brief (short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it first, then read the lines that hold what you were asked, by path and line range, before you answer.`; nothing else of them changes.
+- **The `brief` tool's description** is `Everything the repository declares about an address or a declared name: the node's text, its cites and citers, and what one hop does not cover. The short brief (short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it first, then read the lines that hold what you were asked before you answer: the long brief, the default, can be many times the node's text.`. Its `short` property's description is `the short brief: the node's text as its outline (each addressed heading with its lines and bytes), a row's cites listed with their paths, lines and bytes, and the coverage and the other neighbours as counts per registry, with the commands that list them; default false`.
+- **The plugin's skill** `tessera-lookup`, as `tessr setup agents` writes it, holds in its first bullet `It gives a map: a document's outline, each addressed heading with its lines and size, or the addresses a row cites, each with its path and lines; and what cites it as counts, with the commands that list them.` in place
+  of the sentence on counts it holds today, and its second bullet begins `The short brief is where to read, not what to answer: read the lines that hold what you were asked, by path and line range, before you answer. Read more through the MCP door, which bounds every answer:`, the rest of that bullet unchanged.
+- **The note still fits.** A prompt that names five entries of the fixture, each titled with more than 96 bytes and
+  each matched by a name of at most 32 bytes, prints a note of at most 1 024 bytes of UTF-8 that shows all five items,
+  with no `(+<k> not shown)` line.
+- **It fails on the code before it.** On the build this criterion amends, the header ends `read one with tessr brief
+  <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
+
+## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
+
+Decided, not built: the hint leaves out the project's own Entry.
+
+The fixture is a repository in local mode whose `.tessera/registries.toml` holds `[project] name = "widget"`, with a
+directory Registry `doc`, prefix `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table
+declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), each bound. Each prompt is sent to
+`tessr system hint --json` and to `tessr system hint --hook claude-code`, once the title table is complete.
+- **The project's name names nothing.** "How do I install Widget?" and "how do I install WIDGET" print nothing on
+  standard output, as a prompt that names nothing does.
+- **The other items stay.** "What is the ledger of widget?" answers one item, `LEX-3`, of class `name`, its span
+  `ledger`; the note and the notice hold it alone.
+- **A longer name that holds it is another Entry.** "Restart the Widget engine" answers `LEX-2`, of class `name`, its
+  span `Widget engine`.
+- **Its Address is still an item.** "What does LEX-1 say?" answers `LEX-1`, of class `address`.
+- **Quoted, it is no near item either.** `What is "widget"?` and `What is "Widgte"?` print nothing.
+- **By an alias too.** On a variant whose table declares `Gizmo`, with the alias `Widget`, as `LEX-1`, "what is
+  widget" and "what is a gizmo" print nothing, and "What does LEX-1 say?" answers `LEX-1`.
+- **No project name in the lexicon, nothing changes.** On a variant whose project name is `other`, every prompt above
+  answers on the build that meets this criterion what it answers on the build before it.
+- **It fails on the code before it.** On the build this criterion amends, "How do I install Widget?" answers `LEX-1`,
+  of class `name`, its span `Widget`, and the hook prints a note and a notice.
+
+## AC-550 — The Prompt hint's name class matches a declared name written in its plural
+
+Decided, not built: the hint matches a declared name's plural.
+
+The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
+`DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, declaring `Ledger` (`LEX-1`), `Entry` (`LEX-2`),
+`Provisional id` (`LEX-3`), `RAG` (`LEX-4`) and `Widget` (`LEX-5`), each bound. Each prompt is sent to `tessr system
+hint --json` once the title table is complete.
+- **A plural names the Entry.** "how do ledgers work" answers `LEX-1`, class `name`, span `ledgers`, why `name
+  "ledgers"`; "list the entries" answers `LEX-2`, span `entries`; "where do provisional ids come from" answers `LEX-3`,
+  span `provisional ids`; "the Ledgers' heads" answers `LEX-1`, span `Ledgers`.
+- **Only the three forms.** "the ledgered rows" and "a ledgerful" print nothing.
+- **`es` and `ies` need 4 code points.** "rages" prints nothing; "rags" answers `LEX-4`, span `rags`.
+- **The project's own Entry stays out.** "two widgets" prints nothing.
+- **Partial answers keep plurals.** While the title table is incomplete, "how do ledgers work" answers `LEX-1` with
+  `"partial": true`.
+- **Citations do not change.** `tessr check` on a tree whose `docs/doc/DOC-1.md` writes "Ledgers" reports no
+  Citation of `LEX-1` there, and `tessr brief LEX-1` lists no Citer in that file, on this build and the one before it.
+- **It fails on the code before it.** On the build this criterion amends, "how do ledgers work" and "list the entries"
+  print nothing.
+
+## AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
+
+Decided, not built: the hint names a near miss for a misspelt declared name.
+
+The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
+`DOC`, whose Entry `DOC-1`'s text writes "The ledges hold nothing.", and a Global registry over `docs/lexicon.md`,
+prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`), `Debt` (`LEX-4`) and `Widget`
+(`LEX-5`), each bound. Each prompt is sent to `tessr system hint --json` and to `tessr system hint --hook claude-code`,
+once the title table is complete.
+- **A word one edit from a name, that the repository never writes.** "or the adress is resolved automatically?"
+  answers one item, `LEX-1`, class `near`, span `adress`, why `did you mean, for "adress"`; the notice reads `tessr:
+  did you mean "Address" (for "adress")`. "where is the ledgr kept" answers `LEX-2`, span `ledgr`; "print the lable"
+  answers `LEX-3`, span `lable` (two code points swapped).
+- **A word the repository writes is a word.** "the ledges" prints nothing, since `DOC-1` writes "ledges".
+- **The first code point stays, and 5 code points at least.** "an edger" prints nothing (another first code point);
+  "the debit" prints nothing (`Debt` has 4 code points); "the adres" (5 code points, two edits from `address`) prints
+  nothing.
+- **Prose only.** A prompt whose only text is a fenced block holding `adress = 1` prints nothing, and so does "set
+  `adress_line`".
+- **After every other class.** `Explain "Ledgr" and the adress` answers `LEX-2`, class `near`, span `Ledgr` (today's
+  near item of a quoted span), then `LEX-1`, span `adress`. "the address and the adress" answers `LEX-1` once, class
+  `name`.
+- **The project's own Entry stays out.** "the widgte" prints nothing.
+- **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
+  prints nothing.
+- **It fails on the code before it.** On the build this criterion amends, "or the adress is resolved automatically?"
+  and "where is the ledgr kept" print nothing.
