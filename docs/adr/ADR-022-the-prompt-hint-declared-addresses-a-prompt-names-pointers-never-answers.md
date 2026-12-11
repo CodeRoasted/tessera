@@ -55,6 +55,20 @@ are indicative only, taken under load; the budget below is judged by its own mea
   A spelling a declaration lists as an alias is matched in class 2; any other variant reaches the hint through
   class 4 only. The
   four classes are all: the catalogue lines once planned as a fifth were retired with the knowledge cache.
+- **The project's own Entry is never an item unless its Address is written** (decided on 2026-12-11, not built). A
+  Global entry one of whose names or aliases has the slug of `project.name`, under the project's slug policy, is the
+  project's own Entry: it is no item of the name, title or near classes, nor a candidate of the near class, and an
+  address-shaped span that names it is still an item of class 1. The Entry is left out whole, by every name it
+  declares, since each of them names the project. A longer name that holds the project's name, such as `Tessera
+  engine`, is another Entry and still matches. **Why:** in this repository the name Tessera matched nearly every
+  prompt. In a measurement on 2026-12-11 of agent sessions with the plugin, 5 of the 6 sessions on control questions
+  whose only item was Tessera briefed it, and no answer used that brief. **Why this rule and not a general one:** a
+  citer count would drop the useful items first (`Ledger` and `Address` have more citers than `Tessera`, and ADR-22.2.1
+  records that dense citers give no specific signal); a document frequency needs a threshold tuned between `Ledger`
+  and `Tessera`; a declared exclusion list is a per-name setting, which section 5 defers until a second case. The
+  configuration already declares the project's name. **What breaks if this is wrong:** a prompt about the product
+  itself ("What is Tessera?") loses its pointer to the product's definition, and the agent finds the README by
+  search; a project named like a term of its own lexicon (a project called `ledger`) loses that term's hint.
 - **What it cannot resolve, it names** (built on 2026-11-18;
   RUL-167.3, RUL-167.9). An address-shaped span the four classes leave
   with no item is never dropped. A span of a declared prefix whose "did you mean" offers no candidate, and a padded
@@ -416,3 +430,4 @@ configuration and no language data.
 - AC-204 — The Prompt hint is a deterministic read
 - AC-205 — The Prompt hint's latency is measured
 - AC-380 — The Prompt hint names each address-shaped span it cannot resolve, with what it is, and never drops one
+- AC-draft-45d5f4-1 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
