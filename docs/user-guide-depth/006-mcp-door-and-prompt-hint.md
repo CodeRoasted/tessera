@@ -523,9 +523,9 @@ A word is matched by distance only as a misspelling of a declared name (section 
 - A plural matches. Each token of a name also matches with `s` after it and, when it has at least 4 code points, with
   `es` after it, or `ies` in place of a final `y`. `how do ledgers work` and `list the entries` name the Entries of
   "Ledger" and "Entry". `the ledgered rows` names nothing, and `rages` does not name "RAG".
-- A misspelling in prose is a near item. A prompt word is read as a misspelling of a name when it has at least 5 code
+- A misspelling in prose is a near item. A prompt word is read as a misspelling of a name when it has at least 6 code
   points, is one edit from a token of the name (a code point added, removed, replaced, or two adjacent ones swapped)
-  that also has at least 5 code points and starts with the same one, the name's other tokens are written around it as
+  that also has at least 6 code points and starts with the same one, the name's other tokens are written around it as
   in the name, and no document of the repository writes the word. `or the adress is resolved automatically?` gives
   `"Address" (did you mean, for "adress")`. A word in markdown code, a code block or a code span, is never one, and a
   quoted or code span is read by "did you mean" instead. Misspellings come after the class's other items, in prompt

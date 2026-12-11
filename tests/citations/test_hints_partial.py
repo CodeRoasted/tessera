@@ -112,7 +112,7 @@ def named_bound_repo(world) -> Path:
     return repo
 
 
-def test_a_partial_answer_keeps_plurals_and_holds_no_misspelling(world):
+def test_ac550_ac551_a_partial_answer_keeps_plurals_and_holds_no_misspelling(world):
     """AC-550: while the title table is incomplete, "how do ledgers work" answers `LEX-1` with `"partial":
     true`; AC-551: "or the adress is resolved automatically?" and the one word "adress" answer nothing, with
     `"partial": true`, since a misspelling needs every document's words."""

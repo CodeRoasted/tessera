@@ -48,7 +48,7 @@ SECTIONS = {1: ["Release cadence plan", "Decision"], 2: ["Release cadence plan",
 # Words other entries' bodies hold, so each title's anchor (ADR-22.2.1) is the run its test sends: "engine" for DEC-1,
 # "cache channel" for DEC-8, DEC-9 and DEC-12, "quota mirror" for DEC-11 once retitled "Quota mirror cursor".
 USED = {13: "thin doors export auth window cursor", 14: "export auth window", 15: "export auth window"}
-TERMS = ["clone", "Ledger", "Floor door"]
+TERMS = ["clone", "Ledger", "Garden door"]
 TEXT = "a body no hint may print"
 MEANING = "a meaning no hint may print"
 HEADER = notes.HEADER
@@ -69,7 +69,7 @@ def documents() -> dict[str, str]:
 def hint_repo(world, name: str = "repo") -> Path:
     """DEC-1 to DEC-19 bound (DEC-3 and DEC-4 share a title; DEC-1 and DEC-2 hold a section titled alike; DEC-7's
     title is over 96 bytes), DEC-5 retired by DEC-6, and the global registry's names clone (LEX-1), Ledger (LEX-2) and
-    Floor door (LEX-3), in local mode."""
+    Garden door (LEX-3), in local mode."""
     repo = local_repo_with(world, documents(), registries=REGISTRIES, adopt=("docs/dec",), name=name)
     retired = world.tessr(repo, "retire", "--now", "DEC-5", "--by", "DEC-6", "--reason", "replaced")
     assert retired.code == 0, retired.out + retired.err
@@ -108,9 +108,9 @@ def test_ac201_addresses_inside_code_too_and_a_retired_one_names_its_successor(w
 
 def test_ac201_a_declared_name_in_any_case_and_spacing(world):
     repo = hint_repo(world)
-    assert named(world, repo, "the CLONE sits by the floor   DOOR") == [
-        ("LEX-3", "name", 'name "floor DOOR"'), ("LEX-1", "name", 'name "CLONE"')]
-    assert named(world, repo, "a Floor-door") == [("LEX-3", "name", 'name "Floor-door"')]
+    assert named(world, repo, "the CLONE sits by the garden   DOOR") == [
+        ("LEX-3", "name", 'name "garden DOOR"'), ("LEX-1", "name", 'name "CLONE"')]
+    assert named(world, repo, "a Garden-door") == [("LEX-3", "name", 'name "Garden-door"')]
 
 
 def test_ac201_a_title_by_a_run_of_half_its_tokens(world):
@@ -134,26 +134,26 @@ def test_ac201_near_on_address_shapes_and_quoted_spans_only(world):
     assert named(world, repo, "about dec-2") == [("DEC-2", "near", 'did you mean, for "dec-2"')]
     assert [item[0] for item in named(world, repo, "see `ledgr` here")] == suggested(world, repo, "ledgr") == ["LEX-2"]
     assert [item[0] for item in named(world, repo, 'see "ledgr" here')] == ["LEX-2"]
-    # AC-551 amends this criterion's prose clause: a prose word of 5 code points or more, one edit from a
-    # name with its first code point, that no document of this fixture writes, is a near item after the others.
-    assert named(world, repo, "the ledgr is late") == [("LEX-2", "near", 'did you mean, for "ledgr"')]
-    assert named(world, repo, "please close the door") == [("LEX-1", "near", 'did you mean, for "close"')]
+    # AC-551 amends this criterion's prose clause: a prose word is a near item only with 6 code points or more,
+    # one edit from a name of 6 or more with its first code point. "ledgr" and "close" have 5, and `clone` has 5.
+    assert named(world, repo, "the ledgr is late") == []
+    assert named(world, repo, "please close the door") == []
 
 
-def test_a_misspelling_inside_a_name_of_two_words(world):
-    """AC-551 on a name of two tokens, `Floor door` (LEX-3): one misspelt token, the other as written or
+def test_ac551_a_misspelling_inside_a_name_of_two_words(world):
+    """AC-551 on a name of two tokens, `Garden door` (LEX-3), whose first token has 6 code points: one misspelt token, the other as written or
     plural, is offered with the name's words in the prompt as its span; the other token missing, or two tokens
     misspelt, offers nothing; a word inside a match of the name class is no misspelling."""
     repo = hint_repo(world)
-    assert named(world, repo, "the floorr door") == [("LEX-3", "near", 'did you mean, for "floorr door"')]
-    assert named(world, repo, "the floorr doors") == [("LEX-3", "near", 'did you mean, for "floorr doors"')]
-    assert named(world, repo, "the floorr window") == []
-    assert named(world, repo, "floorr") == [], "a name's other token missing at the prompt's end"
-    assert named(world, repo, "the floorr dorr") == []
-    assert named(world, repo, "see floor door/notes") == [], \
+    assert named(world, repo, "the gardne door") == [("LEX-3", "near", 'did you mean, for "gardne door"')]
+    assert named(world, repo, "the gardne doors") == [("LEX-3", "near", 'did you mean, for "gardne doors"')]
+    assert named(world, repo, "the gardne window") == []
+    assert named(world, repo, "gardne") == [], "a name's other token missing at the prompt's end"
+    assert named(world, repo, "the gardne dorr") == []
+    assert named(world, repo, "see garden door/notes") == [], \
         "a name N4 refuses inside a path is no misspelling: its words are written as the name writes them"
-    assert named(world, repo, "the floor door and the ledgr") == [
-        ("LEX-3", "name", 'name "floor door"'), ("LEX-2", "near", 'did you mean, for "ledgr"')]
+    assert named(world, repo, "the garden door and the ledgre") == [
+        ("LEX-3", "name", 'name "garden door"'), ("LEX-2", "near", 'did you mean, for "ledgre"')]
 
 
 def test_ac201_one_item_per_address_in_class_order(world):

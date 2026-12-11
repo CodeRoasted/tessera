@@ -136,7 +136,7 @@ What to know about it:
 
 - An Address and a declared name always match, whatever the case, and a name also in its plural. A title matches only
   when the prompt holds a run of its words that includes its least-used ones. To be sure, write the Address.
-- A word one letter from a declared name, of at least 5 letters and with its first, that none of your documents
+- A word one letter from a declared name, of at least 6 letters and with its first, that none of your documents
   writes, gets the name as a near miss: `the adress` gives `"Address" (did you mean, for "adress")`. Words in code
   never do.
 - A prompt in another language matches names and never an English title. Declare an alias in that language and it
