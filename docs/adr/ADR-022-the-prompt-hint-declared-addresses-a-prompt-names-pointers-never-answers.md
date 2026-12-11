@@ -169,6 +169,10 @@ are indicative only, taken under load; the budget below is judged by its own mea
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
   which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
   engine.
+- **A session above its clone** (decided on 2026-12-11, not built). Started in a folder that is no Tessera clone, the
+  door reads the one Tessera clone 1 or 2 levels below it, its note's header naming that clone, and prints nothing
+  where there are several, as it prints nothing today at such a folder (ADR-draft-522676-1.2.3, ADR-draft-522676-1.2.4). The session start warms
+  that clone's engine, and the latency budget below is measured at such a folder too.
 - **Deterministic.** The note and the notice are a function of the prompt's bytes, the Judged tree (the working
   tree), the Ledger heads, the configuration and the tool's build. The deadline is the one clock it
   reads, as the MCP door's rate limit is (ADR-12.2).
@@ -567,3 +571,4 @@ for good: that is a choice about the lexicon, not about the hint.
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
+- AC-draft-522676-4 — The Prompt hint and the MCP door at the folder above their clone name the clone they read
