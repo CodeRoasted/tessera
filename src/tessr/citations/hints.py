@@ -11,7 +11,9 @@
      removed from a temporary registry is no item, and the commit that removed it is never read; any other
      address-shaped span goes to class 4;
   2. *name*: a bound entry of the global registry one of whose names or aliases (declared in its row, bound `active`)
-     has slug tokens that occur contiguous and in order in the prompt's tokens, titled by its primary name.
+     has slug tokens that occur contiguous and in order in the prompt's tokens, titled by its primary name; the
+     project's own Entry (`own_entries`, ADR-22.2) is no item of this class nor of class 4, nor a candidate of class 4,
+     its Address written still an item of class 1, and its occurrence still holds its span.
      Case-folding stays (ADR-23.2.1), and two Citation rules hold (ADR-23.2.3): an occurrence with `/` or `\\` just
      before or after its text, or `.` and a word character just after it, is no match (N4, `naming.in_path`); the
      prompt is then read from the left, and at each token position the longest remaining occurrence is taken and the
@@ -130,10 +132,26 @@ def _successor_why(chain: list[dict[str, Any]], named: bool = False) -> str:
     return f"retired; superseded by {last['address']}{' ' + title if title else ''}"
 
 
+def own_entries(graph: Graph) -> frozenset[str]:
+    """The project's own Entry (ADR-22.2): the Address of each Global entry one of whose names or aliases, declared in
+    the judged tree and bound by its Ledger, has the slug of `project.name` under the project's slug policy; none when
+    the project declares no Global registry, or no name has that slug."""
+    state = graph.state
+    if state.names is None:
+        return frozenset()
+    wanted = slug(state.project, state.slugs)
+    judgement = graph.names
+    bindings = judgement.bindings()
+    return frozenset(judgement.registry.entry_id(bindings[name].number) for name in judgement.declared()
+                     if name in bindings and slug(name, state.slugs) == wanted)
+
+
 class _Matcher:
     def __init__(self, graph: Graph, text: str):
         self.graph = graph
         self.text = text
+        self.own = own_entries(graph)
+        """The project's own Entry, no item of the name or near classes and no near candidate (ADR-22.2)."""
         self.tokens = words(text, graph.state.slugs)
         self.starts: dict[str, list[int]] = {}
         for position, (token, _, _) in enumerate(self.tokens):
@@ -237,7 +255,9 @@ class _Matcher:
         matched by slug tokens (ADR-22, ADR-23.2.1). Every occurrence
         N4 does not refuse is read from the left, and at each token position the longest (in tokens) is taken and
         the scan resumes after it (N7), so no match overlaps another; occurrences tied at the longest are taken
-        together, as their spans are the same. An entry's item is its first taken occurrence."""
+        together, as their spans are the same. An entry's item is its first taken occurrence. The project's own Entry
+        (`own_entries`) is matched as any other, so its occurrence holds its tokens and its span, and gives no item
+        (ADR-22.2)."""
         graph = self.graph
         state = graph.state
         if not self.tokens:
@@ -277,6 +297,8 @@ class _Matcher:
         for entry_id, (position, width, title) in first.items():
             text, start, end = self.span(position, position + width - 1)
             self.matched.append((start, end))
+            if entry_id in self.own:
+                continue
             ranked.append(((-width, position, entry_id.encode("utf-8")),
                            _item(entry_id, title, NAME, text, f'name "{_quoted(text)}"')))
         return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
@@ -336,7 +358,7 @@ class _Matcher:
             if code == FORMER:
                 out.append(self._read_through(argument))
                 continue
-            for suggestion in suggestions.candidates(self.graph, argument, code):
+            for suggestion in suggestions.candidates(self.graph, argument, code, self.own):
                 if suggestion["why"].endswith(UNRESOLVING):
                     continue
                 self.unresolved.pop(start, None)

@@ -138,6 +138,8 @@ What to know about it:
   its words that includes its least-used ones. To be sure, write the Address.
 - A prompt in another language matches names and never an English title. Declare an alias in that language and it
   matches too.
+- Your project's own name, as `project.name` declares it, names nothing even when your glossary declares it: it is in
+  nearly every prompt. Write its Address to point at it.
 - It never blocks a prompt, gives up after one second, and changes nothing. Your prompt goes to the local engine
   only, and is written nowhere.
 - The note holds at most 5 items and 1,024 bytes.

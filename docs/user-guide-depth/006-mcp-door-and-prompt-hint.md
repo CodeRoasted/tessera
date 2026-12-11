@@ -522,6 +522,10 @@ Ordinary words are never matched by distance: `ledge` names nothing.
 - Every name of a Global entry matches: each name and alias its row declares and its Ledger binds. A spelling variant
   that is no alias matches only when you quote it or write it as code. The near class then suggests the Entry by its
   nearest name.
+- The project's own name names nothing. A Global entry one of whose names or aliases has the slug of the
+  `project.name` your configuration declares is never an item of the name or near classes, by any of its names, nor a
+  near suggestion: that name is in nearly every prompt. Its Address, written in the prompt, is still an item. A longer
+  name that holds the project's, such as `Acme engine` in a project named `acme`, is another Entry and still matches.
 - A match is a pointer and cites nothing. UGD-12 gives a Citation's own rules.
 
 ### 8.2. The order of the items
