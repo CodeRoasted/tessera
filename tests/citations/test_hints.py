@@ -134,8 +134,26 @@ def test_ac201_near_on_address_shapes_and_quoted_spans_only(world):
     assert named(world, repo, "about dec-2") == [("DEC-2", "near", 'did you mean, for "dec-2"')]
     assert [item[0] for item in named(world, repo, "see `ledgr` here")] == suggested(world, repo, "ledgr") == ["LEX-2"]
     assert [item[0] for item in named(world, repo, 'see "ledgr" here')] == ["LEX-2"]
-    assert named(world, repo, "the ledgr is late") == [], "a prose word at distance 1 named a term"
-    assert named(world, repo, "please close the door") == [], "close is one letter from clone"
+    # AC-551 amends this criterion's prose clause: a prose word of 5 code points or more, one edit from a
+    # name with its first code point, that no document of this fixture writes, is a near item after the others.
+    assert named(world, repo, "the ledgr is late") == [("LEX-2", "near", 'did you mean, for "ledgr"')]
+    assert named(world, repo, "please close the door") == [("LEX-1", "near", 'did you mean, for "close"')]
+
+
+def test_a_misspelling_inside_a_name_of_two_words(world):
+    """AC-551 on a name of two tokens, `Floor door` (LEX-3): one misspelt token, the other as written or
+    plural, is offered with the name's words in the prompt as its span; the other token missing, or two tokens
+    misspelt, offers nothing; a word inside a match of the name class is no misspelling."""
+    repo = hint_repo(world)
+    assert named(world, repo, "the floorr door") == [("LEX-3", "near", 'did you mean, for "floorr door"')]
+    assert named(world, repo, "the floorr doors") == [("LEX-3", "near", 'did you mean, for "floorr doors"')]
+    assert named(world, repo, "the floorr window") == []
+    assert named(world, repo, "floorr") == [], "a name's other token missing at the prompt's end"
+    assert named(world, repo, "the floorr dorr") == []
+    assert named(world, repo, "see floor door/notes") == [], \
+        "a name N4 refuses inside a path is no misspelling: its words are written as the name writes them"
+    assert named(world, repo, "the floor door and the ledgr") == [
+        ("LEX-3", "name", 'name "floor door"'), ("LEX-2", "near", 'did you mean, for "ledgr"')]
 
 
 def test_ac201_one_item_per_address_in_class_order(world):

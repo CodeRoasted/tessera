@@ -504,12 +504,12 @@ Four classes match, in this order:
 | Class | Matches when | Shown as |
 |---|---|---|
 | address | the prompt holds an Address of a declared prefix, the Global registry's included (UG-12), markdown code included | `DEC-3 "One engine per clone, thin doors"`; a retired one with its successor (UG-9.3) |
-| name | a name or an alias of a bound Entry of the Global registry (UG-12), its tokens contiguous and in order in the prompt | `"Ledger" (name "ledger")`: a Global entry is shown by its primary name, with no Address |
+| name | a name or an alias of a bound Entry of the Global registry (UG-12), its tokens contiguous and in order in the prompt, each as written or in its plural | `"Ledger" (name "ledger")`: a Global entry is shown by its primary name, with no Address |
 | title | an Entry's title of at least 2 tokens that no other Entry shares, when the prompt holds a run of at least max(2, ⌈n/2⌉) of its n tokens, contiguous in both, that holds the title's least-used tokens (its key tokens: the tokens fewest documents hold, then fewest titles) | `DEC-3 "One engine per clone, thin doors" (title words "one engine per clone, thin doors")` |
-| near | "did you mean" (UGD-4) for an address-shaped span that does not resolve, or for a span between backticks or double quotes of at most 64 bytes that matched nothing above | `DEC-2 "Keep a file per record" (did you mean, for "DEC-22")` |
+| near | "did you mean" (UGD-4) for an address-shaped span that does not resolve, or for a span between backticks or double quotes of at most 64 bytes that matched nothing above; then a name the prompt misspells in prose (section 8.1) | `DEC-2 "Keep a file per record" (did you mean, for "DEC-22")` |
 
 Section titles never match, since entries repeat them (*Decision*, *Why*): a section is reached by its Address.
-Ordinary words are never matched by distance: `ledge` names nothing.
+A word is matched by distance only as a misspelling of a declared name (section 8.1), never of a title.
 
 ### 8.1. How a name matches
 
@@ -519,14 +519,22 @@ Ordinary words are never matched by distance: `ledge` names nothing.
 - A name inside a path never matches. A name with `/` or `\` just before or after it, or followed by a dot and a
   letter, digit or `_`, is part of a path or a file name. `docs/tasks.md` and `tasks/stuff` name nothing. A sentence
   ending in `the tasks.` still names the Entry of "Tasks".
-- Every name of a Global entry matches: each name and alias its row declares and its Ledger binds. A spelling variant
-  that is no alias matches only when you quote it or write it as code. The near class then suggests the Entry by its
-  nearest name.
+- Every name of a Global entry matches: each name and alias its row declares and its Ledger binds.
+- A plural matches. Each token of a name also matches with `s` after it and, when it has at least 4 code points, with
+  `es` after it, or `ies` in place of a final `y`. `how do ledgers work` and `list the entries` name the Entries of
+  "Ledger" and "Entry". `the ledgered rows` names nothing, and `rages` does not name "RAG".
+- A misspelling in prose is a near item. A prompt word is read as a misspelling of a name when it has at least 5 code
+  points, is one edit from a token of the name (a code point added, removed, replaced, or two adjacent ones swapped)
+  that also has at least 5 code points and starts with the same one, the name's other tokens are written around it as
+  in the name, and no document of the repository writes the word. `or the adress is resolved automatically?` gives
+  `"Address" (did you mean, for "adress")`. A word in markdown code, a code block or a code span, is never one, and a
+  quoted or code span is read by "did you mean" instead. Misspellings come after the class's other items, in prompt
+  order, and need every document's words, so an answer whose `partial` is true holds none.
 - The project's own name names nothing. A Global entry one of whose names or aliases has the slug of the
   `project.name` your configuration declares is never an item of the name or near classes, by any of its names, nor a
   near suggestion: that name is in nearly every prompt. Its Address, written in the prompt, is still an item. A longer
   name that holds the project's, such as `Acme engine` in a project named `acme`, is another Entry and still matches.
-- A match is a pointer and cites nothing. UGD-12 gives a Citation's own rules.
+- A match is a pointer and cites nothing, a plural and a misspelling included. UGD-12 gives a Citation's own rules.
 
 ### 8.2. The order of the items
 

@@ -82,3 +82,54 @@ def test_past_the_bound_the_answer_is_partial_until_the_background_build_records
     assert found == ([("DEC-2", "address"), ("DEC-1", "title")], False), \
         f"the background build did not complete the table within {WAIT_SECONDS:.0f} s: {found}"
     assert len(word_records(repo)) == 2, f"the background build recorded {word_records(repo)}, not both documents"
+
+
+# -- AC-550 and AC-551: a partial answer keeps plurals and holds no misspelling (ADR-22.2.2) ----
+
+LEXICON = """
+[global]
+key = "lexicon"
+files = ["docs/lexicon.md"]
+prefix = "LEX"
+title = "Lexicon"
+
+[global.rows]
+on = "table"
+column = "Term"
+"""
+"""The partial fixture's Global registry: `Ledger` (`LEX-1`) and `Address` (`LEX-2`), bound in file order."""
+
+
+def named_bound_repo(world) -> Path:
+    """`bound_repo` past the bound, with `LEXICON` declared and its two names bound."""
+    first = "# DEC-1 — Minting and the ledger\n\nThe text of a decision.\n"
+    pad = hints.PROMPT_TOKENISE_BYTES + 1
+    files = {"docs/dec/DEC-1.md": first, "docs/dec/DEC-2.md": "# DEC-2 — Filler\n\n" + ("filler " * pad)[:pad] + "\n",
+             "docs/lexicon.md": "# Lexicon\n\n| Term | Meaning |\n|---|---|\n| Ledger | A history. |\n"
+                                "| Address | A pointer. |\n"}
+    repo = local_repo_with(world, files, registries=REGISTRIES + LEXICON, adopt=("docs/dec",), name="partial-named")
+    assert world.tessr(repo, "system", "engine", "stop").code == 0
+    return repo
+
+
+def test_a_partial_answer_keeps_plurals_and_holds_no_misspelling(world):
+    """AC-550: while the title table is incomplete, "how do ledgers work" answers `LEX-1` with `"partial":
+    true`; AC-551: "or the adress is resolved automatically?" and the one word "adress" answer nothing, with
+    `"partial": true`, since a misspelling needs every document's words."""
+    service = emptied_service(named_bound_repo(world))
+    plural = service.hint("how do ledgers work", "worktree")
+    assert [(item["address"], item["class"], item["span"]) for item in plural["items"]] == [
+        ("LEX-1", "name", "ledgers")] and plural["partial"] is True, plural
+    alone = service.hint("ledgers", "worktree")
+    assert [item["address"] for item in alone["items"]] == ["LEX-1"] and alone["partial"] is False, \
+        f"a one-word prompt that misspells no name reads no title table, so it is complete: {alone}"
+    for prompt in ("or the adress is resolved automatically?", "adress"):
+        misspelt = service.hint(prompt, "worktree")
+        assert misspelt["items"] == [] and misspelt["partial"] is True, (prompt, misspelt)
+    deadline = time.monotonic() + WAIT_SECONDS
+    complete = service.hint("adress", "worktree")
+    while complete["partial"] and time.monotonic() < deadline:
+        time.sleep(0.05)
+        complete = service.hint("adress", "worktree")
+    assert [(item["address"], item["class"]) for item in complete["items"]] == [("LEX-2", "near")], \
+        f"once the background build completes the table, the misspelling is offered: {complete}"
