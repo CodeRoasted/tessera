@@ -3211,7 +3211,8 @@ backticks too; the retired one names its successor; a declared name in any case 
 at least half of a unique title's tokens (and at least 2) names the Entry, and a shorter run, a shared title or a
 section title names nothing; an address-shaped span that does not resolve, and a quoted or backticked misspelled
 name, name the suggestions "did you mean" gives for them (AC-293); a prose word one letter from a name names
-nothing. One item per Address, its first class, in the order address, name, title, near, ties by Address bytes.
+nothing when a resolving Entry's document holds that word, and one no such document holds is offered as a near item
+only as AC-551 says. One item per Address, its first class, in the order address, name, title, near, ties by Address bytes.
 A title's anchor is its tokens of least use, ordered by how many resolving entries' documents
 hold the token, then by how many titles hold it, and a run names its Entry only when it also holds every anchor
 token. On a fixture where "and" and "the" occur in every Entry's document, a run "and the" of a 4-token title names
