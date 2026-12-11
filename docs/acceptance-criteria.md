@@ -13003,7 +13003,7 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 
 ## AC-draft-45d5f4-1 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 
-Decided, not built: ADR-22.2, the project's own Entry.
+Decided, not built: the hint leaves out the project's own Entry.
 
 The fixture is a repository in local mode whose `.tessera/registries.toml` holds `[project] name = "widget"`, with a
 directory Registry `doc`, prefix `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table
@@ -13026,7 +13026,7 @@ declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), e
 
 ## AC-draft-7280ea-1 — The Prompt hint's name class matches a declared name written in its plural
 
-Decided, not built: ADR-22.2.2, plurals.
+Decided, not built: the hint matches a declared name's plural.
 
 The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
 `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, declaring `Ledger` (`LEX-1`), `Entry` (`LEX-2`),
@@ -13047,7 +13047,7 @@ hint --json` once the title table is complete.
 
 ## AC-draft-7280ea-2 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 
-Decided, not built: ADR-22.2.2, misspellings.
+Decided, not built: the hint names a near miss for a misspelt declared name.
 
 The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
 `DOC`, whose Entry `DOC-1`'s text writes "The ledges hold nothing.", and a Global registry over `docs/lexicon.md`,
