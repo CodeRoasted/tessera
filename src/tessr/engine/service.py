@@ -2370,7 +2370,7 @@ class Service:
               offset: int | None = None, named: bool = False) -> dict[str, Any]:
         """`tessr brief [--short] <term> [--tree …]` (UG-4): reads the ledgers as last fetched, or as the CLI door's
         lazy fetch brings them (`_lazily`), writes nothing; the short brief is the long one with its coverage and its
-        neighbours as counts (UG-4.2, ADR-10.2). `listed`, one of `BRIEF_LISTS` (the MCP door's `list`, UG-6.4),
+        neighbours as counts, a row's cites listed (UG-4.2, ADR-10.2). `listed`, one of `BRIEF_LISTS` (the MCP door's `list`, UG-6.4),
         answers the long brief's coordinate, node line and that one list alone (`briefing.listed`,
         `briefing.neighbour_page`); `offset`, given without bounds by the command line's `--list`, pages a neighbour
         list by `briefing.PAGE` items. `listed` with `short` is refused, as is any other value, before anything is
@@ -2391,6 +2391,7 @@ class Service:
                 view = foreign_scopes.read_view(self.git, self.index, state, foreign[0])
                 graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
                 global_.append(state.names)
+                judging.append(view.state)
                 return {**foreign_scopes.briefed(view, foreign[1], fetched, short, graph),
                         "configuration": configuration}
             heads = self._read_view(reach, argument, f"tessr brief {operand(argument)}")
@@ -2402,17 +2403,19 @@ class Service:
             payload = briefing.build(self.git, self.index, state, tree, heads,
                                      resolution.relaxed_reading(state, argument) or argument, fetched, short)
             global_.append(state.names)
+            judging.append(state)
             return {**payload, "configuration": configuration,
                     **({"outcome_lists": state.outcome_lists} if state.outcome_lists is not None else {})}
 
         global_: list[GlobalRegistry | None] = []
+        judging: list[DesiredState] = []
         answer = self._lazily(tree_label, _buffers(overlay), refresh, True, built)
         if listed in NEIGHBOUR_LISTS:
             answer = briefing.neighbour_page(answer, listed, offset)
         elif listed is not None:
             answer = briefing.listed(answer, listed)
         elif short:
-            answer = briefing.counted(answer)
+            answer = briefing.counted(answer, briefing.row_node(judging[-1], answer["node"]["registry"]))
         names = global_[-1] if global_ else None
         if named and names is not None:
             answer = {**answer, "global": {"key": names.key, "prefixes": [names.prefix, *names.former]}}

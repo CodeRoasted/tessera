@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from support.fixing import offered
-from support.brief import FIXTURE, ROW_TABLE_ROWS, brief_repo, file_lines, remote_pair, row_table_repo, text
+from support.brief import (FIXTURE, ROW_TABLE_ROWS, brief_repo, file_lines, keyed_repo, remote_pair, row_table_repo,
+                           text)
 from support.mcp import Mcp, declare_mcp, engine_post
 from support.world import FORMS_REGISTRIES, local_repo_with, write_lf
 from tessr.citations.directives import IGNORE
@@ -752,10 +753,11 @@ def split_citers(payload: dict) -> tuple[list[dict], list[dict]]:
     return [item for item in flat if not item["outside_policy"]], [item for item in flat if item["outside_policy"]]
 
 
-def long_as_short(payload: dict, outline: list | None = None) -> dict:
+def long_as_short(payload: dict, outline: list | None = None, cites: list | None = None) -> dict:
     """The long brief's JSON with its coverage lists and its neighbour lists replaced by their counts and `list`
     holding the command of each count that is not zero, in block order (AC-199, ADR-10.2), written here independently
-    of the engine; with `outline`, the node's `text` replaced by it and `list` ending with the long brief once."""
+    of the engine; with `outline`, the node's `text` replaced by it and `list` ending with the long brief once; with
+    `cites`, a row's (AC-547), `cites` that list in place of its counts, and no command listing it."""
     coverage = dict(payload["coverage"])
     variants, equal = coverage["case_variants"], coverage["equal_titles"]
     coverage["case_variants"] = None if variants is None else len(variants)
@@ -764,12 +766,14 @@ def long_as_short(payload: dict, outline: list | None = None) -> dict:
     within, outside = split_citers(payload)
     blocks = (("cites", "cites", payload["cites"]), ("cited_by", "cited-by", within),
               ("outside_policy", "outside-policy", outside))
-    commands = [f"tessr brief {address} --list {word}" for _, word, items in blocks if items]
+    commands = [f"tessr brief {address} --list {word}" for field, word, items in blocks
+                if items and not (cites is not None and field == "cites")]
     if outline is not None or coverage["case_variants"] or coverage["equal_titles"]:
         commands.append(f"tessr brief {address}")
     node = payload["node"] if outline is None else {**{key: value for key, value in payload["node"].items()
                                                        if key != "text"}, "outline": outline}
-    return {**payload, **{field: by_registry(items) for field, _, items in blocks}, "coverage": coverage,
+    counted = {field: by_registry(items) for field, _, items in blocks}
+    return {**payload, **counted, **({"cites": cites} if cites is not None else {}), "coverage": coverage,
             "list": commands, "node": node}
 
 
@@ -797,7 +801,11 @@ def test_ac199_the_short_briefs_coverage_as_counts(world):
                    if line.startswith(("case variants", "equal titles"))), f"a location is listed: {coverage}"
     payload = brief(world, repo, "Ledger", "--json").json()
     short_json = brief(world, repo, "Ledger", "--short", "--json").json()
-    assert short_json == long_as_short(payload), \
+    cites = [listed_cite(world, repo, "DEC-2.d4", "D4", "dec", "docs/dec/DEC-2.md"),
+             listed_cite(world, repo, "DEC-1", "One engine per clone", "dec", "docs/dec/DEC-1.md")]
+    assert short.out.split("\n")[short.out.split("\n").index("== cites (2) ==") + 1:][:2] == [line for line, _ in cites], \
+        f"the Ledger's row lists its two cites with the ranges tessr resolve gives:\n{short.out}"
+    assert short_json == long_as_short(payload, cites=[item for _, item in cites]), \
         f"brief --short --json is not the long JSON with counts:\n{short_json['coverage']}\n{payload['coverage']}"
     many = 60 - len(payload["coverage"]["case_variants"])
     write_lf(repo / "docs/many.md", "".join(f"ledger variant {n}.\n" for n in range(many)))
@@ -826,7 +834,9 @@ def test_ac199_no_location_no_list_line(world):
                                       f"\n{short.out}\n---\n{long.out}"
         assert "list: " not in short.out, short.out
         short_json = brief(world, repo, argument, "--short", "--json").json()
-        assert short_json == long_as_short(long_json) and short_json["list"] == [], short_json
+        row = long_json["node"]["registry"] == "global"
+        assert short_json == long_as_short(long_json, cites=[] if row else None) and short_json["list"] == [], \
+            short_json
         compared.append(argument)
     assert compared == ["Allocator"], f"briefs without a listed location or a neighbour: {compared}"
 
@@ -1098,3 +1108,281 @@ def test_ac199_the_mcp_brief_tool_pages_the_same_citers(world):
     assert page["bounds"]["truncated"] == [{"field": "cited_by", "total": 1226, "offset": 100, "returned": 100,
                                             "next_offset": 200}], page["bounds"]
     assert refused.get("isError") and "error[E-CLI-USAGE]: brief.list" in refused["content"][0]["text"], refused
+
+
+# -- AC-547: the short brief of a row lists what the row cites (ADR-10.2) -----------------------------
+
+ROW_CITES_REGISTRIES = """\
+schema = 14
+
+[project]
+name = "rowcites"
+
+[registries.doc]
+prefix = "DOC"
+title = "Documents"
+counter_start = 1
+
+[registries.doc.storage]
+kind = "directory"
+path = "docs/doc"
+
+[registries.doc.document]
+kind = "markdown"
+
+[[registries.doc.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+
+[global]
+key = "lexicon"
+files = ["docs/lexicon.md"]
+prefix = "LEX"
+title = "Lexicon"
+
+[global.rows]
+on = "table"
+column = "Term"
+"""
+"""The fixture of AC-547: the directory Registry `doc`, whose numbered headings are its sections
+(`## 1. Setup` is `DOC-2.1`, titled `Setup`), and the Global registry `lexicon` over `docs/lexicon.md`."""
+
+ROW_CITES_FILES = {
+    "docs/doc/DOC-1.md": "# DOC-1 — First\n\nBody.\n",
+    "docs/doc/DOC-2.md": "# DOC-2 — Second\n\nIntro.\n\n## 1. Setup\n\nInstall it, then run it.\n\n## 2. Use\n\nRun it.\n",
+    "docs/lexicon.md": "# Lexicon\n\n| Term | Meaning |\n|---|---|\n"
+                       "| Widget | A Widget holds a Gadget; set it up as DOC-2.1 says, and DOC-2.1 again. |\n"
+                       "| Gadget | A part, citing nothing. |\n",
+}
+"""`DOC-2` holds `## 1. Setup`; `Widget`'s row writes `Widget`, `Gadget`, `DOC-2.1`, then `DOC-2.1` again;
+`Gadget`'s row cites nothing."""
+
+
+def row_cites_repo(world) -> Path:
+    """The AC-547 fixture in local mode: `DOC-1` and `DOC-2` adopted, the lexicon's rows bound in file
+    order by the Global ledger's creation (ADR-23.2.6), so that `Widget` is `LEX-1` and `Gadget` `LEX-2`."""
+    repo = local_repo_with(world, ROW_CITES_FILES, registries=ROW_CITES_REGISTRIES, name="rowcites",
+                           adopt=("docs/doc",))
+    for name, address in (("Widget", "LEX-1"), ("Gadget", "LEX-2")):
+        bound = brief(world, repo, name, "--json")
+        assert bound.code == 0 and bound.json()["resolved"]["address"] == address, (name, bound.out, bound.err)
+    return repo
+
+
+def resolved_range(world, repo: Path, address: str) -> tuple[list[int], list[int]]:
+    """The line and byte ranges `tessr resolve <address> --json` gives."""
+    out = world.tessr(repo, "resolve", address, "--json")
+    assert out.code == 0, f"tessr resolve {address}: {out.err}"
+    found = out.json()
+    return found["lines"], found["bytes"]
+
+
+def listed_cite(world, repo: Path, address: str, title: str, registry: str, path: str) -> tuple[str, dict]:
+    """A row's cited item, the line its short brief prints and its JSON item, each range read from `tessr resolve`."""
+    lines, spans = resolved_range(world, repo, address)
+    line = f"  {address} · {title} · {registry} · {path} · lines {lines[0]}-{lines[1]} · {spans[1] - spans[0]} bytes"
+    return line, {"address": address, "title": title, "registry": registry, "state": "bound", "path": path,
+                  "lines": lines, "bytes": spans}
+
+
+def block(lines: list[str], heading: str) -> list[str]:
+    """The lines of one block of a brief's text, its heading line included, up to the blank line that ends it."""
+    start = next(index for index, line in enumerate(lines) if line.startswith(heading))
+    end = next((index for index in range(start, len(lines)) if lines[index] == ""), len(lines))
+    return lines[start:end]
+
+
+def test_a_rows_short_brief_lists_what_the_row_cites(world):
+    """AC-547: `tessr brief LEX-1 --short` lists, under `== cites (2) ==`, `LEX-2` then `DOC-2.1`, each
+    with its title, Registry, path and the line and byte ranges `tessr resolve` gives, in the order of its first
+    occurrence in the row, its own `LEX-1` left out and `DOC-2.1` once; no `--list cites` line; `cited by` still
+    counted; its JSON's `cites` the same two items, and the MCP door's `brief` with `short` the same JSON."""
+    repo = row_cites_repo(world)
+    gadget_line, gadget = listed_cite(world, repo, "LEX-2", "Gadget", "lexicon", "docs/lexicon.md")
+    setup_line, setup = listed_cite(world, repo, "DOC-2.1", "Setup", "doc", "docs/doc/DOC-2.md")
+    short = brief(world, repo, "LEX-1", "--short")
+    assert short.code == 0, short.err
+    lines = short.out.rstrip("\n").split("\n")
+    assert block(lines, "== cites (") == ["== cites (2) ==", gadget_line, setup_line], \
+        f"the row's cites are not listed, in row order, once each, its own Address left out:\n{short.out}"
+    assert not any(line.startswith("list: ") and line.endswith("--list cites") for line in lines), short.out
+    long_json = brief(world, repo, "LEX-1", "--json").json()
+    assert [item["address"] for item in long_json["cites"]] == ["LEX-1", "LEX-2", "DOC-2.1"], \
+        f"the long brief's cites, which the short one lists from: {long_json['cites']}"
+    assert all(set(item) == {"address", "code", "title", "registry", "path", "line", "state"}
+               for item in long_json["cites"]), f"the long brief's items gained a field: {long_json['cites']}"
+    within, outside = split_citers(long_json)
+    expected_cited_by = by_registry(within)
+    assert block(lines, "== cited by (") == [f"== cited by ({expected_cited_by['total']}) =="] + [
+        f"  {count['registry'] if count['registry'] is not None else 'not in a numbered document'}: {count['count']}"
+        for count in expected_cited_by["counts"]], f"cited by is no longer counted:\n{short.out}"
+    text_at = lines.index("== text ==")
+    long_lines = brief(world, repo, "LEX-1").out.rstrip("\n").split("\n")
+    assert lines[:block_end(lines, text_at)] == long_lines[:block_end(long_lines, text_at)], \
+        f"the row's one line under == text == changed:\n{short.out}"
+    short_json = brief(world, repo, "LEX-1", "--short", "--json").json()
+    assert short_json["cites"] == [gadget, setup], f"the JSON's cites: {short_json['cites']}"
+    assert short_json["cited_by"] == expected_cited_by and short_json["outside_policy"] == by_registry(outside), \
+        f"the JSON's citers: {short_json['cited_by']}"
+    assert short_json == long_as_short(long_json, cites=[gadget, setup]), \
+        "the short JSON is the long JSON with its cites listed and the rest counted"
+    declare_mcp(world, repo, max_results=100)
+    session = Mcp(world, repo)
+    try:
+        served = session.data("brief", {"address": "LEX-1", "short": True})
+    finally:
+        assert session.close() == 0
+    again = brief(world, repo, "LEX-1", "--short", "--json").json()
+    assert served["bounds"]["truncated"] == [], served["bounds"]
+    assert {key: value for key, value in served.items() if key != "bounds"} == again, \
+        f"the MCP door's short brief is not tessr brief --short --json:\n{served['cites']}\n{again['cites']}"
+
+
+def block_end(lines: list[str], start: int) -> int:
+    """The index of the blank line that ends the block starting at `start`."""
+    return next((index for index in range(start, len(lines)) if lines[index] == ""), len(lines))
+
+
+def test_a_rows_cited_item_given_no_range_shows_its_state(world):
+    """AC-547, an item no range is given for: with `DOC-2` retired, `LEX-1`'s short brief prints `DOC-2.1`
+    as `  DOC-2.1 · Setup · doc · retired`, and its JSON item has `state` `retired` and no `lines` or `bytes`."""
+    repo = row_cites_repo(world)
+    retired = world.tessr(repo, "retire", "--now", "DOC-2", "--force", "--reason", "withdrawn")
+    assert retired.code == 0, retired.err
+    short = brief(world, repo, "LEX-1", "--short")
+    assert short.code == 0, short.err
+    gadget_line, gadget = listed_cite(world, repo, "LEX-2", "Gadget", "lexicon", "docs/lexicon.md")
+    assert block(short.out.rstrip("\n").split("\n"), "== cites (") == [
+        "== cites (2) ==", gadget_line, "  DOC-2.1 · Setup · doc · retired"], short.out
+    items = brief(world, repo, "LEX-1", "--short", "--json").json()["cites"]
+    assert items == [gadget, {"address": "DOC-2.1", "title": "Setup", "registry": "doc", "state": "retired",
+                              "path": "docs/doc/DOC-2.md"}], items
+
+
+def test_a_documents_short_brief_is_unchanged_by_row_cites(world):
+    """AC-547: `tessr brief DOC-2 --short`, as text and as JSON, still counts its cites and its citers
+    per Registry: a document's short brief is the long one counted (`long_as_short`), its text outlined."""
+    repo = row_cites_repo(world)
+    long_json = brief(world, repo, "DOC-2", "--json").json()
+    short_json = brief(world, repo, "DOC-2", "--short", "--json").json()
+    assert short_json == long_as_short(long_json, short_json["node"]["outline"]), short_json
+    short = brief(world, repo, "DOC-2", "--short").out.rstrip("\n").split("\n")
+    assert block(short, "== cites (") == ["== cites (0) =="], short
+    assert block(short, "== cited by (") == ["== cited by (1) ==", "  not in a numbered document: 1"], \
+        f"Widget's row, the one line citing DOC-2, is counted once as a row of no numbered document: {short}"
+
+
+def test_a_file_registrys_table_row_lists_its_cites_and_a_heading_row_counts_them(world):
+    """AC-547, a File registry's table row is a row: `LEX-3`, the Ledger's row of the text-keyed File
+    registry `lexicon`, lists `DEC-2.d4` and `DEC-1` with their ranges; a heading row, `WIP-1` of AC-78.b's fixture,
+    is outlined as a document is, and its cites stay counted."""
+    keyed = keyed_repo(world)
+    cites = [listed_cite(world, keyed, "DEC-2.d4", "D4", "dec", "docs/dec/DEC-2.md"),
+             listed_cite(world, keyed, "DEC-1", "One engine per clone", "dec", "docs/dec/DEC-1.md")]
+    short = brief(world, keyed, "LEX-3", "--short")
+    assert short.code == 0, short.err
+    assert block(short.out.rstrip("\n").split("\n"), "== cites (") == ["== cites (2) =="] + [line for line, _ in cites], \
+        short.out
+    long_json = brief(world, keyed, "LEX-3", "--json").json()
+    assert brief(world, keyed, "LEX-3", "--short", "--json").json() == long_as_short(
+        long_json, cites=[item for _, item in cites]), "a table row's short JSON lists its cites"
+    rows = row_table_repo(world, b"\n")
+    heading = brief(world, rows, "WIP-1", "--short", "--json").json()
+    assert "outline" in heading["node"] and heading["cites"] == {"total": 0, "counts": []}, \
+        f"a heading row is outlined and counts its cites: {heading['node']}, {heading['cites']}"
+
+
+def test_a_row_that_cites_nothing(world):
+    """AC-547, a row that cites nothing: `tessr brief LEX-2 --short` prints `== cites (0) ==` and no line under it, and
+    its JSON `cites` is `[]`."""
+    repo = row_cites_repo(world)
+    short = brief(world, repo, "LEX-2", "--short")
+    assert short.code == 0, short.err
+    assert block(short.out.rstrip("\n").split("\n"), "== cites (") == ["== cites (0) =="], short.out
+    assert brief(world, repo, "LEX-2", "--short", "--json").json()["cites"] == []
+
+
+def widget_also_writes(world, repo: Path, written: str) -> None:
+    """The fixture's variant where `Widget`'s row also writes `written` after its second `DOC-2.1`, committed."""
+    lexicon = repo / "docs/lexicon.md"
+    text = lexicon.read_text("utf-8")
+    assert text.count("and DOC-2.1 again.") == 1, text
+    lexicon.write_bytes(text.replace("and DOC-2.1 again.", f"and DOC-2.1 again, then {written}.").encode("utf-8"))
+    world.commit_all(repo, f"Widget's row also writes {written}")
+
+
+def test_a_cite_that_does_not_resolve_and_a_node_with_no_title(world):
+    """AC-547: on the variant where `Widget`'s row also writes `DOC-9`, never granted, the list ends with
+    `  DOC-9 · <code>`, the code the long brief prints beside it, its JSON item `address` `DOC-9` and that `code`,
+    with `title`, `registry`, `state` and `path` null. A node with no title in the tree, `LEX-2` once `Gadget` is
+    retired with its Entry, is printed without the title field, its JSON `title` null."""
+    repo = row_cites_repo(world)
+    widget_also_writes(world, repo, "DOC-9")
+    long_json = brief(world, repo, "LEX-1", "--json").json()
+    code = next(item["code"] for item in long_json["cites"] if item["address"] == "DOC-9")
+    assert code is not None, long_json["cites"]
+    gadget_line, gadget = listed_cite(world, repo, "LEX-2", "Gadget", "lexicon", "docs/lexicon.md")
+    setup_line, setup = listed_cite(world, repo, "DOC-2.1", "Setup", "doc", "docs/doc/DOC-2.md")
+    short = brief(world, repo, "LEX-1", "--short")
+    assert block(short.out.rstrip("\n").split("\n"), "== cites (") == [
+        "== cites (3) ==", gadget_line, setup_line, f"  DOC-9 · {code}"], short.out
+    items = brief(world, repo, "LEX-1", "--short", "--json").json()["cites"]
+    assert items == [gadget, setup, {"address": "DOC-9", "code": code, "title": None, "registry": None,
+                                     "state": None, "path": None}], items
+    retired = world.tessr(repo, "retire", "--now", "LEX-2", "--force", "--reason", "withdrawn")
+    assert retired.code == 0, retired.err
+    untitled = next(item for item in brief(world, repo, "LEX-1", "--short", "--json").json()["cites"]
+                    if item["address"] == "LEX-2")
+    assert untitled == {"address": "LEX-2", "title": None, "registry": "lexicon", "state": "retired",
+                        "path": "docs/lexicon.md"}, untitled
+    lines = brief(world, repo, "LEX-1", "--short").out.rstrip("\n").split("\n")
+    assert block(lines, "== cites (") == ["== cites (3) ==", "  LEX-2 · lexicon · retired", setup_line,
+                                          f"  DOC-9 · {code}"], lines
+
+
+PUB = "pub" + "::"
+"""The foreign Scope's prefix to an Address or a name, joined here so this file writes no scoped Citation of its own."""
+
+
+def test_a_foreign_cite_and_the_scopes_own_row(world):
+    """AC-547, a foreign cite: a Scope `pub` holding the fixture's files, its Global registry keyed `glossary`, its
+    store fetched; on the variant where `Widget`'s row writes `DOC-1` of `pub` (`PUB` before it), the item is written
+    so, its Registry `doc` of `pub`, with the path, lines and bytes `tessr resolve` prints for it, its JSON item carrying
+    `scope` `pub`; and the short brief of the Scope's own row, `Widget` of `pub`, lists its cites the same way, a row of
+    the Scope's own configuration, whose Global registry this repository does not declare."""
+    remote = world.seeded_remote(ROW_CITES_REGISTRIES.replace('name = "rowcites"', 'name = "pub"').replace(
+        'key = "lexicon"', 'key = "glossary"'), ROW_CITES_FILES)
+    pub = world.clone(remote, "pub-clone")
+    converged = world.tessr(pub, "setup", "converge")
+    assert converged.code == 0, converged.out + converged.err
+    repo = local_repo_with(world, ROW_CITES_FILES, name="rowcites",
+                           registries=ROW_CITES_REGISTRIES + f'\n[scopes.pub]\nurl = "{remote.as_posix()}"\n',
+                           adopt=("docs/doc",))
+    widget_also_writes(world, repo, f"{PUB}DOC-1")
+    fetched = world.tessr(repo, "system", "fetch")
+    assert fetched.code == 0 and "scope pub: fetched" in fetched.out, fetched.out + fetched.err
+
+    def foreign(address: str, title: str, registry: str, path: str) -> tuple[str, dict]:
+        found = world.tessr(repo, "resolve", address, "--json")
+        assert found.code == 0 and found.json()["scope"] == "pub", found.out + found.err
+        lines, spans = found.json()["lines"], found.json()["bytes"]
+        return (f"  {address} · {title} · {registry} · {path} · lines {lines[0]}-{lines[1]} · {spans[1] - spans[0]} "
+                f"bytes", {"address": address, "title": title, "registry": registry, "state": "bound", "path": path,
+                           "lines": lines, "bytes": spans, "scope": "pub"})
+
+    gadget_line, gadget = listed_cite(world, repo, "LEX-2", "Gadget", "lexicon", "docs/lexicon.md")
+    setup_line, setup = listed_cite(world, repo, "DOC-2.1", "Setup", "doc", "docs/doc/DOC-2.md")
+    first_line, first = foreign(f"{PUB}DOC-1", "First", f"{PUB}doc", "docs/doc/DOC-1.md")
+    short = brief(world, repo, "LEX-1", "--short")
+    assert block(short.out.rstrip("\n").split("\n"), "== cites (") == [
+        "== cites (3) ==", gadget_line, setup_line, first_line], short.out
+    assert brief(world, repo, "LEX-1", "--short", "--json").json()["cites"] == [gadget, setup, first]
+    own = [foreign(f"{PUB}LEX-2", "Gadget", f"{PUB}glossary", "docs/lexicon.md"),
+           foreign(f"{PUB}DOC-2.1", "Setup", f"{PUB}doc", "docs/doc/DOC-2.md")]
+    scope_row = brief(world, repo, f"{PUB}Widget", "--short")
+    assert scope_row.code == 0, scope_row.err
+    assert block(scope_row.out.rstrip("\n").split("\n"), "== cites (") == [
+        "== cites (2) =="] + [line for line, _ in own], scope_row.out
+    assert brief(world, repo, f"{PUB}Widget", "--short", "--json").json()["cites"] == [item for _, item in own]
+

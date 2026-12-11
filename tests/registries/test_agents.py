@@ -445,5 +445,7 @@ def test_the_lookup_skill_and_the_doors_brief_ask_for_the_short_brief_first():
     assert first < unbounded, "the skill names the unbounded long brief before the short one"
     assert "MCP door, which bounds every answer" in PLUGIN_SKILL, PLUGIN_SKILL
     [brief] = [tool for tool in TOOLS if tool["name"] == "brief"]
-    assert "Ask for the short brief first (short true)" in brief["description"], brief["description"]
-    assert "ask for the short brief first (short true)" in INSTRUCTIONS, INSTRUCTIONS
+    first_asked = "The short brief (short true) is a map, not the answer: the outline of a document, or what a row " \
+                  "cites, each with its path and lines. Ask for it first, then read the lines"
+    assert first_asked in brief["description"], brief["description"]
+    assert first_asked in INSTRUCTIONS, INSTRUCTIONS

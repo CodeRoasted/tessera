@@ -1581,3 +1581,40 @@ def test_a_refused_read_names_its_own_verb_in_the_refresh(world):
             assert "tessr check" not in text, (tool, text)
     finally:
         assert session.close() == 0
+
+
+# -- AC-548: a brief is where to read, not what to answer (ADR-12.2) -----------------------------------
+
+BRIEF_SENTENCES = ("brief: everything the repository declares about an address or a declared name, one hop each way. "
+                   "The short brief (short true) is a map, not the answer: the outline of a document, or what a row "
+                   "cites, each with its path and lines. Ask for it first, then read the lines that hold what you were "
+                   "asked, by path and line range, before you answer. ")
+"""The instructions' sentences on `brief`, byte for byte as AC-548 fixes them, its last space included."""
+BRIEF_DESCRIPTION = ("Everything the repository declares about an address or a declared name: the node's text, its cites "
+                     "and citers, and what one hop does not cover. The short brief (short true) is a map, not the "
+                     "answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it "
+                     "first, then read the lines that hold what you were asked before you answer: the long brief, the "
+                     "default, can be many times the node's text.")
+SHORT_DESCRIPTION = ("the short brief: the node's text as its outline (each addressed heading with its lines and bytes), "
+                     "a row's cites listed with their paths, lines and bytes, and the coverage and the other neighbours "
+                     "as counts per registry, with the commands that list them; default false")
+
+
+def test_the_door_says_a_brief_is_where_to_read(world):
+    """AC-548: the door's instructions hold `BRIEF_SENTENCES` in place of the sentence on `brief` they held,
+    between the sentences on `citers` and `check`, and no longer `then only what it does not answer`; `tools/list`
+    describes `brief` and its `short` property byte for byte."""
+    repo = brief_repo(world)
+    declare_mcp(world, repo)
+    session = Mcp(world, repo)
+    try:
+        instructions = session.initialized["result"]["instructions"]
+        listed = session.call("tools/list", {})["result"]["tools"]
+    finally:
+        assert session.close() == 0
+    assert ("cites: the addresses a node cites. citers: the citations of an address. " + BRIEF_SENTENCES
+            + "check: the verdict on a tree") in instructions, instructions
+    assert "then only what it does not answer" not in instructions, instructions
+    brief = next(tool for tool in listed if tool["name"] == "brief")
+    assert brief["description"] == BRIEF_DESCRIPTION, brief["description"]
+    assert brief["inputSchema"]["properties"]["short"]["description"] == SHORT_DESCRIPTION, brief["inputSchema"]

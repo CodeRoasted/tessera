@@ -118,7 +118,7 @@ git add . && git commit -q -m "Set up Tessera for agents" && git push -q origin 
 
 ```
 $ tessr system hint "how do cache reads expire?"
-tessr system hint: declared addresses this prompt names. Pointers, not answers: read one with tessr brief <address or name> before relying on it.
+tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.
 - "Cache" (name "cache")
 - DEC-2 "Cache reads" (title words "cache reads")
 ```
@@ -128,7 +128,7 @@ nothing. A mistyped id gets the near miss:
 
 ```
 $ tessr system hint "what does DEC-20 say?"
-tessr system hint: declared addresses this prompt names. Pointers, not answers: read one with tessr brief <address or name> before relying on it.
+tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.
 - DEC-2 "Cache reads" (did you mean, for "DEC-20")
 ```
 
@@ -159,7 +159,7 @@ It has seven tools:
 
 | Tool | Answers |
 |---|---|
-| `brief` | everything declared about an Address or a name, one hop each way; with `short`, as counts |
+| `brief` | everything declared about an Address or a name, one hop each way; with `short`, as counts, a row's cites as the lines to read |
 | `resolve` | the file and lines of one Address |
 | `cites`, `citers` | what an Address cites, and what cites it |
 | `check` | the verdict on a tree; with `changed`, on the agent's own edits |

@@ -174,7 +174,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
   which the text at its range does not hold.
 - A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
 - `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
-  `brief` without `short` lists them.
+  `brief` without `short` lists them, and lists a row's cites with the lines to read (UGD-4.7.1).
 - Every request carries the bounds the admission returned (UG-6.4).
 
 ### 3.2. What a call answers

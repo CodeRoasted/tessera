@@ -114,6 +114,35 @@ list: tessr brief DEC-1
 Run a `list:` line as printed to read one block alone. The outline doubles as a table of the Address of every section,
 ready to cite.
 
+A declared name's row has no headings to outline. Its short brief keeps the row and lists what the row cites, each
+with its path, its lines and its size, so you know which lines to read next:
+
+```
+$ tessr brief Cache --short
+stamp: worktree 782b927a36e8 · default branch 782b927a36e8 · ledgers c65b6f1e9f59
+resolved: name "Cache"
+node: Cache · lexicon (Lexicon) · docs/glossary.md:5-5 · bound
+
+== text ==
+| Name | Aliases | Meaning |
+|---|---|---|
+| Cache |  | The read cache that DEC-2 decides. |
+
+== cites (1) ==
+  DEC-2 · Cache reads · decisions · docs/decisions/DEC-2-cache-reads.md · lines 1-5 · 110 bytes
+
+== cited by (2) ==
+  decisions: 2
+
+== coverage ==
+beyond one hop: 1 address cited by neighbours, 2 citers of neighbours
+case variants (1)
+equal titles: none
+excluded from citation scope: 0 files, 0 hold case variants
+list: tessr brief Cache --list cited-by
+list: tessr brief Cache
+```
+
 ## 3. Briefing what you are about to commit
 
 A brief describes your working tree unless you say otherwise. `--tree staged` reads what your next commit records,

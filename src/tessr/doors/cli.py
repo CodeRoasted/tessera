@@ -3276,11 +3276,27 @@ def _counted_block(counted: dict[str, Any]) -> list[str]:
             for count in counted["counts"]]
 
 
+def _row_cite_line(item: dict[str, Any]) -> str:
+    """One item of a row's short brief's `== cites` block (ADR-10.2): `  <address> · <title> · <registry> · <path> ·
+    lines <a>-<b> · <n> bytes`, the ranges `tessr resolve` gives; an item given no range ends with its state in place
+    of its path and ranges, one that does not resolve is `  <address> · <code>`, as the long brief prints it; a node
+    with no title in the tree shows none."""
+    if "code" in item:
+        return f"  {item['address']} · {item['code']}"
+    parts = [item["address"], *([item["title"]] if item["title"] is not None else []), item["registry"]]
+    if "lines" in item:
+        parts += [item["path"], f"lines {item['lines'][0]}-{item['lines'][1]}",
+                  f"{item['bytes'][1] - item['bytes'][0]} bytes"]
+    else:
+        parts.append(item["state"])
+    return "  " + " · ".join(parts)
+
+
 def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     """The long brief's text rendering (UGD-4) of the API response's fields, its stamp first, as one line or under
     `verbose` in full (ADR-26.2.20); a short brief (UG-4.2, ADR-10.2) prints its node's outline in place of its text,
     one line per outlined node indented two spaces per depth, its neighbour blocks as counts per
-    Registry and its coverage's case variants and equal titles as counts with no location, a zero count as the long
+    Registry, but a row's cites one line each (`_row_cite_line`), and its coverage's case variants and equal titles as counts with no location, a zero count as the long
     brief prints it, then its `list:` lines. A neighbour list's page (`tessr brief <address> --list`) prints that block
     alone (`brief_page_text`). `paint` colours its `next:` line, never the text it quotes."""
     if "page" in payload:
@@ -3312,10 +3328,14 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
         else:
             text = node["text"][:-1] if node["text"].endswith("\n") else node["text"]
             lines += text.split("\n") if text else []
-    short = isinstance(payload["cites"], dict)
+    short = isinstance(payload["cited_by"], dict)
     if short:
         for field in ("cites", "cited_by", "outside_policy"):
             counted = payload[field]
+            if isinstance(counted, list):
+                lines += ["", f"== {NEIGHBOUR_HEADINGS[field]} ({len(counted)}) =="] + [_row_cite_line(item)
+                                                                                     for item in counted]
+                continue
             if field == "outside_policy" and not counted["total"]:
                 continue
             lines += ["", f"== {NEIGHBOUR_HEADINGS[field]} ({counted['total']}) =="] + _counted_block(counted)

@@ -351,6 +351,7 @@ excluded from citation scope: 0 files
 | any other Citer, a row of the Global registry's Declaring file included | two spaces, then `<path>:<line> · not in a numbered document` |
 | an outlined node of `--short` | `<address> · <title> · lines <a>-<b> · <n> bytes`, two more spaces of indent per level below the node (UG-4.2) |
 | a count of `--short` | two spaces, then `<registry>: <count>`, or `not in a numbered document: <count>` (UG-4.2) |
+| a row's cited node under `--short` | two spaces, then `<address> · <title> · <registry> · <path> · lines <a>-<b> · <n> bytes`, the ranges `tessr resolve` gives; a node given no range, retired or removed, `<address> · <title> · <registry> · <state>`; a node the tree shows no title for, with none; an Address that does not resolve, `<address> · <code>` (UG-4.2) |
 | `--short`'s last lines | `list: tessr brief <address> --list <block>`, then `list: tessr brief <address>` (UG-4.2) |
 
 With `--verbose`, the stamp is printed in full, its three lines in place of its one:
@@ -420,6 +421,10 @@ cell under its header, split the row's line by GFM's cell rules, `\|` being an e
 - `cites` and `cited_by` are replaced by `{"total", "counts": [{"registry", "count"}]}`, the counts in the text's order,
   `null` for no Registry. `cited_by` counts the citers within the cited Entry's Cite-from policy alone.
   `outside_policy`, in the same shape, counts the others.
+- A row's `cites` (a Global entry's, or a File registry's table row) stay a list, in the row's order, its own Address
+  left out: one `{"address", "title", "registry", "state", "path", "lines": [a, b], "bytes": [start, end]}` per cited
+  node, `lines` and `bytes` the ranges `tessr resolve` gives, and absent from a node given no range. An Address that does
+  not resolve keeps its `code`, and a foreign one its `scope`. No `list` command lists a row's cites.
 - `list` holds the `list:` commands, in order. Each names the node by its Address, a Global entry's number included, as
   a program passes back what an answer gave it: `"tessr brief TERM-1 --list cites"` for `Cache`.
 

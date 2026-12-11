@@ -24,8 +24,9 @@ read only, deterministic.
 - **Titles**: a section's title is its node title (UGD-8.3); a row's, its row title (UG-12.5); an entry
   document's, its root title heading on one line, less the `<id> — ` lead `tessr mint` writes.
 
-- **The short brief's first stage** (UG-4.2): the long brief with its case variants and equal titles
-  replaced by their counts, and `list`, the command of the long brief that lists them, when a count is not zero.
+- **The short brief** (UG-4.2, ADR-10.2): the long brief with a document's text outlined, its case variants,
+  equal titles and neighbours replaced by their counts, but a row's cites listed with the ranges `tessr resolve` gives,
+  and `list`, the commands of the long brief that list what a count stands for, when a count is not zero.
 
 Every list is sorted by a total order over repository paths (UTF-8 bytes), lines and addresses; the coordinate
 stamp is the caller's (`check.stamp`)."""
@@ -712,10 +713,11 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
     return named
 
 
-def describe(graph: Graph, address: str, place: str | None) -> dict[str, Any]:
+def describe(graph: Graph, address: str, place: str | None, ranged: bool = False) -> dict[str, Any]:
     """A cited address: title, registry, path and first line of its node, and state; a dangling one, its code. A
     removed entry cited from `place`, the place the citing node lies in (`entries.places`), resolves where its
-    registry's cite-from policy admits that place, as `check` judges it (UG-13.2), with no title, path or line."""
+    registry's cite-from policy admits that place, as `check` judges it (UG-13.2), with no title, path or line. With
+    `ranged`, a node `tessr resolve` gives a range also carries it, `lines` and `bytes` (`row_cites`, ADR-10.2)."""
     try:
         found = graph.resolve(address)
     except TesseraError as exc:
@@ -726,22 +728,25 @@ def describe(graph: Graph, address: str, place: str | None) -> dict[str, Any]:
                     "line": None, "state": REMOVED}
         return {"address": address, "code": exc.diagnostics[0].code, "title": None, "registry": None, "path": None,
                 "line": None, "state": None}
+    ranges = {"lines": found["lines"], "bytes": found["bytes"]} if ranged and "lines" in found else {}
     if graph.is_global(found["address"]):
         row = global_row(graph.tree, graph.names, grammar.parse(found["address"]).number)
         shown = row is not None and found["state"] != RETIRED
         return {"address": found["address"], "code": None, "title": row["name"] if shown else None,
                 "registry": found["registry"], "path": found.get("path"), "line": row["line"] if shown else None,
-                "state": found["state"]}
+                "state": found["state"], **ranges}
     span = graph.span_of(found["address"])
     return {"address": found["address"], "code": None, "title": span.title if span is not None else None,
             "registry": found["registry"], "path": found.get("path"),
-            "line": span.line if span is not None and found["state"] != RETIRED else None, "state": found["state"]}
+            "line": span.line if span is not None and found["state"] != RETIRED else None, "state": found["state"],
+            **ranges}
 
 
-def cites_on(graph: Graph, lines: tuple[str, int, int] | None) -> list[dict[str, Any]]:
+def cites_on(graph: Graph, lines: tuple[str, int, int] | None, ranged: bool = False) -> list[dict[str, Any]]:
     """What the node on `lines` (its path, first and last line) cites, one hop out, by address, by name and by link
     edge (ADR-7.2), in first-occurrence order (UG-4 item 2), each foreign Citation with its scope (`scopes.cited`,
-    ADR-33.2.9); nothing for no node. An item carries no `kind` (ADR-23.2.1)."""
+    ADR-33.2.9); nothing for no node. An item carries no `kind` (ADR-23.2.1). With `ranged`, each item `tessr resolve`
+    gives a range carries it (`describe`)."""
     if lines is None:
         return []
     path, first, last = lines
@@ -752,13 +757,13 @@ def cites_on(graph: Graph, lines: tuple[str, int, int] | None) -> list[dict[str,
     found += [edge for edge in graph.link_edges if edge.path == path and first <= edge.line <= last]
     place = places(graph.judgements)(path, first)
     foreign = scopes.cited(graph, [citation for citation in [*graph.table.foreign, *graph.table.foreign_names]
-                                   if citation.path == path and first <= citation.line <= last])
+                                   if citation.path == path and first <= citation.line <= last], ranged)
     listed: dict[str, dict[str, Any] | None] = {}
     for _, _, address, item in sorted([*((citation.line, citation.start, citation.address, None) for citation in found),
                                        *((line, start, item["address"], item) for line, start, item in foreign)],
                                       key=lambda held: (held[0], held[1])):
         listed.setdefault(address, item)
-    return [item if item is not None else describe(graph, address, place) for address, item in listed.items()]
+    return [item if item is not None else describe(graph, address, place, ranged) for address, item in listed.items()]
 
 
 def _node_lines(graph: Graph, address: str) -> tuple[str, int, int] | None:
@@ -836,21 +841,47 @@ def _counts(items: list[dict[str, Any]]) -> dict[str, Any]:
                                             for key in [*keys, *([None] if None in tally else [])]]}
 
 
-def counted(payload: dict[str, Any]) -> dict[str, Any]:
+def row_node(state: DesiredState, key: str) -> bool:
+    """Whether a node of the Registry `key` of `state` is a row (ADR-10.2): a Global entry's, or a File registry's
+    table row, whose short brief lists what it cites (`row_cites`) where a document's counts it."""
+    if state.names is not None and key == state.names.key:
+        return True
+    registry = state.registries[key]
+    return registry.is_file and registry.rows is not None and registry.rows.on == TABLE
+
+
+ROW_CITE = ("address", "title", "registry", "state", "path", "lines", "bytes")
+"""The fields of an item of a row's short brief's `cites` (ADR-10.2), `lines` and `bytes` only where `tessr resolve`
+gives a range; an item that does not resolve keeps its `code` in their place, a foreign one its `scope`."""
+
+
+def row_cites(items: list[dict[str, Any]], own: str) -> list[dict[str, Any]]:
+    """A row's cites as its short brief lists them (ADR-10.2): each item of the long brief's (`cites_on`, `ranged`)
+    but the node's own Address, `own`, with the fields `ROW_CITE` names, then its `code` when it does not resolve and
+    its `scope` when it is foreign."""
+    return [{key: item[key] for key in (*ROW_CITE, "code", "scope") if key in item
+             and (key != "code" or item[key] is not None)} for item in items if item["address"] != own]
+
+
+def counted(payload: dict[str, Any], row: bool = False) -> dict[str, Any]:
     """The short brief of a long brief (UG-4.2, AC-199, ADR-10.2): `coverage.case_variants` and
     `coverage.equal_titles` as counts (`case_variants` stays None for a node that is no global entry); `cites`,
     `cited_by` and `outside_policy` as counts per Registry (`_counts`), the citers within and outside the node's
-    cite-from policy apart; and `list`, the commands that list what a count stands for, in block order: each
-    neighbour list counted above zero, then the long brief of the node, once, when the node is outlined (`outline`) or a
-    coverage count is not zero. Every other
+    cite-from policy apart, but a `row`'s `cites` listed (`row_cites`, its long brief built `ranged`); and `list`, the
+    commands that list what a count stands for, in block order: each neighbour list counted above zero, then the long
+    brief of the node, once, when the node is outlined (`outline`) or a coverage count is not zero. Every other
     field is the long brief's. A foreign brief's commands write its node's Address with its scope (ADR-33.2.10)."""
     address = (f"{payload['scope']}::" if "scope" in payload else "") + payload["node"]["address"]
     coverage = dict(payload["coverage"])
     variants = coverage["case_variants"]
     coverage["case_variants"] = None if variants is None else len(variants)
     coverage["equal_titles"] = len(coverage["equal_titles"])
-    counts = {field: _counts(neighbours(payload, field)) for field in NEIGHBOURS}
-    commands = [f"tessr brief {address} --list {LIST_WORDS[field]}" for field in NEIGHBOURS if counts[field]["total"]]
+    counts: dict[str, Any] = {field: _counts(neighbours(payload, field)) for field in NEIGHBOURS
+                              if not (row and field == CITES)}
+    commands = [f"tessr brief {address} --list {LIST_WORDS[field]}" for field in NEIGHBOURS
+                if field in counts and counts[field]["total"]]
+    if row:
+        counts[CITES] = row_cites(payload[CITES], address)
     if "outline" in payload["node"] or coverage["case_variants"] or coverage["equal_titles"]:
         commands.append(f"tessr brief {address}")
     return {**payload, **counts, "coverage": coverage, "list": commands}
@@ -990,7 +1021,7 @@ def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
           heads: dict[str, ledger.LedgerHead | None], argument: str, fetched: bool = False,
           short: bool = False, beyond_citers: Callable[[str, list[Span]], int] | None = None) -> dict[str, Any]:
     """The long brief of `argument` (UG-4); with `short`, its node's text replaced by its `outline` when it has one
-    (ADR-10.2), the rest for `counted` to count. `beyond_citers`, given the node's Address and its neighbours, counts
+    and a row's cites carrying their ranges (`row_node`, `cites_on`), the rest for `counted` to count. `beyond_citers`, given the node's Address and its neighbours, counts
     `coverage.beyond.citers` in place of the tree's own citations of them: a foreign brief's, which counts this
     repository's (ADR-33.2.9)."""
     graph = Graph(git, index, state, tree, heads, fetched)
@@ -1000,7 +1031,7 @@ def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
         raise suggestions.suggested(graph, argument, refusal) from None
     address = resolved["address"]
     node, registry, own = node_of(graph, address)
-    cites = cites_on(graph, own)
+    cites = cites_on(graph, own, short and row_node(state, node["registry"]))
     cited_by = citers_of(graph, address, registry)
     neighbours = neighbour_spans(graph, cites, cited_by)
     citer_addresses = {item["address"] for group in cited_by for item in group["citers"] if item["address"] is not None}
