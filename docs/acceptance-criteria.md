@@ -13003,7 +13003,7 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 
 ## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
-Decided, not built: ADR-10.2, the short brief of a row.
+Decided, not built: the short brief of a row lists what the row cites.
 
 The fixture is a repository in local mode with a directory Registry `doc`, prefix `DOC`, whose Entry `DOC-2` holds the
 section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table declares two names:
