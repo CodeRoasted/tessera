@@ -153,4 +153,3 @@ must never change shared state, and must be closable at once without stopping th
 - AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
 - AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id
 - AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
-- AC-draft-522676-4 — The Prompt hint and the MCP door at the folder above their clone name the clone they read

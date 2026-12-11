@@ -184,4 +184,3 @@ with its own working tree, and the door does not know which one the session is a
 - AC-draft-522676-5 — With several Tessera clones below the folder, or more entries than the search reads, no clone is read
 - AC-draft-522676-6 — A command that changes a clone is refused at the folder above it, and its next line runs it inside
 - AC-draft-522676-7 — E-CONFIG-SOURCE's next line says what the HEAD commit holds
-- AC-205 — The Prompt hint's latency is measured

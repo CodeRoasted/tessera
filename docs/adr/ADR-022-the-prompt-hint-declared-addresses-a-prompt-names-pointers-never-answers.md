@@ -571,4 +571,3 @@ for good: that is a choice about the lexicon, not about the hint.
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
-- AC-draft-522676-4 — The Prompt hint and the MCP door at the folder above their clone name the clone they read
