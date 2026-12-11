@@ -92,12 +92,15 @@ def _meant(items: tuple[dict[str, Any], ...]) -> str:
     return SEVERAL_NEXT
 
 
-def candidates(graph: Graph, argument: str, code: str) -> tuple[dict[str, Any], ...]:
+def candidates(graph: Graph, argument: str, code: str,
+               excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
     """The suggestions of the resolution refusal `code` for `argument`, nearest first, at most `LIMIT`: the one
-    candidate function of "did you mean", read by refusals and by the prompt hint's near class (ADR-22)."""
+    candidate function of "did you mean", read by refusals and by the prompt hint's near class (ADR-22), which passes
+    as `excluded` the Addresses that are no candidate (the project's own Entry, ADR-22.2)."""
     ranked = {"E-RESOLVE-UNKNOWN": _unknown, "E-RESOLVE-SECTION": _section, "E-RESOLVE-ADDRESS": _address,
               "E-BRIEF-TERM": _term}[code](graph, argument)
-    return tuple(_item(graph, argument, address, title, why) for _, address, title, why in ranked[:LIMIT])
+    kept = [item for item in ranked if item[1] not in excluded]
+    return tuple(_item(graph, argument, address, title, why) for _, address, title, why in kept[:LIMIT])
 
 
 def _item(graph: Graph, argument: str, address: str, title: str | None, why: str) -> dict[str, Any]:
