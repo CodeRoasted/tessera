@@ -84,8 +84,10 @@ INSTRUCTIONS = (
     "Tessera answers questions about this repository's registries of numbered documents. "
     "resolve: the file, byte range and line range of one address. "
     "cites: the addresses a node cites. citers: the citations of an address. "
-    "brief: everything the repository declares about an address or a declared name, one hop each way; ask for the "
-    "short brief first (short true), then only what it does not answer. "
+    "brief: everything the repository declares about an address or a declared name, one hop each way. The short brief "
+    "(short true) is a map, not the answer: the outline of a document, or what a row cites, each with its path and "
+    "lines. Ask for it first, then read the lines that hold what you were asked, by path and line range, before you "
+    "answer. "
     "check: the verdict on a tree, every refused citation and entry. "
     "list: every allocated number of one registry with its title, state, path and line. "
     "kinds: every declared registry and the address forms it serves. "
@@ -124,15 +126,17 @@ TOOLS: list[dict[str, Any]] = [
                     "tree; columns in Unicode code points.",
           {"address": _ADDRESS, "offset": _OFFSET}, ["address"]),
     _tool("brief", "Everything the repository declares about an address or a declared name: the node's text, its "
-                   "cites and citers, and what one hop does not cover. Ask for the short brief first (short true), then "
-                   "only the list or the section you need: the long brief, the default, can be many times the node's "
-                   "text.",
+                   "cites and citers, and what one hop does not cover. The short brief (short true) is a map, not the "
+                   "answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it "
+                   "first, then read the lines that hold what you were asked before you answer: the long brief, the "
+                   "default, can be many times the node's text.",
           {"address": {**_ADDRESS, "description": f"{_ADDRESS['description']}, or a declared name"},
            "tree": _TREE,
            "short": {"type": "boolean", "description": "the short brief: the node's text as its outline (each "
-                                                       "addressed heading with its lines and bytes), the coverage and "
-                                                       "the neighbours (cites, cited_by, outside_policy) as counts per "
-                                                       "registry, with the commands that list them; default false"},
+                                                       "addressed heading with its lines and bytes), a row's cites "
+                                                       "listed with their paths, lines and bytes, and the coverage and "
+                                                       "the other neighbours as counts per registry, with the commands "
+                                                       "that list them; default false"},
            "list": {"type": "string", "enum": list(BRIEF_LISTS),
                     "description": "one list of the long brief, read alone from offset: a coverage list, or cites, "
                                    "cited_by or outside_policy, each citer carrying the address it cites (cited); a "

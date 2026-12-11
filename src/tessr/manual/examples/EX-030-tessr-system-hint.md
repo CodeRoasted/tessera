@@ -21,6 +21,6 @@ tessr init > /dev/null
 
 ```console
 $ tessr system hint "Why did we pick git in DEC-1?"
-tessr system hint: declared addresses this prompt names. Pointers, not answers: read one with tessr brief <address or name> before relying on it.
+tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.
 - DEC-1 "Use git"
 ```

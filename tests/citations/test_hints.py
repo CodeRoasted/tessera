@@ -236,6 +236,51 @@ def test_ac202_the_byte_bound_leaves_items_out():
     assert notes.cut_title("é" * 60) == ("é" * 48 + "…", True)
 
 
+# -- AC-548: a brief is where to read, not what to answer (ADR-22.2) ---------------------------------------
+
+WHERE_TO_READ = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address "
+                 "or name> shows where each is written; read those lines before you answer.")
+"""The hint's header, byte for byte as AC-548 fixes it: 174 bytes."""
+
+
+def test_the_hint_header_says_a_brief_is_where_to_read(world):
+    """AC-548: the note's header is `WHERE_TO_READ`, 174 bytes, through the hook and the command line; the
+    note of AC-202's prompt changes in that line alone (its other lines are `GOLDEN`'s), and its notice not at all."""
+    assert HEADER == WHERE_TO_READ and len(WHERE_TO_READ.encode("utf-8")) == 174, HEADER
+    repo = hint_repo(world)
+    printed = hook_answer(world, repo, f"look at {EIGHT}")
+    note = printed["hookSpecificOutput"]["additionalContext"].split("\n")
+    assert note[0] == WHERE_TO_READ and note[1:] == GOLDEN.split("\n")[1:], "\n".join(note)
+    assert printed["systemMessage"] == FIVE, printed["systemMessage"]
+    assert world.tessr(repo, "system", "hint", f"look at {EIGHT}").out.split("\n")[0] == WHERE_TO_READ
+
+
+LONG_NAMES = {alias: f"{alias.capitalize()} αρχείο κάθε τμήματος του ημερολογίου πριν τη συμπίεση"
+              for alias in ("alpha", "bravo", "charlie", "delta", "echo")}
+"""Five Global entries, each named with more than 96 bytes of UTF-8 within a name's 64 code points, and matched by an
+alias of at most 32 bytes."""
+
+
+def test_five_items_titled_over_96_bytes_still_fit_the_note(world):
+    """AC-548, the note still fits: a prompt naming five entries, each titled with more than 96 bytes and
+    matched by a name of at most 32 bytes, prints a note of at most 1 024 bytes of UTF-8 that shows all five items,
+    with no `(+<k> not shown)` line."""
+    assert all(len(name.encode("utf-8")) > notes.TITLE_BYTES for name in LONG_NAMES.values())
+    assert all(len(alias.encode("utf-8")) <= 32 for alias in LONG_NAMES)
+    registries = REGISTRIES.replace('column = "Term"\n', 'column = "Term"\naliases = "Aliases"\n')
+    rows = "".join(f"| {name} | {alias} | A long name. |\n" for alias, name in LONG_NAMES.items())
+    repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n\nBody.\n",
+                                   "docs/lexicon.md": f"# Lexicon\n\n| Term | Aliases | Meaning |\n|---|---|---|\n{rows}"},
+                           registries=registries, adopt=("docs/dec",), name="long-names")
+    printed = hook_answer(world, repo, "compare " + " and ".join(LONG_NAMES))
+    note = printed["hookSpecificOutput"]["additionalContext"]
+    lines = note.split("\n")
+    assert len(note.encode("utf-8")) <= notes.MAX_BYTES and lines[0] == WHERE_TO_READ, (len(note.encode()), note)
+    assert len(lines) == 6 and not any("not shown" in line for line in lines), note
+    assert all(line.startswith(f'- "{alias.capitalize()} αρχείο') and line.endswith(f'(name "{alias}")')
+               for line, alias in zip(lines[1:], LONG_NAMES)), note
+
+
 # -- AC-204 ---------------------------------------------------------------------------------------------------------
 
 def test_ac204_byte_identical_in_two_clones_and_after_an_index_rebuild(world):
