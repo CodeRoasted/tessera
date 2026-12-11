@@ -226,6 +226,28 @@ def _spans_of(block: Block, refmap: dict[str, tuple[str, str]], spans: dict[int,
                     (content.column + max(low, first) - first, content.column + min(high, last) - first))
 
 
+def markdown_code(document: Document) -> tuple[set[int], dict[int, list[tuple[int, int]]]]:
+    """A document's markdown code (Q2): the lines of its code blocks, fenced or indented, and the code spans of its
+    paragraphs, headings and table cells, by line, as character ranges of their source lines; what the Prompt hint's
+    misspellings read outside (ADR-22.2.2)."""
+    lines: set[int] = set()
+    spans: dict[int, list[tuple[int, int]]] = {}
+
+    def visit(block: Block) -> None:
+        if block.kind == "code_block":
+            lines.update(range(block.start_line, max(block.end_line, block.start_line) + 1))
+            return
+        if block.kind in ("paragraph", "heading") and block.lines:
+            _spans_of(block, document.refmap, spans)
+        if block.kind == "table":
+            _cell_spans(block, document.refmap, spans)
+        for child in block.children:
+            visit(child)
+
+    visit(document.root)
+    return lines, spans
+
+
 def _cell_spans(block: Block, refmap: dict[str, tuple[str, str]], spans: dict[int, list[tuple[int, int]]]) -> None:
     """The code spans of every cell of a table, each cell parsed on its own (GFM splits cells first)."""
     for content in block.lines:

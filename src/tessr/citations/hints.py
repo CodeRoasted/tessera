@@ -70,10 +70,12 @@ from ..documents import address as grammar
 from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
 from ..foundation.gitio import failed
 from ..foundation.slug import slug, token_set, words
+from ..foundation.spelling import distance
+from ..documents.markdown import parse
 from ..registries.entries import BOUND, REMOVED, RETIRED
 from ..registries.ledger import ACTIVE
 from . import naming, scopes, suggestions
-from .citations import foreign_line, scan_line
+from .citations import foreign_line, markdown_code, scan_line
 from .resolution import global_row, relaxed_reading, unpadded
 
 if TYPE_CHECKING:
@@ -93,6 +95,39 @@ UNRESOLVED = notes.UNRESOLVED
 _SHAPED = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Za-z][A-Za-z0-9]{0,7}-0*[1-9][0-9]*")
 _QUOTED = re.compile(r"`([^`\n]+)`|\"([^\"\n]+)\"")
 _SPACE = re.compile("[\t\n\v\f\r ]+")
+_LINE_END = re.compile("\r\n|\n|\r")
+PLURAL_MIN = 4
+"""The code points a name's token holds at least to match with `es` after it, and, ending in `y`, with `ies` in place
+of its `y` (ADR-22.2.2)."""
+MISSPELT_MIN = 5
+"""The code points a prompt word and a name's token each hold at least for the word to be read as its misspelling
+(ADR-22.2.2)."""
+
+
+def plurals(token: str) -> tuple[str, ...]:
+    """The plural forms a name's token also matches in the name class (ADR-22.2.2): `s` after it; for a token of at
+    least `PLURAL_MIN` code points, `es` after it, and `ies` in place of a final `y`."""
+    forms = [token + "s"]
+    if len(token) >= PLURAL_MIN:
+        forms.append(token + "es")
+        if token.endswith("y"):
+            forms.append(token[:-1] + "ies")
+    return tuple(forms)
+
+
+def _written_as(written: str, token: str) -> bool:
+    """Whether the prompt's token `written` is a name's `token`, or one of its `plurals`."""
+    return written == token or written in plurals(token)
+
+
+def _code_ranges(text: str) -> list[tuple[int, int]]:
+    """The prompt's markdown code (`citations.markdown_code`) as character ranges of `text`: each line of a code block
+    whole, and each code span."""
+    starts = [0, *(match.end() for match in _LINE_END.finditer(text))]
+    lines, spans = markdown_code(parse(text.encode("utf-8"), tables=True))
+    out = [(starts[line - 1], starts[line] if line < len(starts) else len(text)) for line in lines]
+    out += [(starts[line - 1] + low, starts[line - 1] + high) for line, ranges in spans.items() for low, high in ranges]
+    return out
 
 
 def judged_text(text: str) -> str | None:
@@ -152,6 +187,9 @@ class _Matcher:
         self.text = text
         self.own = own_entries(graph)
         """The project's own Entry, no item of the name or near classes and no near candidate (ADR-22.2)."""
+        self.keys: list[tuple[str, str | None, list[str]]] = []
+        """Each name the name class reads (`names`): its Entry's Address, the Entry's primary name and its tokens."""
+        self._index: dict[tuple[str, int], list[tuple[str, int, int]]] | None = None
         self.tokens = words(text, graph.state.slugs)
         self.starts: dict[str, list[int]] = {}
         for position, (token, _, _) in enumerate(self.tokens):
@@ -238,13 +276,15 @@ class _Matcher:
         return found, misses
 
     def _occurrences(self, wanted: list[str]) -> list[int]:
-        """Every position at which `wanted` occurs contiguous in the prompt's tokens and N4 does not refuse its text
-        (`naming.in_path`): no `/` or `\\` just before or after it, no `.` and a word character just after it."""
+        """Every position at which `wanted` occurs contiguous in the prompt's tokens, each token as written or in one of
+        its `plurals` (ADR-22.2.2), and N4 does not refuse its text (`naming.in_path`): no `/` or `\\` just before or
+        after it, no `.` and a word character just after it."""
         width = len(wanted)
         found = []
-        for position in self.starts.get(wanted[0], ()):
+        for position in sorted({position for form in (wanted[0], *plurals(wanted[0]))
+                                for position in self.starts.get(form, ())}):
             if position + width <= len(self.tokens) and all(
-                    self.tokens[position + offset][0] == wanted[offset] for offset in range(1, width)):
+                    _written_as(self.tokens[position + offset][0], wanted[offset]) for offset in range(1, width)):
                 _, start, end = self.span(position, position + width - 1)
                 if not naming.in_path(self.text, start, end):
                     found.append(position)
@@ -277,6 +317,7 @@ class _Matcher:
                     row = global_row(graph.tree, judgement, bound.number)
                     titles[bound.number] = row["name"] if row is not None else None
                 keys.append((held[name], titles[bound.number], slug(name, state.slugs).split("-")))
+        self.keys = keys
         at: dict[int, list[tuple[int, str, str | None]]] = {}
         for entry_id, title, key in keys:
             for position in self._occurrences(key):
@@ -343,8 +384,11 @@ class _Matcher:
                                for token, documents, titles in anchor])))
         return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
 
-    def near(self, misses: list[tuple[int, str, str]]) -> list[dict[str, Any]]:
+    def near(self, misses: list[tuple[int, str, str]], table: Titles | None) -> list[dict[str, Any]]:
+        """Class 4: "did you mean" for each address-shaped span that does not resolve and each quoted span, in prompt
+        order, then the prompt's misspellings of a name (`misspelt`), which `table` the title table's words guard."""
         spans = list(misses)
+        read: list[tuple[int, int]] = []
         for match in _QUOTED.finditer(self.text):
             group = 1 if match.group(1) is not None else 2
             inner, start, end = match.group(group), match.start(group), match.end(group)
@@ -353,6 +397,7 @@ class _Matcher:
             if any(low < end and start < high for low, high in self.matched):
                 continue
             spans.append((start, inner, "E-BRIEF-TERM"))
+            read.append((start, end))
         out = []
         for start, argument, code in sorted(spans, key=lambda item: item[0]):
             if code == FORMER:
@@ -367,7 +412,74 @@ class _Matcher:
                 named = self.graph.is_global(suggestion["address"])
                 why = f'did you mean, for "{_quoted(argument)}"' + (f"; {_successor_why(chain, named)}" if retired else "")
                 out.append(_item(suggestion["address"], suggestion["title"], NEAR, argument, why, chain))
-        return out
+        return out + (self.misspelt(table, read) if table is not None else [])
+
+    def _spellings(self) -> dict[tuple[str, int], list[tuple[str, int, int]]]:
+        """Each token of at least `MISSPELT_MIN` code points of a name the name class reads, the project's own Entry's
+        left out, by its first code point and its length: the token, its name's place in `keys` and its place in the
+        name (ADR-22.2.2); built once, after `names`."""
+        if self._index is not None:
+            return self._index
+        index: dict[tuple[str, int], list[tuple[str, int, int]]] = {}
+        for place, (entry_id, _, tokens) in enumerate(self.keys):
+            if entry_id in self.own:
+                continue
+            for at, token in enumerate(tokens):
+                if len(token) >= MISSPELT_MIN:
+                    index.setdefault((token[0], len(token)), []).append((token, place, at))
+        self._index = index
+        return index
+
+    @staticmethod
+    def _near_tokens(index: dict[tuple[str, int], list[tuple[str, int, int]]], word: str) -> list[tuple[int, int]]:
+        """The names' tokens `word` misspells: those of `index` with its first code point, within 1 of its length, at
+        distance 1 from it; each as its name's place in `keys` and its place in the name."""
+        if len(word) < MISSPELT_MIN:
+            return []
+        return [(place, at) for length in (len(word) - 1, len(word), len(word) + 1)
+                for token, place, at in index.get((word[0], length), ()) if distance(word, token) == 1]
+
+    def may_misspell(self) -> bool:
+        """Whether a prompt word outside the matches taken so far misspells a name's token (`_near_tokens`): a prompt of
+        one word then reads the title table, whose words the misspellings need."""
+        index = self._spellings()
+        return any(self._near_tokens(index, token) and not any(low < end and start < high
+                                                                for low, high in self.matched)
+                   for token, start, end in self.tokens)
+
+    def misspelt(self, table: Titles, read: list[tuple[int, int]]) -> list[dict[str, Any]]:
+        """Class 4's misspellings, after its spans (ADR-22.2.2): each name whose tokens occur contiguous in the prompt,
+        each as written or plural (`_written_as`), but one prompt word at distance 1 from the name's token, with its
+        first code point, both of at least `MISSPELT_MIN` code points (`_near_tokens`); that word in no match of classes
+        1 to 3 and no span `read` (the quoted spans this class read), outside markdown code (`_code_ranges`), and held
+        by no resolving Entry's document (`Titles.written`). One item per name and span, its span the name's words in
+        the prompt, `did you mean, for "<span>"`, in prompt order, ties by Address. The project's own Entry is no
+        candidate (`_spellings`)."""
+        index = self._spellings()
+        taken = [*self.matched, *read]
+        code: list[tuple[int, int]] | None = None
+        found = []
+        for position, (word, start, end) in enumerate(self.tokens):
+            near = self._near_tokens(index, word)
+            if not near or word in table.written:
+                continue
+            if code is None:
+                code = _code_ranges(self.text)
+            if any(low < end and start < high for low, high in code):
+                continue
+            for place, at in near:
+                entry_id, title, tokens = self.keys[place]
+                first, last = position - at, position - at + len(tokens) - 1
+                if first < 0 or last >= len(self.tokens) or not all(
+                        offset == at or _written_as(self.tokens[first + offset][0], tokens[offset])
+                        for offset in range(len(tokens))):
+                    continue
+                text, low, high = self.span(first, last)
+                if any(other_low < high and low < other_high for other_low, other_high in taken):
+                    continue
+                found.append(((low, entry_id.encode("utf-8")),
+                              _item(entry_id, title, NEAR, text, f'did you mean, for "{_quoted(text)}"')))
+        return [item for _, item in sorted(found, key=lambda pair: pair[0])]
 
 
 UNRESOLVING = (STATE_SUGGESTIONS["removed"], STATE_SUGGESTIONS["released"])
@@ -527,6 +639,9 @@ class Titles:
     token tables kept per judged tree)."""
 
     def __init__(self, policy: str, titled: list[tuple[str, str]], sets: list[frozenset[str]]):
+        self.written: frozenset[str] = frozenset().union(*sets)
+        """Every token some resolving Entry's document holds: a prompt word outside it is one this repository never
+        writes, its use's first count 0 (ADR-22.2.1), which a misspelling must be (ADR-22.2.2)."""
         found = [(entry_id, title, slug(title, policy).split("-")) for entry_id, title in titled]
         owners: dict[str, int] = {}
         for _, _, tokens in found:
@@ -591,8 +706,8 @@ def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tupl
 
 def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[str, Any]:
     """The items the note shows, in order, how many it leaves out (`not_shown`), and whether the answer is `partial`;
-    `titles` gives the judged tree's title table, read only when the prompt holds two adjacent tokens, or None while it
-    is incomplete: the answer is then the address and name classes only, the prefix of the complete one, since near
+    `titles` gives the judged tree's title table, read only when the prompt holds two adjacent tokens or a word that may
+    misspell a name (`_Matcher.may_misspell`), or None while it is incomplete: the answer is then the address and name classes only, the prefix of the complete one, since near
     reads the spans the title class matched (ADR-22.2.1). A global entry's item carries `"global": true`, which the
     note and the notice read to name it by its name, never its number; its `address` stays (ADR-23.2.10)."""
     judged = judged_text(text)
@@ -601,11 +716,12 @@ def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[s
     matcher = _Matcher(graph, judged)
     addressed, misses = matcher.addresses()
     classes = [addressed, matcher.names()]
-    table = titles() if len(matcher.tokens) > 1 else None
-    partial = len(matcher.tokens) > 1 and table is None
+    wanted = len(matcher.tokens) > 1 or matcher.may_misspell()
+    table = titles() if wanted else None
+    partial = wanted and table is None
     if not partial:
         classes.append(matcher.titles(table) if table is not None else [])
-        classes.append(matcher.near(misses))
+        classes.append(matcher.near(misses, table))
     items: dict[str, dict[str, Any]] = {}
     for found in classes:
         for item in found:
