@@ -1,4 +1,4 @@
-"""The prompt hint's matches (ADR-22, UG-6.3): the declared addresses a prompt names, pointers and never answers.
+"""The prompt hint's matches (ADR-22): the declared addresses a prompt names, pointers and never answers.
 
 - **The input**: the prompt's first `INPUT_BYTES` bytes of UTF-8, cut back to a code-point boundary; a text that is not
   UTF-8 has no item.
@@ -7,7 +7,7 @@
 - **Four classes, in order**, one item per address, its first class:
   1. *address*: every address-shaped span (`<prefix>-<n>[.<sections>]`, any case, markdown code included) whose prefix
      is declared as written, the global registry's included, and which resolves: a node the tree binds (a global entry
-     titled by its primary name, a retired one too), or a retired entry with its chain of successors (UG-9.3); an entry
+     titled by its primary name, a retired one too), or a retired entry with its chain of successors; an entry
      removed from a temporary registry is no item, and the commit that removed it is never read; any other
      address-shaped span goes to class 4;
   2. *name*: a bound entry of the global registry one of whose names or aliases (declared in its row, bound `active`)
@@ -162,7 +162,7 @@ def _item(address: str, title: str | None, kind: str, span: str, why: str | None
 
 
 def _successor_why(chain: list[dict[str, Any]], named: bool = False) -> str:
-    """`retired`, then the chain's last hop when the ledger names a successor (UG-9.3); a global entry's (`named`) by
+    """`retired`, then the chain's last hop when the ledger names a successor; a global entry's (`named`) by
     its name alone, never its number (ADR-23.2.10)."""
     if not chain:
         return "retired"

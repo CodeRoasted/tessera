@@ -60,15 +60,15 @@ RELEASE_VERDICTS = {"resolves": "resolves in a staged tree",
 """The words for each verdict a release's plan gives a citation a shorter name takes (ADR-23.2.4)."""
 COLOR_CHOICES = ("auto", "always", "never")
 YELLOW, RED, GREEN, CYAN, BOLD, PLAIN = "\x1b[33m", "\x1b[31m", "\x1b[32m", "\x1b[36m", "\x1b[1m", "\x1b[0m"
-"""The spans text output colours (ADR-26.2.15, UG-19.4): a notice's label yellow; a refusal's label and the typed-key
+"""The spans text output colours (ADR-26.2.15): a notice's label yellow; a refusal's label and the typed-key
 line red; `check`'s verdict green on a pass and red otherwise; what to read first bold; a word you type cyan. `PLAIN`
 closes each span."""
 SPAN = re.compile("\x1b\\[[0-9]*m")
 """The escape sequence that opens or closes a span: removing every one gives the plain text."""
 ERROR_LABEL = re.compile(r"^tessr: (error\[[A-Z0-9-]+\])", re.MULTILINE)
-"""The label of a refusal (UG-20.1), after the `tessr: ` that starts its first line."""
+"""The label of a refusal, after the `tessr: ` that starts its first line."""
 ERROR_NEXT = re.compile(r"^  next: (.+)$", re.MULTILINE)
-"""The `next:` line of a refusal (UG-20.1), its last, two spaces in."""
+"""The `next:` line of a refusal, its last, two spaces in."""
 VERDICT_PASSED = "✓ 0 findings"
 """`check`'s verdict on a run with no finding (ADR-26.2.13)."""
 HELP_WIDTH = 79
@@ -80,10 +80,10 @@ ACTION_WIDTH = 10
 """The width a subcommand's or an action's name is padded to, in `help --all` and in every `actions:` section
 (ADR-26.2.2): `pre-commit`."""
 OPTION_WIDTH = 16
-"""The width an option and its `<metavar>` are padded to in a help the table renders (UG-19.4)."""
+"""The width an option and its `<metavar>` are padded to in a help the table renders."""
 SHARED_OPTIONS = ("--json", "--color")
 """The options every command that prints takes (`Command.prints`), which a help the table renders lists after its own;
-a command that serves with no action takes them only with an action (UG-19.4)."""
+a command that serves with no action takes them only with an action."""
 SERVED = "(none)"
 """The name the help of a command whose action is optional lists the command with no action by (`tessr system mcp
 -h`)."""
@@ -103,7 +103,7 @@ where the parser declares it (`_Parser.add_argument`)."""
 
 @dataclass(frozen=True)
 class _Paint:
-    """The colour of one stream (ADR-26.2.15, UG-19.4): each span opened by its code and closed by `PLAIN` on the line
+    """The colour of one stream (ADR-26.2.15): each span opened by its code and closed by `PLAIN` on the line
     it starts on, so removing every escape sequence gives the plain bytes; a text is laid out, its widths counted,
     before a span is painted into it. Off, it paints nothing."""
 
@@ -441,7 +441,7 @@ def _table_help(parser: _Parser, command: Command, paint: _Paint) -> str:
 
 
 class _Formatter(argparse.HelpFormatter):
-    """argparse's help at `HELP_WIDTH` whatever the terminal (UG-19.4): every command's help but the short help and
+    """argparse's help at `HELP_WIDTH` whatever the terminal: every command's help but the short help and
     those the table renders."""
 
     def __init__(self, prog: str, **kwargs: Any) -> None:
@@ -454,7 +454,7 @@ class _Formatter(argparse.HelpFormatter):
 
 
 UNCOLOURED_HELP = {"color": False} if sys.version_info >= (3, 14) else {}
-"""argparse colours its help from Python 3.14 unless told not to, a keyword earlier versions refuse (UG-19.4)."""
+"""argparse colours its help from Python 3.14 unless told not to, a keyword earlier versions refuse."""
 
 
 class _Parser(argparse.ArgumentParser):
@@ -554,7 +554,7 @@ class _Parser(argparse.ArgumentParser):
 
     def act(self) -> None:
         """The `action` operand of a command the table declares actions for, optional when the command serves with
-        none (UG-19.4)."""
+        none."""
         declared = self.declared
         if declared is None or not declared.actions:
             raise ValueError(f"{self.prog}: the command table declares no action for it")
@@ -587,7 +587,7 @@ class _Parser(argparse.ArgumentParser):
 
     def print_help(self, file: Any = None) -> None:
         """`-h`: the help on `file`, standard output unless argparse names another, coloured as that stream gets
-        colour (UG-19.4) by the `--color` argparse read before the `-h`, never when `--json` is written."""
+        colour by the `--color` argparse read before the `-h`, never when `--json` is written."""
         stream = sys.stdout if file is None else file
         flag = "never" if _json_written((self.root or self).words) else getattr(self.parsed, "color", "auto")
         stream.write(self.painted_help(_Paint(_coloured(stream, flag))))
@@ -766,7 +766,7 @@ def _named(action: argparse.Action) -> str:
 
 
 def _alternatives(names: list[str]) -> str:
-    """`a`, `a or b`, `a, b or c`: what a refusal expects, in the help's order (UG-19.4)."""
+    """`a`, `a or b`, `a, b or c`: what a refusal expects, in the help's order."""
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
 
 
@@ -782,7 +782,7 @@ def _operand_name(positional: argparse.Action) -> str:
 
 def _refuse_missing(root: _Parser, words: tuple[str, ...]) -> None:
     """Refuse a missing or unknown command, an unknown subcommand, a missing or unknown action, a missing operand and
-    a missing required option or group of options (UG-19.4), each judged from the parser's declarations and `words`,
+    a missing required option or group of options, each judged from the parser's declarations and `words`,
     never from argparse's message: the refusal names what the command takes, located at the command, `next` its help.
     The command is read down the table (`_levels`); `_refuse_dash_led` refused any dash-led word before it that is no
     option. A word in a subcommand's place that names none is refused as no action of the word that holds them, among
@@ -857,7 +857,7 @@ def _nearest(refused: TesseraError, parser: _Parser, word: str) -> TesseraError:
 
 def _usage(location: str, message: str, expected: str, found: str, help_of: str | None = None) -> TesseraError:
     """`E-CLI-USAGE` at `location`, a command line, `next` the help of `help_of`, the command, when the location is
-    one of its actions, else of `location` (UG-19.4)."""
+    one of its actions, else of `location`."""
     return fail("E-CLI-USAGE", location, message, expected, found, f"{help_of or location} --help")
 
 
@@ -869,7 +869,7 @@ def _after(root: _Parser) -> tuple[_Parser, tuple[str, ...]] | None:
 
 
 def _serves(root: _Parser) -> bool:
-    """Whether the command line `root` last parsed serves a protocol on standard output (UG-19.4): a command that only
+    """Whether the command line `root` last parsed serves a protocol on standard output: a command that only
     serves one (`tessr system lsp`), or a command that serves with no action given it (`tessr system mcp --client
     <name>`), judged from the words written, so that a misspelt action is no served door."""
     found = _after(root)
@@ -884,7 +884,7 @@ def _serves(root: _Parser) -> bool:
 def _json_refusal(root: _Parser) -> bool:
     """Whether a refusal of the command line `root` last parsed is written as one JSON object on standard output: the
     word `--json` written before any `--`, except after the name of a command that only serves a protocol (`tessr
-    system lsp`): its standard output is the protocol's stream, so its refusal is text on standard error (UG-19.4). A
+    system lsp`): its standard output is the protocol's stream, so its refusal is text on standard error. A
     `--json` written before the command's name is the root's, refused there as JSON (the first defect)."""
     words = root.words[:root.words.index("--")] if "--" in root.words else root.words
     found = _after(root)
@@ -895,7 +895,7 @@ def _json_refusal(root: _Parser) -> bool:
 
 def _refuse_served_options(root: _Parser) -> None:
     """Refuse `--json` and `--color` given a command that serves with no action (`tessr system mcp --client <name>`):
-    they apply to its actions (UG-19.4). The first of them written is named."""
+    they apply to its actions. The first of them written is named."""
     found = _after(root)
     if found is None or found[0].declared is None or found[0].declared.served is None:
         return
@@ -1480,7 +1480,7 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
 
 
 HOOK_ADOPT = {"staged_if_policy": True, "plan": False}
-"""The body of the commit hook's adoption (UG-7.5), its first step, less its `index_file`."""
+"""The body of the commit hook's adoption, its first step, less its `index_file`."""
 
 
 def _index_file() -> str | None:
@@ -1494,13 +1494,13 @@ HOOK_NOTICES = {"tessr: notice[draft]": 2, "tessr: notice[move]": 2, "tessr: not
                 "tessr: notice[sync]": 2, "tessr: notice[config]": 2, "tessr: notice[horizon]": 1,
                 "tessr: notice[debt]": 1, "tessr: notice[scope]": 2, "tessr: notice[name]": 2,
                 "tessr: notice[moves]": 2}
-"""The first words of each notice `tessr system pre-commit` prints on a pass (UG-7.5), and its lines: a draft notice,
+"""The first words of each notice `tessr system pre-commit` prints on a pass, and its lines: a draft notice,
 a move notice, a sync notice, a configuration notice, a scope notice and a name notice, two each, and a shape notice, a
 horizon notice and a debt notice, one each; a moves notice, two (ADR-26.2.24.13)."""
 
 
 def _pre_commit(client: Client, colour: _Colour) -> int:
-    """`tessr system pre-commit` (UG-7.5, ADR-26.2.6), the pre-commit hook's whole behaviour, as two engine calls,
+    """`tessr system pre-commit` (ADR-26.2.6), the pre-commit hook's whole behaviour, as two engine calls,
     painted by `colour` (`_Colour.hooked`). A commit that holds no configuration while none has landed, which the
     adoption answers `unjudged` (ADR-8.2), exits 0 with no check, printing nothing but the notice of each remote read
     as cloned, empty (`offline_notice`), which the adoption names: it reads the Desired state whenever the check
@@ -1554,7 +1554,7 @@ def _stdin_text(command: str, refused: str, next_action: str) -> str:
 
 
 def _typed_line() -> str | None:
-    """A confirmation's typed line, its line ending dropped (UG-18.1 R3, ADR-13), read so that an interrupt always ends
+    """A confirmation's typed line, its line ending dropped (ADR-13), read so that an interrupt always ends
     the wait (`doorlog.Answers`); None after an interrupt, which ends the command with status 130 on a line of its own,
     nothing sent."""
     from .doorlog import Answers
@@ -1572,7 +1572,7 @@ def _reset_body(args: argparse.Namespace, plan: bool, confirm: str | None, diges
 
 
 def _prompted_reset(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """The interactive confirmation (UG-18.1 R3): the plan computed now, then one typed line, sent with that
+    """The interactive confirmation: the plan computed now, then one typed line, sent with that
     plan's digest; the engine judges the line and the digest."""
     from .doorlog import INTERRUPTED
 
@@ -1645,7 +1645,7 @@ def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, dig
 
 
 def _prompted_restore(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """The interactive confirmation (ADR-34.2.3), as a reset's (UG-18.1 R3): the plan computed now, then the
+    """The interactive confirmation (ADR-34.2.3), as a reset's: the plan computed now, then the
     registry's key typed, sent with that plan's digest; the engine judges both."""
     from .doorlog import INTERRUPTED
 
@@ -1774,7 +1774,7 @@ def _question(prompt: str) -> str:
 
 
 def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """The interactive confirmation (UG-18.1 R3, UG-18.3): the plan computed now, then the typed name; the engine
+    """The interactive confirmation: the plan computed now, then the typed name; the engine
     judges it and the digest."""
     from .doorlog import INTERRUPTED
 
@@ -1791,7 +1791,7 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
 
 
 def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
-    """The plan in UG-18.3's order, or the landed purge, the way back from a purge made by mistake (ADR-34.2.6), then
+    """The plan, or the landed purge, the way back from a purge made by mistake (ADR-34.2.6), then
     its `next:`, the route that restarts its numbers, last."""
     name = payload["registry"]
     if not payload["plan"]:
@@ -2128,11 +2128,11 @@ def _differs(configuration: dict[str, Any]) -> str:
 
 
 LOCAL_FETCH = "local mode: this clone's ledgers are its own, nothing to fetch"
-"""What `tessr system fetch` prints in Local mode (UG-17.1)."""
+"""What `tessr system fetch` prints in Local mode."""
 
 
 def _ref_move(before: str | None, after: str | None) -> str:
-    """How one ref moved in a `tessr system fetch` (UG-17.1): `<old12>..<new12>`, `unchanged`, `new` (held after, not before),
+    """How one ref moved in a `tessr system fetch`: `<old12>..<new12>`, `unchanged`, `new` (held after, not before),
     `pruned` (held before, not after), or `absent` for a declared Ledger held neither before nor after."""
     if before == after:
         return "unchanged" if before is not None else "absent"
@@ -2202,7 +2202,7 @@ def scope_lines(payload: dict[str, Any]) -> list[str]:
 
 
 def _fetch_text(payload: dict[str, Any]) -> str:
-    """`tessr system fetch`'s lines (UG-17.1): the plan's command; under `--rebuild-marks`, each mark written and what
+    """`tessr system fetch`'s lines: the plan's command; under `--rebuild-marks`, each mark written and what
     was lost first (ADR-34.2.7); in Local mode, that there is nothing to fetch; else the
     default branch's move, then one line per Registry, its Ledger's move, the keys padded to one column. A plan's read
     of the remote, which moves no ref (ADR-26.2.24.3), says `read from <remote> (not fetched)` in place of `fetched
@@ -2270,7 +2270,7 @@ def stamp_line(coordinate: dict[str, Any] | None, payload: dict[str, Any], ledge
 
 def _tree_part(coordinate: dict[str, Any]) -> str:
     """The stamp line's tree (ADR-26.2.20): `commit <12 hex>`, or the tree and the first 12 hex digits of `HEAD`, the
-    count and digest of the paths that differ when one does (UG-4.3), then the file `check --propose` judged."""
+    count and digest of the paths that differ when one does, then the file `check --propose` judged."""
     if coordinate["tree"] == "commit":
         return coordinate_text(coordinate) if coordinate["commit"] is None \
             else f"commit {coordinate['commit'][:CONFIGURATION_HEX]}"
@@ -2359,7 +2359,7 @@ AGE_NEXT = "close it (remove its entry), or move what it holds to a durable regi
 
 
 def _age_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
-    """An age notice of `tessr status` (UG-13.4): advisory, no error code, never on standard error. Its head names
+    """An age notice of `tessr status`: advisory, no error code, never on standard error. Its head names
     no commit: the configuration line does; `--json` carries it."""
     title = f' "{notice["title"]}"' if notice["title"] is not None else ""
     return [f'{paint.notice("age")}: {notice["address"]}{title}: granted {notice["granted"]}, '
@@ -2382,7 +2382,7 @@ def _links_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
 
 
 def _shape_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
-    """A shape notice of `tessr status` (UG-14.3): advisory, no error code, never on standard error. Its head names
+    """A shape notice of `tessr status`: advisory, no error code, never on standard error. Its head names
     neither the Registry's path, the baseline nor the commit; `--json` carries them. A count of 0 is left out."""
     entries, citations = notice["refused"]["entries"], notice["refused"]["citations"]
     settle = f'set enforce = "all" in [registries.{notice["registry"]}.shape]'
@@ -2450,7 +2450,7 @@ def _detected_lines(report: dict[str, Any], paint: _Paint, verbose: bool = False
 
 
 def _shape_lines(shape: dict[str, Any] | None) -> list[str]:
-    """`detect`'s coverage of an entry shape (UG-14.1): the observed maxima, the sections with no agreed place, the
+    """`detect`'s coverage of an entry shape: the observed maxima, the sections with no agreed place, the
     entries a proposal refuses, or each rule of a declared shape with the entries it refuses."""
     if shape is None:
         return ["  shape: no entry to read"]
@@ -2483,7 +2483,7 @@ def name_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
 
 
 def _view_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
-    """A view notice of `tessr status` (UG-10.2): advisory, no error code, never on standard error; its `next` is the
+    """A view notice of `tessr status`: advisory, no error code, never on standard error; its `next` is the
     engine's, printed unchanged. Its head names neither the Registry's path nor the commit; `--json` carries both."""
     return [f'{paint.notice("view")}: {notice["registry"]}: {notice["address"]} stands at the default branch, '
             f'{above_view(notice["counter"])} (still above after the fetch, it was never allocated: tessr adopt claims it)',
@@ -2497,7 +2497,7 @@ PROJECTED = "absent, judged as its initialisation"
 
 STATUS_COLUMNS = (("KEY", False), ("PREFIX", False), ("COUNTER", True), ("PENDING", True), ("EPOCH", True),
                   ("RESETS", False), ("PATH", False), ("TITLE", False))
-"""The registries table of `tessr status` (UG-17.1): each column's header and whether it is right-aligned."""
+"""The registries table of `tessr status`: each column's header and whether it is right-aligned."""
 def _agents_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
     """The agents notice of `tessr status` (ADR-26.2.21): advisory, no error code, never on standard error; the files
     `tessr setup agents` wrote that name another configuration than the working tree's, in the order it prints them,
@@ -2544,8 +2544,8 @@ def drafting_lines(drafting: dict[str, Any]) -> list[str]:
 
 
 def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
-    """`tessr status` (UG-17.1): the mode, the configuration line, the registries table, the Global registry's row, the
-    undeclared refs, then the notices (UG-17.1). The table's columns are separated by two spaces and padded to their
+    """`tessr status`: the mode, the configuration line, the registries table, the Global registry's row, the
+    undeclared refs, then the notices. The table's columns are separated by two spaces and padded to their
     widest cell, header and both blocks included, widths counted in code points of the plain text; `PENDING`, `EPOCH`
     and `RESETS` stand only when a row needs one; `TITLE`, last, is never padded, so no line ends in a space. `paint`
     colours the header row bold after its indent and each row's key cyan (ADR-26.2.15)."""
@@ -2616,7 +2616,7 @@ def status_debt_line(debt: dict[str, Any]) -> str:
 
 
 def _left_line(item: dict[str, Any]) -> str:
-    """A line an adoption plan leaves citing a released id (UG-18.2): adoption changes no file."""
+    """A line an adoption plan leaves citing a released id: adoption changes no file."""
     by = f"reset {item['epoch']}" if item["epoch"] is not None else "a reset"
     to = (f"rewrite it to {item['to']}" if item["to"] is not None
           else "rewrite it to the id its document is adopted under, or remove it")
@@ -2653,12 +2653,12 @@ def _skipped_lines(plan: bool, runs: list[dict[str, str]], verbose: bool) -> lis
 
 
 AT_WORDS = {"creation": "at ledger creation", "convergence": "at convergence"}
-"""How `adopt` says an assignment its convergence wrote (UG-2.1, ADR-8.2): the Ledger's creation, or the projection
+"""How `adopt` says an assignment its convergence wrote (ADR-8.2): the Ledger's creation, or the projection
 of a Ledger that had granted no number."""
 
 
 def _adopted_line(plan: bool, row: dict[str, Any]) -> str:
-    """One assignment of `adopt` (UG-2.1): a plan's assignment stating a number above the ledger view is `may adopt`,
+    """One assignment of `adopt`: a plan's assignment stating a number above the ledger view is `may adopt`,
     in the view notice's words, since the plan cannot tell a number granted since from one written by hand. A dated
     name's assignment ends `(not numbered: a date)`, and one whose name states an id of another numbering `(not
     numbered: the name states <ID>)` (ADR-5.2)."""
@@ -3094,8 +3094,8 @@ def _creation_lines(names: list[dict[str, Any]] | tuple[()]) -> list[str]:
 
 
 def _preview_lines(previews: list[dict[str, Any]], plan: bool, held: str | None = None) -> list[str]:
-    """A declaration's preview (UG-12.1): per name its counts, then at most 50 of its lines, the first-listed first;
-    the name `held`, which a retirement ends, has its citations, which no act makes (UG-12.4)."""
+    """A declaration's preview: per name its counts, then at most 50 of its lines, the first-listed first;
+    the name `held`, which a retirement ends, has its citations, which no act makes."""
     lines = []
     for preview in previews:
         verb = "has" if preview["name"] == held else "would make" if plan else "makes"
@@ -3128,13 +3128,12 @@ def _release_lines(entry_id: str, plan: dict[str, Any], planned: bool, paint: _P
 
 
 def _stamp(coordinate: dict[str, Any]) -> str:
-    """The coordinate stamp line (UG-4.3)."""
     return f"coordinate: {coordinate_text(coordinate)}"
 
 
 def _path_from_root(path: str, worktree: Path) -> str:
     """A `--propose` path as the repository names it: kept as written when relative (relative to the repository
-    root, UG-14.4), made relative to the root when it is an absolute path inside the working tree."""
+    root), made relative to the root when it is an absolute path inside the working tree."""
     if not os.path.isabs(path):
         return path
     resolved = Path(os.path.normpath(path))
@@ -3148,7 +3147,7 @@ BRIEF_LISTED = 50
 
 
 def _listed(items: list[str]) -> str:
-    """A coverage line's locations: at most 50, then how many more (UG-4)."""
+    """A coverage line's locations: at most 50, then how many more."""
     if not items:
         return "none"
     shown = ", ".join(items[:BRIEF_LISTED])
@@ -3160,13 +3159,13 @@ _FILE_LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+\Z")
 
 
 def _file_lines(text: str) -> list[str]:
-    """A table row's block as printed lines (UG-4): each line of the file with its line ending, less the LF the
+    """A table row's block as printed lines: each line of the file with its line ending, less the LF the
     rendering joins lines with, so a CR LF or bare CR ending is kept and an LF follows a line that has none."""
     return [line[:-1] if line.endswith("\n") else line for line in _FILE_LINE.findall(text)]
 
 
 def _text_heading(node: dict[str, Any]) -> str | None:
-    """The head of the brief's text section (UG-4): `== text ==`; for a retired or removed node (ADR-10.2),
+    """The head of the brief's text section: `== text ==`; for a retired or removed node (ADR-10.2),
     `== text (retired) ==` for the judged tree's own bytes, else `== last text, <where> (<mark>) ==`, where its text
     was read, the commit's first 12 hex digits or `index`, marked `retired`, `removed by <sha12>`, or `removed` for a
     removal not yet committed; None for an ended node no state of the history held, which prints no text."""
@@ -3183,7 +3182,7 @@ def _text_heading(node: dict[str, Any]) -> str | None:
 
 
 def _hop(hop: dict[str, Any]) -> str:
-    """A hop of a chain of successors (UG-9.3): `<address> "<title>"`, or a global entry's `"<name>"`, never its number
+    """A hop of a chain of successors: `<address> "<title>"`, or a global entry's `"<name>"`, never its number
     (ADR-23.2.10)."""
     if hop.get("name"):
         return f'"{hop["name"]}"'
@@ -3320,7 +3319,7 @@ def _row_cite_line(item: dict[str, Any]) -> str:
 
 def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
     """The long brief's text rendering (UGD-4) of the API response's fields, its stamp first, as one line or under
-    `verbose` in full (ADR-26.2.20); a short brief (UG-4.2, ADR-10.2) prints its node's outline in place of its text,
+    `verbose` in full (ADR-26.2.20); a short brief (ADR-10.2) prints its node's outline in place of its text,
     one line per outlined node indented two spaces per depth, its neighbour blocks as counts per
     Registry, but a row's cites one line each (`_row_cite_line`), and its coverage's case variants and equal titles as counts with no location, a zero count as the long
     brief prints it, then its `list:` lines. A neighbour list's page (`tessr brief <address> --list`) prints that block
@@ -3420,7 +3419,7 @@ def brief_page_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> st
 
 
 def _synced_text(payload: dict[str, Any]) -> str:
-    """`tessr sync`'s lines after its fetch (UG-3): each grant and what it rewrote, the stale rewrites, the relink
+    """`tessr sync`'s lines after its fetch: each grant and what it rewrote, the stale rewrites, the relink
     lines, the drafted acts recorded and each finding that kept a Registry's acts unrecorded, as `--plan` names it
     (`_sync_plan_text`), the moves and removals recorded, the relink lines deleted; `nothing to sync` when it did and
     named none."""
@@ -3498,11 +3497,11 @@ def endings_line(count: int, policy: bool, branch: str) -> str:
 
 
 def _sync_plan_text(payload: dict[str, Any]) -> str:
-    """`tessr sync --plan` (UG-3): each Ledger its convergence would create, as `tessr setup converge --plan` prints
+    """`tessr sync --plan`: each Ledger its convergence would create, as `tessr setup converge --plan` prints
     it (ADR-34.2.11.4), then each grant in grant order with the id it would get now, then each run of numbers
     a stated number makes the counter skip, its ids written with the prefix the plan gives it, then each relink line
     it would write on this branch, then every Citation and link it would rewrite, then each grant day it would write
-    on a draft's `granted` field line (UG-14), then each stale rewrite, then each
+    on a draft's `granted` field line, then each stale rewrite, then each
     move and removal it would record on the ledgers and each recorded `relink` line it would delete from the working
     tree, then each drafted act of the Default branch it would record and each finding that keeps a Registry's acts from
     being recorded (ADR-34.2.9), then each line of a drafted act it would delete, recorded by then, `(recorded)` as the
@@ -3566,8 +3565,8 @@ command line says what it did. The `--json` answer keeps the kind."""
 
 
 def _retire_plan_lines(payload: dict[str, Any]) -> list[str]:
-    """`retire --plan`'s lines (UG-9.3): what it would retire, with its reason after a tab, and the successor it would
-    record, with the one it replaces; a release's plan keeps its own lines (UG-12.4)."""
+    """`retire --plan`'s lines: what it would retire, with its reason after a tab, and the successor it would
+    record, with the one it replaces; a release's plan keeps its own lines."""
     def titled(address: str, title: str | None) -> str:
         return f'{address} "{title}"' if title is not None else address
 
@@ -3583,14 +3582,14 @@ def _retire_plan_lines(payload: dict[str, Any]) -> list[str]:
 
 
 def move_notice(branch: str, item: dict[str, str], paint: _Paint) -> str:
-    """One move notice of `check --tree staged` on a branch other than the default (UG-9.2): an entry the branch follows
+    """One move notice of `check --tree staged` on a branch other than the default: an entry the branch follows
     to a file a merge commit or a squash would leave unbound, and `sync`, which writes its relink line."""
     return (f"tessr: {paint.notice('move')}: branch {branch} moves and edits {item['id']}: a merge or a squash will not "
             f"follow it until tessr sync writes its relink line\n{paint.next('tessr sync', '  ')}")
 
 
 def held_shape_notice(item: dict[str, Any], paint: _Paint) -> str:
-    """A shape notice of `check --tree staged` on a branch other than the default (ADR-8.2, UG-1.2): a shape edit read
+    """A shape notice of `check --tree staged` on a branch other than the default (ADR-8.2): a shape edit read
     from the default branch until it lands, and the entries it refuses then; one line."""
     return (f"tessr: {paint.notice('shape')}: this change edits registries.{item['registry']}.shape; read from the "
             f"default branch until it lands, then it refuses {', '.join(item['refuses'])}")
@@ -3718,7 +3717,7 @@ def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
 
 
 def draft_notice(drafts: dict[str, Any], paint: _Paint) -> str:
-    """The draft notice of `check --tree staged` on a branch other than the default (UG-1.2, ADR-34.2.9): its two
+    """The draft notice of `check --tree staged` on a branch other than the default (ADR-34.2.9): its two
     lines, counting the drafts and the drafted acts; on a branch that drafts every act, saying so, its `next:` the
     validation's plan, named for its owner; first, for the commit that deletes the line `drafting` with no draft left to
     grant (ADR-34.2.11.3), the notice that the branch stops drafting, its `next:` the commit's landing."""
@@ -3746,14 +3745,13 @@ def draft_notice(drafts: dict[str, Any], paint: _Paint) -> str:
 
 
 def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = None) -> str:
-    """The stamp in one line (ADR-26.2.20), or under `verbose` its block (UG-7.1): the coordinate (UG-4.3), the
+    """The stamp in one line (ADR-26.2.20), or under `verbose` its block: the coordinate, the
     configuration that judged (UGD-7.1), then one line per ledger read; before it, a line naming the arms that did not
     run and why, `tessr fix`'s, whose answer holds no finding, deferring to `tessr check` (ADR-26.2.5), the records line
-    (UG-8.1) and the untracked
-    links line (UG-7.1) and the debt line (ADR-26.2.25.5) when `debt` names how it reads, `COUNTED` or `LISTED`; before
+    and the untracked
+    links line and the debt line (ADR-26.2.25.5) when `debt` names how it reads, `COUNTED` or `LISTED`; before
     them, for `tessr fix --plan`, the plan's diff and its counts, the parenthesis only
-    when a finding is not planned, as `tessr fix` prints it (ADR-26.2.5); first, one line per ignored finding
-    (UG-7.3)."""
+    when a finding is not planned, as `tessr fix` prints it (ADR-26.2.5); first, one line per ignored finding."""
     projected = payload.get("projected", {})
 
     def read(key: str, head: str | None) -> str:
@@ -4003,7 +4001,7 @@ def _outcome(row: dict[str, Any], labels: dict[str, str]) -> str:
 
 def _stop(client: Client, as_json: bool, colour: _Colour) -> int:
     """`tessr system engine stop`: the client returns once the engine lock is released, and fails `E-ENGINE-STOP` while
-    it is held (UG-19.1). It starts no engine: while the lock is held with no `engine.json` yet, an engine starting, it waits
+    it is held. It starts no engine: while the lock is held with no `engine.json` yet, an engine starting, it waits
     within the start deadline for the file, then stops that engine (`Client.request`, AC-270). With none running, its
     `--json` names the working tree as `tessr system engine status` does."""
     response = client.request("POST", "/v1/shutdown", None, start=False)
@@ -4017,11 +4015,12 @@ def _stop(client: Client, as_json: bool, colour: _Colour) -> int:
 
 ENGINE_STATE = ("GET", "/v1/engine")
 BUILD_HEX = 12
-"""The characters of a build `tessr system engine status` prints (UG-19.1, its version line)."""
+"""The characters of a build `tessr system engine status` prints (its version line)."""
 
 
 def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
-    """`tessr system engine status` (UG-19.1, its three answers; AC-269): this clone's engine, never started to be reported on and never stopped.
+    """`tessr system engine status` (its three answers; AC-269): this clone's engine, never started to be reported on
+    and never stopped.
     The engine lock first, as every client reads it: free, no engine runs. Held, `engine.json` naming a key and another
     build: the file's build, and no request, since that engine refuses every request of this build but `shutdown`.
     Otherwise `GET /v1/engine`, a read that starts and replaces no engine (`Client.request`); its None means the lock
@@ -4059,8 +4058,8 @@ def _engine_status(client: Client, as_json: bool, colour: _Colour) -> int:
 
 
 def _engine_text(payload: dict[str, Any]) -> str:
-    """The engine's answer as `tessr system engine status` prints it (UG-19.1, its lines): its pid only when it is a number in this
-    client's pid space."""
+    """The engine's answer as `tessr system engine status` prints it (its lines): its pid only when it is a number in
+    this client's pid space."""
     pid = (str(payload["pid"]) if payload["pid_space"] == pid_space()
            else "not shown: the engine runs in another pid space")
     rows = (("pid", pid),
@@ -4072,7 +4071,7 @@ def _engine_text(payload: dict[str, Any]) -> str:
 
 
 def duration(seconds: float) -> str:
-    """A duration as `tessr system engine status` writes it (UG-21.3): `seconds` rounded down to an integer n, then the first
+    """A duration as `tessr system engine status` writes it: `seconds` rounded down to an integer n, then the first
     rule that applies: under 60, `<n> s`; under 3 600, minutes then seconds; under 86 400, hours then minutes; else
     days then hours; a second part that is zero is left out (`10 min`, `1 d`)."""
     whole = int(seconds)
@@ -4425,9 +4424,9 @@ def _closed_pipe(exc: OSError) -> bool:
 
 @dataclass(frozen=True)
 class _Colour:
-    """The paint of each stream (UG-19.4): decided once, in this process, from the command line, the environment and
+    """The paint of each stream: decided once, in this process, from the command line, the environment and
     the stream. Standard output's text is painted as it is rendered (`out`); the refusals and findings on standard
-    error, rendered in the one message shape (UG-20.1), are painted after (`errors`)."""
+    error, rendered in the one message shape, are painted after (`errors`)."""
 
     out: _Paint
     err: _Paint
@@ -4438,7 +4437,7 @@ class _Colour:
 
     @classmethod
     def hooked(cls) -> _Colour:
-        """The commit hook's colour (UG-7.5): it takes no `--color`, and prints its run's two streams as one, so
+        """The commit hook's colour: it takes no `--color`, and prints its run's two streams as one, so
         both are painted only when both are coloured by the rules of `auto`. Under git, both are git's standard
         error; when either is a pipe or a file, the hook's bytes are the plain ones."""
         on = _coloured(sys.stdout, "auto") and _coloured(sys.stderr, "auto")
@@ -4456,7 +4455,7 @@ NO_COLOUR = _Colour(UNPAINTED, UNPAINTED)
 
 
 def _coloured(stream: Any, flag: str) -> bool:
-    """The first rule that applies (UG-19.4): `--color=always` or `never`; `NO_COLOR` set and not empty; `TERM=dumb`;
+    """The first rule that applies: `--color=always` or `never`; `NO_COLOR` set and not empty; `TERM=dumb`;
     then whether `stream` is a terminal, on Windows one whose virtual terminal processing turns on. `FORCE_COLOR` is
     not read."""
     if flag != "auto":
@@ -4503,7 +4502,6 @@ def _colour_of(parser: _Parser) -> _Colour:
 
 
 def _json_written(words: tuple[str, ...] | list[str]) -> bool:
-    """Whether the word `--json` is written on the command line before any `--` (UG-19.4)."""
     return "--json" in (words[:words.index("--")] if "--" in words else words)
 
 
