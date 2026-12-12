@@ -383,8 +383,7 @@ configuration and no language data.
 
 ### 2.2. Plurals and misspellings of declared names
 
-*Decided on 2026-12-11 and built with a bound of 5 code points; the bound of 6 is amended the same day, decided,
-not built.*
+*Decided and built on 2026-12-11 (AC-550, AC-551).*
 
 **The problem.** A long prompt names an idea in passing, in its plural or misspelt, and the name class matches only
 the declared spelling. "how does this work when docs point at each other: do I write markers like in rst, or is the

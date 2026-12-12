@@ -13086,8 +13086,6 @@ declares `Widget` (`LEX-1`), `Widget engine` (`LEX-2`) and `Ledger` (`LEX-3`), e
 
 ## AC-550 — The Prompt hint's name class matches a declared name written in its plural
 
-Decided, not built: the hint matches a declared name's plural.
-
 The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
 `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, declaring `Ledger` (`LEX-1`), `Entry` (`LEX-2`),
 `Provisional id` (`LEX-3`), `RAG` (`LEX-4`) and `Widget` (`LEX-5`), each bound. Each prompt is sent to `tessr system
@@ -13106,9 +13104,6 @@ hint --json` once the title table is complete.
   print nothing.
 
 ## AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
-
-Decided, not built: the hint names a near miss for a misspelt declared name, words and names of 6 code points at
-least.
 
 The fixture is a repository in local mode whose project name is `widget`, with a directory Registry `doc`, prefix
 `DOC`, whose Entry `DOC-1`'s text writes "The ledges hold nothing.", and a Global registry over `docs/lexicon.md`,

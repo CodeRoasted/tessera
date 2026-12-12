@@ -99,7 +99,7 @@ _LINE_END = re.compile("\r\n|\n|\r")
 PLURAL_MIN = 4
 """The code points a name's token holds at least to match with `es` after it, and, ending in `y`, with `ies` in place
 of its `y` (ADR-22.2.2)."""
-MISSPELT_MIN = 5
+MISSPELT_MIN = 6
 """The code points a prompt word and a name's token each hold at least for the word to be read as its misspelling
 (ADR-22.2.2)."""
 

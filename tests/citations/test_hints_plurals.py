@@ -60,7 +60,7 @@ def items(world: World, repo: Path, prompt: str) -> list[tuple[str, str, str, st
     return [(item["address"], item["class"], item["span"], item["why"]) for item in answer["items"]]
 
 
-def test_a_plural_names_the_entry(world):
+def test_ac550_a_plural_names_the_entry(world):
     """AC-550: `s` after a token, `ies` in place of a final `y`, every token of a name in its plural, and a
     plural followed by an apostrophe: each names its Entry, its span the prompt's words, its why `name "<span>"`."""
     repo = plurals_repo(world)
@@ -71,7 +71,7 @@ def test_a_plural_names_the_entry(world):
     assert items(world, repo, "the Ledgers' heads") == [("LEX-1", "name", "Ledgers", 'name "Ledgers"')]
 
 
-def test_only_the_three_forms_and_es_or_ies_from_four_code_points(world):
+def test_ac550_only_the_three_forms_and_es_or_ies_from_four_code_points(world):
     """AC-550: "the ledgered rows" and "a ledgerful" print nothing; `RAG`, of 3 code points, takes `s`
     ("rags" names it) and never `es` ("rages" names nothing); the project's own Entry stays out, "two widgets"."""
     repo = plurals_repo(world)
@@ -85,7 +85,7 @@ def test_only_the_three_forms_and_es_or_ies_from_four_code_points(world):
     assert items(world, repo, "the ledgeies") == [], "`ies` replaces a final `y` only"
 
 
-def test_a_plural_is_never_a_citation(world):
+def test_ac550_a_plural_is_never_a_citation(world):
     """AC-550, citations do not change: `DOC-1` writing "Ledgers" holds no Citation of `LEX-1`: `tessr
     check` reports none there, and `tessr brief LEX-1` lists no Citer in that file."""
     repo = plurals_repo(world, "# DOC-1 — Install\n\nThe Ledgers hold the numbers.\n")
