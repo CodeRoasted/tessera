@@ -119,8 +119,6 @@ def refused_codes(answer: dict) -> list[str]:
     return [item["code"] for item in (error if isinstance(error, list) else [error])]
 
 
-# -- AC-477 ------------------------------------------------------------------------------------------------------------
-
 def test_ac477_every_read_of_a_draft_s_address_answers_a_result_or_a_refusal_of_the_catalog(world):
     from tessr.foundation.errors import CATALOG
 
@@ -179,8 +177,6 @@ def test_ac477_a_section_a_draft_does_not_hold_is_refused_as_a_final_id_s_and_it
         resolved = ok(world.tessr(a, "resolve", address, "--json"), f"resolve {address}").json()
         assert resolved["state"] == "draft" and resolved["address"] == address, resolved
 
-
-# -- AC-476 ------------------------------------------------------------------------------------------------------------
 
 def check_codes(world, a, *tree: str) -> tuple[int, list[tuple[str, str]], list[tuple[str, str]]]:
     """`tessr check`'s exit, its findings and its unfinished findings in `tree`, each code and location."""
@@ -363,8 +359,6 @@ def test_ac476_outside_a_drafting_tree_sync_grants_a_provisional_draft_whatever_
     synced = ok(world.tessr(a, "sync"), "sync")
     assert f"{minted['id']} -> DEC-6" in synced.out or "DEC-6" in synced.out, synced.out
 
-
-# -- AC-478 ------------------------------------------------------------------------------------------------------------
 
 HEAD_FOUND = "the line \"drafting\" at .tessera/moves:1 of HEAD, which the working tree no longer holds"
 DELETED = ('this commit deletes the line "drafting" while its tree holds 1 draft no validation granted; expected the '
@@ -553,8 +547,6 @@ def test_ac478_the_hook_reads_head_s_line_and_adopts_nothing_with_adopt_on_commi
         hooked.stdout
     assert untouched(world, remote, a)[:2] == before, "the hook adopted while HEAD's tree drafts"
 
-
-# -- AC-479 ------------------------------------------------------------------------------------------------------------
 
 POLICY_FOUND = 'policy.draft = "all" in the configuration of main'
 POLICY_VALIDATED = "drafting: validated; this repository drafts every act, as policy.draft says"
@@ -812,8 +804,6 @@ def test_ac479_in_local_mode_the_policy_refuses_alike_and_moves_no_ref(world):
     assert refs_of(world, repo) == before
 
 
-# -- AC-481 ------------------------------------------------------------------------------------------------------------
-
 REVIEW = "stop here, and tell the human the draft is ready for review"
 MEANT = "stop here, and tell the human what you meant this command to do"
 PLAN_REPORT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
@@ -943,8 +933,6 @@ def test_ac481_each_next_line_of_a_drafting_tree_is_a_line_of_the_grammar():
                  "once its owner has reviewed the draft: tessr draft stop --digest 0123456789abcdef"):
         assert grammar_defects(line, None) == [], (line, grammar_defects(line, None))
 
-
-# -- AC-482 ------------------------------------------------------------------------------------------------------------
 
 STATUS_HELD = ("  nothing here is shared before its owner validates the draft: tessr draft stop --plan, then tessr draft "
                "stop --digest <digest>")

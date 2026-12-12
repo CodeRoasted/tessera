@@ -97,8 +97,6 @@ def did_you_mean(err: str) -> list[str]:
     return [line for line in err.split("\n") if line.startswith(("  did you mean: ", UNDER))]
 
 
-# -- AC-156 ---------------------------------------------------------------------------------------------------------
-
 def test_ac156_an_unknown_number(world):
     repo = suggestion_repo(world)
     expected = [{"argument": "DEC-21", "address": f"DEC-{number}", "title": f"Number {number}", "why": "distance 1"}
@@ -147,8 +145,6 @@ def test_ac156_a_global_number_no_row_declares_is_never_suggested(world):
     assert [(item["address"], item["why"]) for item in found] == [("NAME-1", "distance 1")], found
 
 
-# -- AC-39 ----------------------------------------------------------------------------------------------------------
-
 def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
     """AC-39 as amended (ADR-26.2.24.8): `brief` and `resolve` of DEC-23, refused with three address suggestions,
     each print three `  did you mean:` lines before `next:`, nearest first, each one command and nothing after it, its
@@ -177,8 +173,6 @@ def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
         f"the MCP door writes one item a line, as its tool call:\nactual:   {meant!r}\nexpected: {expected!r}\n{text}"
     assert session.close() == 0
 
-
-# -- AC-157 ---------------------------------------------------------------------------------------------------------
 
 def test_ac157_an_unknown_section(world):
     repo = suggestion_repo(world)
@@ -263,8 +257,6 @@ def test_ac157_a_lettered_segment_is_never_matched_by_distance_to_digits():
     assert suggesting.unled("adr-7-d1-keep", "ADR-6") == "adr-7-d1-keep"
     assert suggesting.unled("adr-6-d1-keep", "ADR-6") == "d1-keep"
 
-
-# -- AC-293 ---------------------------------------------------------------------------------------------------------
 
 def test_ac293_a_near_name(world):
     """`tessr brief Ledgerz`: `E-BRIEF-TERM`, `NAME-1` suggested by distance 1, by its name, never its number
@@ -390,8 +382,6 @@ def test_ac293_both_families_in_one_order(world):
     near = offered(world, repo, "brief", "dxc-4")
     assert [(item["address"], item["why"]) for item in near] == [("DEC-4", "distance 1")], near
 
-
-# -- AC-159 ---------------------------------------------------------------------------------------------------------
 
 def test_ac159_ties_by_address_bytes(world):
     repo = suggestion_repo(world, TEN_TERMS)

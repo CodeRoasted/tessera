@@ -35,8 +35,6 @@ def relayed(gitlog: GitLog) -> str:
                      for call in batches(gitlog)) + f"; every call {gitlog.calls_all()}"
 
 
-# -- AC-308 -------------------------------------------------------------------------------------------------------------
-
 def test_ac308_a_question_one_line_cannot_carry_is_read_outside_the_batch(world, logged):
     repo, commit = commit_of(world, {b"a": b"plain\n", b"a\r": b"cr\n", b"b\nc": b"lf\n"})
     git = Git(repo)

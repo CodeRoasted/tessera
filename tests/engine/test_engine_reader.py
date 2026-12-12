@@ -164,8 +164,6 @@ def test_ac309_each_request_starts_no_more_git_processes_than_its_bound(world, f
     assert over == [], "\n\n".join(over)
 
 
-# -- AC-307 ------------------------------------------------------------------------------------------------------------
-
 def refused(served: Served) -> list[str]:
     """AC-307's answer to a failed reader: `E-GIT`, exit 2, at `git cat-file`, and nothing besides the error on standard
     output; no process left running."""
@@ -330,8 +328,6 @@ def granted(world, clone: Path, gitlog: GitLog) -> int:
     registries = json.loads(result.out)["registries"]
     return next(item for item in registries if item["registry"] == "adr")["counter"]
 
-
-# -- AC-312 ------------------------------------------------------------------------------------------------------------
 
 CAUGHT_SHIM = '''import threading
 

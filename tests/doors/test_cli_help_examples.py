@@ -56,8 +56,6 @@ def tessr(world: World, cwd: Path, *argv: str, env: dict[str, str] | None = None
     return proc.returncode, proc.stdout, proc.stderr
 
 
-# -- AC-397, AC-398, AC-399 -----------------------------------------------------------------------------------------
-
 def test_ac399_each_help_page_has_exactly_one_entry_and_each_entry_a_page():
     titles = [title for title, _ in pages()]
     held = [entry.title for entry in entries()]
@@ -115,8 +113,6 @@ def test_ac398_a_changed_title_in_a_copy_of_the_package_is_printed_and_changes_t
     assert code == 0 and "  # A title changed in the copy\n" in out and f"  # {title}\n" not in out, out
     assert tessr(world, tmp_path, "--version", env=env)[1] != tessr(world, tmp_path, "--version")[1]
 
-
-# -- AC-404, AC-406, AC-407 -----------------------------------------------------------------------------------------
 
 NEWCOMER = ("stamp", "coordinate", "digest", "ledger head", "epoch", "floor", "reset witness", "durable", "bound",
             "pending", "unbound", "followed", "relinked", "removed", "released", "retired", "withdrawn", "draft",
@@ -179,8 +175,6 @@ def test_ac406_explain_alone_lists_every_primary_name_then_every_code(world: Wor
     assert code == 0 and err == "" and sorted(lines[:len(names)]) == sorted(names) \
         and lines[len(names):] == [*sorted(CATALOG), *held], (err, out)
 
-
-# -- AC-408, AC-409 -------------------------------------------------------------------------------------------------
 
 def shown_texts() -> list[tuple[str, str]]:
     """Every text AC-408 and AC-409 scan: each help page, and each `console` and `stderr` block of each entry."""

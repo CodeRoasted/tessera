@@ -8921,7 +8921,7 @@ class Service:
 
         `candidates`, the command line's `--candidates` (ADR-5.2, ADR-26.2.19): `"named"` writes `candidates = "named"`
         in the storage table, `"all"` writes no line; any other value is `E-CLI-USAGE`. Without it, the draft writes
-        `"named"` for the root, and for a folder that holds a numbering of its own below it (`_numbering_below`), which
+        `"named"` for the root, and for a folder that holds a numbering of its own below it (`_numberings_below`), which
         the report names, `named_since`; a folder whose hint names unnumbered files gets the command as typed with
         `--candidates named`, `candidates_next`."""
         if candidates not in (None, CANDIDATES_ALL, CANDIDATES_NAMED):

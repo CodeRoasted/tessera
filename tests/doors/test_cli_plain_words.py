@@ -88,8 +88,6 @@ def run_next(world: World, repo: Path, tmp_path: Path, line: str) -> None:
     assert ran.returncode == 0, f"{line}: exit {ran.returncode}\nstdout:\n{ran.stdout}\nstderr:\n{ran.stderr}"
 
 
-# -- AC-413 -----------------------------------------------------------------------------------------------------
-
 def test_ac413_the_short_help_says_the_configuration_is_the_default_branchs(world: World, tmp_path: Path) -> None:
     """AC-413: `tessr -h`'s opening paragraph ends with the two lines that say where the configuration is read."""
     helped = world.tessr(tmp_path, "-h")
@@ -119,8 +117,6 @@ def test_ac413_no_output_writes_read_once_on() -> None:
     assert found == [], f"lines that write 'read once on': {found}"
 
 
-# -- AC-414 -----------------------------------------------------------------------------------------------------
-
 def test_ac414_a_registry_declared_in_the_working_tree_alone_is_refused_saying_so_its_next_lands_then_mints(
         world: World, tmp_path: Path) -> None:
     """AC-414: the working tree declares `notes`, the default branch does not: `tessr mint notes "First"` exits 1,
@@ -145,8 +141,6 @@ def test_ac414_a_registry_declared_in_the_working_tree_alone_is_refused_saying_s
                 sorted(path.name for path in (repo / "docs/notes").iterdir())
         world.stop_all()
 
-
-# -- AC-418 -----------------------------------------------------------------------------------------------------
 
 def test_ac418_mints_help_says_its_operand_is_a_registrys_key_or_the_global_registrys(world: World,
                                                                                       tmp_path: Path) -> None:
@@ -173,8 +167,6 @@ def test_ac418_every_line_that_names_the_global_registry_writes_its_key(world: W
             assert "Names" not in line or "lexicon" in line, f"{line!r}\n{shown(result)}"
     assert any("lexicon" in line for line in outputs[0].out.splitlines()), shown(outputs[0])
 
-
-# -- AC-420 -----------------------------------------------------------------------------------------------------
 
 def test_ac420_check_names_the_arms_it_skips_by_label_and_word(world: World, tmp_path: Path) -> None:
     """AC-420: a `tessr check` whose configuration cannot be read prints `not run: C2 entries, C3 unregistered, C4

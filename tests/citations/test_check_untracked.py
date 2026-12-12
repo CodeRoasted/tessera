@@ -105,8 +105,6 @@ def checked(world, clone: Path, *argv: str):
     return world.tessr(clone, "check", *argv)
 
 
-# -- AC-314 -------------------------------------------------------------------------------------------------------
-
 def test_ac314_check_judges_an_untracked_candidate_and_its_verdict_counts_it(world):
     _, clone = untracked_clone(world)
     new = minted(world, clone, "Use PostgreSQL", NEW)
@@ -231,8 +229,6 @@ def test_ac314_an_id_above_the_ledger_view_written_in_an_untracked_file_is_fetch
     assert payload["fetched"] == "run", f"the run fetched the Ledger itself, once: {payload}"
     assert payload["untracked_judged"] == ["docs/dec/draft.md"], payload
 
-
-# -- AC-315 -------------------------------------------------------------------------------------------------------
 
 def test_ac315_brief_lists_the_untracked_file_among_the_citers(world):
     _, clone = untracked_clone(world)

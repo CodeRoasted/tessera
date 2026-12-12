@@ -169,8 +169,6 @@ def offline(remote: Path) -> Iterator[None]:
         away.rename(remote)
 
 
-# -- AC-274 ---------------------------------------------------------------------------------------------------------
-
 def test_ac274_a_mint_never_finalises_a_draft_and_a_draft_never_blocks_a_mint(world):
     built = drafted(world)
     world, a = built.world, built.a
@@ -600,8 +598,6 @@ def test_ac275_sync_grants_the_numbers_the_ledger_holds_when_it_runs_and_asks_fo
     assert [final for _, final in granted(applied)] == ["DEC-3", "DEC-4", "CHORE-2"], applied.out
 
 
-# -- AC-276 ---------------------------------------------------------------------------------------------------------
-
 def cited(built: Drafted) -> dict[str, str]:
     """`DEC-draft-<a6>-1` cited bare and with a segment in a tracked file, then in markdown code and linked there, in
     an untracked text file, in the record the configuration names, and in its own file below its first line; a link
@@ -672,8 +668,6 @@ def test_ac276_sync_rewrites_every_citation_of_the_drafts_it_grants_and_links_fo
         "docs/plan.md docs/tasks.md notes.txt && git commit -m \"Record what tessr sync wrote\"; land that commit on main "
         "(merge or pull request)"], text.out
 
-
-# -- AC-277 ---------------------------------------------------------------------------------------------------------
 
 def errors_in(result) -> list[tuple[str, str, str]]:
     """Each error a human-readable check printed: its code, its location, and the `next:` line after it."""

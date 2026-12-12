@@ -139,8 +139,6 @@ def codes(text: str) -> list[str]:
     return [line.split("]", 1)[0].split("[", 1)[1] for line in text.splitlines() if line.startswith("tessr: error[")]
 
 
-# -- AC-113 ---------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac113_the_exit_code_is_checks(world):
     remote = remote_with_ledgers(world)
@@ -184,8 +182,6 @@ def test_the_judge_step_annotates_each_finding_and_keeps_the_exit_code(world):
     ], failed.stdout
     assert failed.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 1", failed.stdout
 
-
-# -- AC-123 ---------------------------------------------------------------------------------------------------
 
 REPORTED = "tessera: 1 finding reported, not failing (on-findings: report)"
 
@@ -295,8 +291,6 @@ def test_ac123_an_ignored_finding_passes_under_fail_and_a_stale_entry_fails(worl
     assert reported.returncode == 0 and reported.stdout.splitlines()[-1] == REPORTED, reported.stdout
 
 
-# -- AC-114 ---------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac114_a_shallow_checkout_fails_exit_2(world):
     remote = remote_with_ledgers(world)
@@ -318,8 +312,6 @@ def test_ac114_a_shallow_checkout_fails_even_when_no_citation_needs_history(worl
     shallow = job(world, runner_checkout(world, remote, "shallow", depth=1))
     assert (shallow.returncode, codes(shallow.stderr)) == (2, ["E-CHECK-SHALLOW"]), shallow.stdout + shallow.stderr
 
-
-# -- AC-115 ---------------------------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
 def test_ac115_ledgers_fetched_and_the_remote_untouched(world):
@@ -567,8 +559,6 @@ def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_pla
     assert phase(world, clone, "stop", remote=name).returncode == 0
 
 
-# -- AC-116 ---------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac116_the_installed_build_is_the_actions_and_the_engine_stops(world):
     remote = remote_with_ledgers(world)
@@ -663,8 +653,6 @@ def test_the_stop_step_reports_any_failure_of_engine_stop_as_a_warning_and_succe
     assert f"tessr system engine stop exited {code}" in warnings[0] and named in warnings[0], (
         f"the warning does not name exit {code} and {named!r}: {warnings[0]!r}")
 
-
-# -- AC-117 ---------------------------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
 def test_ac117_an_older_python_fails_naming_its_version(world):
