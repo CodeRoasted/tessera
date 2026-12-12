@@ -1,4 +1,4 @@
-/* The Markdown preview's colours of Tessera's spans (UG-5.2, the Markdown preview): the editor's
+/* The Markdown preview's colours of Tessera's spans: the editor's
    defaults, a citation in the theme's link colour and underlined, the others one value in every theme and not
    underlined. Each reads a variable first, which a user sets in a `markdown.styles` stylesheet. */
 .tessera-cite {

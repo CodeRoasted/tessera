@@ -1,5 +1,5 @@
 "use strict";
-// The minimal client of tessr system lsp (UG-5.2): it starts the server and forwards the standard
+// The minimal client of tessr system lsp: it starts the server and forwards the standard
 // requests, each terminal line VS Code asks links for, and each document version's preview spans;
 // every answer, diagnostics, a terminal line's links and the preview's spans included, is the engine's.
 // No Tessera logic lives here: it finds no address.
@@ -9,14 +9,13 @@ const vscode = require("vscode");
 const { LanguageClient, LSPErrorCodes } = require("vscode-languageclient/node");
 const { previewPlugin, spansOf, linkOf, carried } = require("./preview");
 
-// The links of one terminal line (UG-5.2, terminal links): its spans, tooltips and locations.
+// The links of one terminal line: its spans, tooltips and locations.
 const TERMINAL_LINKS = "tessr/terminalLinks";
-// The spans of one document for the Markdown preview (UG-5.2, the Markdown preview).
+// The spans of one document for the Markdown preview.
 const PREVIEW_SPANS = "tessr/previewSpans";
 // The extension's statement, in the environment of its window's terminals, that it links them:
 // Claude Code's Tessera mod reads it and draws no hyperlink of its own there: it colours each address
-// that opens, so the pointer, the tooltip and the ctrl-click stay this extension's (UG-5.2, terminal links
-// beside the Claude Code mod).
+// that opens, so the pointer, the tooltip and the ctrl-click stay this extension's.
 const DECLARED = "TESSERA_TERMINAL_LINKS";
 const EDITOR = "editor";
 // A request VS Code or the server cancelled (a newer line): no link, and nothing to report.
@@ -42,7 +41,7 @@ function activate(context) {
   // The Markdown extension activates every extension that contributes a markdown-it plugin when it first parses a
   // document, and a contributed command activates its extension, whatever `activationEvents` says: so the server
   // starts only where the manifest's own event would have activated the extension, its glob searched in each folder,
-  // at its root or below it (UG-5.2, where the extension starts). Which documents the server answers for stays the
+  // at its root or below it. Which documents the server answers for stays the
   // server's (ADR-25.2.1).
   const contained = (context.extension.packageJSON.activationEvents || [])
     .filter((event) => event.startsWith(CONTAINS))
@@ -155,7 +154,7 @@ async function brief() {
   }
 }
 
-// -- The Markdown preview (UG-5.2): when the spans are asked, and what is kept ---------------------------------
+// -- The Markdown preview: when the spans are asked, and what is kept ------------------------------------------
 
 function stateOf(uri) {
   let state = documents.get(uri);
@@ -320,10 +319,10 @@ function rendered(src, spans) {
   }
 }
 
-// -- Terminal links (UG-5.2) ------------------------------------------------------------------------------------
+// -- Terminal links ---------------------------------------------------------------------------------------------
 
 // The directory a terminal's line is read in: the one shell integration reports, else the one the
-// terminal was created in; undefined with neither, and the server then decides (UG-5.2).
+// terminal was created in; undefined with neither, and the server then decides.
 function directoryOf(terminal) {
   const reported = terminal.shellIntegration ? terminal.shellIntegration.cwd : undefined;
   if (reported) {
