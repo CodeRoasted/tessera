@@ -3333,7 +3333,7 @@ largest adopted public repository: each run's milliseconds, the median and the 9
 the tool commit; and the same with no engine running. The hook ships only when the 95th percentile with an engine
 running is under 500 ms on both trees.
 
-Decided, not built: the same measurement adds 20 recorded prompts sent to the hook started in a folder that is no
+The same measurement adds 20 recorded prompts sent to the hook started in a folder that is no
 Tessera clone, holding at least 20 repositories, one of them this repository's Tessera clone and none other a Tessera
 clone. The hook reads a clone from the folder above it only once that 95th percentile, with the clone's engine running,
 is under 500 ms too.
