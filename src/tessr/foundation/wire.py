@@ -36,6 +36,13 @@ its two coverage lists, which no other endpoint returns, and its three neighbour
 and outside the node's cite-from policy apart, each citer carrying the Address it cites."""
 NEIGHBOUR_LISTS = ("cites", "cited_by", "outside_policy")
 """The neighbour lists of `BRIEF_LISTS`: those the command line pages too, `tessr brief <address> --list`."""
+NAMED_CLONES = 10
+"""The most clones a refusal and the session's note name; the rest are counted, `(+<k> more)`."""
+SEARCH_ENTRIES = 10_000
+"""The most directory entries the search for the Tessera clones below a folder reads (ADR-37.2.2): a count, so that a
+warm disk and a cold one give one answer."""
+SEARCHED = f"{SEARCH_ENTRIES:_}".replace("_", " ")
+"""`SEARCH_ENTRIES` as a message writes it, `10 000`."""
 CLONE_HEADER = "X-Tessera-Clone"
 """The clone's path from the folder its door started in, sent with every request when that folder is no Tessera clone
 and the clone lies below it (ADR-37.2.3): its UTF-8, percent-encoded as `X-Tessera-Git-Dir` is, so the value is ASCII.

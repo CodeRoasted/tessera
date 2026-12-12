@@ -28,8 +28,7 @@ when its first prompt is sent, and the Prompt hint answers that prompt.
 
 ## 2. Decision
 
-Decided on 2026-12-11. Built in part: sections 2.1 to 2.4 (AC-552, AC-553, AC-556, AC-557); the clone's name in
-the hint's note and the MCP door's instructions, and section 2.5, are not.
+Decided on 2026-12-11, built on 2026-12-12 (AC-552 to AC-557).
 
 ### 2.1. Which clone a door reads
 
@@ -113,7 +112,7 @@ with its own working tree, and the door does not know which one the session is a
 
 ### 2.5. The session's start says what the folder holds
 
-*Decided on 2026-12-11, not built.* At a folder above its clones, a prompt that names nothing gets nothing, as inside
+At a folder above its clones, a prompt that names nothing gets nothing, as inside
 a clone, and an agent could not tell that silence from a folder where there is no Tessera at all. So the `SessionStart`
 hook (ADR-22.2), which prints nothing today, prints once, at the session's start, one note for the agent and one notice
 for the user, when the folder is no Tessera clone and the search of section 2.2 finds something below it:

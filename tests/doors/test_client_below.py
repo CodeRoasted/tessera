@@ -12,6 +12,7 @@ import pytest
 
 from support.hint import unhurried_hint
 from support.mcp import Mcp
+from support.doorengine import engine_running
 from support.above import REGISTRIES, bare_clone, unread
 from support.world import local_repo_with, write_lf
 from tessr.doors import client
@@ -106,9 +107,9 @@ def test_search_of_an_unreadable_or_missing_folder_finds_nothing(tmp_path):
     assert client.clones_below(tmp_path / "missing") == []
 
 
-# -- Several clones, a folder too wide: AC-555's refusals -------------------------------------------------------------
+# -- AC-555 ---------------------------------------------------------------------------------------------------------
 
-def test_root_several_clones_are_refused_naming_them(world):
+def test_ac555_several_clones_are_refused_naming_them(world):
     ws3 = world.root / "ws3"
     clones = [bare_clone(world, ws3 / rel, rel.rsplit("/", 1)[-1]) for rel in ("widget", "gadget", "group/gizmo")]
     error = refusal(world, ws3, "brief", "DOC-1")
@@ -120,7 +121,7 @@ def test_root_several_clones_are_refused_naming_them(world):
     assert unread(*clones) == [], "no engine is started in any clone"
 
 
-def test_root_at_most_ten_names_then_a_count(world):
+def test_ac555_at_most_ten_names_then_a_count(world):
     folder = world.root / "dozen"
     for number in range(1, 13):
         bare_clone(world, folder / f"c{number:02}", f"c{number:02}")
@@ -130,7 +131,7 @@ def test_root_at_most_ten_names_then_a_count(world):
     assert error["next"].endswith(f"one of: {names}"), error
 
 
-def test_root_worktrees_of_one_repository_are_several_clones(world):
+def test_ac555_worktrees_of_one_repository_are_several_clones(world):
     folder = world.root / "wts"
     widget = bare_clone(world, folder / "widget", "widget")
     world.git(widget, "worktree", "add", "-q", "-b", "side", str(folder / "widget-wt"))
@@ -163,7 +164,7 @@ def test_root_every_command_needing_a_clone_is_refused_but_init_and_setup(world)
         assert (result.code, result.error()["code"]) == (2, "E-GIT"), (argv, result)
 
 
-def test_root_the_hint_stays_silent_and_the_mcp_door_refuses(world):
+def test_ac555_the_hint_stays_silent_and_the_mcp_door_refuses(world):
     ws3 = world.root / "ws3"
     for rel in ("widget", "gadget", "group/gizmo"):
         bare_clone(world, ws3 / rel, rel.rsplit("/", 1)[-1])
@@ -175,21 +176,23 @@ def test_root_the_hint_stays_silent_and_the_mcp_door_refuses(world):
     assert door.close() == 1
 
 
-def test_root_the_bound_is_ten_thousand_entries(world):
+def test_ac555_the_bound_is_ten_thousand_entries(world):
     big = world.root / "big"
     bare_clone(world, big / "widget", "widget")
-    bare_clone(world, big / "gadget", "gadget")
     many = big / "many"
     many.mkdir()
-    for number in range(SEARCH_ENTRIES - 3):
+    for number in range(SEARCH_ENTRIES - 2):
         (many / f"f{number:04}").write_bytes(b"")
-    assert refusal(world, big, "brief", "DOC-1")["code"] == "E-ROOT-CLONES", "10 000 entries read: the search answers"
+    world.clones.append(big / "widget")
+    read = world.tessr(big, "brief", "DOC-1", "--json")
+    assert read.json()["clone"] == "widget", f"10 000 entries read: the search answers\n{read}"
+    world.tessr(big / "widget", "system", "engine", "stop")
     (many / "one-more").write_bytes(b"")
     error = refusal(world, big, "brief", "DOC-1")
     assert (error["code"], error["location"], error["next"]) == (
         "E-ROOT-WIDE", str(big), "run the command inside the project's clone"), error
     assert "10 000 entries" in error["message"], error
-    assert unread(big / "widget", big / "gadget") == []
+    assert not engine_running(big / "widget"), "no engine is started past the bound"
 
 
 # -- AC-557 ---------------------------------------------------------------------------------------------------------
