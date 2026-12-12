@@ -1,6 +1,6 @@
 """The engine's bounds (UG-6.4), through the engine API: AC-95 (the count bound), AC-96 (the size bound) and the
 `E-MCP-BOUND` clause of AC-97. The MCP door's half of AC-95 and AC-96 (every tool, through `tessr system mcp`) is
-`tests/test_mcp.py`.
+`tests/doors/test_mcp.py`.
 
 Every bounded response is compared byte for byte with an oracle written here, independently of the engine: it
 rebuilds the whole response for each candidate prefix and measures it, where the engine computes the size from

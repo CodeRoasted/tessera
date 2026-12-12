@@ -54,8 +54,6 @@ def drafted_scope(world, url: str, folder: str) -> str | None:
     return lines[0] if lines else None
 
 
-# -- AC-423 -----------------------------------------------------------------------------------------------------------
-
 @pytest.mark.parametrize("url, folder", [("git@host:Org/My_Repo.git", "work"), ("https://host/org/my-repo", "x")])
 def test_ac423_init_derives_the_scope_from_the_remotes_url_never_the_folder(world, url, folder):
     assert drafted_scope(world, url, folder) == 'scope = "my-repo"'
@@ -116,8 +114,6 @@ def test_ac423_moving_the_folder_or_renaming_the_remote_changes_no_answer(world)
     assert after[0:4] == before[0:4] and after[4] == before[4], (before, after)
     world.tessr(moved, "system", "engine", "stop")
 
-
-# -- AC-424 -----------------------------------------------------------------------------------------------------------
 
 def table_of(world, repo: Path, text: str) -> tuple[list[dict], dict]:
     """`docs/notes.md` holding `text` (spelled), then `check --json`'s findings, and `brief`'s answer for the local
@@ -319,8 +315,6 @@ def test_ac424_where_check_stops_before_judging_citations_no_foreign_token_is_re
     line = text.split("\n")[2]
     on_line = {column: modifiers for at, column, _, modifiers in found if at == 2}
     assert on_line == {line.index(spelled("pub::@-9")): 0, line.index(spelled("other::@-1")): 0}, found
-
-# -- AC-425 -----------------------------------------------------------------------------------------------------------
 
 def test_ac425_a_scope_the_configuration_does_not_declare_is_refused_and_nothing_is_fetched(world):
     fixture = scopes_fixture(world)

@@ -857,7 +857,7 @@ def _go_ahead(conn: http.client.HTTPConnection, method: str, path: str, headers:
     engine's answers up to the go-ahead: None once it is the go-ahead (`100 Continue`), read whole and carrying
     `proof`, the engine's proof of the key, the body then the client's to send; else the final status the engine
     answered instead, its headers read, its body still to read and no body of the request to send. An interim answer before either is read and
-    skipped (`_skipped`). A go-ahead without that proof raises `Unproven`, no body sent."""
+    skipped. A go-ahead without that proof raises `Unproven`, no body sent."""
     conn.putrequest(method, path)
     for name, value in headers.items():
         conn.putheader(name, value)

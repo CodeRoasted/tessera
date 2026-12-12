@@ -142,8 +142,6 @@ def suggested(world: World, repo: Path, argument: str) -> list[str]:
     return [item["address"] for item in result.error().get("suggestions", [])]
 
 
-# -- AC-201 ---------------------------------------------------------------------------------------------------------
-
 def test_ac201_a_name_matches_in_any_case_its_span_as_written(world):
     repo, address = fixture(world)
     for written in ("tasks", "TASKS", "Tasks"):
@@ -175,8 +173,6 @@ def test_ac201_a_background_task_s_output_path_names_nothing(world):
     repo, _ = fixture(world)
     assert items(world, repo, "/tmp/x/tasks/b0tipj4fx.output") == []
 
-
-# -- AC-202 ---------------------------------------------------------------------------------------------------------
 
 def test_ac202_the_t11_prompt_labels_the_address_and_the_name(world):
     repo, _ = fixture(world)

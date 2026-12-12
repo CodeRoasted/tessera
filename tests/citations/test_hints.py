@@ -94,8 +94,6 @@ def suggested(world, repo: Path, argument: str) -> list[str]:
     return [item["address"] for item in result.error().get("suggestions", [])]
 
 
-# -- AC-201 ---------------------------------------------------------------------------------------------------------
-
 def test_ac201_addresses_inside_code_too_and_a_retired_one_names_its_successor(world):
     repo = hint_repo(world)
     assert named(world, repo, "compare DEC-2 with `DEC-1` and DEC-1.release-cadence-plan") == [
@@ -163,8 +161,6 @@ def test_ac201_one_item_per_address_in_class_order(world):
                      ("DEC-2", "title", 'title words "one ledger per registry"'),
                      ("DEC-12", "near", 'did you mean, for "DEC-22"')], found
 
-
-# -- AC-202 ---------------------------------------------------------------------------------------------------------
 
 EIGHT = "DEC-7 DEC-1 DEC-2 DEC-6 DEC-8 DEC-9 DEC-10 DEC-11"
 GOLDEN = (HEADER + "\n"
@@ -298,8 +294,6 @@ def test_five_items_titled_over_96_bytes_still_fit_the_note(world):
     assert all(line.startswith(f'- "{alias.capitalize()} αρχείο') and line.endswith(f'(name "{alias}")')
                for line, alias in zip(lines[1:], LONG_NAMES)), note
 
-
-# -- AC-204 ---------------------------------------------------------------------------------------------------------
 
 def test_ac204_byte_identical_in_two_clones_and_after_an_index_rebuild(world):
     first = hint_repo(world, "first")

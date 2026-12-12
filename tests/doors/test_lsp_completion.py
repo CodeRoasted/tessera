@@ -40,8 +40,6 @@ def replaces(answer: dict) -> list[tuple[str, int, int, str]]:
              item["textEdit"]["range"]["end"]["character"], item["textEdit"]["newText"]) for item in answer["items"]]
 
 
-# -- AC-441 ---------------------------------------------------------------------------------------------------------
-
 def test_ac441_names_and_prefixes_from_a_words_first_letters(world, words):
     session = Session(world, words)
     assert session.capabilities["completionProvider"]["triggerCharacters"] == ["-", "."], session.capabilities
@@ -131,8 +129,6 @@ def test_ac441_stems_by_their_bytes_and_a_name_answered_once(world):
     assert replaces(answered(session, "a tip to t")) == [("Tip to tip", 2, 10, "Tip to tip")]
     session.close()
 
-# -- AC-442 ---------------------------------------------------------------------------------------------------------
-
 MARKS = [
     ("See DEC-", "DEC-1", " Use Postgres", "Tessera · DEC-1 · Use Postgres", False),
     ("See DEC-", "DEC-2", " Cache reads", "Tessera · DEC-2 · Cache reads (retired)", True),
@@ -208,8 +204,6 @@ def test_ac442_a_replayed_session_answers_the_same_bytes(world, words):
 
     assert run() == run()
 
-
-# -- AC-443 ---------------------------------------------------------------------------------------------------------
 
 def nothing(answer: dict) -> bool:
     return answer["items"] == [] and answer["isIncomplete"] is False

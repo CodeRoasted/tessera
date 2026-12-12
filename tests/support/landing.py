@@ -1,4 +1,4 @@
-"""tools/suite.py, the landing suite's script, imported for its tests (tests/harness/test_suite_selection.py,
+"""tools/suite.py, the landing suite's script, imported for its tests (tests/harness/test_landing.py,
 tests/harness/test_reads.py)."""
 
 from __future__ import annotations

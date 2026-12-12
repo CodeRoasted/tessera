@@ -46,8 +46,6 @@ def cli_json(world, repo: Path, *argv: str) -> dict:
     return result.json()
 
 
-# -- AC-83 --------------------------------------------------------------------------------------------------
-
 def test_ac83_initialize_advertises_the_door(world):
     repo = brief_repo(world)
     session = Session(world, repo)
@@ -588,8 +586,6 @@ def test_ac83_every_response_is_deterministic(world):
     assert transcripts[0] == transcripts[2], "one session in two clones at two paths answered different bytes"
 
 
-# -- AC-217 -------------------------------------------------------------------------------------------------
-
 MODIFIERS = ["declaration", "deprecated", "refused"]
 """The legend's modifiers (AC-223): a token's modifiers are 1 (`declaration`), 2 (`deprecated`) or 4 (`refused`)."""
 CITATION, DEFINITION, RETIRED, REFUSED = 0, 1, 2, 4
@@ -1028,8 +1024,6 @@ def test_ac228_a_malformed_terminal_links_request_is_refused_invalid_request(tmp
     assert engines["only"].requests == []
 
 
-# -- AC-220 -------------------------------------------------------------------------------------------------
-
 DEFINITION_REGISTRIES = """\
 schema = 14
 
@@ -1266,8 +1260,6 @@ def test_ac220_a_replayed_session_answers_the_same_bytes(world):
     assert transcripts[0] == transcripts[1], "one session replayed answered different bytes"
 
 
-# -- AC-221 -------------------------------------------------------------------------------------------------
-
 def test_ac221_front_matter_cites_and_the_title_heading_defines(world):
     """UG-8.2 **Front matter**: the entry's id on its title heading line is its definition token (AC-220), every
     address in the front matter a citation token (AC-217), the entry's own id included (RUL-130); on the title heading
@@ -1295,8 +1287,6 @@ def test_ac221_front_matter_cites_and_the_title_heading_defines(world):
         assert declared == [located(repo, path, 0, 0, 0), *cited], f"the root, which starts at line 1: {declared}"
     session.close()
 
-
-# -- AC-222 -------------------------------------------------------------------------------------------------
 
 SILENT = "Cites DEC-1 and LEX-3.\n"
 """The text of every document the server must stay silent about: in a served clone, both citations would open."""
@@ -1975,8 +1965,6 @@ def test_ac222_one_failure_message_per_clone_even_when_two_clones_fail_alike(tmp
     assert all(server.clients[clone].outcomes == [] for clone in clones)
 
 
-# -- AC-223 -------------------------------------------------------------------------------------------------
-
 def written(line: int, address: str, text_: str = CITES_TEXT, nth: int = 0) -> tuple[int, int, int]:
     """Where the `nth` occurrence of `address` is written on `line` of `text_`, as (line, column, length)."""
     row = text_.split("\n")[line]
@@ -2325,8 +2313,6 @@ def test_ac223_no_citation_reads_red_where_check_stops_before_judging_citations(
         found = semantic(session, markdown)
         assert [token for token in found if token[3] == REFUSED] == [], (markdown, found)
     session.close()
-
-# -- AC-224 -------------------------------------------------------------------------------------------------
 
 UNDERLINED_TEXT = CITES_TEXT + (f"Wide {FACE} DEC-99 here.\n"
                                 f"Wide sections DEC-1.{LONG_LETTER}x and DEC-1.n{LONG_LETTER} there.\n"
@@ -2769,8 +2755,6 @@ def test_ac83_a_client_without_dynamic_registration_is_not_watched_and_the_log_s
     assert client.endswith(", working tree not watched"), client
 
 
-# -- AC-84 --------------------------------------------------------------------------------------------------
-
 SPEC_TWO = """# Spec 2 — Forms
 
 Intro.
@@ -2864,8 +2848,6 @@ def test_ac84_refusals(world, where, new_name, found):
     session.close()
 
 
-# -- AC-85 --------------------------------------------------------------------------------------------------
-
 def test_ac85_completion(world):
     repo = brief_repo(world)
     assert world.tessr(repo, "retire", "--now", "DEC-1", "--force", "--reason", "superseded").code == 0
@@ -2900,8 +2882,6 @@ def test_ac85_at_most_200_items(world):
     assert found["items"][-1]["label"] == "LEX-200" and found["items"][0]["detail"] == "Tessera · LEX-1 · Term1"
     session.close()
 
-
-# -- AC-86 --------------------------------------------------------------------------------------------------
 
 def test_ac86_diagnostics_are_check(world):
     repo = by_name_alone(world, brief_repo(world))
@@ -2957,8 +2937,6 @@ def test_ac86_an_unsaved_anchor_rename_publishes_the_citing_file_and_undoing_it_
     assert session.diagnostics((repo / citing).as_uri()) == []
     session.close()
 
-
-# -- AC-87 --------------------------------------------------------------------------------------------------
 
 PLUGIN_FILES = [".claude/plugins/tessera/.claude-plugin/plugin.json",
                 ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md", ".claude/plugins/tessera/hooks/hooks.json"]
@@ -3045,8 +3023,6 @@ def test_ac87_the_marketplace_installs_the_plugin(world, tmp_path):
     assert len(entry) == 2, f"{where}tessera@tessera-{name} is not listed:\n{listed.stdout}"
     assert "enabled" in entry[1] and str(repo / ".claude/plugins/tessera") in entry[1], f"{where}{listed.stdout}"
 
-
-# -- AC-112 -------------------------------------------------------------------------------------------------
 
 MCP_TABLE = '\n[mcp]\nclients = ["claude-code"]\n'
 RED_BUTTON = ("- `tessr retire`, `tessr ledger reset` and `tessr ledger purge` end or rewrite what others rely on: run them "

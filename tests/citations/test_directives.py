@@ -131,8 +131,6 @@ def unread(directive: dict[str, Any]) -> list[tuple[str, str]]:
     return [(item["kind"], item["written"]) for item in directive["unread"]]
 
 
-# -- AC-523 ----------------------------------------------------------------------------------------------------
-
 def test_ac523_a_directive_takes_its_line_out_of_check(world):
     repo = fixture(world, {"guide.md": GUIDE, "probe.py": PROBE})
     text, payload = checked(world, repo)
@@ -220,8 +218,6 @@ def test_ac523_a_next_line_directive_names_the_next_line_even_a_blank_one(world)
     assert findings(payload) == [("E-IGNORE-UNUSED", "probe.py:1:3", "a directive that takes nothing out"),
                                  ("E-CITE-UNKNOWN", "probe.py:3:6", "NOTE-98")], payload["errors"]
 
-
-# -- AC-524 ----------------------------------------------------------------------------------------------------
 
 COUNTED = {"a.py": f'x = "NOTE-3"  # {IGNORE} a fixture\n# {NEXT_LINE} two fixtures\ny = "NOTE-3 NOTE-7"\n',
            "b.md": f"A Ledger, NOTE-7 and [the note](docs/notes/NOTE-7-b.md). <!-- {IGNORE} a quoted sentence -->\n"}

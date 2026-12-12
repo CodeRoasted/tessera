@@ -28,8 +28,6 @@ def refs(world, repo: Path) -> str:
     return world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/")
 
 
-# -- AC-125 -------------------------------------------------------------------------------------------------
-
 def test_ac125_move_path_plans_and_applies(world):
     repo = relocation_repo(world)
     ledgers = refs(world, repo)
@@ -222,8 +220,6 @@ def test_gate_a_relocation_keeps_every_identity_verdict(world):
     assert verdicts(world, repo, "HEAD") == before
     assert verdicts(world, repo, "default") == before
 
-
-# -- AC-126 -------------------------------------------------------------------------------------------------
 
 AC_REGISTRIES = """\
 schema = 14
@@ -690,8 +686,6 @@ def test_gate_a_kind_change_during_a_merge_keeps_the_merged_citations_verdict(wo
     assert verdicts(world, repo, "worktree") == []
 
 
-# -- AC-131 -------------------------------------------------------------------------------------------------
-
 
 def tracked(world, repo: Path) -> list[str]:
     return world.git(repo, "ls-files").split("\n")
@@ -1043,8 +1037,7 @@ def test_ac126_a_row_form_level_change_renaming_a_section_in_the_same_step_is_fo
 def test_ac280_a_break_at_a_form_step_names_what_changed(world):
     """One commit declares `slugs = "unicode"` (a form step; the ASCII Addresses unchanged) and closes `## Beta` as
     `## Beta ##`, title and body unchanged; a later commit renames it in place. The lineage breaks at the form step,
-    the heading line not byte-identical; the message names what changed there, the heading line. Today it names
-    nothing: "gives CRIT-14.beta , so Tessera cannot prove it is the same section"."""
+    the heading line not byte-identical; the message names what changed there, the heading line."""
     repo = criteria_repo(world, "form-break-wording")
     registries = repo / ".tessera/registries.toml"
     write_lf(registries, registries.read_text("utf-8").replace('name = "criteria"\n',
@@ -1167,7 +1160,7 @@ def test_ac280_a_break_at_a_form_step_on_an_empty_section_claims_no_copy(world):
     """`CRIT-14` holds an empty heading `##` (title "", no body, `CRIT-14.section`), cited; a commit declares
     `slugs = "unicode"`, a form step that changes no byte; a later one titles it `## Named`. The form step's one rule
     follows no untitled empty node, so the lineage breaks there; but no other section copies it, and the message
-    must not say one does. Today: "gives CRIT-14.section a section another section copies"."""
+    must not say one does."""
     repo = criteria_repo(world, "form-break-empty", {"docs/acceptance/CRIT-14.md": AC_14.replace("## Beta\n",
                                                                                                 "##\n\n## Beta\n")})
     write(repo, {"empty.md": "# Empty\n\nSee CRIT-14.section.\n"})

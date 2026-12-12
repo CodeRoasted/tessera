@@ -5,7 +5,7 @@ document's own clone, sending that clone's buffers as the overlay of its working
 `tessr/terminalLinks` maps a terminal line to `/v1/text-links` of the clone of the terminal's directory (without
 one, of the window's only served clone), and `tessr/previewSpans` a document to `/v1/citations` with each opening
 citation's definition, for the Markdown preview (UG-5.2). It holds no resolution, parsing or citation logic: like the CLI, it imports
-only the client's modules (`tests/test_lsp.py` checks it).
+only the client's modules (`tests/doors/test_lsp.py` checks it).
 
 One process serves the window: a document is answered when its clone (`git rev-parse --show-toplevel` in its
 directory) holds `.tessera/registries.toml` and is a workspace folder's own clone or lies below a workspace folder,
@@ -326,7 +326,7 @@ def _item(item: dict[str, Any], position: int, replace: dict[str, Any], uri: str
 
 def _card_markdown(card: dict[str, Any]) -> str:
     """The hover card (UG-5.1): address and title, registry key and title, path:line, state, then the lead
-    paragraph (labelled: the markerless summary, `brief --short` is not built) or a table row's fields. A global
+    paragraph (labelled: the markerless summary) or a table row's fields. A global
     entry's card is headed by its name alone, never its number (ADR-23.2.10), and shows the name's meaning under its
     header line, as `tessr explain` prints it."""
     if card.get("global") and card["title"]:

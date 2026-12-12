@@ -147,8 +147,6 @@ def test_a_refused_abbreviated_color_colours_the_refusal_as_written(capsys):
     assert "\x1b" not in plain.err, plain.err
 
 
-# -- AC-268 -------------------------------------------------------------------------------------------------
-
 ADR_ONLY = """\
 schema = 14
 
@@ -362,8 +360,6 @@ def test_ac268_tessr_mcp_status_takes_json_and_color(world, adr_repo, line):
     assert "E-CLI-USAGE" not in answered.err + answered.out, (answered.out, answered.err)
     assert answered.code == 0, (answered.code, answered.err)
 
-
-# -- AC-284 -------------------------------------------------------------------------------------------------
 
 REMOVED_COMMAND = "validate"
 """A word removed from a command's place, the one AC-284's refusal of a removed command is read on."""
