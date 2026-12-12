@@ -428,7 +428,6 @@ def _block_span(text: str) -> tuple[int, int] | None:
 
 
 def _line_starts(text: str) -> list[int]:
-    """The offset of each line of `text`."""
     return [0, *(at + 1 for at, char in enumerate(text) if char == "\n" and at + 1 < len(text))]
 
 

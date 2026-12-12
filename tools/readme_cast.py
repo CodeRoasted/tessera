@@ -172,7 +172,6 @@ def lines(text: str) -> list[str]:
 
 
 def plain(text: str) -> str:
-    """`text` with every colour sequence removed."""
     return SGR.sub("", text)
 
 

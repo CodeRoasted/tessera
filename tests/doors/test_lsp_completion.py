@@ -35,7 +35,6 @@ def labels(answer: dict) -> list[str]:
 
 
 def replaces(answer: dict) -> list[tuple[str, int, int, str]]:
-    """Each item's label, the characters its `textEdit` covers, and its `newText`."""
     return [(item["label"], item["textEdit"]["range"]["start"]["character"],
              item["textEdit"]["range"]["end"]["character"], item["textEdit"]["newText"]) for item in answer["items"]]
 
@@ -171,7 +170,6 @@ def test_ac442_one_answer_for_every_client(world, words):
 
 
 def hover_value(session: Session, label: str) -> dict | None:
-    """The hover on `label` written as a Citation in the buffer of `docs/notes.md`."""
     session.open(NOTES, BODY + f"See {label} here.\n")
     return session.request("textDocument/hover", session.at(NOTES, 3, 5))
 

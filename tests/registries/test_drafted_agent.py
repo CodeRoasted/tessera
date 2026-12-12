@@ -68,7 +68,6 @@ def agent_repo(world):
 
 
 def cite(world, a, text: str, path: str = "docs/prose.md", stage: bool = True) -> None:
-    """`text` written as the last paragraph of `path`, staged when `stage`."""
     full = a / path
     before = full.read_text("utf-8") if full.is_file() else "# Citing\n"
     write_lf(full, before + f"\n{text}\n")

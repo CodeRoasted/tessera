@@ -234,7 +234,6 @@ def init_text(world, repo: Path):
 # -- init ---------------------------------------------------------------------------------------------------------
 
 def checkouts(world, repo: Path):
-    """`main`, `feature` and a detached `HEAD`, each checked out in turn; yields its name."""
     world.git(repo, "switch", "-q", "main")
     yield "main"
     world.git(repo, "switch", "-q", "feature")

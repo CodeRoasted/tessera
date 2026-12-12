@@ -714,7 +714,6 @@ RELEASE_GATE = REPO / "ci/release_version.py"
 
 
 def state_version(world, repo: Path, version: str) -> str:
-    """A commit of `repo` whose `pyproject.toml` states `version`, and its id."""
     write_lf(repo / "pyproject.toml", f'[project]\nname = "fixture"\nversion = "{version}"\n')
     return world.commit_all(repo, f"state {version}")
 

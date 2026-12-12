@@ -135,7 +135,6 @@ def git_run(repo: Path, env: dict[str, str], *argv: str) -> subprocess.Completed
 
 
 def merge_head(world: World, repo: Path) -> bool:
-    """Whether a merge is in progress in `repo`: `MERGE_HEAD` exists at its git path."""
     return (repo / world.git(repo, "rev-parse", "--git-path", "MERGE_HEAD")).is_file()
 
 

@@ -308,7 +308,6 @@ def _break_schema(repo: Path) -> str:
 
 
 def _lenient_reads(session: Session, path: str, line: int, column: int) -> tuple:
-    """Hover, definition, references (with the declaration) and completion at one citation."""
     hover = session.request("textDocument/hover", session.at(path, line, column + 1))
     definition = session.request("textDocument/definition", session.at(path, line, column))
     references = session.request("textDocument/references", {**session.at(path, line, column),
@@ -413,7 +412,6 @@ def test_ac272_a_key_in_remote_mode_answers_with_the_default_branch_until_no_hea
 
 
 def own_line(session: Session, path: str, line: int, character: int) -> tuple[dict, dict, list[dict], list[dict]]:
-    """Hover, definition, and references without then with the declaration, at one position."""
     at = session.at(path, line, character)
     return (session.request("textDocument/hover", at), session.request("textDocument/definition", at),
             session.request("textDocument/references", {**at, "context": {"includeDeclaration": False}}),
@@ -1675,7 +1673,6 @@ def test_ac521_in_a_git_directory_only_the_ledger_view_and_the_scope_stores_judg
 
 
 def framed(data: bytes) -> list[bytes]:
-    """The bodies of the framed messages `data` holds, in order."""
     bodies = []
     while data:
         header, _, data = data.partition(b"\r\n\r\n")

@@ -97,7 +97,6 @@ def branch_heads(world, repo: Path) -> str:
 
 
 def staged(world, repo: Path) -> bytes:
-    """`git ls-files --stage`, its bytes as git printed them."""
     return run_bounded(["git", "ls-files", "--stage"], cwd=repo, env=world.env, capture_output=True).stdout
 
 
@@ -160,7 +159,6 @@ def entries(world, repo: Path, ref: str) -> list[list[str]]:
 
 @contextmanager
 def offline(remote: Path) -> Iterator[None]:
-    """The remote made unreachable for the block's duration, then reachable again."""
     away = remote.with_name("away.git")
     remote.rename(away)
     try:

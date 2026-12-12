@@ -22,7 +22,6 @@ from support.world import FETCH_LEDGERS, FORMS_REGISTRIES, run_bounded, write_lf
 
 
 def entries(world, repo: Path, ref: str) -> list[list[str]]:
-    """The Ledger's rows: number, state and locator."""
     return [line.split("\t")[:3] for line in (world.ledger_file(repo, ref, "entries") or "").splitlines()]
 
 

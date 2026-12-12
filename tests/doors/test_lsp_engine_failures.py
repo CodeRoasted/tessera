@@ -124,7 +124,6 @@ class FakeEngine:
 
 
 def shown_before(session: Session, ident: int) -> list[str]:
-    """Every `window/showMessage` the door wrote before its answer to request `ident`."""
     shown = []
     for body in session.transcript:
         message = json.loads(body)

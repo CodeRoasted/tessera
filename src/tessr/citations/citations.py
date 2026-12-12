@@ -79,7 +79,6 @@ class Citation:
 
     @property
     def written(self) -> str:
-        """The token as written: its Address with the zeros of its number put back."""
         return padded_as(self.address, self.zeros)
 
     def replacement(self, new: str) -> str:
@@ -103,7 +102,6 @@ def _number_of(text: str) -> int | None:
 
 
 def padded_as(address: str, zeros: int) -> str:
-    """`address` with `zeros` leading zeros put before its number."""
     if not zeros:
         return address
     match = _HEAD.match(address)
@@ -450,7 +448,6 @@ class ForeignCitation:
 
     @property
     def written(self) -> str:
-        """The token as written, the scope, `::` and the zeros of its number included."""
         return f"{self.scope}::{padded_as(self.address, self.zeros)}"
 
 
@@ -530,7 +527,6 @@ class Scan:
     0-based start: what the directive lists it taken out as (ADR-8.2)."""
 
     def unread(self) -> set[int]:
-        """The lines its directives name."""
         return {target for _, _, target in self.directives if target is not None}
 
 

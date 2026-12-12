@@ -148,7 +148,6 @@ def report(name: str, path: str, times: list[float], load: float) -> None:
 
 
 def row(name: str, path: str, sample: Callable[[int], float]) -> float:
-    """One row; the load average at its start."""
     load = calm()
     report(name, path, [sample(index) for index in range(DISCARD + TIMED)][DISCARD:], load)
     return load

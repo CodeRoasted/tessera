@@ -116,8 +116,6 @@ def test_ac423_moving_the_folder_or_renaming_the_remote_changes_no_answer(world)
 
 
 def table_of(world, repo: Path, text: str) -> tuple[list[dict], dict]:
-    """`docs/notes.md` holding `text` (spelled), then `check --json`'s findings, and `brief`'s answer for the local
-    `@-1`."""
     staged(world, repo, CITING, text)
     judged = world.tessr(repo, "check", "--json").json()
     brief = world.tessr(repo, "brief", spelled("@-1"), "--json").json()

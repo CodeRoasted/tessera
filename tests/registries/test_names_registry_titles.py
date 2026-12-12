@@ -61,7 +61,6 @@ def ok(result) -> None:
 
 
 def errors(result) -> list[tuple[str, str, str]]:
-    """The (code, location, next) of every error of a `check --json`, sorted."""
     return sorted((error["code"], error["location"], error.get("next", "")) for error in result.json()["errors"])
 
 

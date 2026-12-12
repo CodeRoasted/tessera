@@ -98,7 +98,6 @@ def written(repo: Path, files: dict[str, str]) -> None:
 
 
 def checked(world: World, repo: Path, *argv: str) -> tuple[Any, dict[str, Any]]:
-    """`tessr check <argv>`'s text answer and its `--json` answer."""
     return world.tessr(repo, "check", *argv), world.tessr(repo, "check", *argv, "--json").json()
 
 

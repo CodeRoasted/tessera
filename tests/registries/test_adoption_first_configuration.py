@@ -276,7 +276,6 @@ def run_line(world, repo: Path, tmp_path: Path, line: str) -> subprocess.Complet
 
 
 def last_next(printed: str) -> str:
-    """The last `next:` line `printed` holds, without its label."""
     lines = [line.strip() for line in printed.splitlines() if line.strip().startswith("next: ")]
     assert lines, f"no next: line in\n{printed}"
     return lines[-1][len("next: "):]

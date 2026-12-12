@@ -119,7 +119,6 @@ def archived(world: World) -> tuple[Path, str]:
     return repo, address
 
 def items(world: World, repo: Path, prompt: str) -> list[tuple[str, str, str]]:
-    """Each item of `tessr system hint - --json`: its Address, its class and its span."""
     result = world.tessr(repo, "system", "hint", "-", "--json", stdin=prompt.encode("utf-8"))
     assert result.code == 0 and result.err == "", f"tessr system hint {prompt!r}: exit {result.code}\n{result.out}{result.err}"
     return [(item["address"], item["class"], item["span"]) for item in result.json()["items"]]

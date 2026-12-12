@@ -65,7 +65,6 @@ def summary_repo(world: World) -> Path:
 
 
 def finding_lines(stderr: str) -> list[str]:
-    """The first line of each finding on standard error."""
     return [line for line in stderr.splitlines() if line.startswith("tessr: error[")]
 
 

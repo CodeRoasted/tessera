@@ -481,7 +481,6 @@ def _asks_failed(function: ast.AST) -> bool:
 
 
 def _memo_attributes(cls: ast.ClassDef) -> set[str]:
-    """The attributes `__init__` binds to a `Memo`."""
     out = set()
     for node in ast.walk(cls):
         if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Call) \
@@ -512,7 +511,6 @@ def _unguarded_writes(function: ast.FunctionDef, memos: set[str]) -> list[str]:
 
 
 def _writes_itself(cls: ast.ClassDef) -> bool:
-    """Whether a method of `cls` other than `__init__` writes the object's state."""
     return any(_unguarded_writes(function, set()) for function in cls.body
                if isinstance(function, ast.FunctionDef) and function.name != "__init__")
 

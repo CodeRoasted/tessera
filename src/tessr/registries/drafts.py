@@ -28,7 +28,6 @@ def order(entry_id: str) -> tuple[bytes, int]:
 
 
 def provisional_of(prefixes: tuple[str, ...], text: str) -> str | None:
-    """`text` when it is a Provisional id of one of `prefixes`, else None."""
     match = _PROVISIONAL.fullmatch(text)
     return text if match is not None and match.group("prefix") in prefixes else None
 

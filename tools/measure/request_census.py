@@ -37,7 +37,6 @@ PASSES = ("cold", "warm1", "warm")
 
 
 def subcommand(argv: list[str]) -> list[str]:
-    """A git command line without the program, its valued global options and `--no-replace-objects`."""
     rest = [word for word in argv[1:] if word != NO_REPLACE]
     while rest and rest[0] in GIT_OPTIONS:
         rest = rest[2:]

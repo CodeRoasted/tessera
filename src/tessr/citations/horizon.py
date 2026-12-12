@@ -43,7 +43,6 @@ _START_LINE = re.compile(r'^(\s*start\s*=\s*")([0-9a-f]*)(")')
 
 
 def declared(document: dict[str, Any]) -> str | None:
-    """The `[horizon] start` a parsed configuration declares, None when it declares none."""
     table = document.get("horizon")
     start = table.get("start") if isinstance(table, dict) else None
     return start if isinstance(start, str) else None

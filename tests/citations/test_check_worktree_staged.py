@@ -343,7 +343,6 @@ def retitled_repo(world):
 
 
 def at_citation(errors: list[dict]) -> list[str]:
-    """The codes of the findings located at the ruling's Citation."""
     return [error["code"] for error in errors if error["location"] == CITATION]
 
 

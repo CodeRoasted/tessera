@@ -117,7 +117,6 @@ def test_every_answer_to_a_request_the_proof_admitted_carries_the_engine_s_proof
 
 
 def _near(proof: str) -> str:
-    """`proof` but for its last character."""
     return proof[:-1] + ("0" if proof[-1] != "0" else "1")
 
 

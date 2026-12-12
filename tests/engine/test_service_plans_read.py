@@ -33,7 +33,6 @@ MIRROR = "+refs/tessera/*:refs/tessera/mirror/*"
 
 
 def landed(world, clone: Path, title: str) -> str:
-    """Mint in `clone`, commit and push the entry to `main`; its id."""
     minted = ok(world.tessr(clone, "mint", "adr", title, "--json"), f"mint {title!r}")
     world.commit_all(clone, f"adr: {title}")
     world.git(clone, "push", "-q", "origin", "main")
