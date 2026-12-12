@@ -1,4 +1,4 @@
-"""The command line's usage refusals (UG-19.4): a mistyped option is refused `E-CLI-USAGE` naming it, as AC-254 refuses
+"""The command line's usage refusals: a mistyped option is refused `E-CLI-USAGE` naming it, as AC-254 refuses
 a dash-led operand, and allocates nothing; a missing or unknown command, action, option or operand is refused naming what
 the command takes (AC-268); and the options the parser records, from which it judges a dash-led word,
 are exactly the options argparse renders in each command's help, so an option argparse took by another path than the
@@ -59,7 +59,7 @@ def test_every_command_records_exactly_the_options_argparse_renders():
     renders (a word that holds subcommands, `fix`, `system mcp`, and a command taking no option and no operand,
     `system lsp` and `system pre-commit`) alike, the table's
     leaving out `-h` and `--help`; the root's, rendered from the table, lists commands and no option, while `tessr`
-    takes `-h` and `--help` alone (UG-19.4)."""
+    takes `-h` and `--help` alone."""
     root = _parser()
     assert len(root.commands) == 17 and "fix" in root.commands, sorted(root.commands)
     assert (root.options, advertised(root.format_help())) == ({"-h": False, "--help": False}, {}), root.format_help()
@@ -80,7 +80,7 @@ def test_every_command_records_exactly_the_options_argparse_renders():
 
 
 def test_a_dash_led_token_before_the_command_is_refused_naming_it_as_every_usage_error_is(world):
-    """UG-19.4: `tessr -x status` and `tessr --json status`, a token before the command that is no option of `tessr`,
+    """`tessr -x status` and `tessr --json status`, a token before the command that is no option of `tessr`,
     are refused naming that token in the one message shape, as `tessr status -x` is (AC-254), never with argparse's
     "unrecognized arguments" in place of the token; `tessr -x`, with no command, likewise."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — First\n"}, adopt=("docs/dec",))
@@ -111,7 +111,7 @@ def test_a_dash_led_token_before_the_command_is_refused_naming_it_as_every_usage
     (("--col=always",), "always"), (("--col", "never"), "never"), (("--color=never",), "never"),
     (("--c=always",), "always")])
 def test_an_abbreviated_color_reads_the_same_whether_the_parse_succeeds_or_is_refused(written, flag):
-    """UG-19.4: `--color` is read once, by argparse, from the namespace it fills; a refusal of the same command line is
+    """`--color` is read once, by argparse, from the namespace it fills; a refusal of the same command line is
     coloured as argparse read it before refusing, never by a second reading of the words that could drift from it."""
     accepted = _parser()
     accepted.parse_args(["status", *written])
@@ -146,8 +146,6 @@ def test_a_refused_abbreviated_color_colours_the_refusal_as_written(capsys):
     assert re.sub("\x1b\\[[0-9;]*m", "", coloured.err) == plain.err, (coloured.err, plain.err)
     assert "\x1b" not in plain.err, plain.err
 
-
-# -- AC-268 -------------------------------------------------------------------------------------------------
 
 ADR_ONLY = """\
 schema = 14
@@ -194,7 +192,7 @@ words that hold subcommands. The command line, the location, the text. These are
 every Python of the CI matrix: each leg runs this file against them. The criterion's `tessr resolve ADR-1 extra` is
 written with `REC-1`, an address of the fixture's own Registry, so this file cites no entry of this repository; the
 refusal names the second operand whatever the first. `tessr system lsp --json` is text too: standard output is the protocol's
-stream (UG-19.4)."""
+stream."""
 AS_JSON = [row for row in REFUSALS if row[0][:2] != ("system", "lsp")]
 """The refusals written as one JSON object once `--json` follows the command: every one but `tessr system lsp`'s."""
 NEXT: dict[str, str] = {}
@@ -363,8 +361,6 @@ def test_ac268_tessr_mcp_status_takes_json_and_color(world, adr_repo, line):
     assert answered.code == 0, (answered.code, answered.err)
 
 
-# -- AC-284 -------------------------------------------------------------------------------------------------
-
 REMOVED_COMMAND = "validate"
 """A word removed from a command's place, the one AC-284's refusal of a removed command is read on."""
 REMOVED_SUBCOMMAND = ("fix", "readdress")
@@ -451,7 +447,7 @@ def test_ac284_fix_renumber_takes_a_pair_and_status_takes_tree_and_offset_with_a
                                           (("setup", "--frob", "hooks"), "--frob")],
                          ids=["fix --plan renumber", "fix --json confirm", "setup --frob hooks"])
 def test_an_option_before_a_subcommand_is_refused_at_the_word_that_holds_it(world, adr_repo, line, option):
-    """A subcommand's options follow it (UG-19.4): `tessr fix --plan renumber` would let argparse give `--plan` to
+    """A subcommand's options follow it: `tessr fix --plan renumber` would let argparse give `--plan` to
     `fix` and then drop it for `renumber`'s default, a write where a preview was asked, so it is refused, writing
     nothing; any other token there is refused as no option of the word."""
     before = recorded(world, adr_repo)

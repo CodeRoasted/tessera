@@ -1,4 +1,4 @@
-"""How far apart two spellings are: the one edit distance every "did you mean" counts (UG-4.1), shared by the
+"""How far apart two spellings are: the one edit distance every "did you mean" counts, shared by the
 engine's suggestions and the command line's, which imports nothing but `foundation` (ADR-19)."""
 
 from __future__ import annotations

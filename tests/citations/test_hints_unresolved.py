@@ -131,7 +131,7 @@ def test_ac380_the_unresolved_line_leaves_room_for_the_items_it_crowds_out():
 
 
 def test_ac380_a_released_number_is_named_released(world):
-    """A released number (UG-18.2) on the reset's own world (`support.released`): `released`."""
+    """A released number on the reset's own world (`support.released`): `released`."""
     _, clone, _, _, _ = released_twice(world)
     lines = note(world, clone, "is DEC-2 still ours?")
     assert lines[-1] == "- not resolved here: DEC-2 (released)", lines

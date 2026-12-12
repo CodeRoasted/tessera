@@ -16,7 +16,6 @@ TASKS = "docs/tasks.md"
 
 
 def body(repo: Path, text: str) -> None:
-    """A body line appended to the last row of `docs/tasks.md`."""
     with (repo / TASKS).open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(f"\n{text}\n")
 

@@ -1,4 +1,4 @@
-"""AC-388, its configuration clauses (ADR-7.2, UG-15.3, UGD-15): `citations.record` is refused with no alias, read as
+"""AC-388, its configuration clauses (ADR-7.2, UGD-15): `citations.record` is refused with no alias, read as
 `citations.history` by no command; `citations.debt` holds one file's repository path per entry, an empty, absolute,
 `./`, folder or `..` path refused `E-CONFIG-SCHEMA` at its key and a path listed twice `E-CONFIG-SEMANTIC` (S15) at the
 second; a path written like a pattern is a path, accepted as written."""

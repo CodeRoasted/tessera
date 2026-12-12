@@ -1,5 +1,5 @@
-"""AC-272 and AC-304: in remote mode the default branch is the remote's HEAD, and the configuration names none (UG-1.4,
-UG-15.1, UG-1.2, ADR-1.2). `init` takes it from `refs/remotes/<remote>/HEAD` and writes no key; `project.default_branch`
+"""AC-272 and AC-304: in remote mode the default branch is the remote's HEAD, and the configuration names none
+(ADR-1.2). `init` takes it from `refs/remotes/<remote>/HEAD` and writes no key; `project.default_branch`
 beside a remote is a schema defect, and in Local mode a required key; every verb that reads the Desired state refuses a
 clone that records no HEAD for the remote; convergence asks the remote's own HEAD before it writes a Ledger ref. The language server's clause is in tests/doors/test_lsp.py, the Action's (AC-115, AC-123) in
 tests/system/test_action.py.
@@ -234,7 +234,6 @@ def init_text(world, repo: Path):
 # -- init ---------------------------------------------------------------------------------------------------------
 
 def checkouts(world, repo: Path):
-    """`main`, `feature` and a detached `HEAD`, each checked out in turn; yields its name."""
     world.git(repo, "switch", "-q", "main")
     yield "main"
     world.git(repo, "switch", "-q", "feature")
@@ -290,7 +289,7 @@ def test_ac272_init_in_a_clone_off_the_default_branch_writes_the_remotes_head(wo
 def test_ac272_init_in_local_mode_writes_the_checked_out_branch_and_refuses_a_detached_head(world):
     """In a repository with no remote that holds no `main`, `master` or `init.defaultBranch` branch, `init` on
     `feature` writes `default_branch = "feature"` and says so on its second line (AC-272, AC-304); on a detached
-    `HEAD` it refuses with `E-CONFIG-SOURCE` (UG-1.2)."""
+    `HEAD` it refuses with `E-CONFIG-SOURCE`."""
     repo = world.repo("solo")
     world.git(repo, "switch", "-q", "-c", "work")
     write_lf(repo / "README.md", "# Solo\n")
@@ -498,7 +497,7 @@ def test_ac272_a_remote_that_holds_no_branch_is_given_the_checked_out_one_by_the
 
 
 def test_ac272_an_empty_remote_on_a_detached_head_names_both_cases_and_the_push_case_runs_as_printed(world):
-    """UG-1.4: the same empty remote read on a detached `HEAD`, so no branch names its default branch: `status`
+    """The same empty remote read on a detached `HEAD`, so no branch names its default branch: `status`
     refuses at `refs/remotes/origin/HEAD`, its `next:` naming the push of `<branch>` then set-head for a remote that
     holds no branch yet, else the fetch then set-head; the push case, `<branch>` written `main`, lets the command run."""
     remote = world.root / "empty-detached.git"

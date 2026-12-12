@@ -1,4 +1,4 @@
-"""The slug function (UG-8.2, steps 2-4) over the Unicode 15.0.0 tables the package carries."""
+"""The slug function (steps 2-4) over the Unicode 15.0.0 tables the package carries."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from tessr.foundation import unicode15
 from tessr.foundation.slug import casefold, category_class, nfc, nfkd, slug, token_set
 
 
-# note: the UG-8.2 slug table, and the AC-32 fixture's DEC-8 rows with their sibling suffix removed (golden.tsv).
+# note: the guide's slug table, and the AC-32 fixture's DEC-8 rows with their sibling suffix removed (golden.tsv).
 ASCII_CASES = [
     ("Decision", "decision"), ("2. Options considered", "2-options-considered"), ("Pros & Cons", "pros-cons"),
     ("Décision finale", "decision-finale"), ("`tessr adopt` flags", "tessr-adopt-flags"), ("API v2.1", "api-v2-1"),
@@ -27,7 +27,7 @@ ASCII_CASES = [
     ("Straße", "strasse"), ("STRASSE", "strasse"), ("a⃝b", "a-b"),
 ]
 
-# note: inferred from the UG-8.2 rule text; the AC-32 README names these five DEC-8 rows as the ones that differ.
+# note: inferred from the guide's slug rule; the AC-32 README names these five DEC-8 rows as the ones that differ.
 UNICODE_CASES = [
     ("Ελληνικά", "ελληνικά"), ("日本語", "日本語"), ("kırmızı", "kırmızı"), ("٢٠٢٦", "h٢٠٢٦"), ("a⃝b", "a⃝b"),
     ("Größe", "grosse"), ("Décision finale", "decision-finale"), ("İstanbul", "istanbul"), ("ǅemal", "dzemal"),
@@ -48,7 +48,7 @@ def test_unicode_policy(text, expected):
 
 
 def test_unicode_policy_keeps_marks_on_non_ascii_bases_composed():
-    """The unicode order is NFKD, drop marks on ASCII letters, fold, drop again, NFC (UG-16.1, ruled
+    """The unicode order is NFKD, drop marks on ASCII letters, fold, drop again, NFC (ruled
     2026-10-25): a mark on a non-ASCII letter is kept and recomposed after folding."""
     assert slug("Ἀθῆναι", "unicode") == "\u1f00\u03b8\u1fc6\u03bd\u03b1\u03b9"
     assert slug("Ἀθῆναι", "ascii") == "section"

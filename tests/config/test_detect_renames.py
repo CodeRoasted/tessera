@@ -1,5 +1,5 @@
 """`detect` proposes the renames a proposed template needs (UGD-2), and an adoption plan lists what a
-ledger creation adopts, an argument it satisfies never refused `E-ADOPT-KNOWN` (UG-2.1); AC-213, the lines run as
+ledger creation adopts, an argument it satisfies never refused `E-ADOPT-KNOWN`; AC-213, the lines run as
 printed and what could be false is withheld."""
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def rename_lines(text: str) -> list[str]:
 
 def staged_repo(world, name: str, committed: dict[str, str], staged: dict[str, str], registries: str = TITLED) -> Path:
     """`committed` on the default branch, `staged` in the index only: a name the declared template refuses, on the
-    default branch, would refuse the ledger's creation (UG-2.1)."""
+    default branch, would refuse the ledger's creation."""
     repo = world.repo(name)
     world.write_config(repo, registries, remote="")
     write(repo, committed)

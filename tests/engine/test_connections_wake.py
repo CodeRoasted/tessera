@@ -1,4 +1,4 @@
-"""How the engine's head readers are woken (`tessr.engine.connections`, UG-21.1): a stop that wakes a serving loop
+"""How the engine's head readers are woken (`tessr.engine.connections`): a stop that wakes a serving loop
 which already returned, its head readers closed, raises nothing; and a connection the engine closes unanswered is
 ended by the selector watching its head, its place among the N freed, on the serving thread and on a head reader, with
 a selector that, as Windows' `select`, never reports a socket the engine shut down (`SelfShutdownUnreported`). Each

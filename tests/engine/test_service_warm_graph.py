@@ -1,5 +1,5 @@
 """AC-225: the warm graph answers as a fresh build would (ADR-25.2.10); AC-226's engine read, a terminal line's
-`/v1/text-links` (UG-5.2); and AC-231: the semantic tokens and the Markdown preview's spans share one classification,
+`/v1/text-links`; and AC-231: the semantic tokens and the Markdown preview's spans share one classification,
 `/v1/citations` with and without `definitions`.
 
 Every test serves the real engine (`Engine`, its HTTP handler and a `Service`) in this process over a fixture clone and
@@ -748,7 +748,6 @@ def fresh_start_token(length_before: int, length_after: int) -> Callable[[bytes,
 
 
 def declared_fresh_start(world: World, pub: Path) -> None:
-    """`pub` declaring `Fresh start` (`tessr mint lexicon`), landed."""
     ok(world.tessr(pub, "mint", "lexicon", "Fresh start"), "mint Fresh start")
     world.commit_all(pub, "pub declares Fresh start")
     world.git(pub, "push", "-q", "origin", "main")

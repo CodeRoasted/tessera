@@ -24,10 +24,13 @@
      tokens, contiguous in the title too, that holds every token of the title's anchor (ADR-22.2.1); the longer run
      first, then the earlier position;
   4. *near*: "did you mean" (`suggestions.candidates`, unchanged) for each address-shaped span that does not resolve,
-     with the code its resolution is refused with, and for each span of at most `NEAR_SPAN_BYTES` bytes between
-     backticks or double quotes on one line that holds no address-shaped span and overlaps no match of classes 1 to 3,
-     as a term (`E-BRIEF-TERM`); spans in prompt order, each span's suggestions in their order; a padded span
-     (`DN-003`) is read as `brief` reads it, its unpadded reading its near item when that reading resolves.
+     with the code its resolution is refused with; and for each span of at most `NEAR_SPAN_BYTES` bytes between
+     backticks or double quotes on one line that overlaps no match of classes 1 to 3, the name it misspells, if any
+     (ADR-22.2.3): its tokens the name's, as many and in order, each as written or plural but one word, of at least
+     `QUOTED_MIN` code points, one edit from the name's token of at least `MISSPELT_MIN`, with its first code point,
+     and written in no resolving Entry's document; spans in prompt order, each span's suggestions in their order; a
+     padded span (`DN-003`) is read as `brief` reads it, its unpadded reading its near item when that reading
+     resolves.
 - **What it cannot resolve, it names** (ADR-22.2, RUL-167.9): every address-shaped span the four classes leave with no
   item is an item of class `unresolved`, in prompt order, its `why` what it is (`removed by <c12>`, `never granted in
   <key>, counter <n>`, `above this clone's ledger view at counter <n>`, `released`, `no registry here has the prefix
@@ -102,6 +105,9 @@ of its `y` (ADR-22.2.2)."""
 MISSPELT_MIN = 6
 """The code points a prompt word and a name's token each hold at least for the word to be read as its misspelling
 (ADR-22.2.2)."""
+QUOTED_MIN = 5
+"""The code points the misspelt word of a quoted or code span holds at least, the name's token holding
+`MISSPELT_MIN` (ADR-22.2.3): the quotes are the evidence for the one code point less."""
 
 
 def plurals(token: str) -> tuple[str, ...]:
@@ -384,11 +390,10 @@ class _Matcher:
                                for token, documents, titles in anchor])))
         return [item for _, item in sorted(ranked, key=lambda pair: pair[0])]
 
-    def near(self, misses: list[tuple[int, str, str]], table: Titles | None) -> list[dict[str, Any]]:
-        """Class 4: "did you mean" for each address-shaped span that does not resolve and each quoted span, in prompt
-        order, then the prompt's misspellings of a name (`misspelt`), which `table` the title table's words guard."""
-        spans = list(misses)
-        read: list[tuple[int, int]] = []
+    def _quoted_spans(self) -> list[tuple[str, int, int]]:
+        """Each span of at most `NEAR_SPAN_BYTES` bytes between backticks or double quotes on one line, blank ones
+        aside, that overlaps no match taken so far: its text and its character range."""
+        out = []
         for match in _QUOTED.finditer(self.text):
             group = 1 if match.group(1) is not None else 2
             inner, start, end = match.group(group), match.start(group), match.end(group)
@@ -396,10 +401,23 @@ class _Matcher:
                 continue
             if any(low < end and start < high for low, high in self.matched):
                 continue
-            spans.append((start, inner, "E-BRIEF-TERM"))
+            out.append((inner, start, end))
+        return out
+
+    def near(self, misses: list[tuple[int, str, str]], table: Titles | None) -> list[dict[str, Any]]:
+        """Class 4: "did you mean" for each address-shaped span that does not resolve, and the name each quoted span
+        misspells (`_quoted_misspelling`), in prompt order; then the prompt's misspellings of a name (`misspelt`). The
+        title table's words, `table`, guard both misspellings: with no table, none is read."""
+        spans = list(misses)
+        read: list[tuple[int, int]] = []
+        for inner, start, end in self._quoted_spans():
+            spans.append((start, inner, QUOTED))
             read.append((start, end))
         out = []
         for start, argument, code in sorted(spans, key=lambda item: item[0]):
+            if code == QUOTED:
+                out.extend(self._quoted_misspelling(argument, start, table) if table is not None else [])
+                continue
             if code == FORMER:
                 out.append(self._read_through(argument))
                 continue
@@ -430,11 +448,43 @@ class _Matcher:
         self._index = index
         return index
 
+    def _quoted_misspelling(self, argument: str, start: int, table: Titles) -> list[dict[str, Any]]:
+        """The names the quoted span `argument`, at `start`, misspells (ADR-22.2.3): those whose tokens are the span's
+        tokens, as many and in order, each as written or plural (`_written_as`) but one word, at distance 1 from the
+        name's token with its first code point, of at least `QUOTED_MIN` code points, the token of at least
+        `MISSPELT_MIN` (`_near_tokens`), and held by no resolving Entry's document (`Titles.written`). Ties by
+        Address; the project's own Entry is no candidate (`_spellings`)."""
+        end = start + len(argument)
+        inside = [token for token, low, high in self.tokens if start <= low and high <= end]
+        index = self._spellings()
+        found: dict[str, dict[str, Any]] = {}
+        for position, word in enumerate(inside):
+            if word in table.written:
+                continue
+            for place, at in self._near_tokens(index, word, QUOTED_MIN):
+                entry_id, title, tokens = self.keys[place]
+                if at != position or len(tokens) != len(inside) or not all(
+                        offset == at or _written_as(inside[offset], tokens[offset]) for offset in range(len(tokens))):
+                    continue
+                found.setdefault(entry_id, _item(entry_id, title, NEAR, argument,
+                                                 f'did you mean, for "{_quoted(argument)}"'))
+        return [found[entry_id] for entry_id in sorted(found, key=lambda entry_id: entry_id.encode("utf-8"))]
+
+    def may_misspell_quoted(self) -> bool:
+        """Whether a quoted span holds a word that misspells a name's token as `_quoted_misspelling` reads one: the
+        prompt then reads the title table, whose words guard it."""
+        index = self._spellings()
+        return any(self._near_tokens(index, token, QUOTED_MIN)
+                   for _, start, end in self._quoted_spans()
+                   for token, low, high in self.tokens if start <= low and high <= end)
+
     @staticmethod
-    def _near_tokens(index: dict[tuple[str, int], list[tuple[str, int, int]]], word: str) -> list[tuple[int, int]]:
-        """The names' tokens `word` misspells: those of `index` with its first code point, within 1 of its length, at
-        distance 1 from it; each as its name's place in `keys` and its place in the name."""
-        if len(word) < MISSPELT_MIN:
+    def _near_tokens(index: dict[tuple[str, int], list[tuple[str, int, int]]], word: str,
+                     least: int = MISSPELT_MIN) -> list[tuple[int, int]]:
+        """The names' tokens `word`, of at least `least` code points, misspells: those of `index` with its first code
+        point, within 1 of its length, at distance 1 from it; each as its name's place in `keys` and its place in the
+        name."""
+        if len(word) < least:
             return []
         return [(place, at) for length in (len(word) - 1, len(word), len(word) + 1)
                 for token, place, at in index.get((word[0], length), ()) if distance(word, token) == 1]
@@ -489,6 +539,8 @@ near item, and the span is named unresolved (ADR-22.2)."""
 
 FORMER = "former"
 """The class 4 code of a span in a former prefix whose one rewrite resolves: its near item is that rewrite."""
+QUOTED = "quoted"
+"""The class 4 code of a quoted or code span: its near items are the names it misspells (ADR-22.2.3)."""
 
 
 def _former(graph: Graph, token: str) -> str | None:
@@ -707,7 +759,7 @@ def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tupl
 def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[str, Any]:
     """The items the note shows, in order, how many it leaves out (`not_shown`), and whether the answer is `partial`;
     `titles` gives the judged tree's title table, read only when the prompt holds two adjacent tokens or a word that may
-    misspell a name (`_Matcher.may_misspell`), or None while it is incomplete: the answer is then the address and name classes only, the prefix of the complete one, since near
+    misspell a name (`_Matcher.may_misspell`, `_Matcher.may_misspell_quoted`), or None while it is incomplete: the answer is then the address and name classes only, the prefix of the complete one, since near
     reads the spans the title class matched (ADR-22.2.1). A global entry's item carries `"global": true`, which the
     note and the notice read to name it by its name, never its number; its `address` stays (ADR-23.2.10)."""
     judged = judged_text(text)
@@ -716,7 +768,7 @@ def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[s
     matcher = _Matcher(graph, judged)
     addressed, misses = matcher.addresses()
     classes = [addressed, matcher.names()]
-    wanted = len(matcher.tokens) > 1 or matcher.may_misspell()
+    wanted = len(matcher.tokens) > 1 or matcher.may_misspell() or matcher.may_misspell_quoted()
     table = titles() if wanted else None
     partial = wanted and table is None
     if not partial:

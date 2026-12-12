@@ -1,4 +1,4 @@
-"""The identity baseline (ADR-6.2, UG-8.4, UGD-7.1): the commit behind which a Citation's judgement reads no
+"""The identity baseline (ADR-6.2, UGD-7.1): the commit behind which a Citation's judgement reads no
 history.
 
 - **Declared** (`DesiredState.baseline`): `[identity] baseline`, a first-parent commit D of the default branch,
@@ -93,12 +93,10 @@ def declared_of(document: dict[str, Any]) -> tuple[str | None, str | None]:
 
 
 def declared_in(contents: dict[str, bytes | None]) -> tuple[str | None, str | None]:
-    """`declared_of` the configuration file of `contents`."""
     return declared_of(plain(contents.get(REGISTRIES_FILE)))
 
 
 def contents_at(git: Git, commit: str) -> dict[str, bytes | None]:
-    """The configuration file committed at `commit`, by path."""
     spec = f"{commit}:{REGISTRIES_FILE}"
     return {REGISTRIES_FILE: git.read_paths([spec])[spec]}
 
@@ -128,7 +126,6 @@ def _chain_after(git: Git, start: str, tip: str) -> list[str] | None:
 
 
 def configuration_only(changed: set[str]) -> bool:
-    """Whether a step changing `changed` changes no file but the configuration file."""
     return changed == {REGISTRIES_FILE}
 
 

@@ -1,7 +1,7 @@
 """AC-405, the catalog half: the build's code catalog (`tessr.foundation.errors.CATALOG`) holds, for every code a
 refusal can carry, its exit, a meaning of one to three sentences that names no address of Tessera's own documents,
 and the path, with the anchor of its section, of the user guide's text that details it; its codes and exits are
-exactly those the user guide's error tables list (UG-20.1, UG-20.3)."""
+exactly those the user guide's error tables list."""
 
 from __future__ import annotations
 

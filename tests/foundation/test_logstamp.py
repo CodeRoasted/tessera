@@ -1,4 +1,4 @@
-"""The engine log's stamp (UG-19.1): `Stamped` starts every line with the time its first piece was written and one
+"""The engine log's stamp: `Stamped` starts every line with the time its first piece was written and one
 space, whatever pieces the line is written in."""
 
 from __future__ import annotations

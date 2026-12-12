@@ -2,8 +2,8 @@
 (AC-234): it stops and starts no engine, shows `E-CLIENT-STALE` once and exits, and the MCP door stays up.
 
 Every test drives the door's process over stdio, as the editor or the agent does: whether the process keeps serving
-or exits, and with which status, only the process can show. A failing read answers nothing and shows its failure once (UG-5.1,
-RUL-130); the next read, once the engine serves again, answers. The faults are made by the test, never by timing:
+or exits, and with which status, only the process can show. A failing read answers nothing and shows its failure once
+(RUL-130); the next read, once the engine serves again, answers. The faults are made by the test, never by timing:
 a fake engine that holds the engine lock and answers by a script, or the lock held with no engine behind it. A door
 facing a fault answers once its start deadline (and, for an engine of another build, its wait for that engine's lock)
 has passed, whatever their length: the door runs with both `SHORT_WAIT` seconds long (`shortened_client_waits`), and
@@ -39,7 +39,7 @@ class FakeEngine:
     """Holds the clone's engine lock, so the client reads an engine as running (ADR-3.2), and answers every
     connection by `mode`: `truncated` sends `HEADERS` and closes, `reset` closes with a TCP reset once the request is
     read. With `build` None, no `engine.json` is written: the lock is held and no engine answers. It holds the key its
-    `engine.json` names and proves it as the engine does, on the go-ahead a request asks for and on `HEADERS` (UG-21.1),
+    `engine.json` names and proves it as the engine does, on the go-ahead a request asks for and on `HEADERS`,
     so each fault is the engine's own.
 
     Each fault is one the fake does, closing or resetting its own connection: no test hangs up on the fake, so it
@@ -124,7 +124,6 @@ class FakeEngine:
 
 
 def shown_before(session: Session, ident: int) -> list[str]:
-    """Every `window/showMessage` the door wrote before its answer to request `ident`."""
     shown = []
     for body in session.transcript:
         message = json.loads(body)
@@ -146,10 +145,10 @@ SHORT_WAIT = 1.0
 
 FAULTS = {
     # The engine answers its request's headers and drops the connection before the body: a lost answer, retried
-    # within the start deadline (UG-21.1).
+    # within the start deadline.
     "truncated-answer": ("truncated", "same", "E-ENGINE-UNREACHABLE"),
     # The incident's own path: an engine of another build is sent `shutdown` (`Client._replace`) and drops the
-    # connection before the body of its answer; it keeps its lock, so it is the engine that does not stop (UG-21.1).
+    # connection before the body of its answer; it keeps its lock, so it is the engine that does not stop.
     "truncated-shutdown": ("truncated", "other", "E-ENGINE-VERSION"),
     # The engine resets the connection.
     "reset": ("reset", "same", "E-ENGINE-UNREACHABLE"),

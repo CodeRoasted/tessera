@@ -85,7 +85,7 @@ the connection, WSAECONNABORTED (observed on Windows 11, CPython 3.12.10, 2026-1
 
 class FakeEngine:
     """An engine of this build as the door sees it: the lock held by this process, `engine.json` naming a server that
-    answers every request with `status` and `payload`, proving the key it names (UG-21.1); `asked` holds each request's
+    answers every request with `status` and `payload`, proving the key it names; `asked` holds each request's
     body as it read it. `held`, each answer waits until `release` is set (for `WAIT_SECONDS` at most).
 
     `hangup` is the one error the server is expected to meet: the door hanging up before a late answer, which the
@@ -107,7 +107,7 @@ class FakeEngine:
                 return
 
             def handle_expect_100(self):
-                """The go-ahead with the engine's proof of the key (UG-21.1)."""
+                """The go-ahead with the engine's proof of the key."""
                 self.send_response_only(100)
                 self.send_header(PROOF_HEADER, engine_proof(KEY, self.headers[NONCE_HEADER], clone[0], self.headers[GIT_DIR_HEADER]))
                 self.end_headers()

@@ -1,4 +1,4 @@
-"""Gate G5: the cost of extracting the citation table of UG-8.1.
+"""Gate G5: the cost of extracting the citation table.
 
 Run against a clone at a fixed commit: `python3 tools/measure/citation_table.py <clone> <prefix>… [--exclude <pattern>…]`.
 Rows (milliseconds, cold page cache then warm, as defined below):

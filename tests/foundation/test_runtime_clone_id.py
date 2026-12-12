@@ -1,4 +1,4 @@
-"""A copy gets its own identity (ADR-3.2, UGD-15, UG-21.1; AC-241): `clone-id` records the clone id with the device and
+"""A copy gets its own identity (ADR-3.2, UGD-15; AC-241): `clone-id` records the clone id with the device and
 inode of the `$GIT_DIR` it was drawn for. A `$GIT_DIR` copied to another inode draws a new id at its first read; one
 renamed within its file system keeps its inode, so its id; a file not holding the two lines is drawn again under the
 lock on `clone-id.lock`; two processes that find the file to draw at once draw one id between them."""

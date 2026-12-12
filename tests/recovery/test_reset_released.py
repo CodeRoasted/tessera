@@ -1,5 +1,5 @@
-"""AC-273, what a reset that releases a number granted twice records and plans for that number's documents (UG-18.2,
-UGD-18 item 7): the released row's blob is the document as the default branch held it at the reset, at the row's last
+"""AC-273, what a reset that releases a number granted twice records and plans for that number's documents (UGD-18 item
+7): the released row's blob is the document as the default branch held it at the reset, at the row's last
 locator, at the path git proves the document moved to, else the blob the row recorded last; a File registry's is its
 row's bytes there. Item 7 lists, for every released row's document of every history, a file whose name states the
 released number, a row whose key states it, and each line citing it. The worlds are tests/support/released.py's."""
@@ -102,7 +102,7 @@ def test_a_released_heading_row_slug_keyed_needs_no_step(world):
 
 
 def test_a_released_table_row_keyed_by_its_id_is_told_to_change_its_key_and_its_blob_is_its_line(world):
-    """UG-12.1 table rows keyed by id: A's `| TSK-2 | Ship |`, on the default branch, is released; its key cell states
+    """Table rows keyed by id: A's `| TSK-2 | Ship |`, on the default branch, is released; its key cell states
     TSK-2 and cites it on the row's one line, and the released blob is that line's id."""
     remote, b, plan, row = released_row(world, slug=False, table=True)
     assert row == "| TSK-2 | Ship |\n", row

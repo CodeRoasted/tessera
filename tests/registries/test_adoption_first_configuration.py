@@ -276,7 +276,6 @@ def run_line(world, repo: Path, tmp_path: Path, line: str) -> subprocess.Complet
 
 
 def last_next(printed: str) -> str:
-    """The last `next:` line `printed` holds, without its label."""
     lines = [line.strip() for line in printed.splitlines() if line.strip().startswith("next: ")]
     assert lines, f"no next: line in\n{printed}"
     return lines[-1][len("next: "):]
@@ -595,7 +594,7 @@ def test_ac421_a_further_declarations_next_ends_with_init_only_where_the_hook_do
 
 
 def test_ac421_in_local_mode_a_forked_branchs_commit_is_judged_once_the_configuration_landed(world, tmp_path):
-    """UG-7.5: the silent pass holds only while the default branch holds no configuration. Local mode has no remote
+    """The silent pass holds only while the default branch holds no configuration. Local mode has no remote
     HEAD record, and `_unjudged` reads `all([])`, true."""
     repo = world.repo("solo")
     history(world, repo)

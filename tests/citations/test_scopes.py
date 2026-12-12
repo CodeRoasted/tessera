@@ -35,7 +35,6 @@ def refs(world, repo: Path, prefix: str) -> dict[str, str]:
 
 
 def holds(world, repo: Path, oid: str) -> bool:
-    """Whether `repo`'s own object store holds `oid`."""
     return run_bounded(["git", "cat-file", "-e", oid], cwd=repo, env=world.env, capture_output=True).returncode == 0
 
 
@@ -49,8 +48,6 @@ def by_code(found) -> dict[str, list[dict]]:
 def tip_of(world, remote: Path) -> str:
     return world.git(remote, "rev-parse", "HEAD")
 
-
-# -- AC-426 -----------------------------------------------------------------------------------------------------------
 
 def test_ac426_system_fetch_and_sync_fetch_a_store_of_its_own_at_depth_one_with_the_ledgers_whole(world):
     scopes = scopes_fixture(world)
@@ -118,8 +115,6 @@ def test_ac426_a_deleted_store_fetched_again_gives_the_same_verdicts(world):
     assert (first["errors"], first["scopes"]) == (second["errors"], second["scopes"])
 
 
-# -- AC-427 -----------------------------------------------------------------------------------------------------------
-
 def test_ac69_a_foreign_number_its_scopes_counter_skipped_is_said_skipped(world):
     """ADR-26.2.24.7, amended: a foreign Citation reads a skipped number as an own one does. `pub` adopts `@-5`, its
     counter moving past `@-3` and `@-4`; `priv`'s Citation of `pub::@-4` is refused with the skip and an id the
@@ -179,8 +174,6 @@ def test_ac427_no_finding_names_a_file_of_pub_and_fix_plan_changes_none(world):
     plan = world.tessr(scopes.priv, "fix", "--plan", "--json").json()
     assert plan["fix_plan"]["diff"] == "", plan["fix_plan"]
 
-
-# -- AC-428 -----------------------------------------------------------------------------------------------------------
 
 UNREACHABLE = "https://someone:s3cret@127.0.0.1:9/pub.git"
 
@@ -439,7 +432,6 @@ def test_ac426_system_fetch_deletes_the_store_of_a_scope_no_table_declares(world
 # -- AC-428, the amendments ------------------------------------------------------------------------------------------
 
 def pointed(world, scopes, url: str) -> None:
-    """`priv`'s `[scopes.pub]` url set to `url`, committed and pushed."""
     path = scopes.priv / ".tessera/registries.toml"
     write_lf(path, path.read_text("utf-8").replace(f'url = "{scopes.pub_remote.as_posix()}"', f'url = "{url}"'))
     world.commit_all(scopes.priv, "pub's url changes")
@@ -517,10 +509,10 @@ BIG = 1 << 20
 CHUNK = 4096
 STREAMED_SECONDS = 120.0
 """How long the throttled transfer of `pub`'s tip takes in all, never pausing (AC-428): past the lazy fetch's 60 s, and
-past the 90 s every request of the command line waits for each next byte of its answer (UG-21.1, twice the 30 s mint
+past the 90 s every request of the command line waits for each next byte of its answer (twice the 30 s mint
 retry budget and 15 s), which `tessr system fetch` outlasts by the interim answers its engine sends (ADR-3.4)."""
 ANSWER_SECONDS = 90.0
-"""The command line's answer bound at the default mint retry budget (UG-21.1)."""
+"""The command line's answer bound at the default mint retry budget."""
 
 
 def served(world, scopes) -> Daemon:
@@ -748,8 +740,6 @@ def test_ac428_with_no_readable_tip_ever_fetched_the_citations_are_unverified_an
     refused = world.tessr(scopes.priv, "resolve", spelled("pub::@-1"), "--json")
     assert refused.error()["code"] == "E-SCOPE-UNFETCHED" and "schema 99" in refused.error()["message"], refused.out
 
-
-# -- AC-466 -----------------------------------------------------------------------------------------------------------
 
 def test_ac466_a_padded_foreign_token_reads_under_the_foreign_registry_s_cite_policy(world):
     scopes = scopes_fixture(world)

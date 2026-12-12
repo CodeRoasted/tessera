@@ -1,17 +1,17 @@
-"""Citations (UG-8.1): the one definition every consumer reads — `check`, the exact-token
+"""Citations: the one definition every consumer reads — `check`, the exact-token
 rewriter (`migrate`, `renumber`, sync's rewrite of provisional citations), the identity judge.
 
-- **The token** (UG-8.1): a maximal `PREFIX-n(.segment)*` of a declared prefix, preceded by no
+- **The token**: a maximal `PREFIX-n(.segment)*` of a declared prefix, preceded by no
   `[A-Za-z0-9_-]`; it extends segment by segment only while the next `.` is followed by a character a
   segment can start with, so a final `.` is punctuation (`see DEC-3.` cites `DEC-3`); the character after
-  it is not `[A-Za-z0-9_]` (`DEC-1x` and `DEC-1_` cite nothing). A provisional id (UG-3,
-  `PREFIX-draft-<clone6>-<k>`) is a token too, so `check` can refuse it (UG-1.2). A segment that does not
-  resolve is still part of the token (`DEC-12.md` cites section `md`, UG-8.1, Q9).
-- **A zero-padded lookalike** (UG-8.1, RUL-101): a token that would be a citation but for leading zeros in its
+  it is not `[A-Za-z0-9_]` (`DEC-1x` and `DEC-1_` cite nothing). A provisional id (`PREFIX-draft-<clone6>-<k>`) is a
+  token too, so `check` can refuse it. A segment that does not
+  resolve is still part of the token (`DEC-12.md` cites section `md`, Q9).
+- **A zero-padded lookalike** (RUL-101): a token that would be a citation but for leading zeros in its
   number (`DEC-001.2`) cites nothing and is listed apart, for `check` to report; it is silent only after `/` (a
   path component) or when its number is followed by `-` and a character the project's slugs hold (a `{n:03}`
   file name's title). No exemption reads a file extension.
-- **The scope** (UG-8.1): every tracked text file of the judged tree (git's rule: no NUL in the first 8 000
+- **The scope**: every tracked text file of the judged tree (git's rule: no NUL in the first 8 000
   bytes), in the working tree also its unmerged paths and the untracked candidates of the declared Registries
   (ADR-26.2.17), except `.tessera/`, the files `citations.exclude` matches, and, inside a markdown file, code
   (code spans, fenced and indented code blocks and raw HTML blocks, Q2) and the destination of every inline link,
@@ -56,7 +56,7 @@ _REGULAR = ("100644", "100755")
 
 @dataclass(frozen=True)
 class Citation:
-    """A Citation (UG-8.1): its file, line and character span, and the Address it reads; `zeros`, the leading zeros
+    """A Citation: its file, line and character span, and the Address it reads; `zeros`, the leading zeros
     its number is written with, which a token of a prefix read under the cite policy `relaxed` may hold (ADR-7.2),
     none otherwise."""
 
@@ -79,7 +79,6 @@ class Citation:
 
     @property
     def written(self) -> str:
-        """The token as written: its Address with the zeros of its number put back."""
         return padded_as(self.address, self.zeros)
 
     def replacement(self, new: str) -> str:
@@ -103,7 +102,6 @@ def _number_of(text: str) -> int | None:
 
 
 def padded_as(address: str, zeros: int) -> str:
-    """`address` with `zeros` leading zeros put before its number."""
     if not zeros:
         return address
     match = _HEAD.match(address)
@@ -153,7 +151,7 @@ def _alternatives(prefixes: Collection[str]) -> str:
 
 
 def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pattern[str]:
-    """A local Citation's token (UG-8.1): a prefix of `prefixes`, a dash and a number, never right after `::`, where it
+    """A local Citation's token: a prefix of `prefixes`, a dash and a number, never right after `::`, where it
     is the Address of a foreign Citation (ADR-33.2.2). The number has no leading zero, but in a prefix of `relaxed`,
     read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`."""
     strict = [prefix for prefix in prefixes if prefix not in relaxed]
@@ -165,7 +163,7 @@ def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pat
 
 
 def padded_pattern(prefixes: Collection[str]) -> re.Pattern[str]:
-    """A zero-padded lookalike of a prefix of `prefixes` (UG-8.1): read under the cite policy `strict` alone."""
+    """A zero-padded lookalike of a prefix of `prefixes`: read under the cite policy `strict` alone."""
     return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
 
 
@@ -450,7 +448,6 @@ class ForeignCitation:
 
     @property
     def written(self) -> str:
-        """The token as written, the scope, `::` and the zeros of its number included."""
         return f"{self.scope}::{padded_as(self.address, self.zeros)}"
 
 
@@ -530,7 +527,6 @@ class Scan:
     0-based start: what the directive lists it taken out as (ADR-8.2)."""
 
     def unread(self) -> set[int]:
-        """The lines its directives name."""
         return {target for _, _, target in self.directives if target is not None}
 
 
@@ -757,10 +753,10 @@ class CitationTable:
     """Every citation of a judged tree's scope, sorted by path, line, column; the git line of each; each
     citing file's blob id (or, for a working-tree file that differs from the index, `sha256:` of the bytes git
     would commit);
-    the paths the scope excluded; the zero-padded lookalikes, which are no citations (UG-8.1); the links of
+    the paths the scope excluded; the zero-padded lookalikes, which are no citations; the links of
     its markdown files, sorted the same way, which a restriction keeps whole (`check`'s arm C5 selects its own);
     the declarations, each entry's own id where it declares it (UGD-8.2), the tokens the citations leave out;
-    each markdown file's first body line, the line after its front matter (UG-8.2), every line above it read whole;
+    each markdown file's first body line, the line after its front matter, every line above it read whole;
     and the name citations (`names`, the table's second kind, ADR-23.2.1), sorted the same way, once a name set is
     matched (`naming.with_names`). `sources` keeps what the scan read for the name scan of the same request: each
     file's address record, the bytes it read and the scope records it wrote."""
@@ -811,7 +807,7 @@ class CitationTable:
         return [path for path in self.untracked if path in self.blobs]
 
     def read_whole(self, found: Citation) -> bool:
-        """Whether `found` is in text read whole (UG-8.1), where a code span exempts nothing: a file other than
+        """Whether `found` is in text read whole, where a code span exempts nothing: a file other than
         markdown, or a markdown file's front matter."""
         return found.line < self.body.get(found.path, found.line + 1)
 
@@ -926,9 +922,9 @@ def untracked_citations(git: Git, prefixes: list[str], relaxed: Collection[str],
                         scoped: Collection[str]) -> list[Citation]:
     """The citations of the working tree's untracked, not ignored text files (`ls-files -o --exclude-standard`)
     outside the scope, `.tessera/`, `exclude` and `scoped` (the untracked candidates a citation table already read),
-    each file read as the scope reads a tracked one (UG-8.1): markdown code and a link's destination hold none, a
+    each file read as the scope reads a tracked one: markdown code and a link's destination hold none, a
     binary file (a NUL in its first 8 000 bytes) is skipped. A rewrite that must reach every file not yet added
-    (`sync`'s, UG-3) reads these beside the table."""
+    (`sync`'s) reads these beside the table."""
     pattern = token_pattern(prefixes, relaxed)
     root = Path(git.worktree)
     out: list[Citation] = []
@@ -1160,7 +1156,7 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
 
 def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
                    former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None) -> CitationTable:
-    """The citation table of `tree` (UG-8.1), as `state`, the judging configuration, scopes it: its tracked files
+    """The citation table of `tree`, as `state`, the judging configuration, scopes it: its tracked files
     outside `citations.exclude`, and in the working tree its unmerged paths and the untracked candidates of `state`'s
     Registries (ADR-26.2.17), each scanned from the bytes the tree read once and its stamp digested, never the disk
     again; each file's scan cached per content in the derived index (`citations`), assembled against the tree's

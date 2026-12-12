@@ -1,5 +1,5 @@
 """AC-300: on a terminal, `check`'s verdict, the `next:` lines, `status` and the help are coloured, and stripping the
-colour gives the plain bytes (ADR-26.2.15, UG-5.4). AC-300 succeeds a retired criterion: the labels and the typed-key
+colour gives the plain bytes (ADR-26.2.15). AC-300 succeeds a retired criterion: the labels and the typed-key
 line keep the colours that criterion gave them.
 
 Colour is decided in the CLI process, per stream, from its flags, its environment and whether the stream is a
@@ -635,7 +635,7 @@ DOOR_SETTINGS = [
 @POSIX_ONLY
 @pytest.mark.parametrize("env", DOOR_SETTINGS)
 def test_ac300_the_mcp_door_never_colours(world, env):
-    """A refused tool call's text is the one message shape, `error[<CODE>]` label and all (UG-6.4): printed by the door
+    """A refused tool call's text is the one message shape, `error[<CODE>]` label and all: printed by the door
     to a terminal, it carries no escape, raw or JSON-escaped."""
     repo = colour_fixture(world)
     with Terminals(world, repo, ("system", "mcp", "--client", CLIENT), env=env, stderr="pipe", stdin_pipe=True) as door:
@@ -753,7 +753,7 @@ def test_ac300_a_served_doors_usage_refusal_carries_no_escape_byte(world, argv):
 @POSIX_ONLY
 def test_ac300_the_commit_hooks_refusal_is_coloured_on_a_terminal_and_plain_in_a_pipe(world):
     """`tessr system pre-commit` refused outside every git working tree: both streams pseudo-terminals, its refusal's
-    label red and its `next:` text bold; both pipes, the same refusal plain, the bytes a pipe gets (UG-7.5)."""
+    label red and its `next:` text bold; both pipes, the same refusal plain, the bytes a pipe gets."""
     nowhere = world.root / "nowhere"
     nowhere.mkdir()
     plain = run(world, nowhere, "system", "pre-commit", stdout="pipe", stderr="pipe")
@@ -766,7 +766,7 @@ def test_ac300_the_commit_hooks_refusal_is_coloured_on_a_terminal_and_plain_in_a
 @POSIX_ONLY
 def test_mcp_status_colours_its_refusal_outside_every_git_working_tree(world):
     """`tessr system mcp status` is a command of the door, not the door: refused `E-GIT` outside every git working
-    tree, it colours its refusal under `--color=always` and not under `--color=never` (UGD-6.1, UG-5.4)."""
+    tree, it colours its refusal under `--color=always` and not under `--color=never` (UGD-6.1)."""
     nowhere = world.root / "nowhere"
     nowhere.mkdir()
     plain = run(world, nowhere, "system", "mcp", "status", "--color=never")
@@ -785,7 +785,7 @@ def test_mcp_status_colours_its_refusal_outside_every_git_working_tree(world):
     pytest.param((), {"TERM": "dumb"}, id="TERM-dumb"),
 ])
 def test_ac300_the_prompt_hint_never_colours(world, flags, env):
-    """`tessr system hint --hook` prints one JSON object (UG-6.3): to a terminal, the notice it shows the user and the note
+    """`tessr system hint --hook` prints one JSON object: to a terminal, the notice it shows the user and the note
     it gives the model carry no escape, raw or JSON-escaped. The run is one that prints: its deadline lifted
     (`support.hint.unhurried_hint`) and the engine running, a prompt naming NOTE-1 is answered, and the answer is asserted present before it is judged
     plain."""
@@ -803,7 +803,7 @@ def test_ac300_the_prompt_hint_never_colours(world, flags, env):
 
 @POSIX_ONLY
 def test_ac300_the_prompt_hint_takes_no_color_option(world):
-    """The hook door accepts exactly its own arguments and exits 0 silently on any other (UG-6.3): `--color=always`
+    """The hook door accepts exactly its own arguments and exits 0 silently on any other: `--color=always`
     gets no colour because it gets no output at all. Pinned, so a door that starts accepting `--color` meets the
     test above instead."""
     repo = colour_fixture(world)
@@ -886,7 +886,7 @@ def test_a_windows_console_without_virtual_terminal_processing_gets_no_colour(mo
 @POSIX_ONLY
 @pytest.mark.parametrize("staged", ["refusal", "notice"])
 def test_ac300_hooks_run_is_coloured_on_a_terminal_and_unchanged_in_a_pipe(world, staged):
-    """`tessr system pre-commit`, on a refusal and on a pass holding a draft's notice (UG-7.5, AC-75). Both streams
+    """`tessr system pre-commit`, on a refusal and on a pass holding a draft's notice (AC-75). Both streams
     pipes, or both files, or one stream a terminal and the other a pipe: no escape byte, and its lines are
     among those `check --tree staged --changed --color=never` prints. Both streams pseudo-terminals: those same bytes
     coloured as `check` colours them, the refusal's verdict red as its first line, each label in its colour and each

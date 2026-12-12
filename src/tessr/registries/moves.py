@@ -1,4 +1,4 @@
-"""The moves file, `.tessera/moves` (UG-8.4, ADR-6.2, RUL-153): a tree's statements about its own change, reviewed,
+"""The moves file, `.tessera/moves` (ADR-6.2, RUL-153): a tree's statements about its own change, reviewed,
 reverted and abandoned with it, as Terraform's `moved` blocks are.
 
 UTF-8, one line per LF. A blank line, or one starting with `#`, is no line. Every other line is tab-separated, and its
@@ -9,15 +9,15 @@ first field is its kind:
   `<body>` the body hash of the node before the breaking step (ADR-6.2's body identity); a line written before
   `<body>` existed, with five fields, covers its address and title whatever the body;
 - `confirm\t<address>\t<from-title>\t<to-title>\t<body>`: the node at `<address>` titled `<from-title>`, of that body,
-  is the node titled `<to-title>` there after the step (`tessr fix confirm`, UG-8.4);
-- `draft\t<Provisional id>` and `adopt\t<path>` or `adopt\t<path>#<key>`: the order `tessr sync` grants in (UG-3);
+  is the node titled `<to-title>` there after the step (`tessr fix confirm`);
+- `draft\t<Provisional id>` and `adopt\t<path>` or `adopt\t<path>#<key>`: the order `tessr sync` grants in;
   `draft\t<Provisional id>\t<path>` or `draft\t<Provisional id>\t<path>#<key>`: the file or row at that locator is a
   drafted adoption, or for a declaring row of the Global registry a drafted name, granted by `tessr sync` through
   the Ledger's `map` (ADR-34.2.9);
 - `relink\t<id>\t<path>` or `relink\t<id>\t<path>#<key>`: that file or row is the entry `<id>` (`tessr relink`,
-  UG-9.2, ADR-5.2), followed in every tree holding the line while the entry's recorded locator is absent;
-- `released\t<released id>\t<id>`: the released row's last document was adopted again as `<id>` (`tessr fix renumber`,
-  UG-18.2), so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<id>`;
+ADR-5.2), followed in every tree holding the line while the entry's recorded locator is absent;
+- `released\t<released id>\t<id>`: the released row's last document was adopted again as `<id>` (`tessr fix renumber`),
+so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<id>`;
 - `drafting`, one field, at the file's head as `tessr draft start` writes it: the tree drafts every act (ADR-34.2.9);
 - a drafted act (ADR-34.2.9, `drafted.py`), each naming the generation `<g>` of its Entry or name it was written
   against, in decimal: `retire\t<id>\t<g>`, then the successor's address and the reason (escaped) as further fields,
@@ -72,7 +72,7 @@ DROPPED = "-"
 FIELDS = {SECTION: (6, 5), CONFIRM: (5,), DRAFT: (2, 3), ADOPT: (2,), RELINK: (3,), RELEASED: (3,),
           RETIRE: (3, 4, 5), RETIRE_NAME: (3, 4), RELEASE_NAME: (3,), RESTORE: (3,), RESTORE_NAME: (3,), DRAFTING: (1,)}
 """Each kind of line and its counts of tab-separated fields, the kind included: a `section` line written before
-`<body>` existed has five; a `released` line has no `<body>`, since a released id is never granted again (UG-18.2); a
+`<body>` existed has five; a `released` line has no `<body>`, since a released id is never granted again; a
 `retire` line holds its successor and its reason only when it records them."""
 REQUIRED = {SECTION: (0, 2, 4), CONFIRM: (0, 3), DRAFT: (0, 1), ADOPT: (0,), RELINK: (0,), RELEASED: (0, 1),
             RETIRE: (0, 1, 3), RETIRE_NAME: (0, 1, 2), RELEASE_NAME: (0, 1), RESTORE: (0, 1), RESTORE_NAME: (0, 1),
@@ -116,7 +116,7 @@ class SectionMove:
 @dataclass(frozen=True)
 class Confirmation:
     """A `confirm` line: the node at `address` titled `source_title`, whose body before the step has the hash
-    `source_body`, is the node titled `target_title` at `address` after it (UG-8.4)."""
+    `source_body`, is the node titled `target_title` at `address` after it."""
 
     address: str
     source_title: str
@@ -315,7 +315,7 @@ class Moves:
 
     @property
     def released(self) -> dict[str, str]:
-        """The id each released id's document was adopted again under (UG-18.2): every `released` line in no conflict
+        """The id each released id's document was adopted again under: every `released` line in no conflict
         (`released_conflicts`)."""
         conflicted = {source for _, source, _, _ in self.released_conflicts()}
         return {line.fields[0]: line.fields[1] for line in self._known(RELEASED) if line.fields[0] not in conflicted}
@@ -385,7 +385,7 @@ def relink_conflict_next(entry_id: str) -> str:
 
 def released_refused(line: int, source: str, target: str) -> Diagnostic:
     """`E-MOVES-CONFLICT` refusing `tessr fix renumber <source>=<target>` before any write, at the `released` line `line`
-    that already gives the released id `source` another id (UG-8.4, UG-18.2): compared by the released id alone."""
+    that already gives the released id `source` another id: compared by the released id alone."""
     return Diagnostic("E-MOVES-CONFLICT", located(line),
                       f"this line of the moves file gives {source} another id; nothing is written",
                       f"one id per released id, as this renumber says {target}", f"line {line} of {MOVES_FILE}",
@@ -393,7 +393,7 @@ def released_refused(line: int, source: str, target: str) -> Diagnostic:
 
 
 def released_line(source: str, target: str) -> str:
-    """The `released` line `tessr fix renumber <released id>=<id>` appends (UG-18.2)."""
+    """The `released` line `tessr fix renumber <released id>=<id>` appends."""
     return f"{RELEASED}\t{source}\t{target}\n"
 
 
@@ -535,7 +535,6 @@ def located(line: int) -> str:
 
 
 def parse(data: bytes | None) -> Moves:
-    """The moves file's bytes, or None for no file, parsed."""
     if data is None:
         return Moves()
     out = []

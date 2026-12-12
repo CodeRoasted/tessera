@@ -38,7 +38,7 @@ MOVE_NEXT = ("registry adr holds no entry at docs/adr: if ADR documents live in 
              "there: tessr registry move adr --path {folder}")
 
 WRONG_ID = "correct the id"
-"""The `next:` of an unknown id of a Registry that holds an Entry, in Local mode (UG-1.2, ADR-26.2.24.7)."""
+"""The `next:` of an unknown id of a Registry that holds an Entry, in Local mode (ADR-26.2.24.7)."""
 
 
 def unknown_findings(world, repo: Path) -> tuple[int, list[dict]]:

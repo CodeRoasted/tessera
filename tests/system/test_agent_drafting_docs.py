@@ -98,7 +98,6 @@ def test_ac483_the_depth_on_drafting_says_what_the_block_tells_an_agent_and_what
 
 
 def row(path: Path) -> str:
-    """The row of `policy.draft` in the table of `path`."""
     return next(line for line in path.read_text("utf-8").splitlines() if line.startswith("| `policy.draft` |"))
 
 

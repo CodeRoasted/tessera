@@ -1,6 +1,6 @@
 """AC-42 template grammar (unit level), AC-43 reversible template: the tabled outcomes, the round trip over
 n in 1..100 000 and the AC-32 fixture's heading texts, and a seeded fuzz over generated templates; the name title a
-proposed name renders (UG-16.2, AC-214)."""
+proposed name renders (AC-214)."""
 
 from __future__ import annotations
 

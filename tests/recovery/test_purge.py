@@ -1,9 +1,9 @@
-"""`tessr ledger purge` and the floor it leaves (UG-18.3, ADR-13.2; RUL-103, RUL-158): AC-130.
+"""`tessr ledger purge` and the floor it leaves (ADR-13.2; RUL-103, RUL-158): AC-130.
 
 The invariant under test first: a purge never re-opens a number; only a move of the horizon past it does (ADR-6.2,
 RUL-158), and the landed purge names that route. Every remote is a local bare repository; nothing touches a network
 remote. Every `--plan` runs through `planned`,
-which also proves that the plan wrote nothing (UG-18.1 R2)."""
+which also proves that the plan wrote nothing."""
 
 from __future__ import annotations
 
@@ -114,7 +114,6 @@ def plan_text(world, repo: Path, *argv: str) -> str:
 
 
 def planned(world, repo: Path, remote: Path | None, *argv: str) -> dict:
-    """`tessr ledger purge <argv> --plan --json`, asserting that it wrote nothing (UG-18.1 R2)."""
     ok(world.tessr(repo, "status"), "status before the plan")
     before = git_state(world, repo, remote)
     result = world.tessr(repo, "ledger", "purge", *argv, "--plan", "--json")
@@ -481,7 +480,6 @@ def test_ac130_the_route_that_keeps_the_numbers_runs_as_printed(world):
 # -- AC-132: a prefix switch never reaches a granted number -----------------------------------------------------
 
 def switch_config(world, repo: Path, prefixes: dict[str, str], message: str) -> None:
-    """Commit and push a configuration declaring each key of `prefixes` under its prefix."""
     registries = "".join(PLAN.format(key=key).replace('"PLN"', f'"{prefix}"') for key, prefix in prefixes.items())
     world.write_config(repo, HEAD.split("[registries.adr]")[0] + registries)
     world.git(repo, "add", ".tessera")

@@ -98,7 +98,7 @@ class Engine:
 
     def serve(self, *requests: MintRequest) -> tuple[list, list[str], list[float]]:
         """One operation of the engine's queue serving `requests` together, as a group of mints waiting in it is
-        served (UG-10.2): each request's outcome, the entry or the refusal, the fetches and pushes it ran in order, and
+        served: each request's outcome, the entry or the refusal, the fetches and pushes it ran in order, and
         the sleeps it took."""
         ran, slept = len(self.commands()), len(self.clock.sleeps)
         self.service.begin_operation()

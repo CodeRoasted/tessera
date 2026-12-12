@@ -204,7 +204,7 @@ def _without_options(call: list[str]) -> list[str]:
 
 def storage_logs(calls: list[list[str]]) -> dict[str, list[str]]:
     """Per storage path, the revision argument of every timeline log of it (a first-parent log read newest first;
-    the move walk's reads the same path oldest first, `--reverse`, and is UG-9.2's)."""
+    the move walk's reads the same path oldest first, `--reverse`)."""
     out: dict[str, list[str]] = {path: [] for path in STORAGE_PATHS}
     for call in map(_without_options, calls):
         if call[:1] != ["log"] or "--reverse" in call or "--" not in call:

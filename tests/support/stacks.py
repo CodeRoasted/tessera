@@ -85,7 +85,6 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 
 
 def bound_of(item: pytest.Item) -> int:
-    """The test's bound: its `thread_stacks_seconds` mark's, else the option's."""
     marked = item.get_closest_marker(BOUND_OPTION)
     return int(marked.args[0]) if marked else item.config.getini(BOUND_OPTION)
 

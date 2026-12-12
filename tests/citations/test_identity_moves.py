@@ -1,4 +1,4 @@
-"""Section moves (ADR-6.2, UGD-8.3, UG-8.4): AC-278, the stale rewrites of AC-276, and AC-39's shape of
+"""Section moves (ADR-6.2, UGD-8.3): AC-278, the stale rewrites of AC-276, and AC-39's shape of
 `E-CITE-DROPPED`. `tessr fix renumber <from>=<to>` writes where a broken section went as a `section` line of the tree's
 moves file, `.tessera/moves`, and writes no Ledger; a tree follows the lines its own moves file holds, and `tessr
 sync` rewrites what they moved.
@@ -353,7 +353,7 @@ def test_ac278_two_lines_for_one_section_conflict_and_neither_is_followed(world)
 
 def test_ac278_a_malformed_line_is_refused_at_that_line_and_blank_and_comment_lines_are_no_lines(world):
     """Lines 1 to 3 are a comment, a blank line and a valid move; 4 is of no known kind; 5 is a `section` line of four
-    fields; 6 and 7 (UG-8.4) a `draft` and an `adopt` line naming no draft or candidate of the tree."""
+    fields; 6 and 7 a `draft` and an `adopt` line naming no draft or candidate of the tree."""
     repo = forked(world)
     write_lf(repo / MOVES, "# moves of SPEC-1\n\n" + MOVE_LINE["SPEC-1.5.3"]
              + "rename\tSPEC-1.4.1\tSPEC-1.5.3\n"
@@ -527,7 +527,7 @@ INTO_DRAFT = {
 @pytest.mark.parametrize("source", sorted(INTO_DRAFT))
 def test_ac276_a_section_moved_into_a_draft_is_followed_through_the_ledgers_map(world, tmp_path, source):
     """`source`, cited three times on `main` (the plan's Citation, two more) and once on a branch `other` forked before the move, moves on `split` into
-    a draft as its section `segment`, retitled nothing (ADR-6.2, UG-8.4). `renumber` takes the draft's Address as
+    a draft as its section `segment`, retitled nothing (ADR-6.2). `renumber` takes the draft's Address as
     `<to>`; before the grant the line leads to the draft's node in a tree that states the draft and covers nothing in
     one that does not; `sync` grants the draft, rewrites its Citations and leaves the line byte-unchanged; `other`,
     merging the sync, reads the line through the Ledger's `map`. Each merge is judged by `check` after it, not by the
@@ -659,7 +659,7 @@ def test_ac276_a_section_moved_into_a_draft_row_of_a_file_registry_is_followed_t
     """`DEC-3.decision`, cited from `docs/plan.md` on `main` and from `docs/other.md` on `other`, forked before the move,
     moves on `split` into a draft row of the File registry `tasks` as its section `decision`: `renumber` takes the
     row's Address, `<row>.decision`, as `<to>`; `sync` grants the row `CHORE-2`, rewrites the Citation and leaves the
-    line byte-unchanged; `other`, merging `split`, reads the line through the Ledger's `map` (ADR-6.2, UG-8.4)."""
+    line byte-unchanged; `other`, merging `split`, reads the line through the Ledger's `map` (ADR-6.2)."""
     repo = local_repo_with(world, {"docs/spec/SPEC-1.md": SPEC_DOC, "docs/dec/DEC-3.md": DEC_DOC,
                                    "docs/tasks.md": CHORES_FILE}, FORMS_REGISTRIES + CHORES, name="rows")
     commit(world, repo, {"docs/plan.md": PLAN}, "plan cites four sections")
@@ -739,7 +739,7 @@ def test_ac276_renumber_reads_a_granted_drafts_line_through_the_map_before_it_wr
 
 
 def test_a_line_is_a_renumbers_rewrite_only_when_a_recorded_move_rewrote_one_of_its_citations_and_nothing_else():
-    """UG-19.2 (`identity._kept`, `identity._gaps`): the Citations a renumber left as written are those equal on both
+    """`identity._kept`, `identity._gaps`: the Citations a renumber left as written are those equal on both
     lines, once one Citation at least went from a move's source to its target; a line that equals its old line, or
     that changed any other Citation, is no rewrite."""
     from tessr.citations.citations import Citation

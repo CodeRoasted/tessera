@@ -78,7 +78,6 @@ def covered(sources: dict[str, str], prefix: str = PREFIX) -> dict[str, list[str
 
 
 def untested(rows: dict[str, str], named: dict[str, list[str]], documents: set[str]) -> list[str]:
-    """The criteria of `rows` no test names, neither marked not built nor a document."""
     return [address for address, body in rows.items()
             if address not in named and address not in documents and not marked_not_built(body)]
 

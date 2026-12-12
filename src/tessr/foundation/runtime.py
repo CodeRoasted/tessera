@@ -138,7 +138,8 @@ the engine process's user SID."""
 
 def lock_holder_step(lock: PurePath) -> str:
     """The step that finds the process holding the engine lock at `lock` on this OS, and ends it: the `next` of a
-    refusal whose engine keeps its lock after a stop (UG-19.1, the step that finds the lock's holder; AC-242). It names no pid: the one
+    refusal whose engine keeps its lock after a stop (the step that finds the lock's holder; AC-242). It names no pid:
+    the one
     `engine.json` names may since belong to another program. It names `lock`, written with `/`, so a person with several
     clones ends the holder of this one's; on Windows the search term stays the file name, since Resource Monitor
     matches handle names, which it writes with `\\`."""
@@ -150,7 +151,7 @@ def lock_holder_step(lock: PurePath) -> str:
 
 def log_holder_step(log: PurePath) -> str:
     """The step that finds an engine process that released its lock and still runs, and ends it: the `next` of a stop
-    that waited for that process, which only a stop on Windows does (UG-19.1, the step that finds the lock's holder).
+    that waited for that process, which only a stop on Windows does (the step that finds the lock's holder).
     The process holds the engine log at `log` as its standard streams until it ends; it names no pid, and `log` written
     with `/`, as `lock_holder_step` does."""
     return ("Resource Monitor (resmon), CPU, Associated Handles, searching engine.log, lists the processes that hold an "
@@ -244,7 +245,7 @@ def _create_private(path: Path) -> int:
 
 
 def pid_space() -> str | None:
-    """The pid space this process's pid is a number in (UG-19.1, its pid line): on Linux the target of
+    """The pid space this process's pid is a number in (its pid line): on Linux the target of
     `/proc/self/ns/pid`, the pid namespace; None elsewhere, and when that link cannot be read."""
     if not sys.platform.startswith("linux"):
         return None
@@ -412,7 +413,7 @@ class Runtime:
         if marks.pop(registry, None) is not None:
             self._write_json(HIGH_WATER_FILE, marks)
 
-    # The provisional sequence (UG-3, UGD-15): {"next": k}, the `k` of this clone's next Provisional id, counting its
+    # The provisional sequence (UGD-15): {"next": k}, the `k` of this clone's next Provisional id, counting its
     # provisional mints across all its registries. It records no draft: the tree and the ledgers' maps are a draft's
     # whole state (ADR-2.2).
     def next_provisional(self) -> int:
@@ -421,7 +422,7 @@ class Runtime:
         self._write_json(PROVISIONAL_FILE, {"next": k + 1})
         return k
 
-    # Door states (UG-6.5): door -> "open" | "closed"; an absent file or door is open.
+    # Door states: door -> "open" | "closed"; an absent file or door is open.
     def doors(self) -> dict[str, str]:
         return self._read_json("doors.json", {})
 

@@ -1,5 +1,5 @@
 """`tessr status` reports each registry's counter, ledger and epoch from the ledger heads the clone holds as last
-fetched, the view `check` judges against (UG-20.1's status row: registries with counter and last-seen ledger SHA)."""
+fetched, the view `check` judges against (registries with counter and last-seen ledger SHA)."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def _withdraw_wip(world, clone) -> None:
 
 def test_a_ledger_that_granted_nothing_names_its_purge(world):
     """An undeclared ledger whose head is a root commit holding no row granted no number: its status line names
-    `tessr ledger purge <key>`, which purges it with nothing to keep (UG-16.5, UG-18.3)."""
+    `tessr ledger purge <key>`, which purges it with nothing to keep."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "setup", "converge").code == 0

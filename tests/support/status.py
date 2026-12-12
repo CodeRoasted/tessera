@@ -63,7 +63,7 @@ enforce = "new"
 [[registries.tasks.shape.fields]]
 name = "Owner"
 """
-"""`tasks`' entry shape on new entries only (UG-14.3), requiring the field `Owner`."""
+"""`tasks`' entry shape on new entries only, requiring the field `Owner`."""
 
 
 COUNTERS = {"adr": 2, "tasks": 12, "lexicon": 3}

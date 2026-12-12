@@ -313,7 +313,7 @@ def stripped_notes(world) -> tuple[Path, str]:
 
 
 def no_ledger_head(world, repo: Path, result, stripped: str, reader: str) -> None:
-    """`result` refused the stripped head as one that holds something else (ADR-1.2, UG-17.5), and wrote nothing."""
+    """`result` refused the stripped head as one that holds something else (ADR-1.2), and wrote nothing."""
     error = result.error()
     assert (result.code, error["code"], error["location"], error["found"]) == (
         1, "E-ALLOC-REGRESSION", NOTES, f"{stripped}, which is not a Tessera ledger commit"), f"{reader}: {result.out}"

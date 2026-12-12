@@ -1,5 +1,5 @@
-"""AC-226: editor requests never wait behind terminal links (UGD-5, order and cancellation; UG-5.2, terminal links;
-ADR-25.2.2); AC-230: preview spans never delay a gesture (UG-5.2, the Markdown preview), the third lane.
+"""AC-226: editor requests never wait behind terminal links (UGD-5, order and cancellation, terminal links;
+ADR-25.2.2); AC-230: preview spans never delay a gesture (the Markdown preview), the third lane.
 
 Every test serves `tessr system lsp`'s `Server.run` in this process, on a thread, over the AC-78 fixture clone and its real
 engine. Its input is an OS pipe the test writes a batch of frames to in one `os.write`; its output is recorded at each
@@ -313,7 +313,6 @@ class Door:
         return found["error"]["code"]
 
     def transcript(self) -> dict[int, bytes]:
-        """Each request's response, as `answer_bytes`."""
         return {message["id"]: answer_bytes(message) for _, message, _ in self.output.responses()}
 
     # -- the end ---------------------------------------------------------------------------------------------

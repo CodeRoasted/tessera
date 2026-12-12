@@ -1,4 +1,4 @@
-"""The engine's endpoint table (UG-21.1): one row per method and path, its class and the doors that may call it, read by
+"""The engine's endpoint table: one row per method and path, its class and the doors that may call it, read by
 the doors' gate, by `Engine.routes` and by `wire.is_read`, the one predicate that says how a request runs.
 
 Each property is read where it is decided, with no engine process: the table's own refusals when it is built, the gate
@@ -128,7 +128,7 @@ def test_a_door_refuses_every_request_but_its_rows_naming_them_in_the_tables_ord
 # -- one predicate ------------------------------------------------------------------------------------------------------
 
 def classed(row: Endpoint, body: dict[str, Any]) -> bool:
-    """UG-21.1's classes, written out here: a read row is a read; a plan row is a read when its `plan` is true and its
+    """The classes, written out here: a read row is a read; a plan row is a read when its `plan` is true and its
     `staged_if_policy` is not true; an effect row never is."""
     if row.cls == PLAN:
         return body["plan"] is True and body.get("staged_if_policy") is not True
@@ -137,7 +137,7 @@ def classed(row: Endpoint, body: dict[str, Any]) -> bool:
 
 @pytest.mark.parametrize("body", BODIES, ids=["plan", "act", "plan-staged-if-policy", "plan-not-staged"])
 def test_a_request_runs_as_a_read_exactly_when_is_read_says_so(body: dict[str, Any]):
-    """`wire.is_read` decides what a client sends again after a lost answer, as UG-21.1 classes each row; the engine
+    """`wire.is_read` decides what a client sends again after a lost answer; the engine
     runs a request on the request's thread as a read by the same predicate, never by a second one of its own."""
     assert {(row.method, row.path): wire.is_read(row.method, row.path, dict(body)) for row in ENDPOINTS} == {
         (row.method, row.path): classed(row, body) for row in ENDPOINTS}

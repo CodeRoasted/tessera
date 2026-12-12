@@ -1,6 +1,6 @@
 """AC-455: `policy.draft` set to `all`, or the line `drafting` in a branch's Moves file, drafts every act: no number is
-spent, no name bound and no Ledger written until the validation, `tessr draft stop` (ADR-34.2.9, ADR-34.2.11.4,
-UG-3.1); and AC-456's first clause, a
+spent, no name bound and no Ledger written until the validation, `tessr draft stop` (ADR-34.2.9, ADR-34.2.11.4); and
+AC-456's first clause, a
 drafted name another clone bound meanwhile.
 
 Every clause runs the CLI on AC-453's repository (`support.drafted.drafted_fixture`), on a branch whose working tree

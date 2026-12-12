@@ -5,7 +5,7 @@ AC-278); these prove the steps compose.
 - UC1: a user shapes a set of documents as drafts before any number is granted, commits them on a branch, syncs
   once, and the Ledgers hold exactly what landed, numbered in the order chosen, from the first number on. No draft
   mint writes a ref of the remote. Under v0.1-a the hook needs each Ledger, so the commit waits for `tessr setup converge`,
-  which creates the Ledgers empty (UG-3, "Drafting a new repository").
+  which creates the Ledgers empty ("Drafting a new repository").
 - UC2, its v0.1-a part: a user renumbers sections through the moves file, offline, with no Ledger write; a branch
   that cites the old sections is told, and `sync` rewrites it there.
 
@@ -22,7 +22,6 @@ from support.world import FETCH_LEDGERS, FORMS_REGISTRIES, run_bounded, write_lf
 
 
 def entries(world, repo: Path, ref: str) -> list[list[str]]:
-    """The Ledger's rows: number, state and locator."""
     return [line.split("\t")[:3] for line in (world.ledger_file(repo, ref, "entries") or "").splitlines()]
 
 

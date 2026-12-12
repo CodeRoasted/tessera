@@ -1,4 +1,4 @@
-"""AC-44 default naming with no runtime inference, AC-45 `tessr setup detect`, and detect's refusals (UG-2.1); AC-191, `init`
+"""AC-44 default naming with no runtime inference, AC-45 `tessr setup detect`, and detect's refusals; AC-191, `init`
 writes its configuration with LF and `detect` keeps a file's own line ending."""
 
 from __future__ import annotations

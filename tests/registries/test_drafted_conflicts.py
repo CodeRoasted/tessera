@@ -1,5 +1,5 @@
-"""AC-456: a drafted act the shared Ledger contradicts is a finding at its line in the drafter's tree (ADR-34.2.9,
-UG-3.1); its first clause, a drafted name, is tests/registries/test_drafted_all.py's.
+"""AC-456: a drafted act the shared Ledger contradicts is a finding at its line in the drafter's tree (ADR-34.2.9); its
+first clause, a drafted name, is tests/registries/test_drafted_all.py's.
 
 Every clause runs the CLI on AC-453's repository (`support.drafted.drafted_fixture`): clone A drafts on a branch, and
 clone B writes the shared Ledger with `--now`, which A then fetches; but the retirement of an Entry its Temporary

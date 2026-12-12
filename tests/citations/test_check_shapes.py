@@ -1,4 +1,4 @@
-"""Arm C6, the entry shape (UG-14.1, ADR-21): AC-162 (required fields and their values, and the skeleton `mint` writes),
+"""Arm C6, the entry shape (ADR-21): AC-162 (required fields and their values, and the skeleton `mint` writes),
 AC-163 (the entry cap and `E-MINT-COUNT`), AC-164 (the entry and section line caps) and AC-179 (required sections,
 their order and closed headings). A shape finding is refused in
 a staged tree and in a commit and allowed in the working tree."""

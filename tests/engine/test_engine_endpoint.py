@@ -32,7 +32,6 @@ def endpoint(repo: Path) -> dict:
 
 
 def started_under_umask(world, repo: Path, umask: int) -> None:
-    """The clone's engine started by `tessr status` from a process whose umask is `umask`."""
     world.tessr(repo, "system", "engine", "stop")
     proc = subprocess.run([sys.executable, "-m", "tessr", "status"], cwd=repo, env=world.env, capture_output=True,
                           encoding="utf-8", timeout=120, preexec_fn=lambda: os.umask(umask))
@@ -136,7 +135,7 @@ def test_ac193_engine_json_holds_one_ace_for_the_engines_user(world, tmp_path):
 
 
 def request(info: dict, credentials: dict[str, str]) -> int:
-    """`GET /v1/status` with `credentials`, the request's `Authorization` and nonce (UG-21.1); its status."""
+    """`GET /v1/status` with `credentials`, the request's `Authorization` and nonce; its status."""
     connection = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=30)
     connection.request("GET", "/v1/status", headers={"X-Tessera-API": "1", "X-Tessera-Build": info["build"],
                                                      **credentials})

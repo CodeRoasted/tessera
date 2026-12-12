@@ -1,4 +1,4 @@
-"""The slug of a text (UG-8.2, steps 2-4), computed over the Unicode 15.0.0 tables this
+"""The slug of a text (steps 2-4), computed over the Unicode 15.0.0 tables this
 package carries (`unicode15`), never over the running Python's `unicodedata`.
 
 Two policies, chosen once per project by `project.slugs`:
@@ -47,7 +47,7 @@ def category_class(code: int) -> str:
 
 def word_character(char: str) -> bool:
     """A word character by the pinned Unicode 15.0 table: `_`, or a letter (L*), a mark (M*) or a number (N*);
-    never the interpreter's `\\w`, whose Unicode version follows the Python release (UG-4)."""
+    never the interpreter's `\\w`, whose Unicode version follows the Python release."""
     return char == "_" or category_class(ord(char)) in _KEPT_CLASSES
 
 

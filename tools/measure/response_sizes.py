@@ -43,7 +43,7 @@ def distribution(sizes, bound):
 
 
 def bounded_fields(payload):
-    """The brief's bounded fields of UG-6.4, in fill order, as they stand in the unbounded response."""
+    """The brief's bounded fields, in fill order, as they stand in the unbounded response."""
     coverage = payload.get("coverage") or {}
     node = payload.get("node") or {}
     return {"cites": payload.get("cites"), "cited_by": payload.get("cited_by"),

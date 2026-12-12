@@ -1,5 +1,5 @@
-"""`tessr registry move` rewrites the declarations through the configuration's one editor (UG-16.2, *How the declaration is
-rewritten*): a registry's storage table in each of its three layouts, `citations.exclude` one element at a time, every
+"""`tessr registry move` rewrites the declarations through the configuration's one editor: a registry's storage table in
+each of its three layouts, `citations.exclude` one element at a time, every
 other byte kept; a layout the editor does not write is `E-CONFIG-LAYOUT`, from `move`, `detect --apply` and a
 registries.toml flag alike, with nothing written."""
 

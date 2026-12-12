@@ -1,4 +1,4 @@
-"""The ignore list (UG-7.3, ADR-11): AC-122. A finding the project judges a false positive is ignored by name in
+"""The ignore list (ADR-11): AC-122. A finding the project judges a false positive is ignored by name in
 `.tessera/ignore.toml`: the entries that apply are the default branch's list intersected with the judged tree's, or the
 judged tree's own when only the list differs from the default branch; an entry of the judged tree's list beyond its
 findings is stale on a full check; nothing else silences `check`."""

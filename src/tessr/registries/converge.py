@@ -40,7 +40,7 @@ class Action:
 
 
 def judge_files(registry: Registry, paths: list[str]) -> list[tuple[str, Outcome]]:
-    """Each file's outcome under the registry's template: a function of its own locator alone (UG-16.1)."""
+    """Each file's outcome under the registry's template: a function of its own locator alone."""
     return [(path, registry.template.parse(registry.locator(path))) for path in paths]
 
 
@@ -50,10 +50,11 @@ def form_name_error(registry: Registry, path: str, outcome: Outcome) -> Diagnost
 
 
 def scan_adoption(tree: Tree, registry: Registry, floor: int | None = None, undo: str | None = None) -> list[ledger.Row]:
-    """The rows a ledger's initial commit adopts from `tree` (UG-2.1, UG-2.1): every candidate the template
+    """The rows a ledger's initial commit adopts from `tree`: every candidate the template
     numbers, under its number, with `tree`'s blob; a name the template refuses, a name that is not portable (UGD-16.1),
-    a number found twice and a number at or below the prefix's `floor` (UG-18.3) refuse. An unnumbered candidate is simply unregistered (`tessr adopt`
-    adopts it). A draft the tree holds, whichever clone minted it, is no candidate (`Registry.draft_of`, UG-3):
+    a number found twice and a number at or below the prefix's `floor` refuse. An unnumbered candidate is simply
+    unregistered (`tessr adopt`
+    adopts it). A draft the tree holds, whichever clone minted it, is no candidate (`Registry.draft_of`):
     neither adopted nor refused, sync grants it its number. A file registry's initial commit adopts its numbered rows the same way (UGD-9); two
     rows with one id refuse."""
     rows = _scan_rows(tree, registry) if registry.is_file else _scan_files(tree, registry)
@@ -114,7 +115,7 @@ def _scan_rows(tree: Tree, registry: Registry) -> list[ledger.Row]:
 
 @dataclass(frozen=True)
 class Initial:
-    """The initial ledger commit of a registry (UG-2.1): its adopted rows, the rows of the numbers its history removed
+    """The initial ledger commit of a registry: its adopted rows, the rows of the numbers its history removed
     (ADR-5.2), their grant day, its counter and the commit, computed and written nowhere until convergence writes
     it."""
 
@@ -168,7 +169,7 @@ def initial(git: Git, index: DerivedIndex, registry: Registry, tree: Tree, floor
             base: str | None, start: str | None = None, undo: str | None = None,
             cleared: int | None = None) -> Initial:
     """The one function of a tree that computes a registry's initial ledger commit, for convergence and for the
-    projection of an absent ledger (UG-7.1): the adoption scan of `tree`; for a directory registry, a removed row for
+    projection of an absent ledger: the adoption scan of `tree`; for a directory registry, a removed row for
     each number above the prefix's `floor` the first-parent history of `base` down to the horizon `start` (the root
     when None) stated and `tree` states in no file (`removed_rows`, ADR-5.2: the floor already refuses a number at or
     below it, and the purge that wrote it forgot its rows on purpose); the
@@ -288,7 +289,7 @@ def stated_history(git: Git, index: DerivedIndex, registry: Registry, base: str,
     A number has a gap where a first-parent commit's tree holds no file stating it between two commits whose trees
     hold one. Across a gap, the document after it is the same document when the blob of the first path stating it
     after the gap equals the blob of the last path stating it before, under the forms an exact move compares (the
-    canonical form, then, for a `.md` path, the masked form; UG-9.2); a rename or a replacement with no gap is one
+    canonical form, then, for a `.md` path, the masked form); a rename or a replacement with no gap is one
     document.
 
     Two git processes with no horizon, whatever the history's length: one path-limited `git log` of the additions and
@@ -397,7 +398,7 @@ def _numbered(registry: Registry, path: str) -> int | None:
 
 def _same_document(before: bytes, after: bytes, before_path: str, after_path: str) -> bool:
     """Whether two blobs across a gap are one document (RUL-159.4, ADR-5.2): equal under the canonical form, else, for
-    two `.md` paths, under the masked form, the forms an exact move compares (UG-9.2)."""
+    two `.md` paths, under the masked form, the forms an exact move compares."""
     if canonical_body(before) == canonical_body(after):
         return True
     if not (before_path.endswith(".md") and after_path.endswith(".md")):
@@ -517,7 +518,7 @@ UNACCEPTED = "refused"
 
 
 def withdrawal(git: Git, head: ledger.LedgerHead) -> str:
-    """What convergence makes of an undeclared ledger (UG-16.5): `empty` when it owns no number, `refused` while it
+    """What convergence makes of an undeclared ledger: `empty` when it owns no number, `refused` while it
     holds an active row or records no prefix to guard, else `undeclared`: no longer declared, its prefixes
     guarded."""
     if not git.has_parent(head.commit) and not head.rows:
@@ -528,7 +529,7 @@ def withdrawal(git: Git, head: ledger.LedgerHead) -> str:
 
 
 def declaring_table(key: str, head: ledger.LedgerHead) -> str:
-    """The table of the configuration file that declares the ledger `key` whose head is `head` (UG-15.1, UG-12.1):
+    """The table of the configuration file that declares the ledger `key` whose head is `head`:
     `[global]`, with its `key` unless the default, for the global registry's ledger, else `[registries.<key>]`, which
     holds the registry's storage."""
     if head.binds_names:
@@ -549,7 +550,7 @@ def removal_next(key: str, head: ledger.LedgerHead, active: str) -> str:
 
 def granted_nothing(git: Git, state: DesiredState, key: str, head: ledger.LedgerHead) -> bool:
     """Whether the ledger `key`, whose head is `head`, granted no number by the facts held in refs by which `tessr
-    purge` leaves no floor (UG-18.3): no commit beyond its first, no row, and no reset ref, this clone's
+    purge` leaves no floor: no commit beyond its first, no row, and no reset ref, this clone's
     `refs/tessera/reset/<key>/*` or, from a remote, its view of the remote's."""
     if git.has_parent(head.commit) or head.rows:
         return False
@@ -605,7 +606,7 @@ class Guard:
 
 def prefix_guards(git: Git, state: DesiredState, heads: dict[str, str]) -> dict[str, tuple[Guard, ...]]:
     """Every prefix a ledger records, with every ledger that records it, in key order: a declared ledger's prefixes,
-    its former ones included, and every undeclared ledger's, one that owns no number included (UG-16.5). Where two
+    its former ones included, and every undeclared ledger's, one that owns no number included. Where two
     ledgers record a prefix, each says whether it owns it (ADR-1.2). The `prefixes` records are those `check` reads
     (`ledger.recorded_prefixes`); only an undeclared ledger's whole head is read, by one batch."""
     recorded = {key: prefixes for key, prefixes in ledger.recorded_prefixes(git, heads).items() if prefixes}
@@ -632,7 +633,7 @@ def prefix_error(key: str, prefix: str, guarded: dict[str, tuple[Guard, ...]],
     that ledger's, its own or another's; where two record it, only an owner counts, and one that only records it is
     inert (ADR-1.2): a registry may keep or take again a prefix its own ledger records unless another ledger owns it,
     and a prefix two ledgers own refuses the registry that declares it, naming them. An undeclared ledger's prefix is
-    freed by purging that ledger (UG-16.5, UG-18.3)."""
+    freed by purging that ledger."""
     guards = guarded.get(prefix, ())
     table = table or f"registries.{key}"
     if len(guards) >= 2:
@@ -697,8 +698,7 @@ def prefix_refusals(git: Git, state: DesiredState, heads: dict[str, str],
 
 
 def _check_undeclared(git: Git, state: DesiredState, heads: dict[str, str]) -> None:
-    """Refuse an undeclared ledger convergence cannot accept, and a declared prefix `prefix_error` refuses (UG-16.5,
-    ADR-1.2)."""
+    """Refuse an undeclared ledger convergence cannot accept, and a declared prefix `prefix_error` refuses (ADR-1.2)."""
     for registry in sorted(heads):
         with converging(registry):
             _check_unaccepted(git, state, registry, heads[registry])
@@ -709,7 +709,7 @@ def _check_undeclared(git: Git, state: DesiredState, heads: dict[str, str]) -> N
 
 
 def _check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str) -> None:
-    """Refuse an undeclared ledger convergence cannot accept (UG-16.5)."""
+    """Refuse an undeclared ledger convergence cannot accept."""
     head = ledger.read_head(git, commit)
     if head is None or state.declares_ledger(registry):
         return
@@ -731,7 +731,7 @@ def _check_unaccepted(git: Git, state: DesiredState, registry: str, commit: str)
 
 def _floor_binding(key: str, prefix: str, counter_start: int, head: ledger.LedgerHead, held: ledger.Floor | None,
                    table: str) -> int | None:
-    """The counter a ledger switching onto `prefix` takes under its floor (ADR-13.2, UG-18.3): None when no floor
+    """The counter a ledger switching onto `prefix` takes under its floor (ADR-13.2): None when no floor
     holds the prefix, the floor when the ledger has granted no number; any other ledger is refused. `table` is the
     declaring table. The refusal's way out is another prefix, or the move of the horizon to the commit the floor's last
     purge read, the one act that frees the floor's numbers (ADR-6.2); a floor whose purges a build before the horizon
@@ -859,7 +859,7 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
 def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocator, heads: dict[str, str],
          create_global: Callable[[int | None], Creation] | None, new_ledgers: frozenset[str], confirm: bool = True
          ) -> tuple[list[Action], dict[str, TesseraError]]:
-    """The actions convergence takes (UG-15.1), and the refusal of each declared registry whose ref holds no ledger head
+    """The actions convergence takes, and the refusal of each declared registry whose ref holds no ledger head
     of it (`ledger.foreign_head`, ADR-1.2): that registry is planned nothing, every other one converges, so the refusal
     is scoped to that registry, never to the verb. In remote mode, a plan that writes a ledger ref first asks the
     remote for its default branch, unless `confirm` is false: a mint's probe of the clone (ADR-2.2, *When a mint
@@ -989,7 +989,7 @@ def _start_stamp(git: Git, actions: list[Action], key: str, head: ledger.LedgerH
 
 def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraError], key: str,
                     heads: dict[str, str], local_ledgers: dict[str, str], initialised) -> ledger.LedgerHead | None:
-    """Plan the ledger `key`'s publication (a local ledger the remote does not hold yet, UG-17.4) or its creation
+    """Plan the ledger `key`'s publication (a local ledger the remote does not hold yet) or its creation
     (`initialised()`, when no head exists), appending to `actions`; returns the head the later stamps judge, None when
     this plan writes the ledger or no head exists. A ref that holds no ledger head of `key`, a head with rows and no
     `granted` file among them (ADR-1.2), records its refusal in `refused` (`ledger.foreign_head`) and returns None."""
@@ -1020,7 +1020,6 @@ def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraE
 
 
 def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str, str]) -> dict[str, str]:
-    """Execute a plan; returns the ledger heads after it."""
     for action in actions:
         with converging(action.registry):
             heads = _apply_one(git, allocator, action, heads)
@@ -1028,7 +1027,6 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
 
 
 def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
-    """Execute one action of a plan."""
     if action.kind == "create-directory":
         try:
             (Path(git.worktree) / action.detail["path"]).mkdir(parents=True, exist_ok=True)
@@ -1088,7 +1086,7 @@ def _record_start(allocator: Allocator, key: str, start: str, heads: dict[str, s
 def _record_prefix(allocator: Allocator, key: str, prefix: str, raised: int | None,
                    heads: dict[str, str]) -> dict[str, str]:
     """Stamp the declared prefix on a ledger head that lacks it: one commit, op `prefix <P>` (UGD-17), which also
-    raises an ungranted ledger's counter to the prefix's floor (`raised`, UG-18.3)."""
+    raises an ungranted ledger's counter to the prefix's floor (`raised`)."""
 
     def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, str]:
         if prefix in head.prefixes:

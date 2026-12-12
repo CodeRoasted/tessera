@@ -1,4 +1,4 @@
-"""Did you mean on resolution refusals (UG-4.1, ADR-10.2): AC-156, AC-157, AC-159 and AC-293 (near names of the
+"""Did you mean on resolution refusals (ADR-10.2): AC-156, AC-157, AC-159 and AC-293 (near names of the
 global registry), and the prefix refusal of the same table. A suggestion names an address and its title, never its text, and is never resolved: the exit stays 1."""
 
 from __future__ import annotations
@@ -97,8 +97,6 @@ def did_you_mean(err: str) -> list[str]:
     return [line for line in err.split("\n") if line.startswith(("  did you mean: ", UNDER))]
 
 
-# -- AC-156 ---------------------------------------------------------------------------------------------------------
-
 def test_ac156_an_unknown_number(world):
     repo = suggestion_repo(world)
     expected = [{"argument": "DEC-21", "address": f"DEC-{number}", "title": f"Number {number}", "why": "distance 1"}
@@ -147,8 +145,6 @@ def test_ac156_a_global_number_no_row_declares_is_never_suggested(world):
     assert [(item["address"], item["why"]) for item in found] == [("NAME-1", "distance 1")], found
 
 
-# -- AC-39 ----------------------------------------------------------------------------------------------------------
-
 def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
     """AC-39 as amended (ADR-26.2.24.8): `brief` and `resolve` of DEC-23, refused with three address suggestions,
     each print three `  did you mean:` lines before `next:`, nearest first, each one command and nothing after it, its
@@ -177,8 +173,6 @@ def test_ac39_each_suggestion_is_printed_on_its_own_line(world):
         f"the MCP door writes one item a line, as its tool call:\nactual:   {meant!r}\nexpected: {expected!r}\n{text}"
     assert session.close() == 0
 
-
-# -- AC-157 ---------------------------------------------------------------------------------------------------------
 
 def test_ac157_an_unknown_section(world):
     repo = suggestion_repo(world)
@@ -264,8 +258,6 @@ def test_ac157_a_lettered_segment_is_never_matched_by_distance_to_digits():
     assert suggesting.unled("adr-6-d1-keep", "ADR-6") == "d1-keep"
 
 
-# -- AC-293 ---------------------------------------------------------------------------------------------------------
-
 def test_ac293_a_near_name(world):
     """`tessr brief Ledgerz`: `E-BRIEF-TERM`, `NAME-1` suggested by distance 1, by its name, never its number
     (ADR-23.2.10), its `did you mean:` line before the `next:` line, which is the brief the reader meant and never a
@@ -292,7 +284,7 @@ def test_ac293_an_entry_once_by_its_nearest_name(world):
 
 def test_a_suggested_name_of_two_words_is_one_operand(world):
     """ADR-26.2.24.8: the item runs its command on its operands as typed, so a name holding a space is written
-    between double quotes, as every operand a message suggests is (UG-20.1); a name of one word stays bare."""
+    between double quotes, as every operand a message suggests is; a name of one word stays bare."""
     repo = suggestion_repo(world, ["Ledger head", "Floor", "Door"], name="two-words")
     assert did_you_mean(refused(world, repo, "brief", "Ledger hed").err) == ['  did you mean: tessr brief "Ledger head"']
     assert did_you_mean(refused(world, repo, "brief", "Flor").err) == ["  did you mean: tessr brief Floor"]
@@ -391,8 +383,6 @@ def test_ac293_both_families_in_one_order(world):
     assert [(item["address"], item["why"]) for item in near] == [("DEC-4", "distance 1")], near
 
 
-# -- AC-159 ---------------------------------------------------------------------------------------------------------
-
 def test_ac159_ties_by_address_bytes(world):
     repo = suggestion_repo(world, TEN_TERMS)
     found = offered(world, repo, "brief", "loor")
@@ -429,7 +419,7 @@ def test_ac159_no_interpreter_unicode_table():
                                          ("abc", "ca"), ("", "ab"), ("é", "e"))] == [1, 1, 1, 1, 2, 2, 1]
 
 
-# -- UG-4.1: an unknown prefix ---------------------------------------------------------------------------------
+# -- an unknown prefix ----------------------------------------------------------------------------------------
 
 def test_an_unknown_prefix(world):
     repo = suggestion_repo(world)

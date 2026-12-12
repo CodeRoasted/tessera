@@ -77,7 +77,6 @@ def unalias(repo: Path, name: str) -> None:
 
 
 def bind(world, repo: Path, primary: str, name: str) -> None:
-    """`name` declared as an alias of `primary`'s row, then bound by its adoption."""
     alias(repo, primary, name)
     ok(world.tessr(repo, "adopt", f"{LEXICON}#{name}"), f"adopt {name}")
 
@@ -127,7 +126,6 @@ def ac448_b(world, repo: Path) -> None:
 
 
 def reset(world, repo: Path) -> None:
-    """The plan made in `repo`, applied with its digest, then fetched."""
     digest = plan(world, repo)["digest"]
     ok(world.tessr(repo, "ledger", "reset", "lexicon", "--confirm", "lexicon", "--digest", digest), "reset")
     ok(world.tessr(repo, "system", "fetch"), "fetch")

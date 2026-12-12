@@ -1,5 +1,4 @@
-"""AC-450: a purged or cleared Ledger that a clone still holds is put back by a push a command names (ADR-34.2.6,
-UG-18.3, UG-18.6).
+"""AC-450: a purged or cleared Ledger that a clone still holds is put back by a push a command names (ADR-34.2.6).
 
 The purge's world (`purged`): a remote whose `main` declares `decisions` (DEC) and `notes` (NOTE); clone A minted
 DEC-1 and DEC-2, retired DEC-2 with the successor DEC-1, and raised the counter to 5 by a reset, epoch 1; then

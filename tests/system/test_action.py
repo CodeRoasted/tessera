@@ -1,4 +1,4 @@
-"""The CI entry point (UG-11.1): the steps of `action.yml`, run by `ci/action.sh` under bash (Git Bash on Windows, with
+"""The CI entry point: the steps of `action.yml`, run by `ci/action.sh` under bash (Git Bash on Windows, with
 `RUNNER_OS=Windows`) against local clones that stand in for a runner's checkout: the local halves of AC-113 to
 AC-117 and AC-192's Action arms. Their live halves need a GitHub-hosted runner (the merge commit of a pull request, a
 Windows runner) and are not run by this suite. Beside it, Tessera's own workflows: every `uses:` pinned, every checkout
@@ -139,8 +139,6 @@ def codes(text: str) -> list[str]:
     return [line.split("]", 1)[0].split("[", 1)[1] for line in text.splitlines() if line.startswith("tessr: error[")]
 
 
-# -- AC-113 ---------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac113_the_exit_code_is_checks(world):
     remote = remote_with_ledgers(world)
@@ -159,10 +157,10 @@ def test_ac113_the_exit_code_is_checks(world):
 
 @pytest.mark.reads_repository
 def test_the_judge_step_annotates_each_finding_and_keeps_the_exit_code(world):
-    """The judge step's annotations (UG-11.1): beside check's own output, each finding is a workflow command naming its
+    """The judge step's annotations: beside check's own output, each finding is a workflow command naming its
     file, line, column and code, in check's order; a format only, so the exit code and the last line are check's. A
     clean default-branch commit, which `check` names as `baseline_candidate`, is offered as the identity baseline by
-    one notice (UG-11.2); a commit with findings is not."""
+    one notice; a commit with findings is not."""
     remote = remote_with_ledgers(world)
     checkout = runner_checkout(world, remote, "clean")
     clean = job(world, checkout)
@@ -184,8 +182,6 @@ def test_the_judge_step_annotates_each_finding_and_keeps_the_exit_code(world):
     ], failed.stdout
     assert failed.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 1", failed.stdout
 
-
-# -- AC-123 ---------------------------------------------------------------------------------------------------
 
 REPORTED = "tessera: 1 finding reported, not failing (on-findings: report)"
 
@@ -295,8 +291,6 @@ def test_ac123_an_ignored_finding_passes_under_fail_and_a_stale_entry_fails(worl
     assert reported.returncode == 0 and reported.stdout.splitlines()[-1] == REPORTED, reported.stdout
 
 
-# -- AC-114 ---------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac114_a_shallow_checkout_fails_exit_2(world):
     remote = remote_with_ledgers(world)
@@ -318,8 +312,6 @@ def test_ac114_a_shallow_checkout_fails_even_when_no_citation_needs_history(worl
     shallow = job(world, runner_checkout(world, remote, "shallow", depth=1))
     assert (shallow.returncode, codes(shallow.stderr)) == (2, ["E-CHECK-SHALLOW"]), shallow.stdout + shallow.stderr
 
-
-# -- AC-115 ---------------------------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
 def test_ac115_ledgers_fetched_and_the_remote_untouched(world):
@@ -356,7 +348,7 @@ def test_ac537_a_schema_bump_in_flight_passes_the_actions_sequence(world):
 def test_ac216_the_judge_step_prints_no_view_notice_and_keeps_its_exit_code(world):
     """AC-216's last clause, on a runner whose view stands behind C (a checkout reused, its ledger step not run), the
     premise shown by `status` in that clone: the job judges HEAD, exits 0 and prints no view notice; HEAD, a clean
-    commit of the default branch, is offered as the identity baseline (UG-11.2), its one notice."""
+    commit of the default branch, is offered as the identity baseline, its one notice."""
     remote = remote_with_ledgers(world)
     runner = runner_checkout(world, remote)
     assert phase(world, runner, "ledgers").returncode == 0
@@ -535,7 +527,7 @@ def test_ac134_the_ledger_step_fetches_the_floors_with_the_ledgers(world):
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("name", ["origin", "team"])
 def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_plans(world, name):
-    """The ledgers step runs `tessr system fetch` (ADR-2.2, UG-11.1), whose one `git fetch` is, argument for argument as git
+    """The ledgers step runs `tessr system fetch` (ADR-2.2), whose one `git fetch` is, argument for argument as git
     receives it, the command `tessr system fetch --plan` prints: `--prune`, the remote, the default branch and the alloc,
     reset and floor refspecs, in that order; a reset witness on the remote lands in
     `refs/tessera/fetched-reset/<remote>/`, and the judge step then passes."""
@@ -566,8 +558,6 @@ def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_pla
     assert judged.returncode == 0, judged.stdout + judged.stderr
     assert phase(world, clone, "stop", remote=name).returncode == 0
 
-
-# -- AC-116 ---------------------------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
 def test_ac116_the_installed_build_is_the_actions_and_the_engine_stops(world):
@@ -623,8 +613,8 @@ else:
     print(diagnostic.render("tessr system engine"), file=sys.stderr)
 sys.exit(2)
 """
-"""`tessr system engine stop` as it fails when the engine keeps its lock 15 s after the stop's answer (UG-21.1, UG-20.1
-`E-ENGINE-STOP`): the CLI's own failure, printed as the CLI prints a refusal, to standard error, or with `--json` to
+"""`tessr system engine stop` as it fails when the engine keeps its lock 15 s after the stop's answer
+(`E-ENGINE-STOP`): the CLI's own failure, printed as the CLI prints a refusal, to standard error, or with `--json` to
 standard output, exit 2. That the CLI fails so is proven against an engine that keeps its lock
 (`tests/doors/test_client_waits.py`); here the step's handling of that failure is the subject, and a real engine that
 keeps its lock would cost the step's 15 s wait."""
@@ -648,7 +638,7 @@ STOP_FAILURES = {
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("failure", sorted(STOP_FAILURES))
 def test_the_stop_step_reports_any_failure_of_engine_stop_as_a_warning_and_succeeds(world, failure):
-    """UG-11.1, step 5: the stop never fails a user's job, whatever `tessr system engine stop`'s failure; it prints the failure
+    """The stop step never fails a user's job, whatever `tessr system engine stop`'s failure; it prints the failure
     as one workflow warning naming the exit code and the output, `%`, CR and LF escaped, and succeeds, the job's verdict
     staying the judge step's."""
     source, code, named = STOP_FAILURES[failure]
@@ -663,8 +653,6 @@ def test_the_stop_step_reports_any_failure_of_engine_stop_as_a_warning_and_succe
     assert f"tessr system engine stop exited {code}" in warnings[0] and named in warnings[0], (
         f"the warning does not name exit {code} and {named!r}: {warnings[0]!r}")
 
-
-# -- AC-117 ---------------------------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
 def test_ac117_an_older_python_fails_naming_its_version(world):
@@ -726,7 +714,6 @@ RELEASE_GATE = REPO / "ci/release_version.py"
 
 
 def state_version(world, repo: Path, version: str) -> str:
-    """A commit of `repo` whose `pyproject.toml` states `version`, and its id."""
     write_lf(repo / "pyproject.toml", f'[project]\nname = "fixture"\nversion = "{version}"\n')
     return world.commit_all(repo, f"state {version}")
 

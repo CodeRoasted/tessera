@@ -1,4 +1,4 @@
-"""The prompt hint's hook door (ADR-22, UG-6.3): AC-203, it never blocks a prompt, and AC-204, a read with no side
+"""The prompt hint's hook door (ADR-22): AC-203, it never blocks a prompt, and AC-204, a read with no side
 effect, refused every side-effecting endpoint (`E-HINT-READONLY`)."""
 
 from __future__ import annotations
@@ -68,8 +68,6 @@ def assert_silent(proc: subprocess.CompletedProcess, case: str) -> None:
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, b"", b""), (
         f"{case}: exit {proc.returncode}, stdout {proc.stdout!r}, stderr {proc.stderr!r}; expected 0, empty, empty")
 
-
-# -- AC-203 ---------------------------------------------------------------------------------------------------------
 
 def test_ac203_no_engine_running_starts_one_without_waiting(world, tmp_path):
     """The engine the door starts is held before it runs until the door has exited: a door that waited for the start
@@ -163,8 +161,6 @@ def test_ac203_the_plugin_declares_both_hooks(world):
         assert group == {"hooks": [{"type": "command", "command": "tessr", "args": args, "timeout": 2}]}, group
     assert "onFailure" not in (repo / PLUGIN_HOOKS_PATH).read_text("utf-8")
 
-
-# -- AC-204 ---------------------------------------------------------------------------------------------------------
 
 def snapshot(world, repo: Path) -> dict:
     index_dir = repo / ".git/tessera/index"

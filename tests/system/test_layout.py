@@ -246,8 +246,6 @@ def repository_layout(root: Path) -> tuple[list[str], dict[str, str], dict[str, 
     return paths, texts, modules, scripts
 
 
-# -- AC-136 -------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac136_the_package_is_its_domain_packages():
     paths = [path for path in tracked_and_new(REPO) if path.startswith("src/tessr/")]
@@ -319,8 +317,6 @@ def test_ac136_python_m_tessr_is_the_console_script(world):
         f"python -m tessr status printed {runs[0].stdout!r}, the console script {entry} printed {runs[1].stdout!r}"
 
 
-# -- AC-137 -------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac137_domains_import_downward_only():
     paths = [path for path in tracked_and_new(REPO) if path.startswith("src/tessr/")]
@@ -374,8 +370,6 @@ def test_ac137_a_slug_or_a_fold_outside_foundation_fails(tmp_path, planted, plan
     assert fold_findings(package_tree(copy)) == []
 
 
-# -- AC-138 -------------------------------------------------------------------------------------------------
-
 @pytest.mark.reads_repository
 def test_ac138_tests_mirror_the_domains():
     findings = mirror_findings(*repository_layout(REPO))
@@ -405,8 +399,6 @@ def test_ac138_a_planted_test_file_fails(path, text, expected):
     if path.endswith("test_engine.py"):
         assert any("the file name test_engine.py is also" in finding for finding in findings), findings
 
-
-# -- AC-139 -------------------------------------------------------------------------------------------------
 
 @pytest.mark.reads_repository
 def test_ac139_one_configuration_schema_and_the_validator_reads_it():
@@ -454,8 +446,6 @@ def test_ac139_the_wheel_carries_the_schema_and_presets_and_works_installed(worl
     finally:
         run("system", "engine", "stop")
 
-
-# -- AC-189 -------------------------------------------------------------------------------------------------
 
 def harness_findings(texts: dict[str, str]) -> list[str]:
     """AC-189 over the test files' text: no `write_text(` call (fixtures go through `support.world.write_lf`), no

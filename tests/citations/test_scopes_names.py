@@ -27,7 +27,6 @@ def scopes(world):
 
 
 def written(world, clone: Path, text: str, path: str = NOTES) -> None:
-    """`text` written at `path` and staged."""
     (clone / path).parent.mkdir(parents=True, exist_ok=True)
     write_lf(clone / path, text)
     world.git(clone, "add", path)
@@ -63,8 +62,6 @@ def local_names(world, clone: Path, path: str = NOTES) -> list[tuple[int, int]]:
 def fetched(world, scopes) -> None:
     ok(world.tessr(scopes.priv, "system", "fetch"), "fetch")
 
-
-# -- AC-434 -----------------------------------------------------------------------------------------------------------
 
 def test_ac434_a_foreign_name_ends_at_the_longest_name_of_the_scope(world, scopes):
     fetched(world, scopes)
@@ -218,8 +215,6 @@ def test_ac533_a_directive_on_a_foreign_name_takes_out_what_the_line_would_cite_
         assert citers == [], shown + f"brief pub::Desired state lists a citer on the directive's line: {citers}"
 
 
-# -- AC-435 -----------------------------------------------------------------------------------------------------------
-
 def test_ac435_a_retired_name_is_refused_with_its_rewrite_which_fix_writes_in_priv_alone(world, scopes):
     fetched(world, scopes)
     written(world, scopes.priv, "# Names\n\nSee pub::Old name.\n")
@@ -294,8 +289,6 @@ def test_ac435_never_fetched_each_is_unverified_with_no_finding(world, scopes):
     assert unverified(answer) == ["pub::Ledger", "pub::Old", "pub::Ledgr"]
 
 
-# -- AC-436 -----------------------------------------------------------------------------------------------------------
-
 @pytest.mark.parametrize("path", [NOTES, "src/x.py"])
 def test_ac436_a_foreign_names_number_is_refused_naming_the_name_with_its_scope(world, scopes, path):
     fetched(world, scopes)
@@ -316,8 +309,6 @@ def test_ac436_not_fetched_a_names_number_is_an_unverified_foreign_address(world
     answer = judged(world, scopes.priv)
     assert located(answer) == [] and unverified(answer) == [f"pub::{TERM}-1"]
 
-
-# -- AC-437 -----------------------------------------------------------------------------------------------------------
 
 def test_ac437_a_bare_foreign_name_cites_nothing_and_brief_names_the_scoped_brief(world, scopes):
     fetched(world, scopes)

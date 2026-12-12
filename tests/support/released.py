@@ -1,4 +1,4 @@
-"""The worlds a reset that releases a number leaves (UG-18.2, UGD-18 item 7, UG-18.2, AC-273): the reset tests read
+"""The worlds a reset that releases a number leaves (UGD-18 item 7, AC-273): the reset tests read
 the released row and the plan's steps there, the released-documents tests the adoption and renumber that follow.
 
 Every world is two clones of a local bare remote: the remote's Ledger is rewound, so that both clones grant one

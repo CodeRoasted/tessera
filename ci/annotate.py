@@ -1,12 +1,12 @@
-"""The Action's annotations (UG-11.1): `tessr check --json` on standard input, each finding printed as a GitHub
+"""The Action's annotations: `tessr check --json` on standard input, each finding printed as a GitHub
 workflow command, `::error file=<path>,line=<line>,col=<col>,title=<code>::<message>`, `line` and `col` only when
 the finding's location carries them, in check's order. A format only: it reads the report and changes no exit
 code, so an empty or unreadable report prints nothing. When the report names a `baseline_candidate` (UGD-7.1), the
 identity baseline notice follows the findings: `::notice title=identity baseline::<commit> can be the identity
 baseline: [identity] baseline = "<commit>"` (UG-11.2). With `--count`, it prints the number of findings instead
-(ignored ones are not findings, UG-7.3), which the judge step's `on-findings: report` line names; with
+(ignored ones are not findings), which the judge step's `on-findings: report` line names; with
 `--configuration`, the number of them that are a configuration `check` cannot read (an `E-CONFIG-*` code), which
-fails the job under either `on-findings` (UG-11.1)."""
+fails the job under either `on-findings`."""
 
 from __future__ import annotations
 

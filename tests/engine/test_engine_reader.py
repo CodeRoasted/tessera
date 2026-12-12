@@ -32,7 +32,7 @@ REQUESTS = {
 MINT = ("mint", "adr", "x", "--json")
 PRE_COMMIT = ("system", "pre-commit")
 PRE_COMMIT_CALLS = 2
-"""`tessr system pre-commit` is two engine requests (UG-7.5, `cli._pre_commit`), each with its own readers."""
+"""`tessr system pre-commit` is two engine requests (`cli._pre_commit`), each with its own readers."""
 BOUNDS = {"check-worktree": 17, "check-worktree-changed": 19, "check-staged": 19, "check-staged-changed": 20,
           "brief": 16, "resolve": 14, "status": 15}
 """AC-309's table: each request served a second time, the Derived index warm, starts at most this many git processes."""
@@ -163,8 +163,6 @@ def test_ac309_each_request_starts_no_more_git_processes_than_its_bound(world, f
             over.append(f"{name}: {len(served.calls)} git processes, the bound {BOUNDS[name]}\n{served.shown()}")
     assert over == [], "\n\n".join(over)
 
-
-# -- AC-307 ------------------------------------------------------------------------------------------------------------
 
 def refused(served: Served) -> list[str]:
     """AC-307's answer to a failed reader: `E-GIT`, exit 2, at `git cat-file`, and nothing besides the error on standard
@@ -330,8 +328,6 @@ def granted(world, clone: Path, gitlog: GitLog) -> int:
     registries = json.loads(result.out)["registries"]
     return next(item for item in registries if item["registry"] == "adr")["counter"]
 
-
-# -- AC-312 ------------------------------------------------------------------------------------------------------------
 
 CAUGHT_SHIM = '''import threading
 

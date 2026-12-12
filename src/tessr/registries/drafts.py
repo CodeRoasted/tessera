@@ -5,7 +5,7 @@ A directory registry's draft is the file `<storage>/<Provisional id>.md` (`Regis
 template; a file registry's draft is a row carrying its Provisional id where the row's id is written (a row heading, an
 id key cell). A text-keyed row states no id: its draft is the `adopt` line of the tree's moves file that names it
 (`moves.Moves.adopts`), a candidate until sync adopts it. Drafts are ordered by their clone part, compared by UTF-8
-bytes, then by `k` as an integer (UG-3), whichever clone minted them, after the order the moves file gives."""
+bytes, then by `k` as an integer, whichever clone minted them, after the order the moves file gives."""
 
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ def order(entry_id: str) -> tuple[bytes, int]:
 
 
 def provisional_of(prefixes: tuple[str, ...], text: str) -> str | None:
-    """`text` when it is a Provisional id of one of `prefixes`, else None."""
     match = _PROVISIONAL.fullmatch(text)
     return text if match is not None and match.group("prefix") in prefixes else None
 
@@ -117,7 +116,7 @@ def row_draft(registry: Registry, row: FileRow) -> tuple[str, str] | None:
     """The Provisional id, as the row writes it, and the title of a file registry's row carrying a Provisional id where
     the id is written (a row heading under the row syntax, an id-keyed table row's key cell), in the registry's
     declared prefix or a former one (ADR-2.2, `Registry.declared_form` reads it), None for any other row. Such a row is
-    a draft whichever clone minted it, never a candidate (UG-3)."""
+    a draft whichever clone minted it, never a candidate."""
     form = registry.rows
     if row.number is not None:
         return None

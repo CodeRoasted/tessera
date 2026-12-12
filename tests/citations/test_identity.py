@@ -1,4 +1,4 @@
-"""The identity of cited sections (UG-8.4): AC-52 to AC-60 and AC-53.a. Every fixture is a git
+"""The identity of cited sections: AC-52 to AC-60 and AC-53.a. Every fixture is a git
 repository whose history is part of the fixture, built here from scripted commits."""
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def errors(result) -> list[tuple[str, str]]:
 
 
 def validate(world, repo: Path, tree: str = "worktree", env: dict[str, str] | None = None):
-    """The tree judgement (UG-15.1, Q1: `check --tree`, which calls the identity judge)."""
+    """The tree judgement (Q1: `check --tree`, which calls the identity judge)."""
     return world.tessr(repo, "check", "--tree", tree, env=env)
 
 
@@ -56,8 +56,6 @@ def snapshot(world, repo: Path) -> dict:
             "refs": world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)")}
 
 
-# -- AC-52 --------------------------------------------------------------------------------------------------
-
 def test_ac52_only_cited_nodes_are_judged(world):
     repo = fixture(world)
     uncited = (SPEC_DOC.replace("### 5.1 Another", "### 5.1 Renamed")
@@ -74,8 +72,6 @@ def test_ac52_only_cited_nodes_are_judged(world):
     result = validate(world, repo, "staged")
     assert result.code == 0, result.err
 
-
-# -- AC-53 --------------------------------------------------------------------------------------------------
 
 def refused_fixture(world, name: str = "repo") -> tuple[Path, str]:
     """The fixture, then a commit changing 4.1's title and body: the citation of SPEC-1.4.1 is refused."""
@@ -264,8 +260,6 @@ def test_ac53a_citing_file_renamed_in_the_index_keeps_its_commits(world, hook):
         f"index removed:\n{removed.err}\nafter check --tree HEAD:\n{full.err}")
 
 
-# -- AC-54 to AC-56 --------------------------------------------------------------------------------------------
-
 def test_ac54_renamed_in_place_address_kept(world):
     repo = fixture(world)
     commit(world, repo, {"docs/spec/SPEC-1.md": SPEC_DOC.replace("### 4.1 Registry form", "### 4.1 Naming")}, "retitle")
@@ -374,8 +368,6 @@ def test_ac56_one_line_slot_and_swap_and_same_commit_citation(world):
     assert errors(result) == [("E-CITE-IDENTITY", "docs/plan.md:3:5")], result.err
 
 
-# -- AC-57 --------------------------------------------------------------------------------------------------
-
 @pytest.mark.parametrize("landing", ["squash", "rebase"])
 def test_ac57_confirmation_outlives_history_rewrites(world, landing):
     repo = fixture(world)
@@ -397,8 +389,6 @@ def test_ac57_confirmation_outlives_history_rewrites(world, landing):
     result = validate(world, repo, "default")
     assert result.code == 0, result.err
 
-
-# -- AC-58 --------------------------------------------------------------------------------------------------
 
 def test_ac58_refusals_of_the_new_verbs(world):
     """Each refusal leaves the Ledger head, the working tree and the moves file as they were. Pairs whose `<from>` lie
@@ -440,7 +430,7 @@ TARGETS = {
     "": '"", no address, no Provisional id and not -',
     "SPEC-1.99": "E-RESOLVE-SECTION",
 }
-"""Each `<to>` that does not resolve, and the `found` its refusal gives (UG-8.4, AC-58), pinned by the texts test."""
+"""Each `<to>` that does not resolve, and the `found` its refusal gives (AC-58), pinned by the texts test."""
 
 
 @pytest.mark.parametrize("target", sorted(TARGETS))
@@ -487,8 +477,6 @@ def test_ac58_a_provisional_from_is_judged_as_any_other_from(world):
     two = world.tessr(repo, "fix", "renumber", "--plan", "SPEC-1.4.1=SPEC-1.5", "DEC-3.decision=DEC-3.context")
     assert "DEC-3.decision" in two.err, f"the refusal names the pair no refused Citation names: {two.err}"
 
-
-# -- AC-59 --------------------------------------------------------------------------------------------------
 
 def remote_fixture(world) -> tuple[Path, Path]:
     """A remote whose documents, numbered by hand, land after its configuration and before its first convergence: the
@@ -556,8 +544,6 @@ def test_ac59_root_commit_citation_is_judged(world):
     result = validate(world, repo, "HEAD")
     assert (result.code, errors(result)) == (1, [("E-CITE-IDENTITY", "docs/plan.md:3:5")]), result.err
 
-
-# -- AC-60 --------------------------------------------------------------------------------------------------
 
 def test_ac60_messages(world):
     remote, full = remote_fixture(world)
@@ -860,7 +846,7 @@ def test_ac185_one_body_hash_for_lf_crlf_and_bare_cr(world):
     assert bodies["lf"] and bodies["crlf"] == bodies["lf"] and bodies["bare-cr"] == bodies["lf"], bodies
 
 
-# -- the attribution engine's slots (UG-19.2) --------------------------------------------------------------------
+# -- the attribution engine's slots --------------------------------------------------------------------
 
 def test_attributions_served_from_a_tips_record_move_the_slot(world, tmp_path):
     """The pre-commit check reads `HEAD`'s attributions in the `head` slot; when `check --tree default` already

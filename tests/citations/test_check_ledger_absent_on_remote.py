@@ -114,7 +114,6 @@ ERC_20 = {"address": "ERC-20", "id": "ERC-20", "registry": "ercs", "tree": "work
 
 
 def read(world, clone: Path, verb: str, address: str):
-    """`tessr <verb> <address> --json` from the command line."""
     return world.tessr(clone, verb, address, "--json")
 
 

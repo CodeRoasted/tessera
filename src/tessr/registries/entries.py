@@ -1,10 +1,11 @@
-"""Entry states, derived per judged tree (UG-9.1): for each ledger row, in this order,
+"""Entry states, derived per judged tree: for each ledger row, in this order,
 retired, released (a reset released the number: it resolves to nothing, and its former file is a candidate
-like any other, UG-18.2), bound (the locator exists), bound followed (an exact move chain to a path in the tree, UG-9.2),
-bound (other kind) (a locator of the other storage kind, followed by the number it states, UG-9.1), pending (the locator never existed in the tree's history), or unbound; every candidate no row resolves
+like any other), bound (the locator exists), bound followed (an exact move chain to a path in the tree),
+bound (other kind) (a locator of the other storage kind, followed by the number it states), pending (the locator never
+existed in the tree's history), or unbound; every candidate no row resolves
 to is unregistered. A retired entry does not follow a move: an unregistered candidate git proves to be an exact move of
 its file is named as that entry's file (ADR-5.2), walked only when the registry holds an unregistered candidate. In a
-temporary registry (UG-13.1) an entry whose locator existed in the tree's history and is
+temporary registry an entry whose locator existed in the tree's history and is
 gone is removed, never unbound, and a row `sync` recorded as removed resolves to nothing, in every tree, its former
 row or file a candidate like any other, as a released one. A row whose state needs history a shallow clone (or a repository holding
 `info/grafts`) lacks is `shallow`: never a guessed state.
@@ -14,7 +15,7 @@ while its key is in the file, whatever it contains; there is no move following i
 the identity); an absent row is pending until its key has existed in the file on the judged tree's
 first-parent history, then unbound.
 
-Across a change of storage kind (UG-9.1) a row recorded as a file binds to the one row keyed by its id, when the
+Across a change of storage kind a row recorded as a file binds to the one row keyed by its id, when the
 file name stated its number under the last directory declaration of the registry on the judged tree's first-parent
 history; a row recorded as `#<id>` binds to the one file the template numbers with it. Nothing is written: `sync`
 records the new locator."""
@@ -48,7 +49,7 @@ OTHER_KIND = "other-kind"
 PENDING = "pending"
 UNBOUND = "unbound"
 DRAFT = "draft"
-"""The state `resolve` and `brief` answer for a Provisional id a draft of the judged tree states (UG-20.3): no ledger
+"""The state `resolve` and `brief` answer for a Provisional id a draft of the judged tree states: no ledger
 row records it."""
 SHALLOW = "shallow"
 
@@ -58,7 +59,7 @@ class EntryState:
     """One ledger row's state in a judged tree: `path` is the file it resolves to (for a file registry, the
     registry's file), `key` the row key of a file registry's entry, and `followed_from` the path a followed entry
     was followed from: its locator below the declaration whose history holds it, a former one across a move. A draft
-    `brief` answers (state `DRAFT`, UG-20.3) has no ledger row: its `row` is None."""
+    `brief` answers (state `DRAFT`) has no ledger row: its `row` is None."""
 
     row: Row | None
     entry_id: str
@@ -98,7 +99,7 @@ class Judgement:
     unregistered: list[str] = field(default_factory=list)
     candidates: list[str] = field(default_factory=list)
     drafts: dict[str, str] = field(default_factory=dict)
-    """Each draft file of a directory registry (UG-3), by its path, with the Provisional id it is named after in the
+    """Each draft file of a directory registry, by its path, with the Provisional id it is named after in the
     declared prefix: no candidate, yet a file of the registry, so a line it holds lies in the registry's place."""
     shallow_reason: str | None = None
     rows: RowTable | None = None
@@ -109,7 +110,7 @@ class Judgement:
     """Each unregistered candidate that states a pending entry's id, by the number its name gives or the id of its
     first line, `# <id> — <title>` as `tessr mint` writes it: that entry's file, which a relink binds (ADR-26.2.24.7)."""
     """Each unregistered candidate at a path the ledger once recorded for an entry pending in the judged tree: that
-    entry's earlier file, which an earlier build's relink moved its row away from (UG-9.2, ADR-5.2)."""
+    entry's earlier file, which an earlier build's relink moved its row away from (ADR-5.2)."""
     """Each unregistered candidate git proves to be an exact move of a retired entry's file, with that entry
     (ADR-5.2); read only where the registry holds an unregistered candidate."""
     staged_moves: dict[int, str] = field(default_factory=dict)
@@ -240,7 +241,7 @@ def judge(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, ind
 def _earlier_files(git: Git, registry: Registry, head: LedgerHead | None, judgement: Judgement) -> None:
     """Name each unregistered candidate the ledger once recorded, at another locator, for an entry pending in the
     judged tree (`Judgement.earlier_files`): read from the ledger's history only when the tree holds both. A projected
-    head (UG-7.1) is a ledger's creation, written nowhere: it has no history, and records each entry at the one
+    head is a ledger's creation, written nowhere: it has no history, and records each entry at the one
     locator its row holds, so it names no earlier file."""
     pending = {number: entry for number, entry in judgement.entries.items() if entry.state == PENDING}
     if not pending or not judgement.unregistered or head is None or head.projected:
@@ -282,7 +283,7 @@ def first_line_number(registry: Registry, data: bytes | None) -> int | None:
 
 
 def relinks(registry: Registry, tree: Tree, head: LedgerHead | None) -> dict[int, str]:
-    """The `relink` lines of `tree`'s moves file that name an entry of `registry` (UG-9.2, ADR-5.2), each id read with a
+    """The `relink` lines of `tree`'s moves file that name an entry of `registry` (ADR-5.2), each id read with a
     former prefix of the registry as its declared one: number -> path (`<file>#<key>` for a row). An id two lines
     relink to different paths is left out, and so is a line naming the entry's recorded locator in `head`, which
     `sync` has recorded and which is inert (`moves.Moves.relinks`). A line binds its entry only while the entry's
@@ -315,7 +316,7 @@ def relink_path(registry: Registry, locator: str) -> str:
 
 def stated_number(git: Git, index: DerivedIndex, registry: Registry, oid: str, kind: str) -> int | None:
     """The greatest number the registry's storage object `oid` (of `kind`, as `object_ids` names it) states
-    (`stated_numbers`); None when it states none (UGD-18's W4, UG-10.2)."""
+    (`stated_numbers`); None when it states none (UGD-18's W4)."""
     return max(stated_numbers(git, index, registry, oid, kind), default=None)
 
 
@@ -342,7 +343,6 @@ def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, oid: str, 
 
 
 def _numbered_files(registry: Registry, candidates: list[str]) -> dict[int, list[str]]:
-    """The candidates the registry's template numbers, by number."""
     out: dict[int, list[str]] = {}
     for path in candidates:
         outcome = registry.template.parse(registry.locator(path))
@@ -389,13 +389,13 @@ def reformed_declarations(git: Git, registry: Registry, tree: Tree) -> list[Regi
 def former_template(git: Git, registry: Registry, tree: Tree) -> BoundTemplate | None:
     """The file-name template of the last directory declaration of the registry on the first-parent history of the
     judged tree's commit: the template that numbered the locators a file registry's ledger still records as files
-    (UG-9.1, "bound (other kind)")."""
+    ("bound (other kind)")."""
     return next((former.template for former in former_declarations(git, registry, tree) if not former.is_file), None)
 
 
 def _vacated(git: Git, registry: Registry, head: LedgerHead | None, judgement: Judgement,
              index: DerivedIndex) -> None:
-    """A released row (UG-18.2) or a recorded removed row (UG-13.1, ADR-5.2) resolves to nothing and holds no file: its
+    """A released row or a recorded removed row (ADR-5.2) resolves to nothing and holds no file: its
     former file or row is a candidate no row resolves to. A durable registry's removed row carries the commit that
     removed it, which its ledger's initial commit records (`recorded_removals`), so no history is walked for it."""
     removals: dict[int, str] | None = None
@@ -434,7 +434,7 @@ def _shielded(row: Row, entry_id: str) -> EntryState:
 
 def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Row], tree: Tree,
             index: DerivedIndex, judgement: Judgement) -> None:
-    """Each absent row followed by exact moves (UG-9.2) from its locator below the storage, or, across a relocation
+    """Each absent row followed by exact moves from its locator below the storage, or, across a relocation
     (UGD-7.1), from its locator below each former directory declaration, newest first: the first of those paths the
     judged tree's history holds decides the row."""
     declarations, tracks = _tracks(git, registry, rows, absent, tree, index)
@@ -459,7 +459,7 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
 
 def _retired_moves(git: Git, registry: Registry, rows: tuple[Row, ...], retired: list[Row], tree: Tree,
                    index: DerivedIndex, judgement: Judgement) -> None:
-    """Each unregistered candidate git proves to be an exact move (UG-9.2) of a retired entry's file whose recorded
+    """Each unregistered candidate git proves to be an exact move of a retired entry's file whose recorded
     path the judged tree lacks (ADR-5.2): a retired entry does not follow a move, so the candidate stays unregistered,
     named as that entry's file. In a shallow clone the moves cannot be proven: `unproven` is set instead."""
     reason = history_gap(git, tree.commit, registry.horizon)
@@ -476,8 +476,8 @@ def _retired_moves(git: Git, registry: Registry, rows: tuple[Row, ...], retired:
 
 def proven_path(git: Git, registry: Registry, rows: tuple[Row, ...], row: Row, tree: Tree, index: DerivedIndex,
                 free: str | None = None) -> str | None:
-    """The file of `tree` git proves, by UG-9.2's rule, to be the file `row` records, at its recorded path or moved (a
-    released row's document, UG-18.2, UG-18.2); `rows` are the ledger's other rows, whose locators are no move
+    """The file of `tree` git proves to be the file `row` records, at its recorded path or moved (a
+    released row's document); `rows` are the ledger's other rows, whose locators are no move
     target, save `free`, the file another row was adopted as. None when no file is, for a file registry's row, or
     where the clone lacks the history that proof reads."""
     if registry.is_file or not row.locator or row.locator.startswith(LOCATOR_MARK) \
@@ -524,7 +524,7 @@ def _tracks(git: Git, registry: Registry, rows: tuple[Row, ...], wanted: list[Ro
 
 def _staged_moves(git: Git, registry: Registry, rows: tuple[Row, ...], unbound: list[Row], tree: WorktreeTree,
                   index: DerivedIndex) -> dict[int, str]:
-    """Each row of `unbound`, unbound in the working tree, whose file the index alone moves exactly (UG-9.2), by
+    """Each row of `unbound`, unbound in the working tree, whose file the index alone moves exactly, by
     number, with the path the move lands on: the staged tree judged with the same rows, as `git commit` of the index
     alone records it (ADR-8.2)."""
     _, tracks = _tracks(git, registry, rows, unbound, IndexTree(git, "staged", tree.commit), index)
@@ -544,7 +544,7 @@ def history_gap(git: Git, tip: str | None = None, start: str | None = None) -> s
 
 def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tree, index: DerivedIndex) -> Judgement:
     """A file registry judged in `tree`. A locator of the other storage kind binds by the number the former directory
-    declaration's template reads in it (UG-9.1, bound, other kind); a clone whose history does not reach that
+    declaration's template reads in it (bound, other kind); a clone whose history does not reach that
     declaration cannot read it, and the Entry is `shallow`, never unbound (ADR-8.2, AC-40)."""
     files = tree.files(registry.path)
     judgement = Judgement(registry, head, tree)
@@ -693,7 +693,7 @@ def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex
 
 
 def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]:
-    """The place a line of the judged tree lies in, as a cite-from policy names it (UG-14.4): the key of the registry
+    """The place a line of the judged tree lies in, as a cite-from policy names it: the key of the registry
     whose entry holds it (a candidate file of a directory registry or a draft's file, or a row of a file registry,
     registered, drafted or neither), None outside every entry (source code, a file of no registry, a file registry's
     preamble). A draft is judged as the entry of its final id will be (ADR-34.2.11.1)."""
@@ -717,7 +717,7 @@ def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]
 
 
 def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
-    """Who holds a line of the judged tree, as `E-CITE-FROM` names its subject (UG-14.4): the entry whose file or row
+    """Who holds a line of the judged tree, as `E-CITE-FROM` names its subject: the entry whose file or row
     holds it, by its id (the entry a ledger row resolves to, else the number its file name or row states, else the
     Provisional id a draft's file name or row writes, in the declared prefix), else `the preamble of <file>` for a
     file registry's text outside every row, else the file's path."""
@@ -757,7 +757,7 @@ def citers(judgements: dict[str, Judgement]) -> Callable[[str, int], str]:
 
 
 def removal_admitted(registry: Registry, place: str | None, registries: dict[str, Registry]) -> bool:
-    """Whether a citation of a removed entry of `registry` located in `place` (`places`) resolves (UG-13.2, ADR-5.2):
+    """Whether a citation of a removed entry of `registry` located in `place` (`places`) resolves (ADR-5.2):
     a temporary registry's as its cite-from policy admits it (`admitted`); a durable registry's only in a place its
     declared `shape.cited_from` lists, and absent that policy, nowhere."""
     if registry.is_temporary:
@@ -767,10 +767,10 @@ def removal_admitted(registry: Registry, place: str | None, registries: dict[str
 
 
 def admitted(registry: Registry, place: str | None, registries: dict[str, Registry]) -> bool:
-    """Whether the cite-from policy of `registry` (UG-14.4) admits a citation of its entries located in `place`
+    """Whether the cite-from policy of `registry` admits a citation of its entries located in `place`
     (`places`): its own entries always; under `shape.cited_from`, the places it lists (`"unregistered"` for None);
     absent, anywhere for a durable registry, and only the entries of a temporary registry for a temporary one, which
-    is rooting (UG-13.2)."""
+    is rooting."""
     if place == registry.key:
         return True
     policy = registry.shape.cited_from if registry.shape is not None else None
@@ -781,7 +781,7 @@ def admitted(registry: Registry, place: str | None, registries: dict[str, Regist
 
 def removing_commit(git: Git, registry: Registry, row: Row, tree: str | None, default: str | None,
                     index: DerivedIndex) -> str | None:
-    """The first-parent commit that removed a temporary registry's entry (UG-13.1): on the default branch's commit
+    """The first-parent commit that removed a temporary registry's entry: on the default branch's commit
     `default`, the first after which its row key or file, having existed, is absent (`final_removals`: a removal there
     is final, whatever later commits hold); else on the judged tree's commit `tree`, the last after which it is absent
     up to that commit (a deletion on a branch that has not landed, which restoring the row undoes); None when neither
@@ -802,10 +802,10 @@ def removing_commit(git: Git, registry: Registry, row: Row, tree: str | None, de
 def final_removals(git: Git, registry: Registry, rows: tuple[Row, ...], tip: str,
                    index: DerivedIndex) -> dict[int, str]:
     """For each of a temporary registry's `rows` whose locator `tip`'s first-parent history held and then lost, the
-    first commit after which it is absent (UG-13.2, ADR-16.2): a removal is final once its commit is on the default
+    first commit after which it is absent (ADR-16.2): a removal is final once its commit is on the default
     branch, so a later commit that holds the row again does not undo it; a removal at or behind the Registry's horizon
     is known only from the Ledger, which the move of the horizon caught up (ADR-6.2). A file registry's row is held while the file
-    holds its key, or its id in another prefix of the registry; a file follows exact moves (UG-9.2). The walk is kept
+    holds its key, or its id in another prefix of the registry; a file follows exact moves. The walk is kept
     in the derived index with the tip it reached and resumed from there (`_absences`), so a default branch that moved
     by a commit costs the log of that commit."""
     plain = sorted((row for row in rows if row.locator.startswith(LOCATOR_MARK) == registry.is_file),
@@ -896,7 +896,7 @@ def _fold_files(git: Git, registry: Registry, revisions: str, state: dict[str, A
 
 def landed_removals(git: Git, registry: Registry, head: LedgerHead | None, default: str | None,
                     index: DerivedIndex) -> LedgerHead | None:
-    """`head` as every judgement reads it (UG-13.2, ADR-16.2): each active row of a temporary registry whose removal
+    """`head` as every judgement reads it (ADR-16.2): each active row of a temporary registry whose removal
     is on the default branch's first-parent history at `default` reads `removed`, recorded by `sync` or not, so a
     tree that holds or brings back its row or file reads it as a candidate whose number is taken, the verdict `sync`'s
     record gives. A durable registry's head, and a head with no such row, is returned as it is."""
@@ -988,7 +988,7 @@ def _file_versions(out: bytes, path: str) -> list[tuple[str, str | None]]:
 
 
 def _file_removal(git: Git, registry: Registry, row: Row, tip: str, restored: bool = False) -> str | None:
-    """`_row_removal` for a directory registry's file, followed through exact moves (UG-9.2)."""
+    """`_row_removal` for a directory registry's file, followed through exact moves."""
     locator = registry.repo_path(row.locator)
     tracks = {locator: history.Track()}
     forms = history.BlobForms(git)
@@ -1008,7 +1008,7 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
     """Whether the default branch's tree at `coordinate`, as this clone last fetched it, binds the entry of `row` by the
     rule `judge` binds by: its recorded file in the registry's directory, or its recorded key among the rows of the
     registry's file. For an entry pending in the judged tree, that tree, which never held it, is then behind the
-    default branch (UG-1.2); for one unbound there, the default branch still holds its file (`unbound_error`). False
+    default branch; for one unbound there, the default branch still holds its file (`unbound_error`). False
     with no coordinate."""
     if coordinate is None:
         return False
@@ -1020,7 +1020,7 @@ def landed_pending(git: Git, index: DerivedIndex, registry: Registry, row: Row, 
 
 
 def pending_next(registry: Registry, entry_id: str, default_ref: str, landed: bool, local: bool) -> str:
-    """The `next:` of a pending entry's refusal, `E-RESOLVE-PENDING` and `E-CITE-PENDING` alike (UG-1.2, UG-20.3).
+    """The `next:` of a pending entry's refusal, `E-RESOLVE-PENDING` and `E-CITE-PENDING` alike.
     `landed` (`landed_pending`): the default branch `default_ref` binds it, and the merge of that branch is the whole
     `next:`. Else, outside local mode, fetch the default branch first, on which the entry may have landed since the
     last fetch, then, if it has not landed there, merge the branch that holds its document (ADR-26.2.24.7: a merge
@@ -1056,7 +1056,7 @@ def shallow_error(location: str, subject: str, reason: str, path: str | None = N
 
 def released_error(code: str, location: str, registry: Registry, entry: EntryState, epoch: int | None,
                    path: str | None = None) -> Diagnostic:
-    """A citation (`E-CITE-RELEASED`) or a resolution (`E-RESOLVE-RELEASED`) of a released id (UG-18.2): the
+    """A citation (`E-CITE-RELEASED`) or a resolution (`E-RESOLVE-RELEASED`) of a released id: the
     reset's epoch and the released row's last locator; `path`, the file `location` is in (`Diagnostic.path`)."""
     former = (f"its document was {registry.repo_path(entry.row.locator)}" if entry.row.locator
               else "no document was recorded for it")
@@ -1069,10 +1069,10 @@ def released_error(code: str, location: str, registry: Registry, entry: EntrySta
 def removed_error(code: str, location: str, registry: Registry, entry: EntryState, commit: str | None,
                   tree_label: str, path: str | None = None) -> Diagnostic:
     """A citation (`E-CITE-REMOVED`) or a resolution (`E-RESOLVE-REMOVED`) of an entry removed from a temporary
-    registry (UG-13.1), or of a number a durable registry's history removed before its ledger existed (ADR-5.2), naming
+    registry, or of a number a durable registry's history removed before its ledger existed (ADR-5.2), naming
     the commit that removed it by its first 12 hexadecimal digits, as the Coordinate stamp names a commit, so its text
     is one `git show` away; a durable registry's citation's `next:` also offers to list the citing file `path` as a
-    record of history (UG-8.1); `path`, the file `location` is in (`Diagnostic.path`)."""
+    record of history; `path`, the file `location` is in (`Diagnostic.path`)."""
     member = registry.repo_path(entry.row.locator)
     where = registry.path if registry.is_file else member
     if commit is None:

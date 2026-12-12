@@ -1,7 +1,7 @@
 """The identity of a cited section across link destinations (UGD-8.3, ADR-6.2; AC-212): R1 and R2 compare titles with
 every inline link's and image's destination masked, so a cited one-line slot whose only change is one destination
 resolves under its address, its new text the citation's effective meaning; and citation identity reads a move
-backwards under the walk's two forms (UG-9.2), so a citation introduced before a move that flips line endings or
+backwards under the walk's two forms, so a citation introduced before a move that flips line endings or
 rewrites a link destination is still judged at the steps after it."""
 
 from __future__ import annotations

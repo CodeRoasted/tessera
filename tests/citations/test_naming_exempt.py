@@ -1,5 +1,5 @@
 """AC-253: a declared name cites nothing inside an address token, before a dash and a digit, in a path, in code, in a
-quotation or in a file read whole (UG-12.2 rules N1 to N4 and the name scope, ADR-23.2.3, ADR-23.2.8).
+quotation or in a file read whole (rules N1 to N4 and the name scope, ADR-23.2.3, ADR-23.2.8).
 
 Every clause runs the CLI against the names fixture of AC-252 (`support.names`). *No name citation* is read over every
 entry: the briefs of the nine names together list no name citer, so a span cited to any entry fails. Each exemption

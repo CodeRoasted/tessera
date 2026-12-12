@@ -1,7 +1,7 @@
 """AC-16 install: `uv tool install` from the repository yields a working `tessr`; the pre-commit framework,
-installing the repository through its `.pre-commit-hooks.yaml`, runs `tessr check` on the staged tree (UG-7.5); and
+installing the repository through its `.pre-commit-hooks.yaml`, runs `tessr check` on the staged tree; and
 AC-218: the VS Code extension installs as its README prints, with AC-217's and AC-222's halves of the manifest;
-AC-228, the extension's terminal links, and AC-232, the extension's Markdown preview (UG-5.2), the halves that run
+AC-228, the extension's terminal links, and AC-232, the extension's Markdown preview, the halves that run
 under Node without VS Code; and AC-229, the Claude Code mod in `editors/claude-code`, whose kit tests and manifest
 check `claude` runs; AC-239, every licence copy the licence it names, judged from the tree; and AC-311, an
 installed copy reads its version from the one `METADATA` beside its package, loading neither the standard
@@ -47,7 +47,6 @@ def find_uv() -> str | None:
 
 @pytest.fixture(scope="module")
 def wheel(tmp_path_factory) -> Path:
-    """One wheel of the tree under test for this module's installs."""
     return built_wheel(tmp_path_factory.mktemp("wheel"))
 
 
@@ -246,7 +245,6 @@ def packaged_findings(names: list[str]) -> list[str]:
 
 
 def lock_citations(data: bytes) -> list[str]:
-    """The citations of the lockfile's bytes, by every prefix this repository declares."""
     declared = tomllib.loads((REPO / ".tessera/registries.toml").read_text("utf-8"))["registries"]
     pattern = token_pattern([registry["prefix"] for registry in declared.values()],
                             [registry["prefix"] for registry in declared.values()
@@ -256,7 +254,6 @@ def lock_citations(data: bytes) -> list[str]:
 
 @cache
 def nodes() -> tuple[tuple[int, str], ...]:
-    """Every `node` of the `PATH`, in its order: (major version, directory)."""
     found = []
     for directory in dict.fromkeys(os.environ.get("PATH", "").split(os.pathsep)):
         program = executable(Path(directory), "node")
@@ -831,7 +828,7 @@ def test_ac228_a_ctrl_clicked_citation_into_a_file_already_open_and_scrolled_els
         f"the line is revealed once, centred only if outside the view (InCenterIfOutsideViewport): {scrolled}")
 
 
-# -- AC-232, the Markdown preview (UG-5.2): the extension's half, as far as it runs without VS Code ----------------
+# -- AC-232, the Markdown preview: the extension's half, as far as it runs without VS Code ----------------
 # The markdown-it plugin (`editors/vscode/preview.js`) placed in a replica of VS Code 1.144.0's preview engine, and the
 # extension's rule of when it asks `tessr/previewSpans` (`extension.js`), driven with `vscode` and the language client
 # replaced by recording fakes. The invariant: over every markdown file this repository tracks, with the spans
@@ -1182,7 +1179,6 @@ def test_ac232_a_definition_of_another_scheme_or_host_renders_the_citation_as_a_
 # -- The manifest's contributions and the stylesheet -----------------------------------------------------------------
 
 def css_rules(text: str) -> dict[str, dict[str, str]]:
-    """Each rule of a stylesheet, its selector to its declarations; comments removed."""
     body = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     rules = {}
     for selector, block in re.findall(r"([^{}]+)\{([^}]*)\}", body):

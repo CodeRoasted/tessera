@@ -1,4 +1,4 @@
-"""AC-382 (ADR-8.2, UG-17.4): moving from Local mode to a remote, and back, is one commit, judged by the mode it leaves,
+"""AC-382 (ADR-8.2): moving from Local mode to a remote, and back, is one commit, judged by the mode it leaves,
 that passes the commit hook in the order the guide gives.
 
 The fixture: a repository in Local mode, `project.default_branch = "main"`, its Registry `adr` holding `ADR-1`, set

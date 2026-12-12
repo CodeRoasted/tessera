@@ -1,4 +1,4 @@
-"""File registries (UG-15.3, UG-12.5): AC-35, and AC-62 to AC-67. A registry contained in one markdown file, its
+"""File registries: AC-35, and AC-62 to AC-67. A registry contained in one markdown file, its
 rows found by the mandatory declared row form: heading rows, and table rows keyed by a declared column."""
 
 from __future__ import annotations
@@ -61,8 +61,6 @@ def resolved(world, repo: Path, address: str) -> tuple[str, str, list[int]] | tu
     return payload["state"], payload["path"], payload["lines"]
 
 
-# -- AC-62 --------------------------------------------------------------------------------------------------
-
 AC62_CASES = [
     pytest.param(FILE_REGISTRIES.replace('[registries.wip.rows]\non = "heading"\nlevel = 2\n', ""),
                  ("E-CONFIG-SEMANTIC", ".tessera/registries.toml#registries.wip.rows"), id="S6-file-without-rows"),
@@ -98,8 +96,6 @@ def test_ac62_both_row_forms_validate(world):
     result = world.tessr(repo, "setup", "validate", "--worktree")
     assert (result.code, result.out.strip()) == (0, "valid (worktree)"), result.err
 
-
-# -- AC-63 --------------------------------------------------------------------------------------------------
 
 ROADMAP_HEADINGS = """# Roadmap
 
@@ -227,8 +223,6 @@ def test_ac63_mint_creates_an_absent_heading_file(world):
     assert (repo / "docs/roadmap.md").read_text("utf-8") == "## RM-1 — First\n"
 
 
-# -- AC-64 --------------------------------------------------------------------------------------------------
-
 ROADMAP_TABLE = """# Roadmap
 
 | Id | Title | Status |
@@ -280,8 +274,6 @@ def test_ac64_mint_inserts_after_the_last_row_of_the_last_row_table(world):
         "| Later | Someday | open |\n", "| Later | Someday | open |\n| RM-4 | Inserted |  |\n")
 
 
-# -- AC-65 --------------------------------------------------------------------------------------------------
-
 
 def test_ac65_a_glossary_by_declaration_alone(world):
     from tessr.documents.rows import RowForm, read_rows
@@ -300,8 +292,6 @@ def test_ac65_a_glossary_by_declaration_alone(world):
     assert [entry_id for entry_id, _ in adopted(result.json())] == [f"LEX-{n}" for n in range(1, len(table.rows) + 1)], \
         "ids are assigned in file order"
 
-
-# -- AC-66 --------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("path,text,location", [
     ("docs/wip.md", "# WIP\n\n## First\n\nBody.\n\n# Stray title\n\n## Second\n", "docs/wip.md:7:3"),
@@ -334,8 +324,6 @@ def test_ac66_duplicate_keys_refuse_adoption(world):
     assert rows_errors == [("E-FORM-ROWS", "docs/lexicon.md:5:3")], judged.out
 
 
-# -- AC-67 --------------------------------------------------------------------------------------------------
-
 @pytest.mark.parametrize("text", [None, "# Roadmap\n\nNo table yet.\n", "| Other | Title |\n|---|---|\n| x | y |\n"],
                          ids=["no-file", "no-table", "no-row-table"])
 def test_ac67_mint_without_a_row_table(world, text):
@@ -346,7 +334,7 @@ def test_ac67_mint_without_a_row_table(world, text):
     assert ledger_head(world, repo, "roadmap") == head, "a refused mint allocated a number"
 
 
-# -- states, relink, convergence and provisional rows (UGD-9, UG-2.1) -----------------------------
+# -- states, relink, convergence and provisional rows (UGD-9) -----------------------------
 
 WIP_ROWS = "# Work in progress\n\n## Alpha\n\nFirst.\n\n## Beta\n\nSecond.\n"
 
@@ -384,7 +372,7 @@ def test_convergence_adopts_numbered_rows_when_it_creates_a_ledger(world):
 
 def test_provisional_rows_and_sync(world):
     """A row keyed by id carries its Provisional id; a row keyed by text carries none, so its draft is the `adopt`
-    line `mint --provisional` appends to the moves file (UG-12.2, UG-3). Sync grants each Registry in key order."""
+    line `mint --provisional` appends to the moves file. Sync grants each Registry in key order."""
     lexicon = "# Lexicon\n\n| Term | Meaning |\n|---|---|\n"
     roadmap = "# Roadmap\n\n| Id | Title |\n|---|---|\n"
     remote = world.seeded_remote(FILE_REGISTRIES, {"docs/lexicon.md": lexicon, "docs/roadmap.md": roadmap})

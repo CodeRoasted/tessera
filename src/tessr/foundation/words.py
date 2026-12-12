@@ -64,7 +64,6 @@ def read_words(text: str) -> list[Word]:
 
 @cache
 def shipped_words() -> tuple[Word, ...]:
-    """The shipped words, read once per process."""
     path = MANUAL / WORDS_FILE
     return tuple(read_words(path.read_text("utf-8"))) if path.is_file() else ()
 
@@ -77,7 +76,7 @@ def plain(meaning: str) -> tuple[str, list[str]]:
 
 
 def tokens(text: str) -> list[str]:
-    """The slug's tokens of `text`, in order: the words a comparison by slug reads (UG-8.2)."""
+    """The slug's tokens of `text`, in order: the words a comparison by slug reads."""
     from .slug import words as slug_words  # here: a help reads no word, so it loads no Unicode table
     return [token for token, _, _ in slug_words(text)]
 

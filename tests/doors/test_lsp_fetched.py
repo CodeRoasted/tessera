@@ -30,7 +30,6 @@ CREATED, CHANGED, DELETED = 1, 2, 3
 
 
 def snapshot(git_dir: Path) -> dict[Path, tuple[int, int, bytes]]:
-    """Every file below `git_dir`: its size, its modification time and its bytes."""
     return {path: (path.stat().st_size, path.stat().st_mtime_ns, path.read_bytes())
             for path in sorted(git_dir.rglob("*")) if path.is_file()}
 
@@ -68,7 +67,6 @@ def quiet(session: Session, seconds: float) -> list[dict]:
 
 
 def codes_at(diagnostics: list[dict], text: str) -> list[tuple[str, str]]:
-    """Each diagnostic's code and the text of the buffer from its start to the end of that line."""
     lines = text.split("\n")
     return [(item["code"], lines[item["range"]["start"]["line"]][item["range"]["start"]["character"]:])
             for item in diagnostics]
@@ -78,7 +76,7 @@ class Fetched:
     """`priv` of the scopes fixture with `pub`'s store fetched, then `pub` granting `ADR-3` and a second clone of
     `priv`'s remote granting `ADR-<n>`, the number after the last one `priv`'s Ledger view holds, each landing its
     document on its default branch; `docs/more.md`
-    citing `pub::@-3` added to `priv`'s index (only a tracked file is in the Citation scope, UG-4), and the text that
+    citing `pub::@-3` added to `priv`'s index (only a tracked file is in the Citation scope), and the text that
     cites `ADR-<n>` too."""
 
     def __init__(self, world):
@@ -103,7 +101,7 @@ class Fetched:
         self.after_fetch = [("E-CITE-PENDING", f"{self.local}.")]
         """What the fetch leaves: no finding at `pub::@-3`, which `pub`'s default branch holds at its fetched tip,
         and `ADR-<n>` allocated, its document on `priv`'s remote's default branch and not yet in `priv`'s working tree,
-        so pending until `priv` takes that branch (UG-4)."""
+        so pending until `priv` takes that branch."""
 
     def session(self, workspace: dict | None = WATCHING) -> tuple[Session, str]:
         """A session of `priv` whose buffer of `docs/more.md` cites both, each with its finding; its registration
@@ -122,7 +120,6 @@ class Fetched:
         return session, uri
 
     def refs(self) -> tuple[str, str]:
-        """`git for-each-ref` in `priv` and in `pub`'s store."""
         return (self.world.git(self.priv, "for-each-ref"),
                 self.world.git(self.git_dir / "tessera/scopes/pub.git", "for-each-ref"))
 

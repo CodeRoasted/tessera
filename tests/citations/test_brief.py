@@ -1,4 +1,4 @@
-"""`tessr brief` long (UG-4.1–UG-4.3): AC-78 to AC-82; `--short`'s first stage, the coverage as counts (UG-4.2):
+"""`tessr brief` long: AC-78 to AC-82; `--short`'s first stage, the coverage as counts:
 AC-199."""
 
 from __future__ import annotations
@@ -42,8 +42,6 @@ def stamped(world, repo: Path, output: str) -> str:
     return re.sub(r"(?m)\A(stamp: .* · ledgers )[0-9a-f]{12}$", r"\1<DIGEST>", named)
 
 
-# -- AC-78 --------------------------------------------------------------------------------------------------
-
 def test_ac78_the_long_brief(world):
     repo = brief_repo(world)
     result = brief(world, repo, "Ledger")
@@ -71,8 +69,6 @@ def test_ac78_json_carries_the_same_content(world):
     assert payload["node"]["text"] == text("docs/lexicon.md").split("\n")[10] + "\n", payload["node"]["text"]
     assert "fields" not in payload["node"], f"node.fields is dropped (UG-4): {sorted(payload['node'])}"
 
-
-# -- AC-79 --------------------------------------------------------------------------------------------------
 
 
 def test_ac79_deterministic_and_stamped(world):
@@ -144,8 +140,6 @@ def test_ac79_a_symbolic_link_is_digested_at_the_blob_git_commits_for_it(world):
     assert linked["digest"] != deleted["digest"], "a link and a deleted path print one stamp"
     assert staged == linked, f"staging a link changed the working tree's stamp: {linked} then {staged}"
 
-# -- AC-80 --------------------------------------------------------------------------------------------------
-
 def test_ac80_coverage(world):
     """The extended fixture's coverage, golden; a case variant of the name is listed with its spans, 50 lines then a
     count of the rest; the declared name, in its declared case, is a citation listed under cited by, never in the
@@ -183,8 +177,6 @@ def test_ac80_a_line_citing_the_entry_is_a_citer_and_no_case_variant(world):
     assert ("docs/cache.md", 3) in variants, f"the heading's file's plain case variant is still listed: {variants}"
 
 
-# -- AC-81 --------------------------------------------------------------------------------------------------
-
 def test_ac81_no_guess(world):
     repo = brief_repo(world)
     result = brief(world, repo, "Ledgers")
@@ -202,7 +194,7 @@ def test_ac81_no_guess(world):
 
 def test_ac81_the_refusal_states_the_global_registry(world):
     """`E-BRIEF-TERM` states the global registry it compared against, and its `next` is the command that declares the
-    argument as a name (UG-4.1), after the brief of the entry it suggests."""
+    argument as a name, after the brief of the entry it suggests."""
     repo = brief_repo(world)
     error = brief(world, repo, "Ledgers", "--json").error()
     assert (error["code"], error["message"], error["expected"], error["next"]) == (
@@ -211,8 +203,6 @@ def test_ac81_the_refusal_states_the_global_registry(world):
         "a name of the global registry global, or an address",
         "tessr brief Ledger"), error
 
-
-# -- AC-82 --------------------------------------------------------------------------------------------------
 
 def test_ac82_brief_of_a_commit(world):
     repo = brief_repo(world)
@@ -541,7 +531,7 @@ def text_section(output: str) -> str:
 
 
 def expected_row_block(data: bytes, row: str) -> tuple[str, str, str]:
-    """A row's own table's header and delimiter rows, and its line, as UG-4 prints them: each the file's line
+    """A row's own table's header and delimiter rows, and its line, as the brief prints them: each the file's line
     with its line ending, an LF added after a line that has none, a byte that is not UTF-8 read as U+FFFD."""
     line, header = ROW_TABLE_ROWS[row]
     printed = [file_lines(data, at, at) for at in (header, header + 1, line)]
@@ -649,7 +639,7 @@ def test_ac82a_a_retired_file_deleted_later_prints_the_last_commit_that_held_it(
 
 def test_ac82a_a_retired_global_entry_answers_by_its_address_and_its_name(world):
     """Every global entry retired: `brief` of its Address and of its name answers the entry, marked retired, with no
-    row text (ADR-10.2, UG-4.1), and lists its citers."""
+    row text (ADR-10.2), and lists its citers."""
     repo = brief_repo(world)
     for address in ("LEX-1", "LEX-2", "LEX-3"):
         assert world.tessr(repo, "retire", "--now", address, "--force", "--reason", "withdrawn").code == 0
@@ -689,7 +679,7 @@ def test_ac82a_a_retired_row_whose_key_was_taken_with_no_own_row_in_history_prin
 
 
 def test_ac82a_a_retired_file_whose_path_another_file_took_prints_its_own_last_text(world):
-    """DEC-1 retired, its file deleted, DEC-2 minted and its file moved onto that path (DEC-2 unbound, UG-9.2): the
+    """DEC-1 retired, its file deleted, DEC-2 minted and its file moved onto that path (DEC-2 unbound): the
     path is no longer DEC-1's, so `brief DEC-1` prints DEC-1's own last text, from the first parent of the commit
     that deleted it, with no cites, and never DEC-2's moved text (ADR-10.2)."""
     own = "# Notes\n\nThe first notes, after DEC-9.\n"
@@ -939,7 +929,7 @@ def outline_text() -> str:
     """AC-199's outlined Entry, `PROP-6` standing for the contract's `ADR-6` (this file is in this repository's citation
     scope): 814 lines, 65 681 bytes, titled `# PROP-6 — Docs governance`, holding `## Context` on lines 3 to 20, bytes
     40 to 1 244, `## Decision` from line 22 and, under it, a list whose items the default form addresses and `### Index`
-    from line 30, both to line 814, the end of the file: under A17 (UG-8.2) a section runs to its last non-blank line
+    from line 30, both to line 814, the end of the file: under A17 a section runs to its last non-blank line
     before the next heading of its level or a lower one, and three headings leave none after them. Each line's length
     is chosen to put the ranges where the contract states them."""
     lines: dict[int, str] = {1: "# PROP-6 — Docs governance", 2: "Status: ok", 3: "## Context", 21: "",
@@ -1171,7 +1161,6 @@ def row_cites_repo(world) -> Path:
 
 
 def resolved_range(world, repo: Path, address: str) -> tuple[list[int], list[int]]:
-    """The line and byte ranges `tessr resolve <address> --json` gives."""
     out = world.tessr(repo, "resolve", address, "--json")
     assert out.code == 0, f"tessr resolve {address}: {out.err}"
     found = out.json()
@@ -1240,7 +1229,6 @@ def test_a_rows_short_brief_lists_what_the_row_cites(world):
 
 
 def block_end(lines: list[str], start: int) -> int:
-    """The index of the blank line that ends the block starting at `start`."""
     return next((index for index in range(start, len(lines)) if lines[index] == ""), len(lines))
 
 

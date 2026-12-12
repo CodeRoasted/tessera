@@ -63,7 +63,7 @@ PLAN_DIGEST = re.compile(r"(?:\bdigest |\bfound |\"digest\": ?\")([0-9a-f]{16})(
 """The digest of a reset, purge or clear plan, which hashes the Ledger commits the plan reads: on its `digest` line,
 in a refusal's `found`, and in a JSON answer."""
 PROVISIONAL = re.compile(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]{0,7}-draft-([0-9a-f]{6})-[1-9][0-9]*(?![0-9])")
-"""A Provisional id, `<PREFIX>-draft-<clone6>-<k>` (UG-1.2): its group, the first 6 hex digits of the clone id."""
+"""A Provisional id, `<PREFIX>-draft-<clone6>-<k>`: its group, the first 6 hex digits of the clone id."""
 STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"
 """A time as the engine writes it, UTC to the millisecond (`tessr.foundation.logstamp.stamp`)."""
 DURATION = r"[0-9]+ (?:s|min|h|d)(?: [0-9]+ (?:s|min|h))?"
@@ -83,7 +83,7 @@ ENGINE_TEXT = ((re.compile(rf"^  started {{3}}{re.escape(STARTED_MARK)}, up ({DU
 """The line of `tessr system engine status` for a running engine that holds its uptime, the clock's: its value a
 group, with the form a page's value there takes."""
 PID_SPACE = r'"pid:\[[0-9]+\]"|null'
-"""A pid space as the engine's `--json` answer writes it (UG-21): the target of `/proc/self/ns/pid` on Linux, `null`
+"""A pid space as the engine's `--json` answer writes it: the target of `/proc/self/ns/pid` on Linux, `null`
 elsewhere, so a page written on one OS replays on the other."""
 ENGINE_JSON = ((re.compile(rf'"pid_space": ?({PID_SPACE})'), (PID_SPACE,)),
                (re.compile(r'"up_seconds": ?([0-9]+)[,}]'), ("[0-9]+",)))

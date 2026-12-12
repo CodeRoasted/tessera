@@ -199,7 +199,6 @@ class Reading:
                      if registry.prefix == parsed.prefix), None)
 
     def key_of(self, line: Drafted) -> str | None:
-        """The key of the Registry whose Ledger records `line`."""
         if line.scope == "name":
             return self.names.key if self.names is not None else None
         owned = self.owner(line.key)
@@ -354,7 +353,7 @@ def _made(head: LedgerHead, op: str, rows: list[ledger.Row] | None = None, super
 
 def _retire(line: Drafted, number: int, head: LedgerHead, heads: dict[str, LedgerHead | None],
             reading: Reading) -> tuple[LedgerHead, str, tuple[Recorded, ...]] | str | Refusal:
-    """A retirement of the Entry `number`, or the correction of its successor (UG-9.3): refused where the Entry was
+    """A retirement of the Entry `number`, or the correction of its successor: refused where the Entry was
     never granted, is removed from its Temporary registry (`Reading.removed`), is not active and names no new
     successor, or where the successor is retired or removed."""
     row = head.row(number)

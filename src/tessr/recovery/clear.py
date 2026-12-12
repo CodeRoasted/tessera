@@ -609,7 +609,7 @@ class Clear:
 
     def _lost(self, names: list[str], before: dict[str, str | None], expected: dict[str, str | None],
               result: Completed, back: dict[str, str | None]) -> TesseraError:
-        """What the read-back shows, never what the push's report said (UG-18.2)."""
+        """What the read-back shows, never what the push's report said."""
         state = self.state
         assert state is not None
         shown = "read back: " + ", ".join(f"{name} at {back[name] or 'no ref'}" for name in names)

@@ -13238,7 +13238,7 @@ Each fixture folder is a plain folder that is no git working tree; each clone in
 The fixture is `ws` of AC-552, where `widget`'s Ledger holds `DOC-1`, and `sp` of the same criterion. Each
 command runs in `ws`, and the state of `widget` (its working tree, its index and every ref) is recorded before it.
 - **Refused, nothing written.** `tessr mint doc "Next step"` is refused `E-ROOT-WRITE`, exit 1, its `next:` line `cd
-  widget && tessr mint doc 'Next step'`; `widget`'s working tree, index and refs are unchanged. So are `tessr draft
+  widget && tessr mint doc "Next step"`, each operand quoted as in every other `next:` line; `widget`'s working tree, index and refs are unchanged. So are `tessr draft
   start`, `tessr sync`, `tessr retire DOC-1 --reason gone --force`, `tessr system fetch` and `tessr system mcp close`, each
   refused `E-ROOT-WRITE` with the `next:` line `cd widget && ` followed by the command as typed.
 - **Init and setup act on the folder's own repository.** `tessr init` and `tessr setup validate` in `sp` answer as on
@@ -13262,7 +13262,7 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
 
 ## AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 
-Decided, not built. The fixture is a repository in local mode whose project name is `widget`, with a directory
+The fixture is a repository in local mode whose project name is `widget`, with a directory
 Registry `doc`, prefix `DOC`, whose one Entry `DOC-1`, titled `Notes`, writes "The ledges hold nothing.", and a Global
 registry over `docs/lexicon.md`, prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`),
 `Widget` (`LEX-4`), `Tasks` (`LEX-5`) and `Derived column` (`LEX-6`), each bound. Each prompt is sent to `tessr system

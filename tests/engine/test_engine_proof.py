@@ -1,4 +1,4 @@
-"""The engine proves its key, and only to a request that proved it (UG-21.1, the client authenticates its engine; AC-241):
+"""The engine proves its key, and only to a request that proved it (the client authenticates its engine; AC-241):
 `engine.json` names a key of 32 random bytes; a request is admitted by the client's proof of that key for its nonce,
 the engine's clone id and `$GIT_DIR` (ADR-3.2), method and path, and by nothing else, a bearer credential refused; every answer to a
 request the proof admitted carries the engine's proof, its go-ahead included, and no answer to any other request does;
@@ -117,7 +117,6 @@ def test_every_answer_to_a_request_the_proof_admitted_carries_the_engine_s_proof
 
 
 def _near(proof: str) -> str:
-    """`proof` but for its last character."""
     return proof[:-1] + ("0" if proof[-1] != "0" else "1")
 
 
@@ -254,8 +253,8 @@ def _byte_by_byte(monkeypatch) -> None:
 @pytest.mark.parametrize("pieces", ["as sent", "byte by byte"])
 def test_a_refusal_at_the_head_reads_the_body_sent_unasked_before_its_connection_closes(world, monkeypatch, pieces):
     """A request refused at its head, its body of `REFUSED_BODY_BYTES` sent at once without asking for the go-ahead,
-    gets its 403, then its connection closed with no byte of that body unread, so it ends with the refusal and no reset
-    (UG-21.1): the body, longer than what the engine read with the head, is read and dropped after the refusal is
+    gets its 403, then its connection closed with no byte of that body unread, so it ends with the refusal and no reset:
+    the body, longer than what the engine read with the head, is read and dropped after the refusal is
     written, in whatever pieces the socket gives it."""
     unread, errors, closed = recording_closes(monkeypatch)
     if pieces == "byte by byte":
@@ -322,7 +321,7 @@ def _answer(sock: socket.socket) -> bytes:
 def test_a_refusal_at_the_head_waits_for_its_body_within_its_bound_and_counts_no_peer_gone(world, monkeypatch):
     """A body sent unasked after a 403 at the head is waited for `PEER_WAIT_SECONDS` at most: a client that declares
     one and sends none sees its connection closed at that bound, with its 403. One that resets its connection instead
-    ends the wait. Neither is counted gone before its refusal, which was written (UG-21.3)."""
+    ends the wait. Neither is counted gone before its refusal, which was written."""
     unread, errors, closed = recording_closes(monkeypatch)
     gone: list[connections_module.Connection] = []
     record_gone = connections_module.Connections.gone

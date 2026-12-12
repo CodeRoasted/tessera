@@ -1,4 +1,4 @@
-"""Judged trees (UG-9.1): a commit, the index (staged content) or the working tree, each
+"""Judged trees: a commit, the index (staged content) or the working tree, each
 listing its regular files under a path with their blob ids and reading a file's bytes. Every read
 leaves the working tree, the git index and every ref unchanged (`GIT_OPTIONAL_LOCKS=0`, `gitio`)."""
 
@@ -274,7 +274,7 @@ class WorktreeTree(Tree):
     A tracked path's kind is the index's: a symbolic link checked out as a file (`core.symlinks=false`) is no
     regular file here, as at `HEAD`.
 
-    `proposed` names the one path of `overlay` that `check --propose` writes (UG-14.4): it is a regular file of
+    `proposed` names the one path of `overlay` that `check --propose` writes: it is a regular file of
     this tree whether or not the disk holds it, and it joins the citation scope as the file a commit would stage."""
 
     kind = "worktree"
@@ -492,7 +492,7 @@ class WorktreeTree(Tree):
 
     def rewritable(self, paths: list[str]) -> None:
         """Refuse an in-place rewrite of a file whose git conversion changes more than its line endings
-        (`E-REWRITE-FILTER`, UG-8.4): its locations, found in git's bytes, would not hold on the disk's."""
+        (`E-REWRITE-FILTER`): its locations, found in git's bytes, would not hold on the disk's."""
         committed = self.read_many(paths)
         for path in sorted(paths, key=lambda name: name.encode("utf-8", "surrogateescape")):
             disk = self.shown(path)
@@ -545,7 +545,7 @@ def head_commit(git: Git) -> str | None:
 
 def merge_heads(git: Git) -> tuple[str, ...]:
     """The commits `MERGE_HEAD` names while a merge is in progress (one, or several for an octopus merge), read at
-    `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress (UG-8.4)."""
+    `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress."""
     path = Path(git.check("rev-parse", "--git-path", "MERGE_HEAD").text.strip())
     path = path if path.is_absolute() else Path(git.worktree) / path
     return tuple(path.read_text("ascii").split()) if path.is_file() else ()

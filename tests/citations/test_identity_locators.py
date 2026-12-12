@@ -1,4 +1,4 @@
-"""The identity judge's locator set (UG-9.2: the paths no exact move may land on, every live row locator of the
+"""The identity judge's locator set (the paths no exact move may land on, every live row locator of the
 ledger) is built once per ledger and declaration in a judgement, never once per cited entry, and a `timelines`
 record names it by a digest of fixed length, so a warm `check --tree default` does locator work in proportion to
 the ledger and not to the ledger times the cited entries. The answers are unchanged: a relocation's former

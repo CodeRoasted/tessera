@@ -102,7 +102,6 @@ def history(world, readme: str = "Start with NOTE-2.\n", baseline: bool = False)
 
 
 def declare(world, repo: Path, extra: str = "") -> None:
-    """Stage the declaration of `notes` (with `extra` appended to the configuration) in `repo`."""
     world.write_config(repo, REGISTRIES + RECORD + NOTES + extra)
     world.git(repo, "add", "-A")
 
@@ -570,7 +569,6 @@ def labelled_history(world) -> History:
 
 
 def at_path(world, repo: Path, path: str, *argv: str) -> list[tuple[str, str]]:
-    """The findings `check` gives at `path`, by code and location."""
     judged = world.tessr(repo, "check", *argv, "--json")
     assert judged.code in (0, 1), judged.out + judged.err
     return [(error["code"], error["location"]) for error in judged.json()["errors"]
@@ -578,7 +576,6 @@ def at_path(world, repo: Path, path: str, *argv: str) -> list[tuple[str, str]]:
 
 
 def at_readme(world, repo: Path, *argv: str) -> list[tuple[str, str]]:
-    """The findings `check` gives at `README.md`, by code and location."""
     return at_path(world, repo, "README.md", *argv)
 
 

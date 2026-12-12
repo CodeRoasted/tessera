@@ -4,7 +4,7 @@ the rows no parent dates (a number released as unknown).
 A derived row's day is the UTC committer day of the earliest commit of the default branch's first-parent chain
 whose tree holds its locator, or of the chain's tip when none does (a row whose locator never landed, or a released
 number with no locator). The walk is one `git log --first-parent --diff-merges=first-parent --root --reverse --raw
---no-renames --no-abbrev -r -z` over the registry's storage path, as the move walk reads it (UG-9.2): a path is held
+--no-renames --no-abbrev -r -z` over the registry's storage path, as the move walk reads it: a path is held
 from the first step that adds it, and a file registry's row from the first version of its file holding the row's
 key. Every day is a function of the commits, never of the clock."""
 
@@ -19,7 +19,6 @@ _ZERO = frozenset({"0" * 40, "0" * 64})
 
 
 def committer_day(git: Git, commit: str) -> str:
-    """The UTC calendar day of `commit`'s committer date."""
     return utc_day(int(git.check("--no-replace-objects", "show", "-s", "--format=%ct", commit).text.strip()))
 
 

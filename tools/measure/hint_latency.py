@@ -1,4 +1,4 @@
-"""AC-205: the prompt hint's hook process, timed whole, on one repository (ADR-22, UG-6.3).
+"""AC-205: the prompt hint's hook process, timed whole, on one repository (ADR-22).
 
     python3 tools/measure/hint_latency.py <repository> <prompts.json> [--src <tessr/src>] [--edit <path>]
         [--hook-command <command>] > <record.json>
@@ -33,7 +33,7 @@ records once the first build is complete.
 command line. Every sample records its
 milliseconds, its exit code, its standard output's and standard error's byte counts and the one-minute load average
 read just before it; each row its median and nearest-rank 95th percentile. The record also names the tool commit
-(and whether `src/` differs from it), the measured package's build digest (UG-21.1), the repository's `HEAD`, the
+(and whether `src/` differs from it), the measured package's build digest, the repository's `HEAD`, the
 interpreter, git, the CPUs the process may use (`cpus_usable`, its affinity mask, as `nproc` counts) and the
 logical CPUs of the machine (`cpus_logical`).
 
@@ -128,7 +128,6 @@ def summary(samples: list[dict]) -> dict:
 
 
 def complete(repo: Path, src: Path, prompt: str) -> bool:
-    """A probe: whether the engine's answer to `prompt` is complete, not `partial`."""
     proc = tessr(repo, src, "system", "hint", "-", "--json", stdin=prompt.encode("utf-8"))
     if proc.returncode != 0:
         raise SystemExit(f"hint_latency: tessr system hint --json exited {proc.returncode}: {proc.stderr.decode()}")

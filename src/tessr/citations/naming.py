@@ -1,4 +1,4 @@
-"""Name citations (ADR-23.2.1, ADR-23.2.3, ADR-23.2.8, UG-12.1): where a declared name, written in markdown prose,
+"""Name citations (ADR-23.2.1, ADR-23.2.3, ADR-23.2.8): where a declared name, written in markdown prose,
 cites its entry, by rules N1 to N8; the names record that keeps one blob's name citations; and the preview a
 declaration prints before it binds.
 
@@ -650,7 +650,7 @@ def granted_head(registry, counter: int, rows: tuple, bound: tuple) -> ledger.Le
 
 def creation(git: Git, index, state: DesiredState, tree, floor: int | None, coordinate: str | None) -> Creation:
     """The global ledger's creation on `tree` (ADR-23.2.6), for convergence (on the default branch's commit) and for
-    the projection of the absent ledger (UG-7.1): the bindings `creation_bindings` grants, refused as it refuses, then
+    the projection of the absent ledger: the bindings `creation_bindings` grants, refused as it refuses, then
     the declaring rows of `tree` the tree accepts (`creation_rows`, judged against those bindings), and a commit authored by Tessera's fixed identity whose message records, for each name it binds, the citations the
     name scan finds in `tree` (`preview`, the scan `check` runs), `at <coordinate>`, the default-branch commit the
     creation is a function of. Each granted row's grant day is that commit's committer day, or, while the default

@@ -1,4 +1,4 @@
-"""AC-243: a tree judged during a merge gets the verdict of the merge commit it becomes (UG-8.4, UGD-8.3, UG-19.2).
+"""AC-243: a tree judged during a merge gets the verdict of the merge commit it becomes (UGD-8.3).
 `main` holds SPEC-1 and docs/plan.md citing it (the identity fixture); a branch forked from `main` adds, in the
 registry file DEC-3, a line citing SPEC-1.4.1; `main` moves; `git merge --no-commit` stops on a conflict in
 docs/plan.md, which is resolved and staged. The staged check, the pre-commit hook and the working-tree check are then
@@ -100,7 +100,7 @@ def test_ac243_a_b_a_merged_branchs_citing_line_means_its_title_at_the_branchs_c
 def test_ac243_c_a_line_main_changed_kept_as_the_branch_holds_it_keeps_its_commit_before_the_fork(world, tmp_path):
     """The resolution keeps plan.md's third line as the branch holds it, unchanged since the fork, which `main`
     changed after it: the range call stops at a commit of `HEAD`'s history reached through `MERGE_HEAD` and falls
-    back to the blame with no revision, which gives the commit the committed merge's full blame gives (UG-19.2)."""
+    back to the blame with no revision, which gives the commit the committed merge's full blame gives."""
     repo = fixture(world)
     introduced = world.git(repo, "rev-parse", "HEAD")
     branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n", "docs/plan.md": plan_with("Side")})
@@ -137,7 +137,7 @@ def test_ac243_d_an_octopus_merge_judges_each_branchs_line_at_its_own_commit(wor
 
 def test_ac243_a_squash_merge_writes_no_merge_head_and_its_lines_are_the_judged_trees(world, tmp_path):
     """A squash merge makes a commit of one parent: the branch's lines are uncommitted and mean what their address
-    holds in the judged tree, as they will at that commit (UG-8.4)."""
+    holds in the judged tree, as they will at that commit."""
     repo = fixture(world)
     branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n", "docs/plan.md": plan_with("Side")})
     commit(world, repo, {"docs/plan.md": plan_with("Main"), "docs/spec/SPEC-1.md": RETITLED}, "main moves")

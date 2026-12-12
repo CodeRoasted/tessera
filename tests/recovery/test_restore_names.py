@@ -1,5 +1,5 @@
 """AC-446: `tessr ledger restore --name` returns a retired or released name to its Entry, and its plan lists every span
-that cites again (ADR-34.2.3, ADR-34.2.8, UG-9.6, UG-12.1).
+that cites again (ADR-34.2.3, ADR-34.2.8).
 
 AC-446's repository (`fixture`): a remote whose Global registry `lexicon`, prefix `LEX`, declared in
 `docs/lexicon.md`, binds, each minted by `tessr mint` in clone A:
@@ -182,8 +182,8 @@ def test_ac446_a_global_entry_restored_by_its_address_returns_each_name_its_reti
 
 
 def test_ac446_a_global_entry_whose_retirement_retired_no_name_is_refused_state(world):
-    """The one an epoch retires (ADR-34.2.4): its names ended by acts of their own. Written by hand here, as a reset of
-    the Global registry is not built yet: a child of the Ledger's head whose `op` retires LEX-2 and retires no name,
+    """The one an epoch retires (ADR-34.2.4): its names ended by acts of their own. Written by hand here: a child of the
+    Ledger's head whose `op` retires LEX-2 and retires no name,
     its names record holding "Gate" and "Gateway" retired."""
     remote, a = names_fixture(world)
     head = world.git(a, "rev-parse", LEXICON_REF)

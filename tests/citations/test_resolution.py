@@ -1,4 +1,4 @@
-"""Supersession followed by every read (UG-9.3, UG-4.1, UG-4, ADR-5.2): AC-211. `resolve`, `brief` and "did you
+"""Supersession followed by every read (ADR-5.2): AC-211. `resolve`, `brief` and "did you
 mean" follow the chain of successors the ledgers record, across registries, to the first hop that is not retired
 with a successor; a retired entry with no successor reads as before (AC-29). A stale clone's unknown number names
 the fetch and the read again, never `tessr mint` (AC-69, as amended by ADR-26.2.24.7)."""

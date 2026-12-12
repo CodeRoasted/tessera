@@ -1,6 +1,6 @@
 """AC-13's batch mint (RUL-193.4): `tessr mint <registry> "<title>" --also "<title>"…` grants several numbers of one Registry,
 in the order typed, whole or not at all, in one Ledger commit read back once; drafted under `policy.draft = "all"`;
-interleaved with the single mints queued around it in one group commit (UG-10.2), and racing another clone's mints;
+interleaved with the single mints queued around it in one group commit, and racing another clone's mints;
 refused on the global registry, whose `--alias` would not say which name it goes with."""
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ TITLED = EXAMPLE_REGISTRIES.replace('path = "docs/dec"\n', 'path = "docs/dec"\nf
 CAPPED = EXAMPLE_REGISTRIES.replace('title = "Architecture decision records"\n',
                                     'title = "Architecture decision records"\nlifetime = "temporary"\n', 1) + (
     "\n[registries.dec.shape]\nmax_entries = 2\n")
-"""`dec` temporary, holding at most two entries (UG-14.4): a durable registry declares no cap."""
+"""`dec` temporary, holding at most two entries: a durable registry declares no cap."""
 
 
 def converged_clone(world, remote, name):

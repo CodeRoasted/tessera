@@ -1,4 +1,4 @@
-"""The masked form (UG-9.2, ADR-5.2): a blob's canonical form with every markdown link destination outside code, read
+"""The masked form (ADR-5.2): a blob's canonical form with every markdown link destination outside code, read
 with the table extension, replaced by one NUL byte, its whole written range, angle brackets included; none for a blob
 that is not valid UTF-8 or holds a NUL; a blob holding neither `](` nor `]:` is its own canonical form."""
 

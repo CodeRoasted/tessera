@@ -10,7 +10,7 @@ one line each: `IDENTICAL <case> <bytes> bytes sha256 <prefix>` or `DIFFER <case
         --out <directory> [--lines 3000] [--address ADR-24.2]
 
 The engine of the build that answers last is stopped at the end. A build's engine replaces the other's on its first
-request (UG-21.1), so the two builds never share one."""
+request, so the two builds never share one."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Front matter is not markdown (UG-8.2 **Front matter**, RUL-130): AC-221, but its LSP clause,
+"""Front matter is not markdown (RUL-130): AC-221, but its LSP clause,
 which tests/doors/test_lsp.py holds with the door's other tests. The node tables are read on bytes (both forms, the
 row form); the citation, link and move clauses through the CLI on the fixture of support.front_matter."""
 
@@ -25,7 +25,6 @@ def table(data: str, entry_id: str):
 
 
 def rows_of(found) -> list[tuple]:
-    """Every node, the root first, as (address, kind, first line, last line, start byte, end byte)."""
     return [(node.address, node.kind, node.line, node.last_line, node.start, node.end) for node in [found.root, *found.nodes]]
 
 
@@ -80,7 +79,8 @@ def _not_front_matter(data: str) -> dict[str, str]:
 
 
 GOLDEN = {
-    # Pinned on 2026-11-04, before this criterion; the byte order mark is UG-8.2's, the criterion names the other four.
+    # Pinned on 2026-11-04, before this criterion; the byte order mark is the guide's, the criterion names the other
+    # four.
     ("DEC-1", "blank"): ("", [("DEC-1", "root", 1, 10, 0, 79), ("DEC-1.status-accepted-see-spec-1", "heading", 3, 5, 5, 38),
                               ("DEC-1.dec-1-one", "heading", 6, 10, 38, 79),
                               ("DEC-1.dec-1-one.decision", "heading", 8, 10, 55, 79)], []),
@@ -166,7 +166,7 @@ def test_ac221_a_code_span_in_front_matter_cites(world):
 
 
 def test_ac221_the_entry_s_own_id_in_its_front_matter_is_a_citation(world):
-    """RUL-130, UG-8.2: an entry declares its id only on its title heading line."""
+    """RUL-130: an entry declares its id only on its title heading line."""
     repo = front_matter_repo(world)
     own = _brief(world, repo, "DEC-4")
     assert [cited["address"] for cited in own["cites"]] == ["DEC-4"], own["cites"]
@@ -244,7 +244,7 @@ the field line was a paragraph of a lead that started at line 1, the entry havin
 
 
 def test_ac221_no_line_of_the_front_matter_is_a_field(world):
-    """UG-8.2, UG-14.2: an entry's lead starts after its title heading."""
+    """An entry's lead starts after its title heading."""
     assert "[[registries.dec.shape.fields]]" in SHAPED_REGISTRIES, "the fixture's registries moved"
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n\n**Status:** accepted\n",
                                    "docs/spec/.keep": ""},
@@ -349,7 +349,7 @@ def test_ac221_brief_status_and_the_mcp_door_name_the_front_matter_title(world):
 
 
 def test_ac221_move_renders_the_front_matter_title_into_the_name(world):
-    """UG-16.2: the name title a `registry move --template` renders is the Entry's title; a document with neither a
+    """The name title a `registry move --template` renders is the Entry's title; a document with neither a
     title heading nor a front-matter title is still refused `E-MOVE-TITLE`, alone."""
     untitled = "---\nstatus: Final\n---\n\nNo title anywhere.\n"
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": FRONT_TITLED, "docs/dec/DEC-2.md": untitled,

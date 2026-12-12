@@ -1,5 +1,5 @@
 """AC-447: a restore is a recorded act a later reset reads, and it never binds a number or a name to another holder
-(ADR-34.2.3, UG-9.6).
+(ADR-34.2.3).
 
 The worlds are AC-445's (`test_restore.fixture`: `decisions`, DEC-3 retired by DEC-5, DEC-1 by DEC-3) and AC-446's
 (`test_restore_names.fixture`: the Global registry `lexicon`, "Allocation record" retired with its row standing,

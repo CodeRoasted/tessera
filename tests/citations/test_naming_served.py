@@ -1,5 +1,5 @@
-"""AC-261: brief, the language server, the MCP door and the prompt hint serve name citations (ADR-23.2.1, UG-12.3,
-UG-4.1, UG-4, UG-5.1, UG-6.4, UG-6.3), on the names fixture of AC-252 (`support.names`: "Ledger" is `GLOBAL-2`,
+"""AC-261: brief, the language server, the MCP door and the prompt hint serve name citations (ADR-23.2.1), on the names
+fixture of AC-252 (`support.names`: "Ledger" is `GLOBAL-2`,
 "Acceptance criteria" `GLOBAL-3`).
 
 The matcher itself, which line cites which entry, is AC-252's (`test_naming_prose.py`, beside it); this file holds
@@ -33,7 +33,7 @@ NAME_LINE, SPLIT_LINE, ADDRESS_LINE = 3, 5, 8
 """1-based lines of `WRITTEN`: the name `Ledger`, the split name's first line, and the number `GLOBAL-2` quoted in a
 code span, which cites nothing: a name is cited by its name, never its number (ADR-23.2.10)."""
 UNBOUND = "Knowledge base index"
-"""A name a row declares in the working tree and no ledger row binds: it cites nothing (UG-12.1)."""
+"""A name a row declares in the working tree and no ledger row binds: it cites nothing."""
 
 
 def written(world, name: str = "repo") -> Path:

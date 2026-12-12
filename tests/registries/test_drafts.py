@@ -1,4 +1,4 @@
-"""Drafts and `tessr sync` (ADR-2.2, UG-3, UG-8.4, UG-1.2): AC-274 to AC-277. A mint never finalises a draft;
+"""Drafts and `tessr sync` (ADR-2.2): AC-274 to AC-277. A mint never finalises a draft;
 `sync` grants each Provisional id the working tree states, and each `adopt` line of the tree's moves file, its number
 once, each Registry whole or not at all, in the order the moves file chooses, records each draft in the Ledger's `map`,
 and rewrites every Citation of it and every link to its file; a draft committed on a branch other than the default is
@@ -97,7 +97,6 @@ def branch_heads(world, repo: Path) -> str:
 
 
 def staged(world, repo: Path) -> bytes:
-    """`git ls-files --stage`, its bytes as git printed them."""
     return run_bounded(["git", "ls-files", "--stage"], cwd=repo, env=world.env, capture_output=True).stdout
 
 
@@ -160,7 +159,6 @@ def entries(world, repo: Path, ref: str) -> list[list[str]]:
 
 @contextmanager
 def offline(remote: Path) -> Iterator[None]:
-    """The remote made unreachable for the block's duration, then reachable again."""
     away = remote.with_name("away.git")
     remote.rename(away)
     try:
@@ -168,8 +166,6 @@ def offline(remote: Path) -> Iterator[None]:
     finally:
         away.rename(remote)
 
-
-# -- AC-274 ---------------------------------------------------------------------------------------------------------
 
 def test_ac274_a_mint_never_finalises_a_draft_and_a_draft_never_blocks_a_mint(world):
     built = drafted(world)
@@ -600,8 +596,6 @@ def test_ac275_sync_grants_the_numbers_the_ledger_holds_when_it_runs_and_asks_fo
     assert [final for _, final in granted(applied)] == ["DEC-3", "DEC-4", "CHORE-2"], applied.out
 
 
-# -- AC-276 ---------------------------------------------------------------------------------------------------------
-
 def cited(built: Drafted) -> dict[str, str]:
     """`DEC-draft-<a6>-1` cited bare and with a segment in a tracked file, then in markdown code and linked there, in
     an untracked text file, in the record the configuration names, and in its own file below its first line; a link
@@ -672,8 +666,6 @@ def test_ac276_sync_rewrites_every_citation_of_the_drafts_it_grants_and_links_fo
         "docs/plan.md docs/tasks.md notes.txt && git commit -m \"Record what tessr sync wrote\"; land that commit on main "
         "(merge or pull request)"], text.out
 
-
-# -- AC-277 ---------------------------------------------------------------------------------------------------------
 
 def errors_in(result) -> list[tuple[str, str, str]]:
     """Each error a human-readable check printed: its code, its location, and the `next:` line after it."""

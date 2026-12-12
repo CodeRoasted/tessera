@@ -134,8 +134,6 @@ WANTED = expected(ADR_FILE, 3, columns(BODY.splitlines()[0])) + \
     [(f"src/x.py:{line}:3", token, next_line) for line, (token, next_line) in enumerate(zip(TOKENS, NEXTS), start=1)]
 
 
-# -- AC-432 ---------------------------------------------------------------------------------------------------------------
-
 def test_ac432_every_tree_refuses_each_number_outside_markdown_code_naming_the_name(world, tmp_path):
     repo = written(world, tmp_path)
     worktree = world.tessr(repo, "check")
@@ -196,8 +194,6 @@ def test_ac432_a_former_prefix_is_refused_as_the_declared_one_never_stale(world,
     assert synced.code == 0, shown(synced)
     assert (repo / ADR_FILE).read_bytes() == before, "sync rewrote a name's number into the declared prefix"
 
-
-# -- AC-433 ---------------------------------------------------------------------------------------------------------------
 
 def named(world: World, tmp_path: Path) -> Path:
     repo = names_fixture(world, tmp_path)
@@ -267,7 +263,7 @@ def test_ac433_a_number_written_in_a_document_is_none_of_its_cites(world, tmp_pa
 
 
 def test_the_hover_on_a_declared_name_shows_its_meaning_under_its_header_line(world, tmp_path):
-    """A name's card (UG-5.1) shows the meaning its row writes, under the same header line as before, as `tessr
+    """A name's card shows the meaning its row writes, under the same header line as before, as `tessr
     explain` prints a meaning: each markdown link written as its text. A row that writes no meaning adds nothing, and a
     retired name's card shows no meaning."""
     repo = named(world, tmp_path)

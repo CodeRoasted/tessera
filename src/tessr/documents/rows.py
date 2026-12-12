@@ -1,11 +1,11 @@
-"""File registries (UG-12.5): a registry contained in one markdown file, its entries the
+"""File registries: a registry contained in one markdown file, its entries the
 rows of that file, found by the mandatory declared row form.
 
-- **Heading rows** (`on = "heading"`, UG-12.5): every top-level heading of `level` opens a row that runs to
+- **Heading rows** (`on = "heading"`): every top-level heading of `level` opens a row that runs to
   the next heading of the same or a lower level; a numbered row's plain heading text matches `syntax`
   anchored at its start (`{id}` is `<PREFIX>-<n>`, `{title}` one or more characters, the whole text when
   the syntax holds a title); any other row is unnumbered, keyed by the slug of its plain text.
-- **Table rows** (`on = "table"`, UG-12.1): every body row of a top-level table whose header holds exactly one
+- **Table rows** (`on = "table"`): every body row of a top-level table whose header holds exactly one
   cell equal to `column`; its key cell's plain text is an id (`key = "id"`) or the row's term (`key =
   "text"`), the row's range is its own line, its fields are its cells paired with their headers.
 
@@ -36,7 +36,7 @@ TEXT_KEY = "text"
 
 @dataclass(frozen=True)
 class RowForm:
-    """A file registry's declared row form (`registries.<key>.rows`, UG-15.3)."""
+    """A file registry's declared row form (`registries.<key>.rows`)."""
 
     on: str
     level: int = 0
@@ -123,7 +123,7 @@ def _syntax_pattern(syntax: str, prefixes: tuple[str, ...], draft: bool = False)
 
 
 def draft_heading(form: RowForm, prefixes: tuple[str, ...], text: str) -> tuple[str, str] | None:
-    """The Provisional id and the title a heading row's plain text states under the row syntax (UG-3), its id in one
+    """The Provisional id and the title a heading row's plain text states under the row syntax, its id in one
     of `prefixes` (a registry's declared prefix, then its former ones), None when it states none."""
     match = _syntax_pattern(form.syntax, prefixes, draft=True).match(text)
     if match is None:
@@ -144,9 +144,9 @@ def _id_pattern(prefixes: list[str]) -> re.Pattern[str] | None:
 class FileRow:
     """One row: its key, its number when numbered, its title (the plain heading text after the id, or the
     key cell's plain text under `key = "text"`, or the title column's), its range (A17 for a heading row,
-    its own line for a table row), where its key is written, a table row's fields (the hover card's, UG-5.1), the
+    its own line for a table row), where its key is written, a table row's fields (the hover card's), the
     1-based column just after a table row's key cell content, less the spaces around it, and the 1-based line of
-    the header row of the table that holds a table row, its delimiter row the next (UG-4; both None for a heading
+    the header row of the table that holds a table row, its delimiter row the next (both None for a heading
     row)."""
 
     key: str
@@ -235,7 +235,7 @@ def _last_line(source: list[SourceLine], first: int, end: int) -> int:
 
 def _heading_rows(document: TopHeadings, data: bytes, form: RowForm, prefixes: tuple[str, ...],
                   others: re.Pattern[str] | None, slugs: str) -> RowTable:
-    """Heading rows; a row's key and title are read within its own bytes (UG-12.5, ruled after items 1-2), so
+    """Heading rows; a row's key and title are read within its own bytes (ruled after items 1-2), so
     a link reference definition outside the row does not apply inside it. Those definitions are read, by a parse of
     the row's bytes, only for a heading holding a `[`: a heading with none opens no link, so no definition applies."""
     pattern = _syntax_pattern(form.syntax, prefixes)

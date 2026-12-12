@@ -79,7 +79,6 @@ class _Reader:
         return (content if raw else _unescaped(content, len(quote) == 3)), start, end
 
     def key(self) -> list[str]:
-        """A dotted key, each part bare or quoted."""
         parts = []
         while True:
             self.blank(False)

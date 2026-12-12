@@ -1,4 +1,4 @@
-"""Every line of the engine log starts with the UTC time it was written (UG-19.1): `YYYY-MM-DDTHH:MM:SS.mmmZ` and one
+"""Every line of the engine log starts with the UTC time it was written: `YYYY-MM-DDTHH:MM:SS.mmmZ` and one
 space, a traceback's lines included, so a stop, a refusal or a failure can be placed against a client's failure or
 another log. The engine runs as its client starts it, its output appended to `$GIT_DIR/tessera/engine.log`."""
 

@@ -3,7 +3,7 @@ need neither `tessr setup horizon`, the horizon's gate nor the history read's on
 
 The invariant under test first: a clear removes what Tessera installed and frees no number; a reinstall reads the
 history again from the horizon the witness records. Every remote is a local bare repository; nothing touches a network
-remote. Every `--plan` proves that it wrote nothing (UG-18.1 R2)."""
+remote. Every `--plan` proves that it wrote nothing."""
 
 from __future__ import annotations
 
@@ -407,7 +407,7 @@ LEXICON_REF = "refs/tessera/alloc/lexicon"
 
 @pytest.mark.parametrize("case", ["refused", "moved", "landed in part", "landed whole"])
 def test_ac354_a_push_that_does_not_land_whole_is_judged_by_its_read_back_and_clears_nothing_in_the_clone(world, case):
-    """UG-18's red buttons judge a push by its `ls-remote` read-back, never by git's report (AC-354: "one atomic push
+    """The red buttons judge a push by its `ls-remote` read-back, never by git's report (AC-354: "one atomic push
     [...] read back by `ls-remote`"). The remote's `pre-receive` hook refuses the clear's push:
     - `refused`, with no other act: nothing landed and the refusal is the remote's, `E-ALLOC-REMOTE`;
     - `moved`, after moving the lexicon's Ledger ref itself: nothing of the clear landed and a ref moved,

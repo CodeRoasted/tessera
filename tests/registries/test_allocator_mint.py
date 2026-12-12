@@ -582,7 +582,7 @@ def test_ac13_a_file_at_the_number_the_mint_wins_is_that_entrys_document(world):
 
 
 def test_ac273_local_mode_never_sets_a_ledger_back_over_another_history(world):
-    """UG-17.5, AC-273 in Local mode: a ref rewound to an ancestor gets `git update-ref` with its value, a deleted ref
+    """AC-273 in Local mode: a ref rewound to an ancestor gets `git update-ref` with its value, a deleted ref
     `git update-ref` alone, both refused by git if the ref moved; a ref holding another history gets the reset plan."""
     repo = local_repo_with(world, {}, registries=EXAMPLE_REGISTRIES, name="local")
     world.tessr(repo, "mint", "dec", "One")
@@ -682,8 +682,8 @@ def test_ac302_a_prefix_or_a_case_given_as_a_registry_is_refused_with_the_whole_
 
 def test_an_unknown_key_lists_the_global_registrys_key_and_only_alias_and_in_are_the_global_registrys_alone(world):
     """`mint` takes the global registry's key, so an unknown key's `expected` lists it after the declared
-    registries' (UG-1.2). `--alias` and `--in` on another registry are refused `E-CLI-USAGE` naming those two
-    options alone: `--plan` is every registry's (UG-12.1)."""
+    registries'. `--alias` and `--in` on another registry are refused `E-CLI-USAGE` naming those two
+    options alone: `--plan` is every registry's."""
     repo = prefixed_repo(world)
     unknown = world.tessr(repo, "mint", "XYZ", "Use PostgreSQL", "--json").error()
     assert (unknown["code"], unknown["expected"]) == ("E-MINT-REGISTRY", "one of adr, design-notes, lexicon"), unknown

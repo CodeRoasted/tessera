@@ -1,4 +1,4 @@
-"""`tessr check --propose <path>` (UG-14.4, ADR-21): AC-182. The bytes on standard input are judged as the file `<path>`
+"""`tessr check --propose <path>` (ADR-21): AC-182. The bytes on standard input are judged as the file `<path>`
 would hold them, as `check --tree staged --changed` would judge them once written and staged, and nothing is
 written."""
 

@@ -1,6 +1,6 @@
 """Arm C5, links (UGD-7.1, ADR-8.2): AC-167 (relative markdown links land), AC-168 (anchors land), AC-171 (a registry's
 links may be left unjudged, `check_links = false`; its `validate` clause is in test_config_shape.py) and AC-175 (a link
-destination is not a citation, UG-8.1)."""
+destination is not a citation)."""
 
 from __future__ import annotations
 
@@ -36,7 +36,6 @@ NOTE_11 = "# NOTE-11 — Eleven\n\n## Body\n\nText.\n"
 
 
 def findings(result) -> list[tuple[str, str, str]]:
-    """The (code, location, found) of every error of a `check --json`."""
     return [(error["code"], error["location"], error["found"]) for error in result.json()["errors"]]
 
 
@@ -347,7 +346,6 @@ def built_repo(world, untracked: str | None = UNTRACKED, files: dict[str, str] =
 
 
 def link_targets(world, repo: Path, tree: str = "worktree") -> list[tuple[str, str, str]]:
-    """Every `E-LINK-TARGET` of `check --tree <tree> --json` as (code, location, found)."""
     return [item for item in findings(world.tessr(repo, "check", "--tree", tree, "--json"))
             if item[0] == "E-LINK-TARGET"]
 
@@ -497,7 +495,6 @@ IGNORED_NEXT = ("if it belongs in the repository: git add -f sibling/README.md; 
 
 
 def link_texts(world, repo: Path, tree: str) -> list[tuple[str, str, str, str]]:
-    """Every `E-LINK-TARGET` of `check --tree <tree> --json` as (code, location, message, next)."""
     errors = world.tessr(repo, "check", "--tree", tree, "--json").json()["errors"]
     return [(error["code"], error["location"], error["message"], error["next"]) for error in errors
             if error["code"] == "E-LINK-TARGET"]

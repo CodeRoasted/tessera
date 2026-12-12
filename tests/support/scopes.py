@@ -20,7 +20,6 @@ CITING = "docs/notes.md"
 
 
 def spelled(text: str) -> str:
-    """`text` with each `@` written as the fixture's prefix."""
     return text.replace("@", PREFIX)
 
 
@@ -57,7 +56,6 @@ def landed(world, clone: Path, files: dict[str, str], message: str) -> None:
 
 
 def configured(world, clone: Path, extra: str, message: str) -> None:
-    """`extra` appended to `clone`'s configuration, committed and pushed."""
     path = clone / ".tessera/registries.toml"
     write_lf(path, path.read_text("utf-8") + extra)
     world.commit_all(clone, message)
@@ -139,7 +137,7 @@ def global_declared(world, clone: Path, table: str, path: str, title: str) -> No
 def names_fixture(world) -> Scopes:
     """The names fixture of scopes (AC-434): the scopes fixture where `pub` declares `lexicon` (`TERM`) binding
     `PUB_NAMES`, `Old name` then retired with `New name` its successor, `Gone`, the one name of its Entry, retired
-    with that Entry (`tessr retire <its id> --force`, since `--force` beside `--name` is `E-CLI-USAGE`, UG-2.1), and
+    with that Entry (`tessr retire <its id> --force`, since `--force` beside `--name` is `E-CLI-USAGE`), and
     `Epoch`, an alias of `Ledger`, retired then released; and `priv` declares `words` (`WORD`) binding `State`. Both
     landed and pushed."""
     scopes = scopes_fixture(world)

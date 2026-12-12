@@ -1,5 +1,5 @@
 """AC-453: an act that ends or rebinds what a citation means writes a line of the Moves file by default, read as made
-in every tree that holds it, and `--now` writes the Ledger at once (ADR-34.2.9, UG-3.1).
+in every tree that holds it, and `--now` writes the Ledger at once (ADR-34.2.9).
 
 Every clause runs the CLI on AC-453's repository (`support.drafted.drafted_fixture`). What an act must leave untouched
 is read from every ref of the clone and of the remote, never from its own words; what it records, from the Ledger."""
@@ -179,7 +179,7 @@ def test_ac453_a_grant_stays_immediate(world):
 
 
 def test_ac453_a_drafted_line_names_a_decimal_generation_and_a_retirement_holds_no_empty_last_field():
-    """UG-8.4's grammar of a drafted act: its generation in decimal, `0` or a number with no leading zero; a
+    """The grammar of a drafted act: its generation in decimal, `0` or a number with no leading zero; a
     `retire` line's successor may be empty only before a reason. Any other such line is `E-MOVES-LINE`."""
     from tessr.registries import moves as movesfile
 
