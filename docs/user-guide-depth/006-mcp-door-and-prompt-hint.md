@@ -506,7 +506,7 @@ Four classes match, in this order:
 | address | the prompt holds an Address of a declared prefix, the Global registry's included (UG-12), markdown code included | `DEC-3 "One engine per clone, thin doors"`; a retired one with its successor (UG-9.3) |
 | name | a name or an alias of a bound Entry of the Global registry (UG-12), its tokens contiguous and in order in the prompt, each as written or in its plural | `"Ledger" (name "ledger")`: a Global entry is shown by its primary name, with no Address |
 | title | an Entry's title of at least 2 tokens that no other Entry shares, when the prompt holds a run of at least max(2, ⌈n/2⌉) of its n tokens, contiguous in both, that holds the title's least-used tokens (its key tokens: the tokens fewest documents hold, then fewest titles) | `DEC-3 "One engine per clone, thin doors" (title words "one engine per clone, thin doors")` |
-| near | "did you mean" (UGD-4) for an address-shaped span that does not resolve, or for a span between backticks or double quotes of at most 64 bytes that matched nothing above; then a name the prompt misspells in prose (section 8.1) | `DEC-2 "Keep a file per record" (did you mean, for "DEC-22")` |
+| near | "did you mean" (UGD-4) for an address-shaped span that does not resolve; a span between backticks or double quotes of at most 64 bytes that misspells a name (section 8.1) and matched nothing above; then a name the prompt misspells in prose (section 8.1) | `DEC-2 "Keep a file per record" (did you mean, for "DEC-22")` |
 
 Section titles never match, since entries repeat them (*Decision*, *Why*): a section is reached by its Address.
 A word is matched by distance only as a misspelling of a declared name (section 8.1), never of a title.
@@ -527,9 +527,16 @@ A word is matched by distance only as a misspelling of a declared name (section 
   points, is one edit from a token of the name (a code point added, removed, replaced, or two adjacent ones swapped)
   that also has at least 6 code points and starts with the same one, the name's other tokens are written around it as
   in the name, and no document of the repository writes the word. `or the adress is resolved automatically?` gives
-  `"Address" (did you mean, for "adress")`. A word in markdown code, a code block or a code span, is never one, and a
-  quoted or code span is read by "did you mean" instead. Misspellings come after the class's other items, in prompt
-  order, and need every document's words, so an answer whose `partial` is true holds none.
+  `"Address" (did you mean, for "adress")`. A word in markdown code, a code block or a code span, is never one.
+  Misspellings come after the class's other items, in prompt order, and need every document's words, so an answer
+  whose `partial` is true holds none.
+- A quoted or code span is a near item only when it is a name, misspelt. A span of at most 64 bytes between backticks
+  or double quotes is offered a name when its words are the name's words, each as written or in its plural, but one:
+  a word one edit from the name's word, with its first letter, of at least 5 code points, the name's word of at least
+  6, that no document of the repository writes. `` `adress` ``, `"Ledgr"` and `"derived colum"` get Address, Ledger
+  and Derived column. `"thanks"` gets nothing, though Tasks is declared, and nor do `"the adress"`, a word of a name
+  quoted alone, or a title. An address-shaped span, quoted or not, is read by "did you mean" (UGD-4) as anywhere else,
+  and `tessr brief <word>` still suggests every near name when it refuses.
 - The project's own name names nothing. A Global entry one of whose names or aliases has the slug of the
   `project.name` your configuration declares is never an item of the name or near classes, by any of its names, nor a
   near suggestion: that name is in nearly every prompt. Its Address, written in the prompt, is still an item. A longer

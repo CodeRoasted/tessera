@@ -138,7 +138,8 @@ What to know about it:
   when the prompt holds a run of its words that includes its least-used ones. To be sure, write the Address.
 - A word one letter from a declared name, of at least 6 letters and with its first, that none of your documents
   writes, gets the name as a near miss: `the adress` gives `"Address" (did you mean, for "adress")`. Words in code
-  never do.
+  never do. A quoted or backticked span gets a name only when it is that name misspelt, so `"Ledgr"` gets Ledger
+  and a quoted `"thanks"` gets nothing.
 - A prompt in another language matches names and never an English title. Declare an alias in that language and it
   matches too.
 - Your project's own name, as `project.name` declares it, names nothing even when your glossary declares it: it is in
