@@ -42,7 +42,7 @@ from ..foundation.errors import TesseraError, fail, rendered, sent
 from ..foundation.lock import exclusive
 from ..foundation.runtime import BINARY, is_terminal
 from ..foundation.wire import BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, MCP_DOOR, build_digest, canonical_json
-from .client import Client, find_worktree
+from .client import Client, locate
 from . import doorlog
 from .doorlog import DoorLog, bare, quoted
 
@@ -478,7 +478,7 @@ class Server:
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
         reached."""
         try:
-            client = Client(find_worktree(self.cwd), {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name})
+            client = Client(locate(self.cwd), {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name})
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}

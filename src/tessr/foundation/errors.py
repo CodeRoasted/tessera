@@ -380,6 +380,18 @@ CATALOG: dict[str, Code] = {
          "The command line is malformed: an unknown command or option, a missing or extra operand, or "
          "options that cannot go together. A request body the engine cannot read is refused with it too."),
         "docs/user-guide/019-engine-and-command-line.md#4-the-command-line"),
+    "E-ROOT-CLONES": Code(
+        EXIT_REFUSED,
+        (
+         "The command ran in a folder that is no Tessera clone, and several Tessera clones lie 1 or 2 levels "
+         "below it: none is chosen. Run the command inside the clone it is about."),
+        "docs/user-guide/019-engine-and-command-line.md#5-a-folder-above-your-clones"),
+    "E-ROOT-WIDE": Code(
+        EXIT_REFUSED,
+        (
+         "The command ran in a folder that is no Tessera clone, and the search for one below it read more than "
+         "10 000 directory entries, so no clone is read. Run the command inside the project's clone."),
+        "docs/user-guide/019-engine-and-command-line.md#5-a-folder-above-your-clones"),
     "E-GIT": Code(
         EXIT_ENVIRONMENT,
         (
