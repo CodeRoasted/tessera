@@ -281,7 +281,6 @@ class Door:
         return code, out, err
 
     def still_running(self, what: str) -> None:
-        """The door has not exited `SPEC_BOUND_SECONDS` from now."""
         try:
             code = self.proc.wait(SPEC_BOUND_SECONDS)
         except subprocess.TimeoutExpired:

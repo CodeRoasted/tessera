@@ -367,7 +367,6 @@ def yes_no(value: str) -> str | None:
 
 
 def answered_yes(value: str) -> bool:
-    """Whether the checked answer `value` says yes."""
     return value.lower() in YES
 
 

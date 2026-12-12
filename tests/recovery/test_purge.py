@@ -481,7 +481,6 @@ def test_ac130_the_route_that_keeps_the_numbers_runs_as_printed(world):
 # -- AC-132: a prefix switch never reaches a granted number -----------------------------------------------------
 
 def switch_config(world, repo: Path, prefixes: dict[str, str], message: str) -> None:
-    """Commit and push a configuration declaring each key of `prefixes` under its prefix."""
     registries = "".join(PLAN.format(key=key).replace('"PLN"', f'"{prefix}"') for key, prefix in prefixes.items())
     world.write_config(repo, HEAD.split("[registries.adr]")[0] + registries)
     world.git(repo, "add", ".tessera")

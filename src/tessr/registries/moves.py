@@ -535,7 +535,6 @@ def located(line: int) -> str:
 
 
 def parse(data: bytes | None) -> Moves:
-    """The moves file's bytes, or None for no file, parsed."""
     if data is None:
         return Moves()
     out = []

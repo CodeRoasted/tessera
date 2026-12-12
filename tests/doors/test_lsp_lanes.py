@@ -313,7 +313,6 @@ class Door:
         return found["error"]["code"]
 
     def transcript(self) -> dict[int, bytes]:
-        """Each request's response, as `answer_bytes`."""
         return {message["id"]: answer_bytes(message) for _, message, _ in self.output.responses()}
 
     # -- the end ---------------------------------------------------------------------------------------------

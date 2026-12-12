@@ -58,7 +58,6 @@ def utc_now():
 
 
 def prepare(repo, scratch, commit):
-    """The bare remote and the session's clone; returns the clone."""
     remote, clone = scratch / "remote.git", scratch / "clone"
     run("git", "init", "-q", "--bare", "--initial-branch", DEFAULT_BRANCH, str(remote))
     run("git", "-C", str(remote), "fetch", "-q", str(repo), f"{commit}:refs/heads/{DEFAULT_BRANCH}",
@@ -71,7 +70,6 @@ def prepare(repo, scratch, commit):
 
 
 def shim(scratch, clone):
-    """A `tessr` on PATH that runs the clone's own source with this interpreter."""
     directory = scratch / "bin"
     directory.mkdir()
     path = directory / "tessr"

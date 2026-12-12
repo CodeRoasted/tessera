@@ -246,7 +246,6 @@ SECTION_SUFFIX = r"(?:,? section ([0-9]+(?:\.[0-9]+)*))?"
 
 
 def chapters(directory: Path) -> dict[int, Path]:
-    """The chapters of a guide directory by number: its files named `NNN-title.md`."""
     return {int(path.name[:3]): path for path in sorted(directory.iterdir()) if CHAPTER.match(path.name)}
 
 
@@ -596,7 +595,6 @@ def expected(original: dict, declared: dict, changes: dict) -> dict:
 
 
 def _unname(node, dropped: list[str]) -> None:
-    """Every `NAMING` list under `node` less the dropped registries' keys."""
     if isinstance(node, list):
         for item in node:
             _unname(item, dropped)

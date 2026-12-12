@@ -101,7 +101,6 @@ def head(world, clone: Path) -> str:
 
 
 def digest(world, clone: Path, *tree: str) -> str:
-    """The Ledger digest `tessr brief --json` answers in `clone`."""
     return run(world, clone, "brief", "RISK-1", "--json", *tree).json()["ledger_digest"]
 
 

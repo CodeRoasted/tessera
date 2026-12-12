@@ -1171,7 +1171,6 @@ def row_cites_repo(world) -> Path:
 
 
 def resolved_range(world, repo: Path, address: str) -> tuple[list[int], list[int]]:
-    """The line and byte ranges `tessr resolve <address> --json` gives."""
     out = world.tessr(repo, "resolve", address, "--json")
     assert out.code == 0, f"tessr resolve {address}: {out.err}"
     found = out.json()
@@ -1240,7 +1239,6 @@ def test_a_rows_short_brief_lists_what_the_row_cites(world):
 
 
 def block_end(lines: list[str], start: int) -> int:
-    """The index of the blank line that ends the block starting at `start`."""
     return next((index for index in range(start, len(lines)) if lines[index] == ""), len(lines))
 
 

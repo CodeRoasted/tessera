@@ -52,7 +52,6 @@ def moves_lines(repo: Path) -> list[str]:
 
 
 def every_ref(world, remote: Path, repo: Path) -> tuple[str, str]:
-    """Every ref of the clone and of the remote."""
     return refs_of(world, repo), refs_of(world, remote)
 
 
@@ -67,7 +66,6 @@ def ended_names(world, repo: Path, entry: str, *tree: str) -> list[str]:
 
 
 def findings(world, repo: Path, *tree: str) -> list[tuple[str, str]]:
-    """The findings of `tessr check` of `tree`, each code and location."""
     answer = world.tessr(repo, "check", *tree, "--json").json()
     return sorted((error["code"], error["location"]) for error in answer["errors"])
 

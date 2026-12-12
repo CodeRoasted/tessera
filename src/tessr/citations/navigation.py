@@ -87,7 +87,6 @@ class Lines:
         self.tree = tree
 
     def holds(self, path: str) -> bool:
-        """Whether the tree holds a file at `path`."""
         return self.tree.shown_lines(path) is not None
 
     def text(self, path: str, line: int) -> str:

@@ -139,7 +139,6 @@ def moves(registry: Registry, tracked: list[str], target_path: str, template: Bo
 
 
 def duplicates(planned: list[Move]) -> list[str]:
-    """The targets two moves render."""
     seen: dict[str, int] = {}
     for move in planned:
         seen[move.target] = seen.get(move.target, 0) + 1
@@ -183,7 +182,6 @@ class Relocated:
         return self.files.get(path, path)
 
     def lands(self, path: str) -> bool:
-        """Whether `path` is tracked before the move, or a directory holding a tracked file."""
         return path in self.tracked or path in self.directories
 
     def target(self, path: str) -> str | None:

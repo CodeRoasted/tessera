@@ -1211,7 +1211,6 @@ def test_ac282_a_row_id_rewritten_in_a_former_prefix_keeps_its_rows_timeline(wor
 
 
 def file_registry_committed(world, name: str) -> Path:
-    """`criteria_repo` with `acceptance` made one file, committed."""
     repo = criteria_repo(world, name)
     declare_file(repo)
     assert world.tessr(repo, "registry", "migrate", "acceptance").code == 0

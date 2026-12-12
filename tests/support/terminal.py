@@ -116,7 +116,6 @@ never comes."""
 
 
 def late_interrupted(*argv: str) -> list[str]:
-    """The command line that runs `tessr <argv>` under `LATE_INTERRUPT`."""
     return [sys.executable, "-c", LATE_INTERRUPT, *argv]
 
 
@@ -171,7 +170,6 @@ class Asked:
         self.closed = False
 
     def _read(self, until: float) -> None:
-        """What the terminal printed until `until`, or until it closes."""
         import select
 
         ready, _, _ = select.select([self.master], [], [], max(0.0, until - time.monotonic()))
@@ -201,19 +199,16 @@ class Asked:
         return out.decode("utf-8")
 
     def answer(self, prompt: str, line: str) -> str:
-        """`prompt` awaited, then `line` typed and Enter; what the terminal printed through the prompt."""
         out = self.expect(prompt)
         os.write(self.master, line.encode("utf-8") + b"\n")
         return out
 
     def end_input(self, prompt: str) -> str:
-        """`prompt` awaited, then the end of input."""
         out = self.expect(prompt)
         os.write(self.master, END_OF_INPUT)
         return out
 
     def interrupt(self, prompt: str) -> str:
-        """`prompt` awaited, then the interrupt a terminal's Ctrl-C sends."""
         out = self.expect(prompt)
         self.proc.send_signal(signal.SIGINT)
         return out

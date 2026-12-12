@@ -17,7 +17,6 @@ MOVES = "notice[moves]: .tessera/moves holds {count} tessr sync has not recorded
 
 
 def row_line(repo, name: str) -> int:
-    """The line of the declaring row whose name or alias is `name`."""
     lines = (repo / NAMES).read_text("utf-8").splitlines()
     return next(at for at, line in enumerate(lines, 1) if line.startswith("|") and f" {name} " in line)
 

@@ -347,7 +347,6 @@ class Graph:
         return bound is not None and bound.state == RETIRED and citation.name not in self.names.declared()
 
     def is_global(self, address: str) -> bool:
-        """Whether `address` is of the global registry's prefix."""
         parsed = grammar.parse(address)
         return parsed is not None and self.state.names is not None and parsed.prefix == self.state.names.prefix
 

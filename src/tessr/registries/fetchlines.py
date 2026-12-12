@@ -71,7 +71,6 @@ def lines(git: Git) -> list[Line]:
 
 
 def tesseras(git: Git) -> list[Line]:
-    """Every line of Tessera's the clone holds, of any remote."""
     return [line for line in lines(git) if is_tesseras(line.value)]
 
 
@@ -82,7 +81,6 @@ def foreign(git: Git, remote: str) -> bool:
 
 
 def is_remote(git: Git, remote: str) -> bool:
-    """Whether `remote` is a remote of the clone, as `git remote` lists them."""
     return remote in git.run("remote").text.splitlines()
 
 

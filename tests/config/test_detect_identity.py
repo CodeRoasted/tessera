@@ -50,7 +50,6 @@ def detect(world, repo: Path, *argv: str):
 
 
 def proposed_document(world, repo: Path) -> dict:
-    """The `document` table `detect adr --plan` proposes, read from its answer."""
     report = next(item for item in detect(world, repo, "--plan", "--json").json()["registries"]
                   if item["registry"] == "adr")
     return report["document"]

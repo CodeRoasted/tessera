@@ -625,7 +625,6 @@ def test_ac372_a_second_declaration_before_the_first_landing_adds_to_the_draft(w
 
 
 def mixed_project(world, tmp_path: Path, remote: bool) -> Path:
-    """`project` with `[project] name` changed in the working tree."""
     repo = project(world, tmp_path, remote=remote, files={"docs/rfc/RFC-1.md": "# First\n"})
     write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace('name = "acme"', 'name = "other"'))
     return repo

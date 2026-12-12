@@ -101,7 +101,6 @@ class FrozenList(list):
 
 
 def freeze(value: Any) -> Any:
-    """A decoded JSON value with every object a `FrozenDict` and every array a `FrozenList`."""
     if isinstance(value, dict):
         return FrozenDict((name, freeze(item)) for name, item in value.items())
     if isinstance(value, list):

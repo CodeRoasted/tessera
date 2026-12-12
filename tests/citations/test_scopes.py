@@ -35,7 +35,6 @@ def refs(world, repo: Path, prefix: str) -> dict[str, str]:
 
 
 def holds(world, repo: Path, oid: str) -> bool:
-    """Whether `repo`'s own object store holds `oid`."""
     return run_bounded(["git", "cat-file", "-e", oid], cwd=repo, env=world.env, capture_output=True).returncode == 0
 
 
@@ -439,7 +438,6 @@ def test_ac426_system_fetch_deletes_the_store_of_a_scope_no_table_declares(world
 # -- AC-428, the amendments ------------------------------------------------------------------------------------------
 
 def pointed(world, scopes, url: str) -> None:
-    """`priv`'s `[scopes.pub]` url set to `url`, committed and pushed."""
     path = scopes.priv / ".tessera/registries.toml"
     write_lf(path, path.read_text("utf-8").replace(f'url = "{scopes.pub_remote.as_posix()}"', f'url = "{url}"'))
     world.commit_all(scopes.priv, "pub's url changes")

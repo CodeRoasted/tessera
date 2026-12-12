@@ -102,7 +102,6 @@ def named_fixture(world: World, name: str = "repo") -> Path:
 
 
 def ledger_head(world: World, repo: Path) -> str:
-    """The global registry's ledger head in `repo`."""
     return world.git(repo, "rev-parse", LEDGER_REF)
 
 
@@ -123,7 +122,6 @@ def findings(result) -> list[tuple[str, str]]:
 
 
 def refusal(result) -> tuple[int, str, str]:
-    """The exit, the code and the message of a refused command's `--json` answer."""
     error = result.error()
     return result.code, error["code"], error["message"]
 

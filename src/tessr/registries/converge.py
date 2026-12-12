@@ -1020,7 +1020,6 @@ def _ledger_actions(git: Git, actions: list[Action], refused: dict[str, TesseraE
 
 
 def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str, str]) -> dict[str, str]:
-    """Execute a plan; returns the ledger heads after it."""
     for action in actions:
         with converging(action.registry):
             heads = _apply_one(git, allocator, action, heads)
@@ -1028,7 +1027,6 @@ def apply(git: Git, allocator: Allocator, actions: list[Action], heads: dict[str
 
 
 def _apply_one(git: Git, allocator: Allocator, action: Action, heads: dict[str, str]) -> dict[str, str]:
-    """Execute one action of a plan."""
     if action.kind == "create-directory":
         try:
             (Path(git.worktree) / action.detail["path"]).mkdir(parents=True, exist_ok=True)

@@ -27,7 +27,6 @@ def scopes(world):
 
 
 def written(world, clone: Path, text: str, path: str = NOTES) -> None:
-    """`text` written at `path` and staged."""
     (clone / path).parent.mkdir(parents=True, exist_ok=True)
     write_lf(clone / path, text)
     world.git(clone, "add", path)

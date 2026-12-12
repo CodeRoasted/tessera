@@ -33,7 +33,6 @@ GIT_OPTIONS = ("-C", "-c")
 
 
 def subcommand(argv: list[str]) -> tuple[str, ...]:
-    """A git command line without the program, its valued global options and `--no-replace-objects`."""
     rest = [word for word in argv[1:] if word != "--no-replace-objects"]
     while rest and rest[0] in GIT_OPTIONS:
         rest = rest[2:]

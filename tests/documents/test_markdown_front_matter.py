@@ -25,7 +25,6 @@ def table(data: str, entry_id: str):
 
 
 def rows_of(found) -> list[tuple]:
-    """Every node, the root first, as (address, kind, first line, last line, start byte, end byte)."""
     return [(node.address, node.kind, node.line, node.last_line, node.start, node.end) for node in [found.root, *found.nodes]]
 
 
