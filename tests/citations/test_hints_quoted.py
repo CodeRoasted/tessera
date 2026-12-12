@@ -1,4 +1,4 @@
-"""AC-draft-6377ee-1: the Prompt hint offers a declared name for a quoted or code span only when the span misspells it
+"""AC-558: the Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 (ADR-22.2.3). The fixture is a repository in local mode whose project name is `widget`, with the directory Registry
 `doc` (`DOC`), whose one Entry `DOC-1`, titled `Notes`, writes "The ledges hold nothing.", and a Global registry over
 `docs/lexicon.md` (`LEX`) declaring `Address`, `Ledger`, `Label`, `Widget`, `Tasks` and `Derived column`, `LEX-1` to

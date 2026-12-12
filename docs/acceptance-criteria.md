@@ -3210,7 +3210,7 @@ recorded successor and sections titled alike in two entries: a prompt holding a 
 backticks too; the retired one names its successor; a declared name in any case and spacing names its Entry; a run of
 at least half of a unique title's tokens (and at least 2) names the Entry, and a shorter run, a shared title or a
 section title names nothing; an address-shaped span that does not resolve, quoted or not, names the suggestions
-"did you mean" gives for it (AC-293), and a quoted or backticked span is offered a name only as AC-draft-6377ee-1 says; a prose word one letter from a name names
+"did you mean" gives for it (AC-293), and a quoted or backticked span is offered a name only as AC-558 says; a prose word one letter from a name names
 nothing when a resolving Entry's document holds that word, and one no such document holds is offered as a near item
 only as AC-551 says. One item per Address, its first class, in the order address, name, title, near, ties by Address bytes.
 A title's anchor is its tokens of least use, ordered by how many resolving entries' documents
@@ -13273,7 +13273,7 @@ whether the `HEAD` commit holds it.
 - **It fails on the code before it.** On the build this criterion amends, both refusals' `next:` line reads `restore
   the file, or declare the registries again with init`.
 
-## AC-draft-6377ee-1 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
+## AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 
 The fixture is a repository in local mode whose project name is `widget`, with a directory
 Registry `doc`, prefix `DOC`, whose one Entry `DOC-1`, titled `Notes`, writes "The ledges hold nothing.", and a Global

@@ -508,7 +508,7 @@ for good: that is a choice about the lexicon, not about the hint.
 
 ### 2.3. A quoted or code span is offered the name it misspells
 
-*Decided and built on 2026-12-12 (AC-draft-6377ee-1).*
+*Decided and built on 2026-12-12 (AC-558).*
 
 **The problem.** The near class read each span between backticks or double quotes with "did you mean"'s candidate
 function, as `tessr brief` reads a refused term: a name at distance 1 (a span of up to 5 code points) or 2 (a longer
@@ -668,4 +668,4 @@ agrees with the build's filtered items on every word of the English list on all 
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
-- AC-draft-6377ee-1 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
+- AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it

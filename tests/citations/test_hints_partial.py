@@ -136,7 +136,7 @@ def test_ac550_ac551_a_partial_answer_keeps_plurals_and_holds_no_misspelling(wor
 
 
 def test_ac558_a_partial_answer_holds_no_quoted_misspelling(world):
-    """AC-draft-6377ee-1: while the title table is incomplete, `"Ledgr"` answers nothing, with `"partial": true`, since the
+    """AC-558: while the title table is incomplete, `"Ledgr"` answers nothing, with `"partial": true`, since the
     misspelling of a quoted span needs every document's words; once the table is complete it is offered `LEX-1`."""
     service = emptied_service(named_bound_repo(world))
     quoted = service.hint('"Ledgr"', "worktree")
