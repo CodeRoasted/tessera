@@ -128,7 +128,6 @@ def summary(samples: list[dict]) -> dict:
 
 
 def complete(repo: Path, src: Path, prompt: str) -> bool:
-    """A probe: whether the engine's answer to `prompt` is complete, not `partial`."""
     proc = tessr(repo, src, "system", "hint", "-", "--json", stdin=prompt.encode("utf-8"))
     if proc.returncode != 0:
         raise SystemExit(f"hint_latency: tessr system hint --json exited {proc.returncode}: {proc.stderr.decode()}")

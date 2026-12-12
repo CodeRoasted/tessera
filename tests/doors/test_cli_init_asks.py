@@ -125,8 +125,6 @@ def text_lines(data: bytes) -> list[str]:
     return data.decode("utf-8").splitlines()
 
 
-# -- AC-366 ---------------------------------------------------------------------------------------------------------------
-
 def test_ac366_init_asks_each_question_in_order_with_its_default_in_brackets(world):
     repo = acme(world)
     done = asked(world, repo, ENTER).finish()
@@ -404,8 +402,6 @@ def test_ac366_a_folders_question_counts_the_files_its_drafted_line_counts_a_rea
         line.strip() for line in text_lines(done.out)], done.shown()
     assert tomllib.loads(written(repo).decode("utf-8"))["registries"]["adr"]["storage"]["exclude"] == ["README.md"]
 
-
-# -- AC-367 ---------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("argv", [(), ("--json",)], ids=["text", "json"])
 def test_ac367_without_a_terminal_init_refuses_and_writes_nothing(world, argv):

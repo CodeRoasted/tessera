@@ -73,7 +73,6 @@ def hooked(world, repo: Path) -> subprocess.CompletedProcess:
 
 
 def committed(world, repo: Path, *paths: str, message: str) -> None:
-    """`paths` staged, the commit hook passed on them, then committed."""
     world.git(repo, "add", *paths)
     hook = hooked(world, repo)
     assert hook.returncode == 0, f"{message}: the commit hook refused it:\n{hook.stdout}\n{hook.stderr}"

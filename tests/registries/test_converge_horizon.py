@@ -126,7 +126,6 @@ def test_ac355_convergence_refuses_two_documents_of_one_number_and_writes_no_led
 
 
 def landed_and_converged(world, fixture: Fixture, horizon: str | None = None) -> tuple[Path, object]:
-    """`notes` declared on the default branch (keeping `horizon`), pushed, and a fresh clone converging it."""
     declare(world, fixture.seeded, horizon)
     world.git(fixture.seeded, "commit", "-q", "-m", "declare notes")
     world.git(fixture.seeded, "push", "-q", "origin", "main")
@@ -135,7 +134,6 @@ def landed_and_converged(world, fixture: Fixture, horizon: str | None = None) ->
 
 
 def entries(world, fixture: Fixture) -> list[list[str]]:
-    """The `entries` lines of the remote's `notes` Ledger, split on tabs."""
     text = world.git(fixture.remote, "cat-file", "-p", "refs/tessera/alloc/notes:entries")
     return [line.split("\t") for line in text.splitlines()]
 

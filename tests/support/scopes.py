@@ -20,7 +20,6 @@ CITING = "docs/notes.md"
 
 
 def spelled(text: str) -> str:
-    """`text` with each `@` written as the fixture's prefix."""
     return text.replace("@", PREFIX)
 
 
@@ -57,7 +56,6 @@ def landed(world, clone: Path, files: dict[str, str], message: str) -> None:
 
 
 def configured(world, clone: Path, extra: str, message: str) -> None:
-    """`extra` appended to `clone`'s configuration, committed and pushed."""
     path = clone / ".tessera/registries.toml"
     write_lf(path, path.read_text("utf-8") + extra)
     world.commit_all(clone, message)

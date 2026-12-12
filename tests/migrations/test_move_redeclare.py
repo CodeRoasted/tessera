@@ -68,8 +68,6 @@ def empty_registry(world, name: str, document: str = "# A\n\nText.\n") -> Path:
     return local_repo_with(world, {"technical_docs/adr/006-a.md": document}, ADR_REGISTRIES, name)
 
 
-# -- AC-342 ---------------------------------------------------------------------------------------------------------
-
 @pytest.mark.parametrize(("document", "diff"), DOCUMENTS)
 def test_ac342_the_plan_prints_the_configuration_diff_then_no_file_to_move(world, document, diff):
     """AC-342: the diff holds `+check_links = false` only when `006-a.md` holds a link C5 would refuse."""
@@ -121,8 +119,6 @@ def test_ac342_a_registry_holding_entries_plans_the_diff_then_one_line_per_move(
     assert [lines[index] for index in moves] == ["git mv spec/PLN-1.md docs/spec/PLN-1.md"], planned.out
     assert "check_links = false" not in planned.out, "a registry holding an Entry is relocated, its links still judged"
 
-
-# -- AC-345 ---------------------------------------------------------------------------------------------------------
 
 ADR_FILES = {
     "technical_docs/adr/001-a.md": "# A\n\nSee [the missing note](missing.md).\n",

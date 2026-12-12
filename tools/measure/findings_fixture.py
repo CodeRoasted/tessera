@@ -20,7 +20,6 @@ FILE = "docs/user-guide/008-citing.md"
 
 
 def append(clone: Path, lines: int) -> None:
-    """`lines` scaling lines appended to `FILE`, each its own paragraph."""
     text = "".join(f"Scaling line {i} cites ADR-{9000 + i} and UG-8.4.{100 + i}.\n\n" for i in range(lines))
     with open(clone / FILE, "a", encoding="utf-8", newline="\n") as handle:
         handle.write("\n" + text)

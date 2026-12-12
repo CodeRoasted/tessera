@@ -69,8 +69,6 @@ def assert_silent(proc: subprocess.CompletedProcess, case: str) -> None:
         f"{case}: exit {proc.returncode}, stdout {proc.stdout!r}, stderr {proc.stderr!r}; expected 0, empty, empty")
 
 
-# -- AC-203 ---------------------------------------------------------------------------------------------------------
-
 def test_ac203_no_engine_running_starts_one_without_waiting(world, tmp_path):
     """The engine the door starts is held before it runs until the door has exited: a door that waited for the start
     would wait out its start timeout, so the door exits within it only if it did not wait, whatever the machine's
@@ -163,8 +161,6 @@ def test_ac203_the_plugin_declares_both_hooks(world):
         assert group == {"hooks": [{"type": "command", "command": "tessr", "args": args, "timeout": 2}]}, group
     assert "onFailure" not in (repo / PLUGIN_HOOKS_PATH).read_text("utf-8")
 
-
-# -- AC-204 ---------------------------------------------------------------------------------------------------------
 
 def snapshot(world, repo: Path) -> dict:
     index_dir = repo / ".git/tessera/index"

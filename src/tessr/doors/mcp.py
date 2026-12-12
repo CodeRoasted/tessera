@@ -4,7 +4,7 @@ whose every request carries its version and capabilities in `_meta`, and the han
 `initialize`; the first request fixes the era of the process. It maps each tool call to one engine request carrying
 the door's headers and the bounds the admission returned. It holds no
 resolution, parsing, citation, bounding or policy logic: the allowlist, the kill switch, the read-only rule and the
-bounds are the engine's. Like the CLI and the LSP door, it imports only the client's modules (`tests/test_mcp.py`
+bounds are the engine's. Like the CLI and the LSP door, it imports only the client's modules (`tests/doors/test_mcp.py`
 checks it).
 
 Every message is written as canonical JSON, so a session replayed against the same tree writes the same bytes.

@@ -47,7 +47,6 @@ def find_uv() -> str | None:
 
 @pytest.fixture(scope="module")
 def wheel(tmp_path_factory) -> Path:
-    """One wheel of the tree under test for this module's installs."""
     return built_wheel(tmp_path_factory.mktemp("wheel"))
 
 
@@ -246,7 +245,6 @@ def packaged_findings(names: list[str]) -> list[str]:
 
 
 def lock_citations(data: bytes) -> list[str]:
-    """The citations of the lockfile's bytes, by every prefix this repository declares."""
     declared = tomllib.loads((REPO / ".tessera/registries.toml").read_text("utf-8"))["registries"]
     pattern = token_pattern([registry["prefix"] for registry in declared.values()],
                             [registry["prefix"] for registry in declared.values()
@@ -256,7 +254,6 @@ def lock_citations(data: bytes) -> list[str]:
 
 @cache
 def nodes() -> tuple[tuple[int, str], ...]:
-    """Every `node` of the `PATH`, in its order: (major version, directory)."""
     found = []
     for directory in dict.fromkeys(os.environ.get("PATH", "").split(os.pathsep)):
         program = executable(Path(directory), "node")
@@ -1182,7 +1179,6 @@ def test_ac232_a_definition_of_another_scheme_or_host_renders_the_citation_as_a_
 # -- The manifest's contributions and the stylesheet -----------------------------------------------------------------
 
 def css_rules(text: str) -> dict[str, dict[str, str]]:
-    """Each rule of a stylesheet, its selector to its declarations; comments removed."""
     body = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     rules = {}
     for selector, block in re.findall(r"([^{}]+)\{([^}]*)\}", body):

@@ -451,6 +451,5 @@ def _range(line: int, start: int, end_line: int, end: int) -> dict[str, int]:
 
 def answer(graph: briefing.Graph, findings: list[Diagnostic], untracked: list[Link],
            foreign: foreign_scopes.Judged) -> dict[str, Any]:
-    """The Knowledge graph of `graph`'s tree, less its stamp (`Knowledge`)."""
     return Knowledge(graph, findings, untracked, foreign).answer()
 

@@ -173,7 +173,6 @@ class BlamePool:
             worker.join()
 
     def on_pool(self) -> bool:
-        """Whether the calling thread is one of the pool's workers."""
         return getattr(self._local, "worker", False)
 
     def run(self, tasks: list[Callable[[], Any]]) -> list[Any]:
@@ -1774,7 +1773,6 @@ class CitationJudge:
         return self._adoptions[key]
 
     def _contains(self, commit: str, adopted: str) -> bool:
-        """Whether `commit` is `adopted` or descends from it."""
         return adopted == commit or adopted in self.history.positions(commit) or self._holds(adopted, commit)
 
     def _holds(self, ancestor: str, commit: str) -> bool:
@@ -2461,7 +2459,6 @@ class CitationJudge:
                        held.body if held is not None else None)
 
     def _node_at(self, document: str, entry: _Entry, reader: Registry, address: str) -> NodeFacts | None:
-        """The node at `address` of a document id read under `reader`, None when it holds none."""
         return next((fact for fact in self.read_facts(document, entry.entry_id, reader) or []
                      if fact.address == address), None)
 

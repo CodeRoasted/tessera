@@ -66,7 +66,6 @@ def written(paragraphs) -> tuple[str, dict[str, set[tuple[int, str]]], dict[str,
 
 
 def name_citers(answer: dict) -> set[tuple[str, int, str]]:
-    """The (path, line, span) of every citer `brief --json` lists by name."""
     return {(citer["path"], citer["line"], citer["span"]) for group in answer["cited_by"] for citer in group["citers"]
             if citer["kind"] == "name"}
 

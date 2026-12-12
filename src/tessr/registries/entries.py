@@ -343,7 +343,6 @@ def stated_numbers(git: Git, index: DerivedIndex, registry: Registry, oid: str, 
 
 
 def _numbered_files(registry: Registry, candidates: list[str]) -> dict[int, list[str]]:
-    """The candidates the registry's template numbers, by number."""
     out: dict[int, list[str]] = {}
     for path in candidates:
         outcome = registry.template.parse(registry.locator(path))

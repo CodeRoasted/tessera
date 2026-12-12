@@ -179,7 +179,6 @@ class Declaration:
 
     @property
     def keys(self) -> tuple[str, ...]:
-        """Every registry the declaration adds, redeclares, edits or removes."""
         return (*self.declares, *self.redeclares, *self.edits, *self.removes)
 
     def to_json(self) -> dict[str, Any]:
@@ -758,7 +757,6 @@ def _storage(documents: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def _template(storage: dict[str, Any]) -> str:
-    """A directory storage's file-name template as it takes effect: the declared one, else the default."""
     return storage.get("file_name", DEFAULT_TEMPLATE)
 
 
@@ -1762,7 +1760,6 @@ def _repairing(git: Git, tree: Tree, kind: str, refused: DesiredRefused, documen
 
 
 def _source_text(data: bytes | None) -> str | None:
-    """A configuration file's bytes as text, None when there are none."""
     return data.decode("utf-8", "replace") if data is not None else None
 
 
@@ -3585,7 +3582,6 @@ def policy_refusals(state: DesiredState, table: CitationTable, judgements: dict[
 
 
 def owner_keys(state: DesiredState) -> dict[str, str]:
-    """Each declared prefix's ledger key: the registries', and the global registry's when declared."""
     owners = {registry.prefix: registry.key for registry in state.registries.values()}
     if state.names is not None:
         owners[state.names.prefix] = state.names.key

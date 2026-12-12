@@ -1,5 +1,5 @@
 """The MCP door: AC-93, AC-94, AC-98 to AC-102, and the door's half of AC-95 and AC-96 (every tool,
-through `tessr system mcp`; the engine's half is `tests/test_bounds.py`). Every test drives `tessr system mcp` over stdio, as an
+through `tessr system mcp`; the engine's half is `tests/engine/test_bounds.py`). Every test drives `tessr system mcp` over stdio, as an
 agent host does, and compares its answers with the engine's own and with the CLI's `--json`."""
 
 from __future__ import annotations

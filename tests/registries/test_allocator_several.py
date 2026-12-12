@@ -217,8 +217,6 @@ def leases(argv: list[str]) -> dict[str, str]:
     return dict(arg[len(LEASE):].split(":", 1) for arg in argv if arg.startswith(LEASE))
 
 
-# -- AC-535 ----------------------------------------------------------------------------------------------------------
-
 
 @pytest.mark.parametrize("drafting", [False, True], ids=["sync", "validation"])
 def test_ac535_a_sync_of_two_registries_runs_one_push_then_one_read_back(world, monkeypatch, tmp_path, drafting):
@@ -352,8 +350,6 @@ def test_ac535_the_acts_then_the_grants_each_one_push_carrying_both_ledgers(worl
     assert carried == [("adr", "tasks"), ("adr", "tasks")], carried
     assert network == ["fetch", "push", "fetch", "push", "fetch"], network
 
-
-# -- AC-536 ----------------------------------------------------------------------------------------------------------
 
 BOTH = [False, True]
 

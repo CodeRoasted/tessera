@@ -45,7 +45,6 @@ def _clone_id(clone: Path) -> str:
 
 
 def _tree(clone: Path) -> dict[str, bytes]:
-    """Every file of the working tree, `.git` aside, with its bytes."""
     return {path.relative_to(clone).as_posix(): path.read_bytes() for path in sorted(clone.rglob("*"))
             if path.is_file() and ".git" not in path.relative_to(clone).parts}
 

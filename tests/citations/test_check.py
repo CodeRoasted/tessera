@@ -40,8 +40,6 @@ def snapshot(world, repo: Path) -> dict:
             "refs": world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)")}
 
 
-# -- AC-68 --------------------------------------------------------------------------------------------------
-
 ANCHORED = """
 [registries.dec.document]
 kind = "markdown"
@@ -220,8 +218,6 @@ def test_ac235_a_padded_lookalike_in_a_markdown_body_is_offered_the_code_span(wo
     assert [rewrite["new"] for rewrite in error["rewrites"]] == ["SPEC-1.2", "SPEC-1", "`SPEC-001.2`"], \
         f"rewrites: the address, the entry, and the code span: {error['rewrites']}"
 
-
-# -- AC-69 ----------------------------------------------------------------------------------------------------
 
 DANGLING = ("Unknown DEC-41 here.\nSection DEC-3.nowhere here.\nPending DEC-5 here.\nDraft DEC-draft-abc123-1 here.\n"
             "Retired DEC-4 is fine.\nWhole DEC-3 is fine.\n")
@@ -482,8 +478,6 @@ def test_ac69_a_citation_above_a_ledger_this_clone_never_fetched_is_refused_e_ch
     assert str(refused.value) == ABOVE_UNFETCHED.format(entry_id="SPEC-7", key="spec"), refused.value
 
 
-# -- AC-70 ----------------------------------------------------------------------------------------------------
-
 def one_verdict(result) -> None:
     locations = [location for code, location in located(result) if code.startswith("E-CITE-") or ":" in location]
     assert len(locations) == len(set(locations)), f"a citation received more than one error: {result.err}"
@@ -595,8 +589,6 @@ def test_a_new_file_beside_one_unbound_entry_is_never_told_to_relink_alone(world
                                "tessr adopt docs/spec/limits.md --plan",
         "docs/spec/SPEC-9-limits.md": "tessr relink SPEC-9 docs/spec/SPEC-9-limits.md"}, found
 
-
-# -- AC-71 ----------------------------------------------------------------------------------------------------
 
 LABEL_DOC = "# Spec 2\n\n## 4 Forms\n\n## 4 Again\n"
 
@@ -725,8 +717,6 @@ def test_ac114_check_refuses_every_tree_of_a_shallow_clone(world):
     assert check(world, shallow, "--tree", "default").code == 0, "a full clone judges"
 
 
-# -- AC-72, AC-73 ------------------------------------------------------------------------------------------------
-
 def test_ac72_check_never_writes(world):
     repo, rev = every_arm_commit(world)
     write_lf(repo / "docs/plan.md", PLAN + "Worktree DEC-99.\n")
@@ -758,8 +748,6 @@ def test_ac73_determinism(world):
     assert outputs[0] == outputs[1] == outputs[2], outputs
     assert json.loads(outputs[0])["errors"][0]["code"] == "E-CITE-UNKNOWN"
 
-
-# -- AC-74 ----------------------------------------------------------------------------------------------------
 
 def cited_address(repo: Path, tree: str, location: str) -> str | None:
     path, line, column = location.rsplit(":", 2)
@@ -852,8 +840,6 @@ def test_ac74_changed_is_the_full_verdict_restricted(world):
         if step % 3 == 0:
             world.git(repo, "commit", "-q", "-m", f"edits up to {step}")
 
-
-# -- AC-75 ----------------------------------------------------------------------------------------------------
 
 HOOK_LINES = [hook_guard("pre-commit").encode("utf-8"), b"exec tessr system pre-commit"]
 """The lines after the note of the hook `tessr setup hooks` writes: the refusal of a commit when no `tessr` is on the
@@ -1129,8 +1115,6 @@ def test_ac75_hooks_run_from_a_foreign_hook_exits_2_when_check_cannot_judge(worl
     assert hooked[0] == 2 and "error[E-CHECK-LEDGER]" in hooked[1], hooked
     assert run_script(fresh, foreign, env) == as_foreign_prints(hooked), hooked
 
-
-# -- AC-76 ----------------------------------------------------------------------------------------------------
 
 def test_ac76_no_ledger_no_verdict(world):
     """Offline, a clone holding no ledger gets no verdict, and the refresh as its `next:`; online, the lazy fetch
@@ -1939,8 +1923,6 @@ def test_identity_follows_a_heading_row_across_commits(world):
     assert (result.code, located(result)) == (1, [("E-CITE-STALE", "docs/plan.md:1:5")]), result.err
     assert f'which commit {renamed[:12]} (Test) renamed in place to "State" at WIP-1.state' in result.err, result.err
 
-
-# -- AC-119 ---------------------------------------------------------------------------------------------------
 
 SCHEMA_LINE = re.compile(r"^schema = \d+$", re.MULTILINE)
 DANGLING_LINE = "Dangling DEC-41.\n"

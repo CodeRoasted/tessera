@@ -89,7 +89,6 @@ def landed(world, policy: bool = False, name: str = "acme") -> tuple[Path, Path]
 
 
 def refused_errors(result) -> list[dict]:
-    """The errors of a refused `--json` run, as one list."""
     error = result.error()
     return error if isinstance(error, list) else [error]
 

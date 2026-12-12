@@ -748,7 +748,6 @@ def fresh_start_token(length_before: int, length_after: int) -> Callable[[bytes,
 
 
 def declared_fresh_start(world: World, pub: Path) -> None:
-    """`pub` declaring `Fresh start` (`tessr mint lexicon`), landed."""
     ok(world.tessr(pub, "mint", "lexicon", "Fresh start"), "mint Fresh start")
     world.commit_all(pub, "pub declares Fresh start")
     world.git(pub, "push", "-q", "origin", "main")

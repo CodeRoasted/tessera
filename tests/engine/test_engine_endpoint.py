@@ -32,7 +32,6 @@ def endpoint(repo: Path) -> dict:
 
 
 def started_under_umask(world, repo: Path, umask: int) -> None:
-    """The clone's engine started by `tessr status` from a process whose umask is `umask`."""
     world.tessr(repo, "system", "engine", "stop")
     proc = subprocess.run([sys.executable, "-m", "tessr", "status"], cwd=repo, env=world.env, capture_output=True,
                           encoding="utf-8", timeout=120, preexec_fn=lambda: os.umask(umask))

@@ -30,7 +30,6 @@ CREATED, CHANGED, DELETED = 1, 2, 3
 
 
 def snapshot(git_dir: Path) -> dict[Path, tuple[int, int, bytes]]:
-    """Every file below `git_dir`: its size, its modification time and its bytes."""
     return {path: (path.stat().st_size, path.stat().st_mtime_ns, path.read_bytes())
             for path in sorted(git_dir.rglob("*")) if path.is_file()}
 
@@ -68,7 +67,6 @@ def quiet(session: Session, seconds: float) -> list[dict]:
 
 
 def codes_at(diagnostics: list[dict], text: str) -> list[tuple[str, str]]:
-    """Each diagnostic's code and the text of the buffer from its start to the end of that line."""
     lines = text.split("\n")
     return [(item["code"], lines[item["range"]["start"]["line"]][item["range"]["start"]["character"]:])
             for item in diagnostics]
@@ -122,7 +120,6 @@ class Fetched:
         return session, uri
 
     def refs(self) -> tuple[str, str]:
-        """`git for-each-ref` in `priv` and in `pub`'s store."""
         return (self.world.git(self.priv, "for-each-ref"),
                 self.world.git(self.git_dir / "tessera/scopes/pub.git", "for-each-ref"))
 

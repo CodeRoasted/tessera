@@ -48,7 +48,6 @@ def rename_with_spans(world, registries: str = NAMES_REGISTRIES) -> Path:
 
 
 def files(repo: Path) -> dict[str, bytes]:
-    """Every file of the working tree outside `.git`, with its bytes."""
     return {path.relative_to(repo).as_posix(): path.read_bytes() for path in sorted(repo.rglob("*"))
             if path.is_file() and ".git" not in path.relative_to(repo).parts}
 

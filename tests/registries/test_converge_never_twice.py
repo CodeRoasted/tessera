@@ -187,7 +187,6 @@ def cleared(world, repo: Path) -> None:
 
 
 def reinstalled(world, repo: Path, config: str) -> str:
-    """The configuration committed again and landed, then converged; the convergence's output."""
     write_lf(repo / ".tessera/registries.toml", config)
     world.commit_all(repo, "reinstall")
     world.git(repo, "push", "-q", "origin", "main")

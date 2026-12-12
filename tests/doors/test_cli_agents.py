@@ -645,8 +645,6 @@ def test_ac377_an_interrupt_just_before_the_questions_read_exits_130_writing_not
     assert worktree_bytes(repo) == before, done.shown()
 
 
-# -- AC-480 ------------------------------------------------------------------------------------------------------------
-
 DRAFT_RULES = (
     "- Draft, unless the human told you not to: before you mint, adopt, retire, relink or restore anything, run "
     "`tessr status`. If it prints `drafting: off`, run `tessr draft start` and do what its `next:` line says. While you "

@@ -30,8 +30,6 @@ STOPPED = "drafting: stopped; this tree drafts its endings alone from now on"
 NO_LINE = "drafting: .tessera/moves holds no line \"drafting\""
 
 
-# -- AC-468 ------------------------------------------------------------------------------------------------------------
-
 def test_ac468_draft_stop_deletes_the_line_alone_and_a_second_stop_writes_nothing(world):
     remote, a = cache(world, start=False)
     write_lf(a / ".tessera/moves", "retire\tDEC-4\t0\n")
@@ -135,8 +133,6 @@ def test_ac468_fifty_acts_then_the_validation_and_the_merge_leave_main_free_of_t
     world.git(a, "checkout", "-q", "-b", "expiry")
     assert ok(world.tessr(a, "mint", "decisions", "Expiry", "--json"), "mint on expiry").json()["provisional"] is False
 
-
-# -- AC-469 ------------------------------------------------------------------------------------------------------------
 
 def drafting_cache(world, local: bool = False):
     """AC-469's tree: `cache` holding the line, a drafted mint, adoption, name, retirement and rename, the rename's

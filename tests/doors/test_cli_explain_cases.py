@@ -65,8 +65,6 @@ def planted(old: str, new: str) -> Case:
     return read_case("PL-009-planted.md", PLANTED.replace(old, new))
 
 
-# -- AC-457 ---------------------------------------------------------------------------------------------------------
-
 def link_defects(case: Case) -> list[str]:
     """The links of `case` that lead neither to a file of the package's manual nor to a chapter of the User guide, or
     to no file of this repository: each with the Address of its question."""
@@ -173,8 +171,6 @@ def test_ac457_a_case_with_no_question_is_refused() -> None:
     assert case.defects == ("PL-9: it holds no question",)
 
 
-# -- AC-458 ---------------------------------------------------------------------------------------------------------
-
 def commands_of(case: Case) -> list[tuple[str, str]]:
     """Each command a case writes, with its Address: each code span, and each command line, read clause by clause
     across ` && `, every clause that starts with `tessr `."""
@@ -225,8 +221,6 @@ def test_ac458_a_planted_command_or_option_the_build_lacks_is_reported_with_its_
         assert [(where, unknown_command(command)) for where, command in commands_of(case)
                 if unknown_command(command)] == [("PL-9.1", why)], (old, new)
 
-
-# -- AC-459 ---------------------------------------------------------------------------------------------------------
 
 def test_ac459_explain_cases_lists_every_question_under_its_case_in_id_order(world: World, tmp_path: Path) -> None:
     code, out, err = run(world, tmp_path, "explain", "cases")

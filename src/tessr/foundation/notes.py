@@ -75,7 +75,6 @@ def item_line(item: dict[str, Any]) -> str:
 
 
 def _not_shown(count: int) -> str:
-    """The note's line counting the items it leaves out."""
     return f"(+{count} not shown)"
 
 

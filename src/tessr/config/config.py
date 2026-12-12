@@ -682,7 +682,6 @@ def _named_template(decl: Any, storage: dict[str, Any], flagged: set[str], key: 
 
 
 def _storage_path(key: str, *names: str) -> tuple[str, ...]:
-    """The key path of registry `key`'s storage table, or of `names` inside it."""
     return ("registries", key, "storage", *names)
 
 
@@ -1357,7 +1356,6 @@ class GlobalRegistry:
         return f"{self.prefix}-{number}"
 
     def declares_in(self, path: str) -> bool:
-        """Whether a repository path is one of the declaring files."""
         return path in self.files
 
 

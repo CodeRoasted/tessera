@@ -128,12 +128,10 @@ class DocumentForm:
         return {"kind": "markdown", **unlabelled, "labels": [rule.to_json() for rule in self.labels]}
 
     def reading(self, formers: tuple[str, ...]) -> "DocumentForm":
-        """This form with `formers` as the registry's former prefixes."""
         return replace(self, formers=formers)
 
     @property
     def reads_prefix(self) -> bool:
-        """Whether a rule's syntax holds a prefix field, `{PREFIX}` or `{id}`."""
         return any(isinstance(part, SyntaxField) and part.kind in ("PREFIX", "id")
                    for rule in self.labels for part in parse_syntax(rule.syntax))
 

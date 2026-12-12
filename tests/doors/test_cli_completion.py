@@ -169,8 +169,6 @@ def table_line(*path: str) -> str:
     return command.line
 
 
-# -- AC-356 -------------------------------------------------------------------------------------------------------
-
 def test_ac356_system_lists_completion_and_complete_and_its_line_names_shells(world: World, tmp_path: Path) -> None:
     """AC-356: the short help's `system` line names shells; `help --all` and `system -h` list `completion` and
     `complete` with their table lines; their helps print; the misplaced words are refused `E-CLI-USAGE`."""
@@ -191,8 +189,6 @@ def test_ac356_system_lists_completion_and_complete_and_its_line_names_shells(wo
         refused = world.tessr(tmp_path, *words)
         assert refused.code == 1 and "E-CLI-USAGE" in refused.err + refused.out, (words, refused.err, refused.out)
 
-
-# -- AC-357 -------------------------------------------------------------------------------------------------------
 
 def test_ac357_completion_prints_a_script_with_no_repository_no_engine_and_no_git(world: World,
                                                                                   tmp_path: Path) -> None:
@@ -267,8 +263,6 @@ def test_ac357_init_and_setup_agents_never_name_completion(world: World, tmp_pat
     assert sorted(path.relative_to(home) for path in home.rglob("*")) == before, "init or setup agents wrote home"
 
 
-# -- AC-358 -------------------------------------------------------------------------------------------------------
-
 def test_ac358_one_fixed_format_exit_0_and_nothing_on_standard_error_whatever_the_words(world: World,
                                                                                         tmp_path: Path) -> None:
     """AC-358: `sys` answers its one line; `''` lists every command, `help` last; every answer's first line is a mode
@@ -309,8 +303,6 @@ def test_ac358_an_unreadable_configuration_and_a_title_with_a_tab(world: World) 
     first, _ = answered(world, repo, "brief", "")
     assert first.split(" ")[0] in ("words", "unanswered"), first
 
-
-# -- AC-359 -------------------------------------------------------------------------------------------------------
 
 STATIC = {
     ("sys",): ["system"],
@@ -425,8 +417,6 @@ def test_ac359_every_operand_and_valued_option_has_the_kind_the_decision_record_
     assert {kind: names for kind, names in found.items() if kind != "none"} == KINDS, found
 
 
-# -- AC-360 -------------------------------------------------------------------------------------------------------
-
 CLOSED = {
     ("init", "--preset", ""): ["decisions", "planning", "full"],
     ("init", "--preset=p"): ["--preset=planning"],
@@ -491,8 +481,6 @@ def test_ac360_more_than_200_codes_answer_their_continuations(monkeypatch) -> No
     assert [line[0] for line in zz] == ["E-ZZ-0", "E-ZZ-1", "E-ZZ-2"], zz
     assert zz[0] == ("E-ZZ-0", "stem", "100 more"), zz
 
-
-# -- AC-361 -------------------------------------------------------------------------------------------------------
 
 def test_ac361_keys_ids_sections_names_and_revisions_from_one_engine_read(world: World) -> None:
     repo = ids_world(world)
@@ -580,8 +568,6 @@ def test_ac361_one_request_per_tab(monkeypatch, tmp_path: Path) -> None:
     assert sent == [("POST", "/v1/complete", {"kind": "term", "word": "ADR-"})], sent
     assert shown == f"words worktree:{'0' * 40} {'0' * 12}\nADR-1\tword\tOne\n", shown
 
-
-# -- AC-362 -------------------------------------------------------------------------------------------------------
 
 BIG = """\
 schema = 14
@@ -672,8 +658,6 @@ def test_ac362_continuation_rule() -> None:
     assert continued(few) == few
 
 
-# -- AC-363 -------------------------------------------------------------------------------------------------------
-
 def test_ac363_no_engine_answers_unanswered_within_the_deadline_and_starts_one(world: World, tmp_path: Path) -> None:
     repo = ids_world(world)
     world.tessr(repo, "system", "engine", "stop")
@@ -762,8 +746,6 @@ def test_ac363_static_positions_read_no_directory(world: World, tmp_path: Path) 
     assert proc.stdout == f"words\nsystem\tword\t{table_line('system')}\n".encode("utf-8"), proc
 
 
-# -- AC-364 -------------------------------------------------------------------------------------------------------
-
 def test_ac364_the_same_words_at_the_same_coordinate_print_the_same_bytes(world: World, tmp_path: Path) -> None:
     repo = ids_world(world)
     for words in [*STATIC, *CLOSED, ("brief", "ADR-"), ("brief", "ADR-6."), ("brief", ""), ("check", "--tree", "")]:
@@ -785,8 +767,6 @@ def test_ac364_order_survives_another_hash_seed(world: World, tmp_path: Path) ->
         runs = {complete(world, tmp_path, *words, env={"PYTHONHASHSEED": seed}).stdout for seed in ("1", "2", "3")}
         assert len(runs) == 1, words
 
-
-# -- AC-365 -------------------------------------------------------------------------------------------------------
 
 def bash_or_skip() -> None:
     if bash_found() is None:

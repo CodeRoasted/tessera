@@ -199,7 +199,6 @@ class Reading:
                      if registry.prefix == parsed.prefix), None)
 
     def key_of(self, line: Drafted) -> str | None:
-        """The key of the Registry whose Ledger records `line`."""
         if line.scope == "name":
             return self.names.key if self.names is not None else None
         owned = self.owner(line.key)

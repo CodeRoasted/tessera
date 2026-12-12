@@ -71,8 +71,6 @@ def test_ac437_brief_and_resolve_take_a_foreign_name_and_brief_lists_a_foreign_n
     assert resolved["scope"] == "pub" and resolved["path"] == "docs/lexicon.md", resolved
 
 
-# -- AC-430 -----------------------------------------------------------------------------------------------------------
-
 def located(clone, column: int) -> dict:
     """`/v1/locate` at line 3, `column`, of the citing file, as the language server asks it."""
     return Service(clone).locate({"path": CITING, "line": 3, "character": column})

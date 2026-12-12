@@ -44,7 +44,6 @@ value clause."""
 
 
 def strings(value) -> list[str]:
-    """Every string a record key holds, nested in lists and objects included."""
     if isinstance(value, str):
         return [value]
     if isinstance(value, dict):
@@ -153,7 +152,6 @@ def entries(repo: Path) -> list[str]:
 
 
 def records(repo: Path) -> dict[str, Path]:
-    """Every record of this build, by its path under the build's directory."""
     root = index_root(repo)
     return {path.relative_to(root).as_posix(): path for path in sorted(root.glob("*/*.json"))}
 

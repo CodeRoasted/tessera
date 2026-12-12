@@ -500,7 +500,6 @@ def _row_plan(tree: Tree, registry: Registry, judgement: Judgement, members: lis
 
 
 def unbound_numbers(judgement: Judgement) -> frozenset[int]:
-    """The numbers of the registry's entries unbound in the judged tree."""
     return frozenset(number for number, entry in judgement.entries.items() if entry.state == UNBOUND)
 
 
@@ -766,7 +765,6 @@ def _rendering(registry: Registry, judgement: Judgement, path: str, stated: OffT
 
 
 def _titled(registry: Registry) -> bool:
-    """Whether the Registry's template holds a `{title}` field."""
     return any(isinstance(part, Field) and part.kind == "title" for part in registry.template.template.parts)
 
 

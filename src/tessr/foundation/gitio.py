@@ -441,7 +441,6 @@ class Git:
         return self._spawn(args, subprocess.PIPE if piped_input else subprocess.DEVNULL)
 
     def _spawn(self, args: tuple[str, ...], stdin: int) -> subprocess.Popen:
-        """git started with `args`, its standard output and error piped."""
         return self.popen(args, stdin, subprocess.PIPE, subprocess.PIPE, {})
 
     def popen(self, args: tuple[str, ...], stdin, stdout, stderr, options: dict) -> subprocess.Popen:

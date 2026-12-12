@@ -19,7 +19,6 @@ _ZERO = frozenset({"0" * 40, "0" * 64})
 
 
 def committer_day(git: Git, commit: str) -> str:
-    """The UTC calendar day of `commit`'s committer date."""
     return utc_day(int(git.check("--no-replace-objects", "show", "-s", "--format=%ct", commit).text.strip()))
 
 

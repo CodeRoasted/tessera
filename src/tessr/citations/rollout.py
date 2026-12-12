@@ -42,7 +42,6 @@ JUDGED = "tree"
 
 
 def staged(registry: Registry) -> bool:
-    """Whether the registry's shape is enforced on new entries only."""
     return registry.shape is not None and registry.shape.enforce == ENFORCE_NEW
 
 

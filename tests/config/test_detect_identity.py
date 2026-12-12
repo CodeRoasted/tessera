@@ -50,7 +50,6 @@ def detect(world, repo: Path, *argv: str):
 
 
 def proposed_document(world, repo: Path) -> dict:
-    """The `document` table `detect adr --plan` proposes, read from its answer."""
     report = next(item for item in detect(world, repo, "--plan", "--json").json()["registries"]
                   if item["registry"] == "adr")
     return report["document"]
@@ -129,8 +128,7 @@ def test_ac340_a_written_proposal_is_stable_the_next_plan_changes_nothing(world)
 
 
 def test_ac340_init_drafts_the_document_table_detect_proposes(world):
-    """AC-340's init bullet at the folder `tessr init` recognises today, `docs/adr`; the bullet's own folder,
-    `technical_docs/adr`, waits on init's discovery by folder name (ADR-26.2.21)."""
+    """AC-340's init bullet, at the folder `docs/adr`."""
     prefix = "ADR"
     repo = world.repo("drafted")
     for rel, text in FILES.items():

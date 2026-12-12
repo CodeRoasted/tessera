@@ -16,7 +16,6 @@ DID = ["wrote union merge lex docs/glossary.md", "wrote union merge risk docs/ri
 
 
 def attribute(world, repo: Path, path: str) -> str:
-    """The `merge` attribute git reads for `path` in `repo`'s checkout."""
     return world.git(repo, "check-attr", "merge", "--", path).rsplit(": ", 1)[1]
 
 

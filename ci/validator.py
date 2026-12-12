@@ -527,7 +527,6 @@ def last_event(events: list[dict], kinds: tuple[str, ...]) -> str:
 
 
 def runs_since(runs: list[dict], pull: dict, head: str, since: str) -> bool:
-    """Whether a workflow run of the event `pull_request`, of this pull request on `head`, was created since `since`."""
     return any(run.get("event") == "pull_request" and run.get("head_sha") == head and of_this_pull_request(run, pull)
                and str(run.get("created_at") or "") >= since for run in runs)
 

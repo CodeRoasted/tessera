@@ -75,7 +75,6 @@ def _schema() -> dict[str, Any]:
 
 
 def _headers(data: bytes) -> list[int]:
-    """The line of each `[[ignore]]` header, in order."""
     return [number for number, line in enumerate(data.split(b"\n"), 1) if _HEADER.match(line.rstrip(b"\r"))]
 
 

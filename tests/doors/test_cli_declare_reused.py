@@ -199,7 +199,6 @@ def reused_table(repo: Path) -> dict[str, str]:
 
 
 def ledger_rows(world, fixture: Fixture) -> list[list[str]]:
-    """The `entries` lines of the remote's `notes` Ledger, split on tabs."""
     text = world.git(fixture.remote, "cat-file", "-p", "refs/tessera/alloc/notes:entries")
     return [line.split("\t") for line in text.splitlines() if line]
 

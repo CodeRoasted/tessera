@@ -47,7 +47,6 @@ def test_write_atomic_stores_exactly_its_bytes(tmp_path):
 
 @contextmanager
 def reading(path, seconds: float):
-    """A reader holding `path` open through Python's `open()` for `seconds`, in a thread."""
     opened = threading.Event()
 
     def hold() -> None:

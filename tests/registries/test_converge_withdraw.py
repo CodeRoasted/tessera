@@ -284,7 +284,6 @@ def adr_on(prefix: str) -> str:
 
 
 def pushed(world, clone: Path, registries_text: str, message: str) -> None:
-    """`registries_text` committed on main and pushed: landed."""
     world.write_config(clone, registries_text)
     world.commit_all(clone, message)
     world.git(clone, "push", "-q", "origin", "main")

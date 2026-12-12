@@ -64,7 +64,6 @@ def read_words(text: str) -> list[Word]:
 
 @cache
 def shipped_words() -> tuple[Word, ...]:
-    """The shipped words, read once per process."""
     path = MANUAL / WORDS_FILE
     return tuple(read_words(path.read_text("utf-8"))) if path.is_file() else ()
 

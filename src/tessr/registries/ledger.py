@@ -300,7 +300,6 @@ class LedgerHead:
         return {row.number: row for row in self.rows}
 
     def successor(self, number: int) -> str | None:
-        """The address the retired row `number` names as its successor, None when it names none."""
         return next((address for recorded, address in self.superseded if recorded == number), None)
 
     def binding(self, name: str) -> NameBinding | None:

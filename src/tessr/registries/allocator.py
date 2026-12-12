@@ -233,7 +233,6 @@ def nobody_landed(*_: object) -> None:
 
 
 def no_ids(key: str, result: object) -> Sequence[str]:
-    """The ids a write names for a Ledger that landed where its caller names none: none."""
     return ()
 
 

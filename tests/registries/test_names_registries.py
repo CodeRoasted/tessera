@@ -74,7 +74,6 @@ def judged(world, repo: Path, tree: str, *flags: str):
 
 
 def errors(result) -> list[tuple[str, str, str, str]]:
-    """The (code, location, found, next) of every error of a `check --json`, in its order."""
     return [(error["code"], error["location"], error.get("found", ""), error.get("next", ""))
             for error in result.json()["errors"]]
 
