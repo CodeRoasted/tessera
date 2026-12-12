@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ..foundation import notes
 from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
-from .client import Client, find_worktree
+from .client import Client, locate
 
 DEADLINE_SECONDS = 1.0
 CLAUDE_CODE = "claude-code"
@@ -26,7 +26,7 @@ PATH = "/v1/hint"
 
 
 def _client() -> Client:
-    return Client(find_worktree(Path.cwd()), {DOOR_HEADER: HINT_DOOR})
+    return Client(locate(Path.cwd()), {DOOR_HEADER: HINT_DOOR})
 
 
 def _answer(started: float, session: bool) -> bytes:
