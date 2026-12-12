@@ -1,7 +1,7 @@
 """AC-205: the prompt hint's hook process, timed whole, on one repository (ADR-22).
 
     python3 tools/measure/hint_latency.py <repository> <prompts.json> [--src <tessr/src>] [--edit <path>]
-        [--hook-command <command>] > <record.json>
+        [--hook-command <command>] [--clone <path>] > <record.json>
 
 `<prompts.json>` is a list of `{"prompt", "bytes"}`. Each sample spawns `<command> hint --hook claude-code` in
 `<repository>` with the hook's JSON on standard input (`UserPromptSubmit`, the prompt as Claude Code sends it), and
@@ -28,6 +28,11 @@ A *probe* is one `tessr system hint - --json` of a prompt, untimed, reading whet
 
 `<path>`'s bytes are restored after the rows. `words_records` counts the files and bytes of the index's token-set
 records once the first build is complete.
+
+`--clone <path>` (AC-205's folder above its clone, ADR-37): `<repository>` is a folder that is no Tessera clone and
+`<path>`, relative to it, the one Tessera clone below it, which the hook reads. Every sample runs in the folder, as
+Claude Code starts a hook in the session's folder; the engine is the clone's, started, stopped and waited for there.
+The record adds the clone's path and the entries the folder holds at its first two levels. It takes no `--edit`.
 
 `--src` is the package the hook imports (`PYTHONPATH`; default this repository's `src`). The record names the hook's
 command line. Every sample records its
@@ -127,6 +132,14 @@ def summary(samples: list[dict]) -> dict:
     return {"samples": samples, "median_ms": round(statistics.median(values), 1), "p95_ms": values[rank - 1]}
 
 
+def folder_entries(folder: Path) -> int:
+    """The entries a folder holds at its first level and in each of its directories, dot-names and clones included:
+    no fewer than the search below the folder reads (ADR-37.2.2)."""
+    listed = list(folder.iterdir())
+    return len(listed) + sum(len(list(entry.iterdir())) for entry in listed
+                             if entry.is_dir() and not entry.is_symlink())
+
+
 def complete(repo: Path, src: Path, prompt: str) -> bool:
     proc = tessr(repo, src, "system", "hint", "-", "--json", stdin=prompt.encode("utf-8"))
     if proc.returncode != 0:
@@ -198,13 +211,17 @@ def main() -> int:
     parser.add_argument("--src", type=Path, default=ROOT / "src")
     parser.add_argument("--edit", type=Path, default=None)
     parser.add_argument("--hook-command", default=None)
+    parser.add_argument("--clone", type=Path, default=None)
     args = parser.parse_args()
+    if args.clone is not None and args.edit is not None:
+        parser.error("--clone takes no --edit: the edited rows judge the clone's own tree")
     if args.hook_command is not None:
         HOOK[:] = shlex.split(args.hook_command)
     repo, src = args.repository.resolve(), args.src.resolve()
+    engine = repo if args.clone is None else (repo / args.clone).resolve()
     prompts = [item["prompt"] for item in json.loads(args.prompts.read_text("utf-8"))]
-    stop(repo, src)
-    started = tessr(repo, src, "status")
+    stop(engine, src)
+    started = tessr(engine, src, "status")
     if started.returncode != 0:
         raise SystemExit(f"hint_latency: tessr status exited {started.returncode}: {started.stderr.decode()}")
     warm = sample(repo, src, prompts[0])
@@ -212,22 +229,24 @@ def main() -> int:
         rows = {"engine": summary([sample(repo, src, prompt) for prompt in prompts])}
         cold = []
         for prompt in prompts:
-            stop(repo, src)
+            stop(engine, src)
             cold.append(sample(repo, src, prompt))
-            wait_for(lambda: lock_held(repo), "engine started by the door")
+            wait_for(lambda: lock_held(engine), "engine started by the door")
             time.sleep(0.5)
         rows["no_engine"] = summary(cold)
     else:
         rows = build_rows(repo, src, prompts, repo / args.edit)
-    stop(repo, src)
+    stop(engine, src)
     digest = subprocess.run([sys.executable, "-c", "from tessr.foundation.wire import build_digest; print(build_digest())"],
                             env=environment(src), capture_output=True, text=True, check=True).stdout.strip()
     record = {
         "tool_commit": git_line("rev-parse", "HEAD", cwd=src.parent),
         "tool_dirty": bool(git_line("status", "--porcelain", "--", "src", cwd=src.parent)),
         "build_digest": digest,
-        "repository_head": git_line("rev-parse", "HEAD", cwd=repo),
-        "python": sys.version.split()[0], "git": git_line("--version", cwd=repo),
+        "repository_head": git_line("rev-parse", "HEAD", cwd=engine),
+        **({} if args.clone is None else {"folder": str(repo), "clone": args.clone.as_posix(),
+                                          "folder_entries": folder_entries(repo)}),
+        "python": sys.version.split()[0], "git": git_line("--version", cwd=engine),
         "cpus_usable": len(os.sched_getaffinity(0)), "cpus_logical": os.cpu_count(),
         "prompts": str(args.prompts), "hook_command": shlex.join([*HOOK, "system", "hint", "--hook", "claude-code"]),
         "warm_up": warm, **rows,
