@@ -95,11 +95,15 @@ More: `tessr help system engine status`, `tessr explain UC-3.23`, `tessr explain
 A command reads the Tessera clone its folder lies in. Run in a folder that is no Tessera clone, such as a folder of
 several repositories, it looks for the Tessera clones 1 or 2 levels below it:
 
+- **One is found:** the command reads it as if you had run it there. Every path it prints is written from your folder,
+  `widget/docs/decisions/DEC-1.md`; its first line, `clone: widget, below this folder`, names the clone, and with
+  `--json` the field `clone` does. From there `tessr` only reads: `brief`, `resolve`, `status`, `check` and `system
+  hint`, and the MCP door. Any other command is refused `E-ROOT-WRITE`, its `next:` the same command run inside the
+  clone, `cd widget && tessr mint decisions "Use Postgres"`.
 - **Several are found:** none is chosen. `E-ROOT-CLONES` names them, at most 10; run the command inside the one it is
   about.
 - **The folder is too wide:** the search reads at most 10 000 directory entries, and past them it reads no clone,
   `E-ROOT-WIDE`.
-- **One, or none:** the command is refused as in any folder outside a clone.
 
 The search never enters a name that begins with `.`, a symbolic link or a clone, and reads no ignore file. A clone
 whose `.tessera/registries.toml` was deleted is refused `E-CONFIG-SOURCE`, never looked past. `tessr init` and `tessr

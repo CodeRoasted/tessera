@@ -12,24 +12,10 @@ import pytest
 
 from support.hint import unhurried_hint
 from support.mcp import Mcp
+from support.above import REGISTRIES, bare_clone, unread
 from support.world import local_repo_with, write_lf
 from tessr.doors import client
 
-REGISTRIES = """\
-schema = 14
-
-[project]
-name = "{name}"
-
-[registries.doc]
-prefix = "DOC"
-title = "Documents"
-counter_start = 1
-
-[registries.doc.storage]
-kind = "directory"
-path = "docs/doc"
-"""
 DOC_1 = {"docs/doc/DOC-1.md": "# DOC-1 — One\n\nThe body.\n"}
 RESTORE_NEXT = "restore the file: git checkout HEAD -- .tessera/registries.toml"
 UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
@@ -38,24 +24,6 @@ SEARCH_ENTRIES = 10_000
 """The search's bound, as ADR-37.2.2 decides it: a literal, so that a change of the build's constant fails here."""
 NAMED_CLONES = 10
 HOOK_PROMPT = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "how does the Ledger work"}).encode()
-
-
-def bare_clone(world, path: Path, name: str) -> Path:
-    """A Tessera clone no command has read: a git repository whose one commit holds its configuration, project `name`,
-    and `DOC-1`. A door that reads it would start its engine, and write its runtime under `.git/tessera`."""
-    path.mkdir(parents=True)
-    world.git(path, "init", "-q", "-b", "main")
-    world.write_config(path, REGISTRIES.format(name=name), remote="")
-    for rel, text in DOC_1.items():
-        (path / rel).parent.mkdir(parents=True, exist_ok=True)
-        write_lf(path / rel, text)
-    world.commit_all(path, "configuration")
-    return path
-
-
-def unread(*clones: Path) -> list[str]:
-    """The clones of `clones` whose engine ran: those holding the runtime an engine writes."""
-    return [str(clone) for clone in clones if (clone / ".git/tessera").exists()]
 
 
 def refusal(world, folder: Path, *argv: str) -> dict:
@@ -168,18 +136,6 @@ def test_root_worktrees_of_one_repository_are_several_clones(world):
     world.git(widget, "worktree", "add", "-q", "-b", "side", str(folder / "widget-wt"))
     error = refusal(world, folder, "brief", "DOC-1")
     assert (error["code"], error["found"]) == ("E-ROOT-CLONES", "widget, widget-wt"), error
-
-
-def test_root_one_clone_below_is_refused_as_before(world):
-    """One clone below a folder that is no git working tree: the command is refused `E-GIT`, as in any folder outside
-    a clone, and the clone is not read."""
-    ws = world.root / "ws"
-    widget = bare_clone(world, ws / "widget", "widget")
-    result = world.tessr(ws, "brief", "DOC-1", "--json")
-    error = result.error()
-    assert (result.code, error["code"], error["location"], error["message"]) == (
-        2, "E-GIT", str(ws), "not inside a git working tree"), result
-    assert unread(widget) == []
 
 
 def test_root_a_clone_whose_configuration_is_not_committed_yet_is_read(world):

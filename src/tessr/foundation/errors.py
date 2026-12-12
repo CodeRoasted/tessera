@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 import re
 import shlex
@@ -391,6 +392,12 @@ CATALOG: dict[str, Code] = {
         (
          "The command ran in a folder that is no Tessera clone, and the search for one below it read more than "
          "10 000 directory entries, so no clone is read. Run the command inside the project's clone."),
+        "docs/user-guide/019-engine-and-command-line.md#5-a-folder-above-your-clones"),
+    "E-ROOT-WRITE": Code(
+        EXIT_REFUSED,
+        (
+         "The command ran in a folder that is no Tessera clone, above the one it reads, and it would change that "
+         "clone: from there tessr only reads. Run it inside the clone."),
         "docs/user-guide/019-engine-and-command-line.md#5-a-folder-above-your-clones"),
     "E-GIT": Code(
         EXIT_ENVIRONMENT,
@@ -1105,6 +1112,16 @@ class Rewrite:
 
 NOWHERE = ""
 """`Diagnostic.path` of a defect located in no file of the judged tree."""
+CLONE: contextvars.ContextVar[str | None] = contextvars.ContextVar("tessr_clone_from_folder", default=None)
+"""The clone's path from the folder a request's door started in, when that folder lies above the clone (ADR-37.2.3):
+set by the engine for the request it serves, so that every path an answer writes is written from that folder. None
+in the clone, and outside the engine."""
+
+
+def from_folder(path: str) -> str:
+    """`path`, a path of the clone from its root, written from the folder of the request served (`CLONE`)."""
+    clone = CLONE.get()
+    return path if clone is None else f"{clone}/{path}"
 
 
 @dataclass(frozen=True)
@@ -1181,9 +1198,12 @@ class Diagnostic:
                        next=form.next if self.next == form.built_next else self.next, then=then, after_fetch=None)
 
     def to_json(self) -> dict[str, Any]:
+        """The wire shape; a location in a file of the judged tree, which starts with its `path`, written from the
+        folder of the request served (`from_folder`)."""
+        located = bool(self.path) and self.location.startswith(self.path)
         out: dict[str, Any] = {
             "code": self.code,
-            "location": self.location,
+            "location": from_folder(self.location) if located else self.location,
             "message": self.message,
             "expected": self.expected,
             "found": self.found,

@@ -53,7 +53,7 @@ from ..documents.forms import SAME, DocumentForm, node_table, outline, root_titl
 from ..documents.shapes import GRANTED, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
-                                 quoted, sent)
+                                 from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
 from ..foundation.runtime import BINARY, Runtime, write_atomic
@@ -2222,7 +2222,8 @@ class Service:
         if files:
             located = [error.location if error.path is None else error.path for error in judged.errors]
             outcome["files"] = len({path for path in located if path != NOWHERE})
-            outcome["paths"] = [path if path != NOWHERE else None for path in located]
+            outcome["paths"] = [None if path == NOWHERE else path if error.path is None else from_folder(path)
+                                for error, path in zip(judged.errors, located)]
             if judged.unfinished:
                 outcome["unfinished_files"] = len({path for error in judged.unfinished
                                                    if (path := error.location if error.path is None else error.path)

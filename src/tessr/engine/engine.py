@@ -31,20 +31,22 @@ from .. import API_VERSION, Uninstalled, product_version, quantity
 from ..citations import identity, scopes
 from ..config.config import REGISTRIES_FILE, McpPolicy
 from ..foundation import gitio
-from ..foundation.errors import CATALOG, EXIT_REFUSED, Diagnostic, TesseraError, sent
+from ..foundation.errors import CATALOG, CLONE, EXIT_REFUSED, Diagnostic, TesseraError, fail, sent
 from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
 from ..foundation.runtime import pid_space, remove, write_private
 from ..foundation.settings import engine_settings
 from ..registries.allocator import Fetched
-from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER, Endpoint,
+from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEY_BYTES, MCP_DOOR, NONCE_BYTES, NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
-                               PROOF_SCHEME, STOPPING_MESSAGE, build_digest, canonical_json, client_proof, door_rows,
-                               engine_proof, is_hex, is_read, named_git_dir, package_digest, package_witness, row_of,
-                               same_proof)
+                               PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
+                               door_rows, engine_proof, is_hex, is_read, named_clone, named_git_dir, package_digest,
+                               package_witness, row_of, same_proof)
+from ..foundation.wire import READ as READ_ROW
 from . import bounds as bounding
 from . import limits
+from .folder import written_from
 from .connections import Connection, Connections, HeadReaders, Prefixed
 from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 
@@ -702,6 +704,15 @@ def _door_reads(door: str, code: str, message: str, method: str, path: str) -> N
                                       f"{method} {path}", "run the verb through the tessr CLI, under a human's review"))
 
 
+def _read_from_folder(method: str, path: str, clone: str) -> None:
+    """A request naming its clone from the folder above it (`X-Tessera-Clone`) is a read (ADR-37.2.3): any other row is
+    refused `E-ROOT-WRITE` before anything runs, so nothing is written in a clone its user did not choose."""
+    if _served(method, path).cls != READ_ROW:
+        raise fail("E-ROOT-WRITE", path, f"a request from the folder above the clone {clone} reads, and this endpoint "
+                   "is no read", "a read row of the endpoint table", f"{method} {path}",
+                   "send the request from inside the clone, without X-Tessera-Clone")
+
+
 def _served(method: str, path: str) -> Endpoint:
     """The row of `method` `path`; a method and path the table does not declare is refused `unknown endpoint`."""
     row = row_of(method, path)
@@ -1295,24 +1306,35 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             """A success carries the coordinate its operation read (`Engine.read`, `Engine.submit`); a refusal,
             the coordinate located when it is answered."""
             door = self.headers.get(DOOR_HEADER)
+            sent_clone = self.headers.get(CLONE_HEADER)
+            clone = named_clone(sent_clone) if sent_clone is not None else None
+            token = CLONE.set(clone)
             try:
-                if door is not None:
-                    engine.gate(method, self.path, door, str(self.headers.get(CLIENT_HEADER, "")))
-                body = engine.request_body(method, self.path, raw)
-                limits = bounding.requested(self.path, body)
-                status, payload = 200, dict(engine.dispatch(method, self.path, body, progress, door,
-                                                             self.headers.get(BUILD_HEADER)))
-                if limits is not None:
-                    payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits)
-            except TesseraError as exc:
-                status = 422 if exc.exit_code == EXIT_REFUSED else 503
-                payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra}
-            except Exception as exc:
-                status, payload = _failed_payload(exc, progress)
-            if "coordinate" not in payload:
-                with gitio.remembering(progress.memory):
-                    payload["coordinate"] = engine.service.coordinate()
-            return status, payload
+                try:
+                    if door is not None:
+                        engine.gate(method, self.path, door, str(self.headers.get(CLIENT_HEADER, "")))
+                    body = engine.request_body(method, self.path, raw)
+                    if clone is not None:
+                        _read_from_folder(method, self.path, clone)
+                    limits = bounding.requested(self.path, body)
+                    status, payload = 200, dict(engine.dispatch(method, self.path, body, progress, door,
+                                                                 self.headers.get(BUILD_HEADER)))
+                    if clone is not None:
+                        payload = written_from(payload, clone)
+                    if limits is not None:
+                        payload = bounding.bound(self.path, {**payload, "engine_version": product_version()}, limits)
+                except TesseraError as exc:
+                    status = 422 if exc.exit_code == EXIT_REFUSED else 503
+                    payload = {"error": exc.to_json(), "exit": exc.exit_code, **exc.extra,
+                               **({} if clone is None else {"clone": clone})}
+                except Exception as exc:
+                    status, payload = _failed_payload(exc, progress)
+                if "coordinate" not in payload:
+                    with gitio.remembering(progress.memory):
+                        payload["coordinate"] = engine.service.coordinate()
+                return status, payload
+            finally:
+                CLONE.reset(token)
 
         def do_GET(self) -> None:
             self._handle("GET")

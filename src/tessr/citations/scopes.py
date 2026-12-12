@@ -17,7 +17,7 @@ from typing import Any, Callable
 from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredState, FormatContext, Registry, state_from,
                              unreadable, validate_documents)
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail
+from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
 from ..foundation.gitio import Git
 from ..foundation.runtime import remove_tree
@@ -785,6 +785,12 @@ def name_verdict(named: ForeignName, view: Foreign, statuses: dict[str, NameStat
                       "write the words you mean", path=named.path)
 
 
+def local_location(citation: ForeignCitation | ForeignName) -> str:
+    """Where a foreign Citation is written in this clone, as an answer locates it: from the folder of the request
+    served (ADR-37.2.3, `from_folder`)."""
+    return from_folder(citation.location)
+
+
 @dataclass(frozen=True)
 class Verdict:
     """One foreign Citation's verdict (ADR-33.2.4): `verified`, `refused` with its finding, or `unverified`."""
@@ -794,7 +800,7 @@ class Verdict:
     finding: Diagnostic | None = None
 
     def to_json(self) -> dict[str, Any]:
-        return {"location": self.citation.location, "token": self.citation.written, "verdict": self.verdict}
+        return {"location": local_location(self.citation), "token": self.citation.written, "verdict": self.verdict}
 
 
 def _refusal(code: str, citation: ForeignCitation, view: Foreign, why: str, expected: str, found: str,

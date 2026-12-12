@@ -13133,9 +13133,6 @@ table is complete.
 
 ## AC-552 — A command run in a folder that is no Tessera clone reads the one Tessera clone below it
 
-Decided, not built: a door started in a folder that is no Tessera clone reads the one Tessera clone 1 or 2 levels
-below it.
-
 The fixture is a folder `ws` that is no git working tree. It holds `widget`, a repository in local mode whose project
 name is `widget`, with a directory Registry `doc`, prefix `DOC`, holding `DOC-1` at `docs/doc/DOC-1.md`; `other`, a git
 repository that declares no registries; `.hidden/gizmo`, `deep/a/b/gizmo` and `widget/vendor/gizmo`, each a Tessera
@@ -13158,9 +13155,6 @@ command runs with the named folder as its working directory.
   exit 2, in `ws` and in `ws2`, and `E-CONFIG-SOURCE`, exit 1, in `sp`.
 
 ## AC-553 — Read from the folder above its clone, every answer is the clone's own, its paths written from the folder
-
-Decided, not built: an answer read from the folder above a clone is the same read's answer inside the clone, but for
-its paths and the field that names the clone.
 
 The fixture is `ws` of AC-552, where `widget` also holds `DOC-2`, which cites `DOC-1` and `DOC-9`, a number
 never allocated, and a Global registry over `docs/lexicon.md`, prefix `LEX`, declaring `Ledger` (`LEX-1`), bound;
@@ -13241,9 +13235,6 @@ Each fixture folder is a plain folder that is no git working tree; each clone in
   is refused `E-GIT`, exit 2, and `tessr system hint --hook claude-code --session` prints nothing in either.
 
 ## AC-556 — A command that changes a clone is refused at the folder above it, and its next line runs it inside
-
-Decided, not built: at the folder above a clone, a command that changes the clone is refused, and its `next:` line is
-the same command run inside the clone.
 
 The fixture is `ws` of AC-552, where `widget`'s Ledger holds `DOC-1`, and `sp` of the same criterion. Each
 command runs in `ws`, and the state of `widget` (its working tree, its index and every ref) is recorded before it.

@@ -24,7 +24,7 @@ from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, 
                                withheld_reason, yes_no)
 
 if TYPE_CHECKING:
-    from .client import Client
+    from .client import Client, Located
 
 CONFIGURATION_HEX = 12
 CONFIGURED = frozenset({"adopt", "setup converge", "fix confirm", "system fetch", "ledger reset", "ledger purge",
@@ -1164,15 +1164,26 @@ def _parser() -> _Parser:
 
 OWN_REPOSITORY = ("init", "setup")
 """The commands that act on the git repository their folder lies in, whatever lies below it (ADR-37.2.1)."""
+FOLDER_READS = ("brief", "resolve", "status", "check", "system hint")
+"""The commands a folder above its clone serves (ADR-37.2.3), with `tessr system mcp`'s door, which locates its clone
+itself: every other command that needs a clone is refused there `E-ROOT-WRITE`."""
 
 
-def _worktree(command: str) -> Path:
-    """The working tree `command`, run in this process's folder, acts on: the folder's own repository for `init` and
-    `setup`, else the Tessera clone the folder reads (`client.locate`)."""
-    from .client import find_worktree, locate  # here: only a command that reaches the repository locates it
+def _located(command: str, typed: list[str]) -> Located:
+    """The working tree `command`, typed as `typed` in this process's folder, acts on: the folder's own repository for
+    `init` and `setup`, else the Tessera clone the folder reads (`client.locate`); refused `E-ROOT-WRITE` when that
+    clone lies below the folder and `command` is not one of `FOLDER_READS`."""
+    from .client import Located, find_worktree, locate  # here: only a command that reaches the repository locates it
 
-    own = command.split(" ", 1)[0] in OWN_REPOSITORY
-    return (find_worktree if own else locate)(Path.cwd())
+    if command.split(" ", 1)[0] in OWN_REPOSITORY:
+        return Located(find_worktree(Path.cwd()))
+    located = locate(Path.cwd())
+    if located.clone is not None and command not in FOLDER_READS:
+        raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
+                   f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
+                   "check, system hint or system mcp", f"tessr {command}",
+                   f"cd {operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
+    return located
 
 
 def _refuse_operands(args: argparse.Namespace, command: str, root: _Parser) -> None:
@@ -1182,7 +1193,7 @@ def _refuse_operands(args: argparse.Namespace, command: str, root: _Parser) -> N
     if command == "check":
         _refuse_filters(args, root)
     if command == "fix" and args.fix_paths:
-        worktree = _worktree(command)
+        worktree = _located(command, args.typed).worktree
         for path in args.fix_paths:
             refused = wire.fix_path_refusal(worktree, _path_from_cwd(path, worktree))
             if refused is not None:
@@ -1255,18 +1266,22 @@ def _without_filters(check: _Parser, words: tuple[str, ...]) -> list[str]:
 @dataclass(frozen=True)
 class _Selection:
     """The findings a text `check` prints (ADR-32.2.10): those of one of `codes`, when any is given, located in or
-    under one of `paths`, repository paths, when any is given. It selects lines; the verdict, the summary and the exit
-    stay the whole judgement's."""
+    under one of `paths`, when any is given: repository paths, or, read from the folder above the clone, paths written
+    from that folder as the answer's are (ADR-37.2.3). It selects lines; the verdict, the summary and the exit stay the
+    whole judgement's."""
 
     codes: frozenset[str]
     paths: tuple[str, ...]
 
     @classmethod
-    def of(cls, args: argparse.Namespace, worktree: Path) -> _Selection | None:
+    def of(cls, args: argparse.Namespace, worktree: Path, clone: str | None) -> _Selection | None:
+        """The selection `args` give, their paths read from the current directory in the frame of the answer, whose
+        `clone` names the clone below the folder, or None inside it."""
         if not (args.code or args.path):
             return None
+        paths = (_path_from_cwd(path, worktree) for path in args.path)
         return cls(frozenset(code for value in args.code for code in _codes(value)),
-                   tuple(_path_from_cwd(path, worktree) for path in args.path))
+                   tuple(paths if clone is None else (f"{clone}/{path}" if path else clone for path in paths)))
 
     def selects(self, code: str, path: str | None) -> bool:
         if self.codes and code not in self.codes:
@@ -4713,6 +4728,7 @@ def _run(argv: list[str] | None) -> int:
     started = time.monotonic()
     _utf8_streams()
     words = list(argv if argv is not None else sys.argv[1:])
+    typed = list(words)
     if words[:2] not in PROTOCOL_STREAMS:
         _reader_may_leave()
     if words[:2] == ["system", "hint"] and "--hook" in words:
@@ -4739,6 +4755,7 @@ def _run(argv: list[str] | None) -> int:
     try:
         args = parser.parse_args(words)
         args.fix_paths = paths
+        args.typed = typed
         _refuse_before_action(parser)
         _refuse_served_options(parser)
         colour = _colour_of(parser)
@@ -4766,9 +4783,13 @@ def _run(argv: list[str] | None) -> int:
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client)
-        from .client import Client  # here: `--version`, `help` and a refusal never reach an engine
+        from .client import Client, clone_header  # here: `--version`, `help` and a refusal never reach an engine
 
-        client = Client(_worktree(command), {DOOR_HEADER: HINT_DOOR} if command == "system hint" else None)
+        located = _located(command, typed)
+        client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
+                                           **clone_header(located.clone)})
+        if located.clone is not None and not args.json:
+            print(f"clone: {located.clone}, below this folder", flush=True)
         if command == "system engine status":
             return _engine_status(client, args.json, colour)
         if command == "system engine stop":
@@ -4794,7 +4815,7 @@ def _run(argv: list[str] | None) -> int:
         if command == "setup clear":
             return _cleared(client, payload, args.json, colour)
         code = _print(payload, command, args.json, colour, command in (*STAMPED, *LISTED_BY_VERBOSE) and args.verbose,
-                      _Selection.of(args, client.worktree) if command == "check" else None,
+                      _Selection.of(args, client.worktree, payload.get("clone")) if command == "check" else None,
                       changed=command == "check" and args.changed, debt=command == "check" and args.debt)
         _notice_hook(command, args, payload, client.worktree, colour)
         return code
