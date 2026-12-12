@@ -1,4 +1,4 @@
-# Tessera's hook for the pre-commit framework (UG-7.5): `tessr system pre-commit`, the program the hooks `tessr setup
+# Tessera's hook for the pre-commit framework: `tessr system pre-commit`, the program the hooks `tessr setup
 # hooks` writes run: the staged adoption, then the check of the staged tree, and a commit that holds no configuration
 # before the first landing passes. It reads the index itself, so no file names are passed, and it runs on every
 # commit, a commit that only deletes files included, and on every merge git completes on its own, which
