@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The measure-first count of the move walk's masked form (UG-9.2): what it would parse over a clone's first-parent
+"""The measure-first count of the move walk's masked form: what it would parse over a clone's first-parent
 history, before that form exists, run against the package named by `--src`.
 
     python3 tools/measure/masked_form_cost.py <clone> --src <tessr/src> --out <json> [--repeat 5]

@@ -1,5 +1,5 @@
-"""Form migrations (UG-16.2): AC-36, the refusals of UG-16.3, and the citation tokens the rewriter
-reads (UG-8.1–UG-8.1, the one definition)."""
+"""Form migrations: AC-36, the refusals, and the citation tokens the rewriter
+reads (the one definition)."""
 
 from __future__ import annotations
 

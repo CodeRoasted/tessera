@@ -4,7 +4,7 @@ Remote mode: fetch, check the high-water mark, build a child commit per Ledger a
 each as an exact compare-and-swap on the head it was built on (`lease`), and count each ref as won only when the
 remote ref read back is the commit built here or descends from it (ADR-2.2, *One push for several ledgers*).
 Local mode: the same protocol with one atomic compare-and-swap `git update-ref` per Ledger instead of the push.
-One mint cycle grants every number of a group (UG-10.2) in one ledger commit per Registry.
+One mint cycle grants every number of a group in one ledger commit per Registry.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def nobody_told() -> None:
 
 class ConvergenceRefusal(TesseraError):
     """A refusal of convergence about one registry, `registry` its key, so a side effect converging every registry
-    first (ADR-1) can say which one refused (UG-15.1)."""
+    first (ADR-1) can say which one refused."""
 
     def __init__(self, refused: TesseraError, registry: str):
         super().__init__(refused.diagnostics if refused.is_list else refused.diagnostics[0])
@@ -60,7 +60,7 @@ def converging(registry: str) -> Iterator[None]:
 
 def restoring(state: DesiredState, registry: str, seen: str, old: str | None) -> str:
     """The `next` that puts `registry`'s ledger back at its last-seen head `seen` when the ref is absent (`old` None)
-    or holds `old`, an ancestor of `seen` (UG-17.5, UGD-18): in local mode `git update-ref` with the ref's value, else
+    or holds `old`, an ancestor of `seen` (UGD-18): in local mode `git update-ref` with the ref's value, else
     a plain push to the remote; a creation or a fast-forward git itself refuses if the ref moved since. Never a forced
     write (ADR-2.2): a head carrying another history gets `joining` instead."""
     ref = ledger.ledger_ref(registry)
@@ -72,7 +72,7 @@ def restoring(state: DesiredState, registry: str, seen: str, old: str | None) ->
 
 
 def joining(registry: str) -> str:
-    """The `next` of a ledger whose head carries commits the last-seen head lacks (UG-17.5, ADR-2.2): the reset's plan,
+    """The `next` of a ledger whose head carries commits the last-seen head lacks (ADR-2.2): the reset's plan,
     which joins both histories and lists each number granted twice, alone, runnable as pasted; the refusal's message
     says why (`JOINING`). A push of the last-seen head there would delete the other history's grants, and the next
     mint would grant those numbers again."""
@@ -313,7 +313,7 @@ class Allocator:
     # -- reading the ledgers ------------------------------------------------------
 
     def _view_prefixes(self) -> tuple[str, str, str]:
-        """Where this clone holds its view: the ledgers, the reset refs (UG-18.2) and the floors (UG-18.3), as last
+        """Where this clone holds its view: the ledgers, the reset refs and the floors, as last
         fetched, or this clone's own in local mode."""
         if self.state.local_mode:
             return ledger.REF_PREFIX, RESET_PREFIX, FLOOR_PREFIX
@@ -377,7 +377,7 @@ class Allocator:
         return {name[len(ledger.REF_PREFIX):]: oid for name, oid in self.git.refs(ledger.REF_PREFIX).items()}
 
     def floors(self, refs: dict[str, str] | None = None, whole: bool = False) -> dict[str, ledger.Floor]:
-        """Every floor a purge left (UG-18.3), as last fetched (or local), by prefix, as the horizon reads it
+        """Every floor a purge left, as last fetched (or local), by prefix, as the horizon reads it
         (`Floor.in_force`, ADR-6.2): a purge whose commit lies at or behind the Desired state's horizon is not read, and
         a floor none of whose purges is left is none; every purge read when `whole`. From `refs`, a listing of the view
         (`view_refs`), when given. A ref whose name is no prefix (`declare.PREFIX`) is no floor, and is not read
@@ -407,7 +407,7 @@ class Allocator:
         return floor.counter if floor is not None else None
 
     def fetch(self) -> dict[str, str]:
-        """Refresh the view of every ledger head, of every reset ref (UG-18.2) and of every floor (UG-18.3),
+        """Refresh the view of every ledger head, of every reset ref and of every floor,
         and refuse a regression. A High-water file that does not read is refused first, before any fetch
         (`E-ALLOC-MARK`, ADR-34.2.7)."""
         self.runtime.high_water()
@@ -472,7 +472,7 @@ class Allocator:
 
     def confirm_default_branch(self) -> None:
         """Ask the remote which branch its HEAD names, and refuse unless it is a branch the remote holds and the one the
-        clone records, which the desired state was located by (UG-15.1): convergence calls it before it writes a ledger
+        clone records, which the desired state was located by: convergence calls it before it writes a ledger
         ref, so a stale record never publishes ledgers for a declaration the remote's default branch does not hold."""
         listed = self.git.run("ls-remote", "--symref", self.remote, "HEAD")
         if listed.returncode != 0:
@@ -507,7 +507,7 @@ class Allocator:
 
     def accept(self, heads: dict[str, str]) -> None:
         """Refuse any ledger that is not the last-seen head or a descendant of it (`verify`), then record the new
-        heads. A last-seen head that a floor records as purged, or an ancestor of one, is dropped instead (UG-18.3):
+        heads. A last-seen head that a floor records as purged, or an ancestor of one, is dropped instead:
         the floor holds every number it granted; so is one the clear's witness lists as deleted (ADR-13): a reinstall
         reads the numbers again from history."""
         marks = self.runtime.high_water()
@@ -571,7 +571,7 @@ class Allocator:
 
     def _awaiting_publication(self, marks: dict, heads: dict[str, str]) -> set[str]:
         """Registries whose last-seen head is a local ledger (or its ancestor) that the remote does not
-        hold yet: their remote state is judged by publishing (UG-17.4), not by the high-water mark."""
+        hold yet: their remote state is judged by publishing, not by the high-water mark."""
         if self.state.local_mode:
             return set()
         awaiting = set()
@@ -590,7 +590,7 @@ class Allocator:
         """The refusal of a ledger that is not the last-seen head `seen` or a descendant of it, `head` the one found.
         Its `next` restores `seen` (`restoring`) when the ref is absent or holds an ancestor of `seen`; when `head`
         carries another history it is the reset's plan that joins both (`joining`); when `seen` is `gone` from this
-        clone, which can push it no more, it is the reset's plan (UG-18)."""
+        clone, which can push it no more, it is the reset's plan."""
         found, why = head or "no ref", ""
         if gone:
             then = f"tessr ledger reset {operand(registry)} --plan"
@@ -679,8 +679,7 @@ class Allocator:
         return Settled(self._verdicts(writes, heads, written), heads, written)
 
     def _refusal(self, registry: str, result: Completed):
-        """A refused ledger write that left its ref where it was, with git's words for that ref (UG-18.2, *What a
-        refused push quotes*)."""
+        """A refused ledger write that left its ref where it was, with git's words for that ref."""
         ref = ledger.ledger_ref(registry)
         refusal = push_refusal(result, None if self.state.local_mode else self.remote, ref)
         message = {"E-GIT": "the local ledger ref could not be updated",
@@ -704,7 +703,7 @@ class Allocator:
         return head
 
     def publish(self, registry: str, local_head: str, remote_head: str | None, resets: dict[str, str]) -> str | None:
-        """Publish a local ledger (UG-17.4) and, in the same atomic push, the registry's local reset refs (UGD-18)
+        """Publish a local ledger and, in the same atomic push, the registry's local reset refs (UGD-18)
         less each name the fetched view of the remote holds at another commit; returns the ledger head read back.
 
         A name held at another commit is left out of the push: git's client refuses a whole `--atomic` push when one of
@@ -830,7 +829,7 @@ class Allocator:
         """Grant each Registry of `wanted` one number per title, consecutive and in the order given, in one Ledger
         commit per Registry, the commits written together (`write`); each grant records the locator and the blob of
         what the mint writes, as `render(number, title, day)` gives them (`day` the grant day the commit records, which
-        a shape's `granted` field holds, UG-14): by default a directory registry's entry file (`Registry.entry_bytes`);
+        a shape's `granted` field holds): by default a directory registry's entry file (`Registry.entry_bytes`);
         a file registry's row depends on the file's bytes, so its caller always passes `render`. `refuse(number,
         title)` judges each title against the number it would be granted, before the commit is built: with no
         `batches`, its first refusal raises `TitleRefused` and no number is allocated; with them, the refused title's

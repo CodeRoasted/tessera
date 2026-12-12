@@ -1,5 +1,5 @@
 """AC-225: the warm graph answers as a fresh build would (ADR-25.2.10); AC-226's engine read, a terminal line's
-`/v1/text-links` (UG-5.2); and AC-231: the semantic tokens and the Markdown preview's spans share one classification,
+`/v1/text-links`; and AC-231: the semantic tokens and the Markdown preview's spans share one classification,
 `/v1/citations` with and without `definitions`.
 
 Every test serves the real engine (`Engine`, its HTTP handler and a `Service`) in this process over a fixture clone and

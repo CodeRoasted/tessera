@@ -1,6 +1,6 @@
 """The names rule of a reset of the Global registry (ADR-34.2.4): a join of its Ledger histories by their names.
 
-A global row states no number (ADR-23.2.2), so the rows rule of a reset (UG-18.2) would release every global entry.
+A global row states no number (ADR-23.2.2), so the rows rule of a reset would release every global entry.
 The names rule replaces it:
 
 1. **An Entry is its locator** across the joined heads: the Declaring file and the slug of the name it was minted

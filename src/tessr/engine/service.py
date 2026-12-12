@@ -101,7 +101,7 @@ Refresh = Callable[[], "Fetched | None"]
 """A lazy fetch of the ledgers, run on the engine's serial queue (ADR-26.2.8): True when they were fetched. The engine
 gives one to `check`, `brief` and `resolve` asked by the CLI door alone; every other door's request gets None."""
 BIND_FIRST = "bind each first, as its own finding says: tessr check --tree worktree"
-"""The `next:` of a move or a migration refused while an entry is unbound or a candidate unregistered (UG-16.2)."""
+"""The `next:` of a move or a migration refused while an entry is unbound or a candidate unregistered."""
 MIGRATE_DIRTY = ("commit those changes in a commit that leaves out .tessera/registries.toml, then run it again: tessr "
                  "registry migrate {key}")
 """The `next:` of `E-REWRITE-DIRTY` for `registry migrate` (ADR-26.2.9, AC-49): the document's own changes committed
@@ -111,7 +111,7 @@ MOVE_DIRTY = "commit those changes, then run it again: "
 AGENTS_COMMIT = "Set up Tessera for agents"
 """The message of the commit `setup agents`'s `next` names (ADR-26.2.12)."""
 SYNC_COMMIT = "Record what tessr sync wrote"
-"""The message of the commit a sync's `next` names when it wrote files (`_synced_next`, UG-3)."""
+"""The message of the commit a sync's `next` names when it wrote files (`_synced_next`)."""
 VALIDATE_COMMIT = "Validate the draft"
 VALIDATE_WHY = "until this commit, the branch still drafts and cannot land"
 """Why the validation's commit is due (ADR-34.2.11.3), the clause its `next:` gives after the commit: the line
@@ -248,7 +248,7 @@ FINDING_LISTS = ("errors", "ignored", "unfinished", "debt")
 the plan, and `tessr check` lists the findings."""
 TITLE_MAX = 200
 _RECORDED = (((FOLLOWED, OTHER_KIND), "record-move"), ((RELINKED,), "relink"))
-"""What `sync` records on the default branch, in order (UG-9.2, UG-9.2): each entry followed or bound by a locator of
+"""What `sync` records on the default branch, in order: each entry followed or bound by a locator of
 the other storage kind, in one `record-move` commit, then each entry a `relink` line binds, in one `relink` commit."""
 HINT_TABLES = 4
 REASON_MAX = 200
@@ -267,8 +267,8 @@ class MintRequest:
 
     def command(self, key: str) -> str:
         """This request as a suggestion writes it under `key` (ADR-26.2.16): the title quoted, then its options in the
-        order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand as UG-20.1
-        writes it."""
+        order `--also "<title>"`…, `--alias <name>`…, `--in <path>`, `--provisional`, `--plan`, each operand
+        quoted."""
         return (f"tessr mint {key} {quoted(self.title)}" + "".join(f" --also {quoted(title)}" for title in self.also)
                 + "".join(f" --alias {operand(alias)}" for alias in self.aliases)
                 + (f" --in {operand(self.into)}" if self.into is not None else "")
@@ -308,7 +308,7 @@ the declared key, never the declaration of a global registry."""
 
 FOR_GOOD = {"key": "permanent", "prefix": "taken for good"}
 """What a declaration's `next:` says of each part it asks the reader to choose (ADR-26.2.19): a registry's key names
-its ledger and never changes; its prefix can be changed (UG-16.5), and one a ledger records stays that registry's."""
+its ledger and never changes; its prefix can be changed, and one a ledger records stays that registry's."""
 
 
 def _asked_registry(state: DesiredState, address: str) -> str | None:
@@ -341,7 +341,7 @@ def _typed(state: DesiredState, request: MintRequest, keys: list[str], next_acti
 
 
 def _global_only(state: DesiredState, key: str) -> TesseraError:
-    """A name's declaration aimed at a key that is not the global registry's (UG-12.1)."""
+    """A name's declaration aimed at a key that is not the global registry's."""
     if state.names is None:
         return fail("E-MINT-REGISTRY", key, "this project declares no global registry, so it binds no name",
                     "a [global] table on the default branch", "no [global] table", GLOBAL_DECLARE_NEXT)
@@ -438,8 +438,8 @@ def _kept_entry(desired: DesiredState, key: str | None, head: ledger.LedgerHead)
 def _retire_command(entry_id: str, by: str | None, reason: str, release: bool, force: bool, plan: bool,
                     now: bool = False) -> str:
     """`tessr retire` as a suggestion writes it (ADR-5.2): `entry_id` and `by` as given, already written as operands,
-    then its options in the order `--by`, `--reason`, `--release`, `--force`, `--now`, `--plan`, each operand as
-    UG-20.1 writes it."""
+    then its options in the order `--by`, `--reason`, `--release`, `--force`, `--now`, `--plan`, each operand
+    quoted."""
     return (f"tessr retire {entry_id}" + (f" --by {by}" if by is not None else "")
             + (f" --reason {operand(reason)}" if reason else "")
             + (" --release" if release else "")
@@ -448,7 +448,7 @@ def _retire_command(entry_id: str, by: str | None, reason: str, release: bool, f
 
 def _restore_confirmed(key: str, command: str, confirm: str | None, digest: str | None) -> None:
     """`E-RESTORE-CONFIRM` (ADR-34.2.3): a restore's apply with no key typed, another Registry's key, or no digest,
-    refused before anything is read or written, as a reset's (UG-18.1)."""
+    refused before anything is read or written, as a reset's."""
     from ..recovery import restore as restoring
 
     again = f"read the plan: {command} --plan; then confirm it with its digest: {command} --now --confirm {key} " \
@@ -483,7 +483,7 @@ def _record_lines(verb: str, previews: list, coordinate: str) -> str:
 
 
 def _bind_lines(registry: GlobalRegistry, number: int, previews: list, coordinate: str) -> str:
-    """The lines of a binding's ledger commit message (UG-12.1): what each name signed for."""
+    """The lines of a binding's ledger commit message: what each name signed for."""
     return "".join(f'bind "{item.name}" to {registry.entry_id(number)}: {item.counts()} at {coordinate}\n'
                    for item in previews)
 
@@ -771,7 +771,7 @@ class _Decided:
 
 def _naming(registry: Registry, files: list[str], held: dict[int, str] | None = None,
             records: dict[int, str] | None = None) -> tuple[detect.Proposal, tuple[str, ...], Registry]:
-    """The naming detection proposes for `registry` over its markdown `files` (UG-14.1): its template, its `exclude`,
+    """The naming detection proposes for `registry` over its markdown `files`: its template, its `exclude`,
     and the registry as proposed with both. `held`, the numbers a row of its Ledger binds, each to its locator, which
     are no duplicates; `records`, for a number two files state, the one its owner answered is the record, which the
     proposed `exclude` leaves a candidate (ADR-26.2.21)."""
@@ -922,7 +922,7 @@ def _unportable_error(reg: Registry, path: str) -> TesseraError | None:
 
 def provisional_text(entry_id: str, title: str, reg: Registry) -> bytes:
     """A provisional entry file: its heading and its shape's skeleton, a `granted` field left empty, since no number
-    is granted yet (UG-14)."""
+    is granted yet."""
     return (f"# {entry_id} — {title}\n" + skeleton(reg.shape, None, entry_id, reg.form)).encode("utf-8")
 
 
@@ -945,7 +945,7 @@ def _write_new(path: Path, data: bytes) -> bool:
 
 def _afar(refused: ConvergenceRefusal) -> TesseraError:
     """A convergence refusal about a registry a side effect's arguments do not name, each message prefixed with
-    it (UG-15.1)."""
+    it."""
     prefix = f"while converging registry {refused.registry} (not among your arguments): "
     diagnostics = [replace(diag, message=prefix + diag.message) for diag in refused.diagnostics]
     return TesseraError(diagnostics if refused.is_list else diagnostics[0])
@@ -1006,7 +1006,7 @@ def _keyed_prefixes(state: DesiredState) -> list[str]:
 
 
 def _check_pairs(pairs: list[tuple[str, str]]) -> None:
-    """`renumber`'s pairs, refused `E-CLI-USAGE` before any read (UG-8.4): two pairs with one `<from>`, or a
+    """`renumber`'s pairs, refused `E-CLI-USAGE` before any read: two pairs with one `<from>`, or a
     `<from>` equal to its `<to>`, which renumbers nothing and names the confirmation it may mean."""
     seen: set[str] = set()
     for source, target in pairs:
@@ -1065,7 +1065,7 @@ def _rewrites_json(rewrites: list[tuple[Citation, str]]) -> list[dict[str, Any]]
 
 
 def _unwritten(registry: Registry, source: str, target: str, found: str) -> TesseraError:
-    """A write sync could not make after a registry's commit was pushed (UG-3, AC-275): its numbers stay granted and
+    """A write sync could not make after a registry's commit was pushed (AC-275): its numbers stay granted and
     recorded in the map, sync stops there, and the next sync renames each draft to its recorded number."""
     draft = registry.draft_of(source)
     what = f"the draft {draft} could not be written at {target}" if draft is not None else f"{source} could not be rewritten"
@@ -1076,7 +1076,7 @@ def _unwritten(registry: Registry, source: str, target: str, found: str) -> Tess
 
 def _moves_conflict(line: int, source: str, target: str, verb: str = "renumber") -> TesseraError:
     """`renumber`'s refusal of a pair, or `confirm`'s of a confirmation, whose line would conflict with line `line` of
-    the moves file (UG-8.4, UG-8.4): one address, title and body, another target."""
+    the moves file: one address, title and body, another target."""
     return fail("E-MOVES-CONFLICT", movesfile.located(line), f"this line of the moves file moves {source} to another "
                 "target; nothing is written", f"one target per section, as this {verb} says {target}",
                 f"line {line} of {movesfile.MOVES_FILE}", movesfile.MOVES_NEXT + " first")
@@ -1105,7 +1105,7 @@ class Landed(NamedTuple):
 
 @dataclass
 class _Grant:
-    """One grant of a sync (UG-3): a draft (`kind` `draft`, `name` its Provisional id, `draft` where the tree states
+    """One grant of a sync: a draft (`kind` `draft`, `name` its Provisional id, `draft` where the tree states
     it) or a candidate an `adopt` line names (`kind` `adopt`, `name` the line's member, `candidate` as `adopt` records
     it); the moves file's lines naming it, which the sync consumes; a draft's title, and the bytes its row records (a
     draft file's, or its row's)."""
@@ -1135,7 +1135,7 @@ class _Edits:
     linked: dict[tuple[str, int, int], str] = field(default_factory=dict)
     targets: dict[str, str] = field(default_factory=dict)
     days: list[dict[str, Any]] = field(default_factory=list)
-    """Each grant day written on a draft's empty `granted` field line (UG-14): `{"draft", "name", "day", "path",
+    """Each grant day written on a draft's empty `granted` field line: `{"draft", "name", "day", "path",
     "line"}`, the path the entry has after the sync."""
 
 
@@ -1163,7 +1163,7 @@ class _Layout:
 
     def gaps(self, heads: dict[str, ledger.LedgerHead]) -> list[dict[str, Any]]:
         """Each run of numbers above a registry's counter and below the counter the sync leaves that no grant takes, a
-        stated number having skipped them (UG-3): `{"registry", "prefix", "from", "to"}`, the prefix the desired state
+        stated number having skipped them: `{"registry", "prefix", "from", "to"}`, the prefix the desired state
         the grants were numbered in declares, registries in key order, each one's runs ascending."""
         out: list[dict[str, Any]] = []
         for key, finals in self.finals.items():
@@ -1253,7 +1253,7 @@ def _created_rows(creating: naming_rows.Creation | None, viewed: ledger.LedgerHe
 
 def _declaring_rows(viewed: ledger.LedgerHead, judgement: naming_rows.NamesJudgement, members: list[str]
                     ) -> list[tuple[str, naming_rows.DeclaringRow]]:
-    """The declaring rows an `adopt` of the global registry's names acts on (UG-12.1), each with the member that names
+    """The declaring rows an `adopt` of the global registry's names acts on, each with the member that names
     it: `<file>#<name>`, the row of `<file>` whose name or aliases cell holds `<name>` (`E-ADOPT-MISSING` when none
     does); a declaring file named whole, every row of it holding a name no ledger row binds, in file order
     (`E-ADOPT-KNOWN` when none does)."""
@@ -1282,7 +1282,7 @@ def _declaring_rows(viewed: ledger.LedgerHead, judgement: naming_rows.NamesJudge
 
 def _day_edits(registry: Registry, draft: drafts.Draft, piece: bytes, day: str
                ) -> list[tuple[int, int, int, str, str]]:
-    """The edits that write `day` on a draft's empty `granted` field lines (UG-14), `piece` its bytes (a draft file,
+    """The edits that write `day` on a draft's empty `granted` field lines, `piece` its bytes (a draft file,
     or its row): for each `granted` field of the shape, its first field line when nothing follows the label, the rest
     of the line replaced by one space and the day, as `mint` writes it; a line holding a value is the author's. Each is
     (line of the file, start, end, replacement, field name)."""
@@ -1331,7 +1331,7 @@ def _numbered(registry: Registry, grants: list[_Grant], head: ledger.LedgerHead)
 
 def _draft_source(root: Path, draft: drafts.Draft) -> tuple[bytes, str]:
     """A draft file's bytes on the disk and the title its first line gives, `E-SYNC-CONFLICT` when that line no longer
-    carries its Provisional id (UG-3): found before any grant, so nothing is granted in any registry."""
+    carries its Provisional id: found before any grant, so nothing is granted in any registry."""
     data = (root / draft.path).read_bytes()
     first = data.split(b"\n", 1)[0].decode("utf-8", "replace").rstrip("\r")
     lead = f"# {draft.written}"
@@ -1355,7 +1355,7 @@ def _address_forms(registry: Registry) -> list[dict[str, Any]]:
 
 
 def _proposed_path(propose: Any) -> str:
-    """The path of a `check --propose` request (UG-14.4), refused `E-CLI-USAGE` unless it is a repository-relative
+    """The path of a `check --propose` request, refused `E-CLI-USAGE` unless it is a repository-relative
     POSIX path of the working tree, not under `.git`, carried with its proposed text."""
     path = propose.get("path") if isinstance(propose, dict) else None
     text = propose.get("text") if isinstance(propose, dict) else None
@@ -1414,7 +1414,7 @@ def _units(units: Any) -> str:
 
 def _occupied(paths: list[str]) -> TesseraError:
     """`move` or migrate pair 3 would write onto paths the working tree already holds, or two moves render one path
-    (UGD-7.1, UG-16.2)."""
+    (UGD-7.1)."""
     listed = ", ".join(paths)
     return fail("E-MIGRATE-TARGET", listed, "the plan would write onto paths the working tree already holds",
                 "free target paths", listed, "choose another target or move what is there, then plan again")
@@ -1650,7 +1650,7 @@ class Service:
         """The judged tree, the configuration that judges it, chosen as `check` chooses it (UGD-7.1): the desired
         state, or the judged tree's own during a schema bump, a relocation or a declaration, and that choice's
         configuration line; a tree `check` would not judge past C1 refuses with C1's defects. `git` is the view the
-        tree is read through (the identity of cited sections reads `history_git`, UG-19.2); `opened`, a tree an
+        tree is read through (the identity of cited sections reads `history_git`); `opened`, a tree an
         earlier judgement of the request read, judged again in place of the one `tree_label` names now."""
         return self._configured(self._reach(tree_label, overlay, git, opened))
 
@@ -1718,7 +1718,7 @@ class Service:
                   every: bool = False, fetched: bool = False, record: bool = True,
                   new_ledgers: frozenset[str] = frozenset()) -> tuple[list[converge.Action], dict[str, str]]:
         """Converge every registry (ADR-1). `named` are the registries a side effect's arguments name: a refusal
-        about any other one says so (UG-15.1), the fetch's refusal of a regressed ledger among them (ADR-2.2); None for a
+        about any other one says so, the fetch's refusal of a regressed ledger among them (ADR-2.2); None for a
         verb naming no registry. A registry whose ref holds no ledger head of it is planned nothing while every other
         one converges (ADR-1.2): `every`, for `tessr setup converge` and its plan, refuses it at its ref once the others
         have; any other verb leaves the refusal to that registry's own reads, once its own checks pass. `fetched`: the
@@ -1818,7 +1818,7 @@ class Service:
 
     def _judged_view(self, state: DesiredState, tree: Tree) -> dict[str, ledger.LedgerHead | None]:
         """The ledger heads `tree` is judged against, as `check` judges it: an absent ledger's projection where
-        it decides the tree (UG-7.1), so `resolve`, `brief` and the language server never contradict `check`. A clone
+        it decides the tree, so `resolve`, `brief` and the language server never contradict `check`. A clone
         that lacks the history an absent ledger's initialisation reads refuses `E-RESOLVE-SHALLOW` (ADR-5.2), never
         reads that ledger as one that granted nothing."""
         projection = checking.project(self.git, self.index, state, tree, self._ledgers_read(state))
@@ -1845,7 +1845,7 @@ class Service:
         """Each registry's counter, ledger and epoch are read from its ledger head as last fetched (or local), the
         view `check`, `resolve` and `brief` judge against, never from the high-water mark: a clone whose ledger refs
         were fetched by git alone has heads in its view and no mark yet. A registry's pending count is what sync would
-        grant in it (UG-3): the Provisional ids the working tree states that the head's map does not hold, and the
+        grant in it: the Provisional ids the working tree states that the head's map does not hold, and the
         `adopt` lines of the working tree's moves file whose candidate the working tree holds and no row binds. With a
         remote and no declared Registry's Ledger in the clone, the ledgers were never fetched (ADR-26.2.4): each
         Registry's `fetched` is false, its counter unknown, and `next` the refresh then `status` again; `refresh`, the
@@ -1991,7 +1991,7 @@ class Service:
                 "since_adoption": findings - sum(item["at_adoption"] for item in by_file) if known else None}
 
     def _age_notices(self, state: DesiredState, view: dict[str, str]) -> list[dict[str, Any]]:
-        """The age notices (UG-13.4): one per entry of a registry declaring `max_age` that the default branch's
+        """The age notices: one per entry of a registry declaring `max_age` that the default branch's
         commit C holds (bound or followed), whose age, C's committer day minus the grant day its ledger head records
         (both UTC), is more than `max_age`; by registry key, then number. A function of C and the ledger heads: no
         clock and no working tree is read."""
@@ -2026,7 +2026,7 @@ class Service:
         return notices
 
     def _shape_notices(self, state: DesiredState, view: dict[str, str]) -> list[dict[str, Any]]:
-        """The shape notices (UG-14.3): one per registry whose shape the desired state enforces on new entries only,
+        """The shape notices: one per registry whose shape the desired state enforces on new entries only,
         judged at the default branch's commit against the ledger heads as last fetched (or local)."""
         if not any(rollout.staged(registry) for registry in state.registries.values()):
             return []
@@ -2051,7 +2051,7 @@ class Service:
         return notices
 
     def _view_notices(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, Any]]:
-        """The view notices (UG-10.2): one per registry, by key, whose ledger in the view stands below the greatest
+        """The view notices: one per registry, by key, whose ledger in the view stands below the greatest
         number the default branch's commit C states (`_stated_above`); its `next` fetches, then claims a number the
         fetch leaves above by adopting the Registry's storage (ADR-26.2.21): a number a file states is a file to adopt,
         never a wrong id."""
@@ -2062,8 +2062,8 @@ class Service:
                 for key, above in self._stated_above(state, heads).items()]
 
     def _stated_above(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> dict[str, set[int]]:
-        """For each registry, by key, the numbers the default branch's commit C states above its ledger in the view
-        (UG-10.2), the registries C states none above left out: the test of `tessr status`'s view notice, and the count
+        """For each registry, by key, the numbers the default branch's commit C states above its ledger in the view, the
+        registries C states none above left out: the test of `tessr status`'s view notice, and the count
         of `notice[sync]` (ADR-26.2.7). A function of C's tree and the ledger heads: no clock, no network and no
         history (so not `judge`, which walks it), and a shallow clone gets the same answer. None in local mode."""
         if state.local_mode or state.coordinate is None:
@@ -2081,8 +2081,7 @@ class Service:
         return found
 
     def _reset_ids(self, state: DesiredState, key: str) -> list[int]:
-        """The epochs of the registry's reset refs this clone holds: its own, and in remote mode the fetched ones
-        (UG-18.2)."""
+        """The epochs of the registry's reset refs this clone holds: its own, and in remote mode the fetched ones."""
         prefixes = [f"{ledger.RESET_PREFIX}{key}/"]
         if not state.local_mode:
             prefixes.append(f"{ledger.FETCHED_RESET_PREFIX}{state.remote}/{key}/")
@@ -2090,7 +2089,7 @@ class Service:
         return sorted(epoch for epoch in found if epoch is not None)
 
     def validate(self, source: str) -> dict[str, Any]:
-        """`tessr setup validate [--worktree]` (UG-15.1, Q1): the configuration alone, each defect of the default
+        """`tessr setup validate [--worktree]` (Q1): the configuration alone, each defect of the default
         branch's at its own key and with its own `next`, the validation asked for; every tree judgement is
         `check`'s. The default branch's validation carries its `configuration`, the line's default form, which names a
         working tree's configuration that differs and takes effect once it lands (ADR-32.2.11)."""
@@ -2115,7 +2114,7 @@ class Service:
             lambda registry, tree: judge(self.history_git, registry, heads[registry.key], tree, self.index))
 
     def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> identity.Report:
-        """The identity of cited sections in `tree` (UG-8.4); a citation that cannot be judged (a shallow
+        """The identity of cited sections in `tree`; a citation that cannot be judged (a shallow
         boundary, grafts) refuses with exit 2, whatever else is found."""
         report = self._citation_judge(state, heads).judge(tree)
         cannot = report.errors + [verdict.diagnostic for verdict in report.verdicts if verdict.kind == identity.SHALLOW]
@@ -2127,7 +2126,7 @@ class Service:
               units: str | None = None, propose: dict[str, Any] | None = None,
               fetched: bool = False, refresh: Refresh | None = None, files: bool = False, first: bool = False,
               hook: bool = False) -> dict[str, Any]:
-        """`tessr check [--tree …] [--changed] [--fetched]` (UG-7.1): reads the ledgers as last fetched, writes nothing.
+        """`tessr check [--tree …] [--changed] [--fetched]`: reads the ledgers as last fetched, writes nothing.
         `first`, the request's `"first": true`, which the CLI door's `check` and commit hook send: a tree declaring the
         first configuration while the default branch holds none is judged by its own (ADR-8.2); the editor's
         diagnostics, which send none, keep the refusal (AC-222). `hook`, the commit hook's `"hook": true`: the Desired
@@ -2138,14 +2137,14 @@ class Service:
         `unfinished_files`, the same count of the Unfinished findings, when there is one; and `paths`,
         per error in its order, that path, or None for a finding located in no file of the tree (`NOWHERE`): the
         summary's folders and `--path`'s selection read it (ADR-32.2.10).
-        `fetched` (`--fetched`, UG-1.2) is the caller's statement that the ledgers were fetched just before: it
+        `fetched` (`--fetched`) is the caller's statement that the ledgers were fetched just before: it
         changes only the `next:` of an id above the fetched counter, never verified.
         `index_file` is the index a pre-commit hook judges (`GIT_INDEX_FILE`), for the staged tree only;
         `overlay` holds the editor buffers that overlay the working tree (UGD-5); with `changed`, each buffer's path
         is judged as a changed path is, changed or not (ADR-25.2.6.1). With `units`, the
         response adds `ranges`: per error, its path, line, start and end in those units, the whole citation or
         zero-padded lookalike it is located at, else a zero-width range at its location, or None for an error
-        located in no file of the tree (AC-224). `propose` (`{"path", "text"}`, UG-14.4) judges the working tree with that
+        located in no file of the tree (AC-224). `propose` (`{"path", "text"}`) judges the working tree with that
         file's proposed text as the staged tree would be judged once it was written and staged, scoped as
         `--changed`; it takes no other tree, no editor buffer, no index file and no full judgement (UGD-21).
         `refresh`, the CLI door's lazy fetch (ADR-26.2.8), is run at most once, when the judgement holds a finding
@@ -2288,7 +2287,7 @@ class Service:
     def _fix_plan(self, errors: list[Diagnostic], shapes: list[Diagnostic], unfinished: list[Diagnostic],
                   outcome: dict[str, Any], debt: list[Diagnostic], scope: Callable[[str], bool] = lambda path: True,
                   paths: list[str] | None = None) -> tuple[dict[str, bytes], set[str]]:
-        """`tessr fix`'s additions to `outcome` (ADR-26.2.5, UG-8.4): `fix_plan`, the diff of every finding holding
+        """`tessr fix`'s additions to `outcome` (ADR-26.2.5): `fix_plan`, the diff of every finding holding
         exactly one rewrite that is no answer of a choice (`Diagnostic.choice`, ADR-7.2), with the counts planned and
         not planned; `rewrites`, one `{"location", "code", "rewrites", "planned"}` per finding of the judgement or
         unfinished finding holding a rewrite, `planned` true when the diff holds its rewrite and false for one of a
@@ -2369,9 +2368,9 @@ class Service:
     def brief(self, argument: str, tree_label: str, overlay: dict[str, str] | None = None,
               short: bool = False, listed: Any = None, refresh: Refresh | None = None,
               offset: int | None = None, named: bool = False) -> dict[str, Any]:
-        """`tessr brief [--short] <term> [--tree …]` (UG-4): reads the ledgers as last fetched, or as the CLI door's
+        """`tessr brief [--short] <term> [--tree …]`: reads the ledgers as last fetched, or as the CLI door's
         lazy fetch brings them (`_lazily`), writes nothing; the short brief is the long one with its coverage and its
-        neighbours as counts, a row's cites listed (UG-4.2, ADR-10.2). `listed`, one of `BRIEF_LISTS` (the MCP door's `list`, UG-6.4),
+        neighbours as counts, a row's cites listed (ADR-10.2). `listed`, one of `BRIEF_LISTS` (the MCP door's `list`),
         answers the long brief's coordinate, node line and that one list alone (`briefing.listed`,
         `briefing.neighbour_page`); `offset`, given without bounds by the command line's `--list`, pages a neighbour
         list by `briefing.PAGE` items. `listed` with `short` is refused, as is any other value, before anything is
@@ -2423,7 +2422,7 @@ class Service:
         return answer
 
     def hint(self, text: str, tree_label: str) -> dict[str, Any]:
-        """`POST /v1/hint` (ADR-22, UG-6.3): the declared addresses a prompt names, in the judged tree (the working
+        """`POST /v1/hint` (ADR-22): the declared addresses a prompt names, in the judged tree (the working
         tree), stamped with that tree's coordinate; reads the ledgers as last fetched, writes nothing, and never
         writes or logs the prompt's text."""
         with self._hint_prompts:
@@ -2508,7 +2507,7 @@ class Service:
     # -- the registry reads: kinds and list (UGD-21, ADR-12.2) ---------------------------------------------
 
     def kinds(self) -> dict[str, Any]:
-        """`GET /v1/kinds` (the MCP door's `kinds`, UG-6.4): every declared registry in key order, with its counter
+        """`GET /v1/kinds` (the MCP door's `kinds`): every declared registry in key order, with its counter
         and row counts by state from its ledger as last fetched (or local), and the address forms it serves; reads
         only."""
         state = self.desired()
@@ -2581,9 +2580,9 @@ class Service:
         return {**listed, "kind": kind, **self._ledger_digest(state)}
 
     def list_entries(self, key: str, tree_label: str, offset: int) -> dict[str, Any]:
-        """`POST /v1/list` (the MCP door's `list`, UG-6.4): every allocated number of one registry, ascending, with its
+        """`POST /v1/list` (the MCP door's `list`): every allocated number of one registry, ascending, with its
         title, its state as `resolve` judges it in that tree, its path and the line of its root; `offset` drops the
-        numbers before that position (a bounded request's offset is the bounds' own, UG-6.4)."""
+        numbers before that position (a bounded request's offset is the bounds' own)."""
         tree, state, configuration = self.judged(tree_label)
         return self._entries(tree, state, configuration, key, offset, self._judged_view(state, tree))
 
@@ -2651,7 +2650,7 @@ class Service:
                 "fetched": None, "kinds": self._kind_rows_in(state, projection.heads),
                 **knowledge.answer(graph, outcome.errors, untracked, outcome.foreign)}
 
-    # -- the LSP door's reads (UG-5.1, UGD-21) ---------------------------------------------------------
+    # -- the LSP door's reads (UGD-21) ---------------------------------------------------------
 
     def _graph(self, overlay: dict[str, str] | None) -> briefing.Graph:
         """The working tree with the editor buffers overlaid, its entries and its citation table."""
@@ -2763,7 +2762,7 @@ class Service:
         return digest.digest()
 
     def _build_lenient_graph(self, buffers: dict[str, bytes]) -> tuple[briefing.Graph | None, checking.Reach]:
-        """The LSP door's hover, definition, references, completion and semantic tokens (UGD-7.1, UG-1.4): the
+        """The LSP door's hover, definition, references, completion and semantic tokens (UGD-7.1): the
         graph `_graph` reads, and the working tree's `checking.Reach`, which says whether the default branch's
         configuration stands in for the working tree's (it is not `readable`) and whether `check` judges its
         citations. A working tree whose `.tessera/` is unreadable (C1's E-CONFIG-SYNTAX, -SCHEMA,
@@ -2806,7 +2805,7 @@ class Service:
     def locate(self, body: dict[str, Any]) -> dict[str, Any]:
         """`POST /v1/locate`: hover's card and definition's location for the citation or node at a position, and
         whether they were read with the default branch's configuration (`unreadable_configuration`);
-        `{UNANSWERED: True}` when no configuration can be read (UG-1.4)."""
+        `{UNANSWERED: True}` when no configuration can be read."""
         graph, reach = self._lenient_graph(body.get("overlay"))
         if graph is None:
             return {UNANSWERED: True}
@@ -2849,12 +2848,12 @@ class Service:
         return foreign_scopes.card_of(view, found, shown)
 
     def text_links(self, body: dict[str, Any]) -> dict[str, Any]:
-        """`POST /v1/text-links` (UG-5.2, terminal links): the links of one text (a terminal line, a reply's lines),
+        """`POST /v1/text-links` (terminal links): the links of one text (a terminal line, a reply's lines),
         its first `hints.INPUT_BYTES` bytes read as the hint reads a prompt's (`hints.judged_text`), each with its
         offsets in `units` and its `kind` as the editor's semantic tokens classify it (`navigation.text_links`:
         `opens`, `refused`, `retired`, the working tree's `check.Reach` judging the refusals), one that opens with
         its card and definition as `/v1/locate` answers them, read from the warm graph (`_lenient_graph`);
-        `{UNANSWERED: True}` when no configuration can be read (UG-1.4). Its `coordinate` is the
+        `{UNANSWERED: True}` when no configuration can be read. Its `coordinate` is the
         default-branch commit every response carries (`Engine.read`), as `/v1/locate`'s is, never the working tree's
         stamp: the door consumes the answer within the request and never reads it, so no `git status` and no
         `hash-object` (UGD-21, the coordinate)."""
@@ -2873,7 +2872,7 @@ class Service:
         """`POST /v1/citers`: the citers of an address, or of the node or resolving citation at a position
         (`navigation.reference_target`: no address on a citation that does not resolve, AC-83). `stamped` (an
         answer through the MCP door, UGD-21) carries the coordinate stamp of the tree it read
-        (UG-4.3) in place of the default-branch commit, and refuses an unreadable working-tree configuration;
+        in place of the default-branch commit, and refuses an unreadable working-tree configuration;
         the LSP door's answer is read as `_lenient_graph` reads, `{UNANSWERED: True}` when no configuration can
         be read."""
         graph = self._graph(body.get("overlay")) if stamped else self._lenient_graph(body.get("overlay"))[0]
@@ -2896,7 +2895,7 @@ class Service:
 
     def cites(self, address: str) -> dict[str, Any]:
         """`POST /v1/cites` (UGD-21): the brief's cites of the node at `address`, in the working tree, stamped
-        with that tree's coordinate (UG-4.3), as the brief is."""
+        with that tree's coordinate, as the brief is."""
         graph = self._graph(None)
         foreign = foreign_scopes.foreign_argument(address, graph.state)
         if foreign is not None:
@@ -2962,7 +2961,7 @@ class Service:
         that cite a retired entry whose file or row is gone, carrying `retired`, or that `check` refuses where they
         stand, carrying `refused`; and of its definition spans, each carrying `declaration` (UGD-5); with
         `"definitions": true`, each citation that opens also carries its `definition` as `/v1/locate` answers it (the
-        Markdown preview's spans, UG-5.2); `{UNANSWERED: True}` when no configuration can be read. Both are served
+        Markdown preview's spans); `{UNANSWERED: True}` when no configuration can be read. Both are served
         from the file's classification the warm graph keeps per path and unit (`Graph.classification`,
         AC-231), computed by the first of them on that graph."""
         graph, reach = self._lenient_graph(body.get("overlay"))
@@ -2995,7 +2994,7 @@ class Service:
         return self.brief(term, "worktree", body.get("overlay"), named=body.get("named") is True)
 
     def hooks_install(self, plan: bool = False) -> dict[str, Any]:
-        """`tessr setup hooks` (UG-7.5, ADR-26.2.18): the `pre-commit` and the `pre-merge-commit` hook, each `exec tessr
+        """`tessr setup hooks` (ADR-26.2.18): the `pre-commit` and the `pre-merge-commit` hook, each `exec tessr
         system pre-commit` under `git rev-parse --git-path hooks`, byte-determined by the hook and the tool version. Each
         path is judged alone, in `HOOKS`' order: one that is free, or holds a hook Tessera wrote, is written; one that
         holds another hook is never written, and is listed `unchanged` when it carries the gate's verdict (`_gate`),
@@ -3069,7 +3068,7 @@ class Service:
         return script.startswith(_hook_marker(HOOKS[0])) or _gate(script, HOOKS[0]).recognised
 
     def renumber(self, plan_only: bool, pairs: list[tuple[str, str]]) -> dict[str, Any]:
-        """`tessr fix renumber <from>=<to>… [--plan]` (UG-8.4, ADR-26.2.5): rewrite every citation of each `<from>`
+        """`tessr fix renumber <from>=<to>… [--plan]` (ADR-26.2.5): rewrite every citation of each `<from>`
         refused E-CITE-IDENTITY to its `<to>` (none for `-`), and append each move to the working tree's moves file
         (`moves.SectionMove`), refused `E-MOVES-CONFLICT` before any write where a line it holds gives the same section
         another target. It writes no ledger and needs no remote, never a commit nor the git index. It judges with
@@ -3132,7 +3131,7 @@ class Service:
 
     def _moved_already(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                        held: movesfile.Moves, pairs: list[tuple[str, str]]) -> None:
-        """`E-MOVES-CONFLICT` before any write (UG-8.4) for a pair that would write no line, because a `section` line
+        """`E-MOVES-CONFLICT` before any write for a pair that would write no line, because a `section` line
         of the moves file already covers every break of its `<from>` (no Citation of it is refused `E-CITE-IDENTITY`
         at it), when a line covering one of its citations names another target: the line is found by the key the
         Citation's lineage held where the move covered it (`identity.Verdict.moved`), address, title and body, as
@@ -3158,11 +3157,11 @@ class Service:
     def _renumber_target(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: WorktreeTree,
                          target: str, adoption: str | None) -> None:
         """`E-RENUMBER-TARGET` before any work for a `<to>` that does not parse or resolve in the working tree, for
-        every pair (UG-8.4, UG-18.2): parsed first, so no operand reaches the resolver unparsed, an operand that is no
+        every pair: parsed first, so no operand reaches the resolver unparsed, an operand that is no
         Address, no Provisional id and not `-`, an Address or a Provisional id of a prefix no ledger declares, and a
         Provisional id no draft of the working tree states are each refused as such; any other `<to>` is resolved, an
         Address of a draft the tree states included, its refusal named. `adoption`, for a released `<from>`, is the
-        adoption UG-18.2 names, every refusal's `next:` (`released.adoption_next`)."""
+        adoption, every refusal's `next:` (`released.adoption_next`)."""
         if target == movesfile.DROPPED:
             return
         head = target.split(".", 1)[0]
@@ -3238,13 +3237,13 @@ class Service:
 
     def _stale_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                         tree: WorktreeTree) -> tuple[list[tuple[Citation, str]], set[str]]:
-        """Renumber's planner with no pair (UG-8.4): every Citation of the working tree, outside a recorded path, that
+        """Renumber's planner with no pair: every Citation of the working tree, outside a recorded path, that
         `check --tree worktree` refuses `E-CITE-STALE` with exactly one rewrite, with the Address it is rewritten to, in
         location order: a section its lineage moved (UGD-8.3), a Provisional id the ledger's map records, to its final
-        id (UG-1.2), and a token written in a former prefix, to the declared one (ADR-1.2), never a token of a prefix
+        id, and a token written in a former prefix, to the declared one (ADR-1.2), never a token of a prefix
         two ledgers own; never one onto an Entry the tree reads removed or retired, which `check` offers as a choice
         (ADR-26.2.24.1). With them, the paths whose change those rewrites follow (`Rewrite.follows`): a lineage's, and
-        the moves file for a released id's Citation its lines rewrite (UG-18.2)."""
+        the moves file for a released id's Citation its lines rewrite."""
         report = self._identity(state, heads, tree)
         follows = {verdict.citation.location: verdict.diagnostic.rewrites[0].follows for verdict in report.verdicts
                    if verdict.kind == identity.STALE and verdict.diagnostic is not None}
@@ -3317,7 +3316,7 @@ class Service:
         return parsed is not None and parsed.prefix in former
 
     def readdress(self, plan_only: bool, source: str | None, target: str | None) -> dict[str, Any]:
-        """`tessr fix name ["<old name>" "<new name>"] [--plan]` (ADR-23.2.4, UG-12.1): rewrite every citation of
+        """`tessr fix name ["<old name>" "<new name>"] [--plan]` (ADR-23.2.4): rewrite every citation of
         a retired name the working tree no longer declares, those a staged tree refuses `E-CITE-NAME-RETIRED`, to the
         successor the ledger records for it, or every such citation of `<old name>` to `<new name>`, an active name.
         Exactly the matched span is replaced, written on one line; history, a block quote, markdown code, a file read
@@ -3362,7 +3361,7 @@ class Service:
                 **({"configuration": configuration} if plan_only else {})}
 
     def confirm(self, addresses: list[str], plan_only: bool) -> dict[str, Any]:
-        """`tessr fix confirm <address>… [--plan]` (UG-8.4, ADR-6.2). For each Address, in the order given: per distinct
+        """`tessr fix confirm <address>… [--plan]` (ADR-6.2). For each Address, in the order given: per distinct
         (title before the breaking step, title after it, body before it) of its citations refused E-CITE-IDENTITY whose
         lineage broke at it, with a node there after the step, the line
         `confirm\t<address>\t<from-title>\t<to-title>\t<body>` (`movesfile.Confirmation`), the node now there being
@@ -3439,7 +3438,7 @@ class Service:
         return next(reg for reg in state.registries.values() if reg.prefix == prefix)
 
     def resolve(self, address: str, tree_label: str, refresh: Refresh | None = None) -> dict[str, Any]:
-        """One address against one judged tree (UG-20.3); reads the ledgers as last fetched, or as the CLI door's lazy
+        """One address against one judged tree; reads the ledgers as last fetched, or as the CLI door's lazy
         fetch brings them (`_lazily`), writes nothing."""
         return self._lazily(tree_label, None, refresh, False,
                             lambda reach, configuration, fetched: {
@@ -3561,7 +3560,7 @@ class Service:
     # -- side effects --------------------------------------------------------------------
 
     def converge(self, plan_only: bool, new_ledgers: list[str], command: str = "tessr setup converge") -> dict[str, Any]:
-        """`tessr setup converge [--plan] [--new-ledger <key>]…` (UG-15.1, ADR-26.2.18): every Registry's convergence,
+        """`tessr setup converge [--plan] [--new-ledger <key>]…` (ADR-26.2.18): every Registry's convergence,
         then the `merge-union` action of each table-row file whose line the block of `.gitattributes` lacks
         (`attributes.written`), each Registry in key order, then the Global registry. `next` is the commit of
         `.gitattributes` while the file is not committed as written (`_attributes_next`); a plan writes nothing and
@@ -3636,13 +3635,13 @@ class Service:
         return self._named_next(state, [], attributes.MESSAGE, landed=landed, held=name)
 
     def fetch(self, plan_only: bool, rebuild: bool = False) -> dict[str, Any]:
-        """`tessr system fetch [--plan]` (ADR-2.2, UG-17.1): one `git fetch --prune` of the working tree's `allocator.remote`,
+        """`tessr system fetch [--plan]` (ADR-2.2): one `git fetch --prune` of the working tree's `allocator.remote`,
         its default branch and the refspecs a mint fetches (`ledger.fetch_argv`), then what a mint does after its own
         fetch and nothing more: every Ledger head is checked against this clone's high-water mark, `E-ALLOC-REGRESSION`
         refusing before any mark moves and keeping the fetched refs, and each mark moves to its head. It writes no
         Ledger, no file of the tree and no branch of the user's. `--plan` answers the command and runs nothing. Each
         ref is answered before and after, None for a ref it did not hold or no longer holds; in Local mode there is
-        nothing to fetch (`{"mode": "local"}`), and the act's answer says `"mode": "remote"` (UG-17.1). The foreign
+        nothing to fetch (`{"mode": "local"}`), and the act's answer says `"mode": "remote"`. The foreign
         scopes are fetched after it, beside the serial queue (`fetch_scopes`). `rebuild` (`--rebuild-marks`,
         ADR-34.2.7) first writes a High-water file that does not read again (`_rebuilt_marks`), then fetches as ever.
 
@@ -3802,7 +3801,7 @@ class Service:
 
     def mint(self, requests: list[MintRequest]) -> list[dict[str, Any] | TesseraError]:
         """Serve a group of mint requests in one operation: one convergence, then one ledger commit per
-        registry granting every number of that registry's requests, in request order (UG-10.2). A request with
+        registry granting every number of that registry's requests, in request order. A request with
         `--also` is a batch (RUL-193.4): its titles, its own first, then each `--also` title as typed, take
         consecutive numbers of its one Registry in that commit, and a refusal of any one of them refuses them all
         before any number is granted (`_batches`, `_spread`). The commits of every Registry are pushed in one push
@@ -3911,7 +3910,7 @@ class Service:
                requests: list[MintRequest], owners: list[int], renders: dict[str, Any],
                outcomes: list[dict[str, Any] | TesseraError | None], first: First | None,
                named: frozenset[str]) -> None:
-        """Grant each Registry of `groups` its requests' numbers, one Ledger commit each, in order (UG-10.2), the
+        """Grant each Registry of `groups` its requests' numbers, one Ledger commit each, in order, the
         commits pushed together (`Allocator.mint`, ADR-2.2, *One push for several ledgers*), after one convergence: on a
         fetch of its own, or, after a first push (`_mint_first`), on what its read-back brought, the registries of
         `groups` then those that lost it, whose retries go on from that read-back within the budget counted from that
@@ -4144,7 +4143,7 @@ class Service:
         line = f"{joined} && {landing}" if landing.startswith(("git ", "tessr ")) else f"{joined}; then {landing}"
         return f"number those records in {reg.key}, each under the number its name states: {line}"
 
-    # -- the global registry's declarations (UG-12.1) ------------------------------------------------------------
+    # -- the global registry's declarations ------------------------------------------------------------
 
     def mint_plan(self, request: MintRequest) -> dict[str, Any]:
         """`tessr mint <registry> "<title>" --plan` (ADR-26.2.24.3): for the global registry, the preview of its names;
@@ -4216,7 +4215,7 @@ class Service:
                     **({"drafting": True} if self._drafts_every_act(state) else {})}
 
     def declare(self, request: MintRequest, plan_only: bool) -> dict[str, Any] | TesseraError:
-        """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]` (UG-12.1): refuse every name the
+        """`tessr mint <global> "<name>" [--alias <name>]… [--in <file>] [--plan]`: refuse every name the
         grammar, the ledger or the working tree refuses before any number is allocated, preview every citation each
         name would make, and, without `--plan`, grant the next number and bind every name to it in one ledger commit
         signed by its author, whose message records the counts, then write the row. The working tree's refusals and
@@ -4303,7 +4302,7 @@ class Service:
                 "provisional": False, "ledger": commit, "names": [item.to_json() for item in previews]}
 
     def adopt_names(self, members: list[str], plan_only: bool, drafted: dict[str, str] | None = None) -> dict[str, Any]:
-        """`tessr adopt <file>[#<name>]… [--plan]` (UG-12.1, ADR-23.2.2): bind every name of the declaring row that
+        """`tessr adopt <file>[#<name>]… [--plan]` (ADR-23.2.2): bind every name of the declaring row that
         writes `<name>` and that no ledger row binds, to the entry another name of the row is bound to, or to the next
         number when none is; a declaring file named whole, every row of it holding such a name, in file order. One
         signed ledger commit per row, its message recording each name's counts. Every row's refusals are found before
@@ -4631,7 +4630,7 @@ class Service:
                      mode=stat.S_IMODE(full.stat().st_mode))
 
     def _signer(self) -> bytes:
-        """The author of a signed ledger act, a name's binding (UG-12.1): git's author identity in this clone."""
+        """The author of a signed ledger act, a name's binding: git's author identity in this clone."""
         found = self.git.run("var", "GIT_AUTHOR_IDENT")
         if found.returncode != 0:
             raise fail("E-GIT", "git var GIT_AUTHOR_IDENT", "a name's binding is signed by its author, and git names none",
@@ -4641,8 +4640,8 @@ class Service:
         return found.stdout.strip()
 
     def _locator_refusal(self, reg: Registry):
-        """What refuses a directory registry's title against the number it would be granted, before the ledger moves
-        (UG-16.1): a rendered locator that is not portable, `E-MINT-TITLE`; an entry path equal to a tracked path of the
+        """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
+        rendered locator that is not portable, `E-MINT-TITLE`; an entry path equal to a tracked path of the
         storage under full case folding and NFC, `E-MINT-EXISTS`."""
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
@@ -4664,8 +4663,8 @@ class Service:
                            pending: list[int], refuse: Callable[[int, str], TesseraError | None]
                            ) -> dict[int, TesseraError]:
         """Each pending request refused before any number is taken, for the number it expects at `head` (the ledger as
-        just fetched): first by `refuse`, the locator's refusal (`_locator_refusal`); then `E-MINT-EXISTS` (UG-1.2,
-        AC-13) when its entry path already holds a file, tracked or not. Nothing is granted for a refused request, and
+        just fetched): first by `refuse`, the locator's refusal (`_locator_refusal`); then `E-MINT-EXISTS` (AC-13) when
+        its entry path already holds a file, tracked or not. Nothing is granted for a refused request, and
         the requests after it expect the numbers it would have taken. The locator's refusal comes first so that a
         tracked file equal to the entry path under case folding is named as such on every disk (AC-187): a
         case-folding disk also finds that file at the entry path itself."""
@@ -4705,7 +4704,7 @@ class Service:
         return path.read_bytes() if path.is_file() and not path.is_symlink() else None
 
     def _check_row(self, reg: Registry, title: str, planned: set[str]):
-        """Refuse a mint into a file registry before any number is allocated (UG-12.2): a table-row file
+        """Refuse a mint into a file registry before any number is allocated: a table-row file
         without a row table (`E-MINT-NO-TABLE`), a text key the file or this group already holds
         (`E-MINT-EXISTS`). Returns the rendering of the rows this registry's mint writes."""
         form = reg.rows
@@ -4737,7 +4736,7 @@ class Service:
         return render
 
     def _write_row(self, reg: Registry, minted: Minted, title: str) -> dict[str, Any] | TesseraError:
-        """Write a minted row into the registry's file (UG-12.2): a heading row appended at its end (the
+        """Write a minted row into the registry's file: a heading row appended at its end (the
         file created with the row alone when absent), a table row inserted after the last body row of its
         last row table."""
         try:
@@ -4750,12 +4749,11 @@ class Service:
 
     @staticmethod
     def _heading_row(reg: Registry, entry_id: str, title: str, granted: str | None) -> bytes:
-        """A minted heading row: its heading and its shape's skeleton (UG-14)."""
         return (rowform.heading_row_bytes(reg.rows, entry_id, title)
                 + skeleton(reg.shape, granted, entry_id, reg.form, reg.rows.level).encode("utf-8"))
 
     def _check_count(self, reg: Registry, planned: list[int]) -> None:
-        """`E-MINT-COUNT` before any number is allocated (UG-14.4): the working tree already holds `max_entries`
+        """`E-MINT-COUNT` before any number is allocated: the working tree already holds `max_entries`
         entries of the registry, counting the mints this group already plans into it."""
         cap = reg.shape.max_entries if reg.shape is not None else None
         if cap is None:
@@ -4833,7 +4831,7 @@ class Service:
             raise refusal
 
     def _mint_provisional(self, reg: Registry, title: str) -> dict[str, Any]:
-        """A Provisional id, `<PREFIX>-draft-<clone6>-<k>` (UG-3): a directory registry's draft is the file named after
+        """A Provisional id, `<PREFIX>-draft-<clone6>-<k>`: a directory registry's draft is the file named after
         it, whatever the file-name template; a file registry's draft is a row carrying it where the id is written (a row
         heading, an id key cell). A text-keyed row states no id: the mint writes the row and appends its `draft` line,
         `draft<TAB><Provisional id><TAB><file>#<key>`, a drafted adoption (ADR-34.2.9), which sync adopts in its turn,
@@ -4863,13 +4861,13 @@ class Service:
 
     def _unheld_moves(self, lines: list[str]) -> list[str]:
         """The lines of `lines` (each ending in LF) the working tree's moves file does not hold, once each, in order:
-        what `_append_moves` would append (UG-16.3: `migrate --plan` prints them, its apply writes them)."""
+        what `_append_moves` would append (`migrate --plan` prints them, its apply writes them)."""
         full = self.worktree / movesfile.MOVES_FILE
         held = set(full.read_bytes().split(b"\n")) if full.is_file() else set()
         return [line for line in dict.fromkeys(lines) if line.encode("utf-8").rstrip(b"\n") not in held]
 
     def _append_moves(self, lines: list[str]) -> list[str]:
-        """Append `lines` to the working tree's moves file (UG-8.4), creating it, and `.tessera/`, when absent; a line
+        """Append `lines` to the working tree's moves file, creating it, and `.tessera/`, when absent; a line
         it holds already is not written twice. Every command that writes the moves file writes it here, so the one
         that creates it also writes `.tessera/.gitattributes` holding `moves merge=union` (ADR-6.2), unless a file is
         at that path already: an existing one is never rewritten, and git's own attribute precedence decides.
@@ -4947,8 +4945,8 @@ class Service:
         that applies over the Ledgers as this clone holds them, in the order of the lines, in one Ledger commit per
         Registry, signed by your git identity where it changes the names record, the commits pushed in one push
         (`Allocator.write`, ADR-2.2, *One push for several ledgers*); none in a Registry where a line of that tree is
-        contradicted, or two conflict (AC-456). Then every `relink` line of that tree, as `tessr sync` records it
-        (UG-9.2), in a step of its own. A recorded line is inert in every tree that still holds it. The convergence of every
+        contradicted, or two conflict (AC-456). Then every `relink` line of that tree, as `tessr sync` records it, in a
+        step of its own. A recorded line is inert in every tree that still holds it. The convergence of every
         command that writes a Ledger, and `tessr sync`, run it, so a landed ending is recorded before any act made
         with `--now` reads the Ledger. The acts recorded, `{"registry", "line"}` each, the relinks recorded, as
         `_record_moved` lists them, and the findings of that tree's lines that kept a Registry's acts unrecorded, as
@@ -5023,7 +5021,7 @@ class Service:
 
     def sync(self, plan_only: bool = False, digest: str | None = None, validate: bool = False,
              judge: Callable[[], None] | None = None) -> dict[str, Any]:
-        """`tessr sync [--plan]` (ADR-2.2, RUL-153, UG-3): grant the drafts and the `adopt` lines of
+        """`tessr sync [--plan]` (ADR-2.2, RUL-153): grant the drafts and the `adopt` lines of
         the working tree their final ids, each registry whole or not at all (`_sync_drafts`), rewrite every stale
         Citation, then record the moves and removals of the default branch, and delete from the working tree's moves
         file every `relink` line the ledger then records (ADR-5.2), listed as `"deleted_lines"`. `--plan` is a read:
@@ -5224,7 +5222,7 @@ class Service:
 
     def _synced_next(self, state: DesiredState, written: set[str], follows: set[str],
                      message: str = SYNC_COMMIT, then: str = "", why: str = "") -> str | None:
-        """The `next` of a sync that wrote files (UG-3), as `tessr fix`'s names every file it wrote: the commit of
+        """The `next` of a sync that wrote files, as `tessr fix`'s names every file it wrote: the commit of
         each path of `written`, and of `follows`, the paths whose change its rewrites follow (`Rewrite.follows`) not
         staged yet, git reports untracked, staged or changed, in path order, a draft file renamed by both its paths and the Moves file
         with `.tessera/.gitattributes` while git reports it untracked or changed, then the commit's landing
@@ -5264,7 +5262,7 @@ class Service:
         return bound
 
     def _branch_relinks(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, str]]:
-        """The `relink` lines sync writes on a branch other than the default (UG-9.2, ADR-5.2): one per entry the working
+        """The `relink` lines sync writes on a branch other than the default (ADR-5.2): one per entry the working
         tree follows by a proven move to a file that is not the same entry as its file on the default branch
         (`check.unfollowed`), so the line lands with a squash; none on the default branch or a detached `HEAD`."""
         named = self.git.run("symbolic-ref", "--quiet", "HEAD")
@@ -5276,8 +5274,8 @@ class Service:
 
     def _record_moves(self, state: DesiredState) -> list[dict[str, Any]]:
         """Write one `record-move` commit per registry for every move proven on the default branch at the
-        coordinate (UG-9.2), and one `relink` commit per registry for every entry a `relink` line of the default
-        branch's moves file binds (UG-9.2, ADR-5.2), so the ledger's locators describe the default branch; a line
+        coordinate, and one `relink` commit per registry for every entry a `relink` line of the default
+        branch's moves file binds (ADR-5.2), so the ledger's locators describe the default branch; a line
         already recorded binds nothing, and nothing is written for it again. Each kind is one step, its commits in one
         push (`_record_moved`, ADR-2.2). The entries recorded, by registry, each registry's moves before its relinks."""
         allocator = self.allocator(state)
@@ -5341,7 +5339,7 @@ class Service:
     def _removed_rows(self, registry: Registry, head: ledger.LedgerHead | None, tree: CommitTree) -> list[ledger.Row]:
         """The rows of a temporary `registry` whose removal `sync` records against `head`: every active row whose
         removal is on the first-parent history of `tree`, the default branch's commit, final whatever later commits
-        hold (UG-13.2, `entries.final_removals`)."""
+        hold (`entries.final_removals`)."""
         if head is None or not registry.is_temporary:
             return []
         active = tuple(row for row in head.rows if row.state == ledger.ACTIVE)
@@ -5350,7 +5348,7 @@ class Service:
 
     def _record_removals(self, state: DesiredState) -> list[dict[str, Any]]:
         """Write one `remove` commit per temporary registry for every entry removed on the default branch at the
-        coordinate (UG-13.1), the commits in one step (`Allocator.write`, ADR-2.2): the row keeps its last locator and
+        coordinate, the commits in one step (`Allocator.write`, ADR-2.2): the row keeps its last locator and
         blob, in state `removed`, and is never granted again."""
         allocator = self.allocator(state)
         tree = CommitTree(self.git, "default", state.coordinate)
@@ -5474,7 +5472,7 @@ class Service:
 
     def _grants(self, state: DesiredState, tree: WorktreeTree, judgements: dict[str, Judgement]
                 ) -> tuple[dict[str, list[_Grant]], dict[str, set[int]]]:
-        """Each registry's grants in grant order (UG-3), the registries in key order (UTF-8 bytes): first what the
+        """Each registry's grants in grant order, the registries in key order (UTF-8 bytes): first what the
         tree's moves file lists, in the order of its lines, a `draft` line naming a Provisional id the tree states and
         an `adopt` line naming an unregistered candidate; then the drafts no line lists, by clone part, then `k`. A
         line naming what the tree does not hold is kept and grants nothing; an `adopt` line whose candidate a ledger
@@ -5518,7 +5516,7 @@ class Service:
                 consumed)
 
     def _sync_plan(self, state: DesiredState, fetched: bool) -> dict[str, Any]:
-        """`tessr sync --plan` (UG-3): a read, after the fetch `sync` ran (`fetched`), or convergence's own; it lists
+        """`tessr sync --plan`: a read, after the fetch `sync` ran (`fetched`), or convergence's own; it lists
         under `"ledgers"` each Ledger its convergence would create, as `tessr setup converge --plan` lists it, where
         there is one (ADR-34.2.11.4)."""
         actions, fetched = self._converge(state, apply=False, fetched=fetched)
@@ -5610,7 +5608,7 @@ class Service:
         return acts, [error.to_json() for error in overlay.errors()], inert
 
     def _sync_drafts(self, state: DesiredState, fetched: dict[str, str]) -> tuple[list[dict[str, Any]], set[str]]:
-        """Grant what the working tree drafts (UG-3, AC-275): one ledger commit per registry, consecutive numbers in
+        """Grant what the working tree drafts (AC-275): one ledger commit per registry, consecutive numbers in
         grant order, a draft the ledger's map records keeping its final id, so a draft is granted once whichever clone
         syncs it; the commits of every registry pushed in one push, and each registry landed or not on its own
         read-back (`Allocator.write`, ADR-2.2, *One push for several ledgers*). Every refusal found before any grant
@@ -5693,8 +5691,8 @@ class Service:
     def _granted_row(self, layout: _Layout, grant: _Grant, final: str, number: int, day: str) -> tuple[str, str]:
         """The locator and the blob a grant's ledger row records: a draft file's final path and its bytes with the
         id line rewritten; a draft row's `#<final id>` and its bytes with its id rewritten; each with its empty
-        `granted` field lines given `day` (UG-14); a candidate's own, as `adopt` records it. The blob is a witness,
-        never the binding (UG-10.2)."""
+        `granted` field lines given `day`; a candidate's own, as `adopt` records it. The blob is a witness,
+        never the binding."""
         registry = grant.registry
         if grant.kind == movesfile.ADOPT:
             return grant.candidate.locator, grant.candidate.blob
@@ -5770,8 +5768,8 @@ class Service:
                      days: dict[str, str]) -> _Edits:
         """The rewrites that give the drafts `drafted` (each grant, its final id and its final path) their final ids
         in the working tree `tree`: each draft's own id (a draft file's first line, a row's id) and every Citation of
-        it, outside a recorded path, with the exact-token rewriter (UG-16.3), a segment kept; each draft's empty
-        `granted` field line given its grant day in `days`, by Provisional id (UG-14); and every link of a markdown
+        it, outside a recorded path, with the exact-token rewriter, a segment kept; each draft's empty
+        `granted` field line given its grant day in `days`, by Provisional id; and every link of a markdown
         file, tracked or not, outside a recorded or excluded path, whose destination resolves to a draft file that is
         renamed (`movesfile.link_rewrites`)."""
         out = _Edits()
@@ -5837,7 +5835,7 @@ class Service:
     def _draft_citations(self, state: DesiredState, tree: WorktreeTree, ids: set[str]) -> list[Citation]:
         """The Citations of the Provisional ids `ids` in the working tree, outside a recorded path: those of the
         citation table, its untracked candidates included, and of the other untracked text files, read as the scope
-        reads a file (UG-8.1), so never markdown code nor a link's destination; one written in a former prefix of its
+        reads a file, so never markdown code nor a link's destination; one written in a former prefix of its
         registry is a Citation of the draft in the declared one (ADR-2.2)."""
         former = list(state.former_prefixes())
         table = citation_table(self.git, tree, state, self.index,
@@ -5864,12 +5862,12 @@ class Service:
     # -- adoption and the explicit transitions -------------------------------------------------
 
     def adopt(self, paths: list[str], plan_only: bool, provisional: bool = False) -> dict[str, Any]:
-        """`tessr adopt <path>… [--plan | --provisional]` (UG-2.1): record files in place, in one ledger commit per
+        """`tessr adopt <path>… [--plan | --provisional]`: record files in place, in one ledger commit per
         registry; with `provisional`, write each path's `adopt` line instead (`adopt_provisional`).
         The plan is computed against the ledger heads as last fetched and names them; the apply converges
         (fetching every ledger), then recomputes each registry's rows against the head it is built on. A plan holding
         an assignment above the ledger view names the view notice's fetch once, as its `next`. A `<file>#<name>` of a
-        declaring file names a row of the global registry, whose names are bound apart (`adopt_names`, UG-12.1). In a
+        declaring file names a row of the global registry, whose names are bound apart (`adopt_names`). In a
         tree that drafts every act (ADR-34.2.9), an adoption without `--plan` is drafted: a candidate's
         `adopt` line, each candidate of a folder named in its turn, and for a declaring row nothing, its names read as
         drafted names, which `tessr sync` on the branch binds (`_drafted_adoption`)."""
@@ -6094,7 +6092,7 @@ class Service:
         return {**drafted, "withheld": [item.to_json() for item in withheld]} if withheld else drafted
 
     def adopt_provisional(self, paths: list[str], plan_only: bool) -> dict[str, Any]:
-        """`tessr adopt --provisional <path>[#<key>]…` (UG-3, ADR-34.2.9): append one line per path to the working
+        """`tessr adopt --provisional <path>[#<key>]…` (ADR-34.2.9): append one line per path to the working
         tree's moves file, in the order given, `draft<TAB><Provisional id><TAB><path>`, its id allocated as a draft's,
         and grant nothing; `tessr sync` adopts each in its turn and records its id in the Ledger's `map`. A path a line
         names already writes none. Each path names one
@@ -6126,14 +6124,14 @@ class Service:
         return {"provisional": True, "lines": lines}
 
     def adopt_staged(self, index_file: str | None) -> dict[str, Any]:
-        """The commit hook's adoption (UG-7.5), the first step of `tessr system pre-commit`: with the desired state's
+        """The commit hook's adoption, the first step of `tessr system pre-commit`: with the desired state's
         `policy.adopt_on_commit` true, adopt in one `adopt` every candidate `check` would refuse unregistered in
         the staged tree (`index_file`: the index the commit records) but those an existing entry may own, each listed
         under `withheld` with no ledger row written for it (ADR-5.2, AC-30), and every candidate of a registry whose
         `storage` table the commit changes, withheld until that change lands (`_storage_in_flight`, ADR-8.2);
         otherwise write nothing. The policy is never
         read from the staged configuration: a branch cannot grant itself the consent. During a schema bump the
-        consent is absent (UG-7.5): a desired state of another schema is never read for it, so nothing converges; and
+        consent is absent: a desired state of another schema is never read for it, so nothing converges; and
         while the default branch holds no configuration, or one refused, which a commit lands, or while the working tree
         locates it otherwise, as a move between Local mode and a remote does (ADR-8.2): an adoption writes a Ledger, a
         side effect that waits for that commit to land. A commit that holds no configuration while none has landed
@@ -6320,10 +6318,10 @@ class Service:
         each registry that landed, with its ids, and each that did not; reports in registry-key order; for a plan,
         the rows against `heads`. A registry
         whose ledger this invocation's convergence creates (`created`, its rows) reports them first, each with
-        `"at": "creation"` (UG-2.1), or `"at": "convergence"` for one of `converged`, a Ledger that had granted no number
+        `"at": "creation"`, or `"at": "convergence"` for one of `converged`, a Ledger that had granted no number
         whose projection this convergence wrote (ADR-8.2), a registry with no assignment of its own included. On a plan, an assignment
         stating a number above the counter of this clone's ledger view carries `"above_view"`, that counter: the plan
-        never fetches, so it cannot tell a number granted since from one written by hand (UG-2.1, AC-219). An
+        never fetches, so it cannot tell a number granted since from one written by hand (AC-219). An
         assignment whose name is dated carries `"dated": true`: its name states no number (ADR-4.2, ADR-5.2); one whose
         name states an id of another numbering carries it, `"states"` (`adoption.states_foreign`, ADR-5.2). A report
         whose acts move the counter past numbers no row holds lists them under `"skipped"` (`converge.skipped_json`,
@@ -6402,18 +6400,18 @@ class Service:
 
     def _simulated_initial(self, state: DesiredState, registry: Registry) -> ledger.LedgerHead:
         """For a plan, a registry without a ledger: the head convergence would create, from the default branch's
-        commit (UG-2.1)."""
+        commit."""
         return self._simulated_first(state, registry).head()
 
     def _simulated_first(self, state: DesiredState, registry: Registry) -> converge.Initial:
         """For a plan, a registry without a ledger: the initial commit convergence would write, from the default
-        branch's commit (UG-2.1), written nowhere."""
+        branch's commit, written nowhere."""
         floor = self.allocator(state).floor_counter(registry.prefix)
         return converge.initial(self.git, self.index, registry, CommitTree(self.git, DEFAULT, state.coordinate), floor,
                                 state.coordinate, state.horizon)
 
     def relink(self, entry_id: str, path: str, now: bool = False) -> dict[str, Any]:
-        """`tessr relink <id> <path>` (UG-9.2, ADR-5.2): this unregistered file or row IS that unbound or pending entry,
+        """`tessr relink <id> <path>` (ADR-5.2): this unregistered file or row IS that unbound or pending entry,
         stated by the line `relink\t<id>\t<path>` appended to the working tree's moves file, which travels with its
         branch; no ledger is written and no remote is needed, and `sync` records the line once it is on the default
         branch. An id typed in a former prefix is refused with its rewrite, as `resolve`'s argument is; a line of the
@@ -6499,16 +6497,16 @@ class Service:
 
     def retire(self, entry_id: str, reason: str, by: str | None = None, release: bool = False,
                plan_only: bool = False, force: bool = False, now: bool = False) -> dict[str, Any]:
-        """`tessr retire <id> [--by <address>] [--reason] [--release] [--force] [--plan]` (UG-9.3, UG-12.4): a tombstone,
+        """`tessr retire <id> [--by <address>] [--reason] [--release] [--force] [--plan]`: a tombstone,
         the number never reused, no file touched. It first fetches what `tessr system fetch` fetches (`_fetch_all`; nothing
         in local mode), its plan too, then reads the desired state from the default branch as just fetched; a bare
         retirement, with no `--by`, of an entry that branch's commit binds is refused `E-RETIRE-BOUND` unless `force`
         (`_bound_refusal`, ADR-5.2). `--by` names the successor in the same ledger commit, or, on an entry already retired,
         records its successor, the first or a correction that replaces it, the last one winning; naming the recorded
         successor writes nothing (`"unchanged"`). An entry the working tree's moves file relinks is refused
-        `E-RETIRE-STATE` (UG-9.2); a `--by` address typed in a former prefix is refused with its rewrite. A global
+        `E-RETIRE-STATE`; a `--by` address typed in a former prefix is refused with its rewrite. A global
         entry's retirement retires every active name of it in the same commit, a signed act whose message records each
-        name's citations (ADR-23.2.4, UG-12.1). With `--release`, a global entry's alone, the same commit also releases
+        name's citations (ADR-23.2.4). With `--release`, a global entry's alone, the same commit also releases
         every name of it the ledger has not released, the names retired before included, and on an entry already
         retired it releases those names alone; it is guarded as the release of each (`_release_refusal`). `--plan`
         writes nothing: it answers what the retire would record, the entry's title, the successor's and the one it
@@ -6685,7 +6683,7 @@ class Service:
 
     def retire_name(self, name: str, by: str | None, plan_only: bool, release: bool = False,
                     now: bool = False) -> dict[str, Any]:
-        """`tessr retire --name "<name>" [--by "<name>" | --release] [--plan]` (ADR-23.2.4, UG-12.1): retire one name of
+        """`tessr retire --name "<name>" [--by "<name>" | --release] [--plan]` (ADR-23.2.4): retire one name of
         a global entry, the entry and its number kept; `--by` names its successor, an active name of the entry or a name
         no ledger row binds, which the same signed ledger commit binds to the entry; `--release` records the name, being
         retired or already retired, `released`, refused `E-RETIRE-RELEASE` while the working tree declares it.
@@ -7004,7 +7002,7 @@ class Service:
 
     def _bound_refusal(self, state: DesiredState, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None,
                        number: int, reason: str, release: bool, plan_only: bool, now: bool = False) -> None:
-        """`E-RETIRE-BOUND` (ADR-5.2, UG-9.3): the default branch binds entry `number` (`_default_binding`), and the
+        """`E-RETIRE-BOUND` (ADR-5.2): the default branch binds entry `number` (`_default_binding`), and the
         retirement names no successor and carries no `--force`. Its `next:` offers the supersession first, then the
         withdrawal, each the command as given with `--by <its successor>` or `--force` added."""
         at = self._default_binding(state, registry, head, number)
@@ -7109,7 +7107,7 @@ class Service:
 
     def _successor(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                    registry: Registry | GlobalRegistry, number: int, by: str) -> str:
-        """The successor `--by` names, as the address it resolves to (UG-9.3): bound in the default branch's tree, of
+        """The successor `--by` names, as the address it resolves to: bound in the default branch's tree, of
         any declared registry, the global registry's included (judged in that tree against its head in `heads`),
         neither the entry nor an address inside it; otherwise E-RETIRE-BY. Since a retired entry is never bound, no
         chain of successors can close on itself."""
@@ -7150,7 +7148,7 @@ class Service:
     # -- form migrations ------------------------------------------------------------------------
 
     def migrate(self, key: str, plan_only: bool) -> dict[str, Any]:
-        """`tessr registry migrate <registry> [--plan]` (UG-16.2): source = the desired state's document form,
+        """`tessr registry migrate <registry> [--plan]`: source = the desired state's document form,
         target = the working-tree declaration's. The plan is computed in memory and writes nothing, and names its
         configuration (UGD-7.1); the apply writes exactly the planned documents and citing files, never a commit or
         a ledger."""
@@ -7270,7 +7268,7 @@ class Service:
                              dirty)
 
     def move(self, key: str, path: str | None, template: str | None, plan_only: bool) -> dict[str, Any]:
-        """`tessr registry move <registry> [--path <path>] [--template <template>] [--plan]` (UG-16.2): the working
+        """`tessr registry move <registry> [--path <path>] [--template <template>] [--plan]`: the working
         tree's declaration of the registry is the source; without `--plan` it runs the moves with `git mv` and stages both
         configuration files, never a commit and never a ledger write. Configuration files whose uncommitted changes
         are themselves a relocation (an earlier move of this change) are not dirty for it."""
@@ -7458,8 +7456,8 @@ class Service:
 
     def _link_rewrites(self, current: DesiredState, planned: list[moving.Move], tree: Tree
                        ) -> tuple[list[moving.LinkRewrite], dict[str, bytes | None]]:
-        """Every markdown link destination of the working tree's tracked markdown files that the moves change (UG-16.2,
-        RUL-125), read in the bytes git would commit, and those bytes by path: rewritten, a moving entry's file
+        """Every markdown link destination of the working tree's tracked markdown files that the moves change (RUL-125),
+        read in the bytes git would commit, and those bytes by path: rewritten, a moving entry's file
         included (ADR-5.2), unless its file is history or excluded from the citation scope (the working tree's
         `citations.history` and `citations.exclude`): those are listed only."""
         from ..migrations import move as moving
@@ -7479,7 +7477,7 @@ class Service:
         return out, contents
 
     def _move_entry(self, registry: Registry, entry: EntryState, tree: Tree) -> moving.Entry:
-        """An entry `move --template` renders: its name title (UG-16.2) is read only when its file name holds no
+        """An entry `move --template` renders: its name title is read only when its file name holds no
         `{title}` text."""
         from ..migrations import move as moving
 
@@ -7491,7 +7489,7 @@ class Service:
         return moving.Entry(entry.row.number, locator, title)
 
     def _mentions(self, paths: list[str], links: list[moving.LinkRewrite]) -> list[dict[str, Any]]:
-        """Every line of a tracked text file of the working tree that names one of `paths` literally (UG-16.2), listed,
+        """Every line of a tracked text file of the working tree that names one of `paths` literally, listed,
         never rewritten: a line whose every such name lies in a link destination the move rewrites is no mention."""
         if not paths:
             return []
@@ -7553,7 +7551,7 @@ class Service:
                                          if not checking.redeclarable(change, redeclared)]
 
     def _migrate_rows(self, state: DesiredState, registry: Registry, target: Registry, plan_only: bool) -> dict[str, Any]:
-        """Pair 3 (UG-16.3): the directory registry's entries become heading rows of the target file, in id order;
+        """Pair 3: the directory registry's entries become heading rows of the target file, in id order;
         the entry files are deleted; no citation is rewritten, since no address changes. Writes only the working
         tree."""
         from ..migrations import migrate as migration
@@ -8247,7 +8245,7 @@ class Service:
         return checked_out(self.git)
 
     def _local_branch(self, checked_out: str | None) -> str:
-        """Local mode's default branch, which no remote names (ADR-1.2, UG-1.2): the first branch the repository holds
+        """Local mode's default branch, which no remote names (ADR-1.2): the first branch the repository holds
         of the one git's `init.defaultBranch` names, `main` and `master`, the branch it integrates on; else the branch
         checked out, which in a repository with no commit is the branch `HEAD` names."""
         named = self.git.run("config", "--get", "init.defaultBranch")
@@ -8272,7 +8270,7 @@ class Service:
     def _propose(self, registry: Registry, texts: dict[str, str], held: dict[int, str] | None = None,
                  records: dict[int, str] | None = None, readings: _Readings | None = None
                  ) -> tuple[dict[str, str], dict[str, Any], Registry, list[tuple[str, bytes]]]:
-        """The full proposal of UG-14.1 for one registry (file_name, exclude, document form) and the edited
+        """The full proposal for one registry (file_name, exclude, document form) and the edited
         configuration texts; the documents are read from the working tree, and a `"named"` storage's template is
         written even when it is the default, since it alone says which files are candidates (ADR-5.2). Also the
         registry as proposed (its template, excludes and document
@@ -8385,7 +8383,7 @@ class Service:
 
     def _shape_entries(self, state: DesiredState, registry: Registry,
                        documents: list[tuple[str, bytes]]) -> list[detect.ShapeEntry]:
-        """The entries `detect` reads for a shape (UG-14.1): a directory registry's candidate documents, each named by
+        """The entries `detect` reads for a shape: a directory registry's candidate documents, each named by
         the id its template gives it (else its path); a file registry's heading rows, as its declared row form reads
         them. A registry of table rows has none."""
         pattern = token_pattern(state.prefixes(), state.relaxed())
@@ -8413,7 +8411,7 @@ class Service:
 
     def _propose_shape(self, state: DesiredState, registry: Registry, documents: list[tuple[str, bytes]],
                        texts: dict[str, str], granted: dict[str, str]) -> tuple[dict[str, str], dict[str, Any] | None]:
-        """UG-14.1's proposal or report for one registry, and the configuration texts with the proposed shape."""
+        """The shape proposal or report for one registry, and the configuration texts with the proposed shape."""
         owners = checking.owner_keys(state)
         proposal = detect.propose_shape(registry, self._shape_entries(state, registry, documents), owners, granted,
                                         state.names.key if state.names is not None else None)
@@ -8429,9 +8427,9 @@ class Service:
         when every answer declined, and the proposals its text names. Each folder declared, in answer order: a table
         appended at it, said so (`added`) only beside a `preset`'s registries, a preset's table moved there, its
         prefix and title as answered (`moved`), or a preset's table already there; a folder whose recognised key is
-        held, reported with why. Detection (UG-14.1) runs on every folder declared, its markdown files read in the
+        held, reported with why. Detection runs on every folder declared, its markdown files read in the
         working tree; then every registry drafted gets `check_links = false` by the one rule (`_links_rule`), when a
-        markdown file of it holds a link C5 would refuse (UG-1.2: those links do not red the declaring commit, and
+        markdown file of it holds a link C5 would refuse (those links do not red the declaring commit, and
         `tessr status` names them), and each proposal carries the value its table declares. Then each numbered folder
         it does not recognise and does not declare is reported, with the `tessr setup declare` that declares it, or as
         a second numbering of a drafted prefix (`_reported`). With no registry declared: the default registry when
@@ -8670,7 +8668,7 @@ class Service:
     def _form_next(self, proposed: Registry, commit: str | None) -> str | None:
         """The document form's next (AC-279, AC-280) when the default branch's commit (`commit`, as last fetched)
         declares the `proposed` registry's key with a document form other than the proposed one, read as the desired
-        state reads it: `tessr registry migrate <key> --plan` for a pair a migration rewrites (UG-16.3), else the form change
+        state reads it: `tessr registry migrate <key> --plan` for a pair a migration rewrites, else the form change
         landed in its own commit and the citations corrected after it (UGD-7.1); None when the branch has no commit,
         its configuration is absent or holds a defect, or it does not declare the key: a registry it does not declare
         has no address to move."""
@@ -8684,8 +8682,8 @@ class Service:
         return f"tessr registry migrate {proposed.key} --plan"
 
     def detect(self, keys: list[str], plan_only: bool, shape: bool = False) -> dict[str, Any]:
-        """Propose each registry's file-name template, exclude patterns and document form (UG-2.1, UG-14.1), its entry
-        shape (UG-14.1), `check_links` by the one rule (`_links_rule`) for a registry the default branch does not
+        """Propose each registry's file-name template, exclude patterns and document form, its entry
+        shape, `check_links` by the one rule (`_links_rule`) for a registry the default branch does not
         declare, and the renames its
         proposed template needs (UGD-2); a file registry gets the shape alone, read through its declared rows.
         `plan_only` writes nothing, otherwise the diff is written to the working-tree configuration files, and nothing
@@ -9651,7 +9649,7 @@ class Service:
         return resetting.Reset(self.git, self.runtime, state, self.index, lambda: self._view(state))
 
     def reset(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger reset <registry> [--plan]` (UG-18): the plan, which writes nothing, or the confirmed apply; the
+        """`tessr ledger reset <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply; the
         Global registry's key joins its histories by their names (ADR-34.2.4). The git floor is checked before any
         other git call (UGD-18)."""
         from ..recovery import reset as resetting
@@ -9677,7 +9675,7 @@ class Service:
         return purging.Purge(self.git, self.runtime, state)
 
     def purge(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger purge <registry> [--plan]` (UG-18.3): the plan, which writes nothing, or the confirmed apply.
+        """`tessr ledger purge <registry> [--plan]`: the plan, which writes nothing, or the confirmed apply.
         The git floor is checked before any other git call, as for `reset` (UGD-18)."""
         from ..recovery import purge as purging
 
@@ -9720,7 +9718,7 @@ class Service:
         return clearer.apply(None if confirm is None else str(confirm), None if digest is None else str(digest))
 
     def restore(self, body: dict[str, Any], plan_only: bool) -> dict[str, Any]:
-        """`tessr ledger restore <id> | --name "<name>" [--plan]` (ADR-34.2.3, UG-9.3): an ending returned to the same
+        """`tessr ledger restore <id> | --name "<name>" [--plan]` (ADR-34.2.3): an ending returned to the same
         holder by one Ledger commit, a red button (ADR-13.2): `plan_only` writes nothing and answers the plan and its
         digest; the apply writes only with the Registry's key typed (`confirm`) and that digest (`E-RESTORE-CONFIRM`,
         refused before anything is read), and refuses a plan that changed since (`E-RESTORE-MOVED`). In remote mode
@@ -9945,7 +9943,7 @@ class Service:
                 "head": found.head.commit}
 
     def init_agents(self, plan: bool = False, edit: list[str] = (), leave: list[str] = ()) -> dict[str, Any]:
-        """`tessr setup agents [--plan] [--edit <path>]… [--leave <path>]…` (UG-6, UG-6.2, ADR-26.2.12,
+        """`tessr setup agents [--plan] [--edit <path>]… [--leave <path>]…` (ADR-26.2.12,
         ADR-26.2.24.4): the generated files, rendered from the configuration the commit will hold, the working tree's
         (ADR-26.2.21), refused as `tessr setup validate --worktree` refuses it before any file is written; then the
         configuration file, written when the `[mcp]` answer, judged against the default branch's file, is `written`;

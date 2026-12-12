@@ -8,7 +8,7 @@ entry granted and landed, cloned once (`A`) with its ledgers fetched by `setup c
 subprocess: the line is the CLI door's rendering of the engine's answer, and `check`'s digest is computed in the door
 from the heads its answer carries, so only the printed bytes prove the digest is the one the engine gives `brief`.
 
-The block `--verbose` prints is asserted against its form as UG-7.1 and UG-4.3 state it, spelt out here from the
+The block `--verbose` prints is asserted against its form, spelt out here from the
 `--json` answer's fields, not from the renderer, so a renderer that drifted from the build before this criterion fails
 here."""
 
@@ -110,7 +110,7 @@ def last(output: str) -> str:
 
 
 def heads_block(heads: dict[str, str | None], clause: str = "") -> list[str]:
-    """`check`'s ledgers lines as UG-7.1 states them: `ledgers:` and its clause, then one line per Ledger, in key
+    """`check`'s ledgers lines: `ledgers:` and its clause, then one line per Ledger, in key
     order, two spaces, its key and its head."""
     return [f"ledgers:{clause}", *(f"  {key} {heads[key]}" for key in sorted(heads))]
 
@@ -203,8 +203,8 @@ def test_ac319_brief_resolve_and_status_print_the_line_where_the_block_stood(wor
 
 
 def test_ac319_verbose_prints_the_block_and_json_keeps_its_bytes(world):
-    """`--verbose` prints each command's text of the build before this criterion: the block as UG-7.1 and UG-4.3
-    state it, spelt out here from the `--json` fields, every other line the one-line run's; `status <registry>`'s ends
+    """`--verbose` prints each command's text of the build before this criterion: the block
+    spelt out here from the `--json` fields, every other line the one-line run's; `status <registry>`'s ends
     with `ledgers: <d>`. `--json` is the same bytes with and without `--verbose`."""
     _, clone = fixture(world)
     at, judged = head(world, clone), digest(world, clone)

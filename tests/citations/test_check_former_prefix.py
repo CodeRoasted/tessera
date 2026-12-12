@@ -83,7 +83,7 @@ FILES = {
     "docs/changelog.md": "PROP-1 shipped.\n",
 }
 STALE_NEXT = "tessr fix"
-"""Every `E-CITE-STALE`'s `next:`, as UG-8.4 prints it."""
+"""Every `E-CITE-STALE`'s `next:`."""
 FORMER = "PROP-1 is written in PROP, a former prefix of registry adr, whose prefix is DEC"
 
 

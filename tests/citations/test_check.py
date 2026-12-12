@@ -1,4 +1,4 @@
-"""`tessr check` and the citation table (UG-8.1, UG-7.1): AC-68 to AC-76, AC-119, and AC-294's sequence of edits under a
+"""`tessr check` and the citation table: AC-68 to AC-76, AC-119, and AC-294's sequence of edits under a
 shape. AC-77 (the edit-time budget on Tessera's repository after its documentation is migrated) is measured, not
 asserted here."""
 
@@ -134,8 +134,8 @@ READ_WHOLE = {
     "docs/front.md": "---\nsee: SPEC-1.md\n---\n# Front\n\nText.\n",
     "docs/spanned.md": "---\nsee: `SPEC-1.md`\n---\n# Spanned\n\nText.\n",
 }
-"""Text read whole (UG-8.1): a YAML file, a markdown file's front matter, and front matter whose token is in a code
-span, which there exempts nothing (UG-8.2)."""
+"""Text read whole: a YAML file, a markdown file's front matter, and front matter whose token is in a code
+span, which there exempts nothing."""
 BODY = {"docs/body.md": "# Body\n\nSee SPEC-1.md here, and `SPEC-1.md` there.\n"}
 """A markdown file's body: the bare token is a section citation, the one in a code span an example."""
 
@@ -152,7 +152,7 @@ def file_name_refusals(world) -> dict[str, dict]:
 @pytest.mark.parametrize("location", ["docs/notes.yaml:1:6", "docs/front.md:2:6", "docs/spanned.md:2:7"],
                          ids=["yaml", "front-matter", "front-matter-code-span"])
 def test_ac235_a_file_name_in_text_read_whole_is_refused_and_offered_no_code_span(world, location):
-    """UG-8.1: where a code span exempts nothing, `next:` names the address repair and offers no code span."""
+    """Where a code span exempts nothing, `next:` names the address repair and offers no code span."""
     refused = file_name_refusals(world)
     assert location in refused, f"SPEC-1.md is refused E-CITE-SECTION, in a code span or not: {sorted(refused)}"
     advice = refused[location]["next"]
@@ -161,7 +161,7 @@ def test_ac235_a_file_name_in_text_read_whole_is_refused_and_offered_no_code_spa
 
 
 def test_ac235_a_file_name_in_a_markdown_body_is_offered_the_code_span(world):
-    """UG-8.1: in a markdown file's body a code span exempts, so `next:` offers it, and following it clears it."""
+    """In a markdown file's body a code span exempts, so `next:` offers it, and following it clears it."""
     refused = file_name_refusals(world)
     assert [location for location in refused if location.startswith("docs/body.md")] == ["docs/body.md:3:5"], \
         f"the bare token is refused, the token in a code span is an example: {sorted(refused)}"
@@ -181,7 +181,7 @@ PADDED_BODY = {"docs/padded-body.md": "# Body\n\nSee SPEC-001.2 here, and `SPEC-
 
 def padded_reports(world) -> dict[str, dict]:
     """Every `E-CITE-PADDED` of `SPEC-001.2`, by location, in one repository holding every place above, as
-    `tessr check` lists it, with the `rewrites` `tessr fix --plan`'s `fix_plan.rewrites` offers it (UG-8.4, AC-235)."""
+    `tessr check` lists it, with the `rewrites` `tessr fix --plan`'s `fix_plan.rewrites` offers it (AC-235)."""
     repo = local_repo_with(world, {"docs/spec/SPEC-001.md": SPEC_ENTRY, **PADDED_WHOLE, **PADDED_BODY},
                            padded_storage(FORMS_REGISTRIES, "docs/spec", 3))
     result = world.tessr(repo, "fix", "--plan", "--json")
@@ -194,7 +194,7 @@ def padded_reports(world) -> dict[str, dict]:
                                       "docs/padded-spanned.md:2:7"],
                          ids=["yaml", "front-matter", "front-matter-code-span"])
 def test_ac235_a_padded_lookalike_in_text_read_whole_is_offered_no_code_span(world, location):
-    """UG-8.1: where a code span exempts nothing, `next:` and `rewrites` name the address and the entry alone, and
+    """Where a code span exempts nothing, `next:` and `rewrites` name the address and the entry alone, and
     `next:` says the text is read whole."""
     reported = padded_reports(world)
     assert location in reported, f"SPEC-001.2 is reported E-CITE-PADDED, in a code span or not: {sorted(reported)}"
@@ -209,7 +209,7 @@ def test_ac235_a_padded_lookalike_in_text_read_whole_is_offered_no_code_span(wor
 
 
 def test_ac235_a_padded_lookalike_in_a_markdown_body_is_offered_the_code_span(world):
-    """UG-8.1: in a markdown file's body a code span exempts, so `next:` and `rewrites` also offer it."""
+    """In a markdown file's body a code span exempts, so `next:` and `rewrites` also offer it."""
     reported = padded_reports(world)
     assert [location for location in reported if location.startswith("docs/padded-body.md")] == \
         ["docs/padded-body.md:3:5"], f"the bare lookalike is reported, the one in a code span an example: {sorted(reported)}"
@@ -504,7 +504,7 @@ def test_ac70_one_verdict_per_citation(world):
                                ("E-ENTRY-UNREGISTERED", "docs/dec/moved.md")], result.err
 
 
-# -- the next lines of an unbound entry and its successor (UG-9.2, UG-9.3) ------------------------------
+# -- the next lines of an unbound entry and its successor ------------------------------
 
 def nexts(result) -> dict[tuple[str, str], str]:
     return {(error["code"], error["location"]): error["next"] for error in result.json()["errors"]}
@@ -684,7 +684,7 @@ def test_ac71_a_run_stopped_after_c1_stamps_no_configuration_and_no_ledger(world
     assert not any(line.startswith("configuration: ") for line in lines), human.out
 
 
-# -- AC-114 (the local half: UG-11.1, ADR-14.2) ----------------------------------------------------------
+# -- AC-114 (the local half: ADR-14.2) -----------------------------------------------------------------
 
 SHALLOW_LINE = ("tessr: error[E-CHECK-SHALLOW]: .git/shallow: this clone is shallow, so the identity of cited sections "
                 "cannot be judged; expected full history, found a shallow clone.")
@@ -911,7 +911,7 @@ def test_ac291_the_hook_names_no_command_but_the_one_it_runs_and_replaces_an_ear
 
 
 def test_the_hooks_adoption_exits_2_where_the_remote_does_not_answer(world):
-    """UG-7.5 and UGD-20: the hook's adoption needs the remote in Remote mode. Where it does not answer, the hook's
+    """UGD-20: the hook's adoption needs the remote in Remote mode. Where it does not answer, the hook's
     command prints `E-ALLOC-REMOTE` and exits with that code's own exit, 2, as every other command does: it could not
     run, which is not the 1 of a refused commit. No Ledger head moves."""
     remote = world.seeded_remote(FORMS_REGISTRIES + "\n[policy]\nadopt_on_commit = true\n")
@@ -1213,7 +1213,7 @@ def test_an_absent_ledger_with_nothing_to_judge_is_its_empty_initialisation(worl
     assert read["ledgers"]["notes"] == head, read["ledgers"]
 
 
-# -- AC-134: an absent ledger judged as its initialisation (UG-7.1) ------------------------------------------
+# -- AC-134: an absent ledger judged as its initialisation ------------------------------------------
 
 FLOORS = "+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*"
 NOTE_DOC = "# NOTE-{n} — Note {n}\n\nBody of note {n}.\n"
@@ -1272,7 +1272,7 @@ DUPLICATE_NEXT = ("if both are records, rename one to a name stating no number: 
 """`E-CONVERGE-DUPLICATE`'s own `next:`."""
 PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if nothing cites that ledger's ids: tessr "
                "ledger purge old --plan; if something does: choose another prefix")
-"""`E-CONVERGE-PREFIX`'s own `next:` for a prefix a withdrawn Ledger records (UG-16.5)."""
+"""`E-CONVERGE-PREFIX`'s own `next:` for a prefix a withdrawn Ledger records."""
 
 
 def test_ac134_an_absent_ledger_is_judged_as_its_initialisation(world):
@@ -1633,7 +1633,7 @@ def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide
 
 
 def test_ac135_a_declaration_over_unnumbered_documents_main_holds_lands_through_the_hook(world, tmp_path):
-    """AC-135, UG-2.1's path: on a default branch that already holds `docs/notes/auth.md`, unnumbered, beside
+    """AC-135: on a default branch that already holds `docs/notes/auth.md`, unnumbered, beside
     `docs/notes/NOTE-1.md`, and `docs/chores.md` with two unnumbered rows, the commit that declares `notes` and `chores`
     passes the hook with no finding, the projection adopting NOTE-1 alone; a declaration that also adds the unnumbered
     `docs/notes/draft.md` is still refused, naming that file alone. Landed, the default branch names `tessr setup
@@ -1701,7 +1701,7 @@ def test_ac135_a_redeclared_key_is_judged_against_its_withdrawn_ledger(world):
     assert payload["configuration"]["declares"] == ["notes"], payload["configuration"]
 
 
-# -- a zero-padded lookalike (RUL-101, UG-8.1) -------------------------------------------------------------
+# -- a zero-padded lookalike (RUL-101) -------------------------------------------------------------
 
 PADDED_REGISTRIES = ABSENT_REGISTRIES.replace("[registries.dec]\nprefix = \"DEC\"", "[registries.adr]\nprefix = \"ADR\"").replace(
     "[registries.dec.storage]\nkind = \"directory\"\npath = \"docs/dec\"",
@@ -1735,7 +1735,7 @@ REPORTED = [("see @-001.2", 4, "@-1.2"), ("(@-007)", 1, "@-7"), ("@-007, then", 
 
 GRANTED = {spelled("docs/adr/@-001.md"): spelled("# @-1 — One\n\n## 2. Two\n\nBody.\n"),
            spelled("docs/adr/@-007.md"): spelled("# @-7 — Seven\n\nBody.\n")}
-"""The entries the lookalikes resemble, granted, so each one's rewrite resolves (UG-8.1)."""
+"""The entries the lookalikes resemble, granted, so each one's rewrite resolves."""
 
 
 def test_a_zero_padded_lookalike_is_reported(world):
@@ -1770,7 +1770,7 @@ def test_a_zero_padded_lookalike_is_reported(world):
 
 
 def test_a_padded_lookalike_of_an_entry_never_granted_is_left_by_fix(world):
-    """UG-8.1, UG-8.4: of `@-001` and `@-004` where only @-1 is granted, `check` names `tessr fix` for the first
+    """Of `@-001` and `@-004` where only @-1 is granted, `check` names `tessr fix` for the first
     and, for the second, says @-4 was never granted, its `next:` to correct the number; `tessr fix` writes @-1 alone,
     never the address of an entry never granted, and the next `check` holds the second's finding alone."""
     entry = spelled("# @-1 — One\n\nBody.\n")
@@ -1795,7 +1795,7 @@ def test_a_padded_lookalike_of_an_entry_never_granted_is_left_by_fix(world):
 
 
 def test_a_padded_lookalike_above_the_ledger_view_names_the_fetch_before_fix(world, tmp_path):
-    """UG-8.1, UG-1.2: in a clone whose view of the `dec` Ledger stops at counter 1 while another clone was
+    """In a clone whose view of the `dec` Ledger stops at counter 1 while another clone was
     granted DEC-2, `DEC-0002` says DEC-2 stands above the view and may have been granted, its `next:` the fetch, then
     the check of the fetched view, and no rewrite; run as printed, that check names `tessr fix`, which writes DEC-2.
     Under `--fetched`, the same stale view reads DEC-2 as never granted."""
@@ -1831,7 +1831,7 @@ def test_a_padded_lookalike_above_the_ledger_view_names_the_fetch_before_fix(wor
 
 
 def test_each_repair_a_padded_lookalike_names_leaves_check_clean(world):
-    """UG-8.1: a bare `@-007.md` where @-7 exists and has no section `md` — written as the address its `next:` names
+    """A bare `@-007.md` where @-7 exists and has no section `md` — written as the address its `next:` names
     first it is `E-CITE-SECTION`, written as the entry alone or in the code span its `next:` names, `check` is clean."""
     entry = spelled("# @-7 — Seven\n\nBody.\n")
     repo = local_repo_with(world, {"docs/adr/" + spelled("@-007.md"): entry}, PADDED_REGISTRIES,
@@ -1858,7 +1858,7 @@ def test_each_repair_a_padded_lookalike_names_leaves_check_clean(world):
         assert (result.code, result.json()["errors"]) == (0, []), (repair, result.out, result.err)
 
 
-# -- check over file registries (UG-12.5, UGD-7.1) ------------------------------------------------------------
+# -- check over file registries (UGD-7.1) ------------------------------------------------------------
 
 def test_check_judges_file_registries(world):
     from support.rows import FILE_REGISTRIES, file_repo
@@ -2226,7 +2226,7 @@ def hooked_commit(repo: Path, env: dict[str, str]) -> subprocess.CompletedProces
 
 
 def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path):
-    """AC-119's hook clause (UG-7.5): while the default branch is of another schema, the hook's adoption writes
+    """AC-119's hook clause: while the default branch is of another schema, the hook's adoption writes
     nothing, prints nothing and exits 0, whatever the old-schema file consents to; an unregistered file staged with
     the bump, a change to a judged path, is refused `E-CHECK-BUMP` before C2, so a bump lands alone; a default branch
     this tool cannot parse still refuses from the adopt line."""

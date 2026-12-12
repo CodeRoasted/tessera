@@ -1,4 +1,4 @@
-"""AC-254: a name is declared by a ledger act, and its shape, its uniqueness and its states are judged (UG-12.1, UGD-17).
+"""AC-254: a name is declared by a ledger act, and its shape, its uniqueness and its states are judged (UGD-17).
 
 Every clause runs the CLI against the names fixture of AC-252 (`support.names`), whose `docs/names.md` holds the nine
 minted rows on lines 5 to 13, so a row added by hand is line 14. What a refusal must leave untouched is read from the

@@ -541,7 +541,7 @@ def test_ac271_a_log_that_fails_mid_session_is_told_once_and_written_no_more(wor
 
 @pytest.mark.parametrize("door", DOORS)
 def test_ac271_an_engine_failure_puts_the_same_bytes_in_the_log_and_on_standard_error(world, clone, door):
-    """No engine can start (its log path a directory: the client's start fails at once, UG-21.1): the session's first
+    """No engine can start (its log path a directory: the client's start fails at once): the session's first
     request that needs one adds `error` lines to the log, and standard error is those lines, byte for byte, and
     nothing else. For `lsp` that request is a hover of a citation; for `mcp`, `initialize` itself, whose admission is
     the engine's: whether the door then answers it is the door's resilience

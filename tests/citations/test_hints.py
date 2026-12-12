@@ -1,4 +1,4 @@
-"""The prompt hint's matches and note (ADR-22, UG-6.3, UG-6.3): AC-201, AC-202 and AC-204's determinism. A hint
+"""The prompt hint's matches and note (ADR-22): AC-201, AC-202 and AC-204's determinism. A hint
 names addresses and titles, quotes the prompt, and never prints a node's text."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Schema 7's keys (UG-15.3, UG-14.1): `citations.history`, `max_age`, `check_links` and the entry shape are accepted,
+"""Schema 7's keys: `citations.history`, `max_age`, `check_links` and the entry shape are accepted,
 and only what arms C5 and C6 judge is a finding; S10 to S13 and
 the schema refuse their misuse, one error each (the configuration clauses of AC-160 to AC-163, AC-166, AC-171, AC-179
 and AC-180)."""
@@ -155,7 +155,7 @@ def errors_of(result) -> list[tuple[str, str]]:
     return [(error["code"], error["location"]) for error in errors]
 
 
-# The adr shape is enforced on new entries (UG-14.3), set by the fixture's one commit, a root that also declares adr:
+# The adr shape is enforced on new entries, set by the fixture's one commit, a root that also declares adr:
 # that root is adr's adoption commit and its baseline (ADR-21.2), so DEC-1, which it adopts, is grandfathered; the tasks
 # shape judges every entry; notes declares check_links = true, so its dead link is C5's.
 SHAPE_FINDINGS = [("E-LINK-TARGET", "docs/notes/NOTE-1.md:3:17",

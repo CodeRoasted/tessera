@@ -1,5 +1,5 @@
 """The demo repository behind the README's two captures: VS Code reading citations through the Tessera extension, and
-Claude Code's Prompt hint (UG-5.1, UG-6.3). It is built from nothing at a path you name, by the `tessr` on your `PATH`,
+Claude Code's Prompt hint. It is built from nothing at a path you name, by the `tessr` on your `PATH`,
 the one the editor and Claude Code run, and prints the shot list: what to open, point at and type.
 
     python3 tools/readme_demo.py <path>
@@ -62,7 +62,7 @@ aliases = "Aliases"
 clients = ["claude-code"]
 """
 """The configuration: a Registry of decisions, `DEC`, a prefix Tessera's own repository does not declare, so no id of
-the demo cites one of its entries; and the Global registry of declared names (UG-12.1), the rows of
+the demo cites one of its entries; and the Global registry of declared names, the rows of
 `docs/glossary.md`'s table, keyed by `Name`; written whole, as `tessr init --defaults` would draft it with
 these two registries, and the MCP door's client Claude Code."""
 

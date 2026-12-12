@@ -1,7 +1,7 @@
 """AC-279: `tessr setup detect` reads a file the proposed `exclude` covers as `excluded` and judges it by no template; it prints
 a `next:` line for the Document form (the report's `form_next`, its text AC-280's) only for a Registry the default
 branch declares with a form other than the proposed one; `migrate` and `move` on a key the working tree alone declares
-name the landing as their next (UGD-2, UG-2.4, UGD-21)."""
+name the landing as their next (UGD-2, UGD-21)."""
 
 from __future__ import annotations
 

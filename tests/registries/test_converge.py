@@ -1,4 +1,4 @@
-"""AC-5 convergence, AC-6 never delete, AC-7 determinism, AC-22 adoption in place, and UG-2.1 refusals."""
+"""AC-5 convergence, AC-6 never delete, AC-7 determinism, AC-22 adoption in place, and the refusals."""
 
 from __future__ import annotations
 
@@ -231,7 +231,7 @@ def test_ac22_duplicate_number_refused(world):
 
 
 def test_unnumbered_file_left_unregistered(world):
-    """UG-2.1: convergence adopts numbered files when it creates a ledger and never unnumbered ones;
+    """Convergence adopts numbered files when it creates a ledger and never unnumbered ones;
     an unnumbered candidate is simply unregistered, and a non-markdown file is not a candidate at all."""
     remote = world.seeded_remote(ADOPT_REGISTRIES, extra={"docs/dec/0001-a.md": "# a\n", "docs/dec/notes.md": "x\n",
                                                                "docs/dec/diagram.png": "png\n"})
@@ -253,7 +253,7 @@ def test_storage_path_is_a_file(world):
 
 
 def test_form_name_refused_names_the_file(world):
-    """A name the template matches but cannot own refuses convergence (UG-2.1), one error per file."""
+    """A name the template matches but cannot own refuses convergence, one error per file."""
     remote = world.seeded_remote(ADOPT_REGISTRIES, extra={
         "docs/dec/0001-a.md": "# a\n", "docs/dec/03-b.md": "# b\n", "docs/dec/0000-c.md": "# c\n"})
     clone = world.clone(remote, "clone")
@@ -276,7 +276,7 @@ def test_default_template_numbers_by_prefix_only(world):
     assert (error["code"], error["location"], error["found"]) == ("E-FORM-NAME", "docs/dec/DEC-07.md", "the digits 07")
 
 
-# -- AC-140: the first ledger is read from the default branch (UG-2.1) ---------------------------------------
+# -- AC-140: the first ledger is read from the default branch ---------------------------------------
 
 NOTES_REGISTRIES = """\
 schema = 14
@@ -448,14 +448,14 @@ def test_ac140_init_writes_no_ledger_and_the_first_convergence_reads_the_commit(
     assert (counter, entries, candidates) == ("1\n", f"1\tactive\t0001-first.md\t{blob}\n", []), outcomes["with-file"]
 
 
-# -- a side effect's convergence refusal names its registry (ADR-1, UG-15.1) ---------------------------------
+# -- a side effect's convergence refusal names its registry (ADR-1) ---------------------------------
 
 AFAR = "while converging registry wip (not among your arguments): "
 
 
 def refused_wip(world) -> Path:
     """A clone whose first convergence is refused about registry `wip` alone: a padded name the default
-    template cannot own (UG-2.1)."""
+    template cannot own."""
     remote = world.seeded_remote(extra={"docs/wip/WIP-07.md": "# seven\n"})
     clone = world.clone(remote, "clone")
     (clone / "docs/dec").mkdir(parents=True)

@@ -1,4 +1,4 @@
-"""Adoption in place and entry states (UG-17.2, UG-2.1, UG-19.2): AC-23 to AC-29, AC-31, AC-37, AC-39, AC-40, and
+"""Adoption in place and entry states: AC-23 to AC-29, AC-31, AC-37, AC-39, AC-40, and
 `sync`'s record-move."""
 
 from __future__ import annotations
@@ -384,7 +384,7 @@ def test_ac29_retire(world):
 
 
 def test_ac29_a_retired_entrys_file_is_bound_by_no_other_entry(world):
-    """A directory registry's retired entry keeps its recorded file to itself (UG-9.1, ADR-5.2): DEC-2's file moved
+    """A directory registry's retired entry keeps its recorded file to itself (ADR-5.2): DEC-2's file moved
     exactly onto the path of the retired DEC-1 is not followed, so no other entry binds that locator, and `brief`'s
     reading of a retired row whose key another entry took (ADR-10.2, `entries.last_absence`) has no directory case."""
     repo = local_repo_with(world, {"docs/dec/notes.md": "# Notes\n\nThe first notes.\n"}, FORMS_REGISTRIES,
@@ -414,7 +414,7 @@ RANGE_BASES = ("attribution-last", "path-log-last")
 
 
 def test_ac31_an_index_restored_from_another_pull_request_is_a_cache_miss(world):
-    """UG-11.1's run, in its shape: two checkouts of one history, each with a pull request's commit on top, judged one
+    """A CI run, in its shape: two checkouts of one history, each with a pull request's commit on top, judged one
     after the other on a runner whose cache restores `$GIT_DIR/tessera/index/` from the first. The second holds none of
     the commits the restored records name as a range's base (`RANGE_BASES`): its `check --tree HEAD` answers, byte for
     byte and with the same exit code, what it answers with no index, never `E-GIT`, and a second run answers the same
@@ -868,7 +868,7 @@ def test_ac174_adopting_under_a_number_the_name_contradicts_is_refused(world):
 
 
 def test_ac174_check_names_the_rename_the_adoption_needs_and_the_plan_for_a_name_stating_none(world):
-    """UG-9.2: `check`'s `E-ENTRY-UNREGISTERED` for `RETRY`, whose name states a number off the declared template,
+    """`check`'s `E-ENTRY-UNREGISTERED` for `RETRY`, whose name states a number off the declared template,
     names the rename `E-ADOPT-NAME-NUMBER` names first, then the plan under the new name, and its message says the
     adoption is for good; `notes.md`, whose name states none, keeps `tessr adopt <path> --plan`."""
     repo = contradicted_repo(world, "checked")
@@ -1000,7 +1000,7 @@ def test_ac174_the_first_choice_of_the_next_runs_as_printed_and_adopts_the_numbe
 def test_ac174_a_number_a_row_holds_is_renamed_away_and_adopted_under_the_next_one_never_offered_its_template(
         world, tmp_path):
     """The loop of the second quickstart run (ADR-5.2): `check` names, for the unregistered file, the rename the
-    adoption's refusal names first (UG-9.2), and `adopt`'s `next:` leads to an adoption, never back to `tessr adopt` of
+    adoption's refusal names first, and `adopt`'s `next:` leads to an adoption, never back to `tessr adopt` of
     the same file."""
     repo = local_repo_with(world, {"docs/dec/DEC-5.md": "# Five\n"}, FORMS_REGISTRIES, name="taken")
     write(repo, {"docs/dec/0005-use-kafka.md": "# Use Kafka\n"})

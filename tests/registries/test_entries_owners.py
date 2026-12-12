@@ -1,4 +1,4 @@
-"""A candidate an existing Entry may own (UG-2.1, ADR-5.2): the `next:` of each adoption refusal by the owner's state
+"""A candidate an existing Entry may own (ADR-5.2): the `next:` of each adoption refusal by the owner's state
 (AC-25), the holder `relink` names (AC-28), a retired Entry's moved file (AC-29), and the commit hook withholding every
 such candidate under `adopt_on_commit` (AC-30). `adopt` alone as a `next:`, where no unbound Entry can own the file, is
 proved once, in `tests/citations/test_check.py`
@@ -462,7 +462,7 @@ def test_ac30_a_registry_whose_history_the_clone_lacks_is_withheld(world):
 
 def hook_adoption(world, clone: Path) -> dict:
     """The commit hook's adoption, `POST /v1/adopt` with `staged_if_policy`, the request `tessr system pre-commit`
-    sends first (UG-7.5), answered 200."""
+    sends first, answered 200."""
     from support.mcp import engine_post
 
     status, direct = engine_post(world, clone, "POST", "/v1/adopt", {"staged_if_policy": True, "plan": False},

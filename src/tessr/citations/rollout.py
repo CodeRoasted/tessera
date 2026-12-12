@@ -1,4 +1,4 @@
-"""The staged rollout of an entry shape (UG-14.3, ADR-21): `shape.enforce = "new"`.
+"""The staged rollout of an entry shape (ADR-21): `shape.enforce = "new"`.
 
 - **The baseline B** of a registry is the commit before the one that set `enforce = "new"`: the first parent of the
   oldest commit of the unbroken first-parent run that ends at the desired state's commit and whose every configuration
@@ -15,7 +15,7 @@
   the registry; C6 does not judge them. `E-SHAPE-COUNT` is never grandfathered.
 - **Grandfathered citations**: for a registry declaring both `enforce = "new"` and `shape.cited_from`, a citation C4
   would refuse `E-CITE-FROM` whose line plain blame attributes to B or an ancestor of B (the identity judge's
-  attribution, UG-19.2), every one where B is the judged tree; else a line not yet committed is never
+  attribution), every one where B is the judged tree; else a line not yet committed is never
   grandfathered."""
 
 from __future__ import annotations

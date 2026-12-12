@@ -1,5 +1,5 @@
 """AC-255: a declaration shows every citation it would make before it binds, and its ledger commit records the count
-(UG-12.1, *The preview*; UGD-17).
+(UGD-17).
 
 On the names fixture of AC-252 (`support.names`), `docs/a.md` is staged, so it is tracked and the working tree differs
 from `HEAD` by one path: the coordinate stamp a binding records then carries a digest, and is read from a second
@@ -37,7 +37,7 @@ def snapshot(world, repo) -> tuple[str, str, str]:
 
 
 def worktree_stamp(world, repo) -> str:
-    """The working tree's coordinate stamp (UG-4.3), as `check` prints it, before the ledger heads and the
+    """The working tree's coordinate stamp, as `check` prints it, before the ledger heads and the
     configuration its line goes on to name."""
     checked = world.tessr(repo, "check", "--tree", "worktree", "--verbose")
     stamp = next(line for line in checked.out.splitlines() if line.startswith("coordinate: "))

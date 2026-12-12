@@ -111,7 +111,7 @@ def test_ac287_no_number_above_the_view_no_fetch(world):
 
 
 def hooked(world, clone: Path) -> Result:
-    """`tessr system pre-commit` as the commit hook runs it: a refusal's whole output on standard output (UG-7.5),
+    """`tessr system pre-commit` as the commit hook runs it: a refusal's whole output on standard output,
     which the harness's reading of a command's streams does not expect of any other command."""
     proc = run_bounded([sys.executable, "-m", "tessr", "system", "pre-commit"], cwd=clone, env=world.env,
                        capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL)
@@ -541,7 +541,7 @@ def test_ac287_offline_gives_up_within_the_deadline(world):
 
 def test_ac287_a_regressed_ledger_ends_the_run(world):
     """The remote's `dec` ledger set back to its parent: A's lazy fetch meets a ledger that lost a grant, and the run
-    gives no verdict, `E-ALLOC-REGRESSION`, the exit its code has (UG-19.1)."""
+    gives no verdict, `E-ALLOC-REGRESSION`, the exit its code has."""
     remote, _, (clone,) = stale_pair(world, "A")
     ok(world.tessr(clone, "system", "fetch"), "system fetch brings A's mark to the remote's head")
     citing(world, clone, "See DEC-9.")

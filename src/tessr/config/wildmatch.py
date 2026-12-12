@@ -1,4 +1,5 @@
-"""Git's wildmatch rules with WM_PATHNAME, as `registries.<key>.storage.exclude` patterns use them (UG-15.3): `*` and `?` never match `/`, `**` as a whole path component matches any number of components,
+"""Git's wildmatch rules with WM_PATHNAME, as `registries.<key>.storage.exclude` patterns use them: `*` and `?` never
+match `/`, `**` as a whole path component matches any number of components,
 `[...]` is a bracket expression (`!` or `^` negates, ranges, POSIX classes), `\\` escapes. A pattern is
 matched against the whole locator (the path below the storage directory)."""
 

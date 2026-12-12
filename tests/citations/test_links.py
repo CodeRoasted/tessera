@@ -1,6 +1,6 @@
 """Arm C5, links (UGD-7.1, ADR-8.2): AC-167 (relative markdown links land), AC-168 (anchors land), AC-171 (a registry's
 links may be left unjudged, `check_links = false`; its `validate` clause is in test_config_shape.py) and AC-175 (a link
-destination is not a citation, UG-8.1)."""
+destination is not a citation)."""
 
 from __future__ import annotations
 

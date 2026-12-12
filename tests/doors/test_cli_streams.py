@@ -2,7 +2,8 @@
 title outside the code page prints, and a piped `--json` is UTF-8 holding it. The code page is forced
 with PYTHONIOENCODING, which every OS honours, so the guard runs on Linux too.
 
-A refusal prints UG-20.1's shape on standard error, whatever git's text it quotes: its error line, then its `next:`
+A refusal prints the one message shape on standard error, whatever git's text it quotes: its error line, then its
+`next:`
 line, and no line between them even when git's words span several lines."""
 
 from __future__ import annotations

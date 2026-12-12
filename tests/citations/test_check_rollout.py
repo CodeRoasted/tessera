@@ -1,4 +1,4 @@
-"""The staged rollout of an entry shape (UG-14.3, ADR-21): AC-180. Under `shape.enforce = "new"` the entries bound or
+"""The staged rollout of an entry shape (ADR-21): AC-180. Under `shape.enforce = "new"` the entries bound or
 followed in the baseline B's tree are not judged by C6, a citation whose line blame attributes to B or an ancestor is
 not judged by `cited_from`, and `tessr status` prints one `notice[shape]` counting what the shape would refuse among
 them at the default branch's commit."""

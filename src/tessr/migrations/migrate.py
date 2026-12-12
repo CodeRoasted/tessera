@@ -1,8 +1,8 @@
-"""Form migrations (UG-16.2): move a registry's documents from the document form the desired
+"""Form migrations: move a registry's documents from the document form the desired
 state declares (source) to the one the working-tree declaration states (target), rewriting every
 citation whose address changes, refusing one whose node has no address under the target.
 
-The three pairs this version supports (UG-16.3):
+The three pairs this version supports:
 1. the default form -> a declared form whose one heading rule has `shape = "token"` and
    `required = true`: every heading without a label receives one (its slug if unique among the entry's
    headings, else its slug path joined by `-`, suffixed `-2`, `-3`… while taken, `s` before a leading
@@ -13,11 +13,11 @@ The three pairs this version supports (UG-16.3):
 3. a directory registry -> a file registry with heading rows of level 2 whose syntax states the id first: one row per
    entry in id order, each the entry's document with its root heading written in the row syntax and every other
    top-level heading one level down, so no address changes; the entry files are deleted, and the entries bind by
-   the numbers their rows state (UG-9.1, "bound (other kind)").
+   the numbers their rows state ("bound (other kind)").
 
 Edits never add or remove a line, so a node keeps its line, and the address map pairs each source node
 with the target node starting on the same line. A document the source form refuses refuses the plan with
-that form's errors (UG-16.3): its current addresses are unknown. Pair 1's output reads cleanly under the
+that form's errors: its current addresses are unknown. Pair 1's output reads cleanly under the
 default form (A12 does not compare an anchor with its own heading's slug), so a rerun before the
 configuration lands is empty."""
 
@@ -51,21 +51,21 @@ class DocumentChange:
     after: bytes
     address_map: dict[str, str | None]
     sections: tuple[SectionMove, ...] = ()
-    """A section move for each heading the migration rewrites (UG-16.3): the form step follows a node only by its
+    """A section move for each heading the migration rewrites: the form step follows a node only by its
     heading line and body unchanged (ADR-6.2), so each rewritten heading is followed by its line in the moves file."""
 
 
 FORM_CHANGE_NEXT = (
     "in the commit that changes the form, first renumber each section it leaves unproven, E-CITE-IDENTITY: tessr fix "
     "renumber --plan <address>=<its new address>; then correct the citations it moves: tessr fix")
-"""What follows a document form change no migration rewrites (UGD-2, UGD-7.1, UG-16.3, UG-16.3, AC-280): `detect`'s
+"""What follows a document form change no migration rewrites (UGD-2, UGD-7.1, AC-280): `detect`'s
 form next and `migrate`'s refusal of the pair both name it; the form change is judged by the form it declares, so the
 commit that makes it carries a renumber pair for each Citation whose section the form change left unproven
 (`E-CITE-IDENTITY`), named first, since a `tessr fix` run before it rewrites a Citation on the same line into one the
-renumber then refuses (UG-8.4), then the citation rewrites its `E-CITE-STALE` findings plan."""
+renumber then refuses, then the citation rewrites its `E-CITE-STALE` findings plan."""
 
 ROWS_NEXT = "keep the storage kind, or declare level-2 heading rows that state the id first, then plan again"
-"""What follows a refused change of storage kind (pair 3 of UG-16.3 is the one a migration rewrites)."""
+"""What follows a refused change of storage kind (pair 3 is the one a migration rewrites)."""
 
 
 def form_error(location: str, message: str, found: str, next_action: str) -> TesseraError:
@@ -236,7 +236,7 @@ def orphan_error(citation: Citation) -> Diagnostic:
                       "label that node first (write a label a target rule matches), then plan again")
 
 
-# -- pair 3: a directory registry -> a file registry with heading rows (UG-16.3) ---------------------------------
+# -- pair 3: a directory registry -> a file registry with heading rows ---------------------------------
 
 ROWS_PAIR = "rows"
 DEEPEST_HEADING = 6
@@ -250,8 +250,8 @@ def supported_rows(form: RowForm | None) -> bool:
 def row_text(path: str, entry_id: str, number: int, data: bytes, form: RowForm, prefixes: tuple[str, ...]) -> bytes:
     """An entry's document as a heading row: its root heading rewritten in the row syntax one level down, every
     other top-level heading one level down, so section paths, slugs and labels are unchanged inside the row
-    (UGD-12: a row is read with its row heading as its root). The row's title is the document's name title (UG-16.2,
-    ADR-8.2): the root heading's text less an id lead for `number`, in one of `prefixes` or as digits alone."""
+    (UGD-12: a row is read with its row heading as its root). The row's title is the document's name title (ADR-8.2):
+    the root heading's text less an id lead for `number`, in one of `prefixes` or as digits alone."""
     document = parse(data)
     blocks = document.root.children
     headings = [block for block in blocks if block.kind == "heading"]

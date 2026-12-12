@@ -1,4 +1,4 @@
-"""`tessr ledger purge` (UG-18.3): the second red button, which deletes the history of a registry no longer declared
+"""`tessr ledger purge`: the second red button, which deletes the history of a registry no longer declared
 and keeps, when the ledger granted a number, a floor per prefix it recorded, at or below which no later registry of
 that prefix grants.
 
@@ -284,7 +284,7 @@ class Purge:
 
     def _lost(self, target: str, names: list[str], before: dict[str, str | None],
               expected: dict[str, str | None], result: Completed, back: dict[str, str | None]) -> TesseraError:
-        """What the read-back shows, never what the push's report said (UG-18.2, UG-18.3)."""
+        """What the read-back shows, never what the push's report said."""
         shown = "read back: " + ", ".join(f"{name} at {back[name] or 'no ref'}" for name in names)
         first = names[0]
         landed = [name for name in names if back[name] == expected[name]]

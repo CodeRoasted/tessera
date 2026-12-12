@@ -190,7 +190,7 @@ def unjudged(state: DesiredState) -> Callable[[str], bool]:
 
 @dataclass(frozen=True)
 class Untracked:
-    """A link C5 left unjudged under `links.untracked` (UG-7.1): where it is written, its destination as written,
+    """A link C5 left unjudged under `links.untracked`: where it is written, its destination as written,
     the repository path it resolves to, without its fragment, and the first pattern that matches that path."""
 
     link: Link

@@ -1,5 +1,5 @@
 """AC-445 and AC-447: `tessr ledger restore <id>` returns a retired Entry of a Registry of numbered documents to active,
-the same number on the same document, by a plan confirmed with its digest (ADR-34.2.3, UG-9.6).
+the same number on the same document, by a plan confirmed with its digest (ADR-34.2.3).
 
 Every clause runs the CLI on AC-445's fixture (`fixture`): a remote whose `main` holds the directory Registry
 `decisions`, prefix `DEC`, with DEC-1 to DEC-5, DEC-3 retired with the successor DEC-5 and a reason, and DEC-1 retired
@@ -174,7 +174,7 @@ def test_ac445_a_removed_number_is_refused_state(world):
 
 def test_ac445_in_a_terminal_the_bare_command_prints_the_plan_and_applies_once_the_registrys_key_is_typed(world):
     """With `--now` and without `--confirm`, at a terminal: the plan computed then, the key read at a prompt and
-    sent with that plan's digest, as a reset's (UG-18.1). A wrong key applies nothing. Without `--now` the restore is
+    sent with that plan's digest, as a reset's. A wrong key applies nothing. Without `--now` the restore is
     drafted (AC-453), and asks nothing."""
     pty = pytest.importorskip("pty", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
     remote, clone = decisions_fixture(world)

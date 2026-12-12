@@ -1,4 +1,4 @@
-"""The front-matter fixture (UG-8.2 **Front matter**, AC-221): an entry opening with front matter in a registry of the
+"""The front-matter fixture (AC-221): an entry opening with front matter in a registry of the
 default form (`DEC-1`) and in one of a declared form (`SPEC-1`), each citing the other from its front matter; the
 documents tests and the LSP tests read it."""
 

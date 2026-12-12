@@ -1,4 +1,4 @@
-"""The engine's bounds (UG-6.4), through the engine API: AC-95 (the count bound), AC-96 (the size bound) and the
+"""The engine's bounds, through the engine API: AC-95 (the count bound), AC-96 (the size bound) and the
 `E-MCP-BOUND` clause of AC-97. The MCP door's half of AC-95 and AC-96 (every tool, through `tessr system mcp`) is
 `tests/doors/test_mcp.py`.
 
@@ -138,7 +138,7 @@ def emptied_size(path: str, unbounded: dict, max_results: int, max_bytes: int, o
 
 
 def reference(path: str, unbounded: dict, max_results: int, max_bytes: int, offset: int = 0) -> dict | None:
-    """UG-6.4 read literally: the count cut, then units added in fill order until the first one whose
+    """The bound read literally: the count cut, then units added in fill order until the first one whose
     response, rebuilt whole with its truncation record, exceeds the bound. None means `E-MCP-BOUND`."""
     names, cut, assemble = _assembler(path, unbounded, max_results, max_bytes, offset)
     kept = {name: 0 for name in names}
@@ -376,7 +376,7 @@ def test_ac96_nothing_is_skipped_to_fit_a_later_unit(world):
 
 def test_ac96_row_over_the_bound_is_refused(world):
     """AC-96, the row clause: a table row's line (`node.text`) and its table's header and delimiter rows
-    (`node.table_header`) are not bounded (UG-6.4), so a declaring row whose Meaning cell alone is 5 000 bytes,
+    (`node.table_header`) are not bounded, so a declaring row whose Meaning cell alone is 5 000 bytes,
     briefed at 4 096 bytes, is refused `E-MCP-BOUND` naming the size of its emptied response, which holds the row's
     line whole; emptying the line would fit, and is never done. At 65 536 bytes the same row answers with its line
     whole. The key cell is short here: the long-key case is AC-97's."""
@@ -441,7 +441,7 @@ def test_ac97_long_key_cell_refuses_the_bound(world):
     assert answer(world, repo, "/v1/brief", {**request, "bounds": bounds(100, 65536)})["node"]["title"] == key
 
 
-# -- the request's bounds (UG-6.4: within UG-15.3's ranges, else E-CLI-USAGE) -------------------------------
+# -- the request's bounds (within the schema's ranges, else E-CLI-USAGE) ---------------------------------------
 
 @pytest.mark.parametrize("path, extra, location", [
     ("/v1/citers", {"bounds": bounds(0, 65536)}, "bounds.max_results"),

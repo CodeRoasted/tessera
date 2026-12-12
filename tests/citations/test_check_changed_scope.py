@@ -1,4 +1,4 @@
-"""The scope of `check --changed` (ADR-8.2, UG-7.5): AC-294. C6 reads, outlines and judges an Entry only when its
+"""The scope of `check --changed` (ADR-8.2): AC-294. C6 reads, outlines and judges an Entry only when its
 path is in the change set, and reads the grandfathered entries of `enforce = "new"` only when it judges one; a finding
 is kept by the path it was located at, carried beside its location text, never cut from that text; and a tightening
 read from the tree is judged by the full check. In every case `--changed`'s errors are the full check's errors located

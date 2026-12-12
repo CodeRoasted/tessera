@@ -9,7 +9,7 @@ holder: the command takes no operand that names a file, a number or an Entry to 
 This module reads one Ledger head and decides what a restore of it would write (`Restoring`), refusing
 `E-RESTORE-STATE` where nothing can be returned. What the working tree and the default branch's tree decide
 (`E-RESTORE-UNBOUND`, `E-RESTORE-TREE`, the spans a name cites again, and whether a name is restored at once) is the
-service's, which reads those trees; the plan's digest is `digest_of`, as a reset's (UG-18.1 R2)."""
+service's, which reads those trees; the plan's digest is `digest_of`, as a reset's."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 """AC-298: `tessr check` prints its verdict as the first line of its standard output, with the count of findings and of
-files (ADR-26.2.13, UG-7.1).
+files (ADR-26.2.13).
 
 The verdict is the CLI's rendering of the judgement the engine answers, so it is proved here through real processes.
 Every expected line is written out literally from the criterion, never computed by the rule it tests. The order of the
@@ -214,7 +214,7 @@ the buffered one alone passed while `tessr status | true` printed a traceback un
 
 
 def test_ac298_the_commit_hook_prints_the_verdict_first_on_a_refused_commit(world):
-    """The hook prints check's whole output on standard output, standard error empty (UG-7.5), so it is run
+    """The hook prints check's whole output on standard output, standard error empty, so it is run
     directly rather than through `World.tessr`, whose shape check wants a refusal on standard error."""
     repo = repo_with(world, CLEAN)
     write_lf(repo / A_MD, ONE[A_MD])

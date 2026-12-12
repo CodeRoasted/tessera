@@ -1,5 +1,5 @@
-"""An engine's last instant (UG-21.1, a side effect's body waits for the engine's go-ahead; a stop answers what it
-accepted; the stale-client amendment; UG-20.1 `E-ENGINE-LOST`; UG-19.1; AC-240): the engine gives the go-ahead (`100
+"""An engine's last instant (a side effect's body waits for the engine's go-ahead; a stop answers what it
+accepted; the stale-client amendment; AC-240): the engine gives the go-ahead (`100
 Continue`) on no connection it accepts once its stop has drained; a side effect sent while its engine ends, its
 connection closed after the drain or reset in the listening socket's queue, is answered by the engine that replaces it,
 served once; and each stop writes one line to the engine log naming its cause.
@@ -137,7 +137,7 @@ def _served(world, monkeypatch, repo: Path, hold: Hold) -> Served:
     return served
 
 
-# -- no go-ahead after the drain (UG-21.1) ----------------------------------------------------------------------------
+# -- no go-ahead after the drain ----------------------------------------------------------------------------
 
 def test_ac240_the_engine_gives_no_go_ahead_on_a_connection_it_accepts_after_its_drain(world, monkeypatch):
     """Before the stop, a side effect's headers asking for the go-ahead are given it, so the engine gives one at all;
@@ -184,7 +184,7 @@ def _held_into_the_stop(served: Served) -> socket.socket:
 @pytest.mark.parametrize("refused", REFUSED)
 def test_ac240_a_side_effect_refused_before_its_go_ahead_gets_its_final_status_and_no_go_ahead(world, monkeypatch, refused):
     """The engine checks a side effect's credential, its build and its own stop before it gives the go-ahead: refused, the
-    request gets its final status alone, and the connection closes, since its body is not sent (UG-21.1, a final status
+    request gets its final status alone, and the connection closes, since its body is not sent (a final status
     instead of the go-ahead is the answer, and no body is sent)."""
     repo = local_clone(world)
     served = serve_in_thread(world, monkeypatch, repo)
@@ -212,7 +212,7 @@ def test_ac240_a_side_effect_refused_before_its_go_ahead_gets_its_final_status_a
         f"the final status given instead of the go-ahead keeps its connection alive: {answer!r}")
 
 
-# -- a side effect sent while its engine ends is answered by the next one (UG-21.1) ------------------------------------
+# -- a side effect sent while its engine ends is answered by the next one ------------------------------------
 
 def _rows(world, repo: Path) -> list[list[str]]:
     entries = world.ledger_file(repo, "refs/tessera/alloc/dec", "entries") or ""
@@ -281,10 +281,10 @@ def test_ac240_a_side_effect_sent_while_its_engine_ends_is_answered_by_the_engin
             f"each candidate adopted once: the ledger added {added}")
 
 
-# -- each stop names its cause in the engine log (UG-21.3) ------------------------------------------------------------
+# -- each stop names its cause in the engine log ------------------------------------------------------------
 
 STAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z "
-"""The UTC time every line of the engine log starts with, and its space (UG-19.1): the stop line's only time."""
+"""The UTC time every line of the engine log starts with, and its space: the stop line's only time."""
 STOPS = ("asked-by-another-build", "asked-by-engine-stop", "idle")
 
 

@@ -1,7 +1,7 @@
 """AC-16 install: `uv tool install` from the repository yields a working `tessr`; the pre-commit framework,
-installing the repository through its `.pre-commit-hooks.yaml`, runs `tessr check` on the staged tree (UG-7.5); and
+installing the repository through its `.pre-commit-hooks.yaml`, runs `tessr check` on the staged tree; and
 AC-218: the VS Code extension installs as its README prints, with AC-217's and AC-222's halves of the manifest;
-AC-228, the extension's terminal links, and AC-232, the extension's Markdown preview (UG-5.2), the halves that run
+AC-228, the extension's terminal links, and AC-232, the extension's Markdown preview, the halves that run
 under Node without VS Code; and AC-229, the Claude Code mod in `editors/claude-code`, whose kit tests and manifest
 check `claude` runs; AC-239, every licence copy the licence it names, judged from the tree; and AC-311, an
 installed copy reads its version from the one `METADATA` beside its package, loading neither the standard
@@ -828,7 +828,7 @@ def test_ac228_a_ctrl_clicked_citation_into_a_file_already_open_and_scrolled_els
         f"the line is revealed once, centred only if outside the view (InCenterIfOutsideViewport): {scrolled}")
 
 
-# -- AC-232, the Markdown preview (UG-5.2): the extension's half, as far as it runs without VS Code ----------------
+# -- AC-232, the Markdown preview: the extension's half, as far as it runs without VS Code ----------------
 # The markdown-it plugin (`editors/vscode/preview.js`) placed in a replica of VS Code 1.144.0's preview engine, and the
 # extension's rule of when it asks `tessr/previewSpans` (`extension.js`), driven with `vscode` and the language client
 # replaced by recording fakes. The invariant: over every markdown file this repository tracks, with the spans

@@ -1,4 +1,4 @@
-"""AC-245: an unproven connection neither holds the engine's stop nor denies its doors (UG-21.1, the engine defends its
+"""AC-245: an unproven connection neither holds the engine's stop nor denies its doors (the engine defends its
 availability against unproven connections; ADR-3). No flooding connection here ever proves the key.
 AC-251's engine, under a soft open-file limit of 1 048 576, budgets 1 024 descriptors and holds AC-245's flood under its
 N, while every git it starts keeps that limit.

@@ -1,5 +1,5 @@
 """AC-449: a Ledger commit that does not parse is refused as no Ledger commit, never an internal error, and a reset
-takes it as a parent it reads no row from (ADR-34.2.5, UG-18.2).
+takes it as a parent it reads no row from (ADR-34.2.5).
 
 The world (`fixture`): a remote whose `main` declares the directory Registries `decisions` (DEC) and `notes` (NOTE);
 clone A minted DEC-1 and DEC-2 and NOTE-1, and pushed a commit by hand, a child of the `decisions` Ledger's head, of one

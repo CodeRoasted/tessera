@@ -18,7 +18,7 @@ def _ok(result, what: str):
 
 
 def git_state(world, repo: Path, remote: Path | None) -> dict:
-    """Everything a plan must leave byte-unchanged (UG-18.1 R2): the working tree, the index, every local and
+    """Everything a plan must leave byte-unchanged: the working tree, the index, every local and
     remote ref, and every file under $GIT_DIR/tessera/ (the engine's log aside: it is the engine's, not state)."""
     git_dir = Path(world.git(repo, "rev-parse", "--absolute-git-dir"))
     files = {path.relative_to(repo).as_posix(): path.read_bytes() for path in sorted(repo.rglob("*"))
@@ -74,7 +74,7 @@ def next_line(text: str) -> str:
 
 
 def planned(world, repo: Path, remote: Path | None) -> dict:
-    """`tessr setup clear --plan --json`, asserting that it wrote nothing (UG-18.1 R2), the engine started first by a
+    """`tessr setup clear --plan --json`, asserting that it wrote nothing, the engine started first by a
     status, or, in a working tree that holds no configuration after the first run, by a plan."""
     warm = ("status",) if (repo / ".tessera/registries.toml").is_file() else ("setup", "clear", "--plan", "--json")
     _ok(world.tessr(repo, *warm), "the engine started before the plan")

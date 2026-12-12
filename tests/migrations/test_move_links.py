@@ -1,4 +1,4 @@
-"""`tessr registry move` rewrites exact links (UG-16.2, RUL-125): every markdown link destination whose resolved target the move
+"""`tessr registry move` rewrites exact links (RUL-125): every markdown link destination whose resolved target the move
 relocates is rewritten to the target's new path, in the link's own form, its `?query` and `#fragment` kept; a link
 inside a moved file is recomputed from its new directory, an entry's file included, the entry still followed since
 only its link destinations change (AC-212); a record and an excluded file are listed, never rewritten; a prose mention

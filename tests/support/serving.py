@@ -49,13 +49,13 @@ def local_clone(world) -> Path:
 
 
 def proven_by(key: str, clone: tuple[str, str], nonce: str) -> str:
-    """The engine's proof for a `credential` of `clone` under `nonce` (UG-21.1): over the `X-Tessera-Git-Dir` value it
+    """The engine's proof for a `credential` of `clone` under `nonce`: over the `X-Tessera-Git-Dir` value it
     sent."""
     return engine_proof(key, nonce, clone[0], git_dir_header(clone[1]))
 
 
 def credential(key: str, clone: tuple[str, str], method: str, path: str) -> dict[str, str]:
-    """The credential a client of this build sends its engine (UG-21.1): its proof of `key` for `clone`, the clone id
+    """The credential a client of this build sends its engine: its proof of `key` for `clone`, the clone id
     and canonical `$GIT_DIR` of the engine's clone (`clone_of`, or an `Engine`'s own), `method` and `path`, under a
     nonce drawn for the request, as `Authorization` and `X-Tessera-Nonce`."""
     nonce = secrets.token_hex(NONCE_BYTES)

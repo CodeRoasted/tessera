@@ -1,5 +1,5 @@
-"""The derived local index (UG-19.2): `$GIT_DIR/tessera/index/<build>/`, per clone, never committed,
-never pushed, never the source of truth. `<build>` is the build digest (UG-21.1, `build_digest`), so a record is read
+"""The derived local index: `$GIT_DIR/tessera/index/<build>/`, per clone, never committed,
+never pushed, never the source of truth. `<build>` is the build digest (`build_digest`), so a record is read
 only by the build that wrote it (ADR-6.2), and within the build every record is keyed by everything else its value
 depends on (judged commit, locators, form and declaration), so a changed input reads as a miss and is recomputed,
 never patched; deleting the directory changes no answer, only latency.
@@ -7,12 +7,12 @@ never patched; deleting the directory changes no answer, only latency.
 Record kinds:
 - `walks`: per registry storage path, locator set and judged-tree slot, the move-following tracks at
   the last walked tip, from which the next walk continues when that tip is on the new tip's
-  first-parent chain (UG-9.2, `history.walk`);
-- `nodes`: per (document bytes, entry id, form key), the address table of the document (UG-8.2–UG-16.3), each node
+  first-parent chain (`history.walk`);
+- `nodes`: per (document bytes, entry id, form key), the address table of the document, each node
   with its title (UGD-8.3; the root's, its root title heading);
-- `rows`: per (file bytes, row form, prefix, peer prefixes, slug policy), a file registry's row table
-  (UG-12.5); `row-history`: per (tip, file path, the same keys), every row key the file held on the
-  tip's first-parent chain (an absent row is pending until its key has existed, UG-9.1); `row-removals`: per (tip,
+- `rows`: per (file bytes, row form, prefix, peer prefixes, slug policy), a file registry's row table; `row-history`:
+per (tip, file path, the same keys), every row key the file held on the
+  tip's first-parent chain (an absent row is pending until its key has existed); `row-removals`: per (tip,
   file path, the same keys), every row key the file held on the tip's first-parent chain, whether the tip holds it,
   and the commits after which it was last absent (`entries._row_removals`, ADR-10.2);
 - `declarations`: per (document object, entry id, form key), the line of an entry document's root title heading,
@@ -223,7 +223,7 @@ class RecordCache:
 class DerivedIndex:
     """The records of one build, under `index/<build>/` (`build`: this process's build digest unless given).
     `persist` false: a view that reads the records and writes none, its reads included, for a computation that must
-    leave the clone's runtime state unchanged (`tessr ledger reset --plan`, UG-18.1 R2); it caches nothing.
+    leave the clone's runtime state unchanged (`tessr ledger reset --plan` R2); it caches nothing.
     `cache_bytes` is the record cache's budget (the engine's index: `RECORD_CACHE_BYTES` unless
     `TESSR_RECORD_CACHE_BYTES` says)."""
 
@@ -433,7 +433,7 @@ class DerivedIndex:
         """`{"root": [..., title line], "nodes": [[address, kind, line, last line, start, end, title, label, label
         line, label column], ...], "errors": [...]}`; the root carries an eighth field, its title heading's line (0
         without one); a node's label is its declared label or anchor (None, with line and column 0, for the default
-        form), at the 0-based column `prepareRename` answers (UG-5.1)."""
+        form), at the 0-based column `prepareRename` answers."""
         key = {"bytes": hashlib.sha256(data).hexdigest(), "entry": entry_id, "form": form_key(form, slugs, row)}
         value = self.get("nodes", key)
         if value is not None:

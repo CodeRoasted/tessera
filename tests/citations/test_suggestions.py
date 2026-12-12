@@ -1,4 +1,4 @@
-"""Did you mean on resolution refusals (UG-4.1, ADR-10.2): AC-156, AC-157, AC-159 and AC-293 (near names of the
+"""Did you mean on resolution refusals (ADR-10.2): AC-156, AC-157, AC-159 and AC-293 (near names of the
 global registry), and the prefix refusal of the same table. A suggestion names an address and its title, never its text, and is never resolved: the exit stays 1."""
 
 from __future__ import annotations
@@ -284,7 +284,7 @@ def test_ac293_an_entry_once_by_its_nearest_name(world):
 
 def test_a_suggested_name_of_two_words_is_one_operand(world):
     """ADR-26.2.24.8: the item runs its command on its operands as typed, so a name holding a space is written
-    between double quotes, as every operand a message suggests is (UG-20.1); a name of one word stays bare."""
+    between double quotes, as every operand a message suggests is; a name of one word stays bare."""
     repo = suggestion_repo(world, ["Ledger head", "Floor", "Door"], name="two-words")
     assert did_you_mean(refused(world, repo, "brief", "Ledger hed").err) == ['  did you mean: tessr brief "Ledger head"']
     assert did_you_mean(refused(world, repo, "brief", "Flor").err) == ["  did you mean: tessr brief Floor"]
@@ -419,7 +419,7 @@ def test_ac159_no_interpreter_unicode_table():
                                          ("abc", "ca"), ("", "ab"), ("é", "e"))] == [1, 1, 1, 1, 2, 2, 1]
 
 
-# -- UG-4.1: an unknown prefix ---------------------------------------------------------------------------------
+# -- an unknown prefix ----------------------------------------------------------------------------------------
 
 def test_an_unknown_prefix(world):
     repo = suggestion_repo(world)

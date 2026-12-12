@@ -1,4 +1,4 @@
-"""AC-125, the identity baseline (ADR-6.2, UG-8.4, UGD-7.1): `[identity] baseline = "<commit>"` bounds the history a
+"""AC-125, the identity baseline (ADR-6.2, UGD-7.1): `[identity] baseline = "<commit>"` bounds the history a
 Citation's judgement reads. Every attribution names `^<C>`, C the effective identity baseline; a line git credits to C
 is judged as introduced there, a record's by its Address alone; a line credited to another boundary commit keeps its own
 introduction. The declaration is verified by `check` (`E-CHECK-BASELINE`), a repository's first one may be vouched for

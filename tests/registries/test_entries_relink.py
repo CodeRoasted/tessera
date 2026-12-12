@@ -1,4 +1,4 @@
-"""Relink travels with its branch (ADR-5.2, UG-9.2): AC-28's clauses, AC-2's move notice and AC-13's E-MINT-EXISTS.
+"""Relink travels with its branch (ADR-5.2): AC-28's clauses, AC-2's move notice and AC-13's E-MINT-EXISTS.
 `tessr relink <id> <path>` appends a `relink` line to the tree's moves file and writes no Ledger; the tree that holds
 the line binds the Entry at its new path; `sync` records a landed line once, and on a branch writes the line a merge or
 a squash would not follow.
@@ -526,8 +526,7 @@ level = 2
 def test_ac28_a_row_minted_on_a_dropped_branch_names_its_row_and_retires(world):
     """On a File registry, a row minted on a branch that is then dropped is pending, and `resolve` names it as a row,
     `its row docs/tasks.md#CHORE-2 is not in this tree`, never `its file`, its `next:` naming `<its row in this tree>`
-    and never `tessr retire`, nor, in local mode, a fetch; after `tessr retire CHORE-2` it resolves as retired
-    (UG-20.3)."""
+    and never `tessr retire`, nor, in local mode, a fetch; after `tessr retire CHORE-2` it resolves as retired."""
     repo = local_repo_with(world, {"docs/tasks.md": "# Tasks\n\n## CHORE-1 — One\n\nFirst.\n"},
                            registries=TASKS_REGISTRIES)
     world.git(repo, "checkout", "-q", "-b", "dropped")

@@ -294,7 +294,7 @@ _CHARACTER_WORDS = {"\t": "tab", " ": "space"}
 
 
 def _display_string_defect(pattern: re.Pattern[str], value: str, key: str) -> tuple[str, str]:
-    """The first defect of a non-empty `value` its display-string `pattern` refuses (UG-15.3), as `found` and `next`:
+    """The first defect of a non-empty `value` its display-string `pattern` refuses, as `found` and `next`:
     a character the pattern refuses anywhere, by its position, else one it refuses at the start or at the end. Each is
     asked of the pattern itself, a character between two letters and at either end of a letter, so the rule is the
     schema's alone."""
@@ -687,7 +687,7 @@ def _storage_path(key: str, *names: str) -> tuple[str, ...]:
 
 def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
     """S22 (UGD-15.8, ADR-4.2): what a label rule carries under its `on`, each break `E-CONFIG-SEMANTIC`, so a commit
-    holding one stays readable (`unreadable`): `required = true` only with `on = "heading"` (UG-15.3); the heading
+    holding one stays readable (`unreadable`): `required = true` only with `on = "heading"`; the heading
     rules marked `required` read as one set, so a heading rule not marked beside one that is is refused at that rule,
     one error per rule, `required = false` written out counting as not marked; and a paragraph rule's own keys
     (`_paragraph_rule`). A rule whose `on` or `required` the schema already refused is not judged again."""
@@ -753,7 +753,7 @@ def _paragraph_rule(key: str, index: int, rule: dict[str, Any], flagged: set[str
 
 
 def _default_branch_rule(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
-    """`project.default_branch` required in Local mode and refused in remote mode (ADR-1.2, UG-15.3): a schema rule the
+    """`project.default_branch` required in Local mode and refused in remote mode (ADR-1.2): a schema rule the
     subset cannot express, read once `allocator.remote` is a string the schema admits. In remote mode the default
     branch is the branch the clone records as the remote's HEAD, and nothing else."""
     project = reg.get("project") if isinstance(reg, dict) else None
@@ -865,7 +865,7 @@ ENUM_VALUE = "enum"
 
 
 def _shape_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
-    """The entry shape's rules after the schema (UG-15.3, UG-14.1): a section names a `title`, a `label` or both
+    """The entry shape's rules after the schema: a section names a `title`, a `label` or both
     (`E-CONFIG-SCHEMA`, rule `required`, a rule the subset cannot express), and S10-S13 (`E-CONFIG-SEMANTIC`),
     with `max_age`, which S11 also governs. A field's `cites` names declared registries and never the global registry's
     key (`E-CONFIG-SCHEMA`, S10): a name is cited by writing it, and `cites` judges addresses alone."""
@@ -1046,7 +1046,7 @@ CANDIDATE_SUFFIX = ".md"
 RELAXED, STRICT = "relaxed", "strict"
 """The cite policies (ADR-7.2): `relaxed`, the default, and `strict`."""
 DRAFT_NAME = re.compile(r"(?P<id>(?P<prefix>[A-Z][A-Z0-9]{0,7})-draft-(?P<clone>[0-9a-f]{6})-(?P<k>[1-9][0-9]*))\.md")
-"""A draft file's name (UG-3): `<Provisional id>.md`, its Provisional id `<PREFIX>-draft-<clone6>-<k>`."""
+"""A draft file's name: `<Provisional id>.md`, its Provisional id `<PREFIX>-draft-<clone6>-<k>`."""
 _UNREPRESENTABLE = ("\t", "\n", "\r")
 
 
@@ -1129,12 +1129,12 @@ class Registry:
 
     @property
     def is_file(self) -> bool:
-        """A file registry (UG-12.5): its storage is one markdown file, its entries are rows."""
+        """A file registry: its storage is one markdown file, its entries are rows."""
         return self.kind == FILE
 
     @property
     def is_temporary(self) -> bool:
-        """A temporary registry (UG-13.1): a finished entry is removed from its storage, never retired."""
+        """A temporary registry: a finished entry is removed from its storage, never retired."""
         return self.lifetime == TEMPORARY
 
     def entry_id(self, number: int) -> str:
@@ -1198,7 +1198,7 @@ class Registry:
         return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
 
     def is_candidate(self, path: str) -> bool:
-        """A candidate document (UG-15.3) that is no draft and no file `never_entry` leaves out: an entry document,
+        """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
         registered or not."""
         return self._document(path) and self.draft_of(path) is None and not self.never_entry(path)
 
@@ -1210,7 +1210,7 @@ class Registry:
                 and self.template.parse(self.locator(path)).kind != NUMBERED and not self.included(path))
 
     def follows(self, path: str) -> bool:
-        """Whether an exact move of an Entry's file to `path` is followed (UG-9.2): to a candidate, and, under
+        """Whether an exact move of an Entry's file to `path` is followed: to a candidate, and, under
         `"named"`, to any markdown file under the storage path, its name the template's or not, since a file a Ledger
         row resolves to is that row's Entry whatever its name (ADR-5.2), refused `E-ENTRY-NAME` off the template."""
         if self.named:
@@ -1224,18 +1224,18 @@ class Registry:
                 and not any(char in path for char in _UNREPRESENTABLE))
 
     def _document(self, path: str) -> bool:
-        """A candidate as UG-15.3 defines it, a draft included: a markdown file under the storage path, not excluded,
+        """A candidate, a draft included: a markdown file under the storage path, not excluded,
         and under `"named"` a name the template names or a draft's (ADR-5.2)."""
         return self._markdown(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None
                                          or self.included(path))
 
     def scopes(self, path: str) -> bool:
         """Whether an untracked file at `path` joins the working tree's citation scope (ADR-26.2.17): a file
-        registry's one file, or a directory registry's candidate (UG-15.3), a draft included."""
+        registry's one file, or a directory registry's candidate, a draft included."""
         return path == self.path if self.is_file else self._document(path)
 
     def draft_of(self, path: str) -> str | None:
-        """The Provisional id a draft file of this registry at `path` is named after (UG-3), whichever clone minted
+        """The Provisional id a draft file of this registry at `path` is named after, whichever clone minted
         it: a file directly under the storage path named `<Provisional id>.md` with the registry's prefix, or one of
         its former prefixes read as the declared one (ADR-1.2, ADR-2.2); else None. A draft is never a candidate: only
         `sync` makes it an entry."""
@@ -1256,7 +1256,7 @@ class Registry:
         return self.repo_path(self.template.render(number, title, self.slugs))
 
     def entry_bytes(self, number: int, title: str, granted: str | None = None) -> bytes:
-        """What a mint writes into the entry file of `number`: its heading, then its shape's skeleton (UG-14), a
+        """What a mint writes into the entry file of `number`: its heading, then its shape's skeleton, a
         `granted` field filled with `granted`."""
         return entry_text(self.entry_id(number), title) + skeleton(self.shape, granted, self.entry_id(number), self.form).encode("utf-8")
 
@@ -1325,7 +1325,7 @@ GLOBAL_TITLE = "Names"
 
 @dataclass(frozen=True)
 class GlobalRegistry:
-    """The project's one global registry (ADR-23, UG-12.1), declared by `[global]`: its ledger key, its prefix, its
+    """The project's one global registry (ADR-23), declared by `[global]`: its ledger key, its prefix, its
     title (a display string, never a name), its declaring files in the order declared, the column of a declaring row's
     primary name and, when declared, the column of its aliases. Its entries are named, not stored: a row of a declaring
     file declares an entry by the names its two cells hold."""
@@ -1377,7 +1377,7 @@ MCP_MAX_CALLS_PER_MINUTE = 130
 
 @dataclass(frozen=True)
 class McpPolicy:
-    """The desired state's `[mcp]` table (UG-15.3): the client names the MCP door admits, the bounds of every
+    """The desired state's `[mcp]` table: the client names the MCP door admits, the bounds of every
     answer it gives and the tool calls one door process serves in any 60 s window (UGD-6 S2; the default is
     gate G9's); absent keys take their defaults."""
 
@@ -1392,7 +1392,7 @@ class DesiredState:
     coordinate: str | None
     project: str
     default_branch: str
-    """The default branch the state is read from (UG-1.4): in remote mode the branch the clone records as the remote's
+    """The default branch the state is read from: in remote mode the branch the clone records as the remote's
     HEAD, in Local mode `project.default_branch`; empty on a remote-mode state read with no clone, for its declarations
     alone (`state_from`)."""
     remote: str
@@ -1417,16 +1417,16 @@ class DesiredState:
     declares: read from the default branch until it lands, and named by `check`'s shape notice; empty on every other
     state."""
     draft_all: bool = False
-    """`policy.draft = "all"` (UG-15.3, ADR-34.2.9): every act of every tree is drafted; `"endings"`, the default, drafts
+    """`policy.draft = "all"` (ADR-34.2.9): every act of every tree is drafted; `"endings"`, the default, drafts
     the acts that end or rebind what a citation means alone."""
     links_untracked: tuple[str, ...] | None = None
-    """`links.untracked` (UG-15.3, ADR-8.2): the patterns of the repository paths a build writes and git does not
+    """`links.untracked` (ADR-8.2): the patterns of the repository paths a build writes and git does not
     track, in the order written; None when the configuration declares no such key."""
     baseline: str | None = None
-    """`identity.baseline` (UG-15.3, ADR-6.2): the commit the identity baseline is declared at, behind which a
+    """`identity.baseline` (ADR-6.2): the commit the identity baseline is declared at, behind which a
     Citation's judgement reads no history; None when the configuration declares none."""
     vouched: str | None = None
-    """`identity.vouched` (UG-15.3, ADR-6.2): the Address of the ruling a first identity baseline is declared on."""
+    """`identity.vouched` (ADR-6.2): the Address of the ruling a first identity baseline is declared on."""
     citation_debt: tuple[str, ...] = ()
     """`citations.debt` (ADR-7.2): the repository paths of the files that hold debt, each one file exactly."""
     carried: "DesiredState | None" = None
@@ -1452,7 +1452,7 @@ class DesiredState:
     (`cleared_on`): the default branch cleared Tessera, and the tree declaring a configuration has not taken the clear;
     None when the default branch never held one."""
     horizon: str | None = None
-    """`horizon.start` (UG-15.3, ADR-6.2): the first-parent commit of the default branch behind which no read of Tessera
+    """`horizon.start` (ADR-6.2): the first-parent commit of the default branch behind which no read of Tessera
     looks; None when the configuration declares none, and every read then starts at the root."""
     horizon_move: tuple[str | None, str] | None = None
     """The move of the horizon `check` verified in the judged tree (ADR-6.2), from the current start (None for the
@@ -1531,7 +1531,7 @@ class DesiredState:
         return owners[prefix][0][1] + text[len(prefix):]
 
     def prefixes(self) -> list[str]:
-        """Every declared prefix, the registries' and the global registry's when declared: each is lexed (UG-8.1)."""
+        """Every declared prefix, the registries' and the global registry's when declared: each is lexed."""
         return sorted([*(registry.prefix for registry in self.registries.values()),
                        *([self.names.prefix] if self.names is not None else [])])
 
@@ -1550,7 +1550,7 @@ class DesiredState:
         return sorted(prefix for prefix, policy in policies.items() if policy == RELAXED)
 
     def citation_excluded(self, path: str) -> bool:
-        """Whether `citations.exclude` puts a repository path outside the citation scope (UG-8.1)."""
+        """Whether `citations.exclude` puts a repository path outside the citation scope."""
         return any(wildmatch.matches(pattern, path) for pattern in self.citation_exclude)
 
     @property
@@ -1563,7 +1563,7 @@ class DesiredState:
         return next((pattern for pattern in self.links_untracked or () if wildmatch.matches(pattern, path)), None)
 
     def in_history(self, path: str) -> bool:
-        """Whether `citations.history` makes a repository path history (ADR-7.2, UG-8.1): its citations are resolved
+        """Whether `citations.history` makes a repository path history (ADR-7.2): its citations are resolved
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
         return (not self.citation_excluded(path)
                 and any(wildmatch.matches(pattern, path) for pattern in self.citation_history))
@@ -1627,7 +1627,7 @@ def untracked_links(document: dict[str, Any]) -> tuple[str, ...] | None:
 
 
 def _mcp_policy(table: dict[str, Any] | None) -> McpPolicy | None:
-    """The (valid) `[mcp]` table, None when it is absent: then the MCP door admits no client (UG-6.4)."""
+    """The (valid) `[mcp]` table, None when it is absent: then the MCP door admits no client."""
     if table is None:
         return None
     return McpPolicy(tuple(table["clients"]), table.get("max_results", MCP_MAX_RESULTS),
@@ -1689,7 +1689,7 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     """`errors` with each refusal of a move from Local mode made by half (ADR-8.2) naming the other half, in the same
     commit: `project.default_branch` kept beside a remote, its removal; removed with `allocator.remote` left empty,
     located at that key, the remote to set, or the key to restore. Only while `HEAD`'s committed configuration is in
-    Local mode: the refusals of a tree whose `HEAD` reads a remote keep their words (UG-15.3)."""
+    Local mode: the refusals of a tree whose `HEAD` reads a remote keep their words."""
     pointers = head_pointers(git)
     if pointers is None or pointers[1] != "":
         return errors
@@ -1735,7 +1735,7 @@ def _named_pointers(contents: dict[str, bytes]) -> tuple[str | None, str] | None
 def head_pointers(git: Git) -> tuple[str | None, str] | None:
     """The default branch and allocator remote `HEAD`'s committed `.tessera/` names, None when it cannot name
     them; the LSP door's reads alone locate the desired state with them, while the working tree cannot
-    (UG-1.4, UGD-7.1)."""
+    (UGD-7.1)."""
     head = git.resolve("HEAD")
     if head is None:
         return None
@@ -1766,13 +1766,13 @@ def set_head_next(remote: str) -> str:
 
 
 NO_DEFAULT_BRANCH = "; set-head records it once the remote's HEAD names a branch the remote holds"
-"""What a refusal at the record of the remote's HEAD says of a remote set-head cannot read (UG-1.4), in its message,
+"""What a refusal at the record of the remote's HEAD says of a remote set-head cannot read, in its message,
 so that its `next:` stays one command line."""
 
 
 def stale_record(remote: str, branch: str) -> TesseraError:
     """E-CONFIG-SOURCE at `refs/remotes/<remote>/HEAD` when the clone's record of the remote's HEAD names `branch`,
-    a branch the clone does not hold (UG-1.4): a fetch, then `set-head --auto`, repoints it at the remote's HEAD."""
+    a branch the clone does not hold: a fetch, then `set-head --auto`, repoints it at the remote's HEAD."""
     target = source_ref(branch, remote)
     return fail("E-CONFIG-SOURCE", head_ref(remote),
                 f"the clone's record of the remote's HEAD names {branch}, which this clone does not hold"
@@ -1781,7 +1781,7 @@ def stale_record(remote: str, branch: str) -> TesseraError:
 
 
 def no_record(git: Git, remote: str) -> tuple[str, str]:
-    """What a clone that records no HEAD for `remote` is told (UG-1.4): the clause its message ends with, and its
+    """What a clone that records no HEAD for `remote` is told: the clause its message ends with, and its
     `next`. When the clone holds no branch of `remote`, which has none yet or was never fetched, the `next` names both
     cases: a remote that holds no branch yet takes the push of the branch checked out (`<branch>` on a detached
     `HEAD`), then `set-head --auto`; any other is fetched, then `set-head --auto`. Else, one command line, `set-head
@@ -1917,7 +1917,7 @@ def unfetched_refusal(git: Git, remote: str) -> TesseraError:
 
 def recorded_head(git: Git, remote: str) -> str:
     """The branch the clone records as `remote`'s HEAD, read offline from `refs/remotes/<remote>/HEAD` as last
-    fetched (UG-1.4); for a remote the clone holds no ref of that, asked, holds no branch (`remote_empty`), the branch
+    fetched; for a remote the clone holds no ref of that, asked, holds no branch (`remote_empty`), the branch
     `HEAD` names, its default branch with no commit yet (ADR-26.2.3), and for one that holds branches or does not
     answer, `unfetched_refusal`. E-CONFIG-SOURCE located at that ref when the clone records none, records
     a ref that is no branch of `remote`, or records a branch it does not hold, as after the remote's default branch
@@ -2065,7 +2065,7 @@ def first_landing(git: Git, remote: str, branch: str) -> str | None:
 def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) -> tuple[str, str, str, str]:
     """Return (ref, commit, branch, remote) of the desired state, located by `pointers` (the default branch and
     allocator remote) or else by the working tree's, or raise E-CONFIG-SOURCE. In remote mode the default branch is
-    the one the clone records as the remote's HEAD, and nothing else (UG-1.4, ADR-1.2)."""
+    the one the clone records as the remote's HEAD, and nothing else (ADR-1.2)."""
     branch, remote = pointers if pointers is not None else worktree_pointers(git)
     if remote != "":
         branch = recorded_head(git, remote)
@@ -2176,7 +2176,7 @@ class DesiredAbsent(TesseraError):
 
 
 class DesiredElsewhere(TesseraError):
-    """`E-CONFIG-SOURCE`: the working tree and the default branch locate the Desired state differently (UG-1.4), as a
+    """`E-CONFIG-SOURCE`: the working tree and the default branch locate the Desired state differently, as a
     move between Local mode and a remote in flight does until it lands (ADR-8.2)."""
 
 
@@ -2198,7 +2198,7 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
                  pointers: tuple[str | None, str] | None = None) -> DesiredState:
     """The desired state: the configuration as committed at the default branch of the allocator remote, located by
     `pointers` (`head_pointers`, the LSP door's fallback) or else by the working tree. In remote mode its
-    `default_branch` is the branch located, the remote's HEAD as the clone records it (UG-1.4)."""
+    `default_branch` is the branch located, the remote's HEAD as the clone records it."""
     ref, commit, branch, remote = locate_coordinate(git, pointers)
     ctx = format_context(git)
     cache_key = (ref, commit, ctx.remotes)
@@ -2297,7 +2297,7 @@ def registries_at_many(git: Git, commits: list[str]) -> dict[str, dict[str, Regi
 
 
 ARMLESS_TABLES = frozenset({"mcp"})
-"""The tables of the configuration no arm of `check` after C1 reads: `[mcp]`, which the MCP door alone reads (UG-6.4).
+"""The tables of the configuration no arm of `check` after C1 reads: `[mcp]`, which the MCP door alone reads.
 A schema defect in one leaves the configuration readable (UGD-7.1, ADR-6.2)."""
 
 
@@ -2351,9 +2351,9 @@ def relocated(before: Registry, after: Registry) -> bool:
 
 PATTERN_LISTS = ("exclude", "history")
 """The `citations` lists whose patterns name files by path: a relocation rewrites them and judges what each matches
-(UGD-7.1, UG-16.2)."""
+(UGD-7.1)."""
 REWRITTEN_LISTS = (*PATTERN_LISTS, "debt")
-"""The `citations` lists whose entries a relocation rewrites by its storage path's prefix (UGD-7.1, UG-16.2, ADR-8.2):
+"""The `citations` lists whose entries a relocation rewrites by its storage path's prefix (UGD-7.1, ADR-8.2):
 the patterns, and `debt`, whose paths name one file each and so never match another."""
 
 

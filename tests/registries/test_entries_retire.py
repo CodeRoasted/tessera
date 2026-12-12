@@ -1,4 +1,4 @@
-"""The retire guard (ADR-5.2, UG-9.3): AC-305. `tessr retire <id>` fetches the default branch with the ledgers first,
+"""The retire guard (ADR-5.2): AC-305. `tessr retire <id>` fetches the default branch with the ledgers first,
 then refuses a bare retirement of an entry the default branch's commit binds, `E-RETIRE-BOUND`, unless given
 `--force`; a supersession needs none, and no `next:` offers to retire an entry the default branch binds.
 

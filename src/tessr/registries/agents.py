@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT-0
 # SPDX-FileCopyrightText: 2026 Emmanuel Prunet (CodeRoast)
 """`tessr setup agents`: the instruction block for coding agents, the `tessera` skill, the `tessera-map` mapping
-skill (UG-2.4), `llms.txt` for agents that read only that file (UG-6), and the Claude Code plugin (UG-6.2) declaring `tessr system lsp` as the language server
-of markdown files with its lookup skill, `tessr system mcp --client claude-code` as its MCP server (UG-6.2) and the prompt
-hint's two hooks (UG-6.3), and
-the repository-local marketplace listing that plugin (UG-6.2, how a user loads the plugin); the skills' and the
+skill, `llms.txt` for agents that read only that file, and the Claude Code plugin declaring `tessr system lsp` as the
+language server
+of markdown files with its lookup skill, `tessr system mcp --client claude-code` as its MCP server and the prompt
+hint's two hooks, and
+the repository-local marketplace listing that plugin (how a user loads the plugin); the skills' and the
 plugin's bytes depend on the tool version only, the marketplace's on the project name too. It also writes the `[mcp]` table
 admitting that client where the project has written none and the configuration file is the default branch's
 (ADR-26.2.12): the commit landing it is the review that grants the door. The files that name the registries are
@@ -163,20 +164,19 @@ MAP_SKILL = (
 
 
 def _global_mint(names: GlobalRegistry) -> str:
-    """The global registry's mint form (UG-6): `[--alias <name>]…` only when `[global.rows]` declares an aliases
+    """The global registry's mint form: `[--alias <name>]…` only when `[global.rows]` declares an aliases
     column, since `tessr mint` refuses an alias otherwise."""
     aliases = " [--alias <name>]…" if names.aliases is not None else ""
     return f'tessr mint {names.key} "<name>"{aliases}'
 
 
 def _declare(names: GlobalRegistry) -> str:
-    """The block's rule for the global registry (UG-6)."""
     return (f"- Declare a name with `{_global_mint(names)}`: it binds every name it is given to the next "
             f"`{names.prefix}` number and writes their one row into `{names.files[0]}`.\n")
 
 
 def _table(state: DesiredState) -> str:
-    """The table of the block and of the `tessera` skill (UG-6): one row per registry in key order, as
+    """The table of the block and of the `tessera` skill: one row per registry in key order, as
     `state.registries` holds them, then the global registry's, last, when the configuration declares one."""
     rows = [f"| `{reg.key}` | `{reg.prefix}` | {reg.title} | `{reg.path}` |" for reg in state.registries.values()]
     names = state.names
@@ -227,7 +227,7 @@ def marketplace_name(state: DesiredState) -> str:
 
 def marketplace(state: DesiredState) -> str:
     """The repository-local marketplace: one entry, the plugin by its relative path, named as its manifest is, and the
-    description fixed by the tool version, which `claude plugin validate --strict` requires (UG-6.2)."""
+    description fixed by the tool version, which `claude plugin validate --strict` requires."""
     return canonical_json({"name": marketplace_name(state), "owner": {"name": state.project},
                            "description": f"Tessera's registries for {state.project}: check diagnostics, lookup and "
                                           "the MCP door",
@@ -246,7 +246,7 @@ def block(state: DesiredState) -> str:
 
 
 def llms_block(state: DesiredState) -> str:
-    """`llms.txt`'s marked block (UG-6): one list line per declared registry, in key order, linking its storage,
+    """`llms.txt`'s marked block: one list line per declared registry, in key order, linking its storage,
     then the global registry's line, last, when declared, linking its first declaring file and naming the others."""
     lines = "".join(f"- [{reg.title}]({reg.path}): prefix `{reg.prefix}`, registry `{reg.key}`, {reg.kind}\n"
                     for _, reg in sorted(state.registries.items()))

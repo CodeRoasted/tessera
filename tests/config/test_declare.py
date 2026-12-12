@@ -266,7 +266,7 @@ def test_ac423_the_scope_is_the_urls_last_path_segment_a_windows_paths_included(
 
 def test_ac513_the_command_as_typed_keeps_each_answer_and_each_record_in_the_order_given():
     """ADR-26.2.19: a `next:` naming `tessr setup declare` as typed keeps `--debt`, `--history`, `--exclude`, `--fix`
-    and `--record`, each operand quoted as UG-20.1 writes it, so it declares what the command declared."""
+    and `--record`, each operand quoted, so it declares what the command declared."""
     given = {"debt": ["docs/a", "docs/b"], "history": ["docs/notes/old *.md"], "exclude": [], "fix": ["docs/c"]}
     assert typed("tessr setup declare docs/notes --prefix NOTE", given, ["docs/notes/NOTE-2.md"]) == (
         "tessr setup declare docs/notes --prefix NOTE --debt docs/a --debt docs/b --history \"docs/notes/old *.md\" "

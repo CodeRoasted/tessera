@@ -1,5 +1,5 @@
 """AC-454: `tessr sync` records the drafted acts of the Default branch once, in the order of their lines, and its plan
-ends with a digest that `--digest` applies or refuses (ADR-34.2.9, UG-3.1).
+ends with a digest that `--digest` applies or refuses (ADR-34.2.9).
 
 Every clause runs the CLI on AC-453's repository (`support.drafted.drafted_fixture`), once a branch holding its lines
 has landed on `main`. What a sync records is read from its Ledger commit; what a refusal leaves, from every ref and

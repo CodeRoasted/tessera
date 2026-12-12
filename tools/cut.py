@@ -14,7 +14,7 @@ The declaration, read from the commit itself, names:
 - `entries`: the addresses of the entries the cut leaves out, each resolved at the commit by `tessr resolve`, a whole
   entry file removed with its file, a row removed with its bytes and the blank line that followed it;
 - `rows`: a table of registry keys, each with the numbers of its entries the cut leaves out, removed as an entry is:
-  the form for a registry whose entries a file outside it may not cite (a cite-from policy, UG-13.2);
+  the form for a registry whose entries a file outside it may not cite (a cite-from policy);
 - `names`: the declared names whose rows the cut leaves out, each found by `tessr brief` and removed as an entry is;
 - `fields`: a table of registry keys, each a File registry of heading rows, with the names of the fields of its shape
   the cut leaves out of every row it keeps: the field's line and its value, as tessr's shape judge reads them, with
@@ -239,8 +239,9 @@ COVERAGE_CHAPTER = re.compile(r"^## UG-([0-9]+) ")
 COVERAGE_ROW = re.compile(r"^\| ([0-9]+(?:\.[0-9]+)*)\. [^|]*\| (.*) \|$")
 COVERAGE_TOKEN = re.compile(r"\b(UGD?)-([0-9]+)(?:\.([0-9]+(?:\.[0-9]+)*))?")
 TO_ERRORS = ("explain <CODE>", "Errors")
-"""A coverage cell that sends a section's content to `tessr explain <CODE>`, naming no section: its home is the depth's
-chapter of errors by code, that of UG-20.1."""
+"""A coverage cell that sends a section's content to `tessr explain <CODE>`, naming no section: its home is the depth
+guide's
+chapter of errors by code, number `ERRORS_CHAPTER`."""
 ERRORS_CHAPTER = 20
 SECTION_SUFFIX = r"(?:,? section ([0-9]+(?:\.[0-9]+)*))?"
 

@@ -1,4 +1,4 @@
-"""AC-160: the citations of a record (`citations.history`, UG-8.1, ADR-7.2) are resolved and listed by `check`,
+"""AC-160: the citations of a record (`citations.history`, ADR-7.2) are resolved and listed by `check`,
 marked by `brief`, never a finding, never judged by a cite-from policy, and never rewritten by `sync`, `renumber`,
 `migrate` or `move`; a path both excluded and a record is excluded."""
 

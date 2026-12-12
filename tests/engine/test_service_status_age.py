@@ -1,4 +1,4 @@
-"""AC-166: the age notice of `tessr status` (UG-13.4, RUL-113), and AC-2's amended clause: the notice is the one
+"""AC-166: the age notice of `tessr status` (RUL-113), and AC-2's amended clause: the notice is the one
 advisory output, it carries no code, changes no exit code and appears in no other command's output.
 
 The fixture's ledger records each grant day as a committer day of the fixture's own history (`dated`), and the default branch's commit C is dated 2026-10-28 (UTC)."""
@@ -104,7 +104,7 @@ def aged_repo(world, max_age: str = "max_age = 30\n", name: str = "repo") -> tup
 
 EXPECTED_LINE = ('notice[age]: CHORE-1 "Sweep the floor": granted 2026-09-27, 31 days before the default branch '
                  "(2026-10-28); limit 30 days")
-"""The age notice's head (UG-13.4): C's hex is the configuration line's, never the head's (AC-265)."""
+"""The age notice's head: C's hex is the configuration line's, never the head's (AC-265)."""
 
 
 def test_ac166_status_prints_one_age_notice(world):

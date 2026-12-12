@@ -188,7 +188,7 @@ def test_an_interim_answer_before_the_go_ahead_is_skipped(world):
 
 def test_an_interim_answer_without_the_proof_before_the_go_ahead_is_a_peer_that_is_not_the_engine(world, monkeypatch):
     """No body is sent past it: the request counts as not sent, is sent again within the start deadline, and fails
-    `E-ENGINE-UNREACHABLE` naming the answers that did not prove the key (UG-21.1)."""
+    `E-ENGINE-UNREACHABLE` naming the answers that did not prove the key."""
     import tessr.doors.client as client
 
     monkeypatch.setattr(client, "START_TIMEOUT_SECONDS", 1.0)

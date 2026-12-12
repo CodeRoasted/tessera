@@ -67,7 +67,7 @@ def refusal(world, repo: Path, *tree: str) -> tuple[int, list[tuple[str, str]], 
 
 
 def hooked(world, repo: Path) -> subprocess.CompletedProcess:
-    """The commit hook on the staged tree, run as git runs it: its output on standard output (UG-7.5)."""
+    """The commit hook on the staged tree, run as git runs it: its output on standard output."""
     return run_bounded([sys.executable, "-m", "tessr", "system", "pre-commit"], cwd=repo, env=world.env,
                        capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8")
 

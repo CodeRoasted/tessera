@@ -1,5 +1,5 @@
 """AC-256: a rename retires the name, never the entry, and a retired name is refused only where the tree no longer
-declares it (ADR-23.2.4, ADR-23.2.2, UG-12.1).
+declares it (ADR-23.2.4, ADR-23.2.2).
 
 Every clause runs the CLI against the names fixture of AC-252 (`support.names`: "Ledger" is `GLOBAL-2`, "Acceptance
 criteria" with its alias "AC" `GLOBAL-3`, "Registry" `GLOBAL-4`, "Engine" `GLOBAL-10`). `main` writes `the Ledger` in

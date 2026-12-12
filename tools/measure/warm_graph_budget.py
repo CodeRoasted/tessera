@@ -1,5 +1,5 @@
 """The LSP door's reads before and after the warm graph (the budget AC-225 sets), the terminal
-links' gate (UG-5.2, terminal links; AC-226), and the Markdown preview's spans' gate (UG-5.2, the Markdown preview).
+links' gate (terminal links; AC-226), and the Markdown preview's spans' gate (the Markdown preview).
 
 usage:
   warm_graph_budget.py lsp REPO PYTHON       the rows through `tessr system lsp`, started in REPO with PYTHON and REPO/src
@@ -72,7 +72,7 @@ LOAD_BOUND, LOAD_WAIT_SECONDS = 2.0, 900
 # The documents measured, each at its first citation that opens in the tree measured (`cited_at`).
 DOCUMENTS = ("docs/acceptance-criteria.md", "docs/lexicon.md")
 HOVERED = "docs/acceptance-criteria.md"
-# The start of a citation's token (UG-8.1): a registry prefix, a hyphen, a number.
+# The start of a citation's token: a registry prefix, a hyphen, a number.
 TOKEN = re.compile(r"[A-Z][A-Z0-9]*-[1-9]")
 # Terminal lines and the number of links each must answer in this repository: the instrument stops on another count.
 LINES = {
@@ -110,7 +110,7 @@ def measured_tree(repo: Path) -> str:
 
 def first_opening(data: list[int]) -> tuple[int, int] | None:
     """The zero-based line and character of the first semantic token of `data` with no modifier: a citation that
-    opens (no declaration, no retired entry, no refusal, UG-5.1); None when the document holds none."""
+    opens (no declaration, no retired entry, no refusal); None when the document holds none."""
     line = start = 0
     for index in range(0, len(data), 5):
         delta_line, delta_start, _, _, modifiers = data[index:index + 5]

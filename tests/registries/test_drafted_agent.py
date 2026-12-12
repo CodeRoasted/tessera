@@ -76,7 +76,7 @@ def cite(world, a, text: str, path: str = "docs/prose.md", stage: bool = True) -
 
 
 def hook(world, a) -> subprocess.CompletedProcess:
-    """The commit hook run on the staged tree, directly: it prints its whole verdict on standard output (UG-7.5)."""
+    """The commit hook run on the staged tree, directly: it prints its whole verdict on standard output."""
     return run_bounded([sys.executable, "-m", "tessr", "system", "pre-commit"], cwd=a, env=world.env,
                        capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8")
 

@@ -1,4 +1,4 @@
-"""The ignore list (UG-7.3, ADR-11): `.tessera/ignore.toml`, the findings a project judges false positives, each
+"""The ignore list (ADR-11): `.tessera/ignore.toml`, the findings a project judges false positives, each
 named by code, path and address, with a count and a reason. Two lists are read, the default branch's and the judged
 tree's: the entries that apply are their intersection (the lower count, the judged tree's reason), or the judged
 tree's own list when the tree differs from the default branch's commit only at that file. `check` ignores each
@@ -36,7 +36,7 @@ INTERSECTION = "intersection"
 ENTRY_APPLIES = ("an item applies once it is on the default branch, and only to a finding already there: fix a "
                  "finding your change brings at its line (a code span or a quotation for a citation), or land the "
                  "item alone if the finding is on the default branch")
-"""The `next:` of a finding the judged tree's list holds an item for beyond what applies (UG-7.3, ADR-11.2): a branch
+"""The `next:` of a finding the judged tree's list holds an item for beyond what applies (ADR-11.2): a branch
 never grants itself a silence, so a finding the change brings is fixed at its line. A printed line calls an element of
 the list an item, so that "entry" keeps the one sense Entry declares (ADR-11.2)."""
 _HEADER = re.compile(rb"^[ \t]*\[\[[ \t]*ignore[ \t]*\]\][ \t]*(#.*)?$")
@@ -155,7 +155,7 @@ class Applying:
 
 
 def applying(default: tuple[Entry, ...], judged: tuple[Entry, ...], list_only: bool) -> dict[Finding, Applying]:
-    """The entries that apply (UG-7.3): the judged tree's own list for a list-only tree, else the findings both
+    """The entries that apply: the judged tree's own list for a list-only tree, else the findings both
     lists hold, with the lower count and the judged tree's reason."""
     if list_only:
         return {entry.finding: Applying(entry.count, entry.reason) for entry in judged}
@@ -166,8 +166,8 @@ def applying(default: tuple[Entry, ...], judged: tuple[Entry, ...], list_only: b
 
 def ignores(findings: list[Finding], applies: dict[Finding, Applying]) -> list[bool]:
     """Whether each of `findings`, given in location order, is ignored: each applying entry ignores its finding up to
-    its count, the first ones in that order (UG-7.3). `apply` reads it, and so do the LSP door's semantic tokens,
-    which mark no refusal the list ignores (UG-5.1)."""
+    its count, the first ones in that order. `apply` reads it, and so do the LSP door's semantic tokens,
+    which mark no refusal the list ignores."""
     used: dict[Finding, int] = {}
     out = []
     for finding in findings:

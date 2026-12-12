@@ -1,4 +1,4 @@
-"""The moves file across branches, and confirmations in it (ADR-5.2, ADR-6.2, UG-8.4, UG-8.4): AC-278's union and
+"""The moves file across branches, and confirmations in it (ADR-5.2, ADR-6.2): AC-278's union and
 conflict, and AC-57's `confirm` line.
 
 The fixture is a local-mode repository whose `main` holds `NOTE-1` (`## Old {#old}`, cited from `docs/plan.md`) and
@@ -116,7 +116,7 @@ def test_ac278_an_existing_gitattributes_is_never_rewritten_and_an_append_writes
 
 
 def test_ac278_where_git_info_attributes_overrides_the_union_git_leaves_markers_each_a_moves_line_finding(world):
-    """`.git/info/attributes` wins over `.tessera/.gitattributes` (git's precedence, UG-8.4): the file Tessera wrote
+    """`.git/info/attributes` wins over `.tessera/.gitattributes` (git's precedence): the file Tessera wrote
     stays, and the merge leaves git's conflict markers in the moves file."""
     repo = stepped(world)
     branch(world, repo, "a", "fix", "renumber", "NOTE-1.old=NOTE-1")
@@ -271,7 +271,7 @@ def test_ac278_a_pair_whose_every_break_a_line_covers_is_refused_by_that_line_na
 
 def test_ac57_ac278_confirm_and_renumber_texts_as_the_criteria_write_them(world):
     """Every text compared, every difference reported at once: confirm's plan and applied lines (AC-57), and the
-    conflict refusal of each verb naming it and what it says (UG-8.4), as its rendered refusal prints it."""
+    conflict refusal of each verb naming it and what it says, as its rendered refusal prints it."""
     differ: list[str] = []
 
     def same(what: str, found, wanted) -> None:

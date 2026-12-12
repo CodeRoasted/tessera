@@ -1,11 +1,11 @@
-"""AC-265: `tessr status` prints its head, a padded registries table with titles, and short notices (UG-17.1).
+"""AC-265: `tessr status` prints its head, a padded registries table with titles, and short notices.
 
 The layout is the CLI's: the engine answers `GET /v1/status` with JSON and `cli.py` renders it, so the text is proved
 here, through the CLI a reader runs, on a real remote and clone (`support.status`). The one fact the layout needs from
 the engine, each row's `title`, is proved here too, beside the text that prints it, from the same fixture: a second
 fixture in `tests/engine/` would prove the same row twice.
 
-Every expected output is written out literally, as AC-265 and UG-17.1 print it, never computed by the rule it tests:
+Every expected output is written out literally, as AC-265 prints it, never computed by the rule it tests:
 a rendering and its oracle computed by one rule agree when both are wrong. `<C12>` is the one value read at run time,
 the default branch's commit, which no fixture can fix in advance."""
 
@@ -89,7 +89,7 @@ def test_ac265_two_clones_at_one_commit_print_byte_identical_status(world):
 # -- each change made alone --------------------------------------------------------------------------------------
 
 def test_ac265_a_pending_provisional_id_adds_a_right_aligned_pending_column(world):
-    """The remote made unreachable, the mint `--provisional` (UG-3). `status` reads no remote."""
+    """The remote made unreachable, the mint `--provisional`. `status` reads no remote."""
     _, clone = status_fixture(world)
     world.git(clone, "remote", "set-url", "origin", str(world.root / "unreachable.git"))
     ok(world.tessr(clone, "mint", "tasks", "Waiting", "--provisional"), "mint tasks --provisional")
@@ -131,7 +131,7 @@ def test_ac265_a_registry_whose_initialisation_does_not_decide_reads_a_dash(worl
 def test_ac265_with_no_global_registry_its_block_is_absent_and_the_columns_narrow(world):
     """`KEY` and `PATH` narrow to their widest remaining cells, `tasks` and `docs/tasks.md`: the Global registry's
     row sized them, and a row no longer printed sizes nothing. What follows the table, the line naming the ledger the
-    Global registry left, is UG-16.5's and not this criterion's."""
+    Global registry left, is not this criterion's."""
     _, clone = status_fixture(world)
     write_lf(clone / ".tessera/registries.toml", configuration(with_global=False))
     c12 = land(world, clone, "no [global]")[:12]

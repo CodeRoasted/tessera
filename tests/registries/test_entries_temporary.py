@@ -1,7 +1,7 @@
-"""Temporary registries (UG-13.1): AC-127 and AC-128. A temporary registry's finished entry is removed from its
+"""Temporary registries: AC-127 and AC-128. A temporary registry's finished entry is removed from its
 file, never retired: it reads removed, `sync` records it, its number is never granted again, a citation of it is
 refused in every tree, and a citation of a live temporary entry from anything meant to last is rooted: the default
-cite-from policy of a temporary registry, refused `E-CITE-FROM` (UG-14.4)."""
+cite-from policy of a temporary registry, refused `E-CITE-FROM`."""
 
 from __future__ import annotations
 
@@ -162,7 +162,7 @@ def test_ac127_a_reset_keeps_a_removed_row(world):
 
 
 def test_ac127_a_citation_of_a_removed_id_in_a_task_resolves(world, tmp_path):
-    """A task may cite a closed task (UG-13.2, ADR-16.2): ITEM-2's deletion passes `check --tree staged` and the commit
+    """A task may cite a closed task (ADR-16.2): ITEM-2's deletion passes `check --tree staged` and the commit
     hook while ITEM-3's row cites it, before and after `sync`, and `brief ITEM-3` lists it removed, with no code."""
     repo = temporary_repo(world)
     write_lf(repo / "docs/tasks.md", TASKS.replace("Builds on ITEM-1", "Builds on ITEM-2"))
@@ -199,7 +199,7 @@ IGNORE_BREAK = ('\n[[ignore]]\ncode = "E-CITE-REMOVED"\npath = "CHANGELOG.md"\na
 def test_ac127_a_citation_from_outside_the_policy_is_refused_until_its_own_ignore_entry(world):
     """A citation of ITEM-2 in CHANGELOG.md, whose E-CITE-FROM an ignore entry accepted, is E-CITE-REMOVED in every
     tree once ITEM-2 is removed, naming the removing commit, and stays so until an entry of its own names
-    E-CITE-REMOVED: the entry that accepted the rooting does not cover its break (UG-13.2)."""
+    E-CITE-REMOVED: the entry that accepted the rooting does not cover its break."""
     repo = temporary_repo(world)
     write_lf(repo / ".tessera/ignore.toml", IGNORE_ROOTING)
     world.commit_all(repo, "ignore the changelog's rooting")
@@ -292,7 +292,7 @@ def test_ac127_brief_of_a_removed_entrys_section_reads_as_a_retired_entrys(world
 def test_ac127_a_branch_holding_a_removed_row_cannot_bring_it_back(world):
     """A branch forked before the removal that still holds ITEM-2's row, merged into main before any `sync`: the merge's
     tree refuses that row `E-ENTRY-UNREGISTERED`, naming the removing commit, its `next:` `tessr mint` and never `tessr
-    adopt`, and ITEM-2 stays removed, the verdict after `sync` (UG-13.2, ADR-16.2)."""
+    adopt`, and ITEM-2 stays removed, the verdict after `sync` (ADR-16.2)."""
     repo = temporary_repo(world)
     world.git(repo, "checkout", "-q", "-b", "old")
     write_lf(repo / "docs/tasks.md", TASKS.replace("Do the second thing.", "Do the second thing, carefully."))
@@ -360,7 +360,7 @@ def test_ac127_a_deleted_entry_file_of_a_temporary_directory_registry_is_removed
 def test_ac127_a_draft_of_a_temporary_directory_registry_cites_a_removed_task(world):
     """A draft of a temporary directory registry is that registry's entry (ADR-34.2.11.1): its citation of the removed
     ITEM-2 resolves in the working tree, as the language server judges it, and in the staged tree, as a task's does,
-    and its brief lists ITEM-2 removed, with no code (UG-13.2)."""
+    and its brief lists ITEM-2 removed, with no code."""
     registries = REGISTRIES.replace('title = "Decisions"\ncounter_start = 1\n',
                                     'title = "Decisions"\ncounter_start = 1\nlifetime = "temporary"\n')
     assert registries != REGISTRIES, REGISTRIES
@@ -400,7 +400,7 @@ def removals_at(repo: Path, tip: str, index_dir: Path) -> dict[int, str]:
 
 
 def test_ac127_the_landed_removal_walk_resumes_from_its_stored_tip_with_the_full_walks_answer(world, tmp_path):
-    """The walk that makes a removal on the default branch final (UG-13.2) is kept with the tip it reached and resumed
+    """The walk that makes a removal on the default branch final is kept with the tip it reached and resumed
     from it: after commits that delete ITEM-1, restore it and delete ITEM-3, the resumed answer equals a full walk's,
     byte for byte; a stored tip the new tip does not reach by first parents (a reset) walks the whole history again."""
     repo = temporary_repo(world)

@@ -2,7 +2,8 @@
 """The many-findings fixture of the check's scaling rows: `n` lines appended to one Markdown file of a clone, line `i`
 reading `Scaling line i cites ADR-<9000+i> and UG-8.4.<100+i>.`, each an unknown entry and an unknown section of an
 entry that exists, so `check` reports `2n` findings, `n` of them `E-CITE-UNKNOWN` and `n` `E-CITE-SECTION`. The
-file is the one `edit_time_budget.py`'s row W edits in this repository, whose entry UG-8.4 exists in every clone of it.
+file is the one `edit_time_budget.py`'s row W edits in this repository, whose entry `UG-8.4` exists in every clone of
+it.
 
     python3 tools/measure/findings_fixture.py append <clone> <n>
     python3 tools/measure/findings_fixture.py restore <clone>

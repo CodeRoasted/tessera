@@ -1,4 +1,4 @@
-"""The build digest (UG-21.1, amended; ADR-19): computed over the whole `tessr` package directory, never over the
+"""The build digest (amended; ADR-19): computed over the whole `tessr` package directory, never over the
 directory of the module that computes it; AC-311, the digest is its definition on a tree of every case its walk skips
 or orders; and AC-186, a checkout of this repository holds its commit's bytes, so one commit has one build digest
 whatever the clone's `core.autocrlf`."""

@@ -1,7 +1,7 @@
-"""The working tree and the staged tree judge the same bytes alike (UG-7.1, DEC-26.2.17): when the index holds exactly
+"""The working tree and the staged tree judge the same bytes alike (DEC-26.2.17): when the index holds exactly
 what the working tree holds, `tessr check` on the working tree gives the staged tree's findings, less those the unfinished
-allowance leaves out of the working tree, and only those. The allowance is what UGD-7.1's arms table, UG-1.2's
-cite-from and retired-name rows, UG-7.1's provisional row, UG-14's table and AC-161 and AC-162 state: C3
+allowance leaves out of the working tree, and only those. The allowance is what UGD-7.1's arms table and
+AC-161 and AC-162 state: C3
 (`E-ENTRY-UNREGISTERED`, `E-NAME-UNREGISTERED`), C6 (`E-SHAPE-*`), `E-CITE-FROM`, `E-CITE-PROVISIONAL` and
 `E-CITE-NAME-RETIRED` are refused in a staged tree and allowed in the working tree. Any other difference is a defect:
 a finding the working tree misses lets an agent's `tessr check` pass on bytes the commit hook refuses.

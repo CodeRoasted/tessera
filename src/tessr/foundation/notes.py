@@ -1,4 +1,4 @@
-"""The prompt hint's two texts (ADR-22, UG-6.3), kept apart from the engine so that the engine, which fits the items
+"""The prompt hint's two texts (ADR-22), kept apart from the engine so that the engine, which fits the items
 to the note's bounds, and the hint door, which prints the note, render one text: the note the agent reads and the
 one-line notice the user sees, which tells the matches from the near misses.
 

@@ -1,5 +1,5 @@
 """AC-8 atomic mint across two clones and branches, AC-9 atomic mint through one engine, group commit
-(UG-10.2) and fairness between two clones.
+ and fairness between two clones.
 
 AC-8 and AC-9 run against a local bare remote with no retry by the harness: every call must succeed.
 They also print mint latency (wall time per mint as seen by a client) and the number of ledger
@@ -36,7 +36,7 @@ SINGLE_MINTS = int(os.environ.get("TESSR_SINGLE_MINTS", "200"))
 FAIRNESS_SECONDS = float(os.environ.get("TESSR_FAIRNESS_SECONDS", "20"))
 REF = "refs/tessera/alloc/dec"
 AC8_ANSWER_SECONDS = 90.0
-"""The answer bound each of AC-8's engines names: the default retry budget's, twice the sum of 30 s and 15 s (UG-21.1),
+"""The answer bound each of AC-8's engines names: the default retry budget's, twice the sum of 30 s and 15 s,
 so the series runs at the default budget, which no environment of the harness raised."""
 
 
@@ -60,7 +60,7 @@ def mint_many(clone, label, numbers, latencies, errors, count=None, seconds=None
 
 def joined_while_minting(threads, what, answered):
     """Every thread of `threads` joined while its mints go on: the test fails, naming `what`, once no mint has been
-    answered for `COMMAND_SECONDS`, above the longest one call's own waits can take (UG-21.1). `answered()` counts the
+    answered for `COMMAND_SECONDS`, above the longest one call's own waits can take. `answered()` counts the
     calls answered so far. A bound on a hang, never on the machine's speed: the length of a series is the machine's. A
     bound on the whole series, 600 s, held AC-8's 1 000 mints on Linux (322 s under load, 2026-11-04) and not on
     Windows, where a mint starts about 63 git processes at about 40 ms each against 1 ms or 2 ms on Linux: 2 395 ms a

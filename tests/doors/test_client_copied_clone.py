@@ -1,4 +1,4 @@
-"""A copied clone reaches only its own engine (ADR-3.2, UG-21.1; AC-241).
+"""A copied clone reaches only its own engine (ADR-3.2; AC-241).
 
 Clone A's engine runs; A is copied whole to B, its working tree, `engine.json`, key included, `clone-id` and remote
 configuration with it, as `cp -r` copies them. A mint in B starts B's own engine, since B's lock is free: B's

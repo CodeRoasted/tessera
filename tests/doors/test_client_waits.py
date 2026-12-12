@@ -1,8 +1,9 @@
-"""The client's waits are the engine's to name (UG-21.1; UG-20.1 `E-ENGINE-LOST`, `E-ENGINE-STOP`; UG-19.1; AC-238): an
+"""The client's waits are the engine's to name (AC-238): an
 engine writes its answer bound to `engine.json` as `answer_seconds`, twice the sum of its mint retry budget and 15 s;
 once connected, a client waits at most that bound for each operation of its socket, then fails `E-ENGINE-LOST` and sends nothing again; a replacement waits for the old engine's mint and is not counted
 against the start deadline; `tessr system engine stop` reports a stop only once the engine lock is released. An engine that
-keeps its lock is reported by the step that finds the lock's holder, never by the pid `engine.json` names (UG-19.1, the step that finds the lock's holder; no
+keeps its lock is reported by the step that finds the lock's holder, never by the pid `engine.json` names (the step that
+finds the lock's holder; no
 refusal names a pid; AC-242).
 
 Where the clock decides, each wait is bounded both ways against an instant the test records before the event it
@@ -45,7 +46,7 @@ MARGIN_SECONDS = 3.0
 """How far past its bound a wait may end: the client's own work after the bound. Well below the 15 s start deadline, so
 a wait the start deadline ends instead of the bound fails."""
 LOCK_SECONDS = 15
-"""How long a stop waits for the engine lock after the shutdown's answer, its loss, or the bound (UG-21.1)."""
+"""How long a stop waits for the engine lock after the shutdown's answer, its loss, or the bound."""
 SHORT_LOCK_SECONDS = 2
 """The lock wait the client is given where the case proves where the wait starts, not how long it lasts."""
 STALE_PID = os.getpid()
@@ -89,7 +90,7 @@ def _in_thread(call, seconds: float) -> tuple[Any, float]:
     return ended[0]
 
 
-# -- the answer bound: named by the engine, read by the client (UG-21.1, UG-19.1) --------------------------------------
+# -- the answer bound: named by the engine, read by the client --------------------------------------
 
 @pytest.mark.parametrize("budget, bound", [(None, 90), ("1", 32)], ids=("default-budget", "budget-1-s"))
 def test_ac238_the_engine_names_its_answer_bound_in_its_endpoint_file(world, monkeypatch, budget, bound):
@@ -177,7 +178,7 @@ def test_ac238_an_engine_that_accepts_and_never_answers_fails_at_the_bound_and_i
             f"next names tessr system engine stop before tessr status dec and git status: {diagnostic.next!r}")
 
 
-# -- the bound is each byte's, the first included (UG-21.1, the client's waits) ----------------------------------------
+# -- the bound is each byte's, the first included (the client's waits) ----------------------------------------
 
 TRICKLE_BOUND = 4
 """The `answer_seconds` a fake engine names where an answer's bytes come apart: each gap below it, their sum past it."""
@@ -231,7 +232,7 @@ def test_ac238_an_answer_whose_bytes_each_come_within_the_bound_is_read_whole_pa
     assert engine.paths == ["/v1/status"], engine.paths
 
 
-# -- a replacement during a mint that waits out its retry budget (UG-21.1, the start deadline) -------------------------
+# -- a replacement during a mint that waits out its retry budget (the start deadline) -------------------------
 
 START_SECONDS = 5.0
 """The start deadline for this case, made shorter than its 15 s so the case is short. It still leaves an engine of the
@@ -309,7 +310,7 @@ def test_ac238_a_replacement_during_a_long_mint_waits_for_it_and_is_answered_by_
     assert len(entries) == 1, f"the ledger grants {len(entries)} numbers to one mint: {entries}"
 
 
-# -- tessr system engine stop reports a stop only once the lock is released (UG-21.1, UG-20.1 E-ENGINE-STOP) ------------------
+# -- tessr system engine stop reports a stop only once the lock is released (E-ENGINE-STOP) -------------------
 
 def _engine_stop(monkeypatch, capsys, repo: Path, seconds: float) -> tuple[int | Exception, dict[str, Any], float]:
     """`tessr system engine stop --json` in `repo`, the CLI's own entry point on a thread: its exit code (or what escaped it),

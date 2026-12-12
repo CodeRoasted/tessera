@@ -1,4 +1,4 @@
-"""An engine out of descriptors, threads or processes (UG-21.1, AC-244): which OS refusal is a limit, how the
+"""An engine out of descriptors, threads or processes (AC-244): which OS refusal is a limit, how the
 engine names it in its log and in `E-ENGINE-EXHAUSTED`, and the next step on each OS. A limit is never a defect: it is
 answered as the resource it lacks, never `E-ENGINE-INTERNAL`."""
 
@@ -23,7 +23,7 @@ PROCESSES = "processes"
 RESOURCES = (DESCRIPTORS, THREADS, PROCESSES)
 LINE_SECONDS = 60.0
 """Two lines about a shortage are never less than this apart, but an accepting-again line after its own out-of line
-(UG-21.3, one line about a shortage a minute)."""
+(one line about a shortage a minute)."""
 
 _DESCRIPTOR_ERRNOS = {errno.EMFILE, errno.ENFILE}
 _PROCESS_ERRNOS = {errno.EAGAIN, errno.ENOMEM}
@@ -92,7 +92,7 @@ def _limit(value: int) -> str:
 
 
 def next_step(resend: bool) -> str:
-    """`E-ENGINE-EXHAUSTED`'s `next` on this OS (ADR-26.2.24.7, rows 22 and 23; UG-19.1, `E-ENGINE-EXHAUSTED` in full):
+    """`E-ENGINE-EXHAUSTED`'s `next` on this OS (ADR-26.2.24.7, rows 22 and 23, `E-ENGINE-EXHAUSTED` in full):
     free or raise the limits, each route naming the request sent again last in its words, before its command, when it
     was a read or refused before its operation began (`resend`); else, for a side effect whose operation had begun,
     the routes, then the reading of the state before it is sent again."""
@@ -132,7 +132,7 @@ class _Tally:
 
 
 class Shortages:
-    """The engine's shortages and their lines (UG-21.3, one line about a shortage a minute). A shortage at a point runs
+    """The engine's shortages and their lines (one line about a shortage a minute). A shortage at a point runs
     from a refusal there to the next success there (`refused`, `succeeded`). One that begins at least `LINE_SECONDS`
     after the last line about a shortage writes the out-of line at its first refusal and the accepting-again line at its
     end; any other is counted, it and its refusals, and the count is written by `watch` at its first call at least

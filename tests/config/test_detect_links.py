@@ -1,4 +1,4 @@
-"""AC-172: discovered registries are drafted with their links unjudged (UG-1.2, UGD-2). `tessr init` writes
+"""AC-172: discovered registries are drafted with their links unjudged (UGD-2). `tessr init` writes
 `check_links = false` for every registry it drafts at a folder a markdown file of which holds a link C5 would refuse, and
 no line otherwise (ADR-26.2.21); `tessr setup detect` proposes it by the same rule for a registry the default branch does
 not declare yet, and never touches a value written by hand. With it, `detect`'s

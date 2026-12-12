@@ -1,4 +1,4 @@
-"""AC-273, *A file that states a released number* (UG-18.2, UG-8.4): how a file stating a released number is
+"""AC-273, *A file that states a released number*: how a file stating a released number is
 told to rename before adopting, what an adoption plan says of lines citing a released id, and how `tessr fix renumber
 <released id>=<id>` carries every citation of the released id over to the id its document was adopted again under, in
 a directory registry and in a File registry of heading or table rows. The worlds, and what the reset records and plans
@@ -86,7 +86,7 @@ def test_renumber_rewrites_a_released_ids_citations_and_records_the_released_lin
 
 
 def test_renumber_refuses_before_writing_when_a_released_line_gives_the_id_another_target(world):
-    """UG-8.4: the released pair's line is compared by its released id alone with the lines the file holds."""
+    """The released pair's line is compared by its released id alone with the lines the file holds."""
     _, b = adopted_again(world)
     write_lf(b / ".tessera/moves", "released\tDEC-2\tDEC-9\n")
     before = (b / "docs/plan.md").read_bytes()
@@ -163,7 +163,7 @@ def test_a_branch_merging_the_renumber_reads_its_citations_stale_and_sync_rewrit
 
 @pytest.mark.parametrize("act", ["sync", "fix"])
 def test_the_next_of_a_released_ids_rewrite_stages_the_released_line_it_follows(world, act):
-    """UG-18.2: main's `released` line brought into a branch's `.tessera/moves` and not staged: the rewrites of
+    """Main's `released` line brought into a branch's `.tessera/moves` and not staged: the rewrites of
     `DEC-2` and `DEC-2.decision`, and of DEC-3's own title, follow that line, so the `next:` of the act that writes
     them stages the moves file with the rewritten files. Pasted, then committed, it leaves the working tree clean and a commit whose own tree
     `check` judges with no finding."""
@@ -223,7 +223,7 @@ def test_two_released_lines_giving_one_id_two_targets_conflict_and_neither_is_fo
 
 
 def test_a_section_pair_its_readable_released_content_holds_no_node_at_is_refused_saying_so(world):
-    """UG-18.2: "holds no node" is said only where the released content was read: DEC-2's blob is the document the
+    """"Holds no node" is said only where the released content was read: DEC-2's blob is the document the
     default branch held, an object this clone holds, and it has no section `nothing`."""
     _, b = adopted_again(world)
     refused = world.tessr(b, "fix", "renumber", "--plan", "DEC-2.nothing=-", "--json")
@@ -279,7 +279,7 @@ def test_a_released_row_rekeyed_binds_nothing_and_names_the_hand_rewrite(world):
 
 
 def test_a_slug_keyed_released_table_row_adopted_again_under_its_key_is_bound(world):
-    """UG-12.1 table rows keyed by id: A's `| Ship it | |`, keyed `ship-it`, released and adopted again under its key,
+    """Table rows keyed by id: A's `| Ship it | |`, keyed `ship-it`, released and adopted again under its key,
     binds; a table row has no Address inside it, so the entry's Citation is all there is to rewrite."""
     _, b, _, _ = released_row(world, slug=True, table=True)
     assert adopted(world, b, "docs/tasks.md") == [("TSK-3", "docs/tasks.md#ship-it")]
@@ -292,7 +292,7 @@ def test_a_slug_keyed_released_table_row_adopted_again_under_its_key_is_bound(wo
 
 
 def test_a_released_table_row_rekeyed_binds_nothing_and_names_the_hand_rewrite(world):
-    """UG-12.1: the row `| TSK-2 | Ship |`, released and rekeyed to `| Ship | Ship |`, is a new row keyed `ship`."""
+    """The row `| TSK-2 | Ship |`, released and rekeyed to `| Ship | Ship |`, is a new row keyed `ship`."""
     _, b, _, _ = released_row(world, slug=False, table=True)
     tasks = b / "docs/tasks.md"
     write_lf(tasks, tasks.read_text("utf-8").replace("| TSK-2 | Ship |", "| Ship | Ship |"))
@@ -327,7 +327,7 @@ def test_a_released_blob_this_clone_lacks_is_unreadable_never_holding_no_node(wo
 @pytest.mark.parametrize("target, found", [("DEC-99", "E-RESOLVE-UNKNOWN"),
                                            ("DEC-x", '"DEC-x", no address, no Provisional id and not -')])
 def test_renumber_refuses_an_id_that_does_not_resolve_target_first_its_next_the_adoption(world, target, found):
-    """AC-273, UG-8.4, UG-18.2: `<released id>=<id>` with an `<id>` that does not parse or resolve is
+    """AC-273: `<released id>=<id>` with an `<id>` that does not parse or resolve is
     `E-RENUMBER-TARGET`, checked before every other refusal, its `next:` the adoption, and writes nothing."""
     _, b = adopted_again(world)
     before = (b / "docs/plan.md").read_bytes()
@@ -342,7 +342,7 @@ def test_renumber_refuses_an_id_that_does_not_resolve_target_first_its_next_the_
 
 
 def test_a_released_section_moved_into_a_draft_records_the_drafts_node_and_its_title(world):
-    """UG-18.2 with ADR-6.2: a released id's section moved into a draft's section, written with its Provisional id, is
+    """ADR-6.2: a released id's section moved into a draft's section, written with its Provisional id, is
     rewritten there and recorded by a `section` line whose target is the draft's Address and whose target title is the
     draft node's."""
     _, b = adopted_again(world)

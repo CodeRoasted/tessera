@@ -1,4 +1,4 @@
-"""AC-112's `llms.txt` clause (UG-6): `tessr setup agents` writes `llms.txt` at the repository root from the
+"""AC-112's `llms.txt` clause: `tessr setup agents` writes `llms.txt` at the repository root from the
 declaration, between the instruction block's markers, byte-identically in two clones and unchanged by a second run.
 AC-21's and AC-112's global-registry clauses: a declared `[global]` table is named last in the instruction block's
 and the `tessera` skill's table and in `llms.txt`, with its mint form in their rules; none is named without one."""
@@ -427,13 +427,13 @@ def test_ac297_the_skill_front_matter_parses_as_yaml_whatever_the_titles(world):
 
 def test_the_mapping_skill_calls_a_key_permanent_and_a_prefix_taken_for_good() -> None:
     """ADR-26.2.19: the text `tessr setup agents` writes into a user's repository says of a prefix what the refusals
-    say, taken for good, and never that it is permanent: a prefix can be changed (UG-16.5)."""
+    say, taken for good, and never that it is permanent: a prefix can be changed."""
     assert "the key is permanent and the prefix is taken for good once the registry's ledger exists" in MAP_SKILL
     assert "both are permanent" not in MAP_SKILL
 
 
 def test_the_lookup_skill_and_the_doors_brief_ask_for_the_short_brief_first():
-    """UG-6.4: an agent reads the bounded, short answer first. The plugin's lookup skill names the short brief, by
+    """An agent reads the bounded, short answer first. The plugin's lookup skill names the short brief, by
     the door's `brief` tool with `short` or by `tessr brief --short`, before any long brief, and names the door as the
     bounded way to read the rest; the door's `brief` tool and its instructions say to ask for the short brief first."""
     from tessr.doors.mcp import INSTRUCTIONS, TOOLS

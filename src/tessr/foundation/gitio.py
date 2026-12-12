@@ -52,7 +52,8 @@ def _subcommand(args: tuple[str, ...]) -> str:
 
 
 class SpawnRefused(Exception):
-    """The OS refused to start git: `error` is its refusal. When it is a limit, a descriptor or a process (UG-19.1, `E-ENGINE-EXHAUSTED` in full: an
+    """The OS refused to start git: `error` is its refusal. When it is a limit, a descriptor or a process
+    (`E-ENGINE-EXHAUSTED` in full: an
     engine out of descriptors, threads or processes), the engine answers `E-ENGINE-EXHAUSTED`, never `E-GIT`."""
 
     def __init__(self, error: OSError):
@@ -300,8 +301,8 @@ NO_OUTPUT = "no output from git"
 
 @dataclass(frozen=True)
 class PushRefusal:
-    """A refused push to `refs/tessera/*`, or its local-mode `git update-ref`, read as UG-18.2 states (*What a refused
-    push quotes*): `words` git's words as quoted, `code` chosen from them, `next` what to do about it."""
+    """A refused push to `refs/tessera/*`, or its local-mode `git update-ref`, read: `words` git's words as quoted,
+    `code` chosen from them, `next` what to do about it."""
 
     code: str
     words: str
@@ -368,7 +369,7 @@ class Git:
 
     def history(self) -> "Git":
         """The same repository with `--no-replace-objects` on every invocation: the view the identity of
-        cited sections reads (UG-19.2), so files, attributions and meanings are judged on one
+        cited sections reads, so files, attributions and meanings are judged on one
         history whatever replace refs the clone holds."""
         return Git(self.worktree, (*self.options, "--no-replace-objects"), self.index_file, self.extra_env)
 

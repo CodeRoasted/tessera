@@ -40,7 +40,7 @@ LOCKS = {
               "end the process that holds this clone's engine lock, which this command names: lsof "
               "/home/dev/repo/.git/tessera/engine.lock"),
 }
-"""Per OS (`os.name`), a clone's engine lock as that OS writes it, and the step that finds its holder (UG-19.1 and AC-242):
+"""Per OS (`os.name`), a clone's engine lock as that OS writes it, and the step that finds its holder (AC-242):
 each names the clone's lock path, written with `/`."""
 
 

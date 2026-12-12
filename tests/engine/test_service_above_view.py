@@ -1,4 +1,4 @@
-"""AC-219: the fetch for a number above the ledger view (UG-1.2, UG-7.5, UG-2.1, UG-10.2). An ordinary `git pull`
+"""AC-219: the fetch for a number above the ledger view. An ordinary `git pull`
 brings the entries another clone landed and leaves the ledger view, so C3 meets a candidate stating a number above the
 view's counter: `check` keeps `E-ENTRY-UNREGISTERED` and names the view notice's fetch first, `adopt --plan` prints
 `may adopt`, both in the view notice's words, and neither tells a clone that may only be stale to adopt.
@@ -181,7 +181,7 @@ def test_ac219_a_citation_of_the_number_keeps_ac69(world):
 
 
 def test_ac219_fetched_names_tessr_adopt_for_a_number_still_above(world):
-    """With `--fetched` (UG-1.2), each candidate stating a number above the view keeps its code, location and
+    """With `--fetched`, each candidate stating a number above the view keeps its code, location and
     expected; its message and found say it was never granted, never that it may have been (ADR-26.2.24.5); its `next:` says the number was never granted, naming the correction or its claim, `tessr
     adopt` from the pulled checkout, and no fetch; the exit code is unchanged."""
     remote, _, reader, fetch = pulled(world)

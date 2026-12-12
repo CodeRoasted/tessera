@@ -1,4 +1,4 @@
-"""`tessr registry move <registry> [--path <path>] [--template <template>]` (UG-16.2): move a registry's files keeping every id.
+"""`tessr registry move <registry> [--path <path>] [--template <template>]`: move a registry's files keeping every id.
 `--path` moves every tracked file below the old storage path to the same relative path below the new one (a file
 registry: its one file), rewrites `registries.<key>.storage.path` in `.tessera/registries.toml`, and rewrites each
 `citations.exclude` pattern whose prefix is the old path. `--template` moves each entry file to the new template's
@@ -36,7 +36,7 @@ class Move:
 
 @dataclass(frozen=True)
 class PatternLoss:
-    """A pattern that no longer matches a moved file at its new path (UG-16.2): one not under the old path, or one that
+    """A pattern that no longer matches a moved file at its new path: one not under the old path, or one that
     named the file by its old name before `--template` renamed it, left as written or rewritten by its prefix.
     `pattern` is its value after the move; listed, never rewritten further."""
 
@@ -52,8 +52,8 @@ class PatternLoss:
 def judge_patterns(before: dict[str, list[str]], after: dict[str, list[str]], planned: list[Move],
                    tracked: list[str]) -> list[PatternLoss]:
     """Each pattern of `citations.exclude` and `citations.history`, its value before the move (`before`) and after it
-    (`after`, by position, rewritten or not), over the tracked files (`tracked`) and the tree the moves prepare
-    (UG-16.2, *No pattern changes what it matches*): one that would match a file its value before did not match at
+    (`after`, by position, rewritten or not), over the tracked files (`tracked`) and the tree the moves prepare: one
+    that would match a file its value before did not match at
     that file's old path is refused `E-MOVE-PATTERN`; one, rewritten or not, that no longer matches a moved file at its
     new path is returned with its value after the move, to be listed."""
     landed = {move.source: move.target for move in planned}
@@ -80,7 +80,7 @@ def judge_patterns(before: dict[str, list[str]], after: dict[str, list[str]], pl
 
 @dataclass(frozen=True)
 class Entry:
-    """An entry file the move renders under the new template: its number, its locator and its name title (UG-16.2),
+    """An entry file the move renders under the new template: its number, its locator and its name title,
     empty when its document has none or when its old name holds `{title}` text."""
 
     number: int
@@ -96,7 +96,7 @@ def rendered(old: BoundTemplate, new: BoundTemplate, entry: Entry, slugs: str) -
 
 def untitled(registry: Registry, template: BoundTemplate, entries: list[Entry]) -> TesseraError | None:
     """`E-MOVE-TITLE` listing every entry the new `template` renders a `{title}` for while its old name holds none
-    and its document has no name title (UG-16.2), None when there is none: the move is refused whole."""
+    and its document has no name title, None when there is none: the move is refused whole."""
     if not any(isinstance(part, Field) and part.kind == "title" for part in template.template.parts):
         return None
     missing = [registry.repo_path(entry.locator) for entry in entries
@@ -147,7 +147,7 @@ def duplicates(planned: list[Move]) -> list[str]:
 
 @dataclass(frozen=True)
 class LinkRewrite:
-    """One markdown link destination a move changes (UG-16.2): the linking file (its path before the move), the
+    """One markdown link destination a move changes: the linking file (its path before the move), the
     link's line and column, where its destination is written (line and character range), the destination as written
     before and after, whether it is rewritten (a history file and an excluded file are listed, never rewritten: C5
     judges neither, UGD-7.1), and the path it lands on, the moved target's."""
@@ -260,7 +260,7 @@ def edits(links: list[LinkRewrite], path: str) -> list[tuple[int, int, int, str]
 
 def prove_same_entry(path: str, data: bytes, links: list[LinkRewrite]) -> None:
     """Refuse `E-MOVE-IDENTITY` unless the file of a moving entry, `data` its bytes as git would commit them, is the
-    same entry after its link rewrites as before under UG-9.2's masked form, the proof the walk then follows the move
+    same entry after its link rewrites as before under the masked form, the proof the walk then follows the move
     by."""
     before = masked_form(data)
     if before is not None and masked_form(rewrite(data, edits(links, path))) == before:
