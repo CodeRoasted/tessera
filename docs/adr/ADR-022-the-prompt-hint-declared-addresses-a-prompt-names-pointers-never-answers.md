@@ -49,8 +49,9 @@ are indicative only, taken under load; the budget below is judged by its own mea
      max(2, ⌈n/2⌉) of its n tokens, contiguous in the title too, that also holds every
      token of the title's anchor (ADR-22.2.1);
   4. **near**: "did you mean" (ADR-10.2), its candidate function unchanged, applied to each address-shaped
-     span of the prompt (`<prefix>-<n>[.<sections>]`, any case) that does not resolve, and to each span of at
-     most 64 bytes between backticks or double quotes that matched nothing above, as a name. Of the prompt's other
+     span of the prompt (`<prefix>-<n>[.<sections>]`, any case, quoted or not) that does not resolve. A span of at
+     most 64 bytes between backticks or double quotes that matched nothing above is offered a name only when it
+     misspells one (section 2.3), and "did you mean" no longer reads it. Of the prompt's other
      words it reads only those its repository never writes, one edit from a declared name, after the spans above
      (section 2.2): a word at distance 1 from a name that the repository writes is another word.
 
@@ -479,7 +480,7 @@ for good: that is a choice about the lexicon, not about the hint.
   the median falls under 200 from 5 documents on reactjs/rfcs and from 10 on golang/proposal, the worst draw from
   10 and from 20.
 - **A misspelling of 5 code points names nothing.** `ledgr` for Ledger names nothing, and a name of 5 code points
-  (`Store`, `Proxy`, `Arena`) is offered for no misspelling. Quoted, `"ledgr"` still reaches "did you mean".
+  (`Store`, `Proxy`, `Arena`) is offered for no misspelling. Quoted, `"ledgr"` is still offered Ledger (section 2.3).
 - **The answer depends on every document's words**, as section 2.1's anchors already do: a document that starts to
   write "adress" removes the item. The title table's key already holds every resolving Entry's blob.
 - **A pasted log or code outside markdown code** is prose to the rule, and an identifier one edit from a name, never
@@ -504,6 +505,99 @@ for good: that is a choice about the lexicon, not about the hint.
   million. And at the floor one more document turns on a class of item that no document's text explains.
 - **A misspelling as a match of the name class**: the user would see it as a match; a guess at a typo is a near miss,
   shown as one.
+
+### 2.3. A quoted or code span is offered the name it misspells
+
+*Decided on 2026-12-12, not built (AC-558).*
+
+**The problem.** The near class read each span between backticks or double quotes with "did you mean"'s candidate
+function, as `tessr brief` reads a refused term: a name at distance 1 (a span of up to 5 code points) or 2 (a longer
+one), a name whose tokens hold the span's or are held by them, and a title equal to it. That function is made to
+suggest after a refusal, when the reader asked for a term. A prompt quotes ordinary words all the time, in pasted
+reports, logs and dialogue. On a repository that declares `Tasks`, a prompt quoting "thanks" was offered `Tasks (did
+you mean, for "thanks")`: two edits, on an ordinary English word.
+
+**The rule.** A span of at most 64 bytes between backticks or double quotes, on one line, that overlaps no match of
+classes 1 to 3, is offered a declared name or alias when the span is that name, misspelt: the span's tokens are the
+name's tokens, as many and in order, each equal or plural (section 2.2) but exactly one, a word that
+- is at Damerau–Levenshtein distance 1 from the name's token (optimal string alignment), over the code points of the
+  pinned slug's tokens;
+- starts with the token's first code point;
+- has at least 5 code points, the token at least 6;
+- is written by no resolving Entry's document (the guard of section 2.2).
+
+The item is of class `near`, its span the span as written, its why `did you mean, for "<span>"`. The span's items
+come in prompt order with the address-shaped spans' near items, before the prose misspellings; one item per Address,
+its first class. The project's own Entry is no candidate (section 2). The rule reads the title table's words, so a
+partial answer holds none. An address-shaped span, quoted or not, is still read by "did you mean", unchanged, and a
+refused `tessr brief` still suggests with the whole candidate function: only the hint's reading of a span changes.
+
+**Why this rule.** Measured on 2026-12-12 with a throwaway instrument in the engine's process, the build of `65c9676`,
+each word of the 50 000 most frequent English words (wordfreq 3.1.1, 48 087 alphabetic) sent alone between double
+quotes. The figures are the near items' mass in occurrences per million words of English, every near item counted;
+an ordinary quoted word is the case, so nearly all of them are false:
+
+| Repository | Registry documents | Names | Before | This rule | Words this rule still offers a name |
+|---|---|---|---|---|---|
+| This repository, at `65c9676` | 821 | 88 | 64 083 (720 words) | 5.6 (9 words) | `divest`, `rotted`, `roofed`, `penning`, `unsound`, `leger`, `lodger`; related: `remover`, `retiree` |
+| reactjs/rfcs, at `c15bc9d` | 19 | 20 | 4 402 (208 words) | 41.7 (2 words) | `contest` for Context; related: `profiles` |
+| celestiaorg/CIPs, at `d929b28` | 56 | 24 | 3 288 (133 words) | 0 | none |
+| golang/proposal, at `83ee2aa` | 116 | 30 | 9 519 (315 words) | 13.2 (5 words) | `genetics`, `chanel`, `linger`, `subtext`, `chancel` |
+
+The three public repositories carry section 2.2's lexicons, at the same commits, set up here in local mode with each
+Registry's top-level markdown files adopted under names that state no number: celestiaorg/CIPs and golang/proposal
+hold 56 and 116 documents here, 54 and 122 in section 2.2's set-up. Before the rule, the items come from every part of the candidate
+function: `and` for Land and `found` for Bound (distance 1, short names), `in` for User guide in depth and `state`
+for Desired state (a word of a name), `around` for Bound and `change` for Channel (distance 2), `get` for Vet and
+`look` for Hook. Part by part, on the same words:
+
+- the corpus guard alone leaves 3 562, 1 809, 915 and 1 623 per million on the four repositories, in that order
+  (`energy` for Entry and `station` for Citation at distance 2; `book` for Hook);
+- distance 1 alone, as the guard of section 2.2 has it, leaves 57 319, 3 063, 2 707 and 5 889, since a word of a name
+  and a short name stay;
+- the guard, distance 1 and the first code point, with no length bound, leave 367, 761, 586 and 145 (`ray` for RAG,
+  `red` for Ref, `fire` for Fibre, `heat` for Heap);
+- with names of 5 code points too, 37, 293, 243 and 21: `Store` and `Share` set the small repositories' rates, as they
+  did for prose words (section 2.2);
+- with the word bound at 6 as well, as in prose, 5.2, 41.7, 0 and 13.2.
+
+A span's word of 5 code points is safe where a name's token of 5 is not: on the four repositories it adds `leger`
+alone, 0.5 per million on this repository's tree. It keeps `"ledgr"`, a deletion from a name of 6, which prose drops.
+The quotes are that one code point's evidence; the name's bound stays at 6.
+
+What the rule keeps, measured on the same trees over every quoted variant of each declared name (one code point
+deleted, doubled, or two adjacent ones swapped, at every code point but the first; a variant that is a declared name
+left out): before, 1 923 of 2 213, 418 of 418, 625 of 627 and 588 of 642 variants were offered their name; with this
+rule, 1 502, 326, 486 and 553. A second instrument, written from the rule's text and reading no matcher of the build,
+agrees with the build's filtered items on every word of the English list on all four trees.
+
+**What breaks if this is wrong.**
+
+- **A quoted misspelling of a name of under 6 code points names nothing**: `"Stroe"` for Store, `"Tsaks"` for Tasks.
+  Nor does a misspelling with another first code point, two edits, or a word the repository writes. The user who
+  meant the name sees no "did you mean"; `tessr brief Stroe` still suggests Store, one call. On this repository's
+  tree, 421 of the 1 923 one-edit variants offered their name before are offered nothing, about one in five.
+- **A word of a name, quoted, names nothing**: `"criteria"` no longer points at Acceptance criteria, nor a quoted
+  title at its Entry. A run of a title's words still reaches the title class (section 2.1).
+- **A correct word the repository never writes, one edit from a name of 6 code points**, is still offered:
+  `"contest"` for Context, 33.9 per million on reactjs/rfcs, the rate prose words already have.
+- **If the bound is too loose**, the class goes on offering names for quoted English, and a user who sees one false
+  "did you mean" in a few dozen prompts learns to ignore the notice, the near misses included.
+
+**Alternatives rejected.**
+
+- **The prose rule unchanged, a span's word at 6 code points.** 0.5 per million less on this repository's tree, the
+  same on the three others, and `"ledgr"` and every other deletion from a name of 6 lost: 92 more of the 2 213
+  variants on this repository's tree.
+- **Distance 2 kept, for address-shaped spans only.** Address-shaped spans are read by "did you mean" already,
+  quoted or not, so this keeps the names' reading as it was but for the distance: 57 319 per million on this
+  repository's tree, from short names and from words of names.
+- **A span that looks like a name, capitalised or of several words.** `"Thanks"` opening a quoted sentence is
+  capitalised and still offered Tasks, and names match in any case (ADR-23.2.1), so a case rule would make a span
+  mean another thing than the same words in prose.
+- **The candidate function with the corpus guard alone**: 3 562 and 1 809 per million on this repository's tree
+  and on reactjs/rfcs, from distance 2 and from short names.
+- **A list of ordinary words.** Language data, per language, which section 2.2 already declined.
 
 ## 3. Why
 
@@ -544,6 +638,8 @@ for good: that is a choice about the lexicon, not about the hint.
 - **"Did you mean" over every word of the prompt.** Ordinary words sit at distance 1 from terms (`ledge` and
   `ledger`): a stream of false pointers. *Amended* on 2026-12-11: the near class now reads a prompt word the repository never
   writes, one edit from a name, of 6 code points at least and with the name's first code point (section 2.2).
+  *Amended* on 2026-12-12: a quoted or code span is read by the same rule, the span being the name's words and its word
+  of 5 code points at least, and no longer by "did you mean" (section 2.3).
 - **Matching section titles.** Repeated across entries, so a match names no node.
 - **Waiting for the engine to start.** A first prompt would wait up to the start timeout, 15 s.
 - **Serving the matched node's text or lead paragraph.** An answer presented without its source.
@@ -572,3 +668,4 @@ for good: that is a choice about the lexicon, not about the hint.
 - AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
+- AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it

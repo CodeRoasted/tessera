@@ -3209,8 +3209,8 @@ On a fixture repository with a Global registry, entries of distinct and of share
 recorded successor and sections titled alike in two entries: a prompt holding a declared Address names it, inside
 backticks too; the retired one names its successor; a declared name in any case and spacing names its Entry; a run of
 at least half of a unique title's tokens (and at least 2) names the Entry, and a shorter run, a shared title or a
-section title names nothing; an address-shaped span that does not resolve, and a quoted or backticked misspelled
-name, name the suggestions "did you mean" gives for them (AC-293); a prose word one letter from a name names
+section title names nothing; an address-shaped span that does not resolve, quoted or not, names the suggestions
+"did you mean" gives for it (AC-293), and a quoted or backticked span is offered a name only as AC-558 says; a prose word one letter from a name names
 nothing when a resolving Entry's document holds that word, and one no such document holds is offered as a near item
 only as AC-551 says. One item per Address, its first class, in the order address, name, title, near, ties by Address bytes.
 A title's anchor is its tokens of least use, ordered by how many resolving entries' documents
@@ -13272,3 +13272,36 @@ whether the `HEAD` commit holds it.
   `gizmo` is not read. Once that command is run, `tessr brief DOC-1` answers `DOC-1`.
 - **It fails on the code before it.** On the build this criterion amends, both refusals' `next:` line reads `restore
   the file, or declare the registries again with init`.
+
+## AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
+
+Decided, not built. The fixture is a repository in local mode whose project name is `widget`, with a directory
+Registry `doc`, prefix `DOC`, whose one Entry `DOC-1`, titled `Notes`, writes "The ledges hold nothing.", and a Global
+registry over `docs/lexicon.md`, prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`),
+`Widget` (`LEX-4`), `Tasks` (`LEX-5`) and `Derived column` (`LEX-6`), each bound. Each prompt is sent to `tessr system
+hint --json` and to `tessr system hint --hook claude-code`, once the title table is complete.
+- **A span that misspells a name is offered it.** `` `adress` `` answers one item, `LEX-1`, class `near`, span
+  `adress`, why `did you mean, for "adress"`; the notice reads `tessr: did you mean "Address" (for "adress")`.
+  `"Ledgre"` (two code points swapped) and `"Ledgr"` (a word of 5 code points, the name's token of 6) each answer
+  `LEX-2`, span as written. `"derived colum"` and `"Derived Colum"` answer `LEX-6`, span the span's two words.
+- **An ordinary quoted word is offered nothing.** `"thanks"`, `"Thanks"` and `he said "thanks" and left` print
+  nothing (`Tasks` has 5 code points, and `thanks` is two edits from it). `"talks"` and `"lable"` print nothing (a name
+  of 5 code points). `"ledges"` prints nothing (`DOC-1` writes it). `"hedger"` prints nothing (another first code
+  point). `"adrees"` prints nothing (two edits from `address`). `"derived"` prints nothing (a word of a name is not the
+  name). `"Notes"` prints nothing (a title is no name).
+- **The span is the name.** `"the adress"` and `` `adress_line` `` print nothing; `say "the ledgre is" here` prints
+  nothing, its words not read again as prose.
+- **An address-shaped span is read as before.** `"DOC-10"` and `` `DOC-10` `` each answer `DOC-1`, class `near`, why
+  `did you mean, for "DOC-10"`.
+- **The name class first, the project's own Entry never.** `"ledgers"` answers `LEX-2`, class `name`. `"Widgte"` prints
+  nothing.
+- **In order with the other near items.** `Explain "Ledgr" and the adress` answers `LEX-2`, span `Ledgr`, then `LEX-1`,
+  span `adress`.
+- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` prints nothing.
+- **A refused brief still suggests.** `tessr brief thanks` is refused `E-BRIEF-TERM`, and its `did you mean:` line
+  names `tessr brief Tasks`.
+- **It fails on the code before it.** On the build this criterion amends, `"thanks"`, `"Thanks"` and `"talks"` answer
+  `LEX-5`, `"lable"` answers `LEX-3`, `"ledges"`, `"hedger"` and `"adrees"` answer `LEX-2`, `LEX-2` and `LEX-1`,
+  `"derived"` answers `LEX-6` and `"Notes"` answers `DOC-1`, each of class `near`. A build that bounds the span's
+  misspelt word at 6 code points prints nothing for `"Ledgr"`; one that bounds the name's token at 5 answers `LEX-3`
+  for `"lable"`.
