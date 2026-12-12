@@ -26,7 +26,7 @@ PATH = "/v1/hint"
 
 
 def _client() -> Client:
-    return Client(locate(Path.cwd()), {DOOR_HEADER: HINT_DOOR})
+    return Client(locate(Path.cwd()).worktree, {DOOR_HEADER: HINT_DOOR})
 
 
 def _answer(started: float, session: bool) -> bytes:

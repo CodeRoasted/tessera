@@ -36,6 +36,10 @@ ADR-10.2): its two coverage lists, which no other endpoint returns, and its thre
 and outside the node's cite-from policy apart, each citer carrying the Address it cites."""
 NEIGHBOUR_LISTS = ("cites", "cited_by", "outside_policy")
 """The neighbour lists of `BRIEF_LISTS`: those the command line pages too, `tessr brief <address> --list`."""
+CLONE_HEADER = "X-Tessera-Clone"
+"""The clone's path from the folder its door started in, sent with every request when that folder is no Tessera clone
+and the clone lies below it (ADR-37.2.3): its UTF-8, percent-encoded as `X-Tessera-Git-Dir` is, so the value is ASCII.
+The engine writes every path of its answer from it, and names the clone in a field `clone`."""
 NONCE_HEADER = "X-Tessera-Nonce"
 GIT_DIR_HEADER = "X-Tessera-Git-Dir"
 """The client's `$GIT_DIR`, as it spells it, percent-encoded (ADR-3.2, UG-21.1): the directory the engine judges by
@@ -71,6 +75,16 @@ def git_dir_header(git_dir: str) -> str:
     its UTF-8, percent-encoded (RFC 3986), every byte but an unreserved character and `/`, so the value is ASCII."""
     raw = git_dir.encode("utf-8") if os.name == "nt" else os.fsencode(git_dir)
     return quote(raw, safe="/")
+
+
+def clone_value(clone: str) -> str:
+    """`X-Tessera-Clone`'s value for `clone`, a path written with `/` between its parts."""
+    return quote(clone.encode("utf-8", "surrogateescape"), safe="/")
+
+
+def named_clone(value: str) -> str:
+    """The clone's path an `X-Tessera-Clone` value names."""
+    return unquote_to_bytes(value).decode("utf-8", "surrogateescape")
 
 
 def named_git_dir(value: str) -> str | bytes:

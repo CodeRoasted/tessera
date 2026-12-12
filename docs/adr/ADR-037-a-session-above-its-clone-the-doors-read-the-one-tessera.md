@@ -28,8 +28,8 @@ when its first prompt is sent, and the Prompt hint answers that prompt.
 
 ## 2. Decision
 
-Decided on 2026-12-11. Built in part: the search, the refusals of several clones and of a folder too wide, and
-`E-CONFIG-SOURCE`'s two `next:` lines (AC-557).
+Decided on 2026-12-11. Built in part: sections 2.1 to 2.4 (AC-552, AC-553, AC-556, AC-557); the clone's name in
+the hint's note and the MCP door's instructions, and section 2.5, are not.
 
 ### 2.1. Which clone a door reads
 

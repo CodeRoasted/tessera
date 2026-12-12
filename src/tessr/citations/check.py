@@ -425,7 +425,7 @@ class Outcome:
             out["untracked_judged"] = self.untracked_judged
         if self.foreign is not None and self.foreign.views:
             out["scopes"] = self.foreign.scopes_json()
-            out["unverified"] = [{"location": item.citation.location, "scope": item.citation.scope,
+            out["unverified"] = [{"location": foreign_scopes.local_location(item.citation), "scope": item.citation.scope,
                                   "token": item.citation.written} for item in self.foreign.unverified]
         repairing = self.snapshot.state.repair if self.snapshot is not None else None
         if repairing is not None:

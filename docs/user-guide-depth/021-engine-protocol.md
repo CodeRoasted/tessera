@@ -45,6 +45,7 @@ there the client looks for the engine every 50 ms.
 | `Expect` | the client | `100-continue`, on a request sent in two steps. |
 | `X-Tessera-Door` | a door | `mcp` from the MCP door, `hint` from the Prompt hint. The CLI, the LSP door and the Claude Code mod send none. |
 | `X-Tessera-Client` | the MCP door | The client name the door is admitted on (UG-6.4). |
+| `X-Tessera-Clone` | a door started above its clone | The clone's path from the door's folder, `/` between its parts, its UTF-8 percent-encoded, when that folder is no Tessera clone and the clone lies below it (UG-19.5). The engine writes every path of its answer from that folder and adds the field `clone`. A door started in the clone sends none. |
 | `X-Tessera-Proof` | the engine | The engine's proof, on every answer to a request the client's proof admitted. |
 
 ## 3. The proofs

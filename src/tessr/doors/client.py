@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -22,9 +23,9 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.runtime import Runtime, lock_holder_step, log_holder_step
 from ..foundation.settings import engine_settings
-from ..foundation.wire import (BUILD_HEADER, GIT_DIR_HEADER, KEY_BYTES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER,
-                               PROOF_SCHEME, REGISTRIES_FILE, STOPPING_MESSAGE, build_digest, client_proof, engine_proof,
-                               git_dir_header, is_hex, is_read, package_digest, same_proof)
+from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NONCE_BYTES, NONCE_HEADER, PACKAGE,
+                               PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, STOPPING_MESSAGE, build_digest, client_proof, clone_value,
+                               engine_proof, git_dir_header, is_hex, is_read, package_digest, same_proof)
 
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
@@ -342,15 +343,24 @@ def find_worktree(cwd: Path) -> Path:
     return top
 
 
-def locate(cwd: Path) -> Path:
+@dataclass(frozen=True)
+class Located:
+    """The Tessera clone a door reads: its working tree, and `clone`, its path from the door's folder with `/` between
+    its parts when the folder is no Tessera clone and the clone lies below it, None when the folder lies in it."""
+
+    worktree: Path
+    clone: str | None = None
+
+
+def locate(cwd: Path) -> Located:
     """The Tessera clone a door started in `cwd` reads (ADR-37.2.1): the git working tree `cwd` lies in when its root
     holds the configuration file, or its `HEAD` commit does, so that a deleted file is refused `E-CONFIG-SOURCE` and
-    never looked past; otherwise none of the Tessera clones below `cwd` (`clones_below`) is chosen, refused
-    `E-ROOT-WIDE` past the search's bound and `E-ROOT-CLONES` when it finds several; with none, the working tree
-    `cwd` lies in, refused `E-CONFIG-SOURCE` by its engine, or `E-GIT` outside any."""
+    never looked past; otherwise the one Tessera clone below `cwd` (`clones_below`), refused `E-ROOT-WIDE` past the
+    search's bound and `E-ROOT-CLONES` when it finds several; with none, the working tree `cwd` lies in, refused
+    `E-CONFIG-SOURCE` by its engine, or `E-GIT` outside any."""
     top = _toplevel(cwd)
     if top is not None and (_declares(top) or _committed(top)):
-        return top
+        return Located(top)
     below = clones_below(cwd)
     if below is None:
         raise fail("E-ROOT-WIDE", str(cwd), "this folder is no Tessera clone, and the search for one below it stopped "
@@ -361,9 +371,17 @@ def locate(cwd: Path) -> Path:
         raise fail("E-ROOT-CLONES", str(cwd), f"this folder is no Tessera clone, and {len(below)} lie below it: none is "
                    "chosen", "one Tessera clone below this folder", names,
                    f"run the command inside the clone it is about, one of: {names}")
+    if below:
+        return Located(Path(os.path.realpath(cwd / below[0])), below[0])
     if top is None:
         raise _no_repository(cwd)
-    return top
+    return Located(top)
+
+
+def clone_header(clone: str | None) -> dict[str, str]:
+    """The header naming `clone`, the clone's path from the door's folder, to the engine; none when the folder lies in
+    the clone."""
+    return {} if clone is None else {CLONE_HEADER: clone_value(clone)}
 
 
 def _toplevel(cwd: Path) -> Path | None:
