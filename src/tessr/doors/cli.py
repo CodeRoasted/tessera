@@ -1162,6 +1162,19 @@ def _parser() -> _Parser:
     return parser
 
 
+OWN_REPOSITORY = ("init", "setup")
+"""The commands that act on the git repository their folder lies in, whatever lies below it (ADR-37.2.1)."""
+
+
+def _worktree(command: str) -> Path:
+    """The working tree `command`, run in this process's folder, acts on: the folder's own repository for `init` and
+    `setup`, else the Tessera clone the folder reads (`client.locate`)."""
+    from .client import find_worktree, locate  # here: only a command that reaches the repository locates it
+
+    own = command.split(" ", 1)[0] in OWN_REPOSITORY
+    return (find_worktree if own else locate)(Path.cwd())
+
+
 def _refuse_operands(args: argparse.Namespace, command: str, root: _Parser) -> None:
     """Refuse, before any engine is reached, what the parser's declarations cannot say: `tessr status`'s `--tree`,
     `--offset` and `--verbose` without a registry, whose entries they list and stamp (ADR-26.2.4, ADR-26.2.20);
@@ -1169,9 +1182,7 @@ def _refuse_operands(args: argparse.Namespace, command: str, root: _Parser) -> N
     if command == "check":
         _refuse_filters(args, root)
     if command == "fix" and args.fix_paths:
-        from .client import find_worktree  # here: only a path operand reads the repository before the engine
-
-        worktree = find_worktree(Path.cwd())
+        worktree = _worktree(command)
         for path in args.fix_paths:
             refused = wire.fix_path_refusal(worktree, _path_from_cwd(path, worktree))
             if refused is not None:
@@ -4755,9 +4766,9 @@ def _run(argv: list[str] | None) -> int:
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client)
-        from .client import Client, find_worktree  # here: `--version`, `help` and a refusal never reach an engine
+        from .client import Client  # here: `--version`, `help` and a refusal never reach an engine
 
-        client = Client(find_worktree(Path.cwd()), {DOOR_HEADER: HINT_DOOR} if command == "system hint" else None)
+        client = Client(_worktree(command), {DOOR_HEADER: HINT_DOOR} if command == "system hint" else None)
         if command == "system engine status":
             return _engine_status(client, args.json, colour)
         if command == "system engine stop":

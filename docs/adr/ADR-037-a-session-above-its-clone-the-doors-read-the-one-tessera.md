@@ -28,7 +28,8 @@ when its first prompt is sent, and the Prompt hint answers that prompt.
 
 ## 2. Decision
 
-Decided on 2026-12-11; not built.
+Decided on 2026-12-11. Built in part: the search, the refusals of several clones and of a folder too wide, and
+`E-CONFIG-SOURCE`'s two `next:` lines (AC-557).
 
 ### 2.1. Which clone a door reads
 

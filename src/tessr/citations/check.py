@@ -563,7 +563,7 @@ def buffer_blobs(git: Git, tree: Tree) -> dict[str, tuple[str, str | None]]:
 def _tree_config(git: Git, tree: Tree) -> tuple[dict[str, bytes], list[Diagnostic]]:
     if tree.kind == "worktree":
         try:
-            return worktree_files(tree.followed(REGISTRIES_FILE)), []
+            return worktree_files(git, tree.followed(REGISTRIES_FILE)), []
         except TesseraError as exc:
             return {}, exc.diagnostics
     if tree.kind == "commit":

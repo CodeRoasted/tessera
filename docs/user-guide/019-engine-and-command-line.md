@@ -89,3 +89,18 @@ deterministically.
 Colour on a terminal is described in UG-5.
 
 More: `tessr help system engine status`, `tessr explain UC-3.23`, `tessr explain UC-5.14`, `tessr explain UC-6.26`.
+
+## 5. A folder above your clones
+
+A command reads the Tessera clone its folder lies in. Run in a folder that is no Tessera clone, such as a folder of
+several repositories, it looks for the Tessera clones 1 or 2 levels below it:
+
+- **Several are found:** none is chosen. `E-ROOT-CLONES` names them, at most 10; run the command inside the one it is
+  about.
+- **The folder is too wide:** the search reads at most 10 000 directory entries, and past them it reads no clone,
+  `E-ROOT-WIDE`.
+- **One, or none:** the command is refused as in any folder outside a clone.
+
+The search never enters a name that begins with `.`, a symbolic link or a clone, and reads no ignore file. A clone
+whose `.tessera/registries.toml` was deleted is refused `E-CONFIG-SOURCE`, never looked past. `tessr init` and `tessr
+setup` act on the repository their folder lies in, and never look below it.

@@ -1640,19 +1640,28 @@ def source_ref(default_branch: str, remote: str) -> str:
     return f"refs/heads/{default_branch}" if remote == "" else f"refs/remotes/{remote}/{default_branch}"
 
 
+RESTORE_NEXT = f"restore the file: git checkout HEAD -- {REGISTRIES_FILE}"
+"""`E-CONFIG-SOURCE`'s `next:` for a configuration file deleted from a working tree whose `HEAD` commit holds it
+(ADR-37.2.1)."""
+UNDECLARED_NEXT = ("if the project has a clone elsewhere: run the command inside it; "
+                   "if this repository is the project: tessr init")
+"""`E-CONFIG-SOURCE`'s `next:` for a working tree whose `HEAD` commit holds no configuration file: a repository that
+never declared registries, or declared none yet (ADR-37.2.1)."""
+
+
 def read_worktree_files(git: Git) -> dict[str, bytes]:
     """The working tree's configuration file, by path."""
     path = Path(git.worktree) / REGISTRIES_FILE
-    return worktree_files(path.read_bytes() if path.is_file() else None)
+    return worktree_files(git, path.read_bytes() if path.is_file() else None)
 
 
-def worktree_files(data: bytes | None) -> dict[str, bytes]:
+def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
     """The working tree's configuration file, by path, from the bytes read at its path, None when no file is there:
-    refused `E-CONFIG-SOURCE` then."""
+    refused `E-CONFIG-SOURCE` then, its `next:` read from what `git`'s `HEAD` commit holds (ADR-37.2.1)."""
     if data is None:
+        held = git.run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
         raise fail("E-CONFIG-SOURCE", REGISTRIES_FILE, "the configuration file is absent from the working tree",
-                   "a file", "nothing", "restore the file, or declare the registries again with init",
-                   path=REGISTRIES_FILE)
+                   "a file", "nothing", RESTORE_NEXT if held else UNDECLARED_NEXT, path=REGISTRIES_FILE)
     return {REGISTRIES_FILE: data}
 
 

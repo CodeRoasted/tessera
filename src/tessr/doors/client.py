@@ -9,6 +9,7 @@ import os
 import secrets
 import selectors
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -22,8 +23,8 @@ from ..foundation.lock import held
 from ..foundation.runtime import Runtime, lock_holder_step, log_holder_step
 from ..foundation.settings import engine_settings
 from ..foundation.wire import (BUILD_HEADER, GIT_DIR_HEADER, KEY_BYTES, NONCE_BYTES, NONCE_HEADER, PACKAGE, PROOF_HEADER,
-                               PROOF_SCHEME, STOPPING_MESSAGE, build_digest, client_proof, engine_proof, git_dir_header,
-                               is_hex, is_read, package_digest, same_proof)
+                               PROOF_SCHEME, REGISTRIES_FILE, STOPPING_MESSAGE, build_digest, client_proof, engine_proof,
+                               git_dir_header, is_hex, is_read, package_digest, same_proof)
 
 START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
@@ -333,11 +334,131 @@ class _EngineProcess:
 
 
 def find_worktree(cwd: Path) -> Path:
+    """The git working tree `cwd` lies in, the one `tessr init`, `tessr setup` and the language server act on; refused
+    `E-GIT` outside any."""
+    top = _toplevel(cwd)
+    if top is None:
+        raise _no_repository(cwd)
+    return top
+
+
+def locate(cwd: Path) -> Path:
+    """The Tessera clone a door started in `cwd` reads (ADR-37.2.1): the git working tree `cwd` lies in when its root
+    holds the configuration file, or its `HEAD` commit does, so that a deleted file is refused `E-CONFIG-SOURCE` and
+    never looked past; otherwise none of the Tessera clones below `cwd` (`clones_below`) is chosen, refused
+    `E-ROOT-WIDE` past the search's bound and `E-ROOT-CLONES` when it finds several; with none, the working tree
+    `cwd` lies in, refused `E-CONFIG-SOURCE` by its engine, or `E-GIT` outside any."""
+    top = _toplevel(cwd)
+    if top is not None and (_declares(top) or _committed(top)):
+        return top
+    below = clones_below(cwd)
+    if below is None:
+        raise fail("E-ROOT-WIDE", str(cwd), "this folder is no Tessera clone, and the search for one below it stopped "
+                   f"at {SEARCHED} entries", f"at most {SEARCHED} directory entries within 2 levels", "more",
+                   "run the command inside the project's clone")
+    if len(below) > 1:
+        names = named_clones(below)
+        raise fail("E-ROOT-CLONES", str(cwd), f"this folder is no Tessera clone, and {len(below)} lie below it: none is "
+                   "chosen", "one Tessera clone below this folder", names,
+                   f"run the command inside the clone it is about, one of: {names}")
+    if top is None:
+        raise _no_repository(cwd)
+    return top
+
+
+def _toplevel(cwd: Path) -> Path | None:
     result = Git(cwd).run("rev-parse", "--show-toplevel")
-    if result.returncode != 0:
-        raise fail("E-GIT", str(cwd), "not inside a git working tree", "a git repository", "no repository",
-                   "if the project has a clone elsewhere: run the command inside it; if this directory is the project: git init")
-    return Path(result.text.strip())
+    return Path(result.text.strip()) if result.returncode == 0 else None
+
+
+def _no_repository(cwd: Path) -> TesseraError:
+    return fail("E-GIT", str(cwd), "not inside a git working tree", "a git repository", "no repository",
+                "if the project has a clone elsewhere: run the command inside it; if this directory is the project: "
+                "git init")
+
+
+def _declares(worktree: Path) -> bool:
+    """Whether `worktree`'s root holds the configuration file."""
+    return (worktree / REGISTRIES_FILE).is_file()
+
+
+def _committed(worktree: Path) -> bool:
+    """Whether `worktree`'s `HEAD` commit holds the configuration file."""
+    return Git(worktree).run("cat-file", "-e", f"HEAD:{REGISTRIES_FILE}").returncode == 0
+
+
+SEARCH_ENTRIES = 10_000
+"""The most directory entries the search for the Tessera clones below a folder reads (ADR-37.2.2): a count, so that a
+warm disk and a cold one give one answer."""
+SEARCHED = f"{SEARCH_ENTRIES:_}".replace("_", " ")
+"""`SEARCH_ENTRIES` as a message writes it, `10 000`."""
+NAMED_CLONES = 10
+"""The most clones a refusal or a note names; the rest are counted, `(+<k> more)`."""
+
+
+def clones_below(folder: Path) -> list[str] | None:
+    """The Tessera clones 1 or 2 levels below `folder` (ADR-37.2.2), each its path from `folder` with `/` between its
+    parts, in byte order; None when the search would read more than `SEARCH_ENTRIES` entries.
+
+    A clone is a directory holding the configuration file as a regular file and `.git` as a directory or a file (a
+    linked worktree, a submodule). The folder's entries are read, then those of each directory at level 1 that is no
+    clone, each directory whole; a name that begins with `.` and a symbolic link are never entered,
+    and no ignore file is read."""
+    level_one = _listed(folder)
+    if level_one is None:
+        return []
+    read = len(level_one)
+    if read > SEARCH_ENTRIES:
+        return None
+    found: list[str] = []
+    for first in _directories(level_one):
+        if _is_clone(Path(first.path)):
+            found.append(first.name)
+            continue
+        level_two = _listed(Path(first.path))
+        if level_two is None:
+            continue
+        read += len(level_two)
+        if read > SEARCH_ENTRIES:
+            return None
+        found.extend(f"{first.name}/{second.name}" for second in _directories(level_two)
+                     if _is_clone(Path(second.path)))
+    return sorted(found, key=os.fsencode)
+
+
+def named_clones(clones: list[str]) -> str:
+    """`clones`, in their order, at most `NAMED_CLONES` of them, then `(+<k> more)`."""
+    shown = ", ".join(clones[:NAMED_CLONES])
+    left = len(clones) - NAMED_CLONES
+    return shown if left <= 0 else f"{shown} (+{left} more)"
+
+
+def _listed(directory: Path) -> list[os.DirEntry] | None:
+    """`directory`'s entries, read whole, None when it cannot be read. Their order is never seen: what the search
+    finds is sorted, and whether it passes its bound is a sum."""
+    try:
+        with os.scandir(directory) as entries:
+            return list(entries)
+    except OSError:
+        return None
+
+
+def _directories(entries: list[os.DirEntry]) -> list[os.DirEntry]:
+    """The entries the search may enter: a directory, never through a symbolic link, whose name does not begin with
+    `.`."""
+    return [entry for entry in entries
+            if not entry.name.startswith(".") and not entry.is_symlink() and entry.is_dir(follow_symlinks=False)]
+
+
+def _is_clone(directory: Path) -> bool:
+    """Whether `directory` is a Tessera clone: its configuration file a regular file, its `.git` a directory or a
+    file."""
+    try:
+        config = os.lstat(directory / REGISTRIES_FILE).st_mode
+        git = os.lstat(directory / ".git").st_mode
+    except OSError:
+        return False
+    return stat.S_ISREG(config) and (stat.S_ISDIR(git) or stat.S_ISREG(git))
 
 
 class Client:

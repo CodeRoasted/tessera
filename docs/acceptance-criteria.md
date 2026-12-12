@@ -13259,9 +13259,6 @@ command runs in `ws`, and the state of `widget` (its working tree, its index and
 
 ## AC-557 — E-CONFIG-SOURCE's next line says what the HEAD commit holds
 
-Decided, not built: `E-CONFIG-SOURCE`'s `next:` line for a configuration file absent from the working tree depends on
-whether the `HEAD` commit holds it.
-
 - **A repository that never declared registries.** In `sp0`, a git repository whose `HEAD` commit holds no
   `.tessera/registries.toml` and which holds no Tessera clone below it, `tessr brief DOC-1` is refused
   `E-CONFIG-SOURCE`, exit 1, its `next:` line `if the project has a clone elsewhere: run the command inside it; if
