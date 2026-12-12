@@ -133,3 +133,21 @@ def test_ac550_ac551_a_partial_answer_keeps_plurals_and_holds_no_misspelling(wor
         complete = service.hint("adress", "worktree")
     assert [(item["address"], item["class"]) for item in complete["items"]] == [("LEX-2", "near")], \
         f"once the background build completes the table, the misspelling is offered: {complete}"
+
+
+def test_ac558_a_partial_answer_holds_no_quoted_misspelling(world):
+    """AC-558: while the title table is incomplete, `"Ledgr"` answers nothing, with `"partial": true`, since the
+    misspelling of a quoted span needs every document's words; once the table is complete it is offered `LEX-1`."""
+    service = emptied_service(named_bound_repo(world))
+    quoted = service.hint('"Ledgr"', "worktree")
+    assert quoted["items"] == [] and quoted["partial"] is True, quoted
+    ordinary = service.hint('"thanks"', "worktree")
+    assert (ordinary["items"], ordinary["partial"]) == ([], False), \
+        f"a quoted word that misspells no name reads no title table, so its answer is complete: {ordinary}"
+    deadline = time.monotonic() + WAIT_SECONDS
+    complete = service.hint('"Ledgr"', "worktree")
+    while complete["partial"] and time.monotonic() < deadline:
+        time.sleep(0.05)
+        complete = service.hint('"Ledgr"', "worktree")
+    assert [(item["address"], item["class"], item["span"]) for item in complete["items"]] == [
+        ("LEX-1", "near", "Ledgr")], complete
