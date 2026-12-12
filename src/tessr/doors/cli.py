@@ -7,7 +7,6 @@ import contextlib
 import io
 import os
 import re
-import shlex
 import sys
 import time
 from dataclasses import dataclass, replace
@@ -1183,7 +1182,7 @@ def _located(command: str, typed: list[str]) -> Located:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
                    "check, system hint or system mcp", f"tessr {command}",
-                   f"cd {shlex.quote(located.clone)} && {shlex.join(['tessr', *typed])}")
+                   f"cd {operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
     return located
 
 

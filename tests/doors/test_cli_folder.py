@@ -142,12 +142,12 @@ def test_ac556_a_command_that_changes_the_clone_is_refused(world):
                  "--force"), ("system", "fetch"), ("system", "mcp", "close")):
         result = world.tessr(ws, *argv, "--json")
         error = result.error()
-        quoted = " ".join(f"'{word}'" if " " in word else word for word in argv)
+        quoted = " ".join(f'"{word}"' if " " in word else word for word in argv)
         assert (result.code, error["code"], error["next"]) == (
             1, "E-ROOT-WRITE", f"cd widget && tessr {quoted} --json"), (argv, result)
         assert state(repo) == before, argv
     text = world.tessr(ws, "mint", "doc", "Next step")
-    assert text.code == 1 and "next: cd widget && tessr mint doc 'Next step'" in text.err, text
+    assert text.code == 1 and 'next: cd widget && tessr mint doc "Next step"' in text.err, text
 
 
 def test_ac556_init_and_setup_act_on_the_folders_own_repository(world):
@@ -201,3 +201,12 @@ def test_ac553_a_refusal_and_a_finding_are_written_from_the_folder(world):
     selected = world.tessr(ws, "check", "--path", "widget/docs/doc/DOC-1.md")
     assert "1 shown" in selected.out and "widget/docs/doc/DOC-1.md:3:5: DOC-77" in selected.err, selected
     assert "DOC-9 " not in selected.err, selected
+
+
+def test_e_root_write_quotes_each_operand_as_every_next_line_does(world):
+    """UGD-20.1: the `next:` line quotes each operand with the house function, the clone's path after `cd` included:
+    double quotes around a blank, the single-quoted form for an operand holding `$`."""
+    ws = world.root / "w s"
+    widget(world, "w s/my widget")
+    result = world.tessr(ws, "mint", "doc", "Costs in $", "--json")
+    assert result.error()["next"] == "cd \"my widget\" && tessr mint doc 'Costs in $' --json", result

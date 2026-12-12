@@ -99,7 +99,7 @@ several repositories, it looks for the Tessera clones 1 or 2 levels below it:
   `widget/docs/decisions/DEC-1.md`; its first line, `clone: widget, below this folder`, names the clone, and with
   `--json` the field `clone` does. From there `tessr` only reads: `brief`, `resolve`, `status`, `check` and `system
   hint`, and the MCP door. Any other command is refused `E-ROOT-WRITE`, its `next:` the same command run inside the
-  clone, `cd widget && tessr mint decisions 'Use Postgres'`.
+  clone, `cd widget && tessr mint decisions "Use Postgres"`.
 - **Several are found:** none is chosen. `E-ROOT-CLONES` names them, at most 10; run the command inside the one it is
   about.
 - **The folder is too wide:** the search reads at most 10 000 directory entries, and past them it reads no clone,
