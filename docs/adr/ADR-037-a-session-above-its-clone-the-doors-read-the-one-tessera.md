@@ -96,9 +96,9 @@ The clone is read as if the door had started in it. Three things differ.
 - **Reads only.** At the folder, a door serves `brief`, `resolve`, `status`, `check`, `system hint` and `system mcp`,
   and `find` once it is built (ADR-36). Every other command that needs a clone is refused `E-ROOT-WRITE`, and nothing
   is written; its `next:` line is the same command run in the clone, `cd widget && tessr <the same arguments>`, each
-  argument quoted for a POSIX shell where it needs it. A command that changes a clone changes the one its user
-  chose, and starting a session one folder above a clone is no such choice. `explain`, `help` and the completion
-  commands need no clone, as today.
+  operand quoted as every command a message writes is (UGD-20.1): `cd widget && tessr mint doc "Next step"`. A
+  command that changes a clone changes the one its user chose, and starting a session one folder above a clone is no
+  such choice. `explain`, `help` and the completion commands need no clone, as today.
 
 ### 2.4. Several clones below the folder
 
