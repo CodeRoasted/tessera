@@ -1,4 +1,4 @@
-"""Relink travels with its branch (ADR-5.2, UG-9.2): AC-28's clauses, AC-2's move notice and AC-13's E-MINT-EXISTS.
+"""Relink travels with its branch (ADR-5.2): AC-28's clauses, AC-2's move notice and AC-13's E-MINT-EXISTS.
 `tessr relink <id> <path>` appends a `relink` line to the tree's moves file and writes no Ledger; the tree that holds
 the line binds the Entry at its new path; `sync` records a landed line once, and on a branch writes the line a merge or
 a squash would not follow.

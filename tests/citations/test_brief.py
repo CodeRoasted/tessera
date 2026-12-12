@@ -1,4 +1,4 @@
-"""`tessr brief` long: AC-78 to AC-82; `--short`'s first stage, the coverage as counts (UG-4.2):
+"""`tessr brief` long: AC-78 to AC-82; `--short`'s first stage, the coverage as counts:
 AC-199."""
 
 from __future__ import annotations
@@ -541,7 +541,7 @@ def text_section(output: str) -> str:
 
 
 def expected_row_block(data: bytes, row: str) -> tuple[str, str, str]:
-    """A row's own table's header and delimiter rows, and its line, as UG-4 prints them: each the file's line
+    """A row's own table's header and delimiter rows, and its line, as the brief prints them: each the file's line
     with its line ending, an LF added after a line that has none, a byte that is not UTF-8 read as U+FFFD."""
     line, header = ROW_TABLE_ROWS[row]
     printed = [file_lines(data, at, at) for at in (header, header + 1, line)]
@@ -649,7 +649,7 @@ def test_ac82a_a_retired_file_deleted_later_prints_the_last_commit_that_held_it(
 
 def test_ac82a_a_retired_global_entry_answers_by_its_address_and_its_name(world):
     """Every global entry retired: `brief` of its Address and of its name answers the entry, marked retired, with no
-    row text (ADR-10.2, UG-4.1), and lists its citers."""
+    row text (ADR-10.2), and lists its citers."""
     repo = brief_repo(world)
     for address in ("LEX-1", "LEX-2", "LEX-3"):
         assert world.tessr(repo, "retire", "--now", address, "--force", "--reason", "withdrawn").code == 0
@@ -939,7 +939,7 @@ def outline_text() -> str:
     """AC-199's outlined Entry, `PROP-6` standing for the contract's `ADR-6` (this file is in this repository's citation
     scope): 814 lines, 65 681 bytes, titled `# PROP-6 — Docs governance`, holding `## Context` on lines 3 to 20, bytes
     40 to 1 244, `## Decision` from line 22 and, under it, a list whose items the default form addresses and `### Index`
-    from line 30, both to line 814, the end of the file: under A17 (UG-8.2) a section runs to its last non-blank line
+    from line 30, both to line 814, the end of the file: under A17 a section runs to its last non-blank line
     before the next heading of its level or a lower one, and three headings leave none after them. Each line's length
     is chosen to put the ranges where the contract states them."""
     lines: dict[int, str] = {1: "# PROP-6 — Docs governance", 2: "Status: ok", 3: "## Context", 21: "",

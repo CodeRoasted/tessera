@@ -1,4 +1,4 @@
-"""The LSP door's reads (UG-5.1), answered by the engine so that `tessr system lsp` holds no
+"""The LSP door's reads, answered by the engine so that `tessr system lsp` holds no
 resolution, parsing or citation logic: what stands at a position (a citation of the one citation table, or a
 node declared on that line), its card and its definition, its citers, the completions at a position, a file's
 citations with their class (`Classes`: opens, retired with its file gone, refused by `check`) and its definition
@@ -128,8 +128,9 @@ class Target:
 def at(graph: Graph, path: str, line: int, column: int) -> Target | None:
     """The citation of the table under the cursor (its end included, so a cursor just after a token is on it), by
     address or by a bound name (ADR-23.2.1: a name citation, on any line it covers, is answered as its entry's
-    address citation), else the deepest node whose own line this is (UG-5.1: its heading, label or row, the root's title heading line
-    when it has one, which front matter puts below the root's first line, UG-8.2, or a retired entry's declaration
+    address citation), else the deepest node whose own line this is (its heading, label or row, the root's title heading
+    line
+    when it has one, which front matter puts below the root's first line, or a retired entry's declaration
     site, UGD-8.2). References, rename and the brief read both; hover and definition (`locate`) read the citation
     only (RUL-130)."""
     for citation in graph.table.citations:
@@ -155,7 +156,7 @@ def _entry(graph: Graph, address: str) -> tuple[Registry, EntryState]:
 
 
 def card(graph: Graph, found: dict[str, Any], by_name: bool = False) -> dict[str, Any]:
-    """The hover card (UG-5.1) of a `resolve` answer: its fields, the brief's title, and the lead paragraph of the
+    """The hover card of a `resolve` answer: its fields, the brief's title, and the lead paragraph of the
     node or, for a table row, its fields; a global entry, a declaring row, has neither, and carries its `meaning`
     instead, as `tessr explain` prints it, each link written as its text, None where its row writes none. On a name
     Citation (`by_name`) a global entry's card is marked `global`, so that it is headed by the name, never its number
@@ -193,7 +194,7 @@ def resolution(graph: Graph, address: str) -> dict[str, Any] | None:
 
 
 def reference_target(graph: Graph, path: str, line: int, column: int) -> Target | None:
-    """What references answer on at a position (UG-5.1): the node of its line (`at`), or a citation that resolves
+    """What references answer on at a position: the node of its line (`at`), or a citation that resolves
     (`resolution`); a citation that does not resolve answers nothing (AC-83)."""
     found = at(graph, path, line, column)
     if found is None or (found.citation is not None and resolution(graph, found.address) is None):
@@ -259,7 +260,7 @@ class Classes:
     from C4's own verdict (`check.entry_verdict`), never a second rule; else None. A routed section address (`ROUTED`)
     that names no node of the judged tree is refused whatever the identity of cited sections finds, so its identity
     is never judged, unless an applying ignore entry names its path and address, which needs its code. A citation of
-    a history file (UG-8.1) is never refused, and none is where `check` locates no refusal at any citation because
+    a history file is never refused, and none is where `check` locates no refusal at any citation because
     it stops before C4 (`reach`, `check.Reach.stop`), or refuses the identity judgement as a whole (`settled`). The
     judged tree is the working tree, which allows unfinished findings: a provisional id and a citation outside its cite-from policy
     are allowed, as `check --tree worktree` allows them. A section one readable node of an Entry whose form is refused
@@ -356,7 +357,7 @@ class Classes:
 
     def settled(self, refused: list[tuple[Citation, str]], foreign: list[tuple[Any, str]] = ()) -> list[Any]:
         """The refused citations and lookalikes of this file, each with its code (`of`), and its refused foreign
-        Citations and names (`foreign_refusals`), less those the ignore list ignores as `check` applies it (UG-7.3): by
+        Citations and names (`foreign_refusals`), less those the ignore list ignores as `check` applies it: by
         code, path and address, up to its count in location order, a foreign one keyed with no address, as `check`
         keys a finding no local Citation stands at (`ignore.apply`). None
         where `check` stops before C4 in the working tree (`check.Reach.stop`: a shallow repository, an unreadable
@@ -423,7 +424,7 @@ def classified(classes: Classes, cited: list[Citation], lookalikes: list[Citatio
 
 
 def locate(graph: Graph, path: str, line: int, column: int, units: str) -> dict[str, Any]:
-    """Hover and definition (UG-5.1), only on a citation that opens (RUL-130): the address of the citation at the
+    """Hover and definition, only on a citation that opens (RUL-130): the address of the citation at the
     position, its token's range, the cited node's location (on a citation of a retired id, its tombstone) and its card.
     Off a citation, a node's own line included, the address is None; on a citation with no location (it does not
     resolve, its retired id's declaration site is gone, or it writes a retired name the tree no longer declares), the
@@ -443,7 +444,7 @@ def locate(graph: Graph, path: str, line: int, column: int, units: str) -> dict[
 
 
 def text_links(graph: Graph, text: str, units: str, reach: check.Reach) -> list[dict[str, Any]]:
-    """A text's links (UG-5.2, terminal links): every citation (UG-8.1) of `text`, read as one line of prose,
+    """A text's links (terminal links): every citation of `text`, read as one line of prose,
     markdown code included, and every zero-padded lookalike, classified as the editor's semantic tokens classify a
     file's (`classified`, `reach` the working tree's, `check`'s own), the text being no file of the tree (`Classes`
     with no path): in text order, each with its offsets into `text` in `units` and its `kind`, `opens`, `refused` or
@@ -509,7 +510,7 @@ def definition_spans(graph: Graph, path: str) -> list[tuple[int, int, int]]:
 
 def _sides(span: tuple[int, int, int], inside: list[Citation], text: str) -> list[tuple[int, int, int]]:
     """A definition span less the citations inside it: each side of a citation, less the spaces at its ends, when
-    not empty (UG-5.1)."""
+    not empty."""
     line, start, end = span
     out = []
     for citation in sorted(inside, key=lambda found: found.start) + [None]:
@@ -525,7 +526,7 @@ def _sides(span: tuple[int, int, int], inside: list[Citation], text: str) -> lis
 
 
 def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> list[dict[str, Any]]:
-    """A file's classification (UG-5.1; AC-231): the citations of the file on which a
+    """A file's classification (AC-231): the citations of the file on which a
     definition answers, each at its token's range with its `definition` exactly as `locate` answers it, the site
     `opening` decided when it classified the address (`Classes.opened`), placed from that site alone (`definition`);
     those with no location that cite a retired entry whose file or row is gone, carrying `retired`, or that `check`
@@ -608,7 +609,7 @@ def served(ranges: list[dict[str, Any]], definitions: bool) -> dict[str, Any]:
 
 
 def citations(graph: Graph, path: str, units: str, reach: check.Reach, definitions: bool = False) -> dict[str, Any]:
-    """Semantic tokens, and with `definitions` the Markdown preview's spans (UG-5.2): a file's
+    """Semantic tokens, and with `definitions` the Markdown preview's spans: a file's
     classification computed for this answer alone (`classification`, `served`), what a graph that keeps nothing
     answers. The engine answers `/v1/citations` from the classification its graph keeps instead
     (`Graph.classification`)."""
@@ -616,7 +617,7 @@ def citations(graph: Graph, path: str, units: str, reach: check.Reach, definitio
 
 
 def citers(graph: Graph, address: str, include_declaration: bool, units: str) -> dict[str, Any]:
-    """References (UG-5.1): every citation of the address or of an address inside it (the brief's citers, its link
+    """References: every citation of the address or of an address inside it (the brief's citers, its link
     edges included), by path (UTF-8 bytes), line, column, each with its `kind`, `address`, `name` or `link`, a name's
     with its `span` as written, at its token's range (`Lines.token`); with
     `include_declaration`, the node's own first line first, a global entry's its definition site, its declaring row's
@@ -654,7 +655,7 @@ def _children(spans: list[Span], address: str) -> list[Span]:
 
 
 def listed(graph: Graph, before: str) -> tuple[list[dict[str, Any]], int]:
-    """The ids and sections a text completes to (UG-5.1, ADR-31.2.6), the one function of the editor's completion and
+    """The ids and sections a text completes to (ADR-31.2.6), the one function of the editor's completion and
     the shell's: after a declared prefix and `-`, the registry's allocated numbers ascending with their titles,
     retired ones marked and released ones left out (they resolve to nothing); after a resolving address and `.`, the
     nodes directly under it, in document order. Each item holds its whole Address (`label`), the part the editor
@@ -705,7 +706,7 @@ ADDRESS, NAME, ALIAS, PREFIX_STEM = "address", "name", "alias", "stem"
 """The kinds of an editor completion item (ADR-25.2.13): an Address, an id or a section, after an Address's start; a
 name and an alias of the Global registry and a Registry's prefix stem from a word's first letters (ADR-25.2.12)."""
 _ADDRESS_BEFORE = re.compile(r"[A-Za-z0-9_-]")
-"""What may not stand before an Address's start (UG-8.1)."""
+"""What may not stand before an Address's start."""
 
 
 @dataclass(frozen=True)
@@ -978,7 +979,7 @@ def _labelled(graph: Graph, address: str, where: str) -> tuple[Registry, EntrySt
 
 
 def rename(graph: Graph, path: str, line: int, column: int, new_name: str | None, units: str) -> dict[str, Any]:
-    """`prepareRename` (`new_name` None) and `rename` (UG-5.1): a declared label or an anchor, at its declaration or
+    """`prepareRename` (`new_name` None) and `rename`: a declared label or an anchor, at its declaration or
     under a citation of an address it ends. The plan edits the label where it is declared and rewrites every citation of
     every address the rename changes (the node's and its descendants'), with the exact-token rewriter `renumber` uses.
     On a name citation it is refused `E-LSP-RENAME` at the cursor, its `next:` the ledger act that renames it, `tessr

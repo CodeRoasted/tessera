@@ -62,11 +62,11 @@ def test_ac238_engine_stop_whose_shutdown_answer_is_cut_waits_for_the_engine_to_
     assert not locked, "tessr system engine stop returned before the engine lock was released"
 
 
-# -- which requests are reads, read from the engine's dispatch (UG-21.1, AC-237) ---------------------------------------
+# -- which requests are reads, read from the engine's dispatch (AC-237) ---------------------------------------
 
 DOOR_SWITCH = ("POST", "/v1/door")
 """The kill switch of the MCP door: a side effect, run on the request's thread under the door lock rather than on the
-serial queue (UG-21.1, UGD-6)."""
+serial queue (UGD-6)."""
 UNDECLARED = ("POST", "/v1/undeclared")
 """An endpoint neither the engine nor the declaration names, as one added later would be until it is declared."""
 BODIES = ({"plan": True}, {"plan": False}, {"plan": True, "staged_if_policy": True})
@@ -143,7 +143,8 @@ def _body(method: str, body: str) -> dict[str, Any] | None:
 
 
 def test_the_dispatch_names_the_requests_the_lost_answer_tests_send():
-    """The derivation finds what UG-21.1 names on each side, so an empty or misread dispatch fails here rather than
+    """The derivation finds the reads and side effects on each side, so an empty or misread dispatch fails here rather
+    than
     leaving the cases below with nothing to send."""
     plan, apply = json.dumps({"plan": True}), json.dumps({"plan": False})
     for key in (("GET", "/v1/status", plan), ("GET", "/v1/kinds", plan), ("POST", "/v1/list", plan),
@@ -186,7 +187,7 @@ def test_a_mint_whose_answer_is_cut_after_its_status_is_sent_once_and_fails_lost
 
 
 def test_a_mint_whose_connection_closes_before_any_answer_is_sent_once(world):
-    """After the go-ahead, which the fake gives the mint before the script's close (UG-21.1): the body was sent."""
+    """After the go-ahead, which the fake gives the mint before the script's close: the body was sent."""
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [b"", WHOLE])
     try:
@@ -279,7 +280,7 @@ def test_a_request_whose_connection_is_refused_is_sent_again_whatever_it_is(worl
         f"{method} {path}: endpoint read {len(reads)} times, requests the engine saw: {engine.paths}")
 
 
-# -- the lost class: every failure of the open connection's socket, every answer short of its length (UG-21.1) -----------
+# -- the lost class: every failure of the open connection's socket, every answer short of its length -----------
 
 ENDED = {
     "within-the-status-line": b"HTTP/1.1 20",
@@ -312,7 +313,7 @@ STATUS = ("GET", "/v1/status", None)
 class Injected:
     """`error` raised by the first `operation` of a client socket connected to `port`, as the OS would raise it there;
     with `after_go_ahead`, by the first `operation` once the client has read the engine's go-ahead on that socket (a side
-    effect's, UG-21.1), so the failure falls where an answer is lost and not before the body was sent. Every other call,
+    effect's), so the failure falls where an answer is lost and not before the body was sent. Every other call,
     and every socket of another peer, runs as it does. `raised` holds the failure once raised, and `sendings` counts the
     connections to `port` the client began to write a request on (a request may take several writes), the failed write
     included: the client's own count, so it does not depend on whether the engine read a request before the client's
@@ -406,7 +407,7 @@ def test_ac238_a_read_whose_answer_ends_before_its_length_is_sent_again(world, e
 
 @pytest.mark.parametrize("failure", sorted(FAILURES))
 def test_ac238_ac240_a_mint_whose_socket_fails_after_the_go_ahead_is_sent_once_and_fails_lost(world, monkeypatch, failure):
-    """(Amended for UG-21.1, a side effect's body waits for the engine's go-ahead.) The failure falls once the go-ahead
+    """(Amended for a side effect's body waiting for the engine's go-ahead.) The failure falls once the go-ahead
     is read: on the body's write, or on the answer's read."""
     operation, error = FAILURES[failure]
     repo = world.repo("repo")
@@ -425,7 +426,7 @@ def test_ac238_ac240_a_mint_whose_socket_fails_after_the_go_ahead_is_sent_once_a
 @pytest.mark.parametrize("failure", sorted(FAILURES))
 def test_ac240_a_mint_whose_socket_fails_before_the_go_ahead_is_sent_again(world, monkeypatch, failure):
     """The failure falls on the headers' write or on the read that awaits the go-ahead: no body was sent, so the mint was
-    not served, and it is sent again (UG-21.1)."""
+    not served, and it is sent again."""
     operation, error = FAILURES[failure]
     repo = world.repo("repo")
     # A failed read of the go-ahead closes the client's socket with the go-ahead unread, which resets the connection:
@@ -459,7 +460,7 @@ def test_ac238_a_read_whose_socket_fails_is_sent_again(world, monkeypatch, failu
     assert injected.sendings == 2, f"status was sent {injected.sendings} times; sent again once after the {failure}"
 
 
-# -- the real engine: the ledger grants one number to a mint whose answer is cut (UG-21.1, AC-237) ---------------------
+# -- the real engine: the ledger grants one number to a mint whose answer is cut (AC-237) ---------------------
 
 
 def _cut_mint(base: type, engine: Any) -> type:

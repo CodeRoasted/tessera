@@ -1,4 +1,4 @@
-"""The global registry's names, in process (UG-12.1): the name grammar, collision, the declaring rows of a file, and the
+"""The global registry's names, in process: the name grammar, collision, the declaring rows of a file, and the
 ledger's names record."""
 
 from __future__ import annotations

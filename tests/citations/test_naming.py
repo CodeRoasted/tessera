@@ -1,4 +1,4 @@
-"""The name matcher and a declaration's preview, in process (UG-12.1): rules N1 to N8 over one markdown file's name
+"""The name matcher and a declaration's preview, in process: rules N1 to N8 over one markdown file's name
 scope, read from the scope record and the address record the address scan's one parse writes (ADR-23.2.8), the
 fallback to a shorter name after a refused overlap, and the preview's order and counts."""
 

@@ -1,5 +1,5 @@
 """AC-252: a declared name written in markdown prose cites its entry, a whole word, in its declared case, the longest
-name first (UG-12.3, ADR-23.2.3, ADR-23.2.8); the global registry's own addresses are citable, so a name and its
+name first (ADR-23.2.3, ADR-23.2.8); the global registry's own addresses are citable, so a name and its
 address give one answer for one entry (ADR-23.2.1); `tessr status` serves the global registry; and, the global registry
 declaring no cite-from policy, a name and its address cite from every place (ADR-23.2.2).
 
@@ -298,7 +298,7 @@ required = false
 
 
 def test_ac252_a_fields_cites_never_lists_the_global_registrys_key(world):
-    """AC-252 (ADR-23.2.10, UG-14.1): `cites` judges addresses alone and a name is cited by writing it, so a field's
+    """AC-252 (ADR-23.2.10): `cites` judges addresses alone and a name is cited by writing it, so a field's
     `cites` listing the Global registry's key is refused `E-CONFIG-SCHEMA` at that key, its `next:` to remove it."""
     repo = names_fixture(world)
     world.write_config(repo, NAMES_REGISTRIES + INFORMS.format(cites='["dec", "global"]') + GLOBAL_REGISTRIES,

@@ -267,7 +267,7 @@ def test_ac433_a_number_written_in_a_document_is_none_of_its_cites(world, tmp_pa
 
 
 def test_the_hover_on_a_declared_name_shows_its_meaning_under_its_header_line(world, tmp_path):
-    """A name's card (UG-5.1) shows the meaning its row writes, under the same header line as before, as `tessr
+    """A name's card shows the meaning its row writes, under the same header line as before, as `tessr
     explain` prints a meaning: each markdown link written as its text. A row that writes no meaning adds nothing, and a
     retired name's card shows no meaning."""
     repo = named(world, tmp_path)

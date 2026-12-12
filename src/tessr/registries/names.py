@@ -1,4 +1,4 @@
-"""The global registry's names (ADR-23, UG-12.1): their grammar, their collision, the rows of the declaring files that
+"""The global registry's names (ADR-23): their grammar, their collision, the rows of the declaring files that
 declare them, and their states in a judged tree.
 
 - **A declaring row** is a body row of a table of a declaring file whose header holds exactly one cell equal to the
@@ -860,7 +860,7 @@ def projected_only(git: Git, state: DesiredState, judgement: NamesJudgement) -> 
 def landed_global(git: Git, state: DesiredState, judgement: NamesJudgement, number: int) -> bool:
     """Whether the default branch's tree, as this clone last fetched it, declares a name the ledger binds to the
     global entry `number`, pending in the judged tree (`default_declared`): that tree, which never declared it, is
-    then behind the default branch (UG-1.2), as for a registry's entry (`entries.landed_pending`)."""
+    then behind the default branch, as for a registry's entry (`entries.landed_pending`)."""
     names = {bound.name for bound in judgement.bindings().values()
              if bound.number == number and bound.state != RELEASED}
     return bool(names & default_declared(git, state, judgement.registry))
@@ -973,7 +973,7 @@ def row_bytes(registry: GlobalRegistry, header: list[str], primary: str, aliases
 
 def row_refusal(registry: GlobalRegistry, head: LedgerHead | None, judgement: NamesJudgement, row: DeclaringRow,
                 location: str) -> Diagnostic | None:
-    """What refuses an adoption of `row` before it binds (UG-12.1): a binding is for ever, so a row the tree would refuse
+    """What refuses an adoption of `row` before it binds: a binding is for ever, so a row the tree would refuse
     once bound is refused, read from the rows themselves, whichever row `check` would report. A row holding a released
     name (`E-NAME-RELEASED`), names the ledger binds to two entries, or a name of an entry another row also declares
     (`E-NAME-DUPLICATE`)."""

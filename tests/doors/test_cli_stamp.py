@@ -111,7 +111,7 @@ def last(output: str) -> str:
 
 
 def heads_block(heads: dict[str, str | None], clause: str = "") -> list[str]:
-    """`check`'s ledgers lines as UG-7.1 states them: `ledgers:` and its clause, then one line per Ledger, in key
+    """`check`'s ledgers lines: `ledgers:` and its clause, then one line per Ledger, in key
     order, two spaces, its key and its head."""
     return [f"ledgers:{clause}", *(f"  {key} {heads[key]}" for key in sorted(heads))]
 

@@ -1,4 +1,4 @@
-"""AC-269: `tessr system engine status` reports this clone's engine without starting one (UG-19.1, its three answers).
+"""AC-269: `tessr system engine status` reports this clone's engine without starting one (its three answers).
 
 The command is a thin client: it reads the engine lock and `engine.json`, sends `GET /v1/engine` to an engine of its
 build, and prints the answer. So it is proved here, end to end, against real engines started the way every command
@@ -51,10 +51,10 @@ path = "docs/dec"
 """
 STAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"
 DURATION = r"(?:[1-5]?\d s|[1-5]?\d min(?: [1-5]?\d s)?|(?:1?\d|2[0-3]) h(?: [1-5]?\d min)?|\d+ d(?: (?:1?\d|2[0-3]) h)?)"
-"""UG-21.3's duration: whole seconds under a minute, minutes and seconds under an hour, hours and minutes under a day,
+"""An engine's duration: whole seconds under a minute, minutes and seconds under an hour, hours and minutes under a day,
 then days and hours, a zero part left out."""
 LOG_LINE = re.compile(rf"^({STAMP}) tessr engine (\d+): ", re.M)
-"""A line the engine writes of itself, which names its pid (UG-21.3)."""
+"""A line the engine writes of itself, which names its pid."""
 HELD_HOOK = """#!/bin/sh
 : > '{entered}'
 i=0

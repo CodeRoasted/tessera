@@ -3,7 +3,7 @@ vanished peer in one line (`E-ENGINE-EXHAUSTED`).
 
 The accept loop is measured on a real engine process started as its client starts it, its output appended to the
 clone's engine log, under an open-file limit its connections spend before it reaches N: the engine serves at most N
-connections, never fewer than 16 (UG-21.1, its defence of its availability), so only a limit below 16 plus its own
+connections, never fewer than 16 (its defence of its availability), so only a limit below 16 plus its own
 descriptors (5 when idle, measured at this commit) lets connections spend its descriptors. The refusals after the accept are
 injected into an engine served on a thread of the test (`support.serving`), at each of the three resources, and asked
 by the real client (`tessr` in a process of its own), which checks the engine's proof."""
@@ -371,7 +371,7 @@ def test_ac244_a_thousand_unadmitted_clients_gone_before_their_refusal_leave_at_
     """The lines are counted once the engine has served the whole flood, whatever the machine's load: a request with
     the credential, sent after the flood, is accepted after every flood connection (the accept queue is first in, first
     out), and once it is answered and no connection is open, every flood connection's thread has ended. The flood and
-    its serving may then span more than a minute, which allows a line for each minute begun (UG-21.3)."""
+    its serving may then span more than a minute, which allows a line for each minute begun."""
     repo = local_clone(world)
     engine = serve_in_thread(world, monkeypatch, repo).engine
     connections = engine.server.RequestHandlerClass.connections
@@ -407,7 +407,7 @@ CUTS = ["reset", "wait", "short"]
 """How an admitted request's body ends before its `Content-Length`: a reset,
 the per-byte wait passing, a close short of the length."""
 RESET_NAME = errno.errorcode[errno.ECONNRESET]
-"""A reset as the engine names it, the error's own name on this OS (UG-21): `ECONNRESET`, `WSAECONNRESET` on Windows."""
+"""A reset as the engine names it, the error's own name on this OS: `ECONNRESET`, `WSAECONNRESET` on Windows."""
 GONE_NAMES = sorted({RESET_NAME, errno.errorcode[errno.EPIPE], errno.errorcode[errno.ECONNABORTED]})
 """The names a write to a client already gone fails with, each the error's own on this OS: a reset, a broken pipe, and on
 Windows an abort (`WSAECONNABORTED`)."""
@@ -496,7 +496,7 @@ def test_ac244_count_lines_are_60_s_apart_and_count_every_closure_since_the_last
 
 
 def test_ac244_a_shortage_every_5_s_writes_one_line_about_it_a_minute_and_counts_every_one(monkeypatch, capsys):
-    """UG-21.3, one line about a shortage a minute: on a clock under the test's control, moving 0.1 s a step as the
+    """One line about a shortage a minute: on a clock under the test's control, moving 0.1 s a step as the
     engine's watch does, a shortage begins every 5 s for 3 minutes, alternately at the accept and at a thread's start,
     each with 1 to 3 refusals and ending 1 s after it began. The lines are 60 s apart but an accepting-again line after
     its own out-of line, and their counts add up to the shortages and refusals driven, none lost, none counted

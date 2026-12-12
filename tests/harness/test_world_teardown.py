@@ -115,7 +115,7 @@ def test_an_engine_left_alive_fails_teardown_and_the_others_still_stop(world, mo
 
 
 def test_an_engine_that_answers_its_shutdown_late_is_waited_for_from_the_answer(world, monkeypatch):
-    """The bounds are the stop's own (UG-21.1): the answer is waited for within the answer bound `engine.json` names,
+    """The bounds are the stop's own: the answer is waited for within the answer bound `engine.json` names,
     the lock from the answer, so an engine whose shutdown is answered after the start deadline has passed, as one is
     behind a flood of connections it has yet to accept, is not failed for it. The engine holds the answer for four
     times the shortened deadline: on a slower machine the answer comes later still, never earlier."""

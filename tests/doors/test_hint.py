@@ -1,4 +1,4 @@
-"""The prompt hint's hook door (ADR-22, UG-6.3): AC-203, it never blocks a prompt, and AC-204, a read with no side
+"""The prompt hint's hook door (ADR-22): AC-203, it never blocks a prompt, and AC-204, a read with no side
 effect, refused every side-effecting endpoint (`E-HINT-READONLY`)."""
 
 from __future__ import annotations

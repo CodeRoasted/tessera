@@ -27,7 +27,7 @@ LEDGER_LINE = re.compile(r"  (\S+) (\S.*)")
 
 @dataclass(frozen=True)
 class Stamp:
-    """The stamp block a human-readable check ends with (UG-7.1), read by its labels: the coordinate line and the
+    """The stamp block a human-readable check ends with, read by its labels: the coordinate line and the
     configuration line whole, each ledger line's text after its key by key."""
     coordinate: str
     configuration: str | None

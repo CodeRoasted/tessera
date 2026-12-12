@@ -1,5 +1,5 @@
-"""AC-249: an engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
-(UG-19.2). AC-251's budget table: a soft limit above 1 024 gives the
+"""AC-249: an engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request.
+AC-251's budget table: a soft limit above 1 024 gives the
 budget 1 024.
 
 The budget's table and its rule substitute the inputs of the engine's own budget code in this process (the platform,

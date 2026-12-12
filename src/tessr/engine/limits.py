@@ -23,7 +23,7 @@ PROCESSES = "processes"
 RESOURCES = (DESCRIPTORS, THREADS, PROCESSES)
 LINE_SECONDS = 60.0
 """Two lines about a shortage are never less than this apart, but an accepting-again line after its own out-of line
-(UG-21.3, one line about a shortage a minute)."""
+(one line about a shortage a minute)."""
 
 _DESCRIPTOR_ERRNOS = {errno.EMFILE, errno.ENFILE}
 _PROCESS_ERRNOS = {errno.EAGAIN, errno.ENOMEM}
@@ -132,7 +132,7 @@ class _Tally:
 
 
 class Shortages:
-    """The engine's shortages and their lines (UG-21.3, one line about a shortage a minute). A shortage at a point runs
+    """The engine's shortages and their lines (one line about a shortage a minute). A shortage at a point runs
     from a refusal there to the next success there (`refused`, `succeeded`). One that begins at least `LINE_SECONDS`
     after the last line about a shortage writes the out-of line at its first refusal and the accepting-again line at its
     end; any other is counted, it and its refusals, and the count is written by `watch` at its first call at least

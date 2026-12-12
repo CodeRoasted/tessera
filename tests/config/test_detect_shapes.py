@@ -1,4 +1,4 @@
-"""`tessr setup detect` proposes an entry shape (UG-14.1, ADR-21): AC-181. The fields and sections the entries already hold,
+"""`tessr setup detect` proposes an entry shape (ADR-21): AC-181. The fields and sections the entries already hold,
 the narrowest value kind, `cites` when one registry covers every citation, `headings = "closed"` when nothing else
 stands and `enforce = "new"` when the proposal refuses an entry; never a cap, an `enum`, a `granted` field or
 `cited_from`. A file registry is read through its declared rows; a declared shape is reported against, never

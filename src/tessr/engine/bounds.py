@@ -1,4 +1,4 @@
-"""The engine's bounds (UG-6.4): a request's `bounds` (a maximum item count per list and a maximum response
+"""The engine's bounds: a request's `bounds` (a maximum item count per list and a maximum response
 size) and `offset`, applied by the engine to its own response, never by a door.
 
 - **Count**: each bounded list is cut to the items at positions `offset` to `offset + max_results - 1` of its
@@ -15,7 +15,7 @@ size) and `offset`, applied by the engine to its own response, never by a door.
 - **The truncation record**: `bounds.truncated` lists, in fill order, every bounded field that does not hold all
   of its units, so a client that reads `truncated == []` knows the answer is complete.
 
-The bounded response is a function of the unbounded response, the two bounds and the offset (UG-6.4): the
+The bounded response is a function of the unbounded response, the two bounds and the offset: the
 encoded size of each step is computed from per-unit byte lengths, and the response finally built is measured
 again, so the size the fill reasoned about is the size sent."""
 
@@ -217,9 +217,9 @@ def _truncated(fields: list[_Field]) -> list[dict[str, Any]]:
 
 def _bounded(path: str, payload: dict[str, Any], bounds: Bounds) -> tuple[str, ...]:
     """The bounded fields of `path`'s response, in fill order: a brief read through `list` bounds that one list
-    alone, the only list it holds; a table row's `node.text` is not one (UG-6.4), since a row cut or emptied is half
+    alone, the only list it holds; a table row's `node.text` is not one, since a row cut or emptied is half
     a definition, or none, with no offset to resume from, and neither is a `node.text` that is null, a retired or
-    removed node's past a shallow boundary (UG-4.3), nor a short brief's, which outlines the text in its place
+    removed node's past a shallow boundary, nor a short brief's, which outlines the text in its place
     (ADR-10.2)."""
     if bounds.listed is not None:
         return (bounds.listed,)

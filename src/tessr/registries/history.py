@@ -1,4 +1,4 @@
-"""Following exact moves (UG-9.2): one forward pass over the judged tree's first-parent
+"""Following exact moves: one forward pass over the judged tree's first-parent
 history, restricted to a registry's storage path (and, across a relocation, its former ones), following every ledger row at once.
 
 The walk is the one measured on python/peps at `018ddd7` (2026-10-24, 10 951 first-parent commits, Linux under WSL2:
@@ -112,7 +112,7 @@ def _utf8(data: bytes) -> bool:
 
 def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str], forms: BlobForms
                    ) -> dict[str, str | None]:
-    """UG-9.2's rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
+    """The move rule for every entry one step deletes, `moving` naming each by a key, with its (path, blob) before
     the step: the one candidate (path to added blob, no row's locator) that is the same entry, under the canonical
     form, or, when that form finds no copy and the entry's path ends in `.md`, under the masked form; None when no
     form finds exactly one. A raw blob id equal is equal under both forms, so blobs are read only when a candidate's

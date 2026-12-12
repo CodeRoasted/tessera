@@ -31,8 +31,8 @@ PLAN_BODIES = ({"plan": True}, {"plan": True, "staged_if_policy": True})
 """Each body that asks for a plan: alone, and with the staged adoption's flag that once overrode it."""
 
 STAGED_NEXT = 'send "staged_if_policy": true for the staged adoption, or leave it out'
-"""The `next` of a plan row's refusal of a `staged_if_policy` neither `true` nor `false`: the hook's staged adoption
-(UG-7.5), named as ADR-26 names an act: no apply step remains."""
+"""The `next` of a plan row's refusal of a `staged_if_policy` neither `true` nor `false`: the hook's staged adoption,
+named as ADR-26 names an act: no apply step remains."""
 
 ARGUMENTS = {"registry": "dec", "paths": ["docs/dec/a.md"], "path": "docs/elsewhere", "template": None,
              "from": "DEC-1", "to": "DEC-2", "pairs": [{"from": "DEC-1", "to": "DEC-2"}], "address": "DEC-1", "addresses": ["DEC-1"], "title": "A title", "include": [],
@@ -127,7 +127,7 @@ def test_a_plan_body_of_an_entrys_release_runs_its_plan(body):
 
 
 def test_a_plan_body_naming_an_entry_alone_is_its_retirements_plan():
-    """UG-9.3: `retire <id> --plan` is a plan of its own, served as the retirement's plan and never as the act."""
+    """`retire <id> --plan` is a plan of its own, served as the retirement's plan and never as the act."""
     service = _Recorder()
     engine = _Running(service, "t" * 64, "6b" * 32, STUB_CLONE, 600.0)
     engine.dispatch("POST", "/v1/retire", {"id": "GLOBAL-10", "plan": True}, Progress("probe"), None, None)
@@ -177,7 +177,7 @@ PLAN_READERS = ("/v1/adopt", "/v1/migrate", "/v1/move", "/v1/renumber", "/v1/rea
                 "/v1/reset", "/v1/purge", "/v1/restore", "/v1/clear", "/v1/detect", "/v1/declare", "/v1/horizon", "/v1/mint", "/v1/retire",
                 "/v1/fetch",
                 "/v1/converge")
-"""The endpoints that require `plan` as a boolean, as AC-237 lists them, `fetch`, a plan row (UG-17.1), and `fix`, a
+"""The endpoints that require `plan` as a boolean, as AC-237 lists them, `fetch`, a plan row, and `fix`, a
 plan row (ADR-26.2.5): every plan row, and `converge`."""
 NO_PLAN = ({}, {"plan": 1}, {"plan": "false"}, {"plan": None})
 """A body without `plan`, and `plan` as neither `true` nor `false`."""

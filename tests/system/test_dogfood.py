@@ -433,7 +433,7 @@ def test_ac88_every_migrated_document_resolves_by_path(clone):
     path, the one its ledger row's entry resolves to, whose
     number is the one its file name states when its registry's template carries one (`{PREFIX}-{n:03}-…`). A
     document with no row, or whose row does not resolve bound at its path (bound, or followed across an exact move
-    the ledger has not recorded yet, UG-9.1), is red, as is any ledger row that does not resolve bound, except a
+    the ledger has not recorded yet), is red, as is any ledger row that does not resolve bound, except a
     row pending on the default branch (minted on a branch that has not landed), which is not judged; adding a
     document needs no edit here."""
     remote = tomllib.loads(git("show", "HEAD:.tessera/registries.toml", cwd=clone))["allocator"]["remote"]

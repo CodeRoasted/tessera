@@ -83,7 +83,7 @@ ENGINE_TEXT = ((re.compile(rf"^  started {{3}}{re.escape(STARTED_MARK)}, up ({DU
 """The line of `tessr system engine status` for a running engine that holds its uptime, the clock's: its value a
 group, with the form a page's value there takes."""
 PID_SPACE = r'"pid:\[[0-9]+\]"|null'
-"""A pid space as the engine's `--json` answer writes it (UG-21): the target of `/proc/self/ns/pid` on Linux, `null`
+"""A pid space as the engine's `--json` answer writes it: the target of `/proc/self/ns/pid` on Linux, `null`
 elsewhere, so a page written on one OS replays on the other."""
 ENGINE_JSON = ((re.compile(rf'"pid_space": ?({PID_SPACE})'), (PID_SPACE,)),
                (re.compile(r'"up_seconds": ?([0-9]+)[,}]'), ("[0-9]+",)))

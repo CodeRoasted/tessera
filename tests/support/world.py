@@ -291,13 +291,13 @@ def write_lf(path: Path, text: str) -> int:
 def write_endpoint(path: Path, text: str) -> None:
     """A fake engine's `engine.json`, written as an engine writes it (`write_private`): the whole file replaced at once.
     A client reads the file while it polls; a write that truncates then fills it can be read empty or half written,
-    which names no engine, and the client then starts a real one (UG-21.1). That engine waits for the lock the fake
+    which names no engine, and the client then starts a real one. That engine waits for the lock the fake
     holds and takes it the moment the fake lets go, so it outlives the test that wrote the file."""
     write_private(path, text.encode("utf-8"))
 
 
 def clone_of(repo: Path) -> tuple[str, str]:
-    """The clone id and the canonical `$GIT_DIR` of `repo`, which both proofs carry (ADR-3.2, UG-21.1): what a fake
+    """The clone id and the canonical `$GIT_DIR` of `repo`, which both proofs carry (ADR-3.2): what a fake
     engine of `repo` proves, and what a test's own request to `repo`'s engine proves; read as the client reads them,
     which draws the clone id when the clone has none."""
     runtime = Runtime(Git(repo).git_dir())
@@ -492,7 +492,7 @@ tessr.doors.client.LOCK_WAIT_SECONDS = {seconds!r}
 
 
 def shortened_client_waits(directory: Path, seconds: float) -> dict[str, str]:
-    """The environment that gives a `tessr` process the client's start deadline and lock wait (UG-21.1), each `seconds`
+    """The environment that gives a `tessr` process the client's start deadline and lock wait, each `seconds`
     long instead of `START_TIMEOUT_SECONDS` and `LOCK_WAIT_SECONDS`: a `sitecustomize` in `directory`, first on its
     `PYTHONPATH`. For a test whose property holds whatever their length and which would otherwise wait them out;
     AC-183's tests of the deadline keep the real one, and test_client_waits.py proves both lengths."""
@@ -707,7 +707,7 @@ class Result:
 
 def ask_to_stop(client: Client) -> bytes | None:
     """Send the clone's engine `shutdown`, which every build accepts, and say whether the stop was sent, as `tessr system engine
-    stop` counts it (UG-21.1, a stop the client asks for): answered 200, answered that the engine is stopping, or its
+    stop` counts it (a stop the client asks for): answered 200, answered that the engine is stopping, or its
     answer lost, which includes an answer not come within the answer bound the engine's `engine.json` names, the bound
     every socket operation waits (`Client._shutdown`); to an engine of a build before the key, whose answer is not
     taken, once sent. The stop sent, the bytes of the `engine.json` it was sent to, which the caller's lock wait compares
@@ -828,12 +828,12 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
     ignore list waives stays one, `ignored[E-...]`, AC-122), from `tessr status` its notices, and from `tessr check
     --tree staged` and the commit hook their draft, move, held-shape and sync notices, `CHECK_NOTICES` (AC-277, AC-28,
     AC-160, AC-288, AC-2: the notices of another verb, printed by no other command or tree,
-    on standard output as every notice, UG-19.4); a JSON answer carries none under a warning key. A refusal exits other
+    on standard output as every notice); a JSON answer carries none under a warning key. A refusal exits other
     than 0 with its error on stderr, except `tessr fix` and `tessr fix --plan`, which exit with the judgement's code
     while they leave a finding, their counts on standard output and no finding (AC-289, AC-368), and `tessr check
     --code` or `--path`, whose exit is the whole judgement's while they may print none of its findings (AC-411). The
     rule reads a diagnostic's shape, not its
-    words: an echoed document that says "warning" (UG-11.2) is content, not a diagnostic."""
+    words: an echoed document that says "warning" is content, not a diagnostic."""
     told = f"tessr {' '.join(argv)}"
     unfinished = _unfinished(argv)
     for line in result.err.splitlines():
@@ -1032,7 +1032,7 @@ class World:
     def record_default(self, repo: Path, remote: Path, branch: str = "main", name: str = "origin") -> None:
         """`branch`, already pushed from `repo` to the bare `remote`, made the remote's HEAD, and recorded in `repo` as
         `refs/remotes/<name>/HEAD`, as `git clone` records it: in remote mode every verb reads the default branch there
-        (AC-272, UG-1.4), and a repository given its remote by `git remote add` records none."""
+        (AC-272), and a repository given its remote by `git remote add` records none."""
         self.git(remote, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
         self.git(repo, "remote", "set-head", name, "--auto")
 
@@ -1099,11 +1099,11 @@ class World:
 
     def _stop_engines(self) -> None:
         """Ends only once every engine of this world's clones has let its lock go, the liveness truth (ADR-3.2). Each is
-        given what `tessr system engine stop` gives it (UG-21.1, a stop the client asks for): its stop sent within the start
+        given what `tessr system engine stop` gives it (a stop the client asks for): its stop sent within the start
         deadline, `START_TIMEOUT_SECONDS` from teardown's beginning; its answer within the answer bound its `engine.json`
         names (`ask_to_stop`); then its lock released within `LOCK_WAIT_SECONDS` of that answer or its loss, unless
         `engine.json` names another engine meanwhile: that stop reached no engine of the file's, and the new one is asked
-        in turn, as the client counts it (UG-21.1, a stop the client asks for). An engine
+        in turn, as the client counts it (a stop the client asks for). An engine
         still alive past its own bound fails the test, once every other engine has stopped or passed its own. So an
         engine whose shutdown waits behind connections it has yet to accept, a flood a test made, is not failed for a
         stop it never received. They are asked in-process and in one pass, so a world pays no interpreter per clone and

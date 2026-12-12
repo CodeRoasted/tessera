@@ -1,4 +1,5 @@
-"""UG-20.1: a message's first line ends `found <y>.` with one period, and an operand of a command a message suggests is written so that a POSIX shell reads it back as
+"""A message's first line ends `found <y>.` with one period, and an operand of a command a message suggests is written
+so that a POSIX shell reads it back as
 one word, the word itself: bare when no character of it is special, between double quotes, the form a declared name
 takes in a suggestion, when nothing in it stays special there, and in `shlex.quote`'s single-quoted form otherwise.
 `shlex.split` reads a suggestion as a POSIX shell does."""
@@ -56,7 +57,7 @@ def test_quoted_quotes_even_a_bare_word(word):
     ("\udcff", '"\\udcff"'), ("", '""'),
 ])
 def test_a_quoted_value_stands_between_double_quotes_on_one_line(text, written):
-    """A message quotes a value between double quotes, whatever it holds (UG-20.1): never between single quotes, a
+    """A message quotes a value between double quotes, whatever it holds: never between single quotes, a
     double quote and a backslash escaped, and a character that is not printable written as its escape, so a value
     read from a file never breaks the message's one line."""
     assert literal(text) == written, f"{text!r} rendered {literal(text)}, expected {written}"
@@ -164,7 +165,7 @@ reads as a noun phrase."""
 
 
 def test_every_message_quotes_the_line_drafting():
-    """A message names the Moves file's line as it quotes any value it read, between double quotes (UG-20.1): `the line
+    """A message names the Moves file's line as it quotes any value it read, between double quotes: `the line
     "drafting"` (ADR-34.2.11.3). The scan reads every string of the package that is no docstring, the catalogue's
     explanations and the commands' helps included, and must find the quoted form: it reads them."""
     texts = [(path.relative_to(SOURCE).as_posix(), line, text) for path in sorted(SOURCE.rglob("*.py"))

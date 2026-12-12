@@ -5,7 +5,7 @@ none.
 Who is told is read first in the test's process, on an engine whose queue the test fills and whose write the test
 stands in for (`Engine.lost`, with no wait between two interim answers). Then over the socket: clones `a` and `b` of
 one bare remote. `a`'s engine is started with `TESSR_MINT_RETRY_SECONDS` set to `0`, so the
-answer bound it names is 30 s (UG-21.1), and with a `sitecustomize` (`held`) that holds each of its pushes for a stated
+answer bound it names is 30 s, and with a `sitecustomize` (`held`) that holds each of its pushes for a stated
 time of the wall clock, `b` minting during the hold before a stated number of them, so each such push loses. Every
 request reaches `a`'s engine through a relaying proxy (`support.interjecting`), which records when each status line
 came through. Their verdicts read the wall clock, so those tests run serially (`slow`)."""
@@ -27,7 +27,7 @@ from tessr.engine.engine import Engine, Progress
 from tessr.engine.service import MintRequest, Service
 
 BOUND = 30.0
-"""The answer bound of an engine started at a retry budget of 0 s: twice the sum of 0 s and 15 s (UG-21.1)."""
+"""The answer bound of an engine started at a retry budget of 0 s: twice the sum of 0 s and 15 s."""
 INTERIM_SECONDS = 10.0
 """At most how often the engine sends a request an interim answer (ADR-3.4)."""
 JITTER = 0.25

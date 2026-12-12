@@ -1,4 +1,4 @@
-"""The identity of cited sections (UG-8.4): AC-52 to AC-60 and AC-53.a. Every fixture is a git
+"""The identity of cited sections: AC-52 to AC-60 and AC-53.a. Every fixture is a git
 repository whose history is part of the fixture, built here from scripted commits."""
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def errors(result) -> list[tuple[str, str]]:
 
 
 def validate(world, repo: Path, tree: str = "worktree", env: dict[str, str] | None = None):
-    """The tree judgement (UG-15.1, Q1: `check --tree`, which calls the identity judge)."""
+    """The tree judgement (Q1: `check --tree`, which calls the identity judge)."""
     return world.tessr(repo, "check", "--tree", tree, env=env)
 
 
@@ -440,7 +440,7 @@ TARGETS = {
     "": '"", no address, no Provisional id and not -',
     "SPEC-1.99": "E-RESOLVE-SECTION",
 }
-"""Each `<to>` that does not resolve, and the `found` its refusal gives (UG-8.4, AC-58), pinned by the texts test."""
+"""Each `<to>` that does not resolve, and the `found` its refusal gives (AC-58), pinned by the texts test."""
 
 
 @pytest.mark.parametrize("target", sorted(TARGETS))
@@ -860,7 +860,7 @@ def test_ac185_one_body_hash_for_lf_crlf_and_bare_cr(world):
     assert bodies["lf"] and bodies["crlf"] == bodies["lf"] and bodies["bare-cr"] == bodies["lf"], bodies
 
 
-# -- the attribution engine's slots (UG-19.2) --------------------------------------------------------------------
+# -- the attribution engine's slots --------------------------------------------------------------------
 
 def test_attributions_served_from_a_tips_record_move_the_slot(world, tmp_path):
     """The pre-commit check reads `HEAD`'s attributions in the `head` slot; when `check --tree default` already

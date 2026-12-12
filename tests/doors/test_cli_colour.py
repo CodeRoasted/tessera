@@ -1,5 +1,5 @@
 """AC-300: on a terminal, `check`'s verdict, the `next:` lines, `status` and the help are coloured, and stripping the
-colour gives the plain bytes (ADR-26.2.15, UG-5.4). AC-300 succeeds a retired criterion: the labels and the typed-key
+colour gives the plain bytes (ADR-26.2.15). AC-300 succeeds a retired criterion: the labels and the typed-key
 line keep the colours that criterion gave them.
 
 Colour is decided in the CLI process, per stream, from its flags, its environment and whether the stream is a
@@ -753,7 +753,7 @@ def test_ac300_a_served_doors_usage_refusal_carries_no_escape_byte(world, argv):
 @POSIX_ONLY
 def test_ac300_the_commit_hooks_refusal_is_coloured_on_a_terminal_and_plain_in_a_pipe(world):
     """`tessr system pre-commit` refused outside every git working tree: both streams pseudo-terminals, its refusal's
-    label red and its `next:` text bold; both pipes, the same refusal plain, the bytes a pipe gets (UG-7.5)."""
+    label red and its `next:` text bold; both pipes, the same refusal plain, the bytes a pipe gets."""
     nowhere = world.root / "nowhere"
     nowhere.mkdir()
     plain = run(world, nowhere, "system", "pre-commit", stdout="pipe", stderr="pipe")
@@ -803,7 +803,7 @@ def test_ac300_the_prompt_hint_never_colours(world, flags, env):
 
 @POSIX_ONLY
 def test_ac300_the_prompt_hint_takes_no_color_option(world):
-    """The hook door accepts exactly its own arguments and exits 0 silently on any other (UG-6.3): `--color=always`
+    """The hook door accepts exactly its own arguments and exits 0 silently on any other: `--color=always`
     gets no colour because it gets no output at all. Pinned, so a door that starts accepting `--color` meets the
     test above instead."""
     repo = colour_fixture(world)

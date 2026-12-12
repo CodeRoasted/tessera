@@ -239,8 +239,9 @@ COVERAGE_CHAPTER = re.compile(r"^## UG-([0-9]+) ")
 COVERAGE_ROW = re.compile(r"^\| ([0-9]+(?:\.[0-9]+)*)\. [^|]*\| (.*) \|$")
 COVERAGE_TOKEN = re.compile(r"\b(UGD?)-([0-9]+)(?:\.([0-9]+(?:\.[0-9]+)*))?")
 TO_ERRORS = ("explain <CODE>", "Errors")
-"""A coverage cell that sends a section's content to `tessr explain <CODE>`, naming no section: its home is the depth's
-chapter of errors by code, that of UG-20.1."""
+"""A coverage cell that sends a section's content to `tessr explain <CODE>`, naming no section: its home is the depth
+guide's
+chapter of errors by code, number `ERRORS_CHAPTER`."""
 ERRORS_CHAPTER = 20
 SECTION_SUFFIX = r"(?:,? section ([0-9]+(?:\.[0-9]+)*))?"
 

@@ -1085,7 +1085,7 @@ CATALOG: dict[str, Code] = {
 
 @dataclass(frozen=True)
 class Rewrite:
-    """One rewrite of a finding's text that its `next:` names (UG-8.4): on line `line` of `path`, the characters
+    """One rewrite of a finding's text that its `next:` names: on line `line` of `path`, the characters
     `start` to `end` of the decoded line, which read `old`, become `new`. `follows`, the paths of the judged tree
     whose change the rewrite follows: a commit of the rewritten line without that change commits a Citation its own
     tree cannot resolve, so the `next:` of an act that writes the rewrite stages each of them the index does not hold
@@ -1125,7 +1125,7 @@ class Diagnostic:
     """One defect. `rule` orders validation output and is not part of the wire shape; `suggestions`, a resolution
     refusal's nearest addresses, is on the wire only when there are any. `rewrites`, the rewrites of its
     text its `next:` names, or of an `E-CITE-FROM` in the working tree the identity judge's one certain rewrite of its
-    Address (ADR-8.2), is on the wire of `tessr fix` only (UG-8.4). `path`, the repository path the defect is
+    Address (ADR-8.2), is on the wire of `tessr fix` only. `path`, the repository path the defect is
     located in, is held beside `location` and never cut from it, since a path may hold `:` or `#` (ADR-8.2): `check
     --changed` keeps a finding by it. `NOWHERE` states a defect located in no file of the judged tree (a ref, a
     configuration key), which `--changed` never keeps. None states no path: a refusal of a verb, a defect read back
@@ -1209,12 +1209,12 @@ class Diagnostic:
         )
 
     def render(self, command: str | None = None) -> str:
-        """The one message shape (UG-20.1); every suggestion is printed alone on a `did you mean:` line of its own
+        """The one message shape; every suggestion is printed alone on a `did you mean:` line of its own
         (ADR-26.2.24.8), a suggested command first; any other suggestion is printed as `command` then its address, one
         operand (the address alone without a command), and nothing after it, so the item pasted at a prompt runs; the
         line under it (`_named`) holds its title, and `(retired)` for a retired
         number (`(removed)`, `(released)` for those states, ADR-26.2.24.2), `(retired; superseded by <last>)`
-        when the ledger names its successor, `<last>` the chain's last hop (UG-4.1). The first line is one
+        when the ledger names its successor, `<last>` the chain's last hop. The first line is one
         line ending in one period, whatever `found` quotes: a `found` of several lines, as git's own words often are, is
         folded by `one_line`, and no period is added after one that already ends in one."""
         found = one_line(self.found)
@@ -1252,7 +1252,7 @@ _DOUBLE_QUOTED_SPECIAL = re.compile(r'["$`\\!]')
 
 
 def operand(word: str) -> str:
-    """One operand of a command a message suggests (UG-20.1), written so that a shell reads it back as `word` and a
+    """One operand of a command a message suggests, written so that a shell reads it back as `word` and a
     pasted suggestion runs as written: as it is when no character of it is special to the shell, else `quoted`."""
     return word if _SHELL_SPECIAL.search(word) is None else quoted(word)
 
@@ -1274,13 +1274,13 @@ def literal(text: str) -> str:
 
 
 def sent(value: object) -> str:
-    """A value a request or a command line gave, as a refusal's `found` writes it (UG-20.1): a string between double
+    """A value a request or a command line gave, as a refusal's `found` writes it: a string between double
     quotes (`literal`), any other value as JSON writes it, `null`, `true`, a number, a list."""
     return literal(value) if isinstance(value, str) else json.dumps(value)
 
 
 def rendered(errors: dict[str, Any] | list[dict[str, Any]], command: str | None = None) -> str:
-    """The wire's errors, one error or a list, rendered in the one message shape (UG-20.1), one after another."""
+    """The wire's errors, one error or a list, rendered in the one message shape, one after another."""
     return "\n".join(Diagnostic.from_json(error).render(command)
                      for error in (errors if isinstance(errors, list) else [errors]))
 

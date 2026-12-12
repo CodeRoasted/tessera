@@ -1,4 +1,4 @@
-"""AC-39, UG-1.2: a `next:` names its commands so they paste. Every `next:` template of the package's source is read,
+"""AC-39: a `next:` names its commands so they paste. Every `next:` template of the package's source is read,
 statically (`next_templates`), and each command it names is judged by the rules of `paste_defects`:
 
 - a `next:` that starts with a command is a command line, pasted whole: its commands are joined by ` && `, each is
@@ -47,7 +47,7 @@ NEXT_NAMES = frozenset({"next_action", "next"})
 """The names a function's parameter or a record's field carries when it is a `next:` text."""
 NEXT_FIELDS = {"Undecided": frozenset({"landed", "branch"})}
 """Records whose `next:` texts carry other names: an absent ledger's undecided item names what decides it for a
-registry the default branch declares and for one only the judged tree declares (UG-7.1)."""
+registry the default branch declares and for one only the judged tree declares."""
 PROSE = frozenset({"a", "again", "an", "and", "as", "before", "by", "each", "for", "if", "in", "is", "it", "its", "of",
                    "on", "once", "or", "so", "that", "the", "then", "this", "to", "when", "which", "with"})
 """Words of English no operand of a command is: one among a command's words is prose after the command, though the
@@ -799,7 +799,7 @@ def test_the_judge_of_a_choice_refuses_rows_1_5_and_10_as_built(line, defect):
 
 
 def test_the_install_line_a_hook_names_is_a_command_line_of_uv():
-    """`wire.INSTALL_LINE`, the `next:` of a hook that finds no `tessr` (UG-1.1's step 1), is judged as every `next:` is:
+    """`wire.INSTALL_LINE`, the `next:` of a hook that finds no `tessr`, is judged as every `next:` is:
     `uv` names a command, and only before `tool`."""
     assert line_defects(wire.INSTALL_LINE) == [], line_defects(wire.INSTALL_LINE)
     assert (names_a_command("the uv tool install command"), names_a_command("a uv lock file")) == (True, False)

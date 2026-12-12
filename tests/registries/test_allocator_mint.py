@@ -682,7 +682,7 @@ def test_ac302_a_prefix_or_a_case_given_as_a_registry_is_refused_with_the_whole_
 
 def test_an_unknown_key_lists_the_global_registrys_key_and_only_alias_and_in_are_the_global_registrys_alone(world):
     """`mint` takes the global registry's key, so an unknown key's `expected` lists it after the declared
-    registries' (UG-1.2). `--alias` and `--in` on another registry are refused `E-CLI-USAGE` naming those two
+    registries'. `--alias` and `--in` on another registry are refused `E-CLI-USAGE` naming those two
     options alone: `--plan` is every registry's."""
     repo = prefixed_repo(world)
     unknown = world.tessr(repo, "mint", "XYZ", "Use PostgreSQL", "--json").error()

@@ -1,4 +1,4 @@
-"""AC-19 local mode, AC-20 init's draft, AC-21 agents (UG-17.4, UG-1.2)."""
+"""AC-19 local mode, AC-20 init's draft, AC-21 agents."""
 
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ def drafted(world, name: str, files: dict[str, str], as_json: bool):
 
 
 def test_ac20_init_drafts_a_registry_for_every_recognised_folder(world):
-    """AC-20's drafting clause (amended 2026-10-28, UG-1.2): the four rules, in the list's byte order."""
+    """AC-20's drafting clause (amended 2026-10-28): the four rules, in the list's byte order."""
     outcomes = {}
     for case, files in DRAFT_CASES.items():
         result, registries, storage, texts = drafted(world, f"{case}/json/repo", files, as_json=True)
@@ -191,7 +191,7 @@ def test_init_proposes_existing_folders(world):
 
 
 def test_init_leaves_an_unnumbered_file_unregistered(world):
-    """UG-2.1: an unnumbered file in a preset folder no longer refuses init; it stays unregistered
+    """An unnumbered file in a preset folder no longer refuses init; it stays unregistered
     until `tessr adopt`, and the numbered ones are adopted when the ledger is created."""
     repo = world.repo("fresh")
     (repo / "docs/adr").mkdir(parents=True)
@@ -278,7 +278,7 @@ def hooked_commit(world, repo: Path, tmp_path: Path, *argv: str) -> None:
 def test_ac19_local_mode_then_publish(world, tmp_path):
     """Every commit runs through the commit hook (AC-19 amended, ADR-8.2): the hooks are written before the first one,
     as `tessr init` writes them, and `tessr init` once the draft lands; the move to the remote is one commit, made
-    after the remote holds `main` and its HEAD is recorded, in the order UG-17.4 gives."""
+    after the remote holds `main` and its HEAD is recorded, in that order."""
     repo = world.repo("solo")
     assert world.tessr(repo, "init", "--defaults").code == 0
     assert world.tessr(repo, "setup", "hooks", env=shim(tmp_path)).code == 0
@@ -333,7 +333,7 @@ def test_ac19_the_first_commit_through_the_hook_declares_documents_already_there
 
 
 def test_ac19_publish_meets_different_history(world):
-    """Two Local-mode clones each mint `ADR-1`; one moves to the remote in UG-17.4's order, through the commit hook its
+    """Two Local-mode clones each mint `ADR-1`; one moves to the remote through the commit hook its
     draft installed, and publishes; the other, reset to the remote's `main`, holds a different local Ledger."""
     remote = world.bare()
     for name in ("one", "two"):

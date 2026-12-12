@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The CI entry point's steps 1 to 6 (UG-11.1), one per phase, run in order by action.yml at this
+# The CI entry point's steps 1 to 6, one per phase, run in order by action.yml at this
 # repository's root, under bash on every runner (Git Bash on Windows). Each phase but `stop` exits non-zero to fail the
 # job; `stop` is clean-up, and prints any failure of `tessr system engine stop` as a workflow warning and succeeds;
 # `judge` prints each finding a second time as a workflow command and exits with tessr check's code, except

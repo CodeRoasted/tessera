@@ -1,4 +1,4 @@
-"""A released id once its document is adopted again (UG-18.2): which file is a released row's last document, and what
+"""A released id once its document is adopted again: which file is a released row's last document, and what
 each Citation of the released id reads as once the moves file names the id that document was adopted under.
 
 A `released` line of the moves file, `released<TAB><released id><TAB><id>`, maps the released id to `<id>`. A Citation
@@ -95,7 +95,7 @@ class Released:
         return (registry, entry) if entry is not None and entry.state == RELEASED else None
 
     def unreadable(self, registry: Registry, entry: EntryState) -> str | None:
-        """Why the released row's content cannot be read in this clone (UG-18.2): a File registry's row, whose blob
+        """Why the released row's content cannot be read in this clone: a File registry's row, whose blob
         no object holds, or a blob whose object this clone lacks; None when it can."""
         if registry.is_file:
             return "a File registry's row, whose released content no object holds"
@@ -196,7 +196,7 @@ def _title(table: dict[str, Any], address: str) -> str | None:
 
 @dataclass
 class Renumbered:
-    """What `tessr fix renumber` does for its pairs whose source is a released id (UG-18.2): the rewrites, the `section`
+    """What `tessr fix renumber` does for its pairs whose source is a released id: the rewrites, the `section`
     lines of the section pairs, the `released` lines of the entry pairs, and each Citation left as written with the
     choice it needs."""
 
@@ -222,7 +222,7 @@ def renumber_pairs(reader: Released, heads: dict[str, LedgerHead | None], table:
       would make it read, rewritten where that is `E-CITE-STALE`, listed with its choice where no rewrite is proven;
       and the line `released<TAB><released id><TAB><id>`;
     - `<released id>.<segments>=<to>`, `<to>` an Address that resolves, a draft's included, or `-` (the caller
-      refused every other `<to>` `E-RENUMBER-TARGET` first, UG-8.4): every Citation of that Address refused
+      refused every other `<to>` `E-RENUMBER-TARGET` first): every Citation of that Address refused
       `E-CITE-RELEASED` rewritten to `<to>` (none for `-`), and the `section` line keyed by the title those segments
       held in the released row's last blob, so that a branch merging the change reads its own as `E-CITE-STALE` or
       `E-CITE-DROPPED`.
@@ -299,8 +299,8 @@ def _adoption(registry: Registry, entry: EntryState) -> str:
 
 
 def adoption_next(reader: Released, source: str) -> str:
-    """The `next:` of a refusal of a pair whose `<from>`, `source`, names a released id (`is_released`): the adoption
-    (UG-8.4)."""
+    """The `next:` of a refusal of a pair whose `<from>`, `source`, names a released id (`is_released`): the
+    adoption."""
     registry, entry = reader.entry(source.split(".", 1)[0])
     return _adoption(registry, entry)
 
@@ -356,7 +356,7 @@ def stale_rewrites(reader: Released, table: CitationTable, historic: Callable[[s
 
 def adoption_notes(reader: Released, heads: dict[str, LedgerHead | None], adopted: list[tuple[Registry, str, str]]
                    ) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """What an adoption plan says of released ids (UG-18.2), for each file it would adopt (`adopted`: its registry, the
+    """What an adoption plan says of released ids, for each file it would adopt (`adopted`: its registry, the
     id it would give, its path) in a directory registry: each line of it citing a released id, its title heading
     included, which adoption leaves as written, with the reset that released it, and the id to rewrite it to and the
     renumber that does it when this adoption gives that id's last document one (else None); and each released id

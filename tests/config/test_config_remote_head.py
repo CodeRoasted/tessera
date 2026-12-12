@@ -1,5 +1,5 @@
-"""AC-272 and AC-304: in remote mode the default branch is the remote's HEAD, and the configuration names none (UG-1.4,
-UG-15.1, UG-1.2, ADR-1.2). `init` takes it from `refs/remotes/<remote>/HEAD` and writes no key; `project.default_branch`
+"""AC-272 and AC-304: in remote mode the default branch is the remote's HEAD, and the configuration names none
+(ADR-1.2). `init` takes it from `refs/remotes/<remote>/HEAD` and writes no key; `project.default_branch`
 beside a remote is a schema defect, and in Local mode a required key; every verb that reads the Desired state refuses a
 clone that records no HEAD for the remote; convergence asks the remote's own HEAD before it writes a Ledger ref. The language server's clause is in tests/doors/test_lsp.py, the Action's (AC-115, AC-123) in
 tests/system/test_action.py.
@@ -290,7 +290,7 @@ def test_ac272_init_in_a_clone_off_the_default_branch_writes_the_remotes_head(wo
 def test_ac272_init_in_local_mode_writes_the_checked_out_branch_and_refuses_a_detached_head(world):
     """In a repository with no remote that holds no `main`, `master` or `init.defaultBranch` branch, `init` on
     `feature` writes `default_branch = "feature"` and says so on its second line (AC-272, AC-304); on a detached
-    `HEAD` it refuses with `E-CONFIG-SOURCE` (UG-1.2)."""
+    `HEAD` it refuses with `E-CONFIG-SOURCE`."""
     repo = world.repo("solo")
     world.git(repo, "switch", "-q", "-c", "work")
     write_lf(repo / "README.md", "# Solo\n")

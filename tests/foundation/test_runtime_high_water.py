@@ -1,5 +1,5 @@
 """AC-451: a High-water file that does not read is refused by name and rebuilt from the clone's view by one command
-(ADR-34.2.7, UG-17.6).
+(ADR-34.2.7).
 
 The world (`fixture`): a remote whose `main` declares the directory Registries `decisions` (DEC) and `notes` (NOTE),
 and a clone that minted in both, pushed, and stopped its engine; its High-water file then holds one mark per Ledger."""

@@ -1,4 +1,4 @@
-"""The prompt hint's hook door run so that whether it prints is never a race (ADR-22, UG-6.3): the door prints nothing
+"""The prompt hint's hook door run so that whether it prints is never a race (ADR-22): the door prints nothing
 when no engine runs (it requests a start and never waits for it) or when the answer comes after its one-second
 deadline, both by design (AC-203). A test of what the door prints (AC-202, AC-300) starts the engine first and lifts
 the deadline to `WAIT_SECONDS`, so a cold engine or a loaded machine changes how long the door takes, never what it

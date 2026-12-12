@@ -1,4 +1,4 @@
-"""The derived local index (UG-19.2): `$GIT_DIR/tessera/index/<build>/`, per clone, never committed,
+"""The derived local index: `$GIT_DIR/tessera/index/<build>/`, per clone, never committed,
 never pushed, never the source of truth. `<build>` is the build digest (`build_digest`), so a record is read
 only by the build that wrote it (ADR-6.2), and within the build every record is keyed by everything else its value
 depends on (judged commit, locators, form and declaration), so a changed input reads as a miss and is recomputed,
@@ -10,8 +10,8 @@ Record kinds:
   first-parent chain (`history.walk`);
 - `nodes`: per (document bytes, entry id, form key), the address table of the document, each node
   with its title (UGD-8.3; the root's, its root title heading);
-- `rows`: per (file bytes, row form, prefix, peer prefixes, slug policy), a file registry's row table
-  (UG-12.5); `row-history`: per (tip, file path, the same keys), every row key the file held on the
+- `rows`: per (file bytes, row form, prefix, peer prefixes, slug policy), a file registry's row table; `row-history`:
+per (tip, file path, the same keys), every row key the file held on the
   tip's first-parent chain (an absent row is pending until its key has existed); `row-removals`: per (tip,
   file path, the same keys), every row key the file held on the tip's first-parent chain, whether the tip holds it,
   and the commits after which it was last absent (`entries._row_removals`, ADR-10.2);

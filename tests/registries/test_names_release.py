@@ -1,5 +1,5 @@
 """AC-257: a retired name becomes plain words only by an explicit release, landed with the commit that removes it, and
-a name is never granted twice (ADR-23.2.4, UG-12.1).
+a name is never granted twice (ADR-23.2.4).
 
 Every clause runs the CLI on the repository of AC-256 once the branch `rename` landed on `main` with its `readdress`
 (`support.names.landed`): "Ledger" (`GLOBAL-2`) is retired, succeeded by "Allocation ledger", and `main` no longer
@@ -404,7 +404,7 @@ def test_ac257_a_decommissioned_names_span_falls_back_onto_the_shorter_name_its_
 
 
 def test_an_entrys_names_are_released_at_once_in_the_names_records_order_the_one_retired_before_included(world):
-    """UG-12.4: decommissioning an entry releases every name the ledger binds to it and has not released, the one
+    """Decommissioning an entry releases every name the ledger binds to it and has not released, the one
     retired before included, in the names record's order, each plan computed with all of them released at once."""
     repo = names_fixture(world)
     minted = world.tessr(repo, "mint", "global", "Boiler room", "--alias", "Boiler", "--json")

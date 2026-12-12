@@ -19,7 +19,7 @@ from .. import quantity, stated_version, version_witness
 from .errors import Diagnostic, TesseraError, fail, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
-"""The configuration's file (UG-15), which the engine reads and a door names: the configuration line of a working tree
+"""The configuration's file, which the engine reads and a door names: the configuration line of a working tree
 whose copy differs from the default branch's says where it is read (ADR-26.2.20)."""
 STOPPING_MESSAGE = "the engine is stopping"
 BUILD_HEADER = "X-Tessera-Build"
@@ -31,18 +31,18 @@ OPEN = "open"
 CLOSED = "closed"
 UNANSWERED = "unanswered"
 BRIEF_LISTS = ("coverage.case_variants", "coverage.equal_titles", "cites", "cited_by", "outside_policy")
-"""The lists of the long brief a `/v1/brief` request's `list` names, to read that one list from an `offset` (UG-6.4,
-ADR-10.2): its two coverage lists, which no other endpoint returns, and its three neighbour lists, the citers within
+"""The lists of the long brief a `/v1/brief` request's `list` names, to read that one list from an `offset` (ADR-10.2):
+its two coverage lists, which no other endpoint returns, and its three neighbour lists, the citers within
 and outside the node's cite-from policy apart, each citer carrying the Address it cites."""
 NEIGHBOUR_LISTS = ("cites", "cited_by", "outside_policy")
 """The neighbour lists of `BRIEF_LISTS`: those the command line pages too, `tessr brief <address> --list`."""
 NONCE_HEADER = "X-Tessera-Nonce"
 GIT_DIR_HEADER = "X-Tessera-Git-Dir"
-"""The client's `$GIT_DIR`, as it spells it, percent-encoded (ADR-3.2, UG-21.1): the directory the engine judges by
+"""The client's `$GIT_DIR`, as it spells it, percent-encoded (ADR-3.2): the directory the engine judges by
 device and inode before it admits the request, and the `<git dir>` both proofs carry as sent."""
 PROOF_HEADER = "X-Tessera-Proof"
 PROOF_SCHEME = "Tessera"
-"""The client authenticates its engine (UG-21.1): the client's proof goes as `Authorization: Tessera <proof>` with its
+"""The client authenticates its engine: the client's proof goes as `Authorization: Tessera <proof>` with its
 nonce as `X-Tessera-Nonce`; the engine's proof comes back as `X-Tessera-Proof` on every answer to a request that proof
 admitted."""
 NONCE_BYTES = 16
@@ -67,7 +67,7 @@ def is_hex(value: Any, length: int) -> bool:
 
 
 def git_dir_header(git_dir: str) -> str:
-    """`X-Tessera-Git-Dir`'s value for `git_dir` (UG-21.1): its bytes, on POSIX as the file system holds them, on Windows
+    """`X-Tessera-Git-Dir`'s value for `git_dir`: its bytes, on POSIX as the file system holds them, on Windows
     its UTF-8, percent-encoded (RFC 3986), every byte but an unreserved character and `/`, so the value is ASCII."""
     raw = git_dir.encode("utf-8") if os.name == "nt" else os.fsencode(git_dir)
     return quote(raw, safe="/")
@@ -111,7 +111,7 @@ EFFECT = "effect"
 
 @dataclass(frozen=True)
 class Endpoint:
-    """One row of the endpoint table (UG-21.1): a method, a path, its class, and the doors that may call it."""
+    """One row of the endpoint table: a method, a path, its class, and the doors that may call it."""
 
     method: str
     path: str
@@ -122,7 +122,7 @@ class Endpoint:
 def _table(rows: tuple[Endpoint, ...]) -> tuple[Endpoint, ...]:
     """The endpoint table as declared, refused when it is built if a method and path is declared twice, a class is not
     one of the three, or a door names a row that is not a read: a door's gate reads the method and path, never the
-    body, so only a read whatever its body may be a door's (UG-21.1)."""
+    body, so only a read whatever its body may be a door's."""
     seen: set[tuple[str, str]] = set()
     for row in rows:
         if (row.method, row.path) in seen:
@@ -188,7 +188,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/door", EFFECT),
     Endpoint("POST", "/v1/shutdown", EFFECT),
 ))
-"""Every endpoint the engine serves, once, in a fixed order that every list read from it keeps (UG-21.1)."""
+"""Every endpoint the engine serves, once, in a fixed order that every list read from it keeps."""
 _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 
 
@@ -198,12 +198,12 @@ def row_of(method: str, path: str) -> Endpoint | None:
 
 
 def door_rows(door: str) -> tuple[Endpoint, ...]:
-    """The rows a door may call, in the table's order (UG-21.1)."""
+    """The rows a door may call, in the table's order."""
     return tuple(row for row in ENDPOINTS if door in row.doors)
 
 
 def is_read(method: str, path: str, body: dict[str, Any] | None) -> bool:
-    """Whether a request is a read (UG-21.1), read from the endpoint table: it decides what a client sends again after
+    """Whether a request is a read, read from the endpoint table: it decides what a client sends again after
     its answer is lost and how the engine runs the request. A read row is a read whatever its body; a plan row only when
     its body carries `"plan": true` and no `"staged_if_policy": true`, with which the engine runs the plan on its serial
     queue; an effect row, and a method and path the table does not declare, never. The engine refuses a body whose
@@ -241,7 +241,7 @@ AGENTS_NEXT = "tessr setup agents"
 HOOK_RUN = "tessr system pre-commit"
 """The command each commit hook runs (ADR-26.2.18), its whole behaviour."""
 INSTALL_LINE = "uv tool install git+https://github.com/CodeRoasted/tessera"
-"""The command that installs `tessr`, as the first hour's chapter of the guide gives it (UG-1.1's step 1): the `next:` of a
+"""The command that installs `tessr`, as the first hour's chapter of the guide gives it: the `next:` of a
 hook that finds no `tessr` (`hook_guard`), checked against that chapter's block."""
 
 
@@ -395,7 +395,7 @@ DRAFTED_MINT_PLAN = "drafted: written under a provisional id, granted at tessr d
 """`DRAFTED_PLAN` for a mint, which writes its Entry under a Provisional id and no line of `.tessera/moves`."""
 ABOVE_VIEW_PLAN_AFTER = "still above after the fetch, tessr adopt claims it"
 """What the text of an adoption plan holding an assignment above the ledger view says, on the line before its
-`next:`, the fetch alone (UG-2.1): a number still above after the fetch is claimed by `tessr adopt`."""
+`next:`, the fetch alone: a number still above after the fetch is claimed by `tessr adopt`."""
 
 
 NAME_NOTICE = "{path} starts with a number but {template} does not name it{held}; if it is a record"
@@ -413,7 +413,7 @@ def name_holder(holder: dict[str, str | None] | None) -> str:
 
 
 def above_view(counter: int) -> str:
-    """The words for a number above the counter of this clone's ledger view (UG-10.2): the view notice of `tessr
+    """The words for a number above the counter of this clone's ledger view: the view notice of `tessr
     status` and the annotation of `adopt --plan`, which the client prints, and the `found` of `check`, which the
     engine writes, say it in these words (AC-219)."""
     return f"above this clone's ledger view at counter {counter}; it may have been granted"
@@ -456,7 +456,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 def build_digest() -> str:
     """The build of this process (amended): its package's digest (`package_digest`), computed once, at the
     first call. A client and an engine of different builds never serve each other. A door that lives beyond one
-    request calls it when it starts (UG-21.1, a stale client), so that its build names the code it imported."""
+    request calls it when it starts (a stale client), so that its build names the code it imported."""
     return package_digest()
 
 
@@ -524,8 +524,8 @@ def ledger_digest(heads: dict[str, str | None]) -> str:
 
 
 def coordinate_text(coordinate: dict[str, Any]) -> str:
-    """A coordinate stamp as its line writes it after `coordinate: ` (UG-4.3), and as a declaration's ledger commit
-    records the working tree it previewed (UG-12.1)."""
+    """A coordinate stamp as its line writes it after `coordinate: `, and as a declaration's ledger commit
+    records the working tree it previewed."""
     if coordinate["tree"] == "commit":
         return (f"commit {coordinate['commit']}" if coordinate["commit"] is not None
                 else "none (the default branch's configuration did not load)")

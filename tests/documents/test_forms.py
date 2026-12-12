@@ -1,4 +1,4 @@
-"""Document forms (UG-8.2): AC-32 the slug golden, AC-33 and AC-34 the default form's addresses,
+"""Document forms: AC-32 the slug golden, AC-33 and AC-34 the default form's addresses,
 AC-47 to AC-51 declared forms, AC-61 no shared forms."""
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def _policy_goldens() -> list[tuple[str, ...]]:
 
 
 def test_ac32_every_slug_policy_has_its_golden():
-    """UG-8.2: every declared option value has its own golden fixture; policies.tsv names them."""
+    """Every declared option value has its own golden fixture; policies.tsv names them."""
     listed = sorted(row[0] for row in _policy_goldens())
     assert listed == sorted(POLICIES), f"policies.tsv lists {listed}, the slug policies are {sorted(POLICIES)}"
 
@@ -79,7 +79,7 @@ def test_a_heading_inside_code_or_a_container_is_never_a_section():
     assert [node.address for node in default_table(data, "DEC-1").nodes] == ["DEC-1.real"]
 
 
-# -- declared forms (UG-16.3) ------------------------------------------------------------------------------
+# -- declared forms ------------------------------------------------------------------------------
 
 def addresses(data: str, entry_id: str, form: DocumentForm) -> dict[str, tuple[int, int, int, int]]:
     table = declared_table(data.encode("utf-8"), entry_id, form, DEFAULT_POLICY)
@@ -225,7 +225,7 @@ def staged_label_nexts(world, repo, staged: str, worktree: str) -> list[tuple[st
 
 def test_ac49_a_missing_label_names_migrate_when_the_working_tree_declares_a_form_migrate_writes(world):
     """The default branch reads dec in the default form; the index and the working tree declare a required heading
-    token, pair 1 of UG-16.3; DEC-1.md's bytes are `HEAD`'s: the missing label's `next:` is the migration, which writes
+    token, pair 1; DEC-1.md's bytes are `HEAD`'s: the missing label's `next:` is the migration, which writes
     it, and nothing else."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": DEC_1}, adopt=("docs/dec",))
     found = staged_label_nexts(world, repo, DEC_ANCHORED, DEC_ANCHORED)
@@ -237,7 +237,7 @@ def test_ac49_a_missing_label_names_migrate_when_the_working_tree_declares_a_for
     (DEC_NUMBERED, DEC_ANCHORED, 'write the label as "<label>. " (number) in this heading'),
 ], ids=["no-migration-for-the-pair", "working-tree-declares-another-form"])
 def test_ac49_a_missing_label_names_no_migrate_otherwise(world, staged, worktree, expected):
-    """The default form to a `number` rule has no migration (UG-16.3); and where the index declares that rule while
+    """The default form to a `number` rule has no migration; and where the index declares that rule while
     the working tree declares a form `migrate` writes, migrate would write the working tree's labels, not those the
     index's form refuses: neither `next:` names `tessr registry migrate`."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": DEC_1}, adopt=("docs/dec",))

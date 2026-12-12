@@ -1,5 +1,5 @@
 """`tessr status` reports each registry's counter, ledger and epoch from the ledger heads the clone holds as last
-fetched, the view `check` judges against (UG-20.1's status row: registries with counter and last-seen ledger SHA)."""
+fetched, the view `check` judges against (registries with counter and last-seen ledger SHA)."""
 
 from __future__ import annotations
 

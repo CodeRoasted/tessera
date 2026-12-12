@@ -1,4 +1,4 @@
-"""Refs under refs/tessera/alloc/* that are not the ledger of a declared registry (UG-17.5, UG-16.5): a stray
+"""Refs under refs/tessera/alloc/* that are not the ledger of a declared registry: a stray
 ref is judged only where it matters, and never fails the other registries."""
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def test_declared_non_ledger_ref_refuses_only_its_registry(world):
 
 
 def test_undeclared_ledger_past_initial_value_still_refused(world):
-    """The stray-ref tolerance does not weaken UG-16.5: an undeclared ledger that owns numbers is refused."""
+    """The stray-ref tolerance does not weaken the rule: an undeclared ledger that owns numbers is refused."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "mint", "wip", "Item").code == 0

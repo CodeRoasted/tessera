@@ -1,17 +1,17 @@
-"""The identity of cited sections (UG-8.4): a citation means the title its address held in the
+"""The identity of cited sections: a citation means the title its address held in the
 commit that introduced the citation's line (plain blame), and the cited node is followed from there to
 the judged tree by exact proofs only; anything else is refused with a named choice.
 
 - **Citations** are `citations.py`'s, the one citation table. Only citations with
   segments whose entry is bound or followed in the judged tree reach this judge; every other citation is
-  `check`'s (UG-1.2).
+  `check`'s.
 - **Attribution** runs the pinned blame invocation, one call per citing file with every citation
   line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
   `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `HEAD..` for the working
   tree and `--contents - HEAD..` for the staged tree, with the five reading rules and the fallback.
 - **Every git call that reads an object carries `--no-replace-objects`**: the judge's `Git` is
   `Git.history()`, which prefixes it to every invocation; a non-empty `info/grafts` is refused.
-- **Meaning and lineage** (UG-8.4–UGD-8.3): the entry's document at the introducing commit is located on
+- **Meaning and lineage** (UGD-8.3): the entry's document at the introducing commit is located on
   the judged tree's first-parent history by following its path back through exact moves (read
   backwards), and the node is followed along every step that changes the entry's blob by rules
   R1 (exact), R2 (body edit), R3 (renamed in place), the confirmations covering a break: the judged tree's
@@ -20,8 +20,8 @@ the judged tree by exact proofs only; anything else is refused with a named choi
   ancestor, judged as one step. A chain that starts at a commit relocating the registry
   (UGD-7.1) continues below the former storage, each document read under the declaration it was written in.
 
-`judge` returns one verdict per citation it is given; `check` (UG-7.1) calls it for the citations its own
-table routes here (UG-1.2), and `renumber` and `confirm` call it too."""
+`judge` returns one verdict per citation it is given; `check` calls it for the citations its own
+table routes here, and `renumber` and `confirm` call it too."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ SHALLOW_NEXT = "git fetch --unshallow"
 
 
 def cpus() -> int:
-    """The CPUs available to the engine, c (UG-19.2): its affinity where the OS has one, else every CPU."""
+    """The CPUs available to the engine, c: its affinity where the OS has one, else every CPU."""
     return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
 
 
@@ -130,7 +130,7 @@ class Batch:
 
 
 class BlamePool:
-    """The engine's one pool of attribution workers (UG-19.2): every blame of
+    """The engine's one pool of attribution workers: every blame of
     every request runs on it, none on a request's thread, so at most w blames run at once however many requests are
     served. The engine sizes it once at start (`size`, with the w of `connections.capacity`); a worker thread is
     started only when a task finds none idle, up to w.
@@ -271,7 +271,7 @@ def history_refusal(git: Git) -> Diagnostic | None:
     """The identity of cited sections refused as a whole: a non-empty `info/grafts`, which no flag neutralises, is
     the judgement's one error and no citation gets a verdict; None when history can be read. `CitationJudge.judge`
     returns it, and the LSP door's semantic tokens read it, so no routed citation reads refused where `check`
-    locates none (UG-5.1, what reads grey or red)."""
+    locates none (what reads grey or red)."""
     return grafts_error(git) if has_grafts(git) else None
 
 
@@ -279,7 +279,7 @@ def has_segments(citation: Citation) -> bool:
     return "." in citation.address
 
 
-# -- attribution (UG-19.2) --------------------------------------------------------------------------------
+# -- attribution --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class BlameLine:
@@ -339,8 +339,8 @@ def parse_porcelain(out: bytes) -> list[BlameLine]:
 
 @dataclass(frozen=True)
 class Shallow:
-    """The clone's shallow file (UG-19.2 rule 3): its commits, and a digest every history-derived record of
-    the index is keyed by, so a clone deepened, unshallowed or re-shallowed recomputes them (UG-19.2)."""
+    """The clone's shallow file: its commits, and a digest every history-derived record of
+    the index is keyed by, so a clone deepened, unshallowed or re-shallowed recomputes them."""
 
     commits: frozenset[str]
     digest: str
@@ -354,12 +354,12 @@ class Shallow:
 
 
 class _Fallback(Exception):
-    """A line the range call cannot attribute (UG-19.2 rules 2 and 5): the file is blamed in full."""
+    """A line the range call cannot attribute: the file is blamed in full."""
 
 
 @dataclass(frozen=True)
 class Bound:
-    """The identity baseline an attribution is bounded by (ADR-6.2, UG-8.4): `commit`, the effective identity
+    """The identity baseline an attribution is bounded by (ADR-6.2): `commit`, the effective identity
     baseline C, given as `^C` to every blame and keying every attribution record; and `earlier`, every value the key
     held on the default branch's first-parent history, newest declaration first, which bound the attribution of a line
     git credits to another boundary commit. The read point is no part of a key: a blame bounded by `^C` reads no
@@ -415,7 +415,7 @@ class Attributor:
 
     def blame(self, path: str, lines: list[int], revision: list[str], contents: bytes | None = None,
               first_parent: bool = False) -> list[BlameLine]:
-        """One file's porcelain lines, blamed on the engine's pool and nowhere else (UG-21.1): a blame on any other
+        """One file's porcelain lines, blamed on the engine's pool and nowhere else: a blame on any other
         thread would run past the w the descriptor budget allows, so it is refused as a defect."""
         if not POOL.on_pool():
             raise fail("E-ENGINE-INTERNAL", path, "a blame ran outside the engine's attribution pool",
@@ -442,7 +442,7 @@ class Attributor:
 
     def read(self, rows: list[BlameLine], last: str | None, cached: dict[str, dict[int, str]] | None,
              full: bool, bound: str | None, path: str) -> dict[int, str]:
-        """Rules 1-5 of UG-19.2 on one file's porcelain lines, `path` the file's path in the blamed tip; `last` is the
+        """The five reading rules on one file's porcelain lines, `path` the file's path in the blamed tip; `last` is the
         range's last-seen tip; `bound`, the identity baseline the blame was given as `^<bound>`, None for an unbounded
         blame (ADR-6.2): a line the identity baseline holds is introduced there (`BASELINE_MARK`), one git credits to
         it and, in a full call, one git credits to another boundary commit whose bytes its blob holds (`_held`); any
@@ -661,7 +661,7 @@ class Attributor:
     def carried(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
                 found: dict[str, dict[int, str]], sections: Iterable[SectionMove | Confirmation]) -> dict[Citation, str]:
         """The Citations on a line `found` credits to the judged tree (`TREE`) that keep the attribution of a line of
-        `HEAD` (UG-8.4): the line is that line of `HEAD`'s file with one Citation or more rewritten from the
+        `HEAD`: the line is that line of `HEAD`'s file with one Citation or more rewritten from the
         source of a section move of the moves file, `sections`, to its target, every other character equal. Each
         Citation the rewrite left as written keeps that line's attribution; each one it wrote stays the judged tree's.
         When several lines of `HEAD` are such a rewrite of it, none is kept. Empty for a tree with no `HEAD` beneath it
@@ -891,7 +891,7 @@ class PathLog:
 
 def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_candidate: Callable[[str], bool],
               forms: BlobForms) -> tuple[str, str] | None | bool:
-    """UG-9.2's rule read backwards on one step's records: the entry's (path, blob) before the step, None when
+    """The move rule read backwards on one step's records: the entry's (path, blob) before the step, None when
     the step starts its chain, False when the step leaves it untouched. `locators` are the other rows' paths: the
     entry's own recorded locator, where `tessr sync` recorded a move, is followed back like any path (ADR-6.2). The
     entry's state after the step is `path`'s record, its new blob, never a blob of the walk's own. The step's one deleted regular file that
@@ -1647,7 +1647,7 @@ class _Entry:
     tree_blob: str
     index_state: tuple[str, str] | None = None
     """The entry's (path, document id) in the index, for a staged or working tree: where a commit of a merged branch
-    meets the judged tree (UG-8.4), the commit the index becomes."""
+    meets the judged tree, the commit the index becomes."""
     index_owner: Registry | None = None
     """The declaration `index_state` is read under: the index's own."""
 
@@ -1987,7 +1987,7 @@ class CitationJudge:
         return has_segments(citation) and self._floor_of(tree, citation) == floor
 
     def moved(self, tree: Tree) -> tuple[SectionMove | Confirmation, ...]:
-        """The section moves and confirmations of `tree`'s moves file (UG-8.4, UG-8.4), an Address written with a
+        """The section moves and confirmations of `tree`'s moves file, an Address written with a
         Provisional id read with its final id once the Ledger's `map` holds it (`moves.Moves.through`, ADR-6.2); a move
         whose target names a draft not yet granted leads to that draft's node in a tree that states the draft, and
         covers nothing in one that does not."""
@@ -2108,7 +2108,7 @@ class CitationJudge:
         holds the entry, `registry` the declaration `state` is read under; and beside each step the declaration its
         state after is read under. A chain that starts at a commit relocating the registry (UGD-7.1) continues below
         the former storage, at the same locator, or across a change of kind at the file or row stating the entry's
-        number (UG-9.2), its states read under that former declaration."""
+        number, its states read under that former declaration."""
         if registry.is_file:
             changes = list(self.history.row_changes(tip, self._reading(registry), state[1], self._content,
                                                     self._row_key))

@@ -1,4 +1,4 @@
-"""AC-280: a Document form change UG-16.3 has no pair for is named as such, by `detect` and by `migrate`: both name
+"""AC-280: a Document form change with no supported pair is named as such, by `detect` and by `migrate`: both name
 UGD-2's path (the form and the citations it moves in one commit), never `tessr setup detect --apply`, and that path runs
 end to end; a pair `migrate` supports (pair 1, the anchors) still names `tessr registry migrate`."""
 

@@ -1,4 +1,4 @@
-"""Did you mean (UG-4.1, ADR-10.2): the nearest addresses a resolution refusal names, by address and title only,
+"""Did you mean (ADR-10.2): the nearest addresses a resolution refusal names, by address and title only,
 never their text, never resolving one.
 
 - `E-RESOLVE-UNKNOWN`: the registry's allocated numbers that resolve or are retired (a retired one labelled
@@ -104,7 +104,7 @@ def candidates(graph: Graph, argument: str, code: str,
 
 
 def _item(graph: Graph, argument: str, address: str, title: str | None, why: str) -> dict[str, Any]:
-    """One suggestion; a retired one whose ledger names its successor carries the chain (UG-9.3); a global entry with
+    """One suggestion; a retired one whose ledger names its successor carries the chain; a global entry with
     a name in the tree carries it, `name`, by which a refusal suggests it, never by its number (ADR-23.2.10)."""
     item: dict[str, Any] = {"argument": argument, "address": address, "title": title, "why": why}
     if title is not None and graph.is_global(address):

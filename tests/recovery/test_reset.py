@@ -1,4 +1,4 @@
-"""`tessr ledger reset` and the `released` state (UG-18, ADR-13.2): AC-103 to AC-111.
+"""`tessr ledger reset` and the `released` state (ADR-13.2): AC-103 to AC-111.
 
 The invariant under test first: a reset never hands out a number twice (AC-105, AC-106). Every remote is a
 local bare repository; nothing touches a network remote. Every `--plan` of these fixtures runs through

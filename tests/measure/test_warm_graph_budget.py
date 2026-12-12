@@ -29,7 +29,7 @@ DECLARATION, DEPRECATED, REFUSED = 1, 2, 4
 
 
 def tokens(*rows: tuple[int, int, int, int]) -> list[int]:
-    """LSP semantic tokens (UG-5.1) from absolute (line, character, length, modifiers) rows, in order."""
+    """LSP semantic tokens from absolute (line, character, length, modifiers) rows, in order."""
     data, line, start = [], 0, 0
     for at_line, at_start, length, modifiers in rows:
         data += [at_line - line, at_start - start if at_line == line else at_start, length, 0, modifiers]

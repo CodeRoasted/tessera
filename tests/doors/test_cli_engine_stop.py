@@ -1,4 +1,5 @@
-"""AC-270: `tessr system engine stop` waits for an engine still starting, and names the working tree when none runs (UG-19.1, under
+"""AC-270: `tessr system engine stop` waits for an engine still starting, and names the working tree when none runs
+(under
 `tessr system engine stop`).
 
 The stop is a client: it reads the engine lock, then `engine.json`, sends `shutdown` and waits for the lock. So each

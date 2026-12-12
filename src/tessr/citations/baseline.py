@@ -1,4 +1,4 @@
-"""The identity baseline (ADR-6.2, UG-8.4, UGD-7.1): the commit behind which a Citation's judgement reads no
+"""The identity baseline (ADR-6.2, UGD-7.1): the commit behind which a Citation's judgement reads no
 history.
 
 - **Declared** (`DesiredState.baseline`): `[identity] baseline`, a first-parent commit D of the default branch,

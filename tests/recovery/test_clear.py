@@ -3,7 +3,7 @@ need neither `tessr setup horizon`, the horizon's gate nor the history read's on
 
 The invariant under test first: a clear removes what Tessera installed and frees no number; a reinstall reads the
 history again from the horizon the witness records. Every remote is a local bare repository; nothing touches a network
-remote. Every `--plan` proves that it wrote nothing (UG-18.1 R2)."""
+remote. Every `--plan` proves that it wrote nothing."""
 
 from __future__ import annotations
 

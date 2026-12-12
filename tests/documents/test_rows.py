@@ -1,4 +1,4 @@
-"""File registries (UG-15.3, UG-12.5): AC-35, and AC-62 to AC-67. A registry contained in one markdown file, its
+"""File registries: AC-35, and AC-62 to AC-67. A registry contained in one markdown file, its
 rows found by the mandatory declared row form: heading rows, and table rows keyed by a declared column."""
 
 from __future__ import annotations
@@ -346,7 +346,7 @@ def test_ac67_mint_without_a_row_table(world, text):
     assert ledger_head(world, repo, "roadmap") == head, "a refused mint allocated a number"
 
 
-# -- states, relink, convergence and provisional rows (UGD-9, UG-2.1) -----------------------------
+# -- states, relink, convergence and provisional rows (UGD-9) -----------------------------
 
 WIP_ROWS = "# Work in progress\n\n## Alpha\n\nFirst.\n\n## Beta\n\nSecond.\n"
 
@@ -384,7 +384,7 @@ def test_convergence_adopts_numbered_rows_when_it_creates_a_ledger(world):
 
 def test_provisional_rows_and_sync(world):
     """A row keyed by id carries its Provisional id; a row keyed by text carries none, so its draft is the `adopt`
-    line `mint --provisional` appends to the moves file (UG-3). Sync grants each Registry in key order."""
+    line `mint --provisional` appends to the moves file. Sync grants each Registry in key order."""
     lexicon = "# Lexicon\n\n| Term | Meaning |\n|---|---|\n"
     roadmap = "# Roadmap\n\n| Id | Title |\n|---|---|\n"
     remote = world.seeded_remote(FILE_REGISTRIES, {"docs/lexicon.md": lexicon, "docs/roadmap.md": roadmap})

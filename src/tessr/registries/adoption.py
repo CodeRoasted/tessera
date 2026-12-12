@@ -1,4 +1,4 @@
-"""Adoption in place and the explicit transitions (UG-17.2, UG-2.1–UG-9.3): `adopt`, `relink`,
+"""Adoption in place and the explicit transitions: `adopt`, `relink`,
 `retire`, and `sync`'s `record-move`. Each is planned against the working tree (the commit hook's adoption:
 the staged tree) and a ledger head, and each ledger write recomputes its rows against the head it is built
 on, so a concurrent writer can only shift unnumbered ids, never make two rows of one file or one number."""
@@ -88,7 +88,7 @@ def _error(code: str, location: str, message: str, expected: str, found: str, ne
 
 
 def refused_name_error(registry: Registry, path: str, outcome: Outcome, located: str | None = None) -> Diagnostic:
-    """`E-FORM-NAME` of a file whose name `registry`'s template refuses (UG-16.1), `located` its `path`. A name that
+    """`E-FORM-NAME` of a file whose name `registry`'s template refuses, `located` its `path`. A name that
     states 0 holds no number, since an id's number is at least 1 (ADR-4.2): its message says so, and its `next:` names
     the exclusion and a rename to a number no file states, never the template's rendering of 0, which is the name the
     file has; any other refused name is renamed to the template's rendering of its number, or owned by a template."""
@@ -134,7 +134,7 @@ def known_next(registry: Registry, path: str, number: int, retired: bool, tracke
 def taken_next(registry: Registry, number: int, member: str, unbound: bool, released: bool = False) -> str:
     """The `next:` of `E-ADOPT-NUMBER-TAKEN` (AC-25): `relink` when the number's entry is unbound in the judged tree,
     since the candidate may be its file moved and edited in one step; the rename that drops a `released` number from
-    a file's name, then the adoption (`renaming_next`, UG-18.2); otherwise another number, or none."""
+    a file's name, then the adoption (`renaming_next`); otherwise another number, or none."""
     if unbound:
         return f"tessr relink {registry.entry_id(number)} {operand(member)}"
     if registry.is_file:
@@ -145,7 +145,7 @@ def taken_next(registry: Registry, number: int, member: str, unbound: bool, rele
 
 
 def renaming_next(member: str) -> str:
-    """The step a file whose name states a released number needs (UG-18.2, AC-273): that number can never be granted
+    """The step a file whose name states a released number needs (AC-273): that number can never be granted
     again, so the file is renamed to a name stating none, then adopted there, which gives it a new number."""
     return (f"rename it to a name stating no number, then adopt it there: git mv {operand(member)} <new path> && "
             "tessr adopt <new path> --plan")
@@ -177,7 +177,7 @@ def portability_error(registry: Registry, path: str, files: Folded) -> Diagnosti
 
 
 def floor_error(registry: Registry, location: str, number: int, floor: int, undo: str | None = None) -> Diagnostic:
-    """A file or row stating a number a purged registry of the same prefix granted (UG-18.3). `undo`, the way back
+    """A file or row stating a number a purged registry of the same prefix granted. `undo`, the way back
     from that purge while this clone holds the head it deleted (`ledger.held_purge`, ADR-34.2.6), is named first."""
     return _error("E-ADOPT-FLOOR", location,
                   f"the number it states is at or below the floor ref a purge left for the prefix {registry.prefix}",
@@ -227,7 +227,7 @@ def plan_adoption(state: DesiredState, tree: WorktreeTree, judgements: dict[str,
     each once; every refusal is reported, and any refusal refuses the whole adoption.
     `created` holds, per registry whose ledger this invocation's convergence creates, the paths (files or row
     members) the creation records: an argument naming one is satisfied, never refused `E-ADOPT-KNOWN`, which is
-    judged against the ledger as it stood before the invocation (UG-2.1)."""
+    judged against the ledger as it stood before the invocation."""
     errors: list[Diagnostic] = []
     chosen: dict[str, dict[str, None]] = {}
     foreign: dict[str, Withheld] = {}
@@ -366,7 +366,7 @@ def unregistered_candidates(state: DesiredState, judgements: dict[str, Judgement
 def plan_unregistered(state: DesiredState, tree: Tree, judgements: dict[str, Judgement],
                       in_flight: dict[str, list[str]] | None = None) -> tuple[dict[str, AdoptionPlan], list[Withheld]]:
     """Every candidate `check`'s C3 refuses in `tree` (`unregistered_candidates`): what the commit hook's adoption
-    adopts (UG-7.5), less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
+    adopts, less every candidate an existing entry may own, withheld (ADR-5.2): the whole registry while it
     holds an unbound entry, or while the clone lacks the history that judges it, and each exact move of a retired
     entry's file; less every candidate whose name states an id of another numbering (`states_foreign`), withheld; and less every candidate of a registry of `in_flight`, whose `storage` table the committed
     configuration changes, withheld with the candidates that configuration gives it, its value (ADR-8.2), each once
@@ -901,7 +901,7 @@ def _relink_target_row(registry: Registry, judgement: Judgement, number: int, me
 
 
 def retire_check(registry: Registry, head: LedgerHead | None, number: int, by: str | None = None) -> Row:
-    """The row `retire` changes (UG-9.3): an active one; with `--by`, also a retired one, whose successor `--by`
+    """The row `retire` changes: an active one; with `--by`, also a retired one, whose successor `--by`
     records, the first or a correction, the one change a retired entry admits."""
     entry_id = registry.entry_id(number)
     row = head.row(number) if head is not None else None
@@ -921,9 +921,9 @@ def retire_op(number: int, reason: str) -> str:
 
 def moves_of(judgement: Judgement, tree_blobs: dict[str, str], states: tuple[str, ...] = (FOLLOWED, OTHER_KIND)
              ) -> list[Row]:
-    """The rows `sync` records as moved: every entry followed on the default branch (UG-9.2), and every entry bound
+    """The rows `sync` records as moved: every entry followed on the default branch, and every entry bound
     there by a locator of the other storage kind, recorded at its new file or row; no number is granted.
-    With `states` `(RELINKED,)`, every entry a `relink` line of the default branch's moves file binds (UG-9.2)."""
+    With `states` `(RELINKED,)`, every entry a `relink` line of the default branch's moves file binds."""
     moved = []
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]

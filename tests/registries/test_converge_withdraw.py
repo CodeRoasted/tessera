@@ -1,8 +1,8 @@
 """Withdrawing a fully retired registry (UGD-17's `prefixes` record, DEC-1.2; RUL-103): AC-129.
 
-A refusal's `next:` names the declaration to restore by its table (UG-15): `[registries.<key>]` for a registry,
+A refusal's `next:` names the declaration to restore by its table: `[registries.<key>]` for a registry,
 `[global]` for the global registry, its `key` named when it is not the default (`global.key`); a withdrawn
-ledger's prefix is freed by `tessr ledger purge` of that ledger (UGD-20, UG-18.3). The global registry's cases use
+ledger's prefix is freed by `tessr ledger purge` of that ledger (UGD-20). The global registry's cases use
 the prefix `LEX`, which this repository does not declare.
 
 One prefix, one Ledger (ADR-1.2, ADR-1.3): an empty undeclared Ledger guards its prefix, and a Registry declared again
@@ -297,7 +297,7 @@ def every_ref(world, remote: Path, clone: Path) -> tuple[dict[str, str], str]:
 def refusal(result, location: str, message: str, next_text: str, afar: str | None = None) -> None:
     """Exit 1 with one `E-CONVERGE-PREFIX` at `location`, its message `message` and its `next:` `next_text`, as a person
     reads them. `afar`: the refused registry when the command's arguments do not name it, whose message then starts
-    `while converging registry <afar> (not among your arguments): ` (UG-15.1)."""
+    `while converging registry <afar> (not among your arguments): `."""
     assert (result.code, codes(result)) == (1, ["E-CONVERGE-PREFIX"]), result.err
     lines = [line for line in result.err.splitlines() if SHAPE.match(line)]
     context = "" if afar is None else f"while converging registry {afar} (not among your arguments): "

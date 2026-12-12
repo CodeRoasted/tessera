@@ -1,4 +1,4 @@
-"""The file-name template of a registry form (UG-16.1): one reversible declaration that parses an
+"""The file-name template of a registry form: one reversible declaration that parses an
 existing file's locator into a number and renders the locator of a newly minted entry.
 
     template := part+
@@ -239,7 +239,7 @@ def title_field(text: str, policy: str = DEFAULT_POLICY) -> str:
 
 
 class BoundTemplate:
-    """A template with `{PREFIX}` replaced by a registry's prefix: parse and render (UG-16.1). A locator stating one of the
+    """A template with `{PREFIX}` replaced by a registry's prefix: parse and render. A locator stating one of the
     registry's `former` prefixes parses as one stating its prefix (ADR-1.2), so a file a former prefix named stays
     bound; a locator renders under the prefix alone."""
 
@@ -288,7 +288,7 @@ class BoundTemplate:
         return re.fullmatch("".join(pieces), fold_key(component)) is not None
 
     def parse(self, locator: str) -> Outcome:
-        """The locator's outcome (UG-16.1). Where the number field would read a date lead, four digits reading 1900 to
+        """The locator's outcome. Where the number field would read a date lead, four digits reading 1900 to
         2099 then `-` and a month 01 to 12, the template does not number the name: `not-numbered`, `dated` (ADR-4.2),
         one reading for every template, declared or a candidate, so every reader agrees."""
         match = self._regex.fullmatch(locator)
@@ -346,7 +346,7 @@ _ASCII_DIGITS = "0123456789"
 
 
 def name_title(title: str, prefixes: tuple[str, ...], number: int) -> str:
-    """The name title of a document for the number `number` (UG-16.2): `title`, its root title heading's text on one
+    """The name title of a document for the number `number`: `title`, its root title heading's text on one
     line, less its id lead. The lead is one of `prefixes`, `-` and ASCII digits reading `number`, or those digits
     alone; then the end of the text; or spaces (U+0020, U+0009), possibly none, one separator among U+2014, U+2013,
     `-`, `:` and `.`, then the end or at least one space; or, after an id written with its prefix, at least one space

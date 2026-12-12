@@ -1,6 +1,6 @@
 """`tessr resolve <address>`: one address, answered against one judged tree, read
 only. Bound or followed: the path, byte range and line range; retired: the id, its reason and, when the ledger names
-its successor, the chain of successors (UG-9.3); released, removed (naming the removing commit), pending, unbound, never
+its successor, the chain of successors; released, removed (naming the removing commit), pending, unbound, never
 allocated, or no such section: refused with its code; history the clone lacks: exit 2."""
 
 from __future__ import annotations
@@ -140,7 +140,7 @@ NO_DRAFT = "no draft of this tree states it"
 
 
 def root_title(entry_id: str, heading: str, former: tuple[str, ...] = ()) -> str:
-    """An entry document's title (UG-4): its root title heading, less the `<id> — ` lead `tessr mint` writes, the id
+    """An entry document's title: its root title heading, less the `<id> — ` lead `tessr mint` writes, the id
     written in its declared prefix or in a `former` one (ADR-1.2), as a heading minted before a prefix change holds it."""
     number = entry_id.rpartition("-")[2]
     for written in (entry_id, *(f"{prefix}-{number}" for prefix in former)):
@@ -215,7 +215,7 @@ def superseded_by(state: DesiredState, tree: Tree, index: DerivedIndex, judge: C
 
 def above_view(state: DesiredState, head: ledger.LedgerHead | None, number: int | None) -> int | None:
     """The counter of a registry's ledger in this clone's view when `number`, a number a file name or a row key
-    states, stands above it in a clone of a remote (UG-10.2, UG-1.2); None in local mode, for no stated number, at
+    states, stands above it in a clone of a remote; None in local mode, for no stated number, at
     or below the counter, and with no ledger of the registry in the view (none fetched, or one projected from its
     initialisation), whose absence is reported on its own."""
     if state.local_mode or number is None or head is None or head.projected or number <= head.counter:
@@ -224,7 +224,7 @@ def above_view(state: DesiredState, head: ledger.LedgerHead | None, number: int 
 
 
 def above_view_found(entry_id: str, counter: int, fetched: bool = False) -> str:
-    """The `found` of an unregistered candidate stating a number above the ledger view (UG-1.2): before a fetch, that
+    """The `found` of an unregistered candidate stating a number above the ledger view: before a fetch, that
     it may have been granted; once the ledgers were fetched, the counter alone, the message saying it was never
     granted (ADR-26.2.24.5): a finding never says both."""
     return f"{entry_id} above this clone's ledger view at counter {counter}" if fetched else \
@@ -314,7 +314,7 @@ def fetched_unknown(entry_id: str) -> str:
 
 
 ABOVE_VIEW_PLAN_NEXT = wire.FETCH_NEXT
-"""The `next` of an adoption plan holding an assignment stating a number above the ledger view (UG-2.1): the fetch
+"""The `next` of an adoption plan holding an assignment stating a number above the ledger view: the fetch
 alone; the plan's text says, on a line of its own, what a number still above after it is
 (`wire.ABOVE_VIEW_PLAN_AFTER`)."""
 
@@ -481,7 +481,7 @@ def listing_debt(text: str, tree: str) -> str:
 def unknown_next(state: DesiredState, registry: Registry | GlobalRegistry, head: ledger.LedgerHead | None, number: int,
                  fetched: bool, vacant: str | None = None, tree: str = WORKTREE, asked: str | None = None,
                  verb: str = "check") -> str:
-    """The one action of an id with no ledger row (ADR-26.2.24.7, UG-1.2, UG-20.3). `vacant`, the registry's
+    """The one action of an id with no ledger row (ADR-26.2.24.7). `vacant`, the registry's
     `vacant_next` when it holds no Entry, is the `next:` whatever else holds (AC-341). Above the Ledger view of a
     clone of a remote (`unfetched_above`) and before any fetch, the fetch and the judgement that states it: for a
     Citation, `refetch` of the request's `tree`; for a refused read, `verb` (`resolve` or `brief`) of the Address as
@@ -643,7 +643,7 @@ def _addressed(index: DerivedIndex, tree: Tree, registry: Registry, base: dict[s
                key: str | None, segmented: bool) -> dict[str, Any]:
     """The answer for `base["address"]` in the document of the entry `base["id"]`, its file at `path` (a file
     registry's row `key`) in `state`: the node's kind, lines and bytes, or the refusal of a document holding form
-    errors, of a wrong case, or of a section the document does not hold (UG-20.3), whose `expected` counts every
+    errors, of a wrong case, or of a section the document does not hold, whose `expected` counts every
     addressable node of the Entry, its own Address included."""
     entry_id, target = base["id"], base["address"]
     table = index.entry_addresses(registry, tree.shown(path), entry_id, key)

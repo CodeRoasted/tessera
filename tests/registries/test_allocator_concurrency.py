@@ -1,5 +1,5 @@
 """AC-8 atomic mint across two clones and branches, AC-9 atomic mint through one engine, group commit
-(UG-10.2) and fairness between two clones.
+ and fairness between two clones.
 
 AC-8 and AC-9 run against a local bare remote with no retry by the harness: every call must succeed.
 They also print mint latency (wall time per mint as seen by a client) and the number of ledger
@@ -36,7 +36,7 @@ SINGLE_MINTS = int(os.environ.get("TESSR_SINGLE_MINTS", "200"))
 FAIRNESS_SECONDS = float(os.environ.get("TESSR_FAIRNESS_SECONDS", "20"))
 REF = "refs/tessera/alloc/dec"
 AC8_ANSWER_SECONDS = 90.0
-"""The answer bound each of AC-8's engines names: the default retry budget's, twice the sum of 30 s and 15 s (UG-21.1),
+"""The answer bound each of AC-8's engines names: the default retry budget's, twice the sum of 30 s and 15 s,
 so the series runs at the default budget, which no environment of the harness raised."""
 
 

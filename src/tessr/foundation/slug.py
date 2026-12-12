@@ -47,7 +47,7 @@ def category_class(code: int) -> str:
 
 def word_character(char: str) -> bool:
     """A word character by the pinned Unicode 15.0 table: `_`, or a letter (L*), a mark (M*) or a number (N*);
-    never the interpreter's `\\w`, whose Unicode version follows the Python release (UG-4)."""
+    never the interpreter's `\\w`, whose Unicode version follows the Python release."""
     return char == "_" or category_class(ord(char)) in _KEPT_CLASSES
 
 

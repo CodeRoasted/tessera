@@ -1,4 +1,4 @@
-"""An engine's start against a refused engine lock (AC-236, UG-21.1). A refusal is not proof that an engine serves the clone: a
+"""An engine's start against a refused engine lock (AC-236). A refusal is not proof that an engine serves the clone: a
 client waiting for its engine probes the lock (`held()`), taking it for an instant, and an engine starting in that
 instant is refused too. So the engine tries the lock again for a bounded window before it reports another engine.
 
@@ -23,7 +23,7 @@ from tessr.foundation.runtime import Runtime
 
 REFUSAL = "another engine already serves this clone"
 STAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z"
-"""The UTC time every line of the engine log starts with, followed by one space (UG-19.1)."""
+"""The UTC time every line of the engine log starts with, followed by one space."""
 LAST_ATTEMPT = 11
 """The most lock attempts a refused start makes: one at start, then each at least `SPACING_SECONDS` after the one
 before."""

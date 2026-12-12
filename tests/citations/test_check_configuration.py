@@ -106,7 +106,7 @@ def expect(world, repo: Path, argv: tuple[str, ...], line: str, configuration: d
 
 
 def check_stamp(world, repo: Path, *argv: str) -> tuple[str | None, dict]:
-    """The configuration line of `check`'s stamp block (UG-7.1) and its `--json` configuration, less its `baseline`,
+    """The configuration line of `check`'s stamp block and its `--json` configuration, less its `baseline`,
     which is null on these fixtures: they declare no identity baseline (UGD-7.1)."""
     text, data = world.tessr(repo, "check", "--verbose", *argv), world.tessr(repo, "check", *argv, "--json")
     configuration = dict(data.json()["configuration"])
@@ -200,7 +200,7 @@ def test_ac141_check_alone_names_a_changed_ignore_list_and_no_verb_names_the_mov
     """The default branch's commit C holding a valid `.tessera/ignore.toml`: the working tree changing it and
     `citations.exclude` makes `check`'s line name both files in byte order, and `brief`'s, `resolve`'s and `status`'s
     the configuration file alone, `brief` and `resolve` reading no ignore list; changing it alone makes `check`'s line
-    name it, then its list-only clause (UG-7.3), and every other line carry no clause; a `.tessera/moves` the working
+    name it, then its list-only clause, and every other line carry no clause; a `.tessera/moves` the working
     tree adds, read from the Judged tree only, is named by no line."""
     repo, _ = lines_fixture(world)
     write_lf(repo / ".tessera/ignore.toml", IGNORED.format(reason="A rename kept for now."))

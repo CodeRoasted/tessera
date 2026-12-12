@@ -1,5 +1,5 @@
 """AC-298: `tessr check` prints its verdict as the first line of its standard output, with the count of findings and of
-files (ADR-26.2.13, UG-7.1).
+files (ADR-26.2.13).
 
 The verdict is the CLI's rendering of the judgement the engine answers, so it is proved here through real processes.
 Every expected line is written out literally from the criterion, never computed by the rule it tests. The order of the

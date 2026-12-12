@@ -1,4 +1,4 @@
-"""The prompt hint's name class and its labelled line (ADR-22.2, ADR-23.2.1, UG-6.3, RUL-152): AC-201's clauses on the
+"""The prompt hint's name class and its labelled line (ADR-22.2, ADR-23.2.1, RUL-152): AC-201's clauses on the
 longest name and the path rule, and AC-202's clauses on the notice, each on the fixture both name: a Global registry
 binding `Tasks`, `Registry`, `Global registry` and `Ledger`, beside `DOC-14` titled "The LSP door and editors", `DOC-15`
 titled `a` and twenty `é`, `DR-5` titled "Wire format" and no `DR-50`, and `DEC-1`, `DEC-2` and `DEC-3`, the first two

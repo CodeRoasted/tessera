@@ -1,4 +1,4 @@
-"""AC-205: the prompt hint's hook process, timed whole, on one repository (ADR-22, UG-6.3).
+"""AC-205: the prompt hint's hook process, timed whole, on one repository (ADR-22).
 
     python3 tools/measure/hint_latency.py <repository> <prompts.json> [--src <tessr/src>] [--edit <path>]
         [--hook-command <command>] > <record.json>

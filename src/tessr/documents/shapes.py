@@ -1,7 +1,7 @@
-"""Entry shapes (UG-14.1, ADR-21): the written contract of a registry's entries, read through its form.
+"""Entry shapes (ADR-21): the written contract of a registry's entries, read through its form.
 
-- **The declaration** (`Shape`, `shape_of`): a registry's `[registries.<key>.shape]` table (UG-14.1), its fields, its
-caps (UG-14.4), `cited_from` (UG-14.4) and `enforce` (UG-14.3).
+- **The declaration** (`Shape`, `shape_of`): a registry's `[registries.<key>.shape]` table, its fields, its
+caps, `cited_from` and `enforce`.
 - **The reading** (`fields_of`): the field lines of an entry's lead, each with its value (the rest of the line and
   the lines that continue its paragraph up to the next field-shaped line, each trimmed, joined with one space, one
   final full stop dropped; or the block below it up to the next field-shaped line when the rest is empty) and the
@@ -9,9 +9,9 @@ caps (UG-14.4), `cited_from` (UG-14.4) and `enforce` (UG-14.3).
 - **The judgement** (`judge_entry`): one entry's `E-SHAPE-SECTION`, `E-SHAPE-FIELD` and `E-SHAPE-LINES` findings,
   each located by its line and column in the bytes read; a section is a direct child heading of the root, matched by
   its title (label syntax removed, NFC) and its label as the document form reads them. A value's citations are the
-  caller's: UG-8.1's scanner belongs to the
+  caller's: the citation scanner belongs to the
   citations domain.
-- **The skeleton** (`skeleton`, UG-14): what `mint` writes after the entry's heading.
+- **The skeleton** (`skeleton`): what `mint` writes after the entry's heading.
 
 Pure: bytes, a declaration and a form in, findings out."""
 
@@ -66,7 +66,7 @@ class SectionRule:
 
 @dataclass(frozen=True)
 class Shape:
-    """A registry's entry shape (UG-14.1); `cited_from` None is the default policy (UG-14.4)."""
+    """A registry's entry shape; `cited_from` None is the default policy."""
 
     enforce: str = ENFORCE_ALL
     headings: str = HEADINGS_OPEN
@@ -248,7 +248,7 @@ _ANY_MARKER = re.compile(rf"\*\*([A-Z](?:[A-Za-z0-9 '-]{{0,30}}[A-Za-z0-9'-])?){
 
 def field_names(outline: Outline) -> list[str]:
     """The names of every `**<Name>:**` line of the lead that a field name could be, in line
-    order, each once: what `detect` observes before any field is declared (UG-14.1)."""
+    order, each once: what `detect` observes before any field is declared."""
     first_line, lead_end = outline.root_end_line + 1, outline.lead_end
     out: list[str] = []
     for block in outline.document.root.children:
@@ -326,7 +326,7 @@ class Finding:
     next: str
     rule: str = ""
     rewrite: tuple[int, int, int, str, str] | None = None
-    """The one rewrite its `next:` names (`tessr fix`, UG-14): (line, start, end, old, new), characters of the
+    """The one rewrite its `next:` names (`tessr fix`): (line, start, end, old, new), characters of the
     decoded line; a `granted` field's day only."""
 
 
@@ -376,7 +376,7 @@ BLOCK_IGNORED = "; the lines below are read only for a text field"
 
 
 def _empty(field: FieldLine, rule: FieldRule) -> str | None:
-    """`found` for a field line holding no value (UG-14.2), None when it holds one: nothing after the label and, for a
+    """`found` for a field line holding no value, None when it holds one: nothing after the label and, for a
     `text` field, no block below it either; for any other kind, whatever follows, the lines below named as unread
     when a block does."""
     if not field.block:
@@ -388,7 +388,7 @@ def _empty(field: FieldLine, rule: FieldRule) -> str | None:
 
 
 def write_one(rule: FieldRule, facts: EntryFacts) -> str:
-    """The `next:` of a field holding no value (UG-14.2): how to write one, by kind."""
+    """The `next:` of a field holding no value: how to write one, by kind."""
     label = f"**{rule.name}:**"
     if rule.value == TEXT:
         return f"write the value after the field's name, or in the lines below it: {label} <text>"
@@ -528,7 +528,7 @@ def _sections(shape: Shape, outline: Outline, facts: EntryFacts, shift: int, roo
 
 def _day_rewrite(rule: FieldRule, field: FieldLine, outline: Outline, facts: EntryFacts, shift: int
                  ) -> tuple[int, int, int, str, str] | None:
-    """The one rewrite of a `granted` field line that does not hold the day its ledger records (UG-14, ADR-8.2's fix
+    """The one rewrite of a `granted` field line that does not hold the day its ledger records (ADR-8.2's fix
     plan): the rest of the line after the label becomes one space and the day, as `mint` and `sync` write it. None
     for any other kind, when the ledger records no day, and for a value continued onto later lines, which has no
     one-line rewrite."""
@@ -594,7 +594,7 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
     return sorted(out, key=lambda finding: (finding.line, finding.column))
 
 
-# -- the skeleton a mint writes (UG-14) -------------------------------------------------------------------
+# -- the skeleton a mint writes -------------------------------------------------------------------
 
 def section_heading(rule: SectionRule, form: DocumentForm | None, entry_id: str) -> str:
     """A declared section's heading text as a mint writes it in the entry `entry_id`: a labelled section

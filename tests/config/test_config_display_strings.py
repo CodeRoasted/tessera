@@ -1,4 +1,4 @@
-"""A display string (UG-15.3, AC-265): `registries.<key>.title`, each of `registries.<key>.names`, `global.title` and a
+"""A display string (AC-265): `registries.<key>.title`, each of `registries.<key>.names`, `global.title` and a
 shape section's `title` hold 1-80 characters, no control character (U+0000-U+001F, U+007F-U+009F), no U+2028 or
 U+2029, and neither start nor end with a space separator (category Zs) or U+FEFF. The schema states it once, as
 `$defs.displayString`: a pattern whose code points are listed and, beside it, the rule in words; the loader's
@@ -19,7 +19,7 @@ from tessr.config.config import _anchored, load_schema
 CONTROL = {*range(0x00, 0x20), *range(0x7F, 0xA0), 0x2028, 0x2029}
 """The code points a display string never holds: the C0 and C1 controls, DEL, and the line and paragraph separators."""
 SPACE_SEPARATORS = {0x0020, 0x00A0, 0x1680, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000}
-"""Category Zs of Unicode 15.0, the pinned table (UG-15.3)."""
+"""Category Zs of Unicode 15.0, the pinned table."""
 EDGE = SPACE_SEPARATORS | {0xFEFF}
 """The code points a display string neither starts nor ends with."""
 
@@ -29,7 +29,7 @@ RULE = "a display string: 1 to 80 characters, no control character, no space or 
 
 
 def display_string_nodes() -> dict[str, dict]:
-    """The four schema nodes UG-15.3 makes display strings, by the key they validate."""
+    """The four schema nodes that are display strings, by the key they validate."""
     defs = load_schema()["$defs"]
     registry = defs["registries"]["properties"]["registries"]["additionalProperties"]["properties"]
     return {"registries.<key>.title": registry["title"], "registries.<key>.names[]": registry["names"]["items"],
@@ -42,7 +42,7 @@ def display_string() -> dict:
 
 
 def is_display_string(text: str) -> bool:
-    """UG-15.3's rule, written from its words rather than from the schema's pattern."""
+    """The display-string rule, written from its words rather than from the schema's pattern."""
     return (1 <= len(text) <= 80 and not any(ord(char) in CONTROL for char in text)
             and ord(text[0]) not in EDGE and ord(text[-1]) not in EDGE)
 

@@ -15,7 +15,7 @@ answers every question:
   prefixes  every prefix the registry was declared under, one per line, in the order first seen (UGD-17); written
             on the initial commit, carried by every later commit, and stamped on an existing head that lacks the
             declared prefix by a commit whose op is `prefix <P>`
-  superseded one line per retired row that names its successor (UGD-17, UG-9.3), sorted by number: `<n>\t<address>`;
+  superseded one line per retired row that names its successor (UGD-17), sorted by number: `<n>\t<address>`;
             present once a row names one, carried by every later commit; a head without it names none
   map       the grants of drafts (RUL-153): one `draft\t<Provisional id>\t<final id>` line per draft a sync
             granted its number, sorted by UTF-8 bytes, present once a draft is synced and carried by every later
@@ -134,7 +134,7 @@ def cleared_ref(remote: str) -> str:
 
 
 def fetch_argv(remote: str, branch: str) -> tuple[str, ...]:
-    """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2, UG-17.1): `--prune`, `remote`, the default branch
+    """The arguments of `tessr system fetch`'s one `git fetch` (ADR-2.2): `--prune`, `remote`, the default branch
     `branch` into its remote-tracking ref, then the refspecs `tessr mint` fetches (`fetch_refspecs`), in that order."""
     return ("fetch", "--prune", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", *fetch_refspecs(remote))
 
@@ -289,7 +289,7 @@ class LedgerHead:
 
     @property
     def binds_names(self) -> bool:
-        """Whether the head holds a names record, which only the global registry's ledger writes (UG-12.1): every
+        """Whether the head holds a names record, which only the global registry's ledger writes: every
         number it grants binds a name, so a global ledger that owns a number holds one."""
         return bool(self.names)
 
@@ -396,7 +396,7 @@ def parse_superseded(data: bytes) -> Superseded | None:
 
 
 def with_successor(records: Superseded, number: int, address: str) -> Superseded:
-    """`records` with `address` the successor of `number`: a correction replaces its row's line (UG-9.3), and the
+    """`records` with `address` the successor of `number`: a correction replaces its row's line, and the
     commits before it keep the earlier one."""
     return tuple(sorted((*(record for record in records if record[0] != number), (number, address))))
 
@@ -677,7 +677,7 @@ def build_reset(git: Git, registry: str, parents: tuple[str, ...], counter: int,
                 superseded: Superseded, released: list[int], clone_id: str, nonce: str,
                 drafts: tuple[DraftPair, ...] = (), start: str | None = None, names: tuple[NameBinding, ...] = (),
                 unbound: tuple[tuple[int, str], ...] = (), acts: tuple[Recorded, ...] = ()) -> BuiltCommit:
-    """A reset commit E of epoch `epoch` (UG-18.2): its parents in order, the whole table `rows` with each row's
+    """A reset commit E of epoch `epoch`: its parents in order, the whole table `rows` with each row's
     grant day in `granted`, each retired row's successor in `superseded`, the map's grants `drafts`, the horizon in force
     `start` (ADR-6.2), the op `reset <k>` then one `release <n>` per number in `released`; for the Global registry, its
     names record `names` and one `unbind-name <n> <name>` line per binding of `unbound` voided (ADR-34.2.4); and the
@@ -969,7 +969,7 @@ def require_heads(git: Git, commits: dict[str, str]) -> dict[str, LedgerHead]:
 
 def foreign_head(registry: str, commit: str, head: LedgerHead | None) -> TesseraError | None:
     """None when `head`, read at `commit` (`read_head`), is the ledger head of `registry`; else the refusal naming its
-    ref (`E-ALLOC-REGRESSION`, UG-17.5). A commit that is no Tessera ledger commit, any of whose files does not parse
+    ref (`E-ALLOC-REGRESSION`). A commit that is no Tessera ledger commit, any of whose files does not parse
     or that holds rows and no `granted` file (ADR-1.2, ADR-34.2.5), names the reset's plan, which takes it as a parent
     it reads no row from, so nothing is forced; another registry's ledger names the push of this one's last commit."""
     if head is not None and head.registry == registry:

@@ -1,4 +1,4 @@
-"""The ignore list (UG-7.3, ADR-11): `.tessera/ignore.toml`, the findings a project judges false positives, each
+"""The ignore list (ADR-11): `.tessera/ignore.toml`, the findings a project judges false positives, each
 named by code, path and address, with a count and a reason. Two lists are read, the default branch's and the judged
 tree's: the entries that apply are their intersection (the lower count, the judged tree's reason), or the judged
 tree's own list when the tree differs from the default branch's commit only at that file. `check` ignores each
@@ -156,7 +156,7 @@ class Applying:
 
 
 def applying(default: tuple[Entry, ...], judged: tuple[Entry, ...], list_only: bool) -> dict[Finding, Applying]:
-    """The entries that apply (UG-7.3): the judged tree's own list for a list-only tree, else the findings both
+    """The entries that apply: the judged tree's own list for a list-only tree, else the findings both
     lists hold, with the lower count and the judged tree's reason."""
     if list_only:
         return {entry.finding: Applying(entry.count, entry.reason) for entry in judged}

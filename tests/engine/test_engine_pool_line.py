@@ -1,5 +1,5 @@
 """AC-250: the attribution pool shares its workers among the requests waiting: a hook-sized request is not queued
-behind a full build (UG-19.2).
+behind a full build.
 
 The three pool cases run on a pool of this process, each blame replaced by a task that holds its worker until the test
 ends it and records the order tasks start in; the test ends the running task that started earliest, waits for the
@@ -236,7 +236,7 @@ BUILT_IN = "trace: built-in: git "
 
 
 def _workers(repo: Path, engine: subprocess.Popen) -> int:
-    """w, the attribution workers the engine's start line names (UG-21.3)."""
+    """w, the attribution workers the engine's start line names."""
     found = [int(match["workers"]) for line in log_lines(repo) if (match := WORKERS.match(line))
              and int(match["pid"]) == engine.pid]
     assert len(found) == 1, f"engine {engine.pid} named its workers {len(found)} times: {log_lines(repo)[-5:]}"

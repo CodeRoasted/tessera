@@ -1,4 +1,4 @@
-"""A client sends no body to and takes no answer from a peer that does not prove its engine's key (UG-21.1, the client
+"""A client sends no body to and takes no answer from a peer that does not prove its engine's key (the client
 authenticates its engine; AC-241; found by an audit of 2026-11-05).
 
 The clone's `engine.json` is stale: it names port P and a key no live engine holds, as an engine that died

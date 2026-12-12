@@ -1,4 +1,4 @@
-"""The cite-from policy (UG-14.4, ADR-21): AC-161. A registry's `shape.cited_from` names the places its entries may
+"""The cite-from policy (ADR-21): AC-161. A registry's `shape.cited_from` names the places its entries may
 be cited from, its own entries always admitted; absent, a durable registry may be cited from anywhere and a temporary
 one from the entries of every temporary registry (rooting, AC-128). A citation from a place the policy does not admit
 is `E-CITE-FROM` in a staged tree and in a commit, allowed in the working tree."""
@@ -198,7 +198,6 @@ path = "docs/memos"
 
 
 def drafting(world, repo: Path) -> None:
-    """`repo` on the branch `work`, drafting every act, its line `drafting` committed (UG-3)."""
     world.git(repo, "checkout", "-q", "-b", "work")
     started = world.tessr(repo, "draft", "start")
     assert started.code == 0, started.out
@@ -217,7 +216,7 @@ def minted(world, repo: Path, registry: str, title: str) -> str:
 def test_ac161_a_draft_is_judged_from_its_registry(world):
     """A draft is the entry of its registry its final id will be (ADR-34.2.11.1): a draft of notes, a file named after
     its Provisional id, cites DEC-1 as NOTE-1 does, which adr's policy admits; a draft of memos and a drafted row of
-    tasks cite it from places that policy does not admit, each refused under its Provisional id (UG-14.4)."""
+    tasks cite it from places that policy does not admit, each refused under its Provisional id."""
     repo = repo_with(world, REGISTRIES + MEMOS, name="drafted")
     drafting(world, repo)
     note, memo = minted(world, repo, "notes", "Drafted note"), minted(world, repo, "memos", "Drafted memo")
@@ -250,7 +249,7 @@ def test_ac161_a_draft_is_judged_from_its_registry(world):
 def test_ac161_a_draft_written_in_a_former_prefix_is_refused_under_its_declared_id(world):
     """A drafted row of tasks whose heading writes the prefix tasks had before its change, JOB, is read in the declared
     one, WORK (ADR-1.2, ADR-2.2): its citation of DEC-1, from a place adr's policy does not admit, names the citer by
-    the Provisional id in WORK, the id its validation grants from (UG-14.4)."""
+    the Provisional id in WORK, the id its validation grants from."""
     repo = repo_with(world, name="former")
     drafting(world, repo)
     task = minted(world, repo, "tasks", "Drafted task")

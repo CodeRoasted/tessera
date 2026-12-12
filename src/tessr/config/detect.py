@@ -1,9 +1,10 @@
-"""Autodetection on demand (UG-2.1, UG-14.1): propose a registry's file-name template
+"""Autodetection on demand: propose a registry's file-name template
 from its files, its `exclude` patterns, its document form from its documents, and, for `detect`, its entry shape
-from its entries (UG-14.1), and `check_links = false` for a registry discovered over documents holding a link C5 would refuse (UGD-2), as
+from its entries, and `check_links = false` for a registry discovered over documents holding a link C5 would refuse
+(UGD-2), as
 the declaration diff that writes them, and the command renaming each file whose name states a number the proposed
 template does not render, or the reason it is withheld (`renames`, UGD-2). Shared by `tessr init` and `tessr setup detect`,
-and by `adopt`'s judgement of a name the declared template does not number (`stated_number`, UG-2.1).
+and by `adopt`'s judgement of a name the declared template does not number (`stated_number`).
 
 The proposal is a function of the listed files' names and bytes and the declaration only; the renames also read the
 ledger and the paths the working tree holds, through the `Worktree` `renames` is given."""
@@ -98,7 +99,7 @@ def candidates(locators: list[str], prefix: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Stated:
-    """The number a candidate template other than the declared one reads from a name (UG-2.1): the template, the
+    """The number a candidate template other than the declared one reads from a name: the template, the
     number, and the digit run it read."""
 
     template: str
@@ -110,7 +111,7 @@ def stated_number(declared: str, prefix: str, locator: str) -> Stated | None:
     """The first candidate template other than `declared`, in the fixed order with each W read from the locator as
     `candidates` reads it, that numbers `locator`, the number it reads and the digits it read them from; None
     when none does. For a locator `declared` does not number, it is the number its name states under a template the
-    registry does not declare (UG-2.1)."""
+    registry does not declare."""
     for candidate in candidates([locator], prefix):
         if candidate == declared:
             continue
@@ -313,7 +314,8 @@ class Proposal:
         """Each file of `paths` in order: `excluded` for one the proposed `exclude` of `registry` (the registry as
         proposed) covers, judged by no template (UGD-2); else its outcome under the proposed template, with `stated`,
         for a file it does not number whose name another candidate numbers, that template and number, and the proposed
-        template that does not number it (`adopt` refuses the file, UG-2.1, ADR-26.2.24.5), else None. A file whose number field, under the proposed template or a candidate, would read
+        template that does not number it (`adopt` refuses the file, ADR-26.2.24.5), else None. A file whose number
+        field, under the proposed template or a candidate, would read
         a date lead is `date`, its `stated` None: no template reads a date as a number (ADR-4.2). A file it does not
         number whose name states an id of another numbering carries that id, `states` (`states_foreign`, ADR-5.2)."""
         judged = dict(self.rows)
@@ -517,11 +519,11 @@ def _form_errors(documents: list[_Document], placeholder: str, form: DocumentFor
 
 
 def propose_form(registry: Registry, documents: list[tuple[str, bytes]]) -> FormProposal:
-    """The document form proposal of UG-14.1: per node kind, the first candidate rule with the most matches,
+    """The document form proposal: per node kind, the first candidate rule with the most matches,
     when it matches at least half of that kind's nodes and the documents read under it raise no
     E-FORM-LABEL; a heading rule is `required` when it matches every non-root heading. Then the identity-qualified
     heading rule of ADR-4.2 (`_identity`). A declared form under which every document reads without a form error is
-    kept (the incumbent, as UG-2.1 keeps a declared template). The plain rules together must also read cleanly, else
+    kept (the incumbent, as a declared template is kept). The plain rules together must also read cleanly, else
     none is proposed. Each document is read as its own entry, the id `registry`'s template gives it."""
     placeholder = registry.entry_id(1)
     read = []
@@ -651,7 +653,7 @@ def _coverage(form: DocumentForm, nodes: list[list[tuple[str, str]]]) -> tuple[R
 
 # -- editing one value of a TOML file, every other byte kept ------------------------------------------
 #
-# The editor reads the file statement by statement, each value to its end across lines (UG-16.2), so no line inside
+# The editor reads the file statement by statement, each value to its end across lines, so no line inside
 # a multi-line array or string is taken for a table header or a key. It is given text tomllib has read, and every
 # edit is read back: a scan that went wrong shows as a read-back that differs, `E-ENGINE-INTERNAL`.
 
@@ -949,7 +951,7 @@ def set_storage_key(text: str, key: str, name: str, value: str | list[str] | Non
 
 def rewrite_patterns(text: str, name: str, old: str, new: str) -> str:
     """`text` (a registries.toml) with each `citations.<name>` pattern (`exclude`, `history` or `debt`) whose prefix is `old`
-    re-rooted at `new` (UG-16.2): that pattern's string, and only it, replaced by its new value as a basic string,
+    re-rooted at `new`: that pattern's string, and only it, replaced by its new value as a basic string,
     whatever its spelling; every other byte kept, the other patterns, commas, line breaks and comments included. The
     list is found in the `[citations]` table, a dotted `citations.<name>` line or the inline `citations = { ... }`."""
     expected = tomllib.loads(text)
@@ -1231,7 +1233,7 @@ def _document_block(key: str, form: DocumentForm) -> str:
 def _set_registry_table(text: str, key: str, name: str, block: str | None, value: dict[str, Any] | None,
                         planned: str) -> str:
     """`text` (a registries.toml) with registry `key`'s `name` sub-table (`document` or `shape`) replaced by `block`
-    (None: removed), through the statement reader (UGD-2, UG-16.2).
+    (None: removed), through the statement reader (UGD-2).
 
     Every `[registries.<key>.<name>]` table and `[[registries.<key>.<name>.*]]` table is removed, each from its header
     to its last statement and the blank lines after it; `block` is written after the last statement of the registry's
@@ -1303,7 +1305,7 @@ def _rule_toml(rule: LabelRule) -> dict[str, Any]:
     return out
 
 
-# -- the entry shape (UG-14.1) ----------------------------------------------------------------------------------
+# -- the entry shape ----------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class ShapeEntry:
@@ -1383,7 +1385,7 @@ def _merged(orders: list[list[Any]], items: list[Any]) -> list[Any]:
 
 
 def _fields(entries: list[ShapeEntry], registry_of, names_key: str | None) -> tuple[FieldRule, ...]:
-    """The fields a proposal declares (UG-14.1). A field's `cites` is the one registry every Citation in its values
+    """The fields a proposal declares. A field's `cites` is the one registry every Citation in its values
     belongs to, never the global registry (`names_key`): `cites` judges addresses, a name is cited by writing it, and
     `setup validate` refuses that key there (S10), so a proposal holding it would be refused as written."""
     seen: dict[str, int] = {}
@@ -1489,7 +1491,7 @@ def _facts(registry: Registry, entry: ShapeEntry, owners: dict[str, str], grante
 
 def propose_shape(registry: Registry, entries: list[ShapeEntry], owners: dict[str, str],
                   granted: dict[str, str], names_key: str | None) -> ShapeProposal | None:
-    """UG-14.1: for a registry declaring no shape, the fields and sections its entries hold (never a cap, an `enum`,
+    """For a registry declaring no shape, the fields and sections its entries hold (never a cap, an `enum`,
     a `granted` field or `cited_from`), `headings = "closed"` when nothing else stands, `enforce = "new"` when the
     proposal would refuse an entry; for a registry declaring one, each rule with the entries it refuses. A registry
     of table rows, or one with no entry, gets None. `owners` is each declared prefix's registry key, `granted` each

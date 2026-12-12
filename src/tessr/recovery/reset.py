@@ -1,4 +1,4 @@
-"""`tessr ledger reset` (UG-18): a red button that starts a registry's bindings over without ever handing out a
+"""`tessr ledger reset`: a red button that starts a registry's bindings over without ever handing out a
 number twice.
 
 The plan reads the remote ledger head and the registry's reset refs (`ls-remote`, then a fetch of objects only:
@@ -53,7 +53,7 @@ WITNESSES = (("W1", "histories"), ("W2", "high-water mark"), ("W3", "reset refs"
 
 @dataclass(frozen=True)
 class Document:
-    """A released row's document in the default branch's tree (UG-18.2): the number the row records, its path, its
+    """A released row's document in the default branch's tree: the number the row records, its path, its
     bytes (None when the tree holds neither the locator nor a proven move, nor for a file registry the row's key), and
     for a file registry its row under the locator's key."""
 
@@ -84,7 +84,7 @@ def fetched_reset_prefix(remote: str, registry: str) -> str:
 
 
 def digest_of(plan: dict[str, Any]) -> str:
-    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest (UG-18.1 R2)."""
+    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest."""
     body = {key: value for key, value in plan.items() if key != "digest"}
     return hashlib.sha256(canonical_json(body)).hexdigest()[:DIGEST_HEX]
 
@@ -155,7 +155,7 @@ def read_back(git: Git, state: DesiredState, names: list[str], what: str) -> dic
 
 
 def states_number(registry: Registry, row: Row) -> bool:
-    """Whether the row's locator states its number (UG-18.2): a directory registry's template numbers the file n,
+    """Whether the row's locator states its number: a directory registry's template numbers the file n,
     or a file registry's row key is the id."""
     if registry.is_file:
         return row.locator == LOCATOR_MARK + registry.entry_id(row.number)
@@ -210,7 +210,7 @@ class Reset:
 
     def _parents(self, key: str, remote_head: str | None, seen: str | None,
                  include: tuple[str, ...]) -> tuple[list[tuple[str, str, LedgerHead | None]], dict[str, tuple[str, ...]]]:
-        """E's parents in order (UG-18.2); a candidate equal to or an ancestor of an earlier parent adds no history and
+        """E's parents in order; a candidate equal to or an ancestor of an earlier parent adds no history and
         is left out. The Ledger's own head, the remote's or in Local mode the clone's, that is no Tessera ledger commit
         is a parent E reads no row from (ADR-34.2.5), its head None: E is its child, so the push is a fast-forward
         and nothing is forced; it is answered with the nearest ancestors of it that are ledger commits of the
@@ -495,7 +495,7 @@ class Reset:
                     ledger.joined_acts(heads, rows.values(), joined.names, joining.entry_of(joined)))
 
     def _documents(self, registry: Registry, recorded: list[Row], rows: tuple[Row, ...]) -> dict[str, "Document"]:
-        """The document of each released row's locator (UG-18.2), as the default branch's tree at the commit the plan
+        """The document of each released row's locator, as the default branch's tree at the commit the plan
         reads holds it: a directory registry's file at the locator, or at the path git proves it moved to; a file
         registry's row under its key. `rows` are E's rows, whose locators are no move target."""
         if not recorded or self.state.coordinate is None:
@@ -585,7 +585,7 @@ class Reset:
     @staticmethod
     def _rows(registry: Registry, heads: list[LedgerHead], history: dict[str, tuple[int, int, tuple[Row, ...]]],
               numbers: set[int]):
-        """Every number of H gets exactly one row of E (UG-18.2), judged on each history's latest record."""
+        """Every number of H gets exactly one row of E, judged on each history's latest record."""
         rows: dict[int, Row] = {}
         kept: list[int] = []
         retired: list[int] = []
@@ -715,7 +715,7 @@ class Reset:
 
     def _lost(self, key: str, plan: Plan, commit: str, alloc: str, created: str, result: Completed,
               back: dict[str, str | None]) -> TesseraError:
-        """What the read-back shows, never what the push's report said (UG-18.2)."""
+        """What the read-back shows, never what the push's report said."""
         shown = f"read back: {alloc} at {back[alloc] or 'no ref'}, {created} at {back[created] or 'no ref'}"
         landed = [name for name, holds in ((alloc, self._holds(commit, alloc, back[alloc])),
                                            (created, back[created] == commit)) if holds]

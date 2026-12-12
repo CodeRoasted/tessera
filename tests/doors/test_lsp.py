@@ -1,4 +1,5 @@
-"""The LSP door (UG-5.1): AC-83 to AC-87, AC-217, AC-220, AC-221's LSP clause, AC-222 to AC-224, AC-227's agreement of a text's links with
+"""The LSP door: AC-83 to AC-87, AC-217, AC-220, AC-221's LSP clause, AC-222 to AC-224, AC-227's agreement of a text's
+links with
 the semantic tokens, and AC-228's `tessr/terminalLinks`. Every test drives `tessr system lsp`
 over stdio, as an editor does, against a fixture repository (a window of several folders for AC-222), and compares its
 answers with the CLI's (`resolve --json`, `brief --json`, `check`)."""
@@ -924,7 +925,7 @@ def test_ac217_an_unanswered_engine_call_is_null(tmp_path):
     assert [path for _, path, _ in client.requests] == ["/v1/citations"], "the engine was asked, and answered nothing"
 
 
-# -- UG-5.2, terminal links: a terminal whose directory the editor does not know ----------------------------------
+# -- terminal links: a terminal whose directory the editor does not know ----------------------------------
 
 TEXT_LINKS = {"links": [{"address": "DEC-1", "kind": "opens", "start": 4, "end": 9,
                          "card": {"address": "DEC-1", "title": "First", "registry": "dec", "path": "docs/dec/DEC-1.md",
@@ -1269,7 +1270,7 @@ def test_ac220_a_replayed_session_answers_the_same_bytes(world):
 # -- AC-221 -------------------------------------------------------------------------------------------------
 
 def test_ac221_front_matter_cites_and_the_title_heading_defines(world):
-    """UG-8.2 **Front matter**: the entry's id on its title heading line is its definition token (AC-220), every
+    """Front matter: the entry's id on its title heading line is its definition token (AC-220), every
     address in the front matter a citation token (AC-217), the entry's own id included (RUL-130); on the title heading
     line references answer the root, hover and definition `null` (AC-83, RUL-130)."""
     repo = front_matter_repo(world)
@@ -2098,7 +2099,7 @@ def test_ac223_an_unsaved_unallocated_id_reads_red_until_corrected_and_a_moved_f
                  'reason = "A former numbering."\n', CITES_TEXT, [], [written(6, "DEC-007")], id="width-ignored"),
 ])
 def test_ac223_a_refused_citation_follows_the_ignore_list_as_check_applies_it(world, entries, cites, red, silent):
-    """An entry ignores a finding by code, path and address, up to its count in location order (UG-7.3): a routed
+    """An entry ignores a finding by code, path and address, up to its count in location order: a routed
     section citation it names reads as nothing, as `check` ignores it; one whose code is not `check`'s stays red; the
     second `DEC-98` of a file whose entry counts one stays red."""
     repo = refused_repo(world, IGNORED_UNKNOWN + entries, cites)
@@ -2248,7 +2249,7 @@ def grafted(world, repo: Path) -> Path:
         "docs/lexicon.md": {(5, 2)}}, id="info-grafts"),
 ])
 def test_ac223_no_citation_reads_red_where_check_locates_no_refusal_as_history_is_cut(world, history, refusal, red):
-    """UG-7.1 and UG-19.2: in a shallow repository `check` refuses the run as a whole, and with `info/grafts` the
+    """In a shallow repository `check` refuses the run as a whole, and with `info/grafts` the
     identity of cited sections as a whole (the pending `DEC-5` reads shallow there), so `check` locates no refusal at
     those citations, and none reads red; what `check` still refuses where it stands reads red."""
     repo = history(world, refused_repo(world))

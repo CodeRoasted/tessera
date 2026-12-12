@@ -1,4 +1,4 @@
-"""UG-1.2: no `next:` leads to a refusal, or to a final act where a way back exists. Each case prints its `next:`,
+"""No `next:` leads to a refusal, or to a final act where a way back exists. Each case prints its `next:`,
 judges it as printed by AC-39's rules (`support.paste.paste_defects`), runs the command it names through a POSIX
 shell with this build's `tessr` first on the PATH (`run`), and reaches a passing state or a plan.
 

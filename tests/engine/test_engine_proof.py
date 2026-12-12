@@ -1,4 +1,4 @@
-"""The engine proves its key, and only to a request that proved it (UG-21.1, the client authenticates its engine; AC-241):
+"""The engine proves its key, and only to a request that proved it (the client authenticates its engine; AC-241):
 `engine.json` names a key of 32 random bytes; a request is admitted by the client's proof of that key for its nonce,
 the engine's clone id and `$GIT_DIR` (ADR-3.2), method and path, and by nothing else, a bearer credential refused; every answer to a
 request the proof admitted carries the engine's proof, its go-ahead included, and no answer to any other request does;
@@ -322,7 +322,7 @@ def _answer(sock: socket.socket) -> bytes:
 def test_a_refusal_at_the_head_waits_for_its_body_within_its_bound_and_counts_no_peer_gone(world, monkeypatch):
     """A body sent unasked after a 403 at the head is waited for `PEER_WAIT_SECONDS` at most: a client that declares
     one and sends none sees its connection closed at that bound, with its 403. One that resets its connection instead
-    ends the wait. Neither is counted gone before its refusal, which was written (UG-21.3)."""
+    ends the wait. Neither is counted gone before its refusal, which was written."""
     unread, errors, closed = recording_closes(monkeypatch)
     gone: list[connections_module.Connection] = []
     record_gone = connections_module.Connections.gone

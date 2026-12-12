@@ -179,7 +179,7 @@ def test_ac453_a_grant_stays_immediate(world):
 
 
 def test_ac453_a_drafted_line_names_a_decimal_generation_and_a_retirement_holds_no_empty_last_field():
-    """UG-8.4's grammar of a drafted act: its generation in decimal, `0` or a number with no leading zero; a
+    """The grammar of a drafted act: its generation in decimal, `0` or a number with no leading zero; a
     `retire` line's successor may be empty only before a reason. Any other such line is `E-MOVES-LINE`."""
     from tessr.registries import moves as movesfile
 

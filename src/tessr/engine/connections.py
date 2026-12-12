@@ -1,4 +1,4 @@
-"""The engine's defence of its availability against unproven connections (UG-21.1, ADR-3, AC-245): every open connection
+"""The engine's defence of its availability against unproven connections (ADR-3, AC-245): every open connection
 in the order it was accepted, at most N of them, each unadmitted one under one deadline and one size for its whole
 head, the oldest unadmitted one giving way to a new connection when N are open, and the one line a minute counting
 every unadmitted connection closed. A connection's head is read by the serving thread, which watches many connections
@@ -28,23 +28,23 @@ if os.name != "nt":
 
 HEAD_DEADLINE_SECONDS = 5.0
 """An unadmitted connection whose head (request line and headers) is not whole this long after its acceptance is closed
-unanswered (UG-21.1)."""
+unanswered."""
 HEAD_BYTES = 8192
 """An unadmitted connection whose head exceeds this many bytes, from its first byte to the blank line that ends it, is
-closed before its credential is read (UG-21.1)."""
+closed before its credential is read."""
 OWN_DESCRIPTORS = 64
 """The descriptors the engine needs for itself: its lock, log, standard streams, listening socket, index and
 configuration files, `cat-file` processes."""
 DESCRIPTORS_PER_WORKER = 8
-"""The descriptors one worker of the attribution pool needs: one git with its pipes (UG-19.2)."""
+"""The descriptors one worker of the attribution pool needs: one git with its pipes."""
 LEAST_CONNECTIONS = 16
-"""N's floor: the engine serves at least this many connections at once (UG-21.1)."""
+"""N's floor: the engine serves at least this many connections at once."""
 BUDGET_CEILING = 1024
 """The most descriptors the engine budgets: its budget where no per-process limit
 bounds sockets (Windows), where the open-file limit is infinite, and where it is any finite number above this one. The
 engine's own count, not a limit it sets: its process keeps the limit its user set, and so does every git it starts."""
 LINE_SECONDS = 60.0
-"""At most one engine log line per this many seconds counts the unadmitted connections closed (UG-21.3)."""
+"""At most one engine log line per this many seconds counts the unadmitted connections closed."""
 
 DEADLINE = "past the head deadline"
 OVERSIZE = "over the head size"
@@ -115,7 +115,7 @@ class Connection:
 
 GIVE_WAY_SECONDS = 1.0
 """How long the engine waits for a connection that gave way to end, its descriptor and thread freed, before its serving
-loop comes back to it (UG-21.1)."""
+loop comes back to it."""
 
 
 class Connections:

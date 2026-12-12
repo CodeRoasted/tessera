@@ -1,5 +1,5 @@
 """AC-259: a registry is an entry of the global registry under the names its configuration lists, and its title is no
-name (ADR-23.2.6, UG-12.1).
+name (ADR-23.2.6).
 
 Every clause runs the CLI. The first two groups start from the names fixture of AC-252 built with `dec` declaring
 `names = ["Decisions", "DR"]` and a description (`support.names.named_fixture`), so its creation commit binds
@@ -256,7 +256,7 @@ def test_a_registry_declared_with_no_ledger_act_is_unregistered_staged_and_allow
 
 
 def test_the_suggested_adopt_of_a_two_word_name_runs_as_written_when_pasted(world):
-    """UG-20.1: the `next:` of a registry named with two words quotes its operand, so a shell reads it back as one
+    """The `next:` of a registry named with two words quotes its operand, so a shell reads it back as one
     argument (`shlex.split` reads it as a POSIX shell does) and the pasted suggestion runs as written."""
     repo = names_fixture(world)
     prose(world, repo, JOURNAL)

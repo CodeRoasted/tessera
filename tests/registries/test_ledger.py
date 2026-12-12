@@ -1,4 +1,4 @@
-"""The ledger's `superseded` file and `supersede` operation (UGD-17, UG-9.3, ADR-5.2): AC-210, and a head written
+"""The ledger's `superseded` file and `supersede` operation (UGD-17, ADR-5.2): AC-210, and a head written
 before the file, which names no successor. Every remote is a local bare repository."""
 
 from __future__ import annotations

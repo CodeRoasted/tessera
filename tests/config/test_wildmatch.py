@@ -1,4 +1,4 @@
-"""UG-15.3: a storage `exclude` pattern is a git wildmatch pattern relative to the storage path, matched with
+"""A storage `exclude` pattern is a git wildmatch pattern relative to the storage path, matched with
 WM_PATHNAME. The oracle is git itself: each pattern is matched by `tessr.config.wildmatch` and by `git ls-files` under
 the `glob` pathspec magic (wildmatch with WM_PATHNAME, the whole path) over one tree, and the two match sets must be
 equal. The tree is git's index alone, each path an entry of the empty blob and no file written, and git matches it

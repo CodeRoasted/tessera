@@ -1,4 +1,4 @@
-"""A scripted fake of the clone's engine (UG-21.1): it holds the clone's engine lock, names its port in `engine.json`, and
+"""A scripted fake of the clone's engine: it holds the clone's engine lock, names its port in `engine.json`, and
 answers connection `n` with the bytes `script[n]` names, then closes it; no clock decides what it answers. `SILENT` in
 the script keeps that connection open, unanswered, until the fake stops: an engine that accepts and never answers.
 
@@ -10,7 +10,7 @@ entry is written in parts over time, interim answers and a final one. A `Before`
 instead, the go-ahead never given: it closes the connection, resets it, holds it, or answers a final status, and reads
 no body.
 
-The fake holds the key its `engine.json` names, as the engine does (UG-21.1, the client authenticates its engine): the
+The fake holds the key its `engine.json` names, as the engine does (the client authenticates its engine): the
 go-ahead and every status line it writes carry the engine's proof for the request's nonce (`X-Tessera-Proof`, inserted
 after the status line of a script entry that has one), so a script entry is what the engine writes past its proof.
 
@@ -54,12 +54,12 @@ GO_AHEAD = GO_AHEAD_LINE + b"\r\n"
 """The engine's go-ahead: the interim answer after which a client sends a request's body, the engine's proof
 inserted after its status line (`proved`)."""
 KEY = "6b" * 32
-"""The key every fake's `engine.json` names: a fake proves it as the engine proves its own (UG-21.1)."""
+"""The key every fake's `engine.json` names: a fake proves it as the engine proves its own."""
 
 
 def proved(answer: bytes, nonce: str | None, clone: tuple[str, str]) -> bytes:
     """`answer` with the engine's proof for `nonce` and `clone`, the faked clone's id and `$GIT_DIR` (`clone_of`), after
-    its status line, as the engine writes it (UG-21.1); an answer cut within its status line, or a request that named
+    its status line, as the engine writes it; an answer cut within its status line, or a request that named
     no nonce, is written as it is."""
     status_line, crlf, rest = answer.partition(b"\r\n")
     if not crlf or nonce is None:
@@ -68,7 +68,7 @@ def proved(answer: bytes, nonce: str | None, clone: tuple[str, str]) -> bytes:
 
 
 class Before:
-    """A script entry for what the engine does to a request's headers instead of the go-ahead (UG-21.1), its body never
+    """A script entry for what the engine does to a request's headers instead of the go-ahead, its body never
     read: `close` the connection, `reset` it, hold it `silent` until the fake stops, or answer `final`, the bytes of a
     final status, then read to the client's close what it sends, which `Scripted.bodies` records."""
 

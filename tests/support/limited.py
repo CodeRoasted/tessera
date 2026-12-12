@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 STAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z "
-"""The UTC time every line of the engine log starts with (UG-19.1)."""
+"""The UTC time every line of the engine log starts with."""
 START_SECONDS = 30.0
 
 

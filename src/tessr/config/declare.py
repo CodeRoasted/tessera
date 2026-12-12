@@ -317,7 +317,7 @@ def declaring_next(folder: str) -> str:
 
 
 def _display_string() -> tuple[re.Pattern[str], int, str]:
-    """The schema's display string (UG-15.3), the rule of a registry's title: its pattern, its longest length, and its
+    """The schema's display string, the rule of a registry's title: its pattern, its longest length, and its
     rule in words."""
     schema = json.loads(resources.files("tessr.config").joinpath(SCHEMA_FILE).read_text("utf-8"))
     rule = schema["$defs"]["displayString"]

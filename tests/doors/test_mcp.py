@@ -1,4 +1,4 @@
-"""The MCP door (UG-6.4): AC-93, AC-94, AC-98 to AC-102, and the door's half of AC-95 and AC-96 (every tool,
+"""The MCP door: AC-93, AC-94, AC-98 to AC-102, and the door's half of AC-95 and AC-96 (every tool,
 through `tessr system mcp`; the engine's half is `tests/test_bounds.py`). Every test drives `tessr system mcp` over stdio, as an
 agent host does, and compares its answers with the engine's own and with the CLI's `--json`."""
 
@@ -43,7 +43,7 @@ def canonical(value) -> bytes:
 
 
 def engine_body(name: str, arguments: dict, bounds: dict) -> dict:
-    """The request UG-6.4's table maps a tool call to, written here independently of the door."""
+    """The request the door maps a tool call to, written here independently of the door."""
     tree = arguments.get("tree", "worktree")
     offset = arguments.get("offset", 0)
     return {"resolve": {"address": arguments.get("address"), "tree": tree, "bounds": bounds},
@@ -75,7 +75,7 @@ def exit_event(repo: Path, session: Mcp) -> str:
 
 
 def snapshot(world, repo: Path) -> dict:
-    """The working tree, the git index, every ref, and the clone's runtime state (UG-18.1 R2's list: the
+    """The working tree, the git index, every ref, and the clone's runtime state (the
     high-water marks, the provisional ledger, the door state)."""
     files = {path.relative_to(repo).as_posix(): path.read_bytes() for path in sorted(repo.rglob("*"))
              if path.is_file() and ".git" not in path.relative_to(repo).parts}
@@ -480,7 +480,7 @@ def tool_calls() -> list[tuple[str, dict]]:
 
 
 def test_ac94_the_engines_answer_verbatim(world):
-    """Every tool's text item is the engine's response to the request UG-6.4 maps it to, byte for byte, under the
+    """Every tool's text item is the engine's response to the request the door maps it to, byte for byte, under the
     default bounds. On the AC-78 fixture no answer reaches them (the largest is under 2 KiB), so larger bounds take the
     same path; an answer they cut is AC-96's, and one under bounds that cut nothing is the next test's."""
     bounds = {"max_results": 100, "max_bytes": 48000}
@@ -707,7 +707,7 @@ def test_ac95_the_count_bound_through_the_door(world):
 
 
 NODE_LINE = ("address", "title", "registry", "registry_title", "path", "lines", "state")
-"""The brief's node line (UG-4), written here independently of the engine."""
+"""The brief's node line, written here independently of the engine."""
 
 
 def variants_250(world) -> Path:
@@ -722,7 +722,7 @@ def variants_250(world) -> Path:
 
 
 def listed(full: dict, name: str, items) -> dict:
-    """A brief read through `list`, as UG-6.4 writes it: the brief's coordinate, its node line and that one list."""
+    """A brief read through `list`: the brief's coordinate, its node line and that one list."""
     return {"coordinate": full["coordinate"], "node": {key: full["node"][key] for key in NODE_LINE},
             "coverage": {name: items}}
 

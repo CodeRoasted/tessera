@@ -1,4 +1,4 @@
-"""A side effect's body waits for the engine's go-ahead (UG-21.1; UG-19.1; AC-240): a client
+"""A side effect's body waits for the engine's go-ahead (AC-240): a client
 sends a side effect's request line and headers with `Expect: 100-continue`, and its body, `{}` at least, only once the
 engine answers `100 Continue`. An engine that answers the headers with a final status instead receives no body. A
 connection that fails before the go-ahead or a final status sent no body, so its side effect was not served, and it is
@@ -68,7 +68,7 @@ def test_ac240_the_side_effects_under_test_are_side_effects():
     assert is_read(*STATUS), "status is declared a side effect"
 
 
-# -- the body waits for the go-ahead (UG-21.1) ------------------------------------------------------------------------
+# -- the body waits for the go-ahead ------------------------------------------------------------------------
 
 @pytest.mark.parametrize("name", sorted(SIDE_EFFECTS))
 def test_ac240_an_engine_that_answers_a_side_effects_headers_with_a_final_status_receives_no_body(world, name):
@@ -120,7 +120,7 @@ def test_ac240_a_request_without_a_body_and_a_shutdown_are_sent_in_one_step_and_
             f"{method} {path}: sent {engine.early[0]!r} before the go-ahead and {engine.bodies[0]!r} in all")
 
 
-# -- lost before the go-ahead: not served, sent again (UG-21.1) -------------------------------------------------------
+# -- lost before the go-ahead: not served, sent again -------------------------------------------------------
 
 ENDED_BEFORE = {"closed": CLOSE_BEFORE, "reset": RESET_BEFORE}
 
@@ -203,7 +203,7 @@ def test_ac240_a_mint_whose_every_connection_ends_before_the_go_ahead_fails_unre
         f"{len(engine.paths)} sendings, bodies sent {[body for body in engine.bodies if body][:3]}")
 
 
-# -- after the go-ahead: lost, not sent again; at the bound before it (UG-21.1, UG-20.1) --------------------------------
+# -- after the go-ahead: lost, not sent again; at the bound before it --------------------------------
 
 def test_ac240_a_mint_whose_answer_is_lost_after_the_go_ahead_fails_lost_and_is_not_sent_again(world):
     repo = world.repo("repo")

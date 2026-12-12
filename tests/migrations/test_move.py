@@ -863,7 +863,7 @@ def test_ac131_sync_names_the_path_a_template_move_left(world):
     assert outputs["human"].out.splitlines() == expected, outputs["human"].out
 
 
-# -- AC-178: move leaves untracked candidates where they are (UG-9.1, UG-16.2) --------------------------------
+# -- AC-178: move leaves untracked candidates where they are --------------------------------
 
 DRAFT = "# A draft\n\nNot yet an entry.\n"
 

@@ -5,7 +5,7 @@ In a clone of a remote, `status` reads two coordinates that move apart: the defa
 (`refs/remotes/<remote>/<default_branch>`, which a plain `git fetch` moves) and the ledger heads
 (`refs/tessera/fetched/<remote>/*`, which it does not). A number C states above the view's counter may have been
 granted, or may be a wrong id written by hand, and the two coordinates cannot tell which: the notice is a function of
-the commit and the ledger heads (ADR-1), last in the `notices` of `status` (UG-13.4), and it keeps AC-7's
+the commit and the ledger heads (ADR-1), last in the `notices` of `status`, and it keeps AC-7's
 byte-identical `status --json` (no wall-clock value in `status`).
 
 Every scenario is a real bare remote and real clones driven through the CLI: the property is the gap between two
@@ -100,7 +100,7 @@ def expected_line(registry: str, address: str, viewed: int) -> str:
 
 
 def registry_row(lines: list[str], registry: str) -> list[str]:
-    """The key, prefix, counter and path cells of `registry`'s row of the registries table (UG-17.1)."""
+    """The key, prefix, counter and path cells of `registry`'s row of the registries table."""
     return next(line.split()[:4] for line in lines if line.startswith(f"  {registry} "))
 
 
@@ -169,7 +169,7 @@ def test_ac216_two_view_notices_stand_in_the_order_of_their_registry_keys(world)
 
 
 def test_ac216_the_view_notices_come_after_age_links_and_shape(world):
-    """Every kind firing in one run, text and JSON (UG-17.1's order): the fixture is a remote one, since local mode has
+    """Every kind firing in one run, text and JSON, in order: the fixture is a remote one, since local mode has
     no view notice to place."""
     remote, minter = seeded(world, NOT_IN_KEY_ORDER)
     reader = refreshed_clone(world, remote, "reader")
@@ -291,7 +291,7 @@ def test_ac216_the_json_answer_names_its_mode_and_each_reset_by_the_remotes_ref(
 
 
 def plant_floor(world, clone, prefix: str, counter: int) -> str:
-    """Push a floor commit for `prefix` at `counter` to the remote of `clone` (UG-18.3): a prefix no Registry here
+    """Push a floor commit for `prefix` at `counter` to the remote of `clone`: a prefix no Registry here
     declares, so no grant reads it."""
     files = {"prefix": f"{prefix}\n", "counter": f"{counter}\n", "purged": ""}
     blobs = {name: run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=clone, env=world.env, check=True,
@@ -426,7 +426,7 @@ def test_ac216_head_holding_some_of_the_numbers_still_takes_the_merge(world):
 
 
 def test_ac216_being_told_is_byte_identical_however_the_view_was_refreshed(world):
-    """AC-7 and UG-19.3 on the told state: two clones holding one C and one view print the same bytes, in text and
+    """AC-7 on the told state: two clones holding one C and one view print the same bytes, in text and
     JSON, though one view came from a tessr verb and the other from git alone. Nothing a refresh leaves in one clone
     only (a time, a stamp file) can reach `status` without failing here, and no clock is needed to show it."""
     remote, minter = seeded(world)
@@ -585,7 +585,7 @@ def test_ac216_a_told_clone_is_told_the_same_with_the_remote_gone(world):
 
 
 def test_ac216_a_shallow_clone_gets_the_same_answer(world):
-    """UG-10.2: only C's tree is read, no history. A depth-one fetch leaves C itself the boundary of the clone, so a
+    """Only C's tree is read, no history. A depth-one fetch leaves C itself the boundary of the clone, so a
     reading that walks history (`judge`) has nothing to walk; the full clone holding the same C and view is the oracle."""
     remote, minter = seeded(world)
     full = refreshed_clone(world, remote, "full")

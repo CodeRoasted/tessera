@@ -1,4 +1,4 @@
-"""The staged rollout of an entry shape (UG-14.3, ADR-21): `shape.enforce = "new"`.
+"""The staged rollout of an entry shape (ADR-21): `shape.enforce = "new"`.
 
 - **The baseline B** of a registry is the commit before the one that set `enforce = "new"`: the first parent of the
   oldest commit of the unbroken first-parent run that ends at the desired state's commit and whose every configuration

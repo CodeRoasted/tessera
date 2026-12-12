@@ -1,4 +1,4 @@
-"""AC-467 (ADR-26.2.24.7): every `next:` line the User guide and the manual print follows the grammar UG-7.1 teaches.
+"""AC-467 (ADR-26.2.24.7): every `next:` line the User guide and the manual print follows the grammar the guide teaches.
 Over the guide's chapters and the manual's examples and cases, as committed, every line of a fenced block that
 starts, after its indentation, with `next: ` is judged by AC-39's clause reader (tests/doors/test_cli_next_paste.py),
 the text after `next: ` read as the line a reader runs: each clause is a command line whole, or words that end on one

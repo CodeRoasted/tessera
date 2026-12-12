@@ -1,5 +1,5 @@
 """AC-273: a Ledger that moved backwards stops every side effect of a clone that saw it, and a reset still runs
-(ADR-2.2, UG-15.1, UG-18).
+(ADR-2.2).
 
 The clone C of every case has minted once in `adr` and once in `tasks`, so its high-water mark holds both heads; then
 the remote's `tasks` Ledger moves backwards, deleted or force-pushed to the parent of the head C saw. Every remote is

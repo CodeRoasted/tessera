@@ -269,7 +269,7 @@ def test_ac42_table_templates_validate(world):
     assert result.code == 0 and result.out.strip() == "valid (default)", result.err
 
 
-# -- schema 3: document forms and exclude patterns (UG-15.3) ---------------------------------------
+# -- schema 3: document forms and exclude patterns ---------------------------------------
 
 DOCUMENT = """
 [registries.dec.document]
@@ -330,7 +330,7 @@ def test_schema_3_valid_declaration(world, shape):
     assert result.code == 0, f"shape {shape}: {result.err}"
 
 
-# -- schema 5: the [mcp] table (UG-15.3, AC-97) ---------------------------------------------------
+# -- schema 5: the [mcp] table (AC-97) ---------------------------------------------------
 
 MCP = '\n[mcp]\nclients = ["claude-code"]\n'
 

@@ -520,7 +520,7 @@ STREAMED_SECONDS = 120.0
 past the 90 s every request of the command line waits for each next byte of its answer (twice the 30 s mint
 retry budget and 15 s), which `tessr system fetch` outlasts by the interim answers its engine sends (ADR-3.4)."""
 ANSWER_SECONDS = 90.0
-"""The command line's answer bound at the default mint retry budget (UG-21.1)."""
+"""The command line's answer bound at the default mint retry budget."""
 
 
 def served(world, scopes) -> Daemon:

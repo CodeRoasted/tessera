@@ -1,4 +1,4 @@
-"""AC-281, the engine log's half (UG-21.3, UG-19.4): every count in a line of the engine log takes its noun, and the verb
+"""AC-281, the engine log's half: every count in a line of the engine log takes its noun, and the verb
 that noun governs, in the singular when it is 1 and in the plural otherwise. Each line is driven at 1 and at 2: the
 limits' thread count, the accepting-again line, the count line of shortages, the unadmitted closures, and the start
 line's workers and CPUs. The clock is the test's own (`time.monotonic` replaced); no wall clock decides a line."""

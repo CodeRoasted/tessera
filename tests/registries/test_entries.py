@@ -1,4 +1,4 @@
-"""Adoption in place and entry states (UG-17.2, UG-2.1, UG-19.2): AC-23 to AC-29, AC-31, AC-37, AC-39, AC-40, and
+"""Adoption in place and entry states: AC-23 to AC-29, AC-31, AC-37, AC-39, AC-40, and
 `sync`'s record-move."""
 
 from __future__ import annotations
@@ -384,7 +384,7 @@ def test_ac29_retire(world):
 
 
 def test_ac29_a_retired_entrys_file_is_bound_by_no_other_entry(world):
-    """A directory registry's retired entry keeps its recorded file to itself (UG-9.1, ADR-5.2): DEC-2's file moved
+    """A directory registry's retired entry keeps its recorded file to itself (ADR-5.2): DEC-2's file moved
     exactly onto the path of the retired DEC-1 is not followed, so no other entry binds that locator, and `brief`'s
     reading of a retired row whose key another entry took (ADR-10.2, `entries.last_absence`) has no directory case."""
     repo = local_repo_with(world, {"docs/dec/notes.md": "# Notes\n\nThe first notes.\n"}, FORMS_REGISTRIES,
@@ -868,7 +868,7 @@ def test_ac174_adopting_under_a_number_the_name_contradicts_is_refused(world):
 
 
 def test_ac174_check_names_the_rename_the_adoption_needs_and_the_plan_for_a_name_stating_none(world):
-    """UG-9.2: `check`'s `E-ENTRY-UNREGISTERED` for `RETRY`, whose name states a number off the declared template,
+    """`check`'s `E-ENTRY-UNREGISTERED` for `RETRY`, whose name states a number off the declared template,
     names the rename `E-ADOPT-NAME-NUMBER` names first, then the plan under the new name, and its message says the
     adoption is for good; `notes.md`, whose name states none, keeps `tessr adopt <path> --plan`."""
     repo = contradicted_repo(world, "checked")

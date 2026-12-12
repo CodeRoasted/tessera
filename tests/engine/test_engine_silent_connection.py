@@ -1,4 +1,4 @@
-"""An unadmitted connection holds neither the stop nor the idle exit (UG-21.1, the engine defends its availability
+"""An unadmitted connection holds neither the stop nor the idle exit (the engine defends its availability
 against unproven connections; AC-237 as amended by AC-245): a connection to the engine that sends no byte is closed
 unanswered 5 s after its acceptance; a `shutdown` sent while it is open is answered, and the engine releases its lock
 without waiting for it, closing it unanswered; and an engine whose idle period passes while it is open exits.
@@ -11,7 +11,7 @@ made, since it was accepted after that instant, and it must come within 5 s plus
 come before that deadline, so it cannot have waited for it.
 
 A peer that sends a whole request and reads none of its answer holds the stop no longer than the engine's 5 s bound on
-writing the answer (UG-21.1, the client's waits; AC-238): the answer is larger than the connection's buffers hold, so
+writing the answer (the client's waits; AC-238): the answer is larger than the connection's buffers hold, so
 the write blocks, and the engine releases its lock no sooner than 5 s after it began to answer that request and no
 later than 5 s plus a stated margin after that instant. The instant is taken at the entry of the engine's `_reply`, the
 request then received whole and before the write's bound starts, so the lower bound refuses a write bound shorter than
@@ -36,14 +36,14 @@ from tessr.foundation.lock import held
 from tessr.foundation.wire import build_digest
 
 BOUND_SECONDS = 5.0
-"""How long the engine waits for the next byte of a request (UG-21.1)."""
+"""How long the engine waits for the next byte of a request."""
 WRITE_BOUND_SECONDS = 5.0
-"""How long the engine waits to write its answer (UG-21.1)."""
+"""How long the engine waits to write its answer."""
 MARGIN_SECONDS = 3.0
 """How far past the write bound the lock may be released: the engine's own work after it, the connection closed, the
 stop's drain, its server's poll of 0.1 s and its endpoint file removed."""
 LOCK_WAIT_SECONDS = 15.0
-"""How long a client replacing the engine waits for its lock (UG-21.1): the stop must end within it."""
+"""How long a client replacing the engine waits for its lock: the stop must end within it."""
 
 
 def _accepting(monkeypatch, accepted: threading.Event) -> None:

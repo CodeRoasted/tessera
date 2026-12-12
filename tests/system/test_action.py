@@ -159,10 +159,10 @@ def test_ac113_the_exit_code_is_checks(world):
 
 @pytest.mark.reads_repository
 def test_the_judge_step_annotates_each_finding_and_keeps_the_exit_code(world):
-    """The judge step's annotations (UG-11.1): beside check's own output, each finding is a workflow command naming its
+    """The judge step's annotations: beside check's own output, each finding is a workflow command naming its
     file, line, column and code, in check's order; a format only, so the exit code and the last line are check's. A
     clean default-branch commit, which `check` names as `baseline_candidate`, is offered as the identity baseline by
-    one notice (UG-11.2); a commit with findings is not."""
+    one notice; a commit with findings is not."""
     remote = remote_with_ledgers(world)
     checkout = runner_checkout(world, remote, "clean")
     clean = job(world, checkout)
@@ -356,7 +356,7 @@ def test_ac537_a_schema_bump_in_flight_passes_the_actions_sequence(world):
 def test_ac216_the_judge_step_prints_no_view_notice_and_keeps_its_exit_code(world):
     """AC-216's last clause, on a runner whose view stands behind C (a checkout reused, its ledger step not run), the
     premise shown by `status` in that clone: the job judges HEAD, exits 0 and prints no view notice; HEAD, a clean
-    commit of the default branch, is offered as the identity baseline (UG-11.2), its one notice."""
+    commit of the default branch, is offered as the identity baseline, its one notice."""
     remote = remote_with_ledgers(world)
     runner = runner_checkout(world, remote)
     assert phase(world, runner, "ledgers").returncode == 0
@@ -623,8 +623,8 @@ else:
     print(diagnostic.render("tessr system engine"), file=sys.stderr)
 sys.exit(2)
 """
-"""`tessr system engine stop` as it fails when the engine keeps its lock 15 s after the stop's answer (UG-20.1
-`E-ENGINE-STOP`): the CLI's own failure, printed as the CLI prints a refusal, to standard error, or with `--json` to
+"""`tessr system engine stop` as it fails when the engine keeps its lock 15 s after the stop's answer
+(`E-ENGINE-STOP`): the CLI's own failure, printed as the CLI prints a refusal, to standard error, or with `--json` to
 standard output, exit 2. That the CLI fails so is proven against an engine that keeps its lock
 (`tests/doors/test_client_waits.py`); here the step's handling of that failure is the subject, and a real engine that
 keeps its lock would cost the step's 15 s wait."""

@@ -1,9 +1,9 @@
-"""Document forms (UG-8.2): what makes a position inside an entry addressable.
+"""Document forms: what makes a position inside an entry addressable.
 
 - The **default form**, applied when a registry declares no document form: top-level
   headings are sections addressed by sibling-unique slugs, list items by positions, and an opt-in
   `{#id}` anchor gives a node one stable address; rulings A1 to A17.
-- A **declared form** (UG-16.3): label rules (`on`, `shape`, `syntax`, `at`, `scope`, `required`) whose
+- A **declared form**: label rules (`on`, `shape`, `syntax`, `at`, `scope`, `required`) whose
   labels, with native nesting, are the entry's only addresses.
 
 Both produce a `NodeTable`: the entry root and every addressable node with its address and its range
@@ -142,12 +142,12 @@ ANCHOR_PAIR = "anchor"
 SYNTAX_PAIR = "syntax"
 SAME = "same"
 MIGRATED_PAIRS = (ANCHOR_PAIR, SYNTAX_PAIR)
-"""The changes of Document form `tessr registry migrate` rewrites (UG-16.3): pair 1, the default form to one required heading
+"""The changes of Document form `tessr registry migrate` rewrites: pair 1, the default form to one required heading
 token, and pair 2, the same rules under another syntax or position."""
 
 
 def supported_pair(source: DocumentForm | None, target: DocumentForm | None) -> str | None:
-    """`anchor` (pair 1), `syntax` (pair 2), `same`, or None for a pair this version does not support (UG-16.3)."""
+    """`anchor` (pair 1), `syntax` (pair 2), `same`, or None for a pair this version does not support."""
     if source == target:
         return SAME
     if source is None and target is not None:
@@ -195,7 +195,7 @@ _NUMBER_FIELD = r"[1-9][0-9]*"
 
 
 def parse_syntax(syntax: str) -> tuple[SyntaxPart, ...] | None:
-    """The literals and fields of a label syntax, in order, or None when it is not acceptable (UG-16.3): `{{` and `}}`
+    """The literals and fields of a label syntax, in order, or None when it is not acceptable: `{{` and `}}`
     are literal braces; exactly one `{label}`; at most one number field (`{n}`, `{n:0W}`) and at most one prefix field
     (`{PREFIX}`), `{id}` counting as one of each; a literal between every two fields; no other brace."""
     parts: list[SyntaxPart] = []
@@ -260,7 +260,7 @@ MISSING_LABEL = "a heading lacks a required label"
 
 
 def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:
-    """That refusal's `next:` (UG-16.3, AC-49, ADR-4.2): each required heading rule's label as a heading of `entry_id`
+    """That refusal's `next:` (AC-49, ADR-4.2): each required heading rule's label as a heading of `entry_id`
     holds it, in the order the form declares them, joined by `, ` and the last by ` or `; `{{` and `}}` as single
     braces, the identity fields as that entry's and the label field as `<label>`, so a reader copies the syntax rather
     than the configuration's escape."""
@@ -500,7 +500,7 @@ class _Anchor:
 
 
 def _heading_anchor(heading: _Heading, errors: list[FormError]) -> tuple[_Anchor | None, str]:
-    """The heading's anchor (its last token, on the raw source, UG-8.3, A3-A6, A16) and its text without it."""
+    """The heading's anchor (its last token, on the raw source, A3-A6, A16) and its text without it."""
     block = heading.block
     if not block.lines:
         return None, ""
@@ -835,7 +835,7 @@ def _text_end(node: Node) -> int:
 def structure_nodes(data: bytes) -> list[tuple[str, str]]:
     """Every non-root heading, every addressable list item and every paragraph a paragraph rule is matched against
     (ADR-26.2.26.5: the document's own, outside a list and a block quote) of a document, as (kind, raw text), in
-    document order, from its one parse: the nodes a label rule is matched against (UG-16.3), whatever the form."""
+    document order, from its one parse: the nodes a label rule is matched against, whatever the form."""
     document = parse(data)
     _, sections, items = _structure(document)
     nodes = [(heading.block.start_line, "heading", heading.text) for heading in sections]
@@ -858,12 +858,12 @@ def node_table(data: bytes, entry_id: str, form: DocumentForm | None, slugs: str
     return declared_table(data, entry_id, form, slugs, row)
 
 
-# -- the outline an entry shape reads (UG-14.1, UG-14.2) --------------------------------------------------
+# -- the outline an entry shape reads --------------------------------------------------
 
 @dataclass(frozen=True)
 class OutlineHeading:
     """A top-level heading other than the root title: where its text starts (1-based column), its own last line,
-    the last non-blank line of its range (UG-8.2's ranges, deeper headings included), its raw text, its title
+    the last non-blank line of its range (deeper headings included), its raw text, its title
     and label as the form's heading label rules read them (the label syntax removed from the title; no label when
     no rule, or more than one, matches), and whether it is a direct child of the root."""
 

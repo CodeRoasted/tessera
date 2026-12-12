@@ -40,7 +40,7 @@ ROUTES = ("to retire it now, delete that line of .tessera/moves, then run again:
           "--force; to keep the move, land the line on main, then record it and retire it: tessr sync && tessr retire "
           "DEC-3 --reason obsolete --force")
 """E-RETIRE-STATE's `next:` for `tessr retire DEC-3 --reason obsolete --force` (AC-373): both routes, the command
-repeated as typed, the reason written bare as UG-20.1 writes an operand."""
+repeated as typed, the reason written bare."""
 
 
 def fixture(world) -> tuple[Path, Path, str]:

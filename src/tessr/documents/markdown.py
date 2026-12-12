@@ -9,8 +9,8 @@ and inline content (reference links). Inline parsing is reduced to what a plain 
 spans, escapes, entity references, autolinks, raw HTML, line breaks, emphasis (the delimiter algorithm
 decides which `*` and `_` are markers) and links and images (their text stays, the rest goes). Each inline link
 and image, and each link reference definition, is also kept with where its destination is written
-(`written_links`), for `tessr registry move`'s link rewrites (UG-16.2), the links arm of `check` (UGD-7.1) and the citation
-scope that leaves a destination out (UG-8.1).
+(`written_links`), for `tessr registry move`'s link rewrites, the links arm of `check` (UGD-7.1) and the citation
+scope that leaves a destination out.
 
 With `tables = True` the reader also recognises the GitHub table extension (GFM 0.29): a paragraph's last line followed
 by a delimiter row with as many cells opens a table,

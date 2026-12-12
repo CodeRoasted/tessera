@@ -1,4 +1,4 @@
-"""The move walk's two forms (UG-9.2, ADR-5.2): AC-212's steps made by hand, without `move`. A step that moves an entry
+"""The move walk's two forms (ADR-5.2): AC-212's steps made by hand, without `move`. A step that moves an entry
 and rewrites only its link destinations follows it (the masked form); one more character outside every destination
 ends the chain, as AC-26's move and edit; two copies equal only once destinations are masked end it, as AC-27's two
 copies; a byte-identical copy beside a link-rewritten one is followed, the canonical form deciding first."""

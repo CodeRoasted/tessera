@@ -18,7 +18,7 @@ def _ok(result, what: str):
 
 
 def git_state(world, repo: Path, remote: Path | None) -> dict:
-    """Everything a plan must leave byte-unchanged (UG-18.1 R2): the working tree, the index, every local and
+    """Everything a plan must leave byte-unchanged: the working tree, the index, every local and
     remote ref, and every file under $GIT_DIR/tessera/ (the engine's log aside: it is the engine's, not state)."""
     git_dir = Path(world.git(repo, "rev-parse", "--absolute-git-dir"))
     files = {path.relative_to(repo).as_posix(): path.read_bytes() for path in sorted(repo.rglob("*"))

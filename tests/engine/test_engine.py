@@ -1,4 +1,4 @@
-"""AC-14 one engine per clone, started on demand; transport guards and idle stop; AC-183 one start deadline (UG-21.1)."""
+"""AC-14 one engine per clone, started on demand; transport guards and idle stop; AC-183 one start deadline."""
 
 from __future__ import annotations
 
@@ -339,7 +339,7 @@ def test_a_request_admitted_before_a_stop_is_answered_whole_before_the_server_st
         server.let_go()
 
 
-# -- AC-14.b internal failure phases, and the coordinate an operation read (UGD-21, UG-20.1, amended) --------
+# -- AC-14.b internal failure phases, and the coordinate an operation read (UGD-21, amended) --------
 
 def _real_engine(repo):
     """The engine's HTTP door and threads in this process over the clone's real service, so a fault can be
@@ -475,7 +475,7 @@ def test_the_engine_serves_with_no_name_lookup_of_its_address(world, monkeypatch
     assert looked_up == []
 
 
-# -- AC-14.a the build handshake (UG-21.1, amended) --------------------------------------------------------
+# -- AC-14.a the build handshake (amended) --------------------------------------------------------
 
 
 def test_ac14a_build_handshake(world):
@@ -542,7 +542,7 @@ def test_ac269_a_version_bumped_alone_is_another_build_and_replaces_the_engine(w
     assert world.tessr(clone, "system", "engine", "stop", env=second).code == 0
 
 
-# -- AC-183 one engine-start deadline (ADR-3.2, UG-21.1) ----------------------------------------------------
+# -- AC-183 one engine-start deadline (ADR-3.2) ----------------------------------------------------
 
 _UNREACHABLE_FOUND = re.compile(r"^no answer within 15 seconds after (?:(1) engine start|([2-7]) engine starts)$")
 
