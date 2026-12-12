@@ -13175,8 +13175,7 @@ Ledger work" as it takes, through `tessr system mcp --client claude-code` starte
 
 ## AC-554 — The Prompt hint and the MCP door at the folder above their clone name the clone they read
 
-Decided, not built: the Prompt hint and the MCP door, started in the folder above their clone, read it and say which
-clone they read.
+The Prompt hint and the MCP door, started in the folder above their clone, read it and say which clone they read.
 
 The fixture is `ws` of AC-553. Each door is started in `ws`, then in `widget`.
 - **The hint's note names the clone.** `tessr system hint --hook claude-code`, given the hook's JSON whose `prompt` is
@@ -13205,8 +13204,8 @@ The fixture is `ws` of AC-553. Each door is started in `ws`, then in `widget`.
 
 ## AC-555 — With several Tessera clones below the folder, or more entries than the search reads, no clone is read
 
-Decided, not built: when the folder holds several Tessera clones below it, or more entries than the search reads, no
-clone is chosen and the refusal says where to go.
+When the folder holds several Tessera clones below it, or more entries than the search reads, no clone is chosen and
+the refusal says where to go.
 
 Each fixture folder is a plain folder that is no git working tree; each clone in it is a repository in local mode like
 `widget` of AC-552, with a project name of its own.

@@ -12,13 +12,17 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
 
 - The door is a thin client of the Tessera engine. It finds or starts the clone's engine, as the language server does
   (UGD-5), maps each tool call to one engine request, and returns the engine's answer.
-- It serves one clone: the git working tree that holds its working directory at start. It reads no other path, and
-  ignores MCP `roots`.
+- It serves one clone: the git working tree that holds its working directory at start, or, started in a folder that
+  is no Tessera clone, the one Tessera clone 1 or 2 levels below it (UG-19.5). It reads no other path, and ignores MCP
+  `roots`. Below such a folder, the clone's own Default branch admits the host and closes the door, and every path in
+  an answer is written from the folder.
 - `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
   `{"name": "tessera", "version": <tessr version>}`.
 - `instructions` is a fixed text for a build. It says what the seven tools answer, that every answer is stamped with
   a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
-  `did you mean:` suggestion is never an answer (UGD-4).
+  `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
+  paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
+  and every path in its answers is relative to this folder.`
 
 An agent starts the door:
 
@@ -551,3 +555,23 @@ An Address is one item, of the first class that found it. Within a class, the or
 - names with more tokens first;
 - titles with the longer run first;
 - then by position in the prompt, and ties by Address in UTF-8 byte order.
+
+### 8.3. At a folder above its clone
+
+Started in a folder that is no Tessera clone, the hint reads the one Tessera clone 1 or 2 levels below it (UG-19.5).
+Its note's header then names that clone, `declared addresses this prompt names, in the Tessera clone widget below
+this folder.`, and every path in its answers is written from the folder. Where several clones lie below, or the
+search stops at 10,000 entries, a prompt gets nothing.
+
+The `SessionStart` hook, `tessr system hint --hook claude-code --session`, says once what such a folder holds: one
+JSON object, its `systemMessage` for you and its `hookSpecificOutput.additionalContext` for the agent.
+
+| The folder holds | `systemMessage` | `additionalContext` |
+|---|---|---|
+| one clone below | `tessr: reading the Tessera clone widget, below this folder` | `tessr: this folder is no Tessera clone; tessr and its MCP door read the one below it, widget, and every path they print is relative to this folder.` |
+| several clones below | `tessr: 3 Tessera clones below this folder, none read here` | `tessr: this folder is no Tessera clone, and 3 lie below it: gadget, group/gizmo, widget. tessr and its MCP door read none of them here: run tessr inside the one the task is about.` |
+| more than the search reads | `tessr: no Tessera clone read here, the folder is too wide` | `tessr: this folder is no Tessera clone, and the search for one below it stopped at 10 000 entries. tessr and its MCP door read none here: run tessr inside the project's clone.` |
+
+A clone's name is cut at 64 bytes, and at most 10 are named, then `(+<k> more)`. The notice holds at most 96 bytes:
+a long name is cut further until it fits. With one clone, the hook also requests its engine's start without waiting.
+Inside a clone, and in a folder with no Tessera clone here or below, it prints nothing.

@@ -19,8 +19,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from .wire import NAMED_CLONES, SEARCHED
+
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
           "name> shows where each is written; read those lines before you answer.")
+NAMES = "tessr system hint: declared addresses this prompt names"
+"""The header's first words, after which a note read from the folder above its clone names the clone (ADR-37.2.3)."""
 MAX_ITEMS = 5
 MAX_BYTES = 1024
 TITLE_BYTES = 96
@@ -79,14 +83,21 @@ def _not_shown(count: int) -> str:
     return f"(+{count} not shown)"
 
 
-def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0) -> str | None:
+def header(clone: str | None = None) -> str:
+    """The note's header; read from the folder above its clone, it names the clone, `clone`'s path from the folder
+    (ADR-37.2.3)."""
+    return HEADER if clone is None else HEADER.replace(NAMES, f"{NAMES}, in the Tessera clone {clone} below this folder",
+                                                       1)
+
+
+def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0, clone: str | None = None) -> str | None:
     """The note's line naming each unresolved span (ADR-22.2): `- not resolved here: <span> (<why>), …`, cut at the
     last span that fits beside the fixed header and the `(+<not_shown> not shown)` line within `MAX_BYTES`, then
     ` (+<k> more)`; None with none."""
     if not unresolved:
         return None
     parts = [f"{item['span']} ({item['why']})" for item in unresolved]
-    beside = [HEADER, *([_not_shown(not_shown)] if not_shown else [])]
+    beside = [header(clone), *([_not_shown(not_shown)] if not_shown else [])]
     room = MAX_BYTES - sum(len(line.encode("utf-8")) + 1 for line in beside)
     for kept in range(len(parts), -1, -1):
         more = len(parts) - kept
@@ -97,25 +108,27 @@ def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0) -> str
     return UNRESOLVED_LEAD.rstrip()
 
 
-def note(items: list[dict[str, Any]], not_shown: int) -> str:
-    """The note of an answer's `items`, the unresolved ones (class `unresolved`) named on its last line."""
-    lines = [HEADER, *(item_line(item) for item in items if item.get("class") != UNRESOLVED)]
+def note(items: list[dict[str, Any]], not_shown: int, clone: str | None = None) -> str:
+    """The note of an answer's `items`, the unresolved ones (class `unresolved`) named on its last line; its header
+    names `clone` when the answer was read from the folder above it."""
+    lines = [header(clone), *(item_line(item) for item in items if item.get("class") != UNRESOLVED)]
     if not_shown:
         lines.append(_not_shown(not_shown))
-    named = unresolved_line([item for item in items if item.get("class") == UNRESOLVED], not_shown)
+    named = unresolved_line([item for item in items if item.get("class") == UNRESOLVED], not_shown, clone)
     if named is not None:
         lines.append(named)
     return "\n".join(lines)
 
 
-def fitted(items: list[dict[str, Any]], unresolved: list[dict[str, Any]] = ()) -> tuple[list[dict[str, Any]], int]:
+def fitted(items: list[dict[str, Any]], unresolved: list[dict[str, Any]] = (), clone: str | None = None
+           ) -> tuple[list[dict[str, Any]], int]:
     """The items the note shows, a prefix of `items` (added in order while the note fits, at most `MAX_ITEMS`), and
     how many it leaves out; the line naming the `unresolved` spans takes its room first, the items giving way to it
-    (ADR-22.2)."""
+    (ADR-22.2); the header is `clone`'s when the note is read from the folder above it."""
     shown = 0
     while shown < min(MAX_ITEMS, len(items)):
         candidate = shown + 1
-        if len(note([*items[:candidate], *unresolved], len(items) - candidate).encode("utf-8")) > MAX_BYTES:
+        if len(note([*items[:candidate], *unresolved], len(items) - candidate, clone).encode("utf-8")) > MAX_BYTES:
             break
         shown = candidate
     return items[:shown], len(items) - shown
@@ -187,11 +200,53 @@ def notice(items: list[dict[str, Any]]) -> str:
     return _line(matches, shown, groups, unresolved)
 
 
-def hook_output(items: list[dict[str, Any]], not_shown: int) -> dict[str, Any]:
+def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None = None) -> dict[str, Any]:
     """Claude Code's `UserPromptSubmit` answer: the notice as `systemMessage`, the note as `additionalContext`; with no
     match, no near miss and no unresolved span of a declared prefix, the note alone, so the agent learns of the spans
     of an undeclared prefix and the user sees nothing (ADR-22.2)."""
-    context = {"hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": note(items, not_shown)}}
+    context = {"hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": note(items, not_shown, clone)}}
     if all(item.get("class") == UNRESOLVED for item in items) and not declared_unresolved(items):
         return context
     return {"systemMessage": notice(items), **context}
+
+
+SESSION_EVENT = "SessionStart"
+NAME_BYTES = 64
+"""The most bytes of UTF-8 a clone's name takes in the session's note; a longer one is cut (`cut_title`)."""
+
+
+def session_output(clones: list[str] | None) -> dict[str, Any]:
+    """Claude Code's `SessionStart` answer at a folder that is no Tessera clone (ADR-37.2.5): what lies below it, one
+    clone, several, or none read past the search's bound (`clones` None), as a note for the agent, `additionalContext`,
+    and a notice for the user, `systemMessage`. Each name is cut at `NAME_BYTES`, at most `NAMED_CLONES` of them are
+    named, so the note stays within `MAX_BYTES`; the notice holds at most `NOTICE_BYTES`, the one clone's name cut
+    further until it fits."""
+    if clones is None:
+        context = ("tessr: this folder is no Tessera clone, and the search for one below it stopped at "
+                   f"{SEARCHED} entries. tessr and its MCP door read none here: run tessr inside the project's clone.")
+        message = "tessr: no Tessera clone read here, the folder is too wide"
+    elif len(clones) == 1:
+        name = cut_title(clones[0], NAME_BYTES)[0]
+        context = (f"tessr: this folder is no Tessera clone; tessr and its MCP door read the one below it, {name}, "
+                   "and every path they print is relative to this folder.")
+        message = _reading(clones[0])
+    else:
+        names = ", ".join(cut_title(clone, NAME_BYTES)[0] for clone in clones[:NAMED_CLONES])
+        more = len(clones) - NAMED_CLONES
+        context = (f"tessr: this folder is no Tessera clone, and {len(clones)} lie below it: {names}"
+                   f"{f' (+{more} more)' if more > 0 else ''}. tessr and its MCP door read none of them here: run "
+                   "tessr inside the one the task is about.")
+        message = f"tessr: {len(clones)} Tessera clones below this folder, none read here"
+    return {"systemMessage": message,
+            "hookSpecificOutput": {"hookEventName": SESSION_EVENT, "additionalContext": context}}
+
+
+def _reading(clone: str) -> str:
+    """The notice naming the one clone read, its name cut until the notice holds at most `NOTICE_BYTES`: the notice
+    with the name cut to `…` alone holds 55, so the cut ends."""
+    limit = NAME_BYTES
+    while True:
+        line = f"tessr: reading the Tessera clone {cut_title(clone, limit)[0]}, below this folder"
+        if len(line.encode("utf-8")) <= NOTICE_BYTES:
+            return line
+        limit -= 1

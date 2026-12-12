@@ -147,6 +147,9 @@ What to know about it:
 - It never blocks a prompt, gives up after one second, and changes nothing. Your prompt goes to the local engine
   only, and is written nowhere.
 - The note holds at most 5 items and 1,024 bytes.
+- Started in a folder above your clone, with one Tessera clone 1 or 2 levels below it, it reads that clone and its
+  note's header names it. At the session's start you see once what the folder holds: the clone read, the clones it
+  does not choose between, or a folder too wide to search (UG-19.5, UGD-6.8.3).
 - It has no switch of its own. To turn it off, disable the plugin or Claude Code's hooks.
 
 Try it by hand with `tessr system hint "<a sentence naming something you declared>"`.
@@ -154,7 +157,8 @@ Try it by hand with `tessr system hint "<a sentence naming something you declare
 ## 4. The MCP door
 
 Through the MCP door, `tessr system mcp`, an agent reads what `tessr resolve`, `tessr brief` and `tessr check` answer.
-The door never writes, never fetches and never takes a number.
+The door never writes, never fetches and never takes a number. Started in a folder above your clone, it reads the one
+clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
 It has seven tools:
 

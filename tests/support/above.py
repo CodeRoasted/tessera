@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from support.mcp import declare_mcp
 from support.world import COMMAND_SECONDS, World, local_repo_with, write_lf
 
 REGISTRIES = """\
@@ -34,9 +35,6 @@ title = "Lexicon"
 [global.rows]
 on = "table"
 column = "Term"
-
-[mcp]
-clients = ["claude-code"]
 """
 DOC_1 = "# DOC-1 — One\n\nThe Ledger holds it.\n\n## 1. Part\n\nText.\n"
 DOC_2 = "# DOC-2 — Two\n\nSee DOC-1 and DOC-9.\n"
@@ -67,6 +65,7 @@ def widget(world: World, rel: str) -> Path:
     door."""
     repo = local_repo_with(world, {"docs/doc/DOC-1.md": DOC_1, "docs/doc/DOC-2.md": DOC_2, "docs/lexicon.md": LEXICON},
                            registries=REGISTRIES.format(name="widget") + GLOBAL, name=rel, adopt=("docs/doc",))
+    declare_mcp(world, repo)
     bound = world.tessr(repo, "brief", "Ledger", "--json")
     assert bound.code == 0 and bound.json()["resolved"]["address"] == "LEX-1", bound
     return repo

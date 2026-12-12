@@ -67,7 +67,7 @@ from ..documents.forms import form_key
 from ..documents.rows import row_slice
 from ..foundation import notes
 from ..documents import address as grammar
-from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
+from ..foundation.errors import CLONE, RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError
 from ..foundation.gitio import failed
 from ..foundation.slug import slug, token_set, words
 from ..foundation.spelling import distance
@@ -730,5 +730,5 @@ def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[s
         if graph.is_global(item["address"]):
             item[notes.GLOBAL] = True
     unnamed = matcher.unnamed() if not partial else []
-    shown, not_shown = notes.fitted(list(items.values()), unnamed)
+    shown, not_shown = notes.fitted(list(items.values()), unnamed, CLONE.get())
     return {"items": shown + unnamed, "not_shown": not_shown, "partial": partial}

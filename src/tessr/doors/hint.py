@@ -4,37 +4,35 @@
 It never blocks a prompt: it exits 0 in every case, writes nothing to standard error, and prints nothing on a
 refusal, a failure, an engine that does not answer, a response read after `DEADLINE_SECONDS` counted from the
 door's start, or a prompt that names nothing. It never waits for an engine: when none runs it requests a start and
-prints nothing. `--session` (`SessionStart`) only requests that start. Otherwise it reads the hook's JSON on standard
-input, sends its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, and prints one JSON object: the notice as
-`systemMessage`, the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). It never prints a
-`decision`."""
+prints nothing. `--session` (`SessionStart`) requests that start, and at a folder that is no Tessera clone prints once
+what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard input, sends its `prompt` to `POST
+/v1/hint` with `X-Tessera-Door: hint`, and prints one JSON object: the notice as `systemMessage`, the note as
+`hookSpecificOutput.additionalContext` (`foundation.notes`). It never prints a `decision`."""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from ..foundation import notes
 from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
-from .client import Client, locate
+from .client import Below, Client, Located, clone_header, locate, survey
 
 DEADLINE_SECONDS = 1.0
 CLAUDE_CODE = "claude-code"
 PATH = "/v1/hint"
 
 
-def _client() -> Client:
-    return Client(locate(Path.cwd()).worktree, {DOOR_HEADER: HINT_DOOR})
-
-
 def _answer(started: float, session: bool) -> bytes:
-    """The bytes the hook prints: empty unless the engine answered within the deadline with at least one item."""
-    client = _client()
+    """The bytes the hook prints: on a prompt, empty unless the engine answered within the deadline with at least one
+    item; at the session's start, the note on what lies below a folder that is no Tessera clone (`_session`)."""
     if session:
-        client.request_start()
-        return b""
+        return _session(Path.cwd(), started)
+    located = locate(Path.cwd())
+    client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)})
     hook = json.loads(sys.stdin.buffer.read())
     prompt = hook.get("prompt") if isinstance(hook, dict) else None
     if not isinstance(prompt, str):
@@ -46,13 +44,35 @@ def _answer(started: float, session: bool) -> bytes:
     items = payload.get("items") if status == 200 and "error" not in payload else None
     if not items:
         return b""
-    return canonical_json(notes.hook_output(items, int(payload.get("not_shown", 0)))) + b"\n"
+    return canonical_json(notes.hook_output(items, int(payload.get("not_shown", 0)), payload.get("clone"))) + b"\n"
+
+
+def _session(folder: Path, started: float) -> bytes:
+    """`SessionStart` (ADR-22.2, ADR-37.2.5): the clone's engine start requested, never waited for; and at a folder
+    that is no Tessera clone, what lies below it said once (`notes.session_output`): the one clone read, the several
+    none is chosen among, or a folder too wide to search. Inside a clone, and where no clone lies here or below,
+    nothing is printed, and nothing past `DEADLINE_SECONDS` counted from the door's start, the search included."""
+    found = survey(folder)
+    if isinstance(found, Below) and (found.clones is None or found.clones):
+        return _in_time(notes.session_output(found.clones), started)
+    located = found if isinstance(found, Located) else Located(found.top) if found.top is not None else None
+    if located is None:
+        return b""
+    Client(located.worktree, {DOOR_HEADER: HINT_DOOR}).request_start()
+    if located.clone is None:
+        return b""
+    return _in_time(notes.session_output([located.clone]), started)
+
+
+def _in_time(output: dict, started: float) -> bytes:
+    """`output`'s line, or nothing once `DEADLINE_SECONDS` have passed since the door's start."""
+    return canonical_json(output) + b"\n" if time.monotonic() < started + DEADLINE_SECONDS else b""
 
 
 def note_text(payload: dict) -> str:
     """`tessr system hint <text>`'s output: the note, or nothing when the text names nothing."""
     items, not_shown = payload["items"], payload["not_shown"]
-    return notes.note(items, not_shown) if items or not_shown else ""
+    return notes.note(items, not_shown, payload.get("clone")) if items or not_shown else ""
 
 
 def hook(argv: list[str], started: float) -> int:

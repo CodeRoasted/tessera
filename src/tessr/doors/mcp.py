@@ -42,7 +42,7 @@ from ..foundation.errors import TesseraError, fail, rendered, sent
 from ..foundation.lock import exclusive
 from ..foundation.runtime import BINARY, is_terminal
 from ..foundation.wire import BRIEF_LISTS, CLIENT_HEADER, DOOR_HEADER, MCP_DOOR, build_digest, canonical_json
-from .client import Client, clone_header, locate
+from .client import Below, Client, Located, chosen, clone_header, survey
 from . import doorlog
 from .doorlog import DoorLog, bare, quoted
 
@@ -102,6 +102,19 @@ INSTRUCTIONS = (
     "it prints drafting: off, run tessr draft start and do what its next: line says. While you draft, never edit "
     ".tessera/moves by hand, never switch branch to get a final number and never add --now. When your work is done, "
     "push the branch and report tessr draft stop --plan to the human, who alone validates.")
+
+ABOVE = ("This session's folder is no Tessera clone: this door reads the one below it, {clone}, and every path in its "
+         "answers is relative to this folder.")
+"""The paragraph the instructions gain after their first when the door's folder lies above its clone (ADR-37.2.3)."""
+
+
+def instructions(found: Located | Below) -> str:
+    """The door's `instructions`: `INSTRUCTIONS`, then `ABOVE` naming the clone when `found` (`client.survey`) is one
+    clone below the folder."""
+    if isinstance(found, Located) and found.clone is not None:
+        return f"{INSTRUCTIONS}\n\n{ABOVE.format(clone=found.clone)}"
+    return INSTRUCTIONS
+
 
 _TREE = {"type": "string", "minLength": 1,
          "description": 'the tree judged: "default", "worktree", "staged", or a revision; default "worktree"'}
@@ -323,6 +336,10 @@ class Server:
         `log` is the door's log (`DoorLog`); without one, the door writes no log file and its errors still go to
         standard error."""
         self.stdin, self.stdout, self.cwd, self.name, self.call_log = stdin, stdout, cwd, name, call_log
+        # What the door's folder holds, searched once at its start (ADR-37.2.2): the clone every admission reads, and
+        # the instructions, which name it when it lies below the folder.
+        self.found = survey(cwd)
+        self.instructions = instructions(self.found)
         self.clock = clock
         self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
         self.session = uuid.uuid4().hex if call_log is not None else None
@@ -478,7 +495,7 @@ class Server:
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
         reached."""
         try:
-            located = locate(self.cwd)
+            located = chosen(self.found, self.cwd)
             client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
                                                **clone_header(located.clone)})
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
@@ -537,7 +554,7 @@ class Server:
         stamp = {"resultType": "complete", "_meta": {SERVER_KEY: server_info()}}
         if method == "server/discover":
             return {**stamp, "supportedVersions": list(SUPPORTED_VERSIONS), "capabilities": {"tools": {}},
-                    "instructions": INSTRUCTIONS}, False
+                    "instructions": self.instructions}, False
         if method == "tools/list":
             try:
                 self._admit(CURRENT_REVISION, meta_of(params).get(CLIENT_INFO_KEY))
@@ -562,7 +579,7 @@ class Server:
             raise ProtocolError(REFUSED, str(exc), {"error": exc.error}) from None
         self.era = LEGACY
         return {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": server_info(), "instructions": INSTRUCTIONS}
+                "serverInfo": server_info(), "instructions": self.instructions}
 
     def _call(self, params: Any) -> tuple[dict[str, Any], bool]:
         """One tool call, one engine request: the engine's response as the one text item, or its refusal, or the
