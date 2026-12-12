@@ -378,7 +378,7 @@ class Allocator:
         return {name[len(ledger.REF_PREFIX):]: oid for name, oid in self.git.refs(ledger.REF_PREFIX).items()}
 
     def floors(self, refs: dict[str, str] | None = None, whole: bool = False) -> dict[str, ledger.Floor]:
-        """Every floor a purge left (UG-18.3), as last fetched (or local), by prefix, as the horizon reads it
+        """Every floor a purge left, as last fetched (or local), by prefix, as the horizon reads it
         (`Floor.in_force`, ADR-6.2): a purge whose commit lies at or behind the Desired state's horizon is not read, and
         a floor none of whose purges is left is none; every purge read when `whole`. From `refs`, a listing of the view
         (`view_refs`), when given. A ref whose name is no prefix (`declare.PREFIX`) is no floor, and is not read
@@ -680,8 +680,7 @@ class Allocator:
         return Settled(self._verdicts(writes, heads, written), heads, written)
 
     def _refusal(self, registry: str, result: Completed):
-        """A refused ledger write that left its ref where it was, with git's words for that ref (UG-18.2, *What a
-        refused push quotes*)."""
+        """A refused ledger write that left its ref where it was, with git's words for that ref."""
         ref = ledger.ledger_ref(registry)
         refusal = push_refusal(result, None if self.state.local_mode else self.remote, ref)
         message = {"E-GIT": "the local ledger ref could not be updated",

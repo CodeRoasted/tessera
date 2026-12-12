@@ -153,7 +153,7 @@ def _alternatives(prefixes: Collection[str]) -> str:
 
 
 def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pattern[str]:
-    """A local Citation's token (UG-8.1): a prefix of `prefixes`, a dash and a number, never right after `::`, where it
+    """A local Citation's token: a prefix of `prefixes`, a dash and a number, never right after `::`, where it
     is the Address of a foreign Citation (ADR-33.2.2). The number has no leading zero, but in a prefix of `relaxed`,
     read under the cite policy `relaxed` (ADR-7.2), where it is any run of digits holding one other than `0`."""
     strict = [prefix for prefix in prefixes if prefix not in relaxed]
@@ -165,7 +165,7 @@ def token_pattern(prefixes: Collection[str], relaxed: Collection[str]) -> re.Pat
 
 
 def padded_pattern(prefixes: Collection[str]) -> re.Pattern[str]:
-    """A zero-padded lookalike of a prefix of `prefixes` (UG-8.1): read under the cite policy `strict` alone."""
+    """A zero-padded lookalike of a prefix of `prefixes`: read under the cite policy `strict` alone."""
     return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
 
 
@@ -811,7 +811,7 @@ class CitationTable:
         return [path for path in self.untracked if path in self.blobs]
 
     def read_whole(self, found: Citation) -> bool:
-        """Whether `found` is in text read whole (UG-8.1), where a code span exempts nothing: a file other than
+        """Whether `found` is in text read whole, where a code span exempts nothing: a file other than
         markdown, or a markdown file's front matter."""
         return found.line < self.body.get(found.path, found.line + 1)
 

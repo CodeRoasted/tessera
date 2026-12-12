@@ -1,4 +1,4 @@
-"""The `[global]` table (UG-15.3, UGD-15, UG-12.1): its defaults, its schema, rules S1 and S14, and convergence of the
+"""The `[global]` table (UGD-15, UG-12.1): its defaults, its schema, rules S1 and S14, and convergence of the
 global registry's ledger. The global registry declares no cite-from policy, so a `[global.shape]` table is refused by
 its schema (AC-252)."""
 

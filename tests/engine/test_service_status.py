@@ -92,7 +92,7 @@ def _withdraw_wip(world, clone) -> None:
 
 def test_a_ledger_that_granted_nothing_names_its_purge(world):
     """An undeclared ledger whose head is a root commit holding no row granted no number: its status line names
-    `tessr ledger purge <key>`, which purges it with nothing to keep (UG-16.5, UG-18.3)."""
+    `tessr ledger purge <key>`, which purges it with nothing to keep."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "setup", "converge").code == 0

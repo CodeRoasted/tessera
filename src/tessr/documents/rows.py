@@ -36,7 +36,7 @@ TEXT_KEY = "text"
 
 @dataclass(frozen=True)
 class RowForm:
-    """A file registry's declared row form (`registries.<key>.rows`, UG-15.3)."""
+    """A file registry's declared row form (`registries.<key>.rows`)."""
 
     on: str
     level: int = 0
@@ -123,7 +123,7 @@ def _syntax_pattern(syntax: str, prefixes: tuple[str, ...], draft: bool = False)
 
 
 def draft_heading(form: RowForm, prefixes: tuple[str, ...], text: str) -> tuple[str, str] | None:
-    """The Provisional id and the title a heading row's plain text states under the row syntax (UG-3), its id in one
+    """The Provisional id and the title a heading row's plain text states under the row syntax, its id in one
     of `prefixes` (a registry's declared prefix, then its former ones), None when it states none."""
     match = _syntax_pattern(form.syntax, prefixes, draft=True).match(text)
     if match is None:
@@ -144,9 +144,9 @@ def _id_pattern(prefixes: list[str]) -> re.Pattern[str] | None:
 class FileRow:
     """One row: its key, its number when numbered, its title (the plain heading text after the id, or the
     key cell's plain text under `key = "text"`, or the title column's), its range (A17 for a heading row,
-    its own line for a table row), where its key is written, a table row's fields (the hover card's, UG-5.1), the
+    its own line for a table row), where its key is written, a table row's fields (the hover card's), the
     1-based column just after a table row's key cell content, less the spaces around it, and the 1-based line of
-    the header row of the table that holds a table row, its delimiter row the next (UG-4; both None for a heading
+    the header row of the table that holds a table row, its delimiter row the next (both None for a heading
     row)."""
 
     key: str

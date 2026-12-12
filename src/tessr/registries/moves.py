@@ -16,8 +16,8 @@ first field is its kind:
   the Ledger's `map` (ADR-34.2.9);
 - `relink\t<id>\t<path>` or `relink\t<id>\t<path>#<key>`: that file or row is the entry `<id>` (`tessr relink`,
   UG-9.2, ADR-5.2), followed in every tree holding the line while the entry's recorded locator is absent;
-- `released\t<released id>\t<id>`: the released row's last document was adopted again as `<id>` (`tessr fix renumber`,
-  UG-18.2), so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<id>`;
+- `released\t<released id>\t<id>`: the released row's last document was adopted again as `<id>` (`tessr fix renumber`),
+so each Citation of the released id is `E-CITE-STALE` with its rewrite under `<id>`;
 - `drafting`, one field, at the file's head as `tessr draft start` writes it: the tree drafts every act (ADR-34.2.9);
 - a drafted act (ADR-34.2.9, `drafted.py`), each naming the generation `<g>` of its Entry or name it was written
   against, in decimal: `retire\t<id>\t<g>`, then the successor's address and the reason (escaped) as further fields,

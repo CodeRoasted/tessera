@@ -1,4 +1,4 @@
-"""A lost answer is sent again only for a read (UG-21.1, AC-237, AC-240): an engine that sends an answer's headers and
+"""A lost answer is sent again only for a read (AC-237, AC-240): an engine that sends an answer's headers and
 closes its connection before the body's last byte (`IncompleteRead`, the signature of the 2026-11-04 failures) is sent a
 read again within the start deadline, and a side effect once, the client failing `E-ENGINE-LOST`; a refused connection
 and the refusal `the engine is stopping` are sent again whatever the request, since neither was served. The `shutdown`
@@ -12,7 +12,7 @@ the clone's engine lock and answers each connection with the bytes its script na
 mint whose number the ledger counts is served by the real engine on a thread of the test (`support.serving`).
 
 The lost class is every failure of the connection's socket once it is open, and every answer that ends before its
-`Content-Length` (UG-21.1, the client's waits; AC-238). The bytes an answer ends at are scripted; the failures an OS
+`Content-Length` (the client's waits; AC-238). The bytes an answer ends at are scripted; the failures an OS
 raises (a broken pipe, Windows's abort, macOS's `EPROTOTYPE`) are injected where the OS would raise them, in the
 client's socket write or read, since one OS cannot make another's codes, and which code a closing connection raises
 depends on the instant."""
@@ -301,7 +301,7 @@ FAILURES = {
     "read-aborted-windows": ("recv_into", ConnectionAbortedError(10053, "WSAECONNABORTED")),
     "read-other": ("recv_into", OSError(errno.EIO, "Input/output error")),
 }
-"""The socket failures UG-21.1 names, each where the OS raises it: a request's write (`sendall`, which `http.client`
+"""The socket failures, each where the OS raises it: a request's write (`sendall`, which `http.client`
 writes a request with) or an answer's read (`recv_into`, which its response's reader fills from). `read-other` stands
 for any code the contract does not name: the class is every failure, not a list."""
 

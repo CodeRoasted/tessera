@@ -404,7 +404,7 @@ def test_ac14b_internal_failure_phases(world, monkeypatch):
 
 
 def test_a_door_switch_that_fails_names_the_phase_of_a_side_effect_never_a_read(world):
-    """The door switch runs on the request's thread, not the queue (UGD-6), and it is a side effect (UG-21.1): a
+    """The door switch runs on the request's thread, not the queue (UGD-6), and it is a side effect: a
     failure once the switch is persisted says its effect happened, and a failure while it is persisted says its effect
     may be partial, each sending the caller to read the state; never `a failure in a read, which changed nothing`."""
     repo = local_clone(world)

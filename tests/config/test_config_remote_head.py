@@ -498,7 +498,7 @@ def test_ac272_a_remote_that_holds_no_branch_is_given_the_checked_out_one_by_the
 
 
 def test_ac272_an_empty_remote_on_a_detached_head_names_both_cases_and_the_push_case_runs_as_printed(world):
-    """UG-1.4: the same empty remote read on a detached `HEAD`, so no branch names its default branch: `status`
+    """The same empty remote read on a detached `HEAD`, so no branch names its default branch: `status`
     refuses at `refs/remotes/origin/HEAD`, its `next:` naming the push of `<branch>` then set-head for a remote that
     holds no branch yet, else the fetch then set-head; the push case, `<branch>` written `main`, lets the command run."""
     remote = world.root / "empty-detached.git"

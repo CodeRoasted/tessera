@@ -1,4 +1,4 @@
-"""AC-248: `tessr setup detect --apply` writes the proposed document form and shape through the statement reader of UG-16.2
+"""AC-248: `tessr setup detect --apply` writes the proposed document form and shape through the statement reader
 (UGD-2). A line inside a multi-line string is never taken for a table header; the new tables go after the last
 statement of the registry's own tables, or at the end of the file for a registry declared by dotted keys; a registry
 declared as an inline table is refused `E-CONFIG-LAYOUT` at `registries.<key>` before anything is written, whichever of

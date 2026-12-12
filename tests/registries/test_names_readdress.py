@@ -1,4 +1,4 @@
-"""AC-258: `tessr fix name` rewrites exactly the refused name spans, and nothing else (ADR-23.2.4, UG-12.1).
+"""AC-258: `tessr fix name` rewrites exactly the refused name spans, and nothing else (ADR-23.2.4).
 
 Every clause runs the CLI on the branch `rename` of AC-256 (`support.names`): "Ledger" (`GLOBAL-2`) retired by
 "Allocation ledger", its row edited to declare the successor and staged, so a staged tree refuses each prose citation

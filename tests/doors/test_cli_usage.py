@@ -1,4 +1,4 @@
-"""The command line's usage refusals (UG-19.4): a mistyped option is refused `E-CLI-USAGE` naming it, as AC-254 refuses
+"""The command line's usage refusals: a mistyped option is refused `E-CLI-USAGE` naming it, as AC-254 refuses
 a dash-led operand, and allocates nothing; a missing or unknown command, action, option or operand is refused naming what
 the command takes (AC-268); and the options the parser records, from which it judges a dash-led word,
 are exactly the options argparse renders in each command's help, so an option argparse took by another path than the
@@ -194,7 +194,7 @@ words that hold subcommands. The command line, the location, the text. These are
 every Python of the CI matrix: each leg runs this file against them. The criterion's `tessr resolve ADR-1 extra` is
 written with `REC-1`, an address of the fixture's own Registry, so this file cites no entry of this repository; the
 refusal names the second operand whatever the first. `tessr system lsp --json` is text too: standard output is the protocol's
-stream (UG-19.4)."""
+stream."""
 AS_JSON = [row for row in REFUSALS if row[0][:2] != ("system", "lsp")]
 """The refusals written as one JSON object once `--json` follows the command: every one but `tessr system lsp`'s."""
 NEXT: dict[str, str] = {}

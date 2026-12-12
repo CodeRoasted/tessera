@@ -12,12 +12,13 @@ and image, and each link reference definition, is also kept with where its desti
 (`written_links`), for `tessr registry move`'s link rewrites (UG-16.2), the links arm of `check` (UGD-7.1) and the citation
 scope that leaves a destination out (UG-8.1).
 
-With `tables = True` the reader also recognises the GitHub table extension (GFM 0.29, UG-12.5): a paragraph's last line followed by a delimiter row with as many cells opens a table,
+With `tables = True` the reader also recognises the GitHub table extension (GFM 0.29): a paragraph's last line followed
+by a delimiter row with as many cells opens a table,
 which runs to the first blank line or the first line that starts another block (`TableCell`, `table_rows`); and a
 GitHub footnote definition, a line opening `[^`, is never taken for a link reference definition (UGD-8.1).
 Directory registries' documents are read without it, as CommonMark 0.31.2 (the document forms' version).
 
-A file that opens with **front matter** (UG-8.2: a first line `---`, through the first later line `---` or `...`, each
+A file that opens with **front matter** (a first line `---`, through the first later line `---` or `...`, each
 delimiter allowed trailing spaces and tabs) reaches the block parser with those lines empty, so they hold no block
 and every line and byte keeps its number in the file (`front_matter_end`); `Document.source` keeps them as written.
 
@@ -114,7 +115,7 @@ class SourceLine:
 
 def canonical_body(data: bytes) -> bytes:
     """The bytes with every line terminator `split_lines` splits on (CR LF, LF, a bare CR) written as LF, nothing
-    else changed: the bytes a body hash (UGD-8.3) and an entry move's canonical id (UG-9.2) name, so a line-ending
+    else changed: the bytes a body hash (UGD-8.3) and an entry move's canonical id name, so a line-ending
     flip changes neither."""
     return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
 
@@ -163,7 +164,7 @@ def line_bytes(data: bytes, first: int, last: int) -> tuple[int, int]:
 
 
 def front_matter_end(lines: list[SourceLine]) -> int:
-    """The number of the front matter's closing line (UG-8.2), 0 for a file that opens with none: a first line
+    """The number of the front matter's closing line, 0 for a file that opens with none: a first line
     other than `---` (a blank line, a byte order mark, `----`, `+++`) opens none, and neither does a `---` never
     closed."""
     if not lines or _FRONT_MATTER_OPEN.match(lines[0].text) is None:
@@ -1571,7 +1572,7 @@ MASK = "\0"
 
 
 def masked_form(data: bytes) -> bytes | None:
-    """The masked form of a blob (UG-9.2): its canonical form with every link destination `written_links` reads (the
+    """The masked form of a blob: its canonical form with every link destination `written_links` reads (the
     document parsed with the table extension) replaced by one NUL byte, the destination's whole written range,
     angle brackets included, an empty one too. None for a blob that is not valid UTF-8 or that holds a NUL byte; a
     blob holding neither `](` nor `]:` holds no destination and is its canonical form, without a parse."""

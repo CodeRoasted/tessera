@@ -149,7 +149,7 @@ FAULTS = {
     # within the start deadline (UG-21.1).
     "truncated-answer": ("truncated", "same", "E-ENGINE-UNREACHABLE"),
     # The incident's own path: an engine of another build is sent `shutdown` (`Client._replace`) and drops the
-    # connection before the body of its answer; it keeps its lock, so it is the engine that does not stop (UG-21.1).
+    # connection before the body of its answer; it keeps its lock, so it is the engine that does not stop.
     "truncated-shutdown": ("truncated", "other", "E-ENGINE-VERSION"),
     # The engine resets the connection.
     "reset": ("reset", "same", "E-ENGINE-UNREACHABLE"),

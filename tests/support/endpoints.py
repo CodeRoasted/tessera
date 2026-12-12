@@ -1,5 +1,5 @@
 """The doors' allowlists as AC-100 and AC-204 write them, a second producer beside the endpoint table
-(`wire.ENDPOINTS`, UG-21.1), and the requests no row declares that a door test sends besides the table's rows."""
+(`wire.ENDPOINTS`), and the requests no row declares that a door test sends besides the table's rows."""
 
 from __future__ import annotations
 

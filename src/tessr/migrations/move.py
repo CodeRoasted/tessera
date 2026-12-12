@@ -52,8 +52,8 @@ class PatternLoss:
 def judge_patterns(before: dict[str, list[str]], after: dict[str, list[str]], planned: list[Move],
                    tracked: list[str]) -> list[PatternLoss]:
     """Each pattern of `citations.exclude` and `citations.history`, its value before the move (`before`) and after it
-    (`after`, by position, rewritten or not), over the tracked files (`tracked`) and the tree the moves prepare
-    (UG-16.2, *No pattern changes what it matches*): one that would match a file its value before did not match at
+    (`after`, by position, rewritten or not), over the tracked files (`tracked`) and the tree the moves prepare: one
+    that would match a file its value before did not match at
     that file's old path is refused `E-MOVE-PATTERN`; one, rewritten or not, that no longer matches a moved file at its
     new path is returned with its value after the move, to be listed."""
     landed = {move.source: move.target for move in planned}
@@ -80,7 +80,7 @@ def judge_patterns(before: dict[str, list[str]], after: dict[str, list[str]], pl
 
 @dataclass(frozen=True)
 class Entry:
-    """An entry file the move renders under the new template: its number, its locator and its name title (UG-16.2),
+    """An entry file the move renders under the new template: its number, its locator and its name title,
     empty when its document has none or when its old name holds `{title}` text."""
 
     number: int
@@ -262,7 +262,7 @@ def edits(links: list[LinkRewrite], path: str) -> list[tuple[int, int, int, str]
 
 def prove_same_entry(path: str, data: bytes, links: list[LinkRewrite]) -> None:
     """Refuse `E-MOVE-IDENTITY` unless the file of a moving entry, `data` its bytes as git would commit them, is the
-    same entry after its link rewrites as before under UG-9.2's masked form, the proof the walk then follows the move
+    same entry after its link rewrites as before under the masked form, the proof the walk then follows the move
     by."""
     before = masked_form(data)
     if before is not None and masked_form(rewrite(data, edits(links, path))) == before:

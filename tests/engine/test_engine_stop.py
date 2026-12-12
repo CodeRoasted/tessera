@@ -1,4 +1,4 @@
-"""An engine that stops at once and says when it serves (UG-21.1): its serving loop waits on its sockets and a wake
+"""An engine that stops at once and says when it serves: its serving loop waits on its sockets and a wake
 socket, never on a timeout, so the stop ends it as soon as the stop is answered; the connection the stop was answered
 on ends only once the engine lock is released, which is what the client that asked waits on; and an engine started
 with `--ready` writes one byte to that descriptor once it serves, or ends it unwritten when it cannot serve.

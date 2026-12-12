@@ -901,15 +901,14 @@ def _read_back(label: str, location: str, result: str, expected: dict[str, Any],
 
 
 def set_storage_key(text: str, key: str, name: str, value: str | list[str] | None) -> str:
-    """`text` (a registries.toml) with `registries.<key>.storage.<name>` set to `value`, or removed when None
-    (UG-16.2).
+    """`text` (a registries.toml) with `registries.<key>.storage.<name>` set to `value`, or removed when None.
 
     Edits the registry's storage table in its layout, every other byte kept: an inline table (the value rewritten in
     place, an absent name added as its last item), a `[registries.<key>.storage]` table or dotted keys (the key's line
     rewritten in place, an absent name added as a line after the table's last key line, after the end of its value). A
     value is written as a TOML basic string, or a list of them on one line. A storage table in no such layout is
     refused `E-CONFIG-LAYOUT` at `registries.<key>.storage` before anything is written, a registry declared as an
-    inline table at `registries.<key>` (`_refuse_inline_registry`, UG-16.2, AC-248); the result is read back, and a
+    inline table at `registries.<key>` (`_refuse_inline_registry`, AC-248); the result is read back, and a
     mismatch is an engine defect."""
     target = ("registries", key, STORAGE_TABLE)
     statements = _statements(text)

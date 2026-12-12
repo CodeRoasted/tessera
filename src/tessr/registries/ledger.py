@@ -7,8 +7,8 @@ answers every question:
   entries   one line per allocated number, sorted by number, UTF-8, LF:
             `<n>\\t<active|retired|released|removed>\\t<locator>\\t<blob>`; present once the registry holds a
             row; a released row keeps its last locator and blob as information (both empty for a number released
-            under `--unknown released`), and no resolution reads them (UG-18.2); so does a removed row, an
-            entry of a temporary registry whose locator `sync` saw vanish from the default branch (UG-13.1), or a
+            under `--unknown released`), and no resolution reads them; so does a removed row, an
+            entry of a temporary registry whose locator `sync` saw vanish from the default branch, or a
             number a directory registry's history stated and removed before its ledger existed, recorded by the
             initial commit (ADR-5.2): its last locator and its blob in the first parent of the removing commit
   epoch     the decimal epoch, LF-terminated; absent means 0, and every commit after a reset carries it
@@ -17,10 +17,10 @@ answers every question:
             declared prefix by a commit whose op is `prefix <P>`
   superseded one line per retired row that names its successor (UGD-17, UG-9.3), sorted by number: `<n>\t<address>`;
             present once a row names one, carried by every later commit; a head without it names none
-  map       the grants of drafts (RUL-153, UG-3): one `draft\t<Provisional id>\t<final id>` line per draft a sync
+  map       the grants of drafts (RUL-153): one `draft\t<Provisional id>\t<final id>` line per draft a sync
             granted its number, sorted by UTF-8 bytes, present once a draft is synced and carried by every later
-            commit; a section move is no grant, and lives in the tree's moves file (UG-8.4)
-  names     the global registry's names record (UG-12.1): one line per name ever bound, sorted by its UTF-8 bytes,
+            commit; a section move is no grant, and lives in the tree's moves file
+  names     the global registry's names record: one line per name ever bound, sorted by its UTF-8 bytes,
             `<name>\t<n>\t<active|retired|released>\t<successor>`, the successor empty when none is recorded, then
             `\t<retired|released>` on the line of an active name a restore returned while the default branch's tree
             did not declare it: the state it was restored from, which a tree that declares it no more, while the
@@ -58,7 +58,7 @@ answers every question:
 A locator is relative to the registry's storage path. Bound, pending, unbound and unregistered are
 never stored: they are derived per judged tree (`entries.py`).
 
-Tree of every floor commit, behind `refs/tessera/floor/<PREFIX>` (UG-18.3), which a purge leaves:
+Tree of every floor commit, behind `refs/tessera/floor/<PREFIX>`, which a purge leaves:
   prefix    the prefix, LF-terminated
   counter   the highest number ever granted under it, decimal, LF-terminated
   purged    one line per purge of a ledger that recorded the prefix, in the order made, carried by every later
@@ -103,7 +103,7 @@ def ledger_ref(registry: str) -> str:
 
 
 def ref_epoch(prefix: str, name: str) -> int | None:
-    """The epoch a reset ref under `prefix` names, or None when the name is not `<prefix><k>`, k >= 1 (UG-18.2)."""
+    """The epoch a reset ref under `prefix` names, or None when the name is not `<prefix><k>`, k >= 1."""
     tail = name[len(prefix):] if name.startswith(prefix) else ""
     return int(tail) if _EPOCH.fullmatch(tail) else None
 
@@ -118,8 +118,8 @@ def in_ref_order(prefix: str, names: Iterable[str]) -> list[str]:
 
 
 def fetch_refspecs(remote: str) -> tuple[str, str, str, str]:
-    """The refspecs of the one fetch of the ledgers from `remote`: every ledger, every reset ref (UG-18.2), every
-    floor (UG-18.3) and the clear's witness (ADR-13), each into this clone's view of that remote. The witness's
+    """The refspecs of the one fetch of the ledgers from `remote`: every ledger, every reset ref, every
+    floor and the clear's witness (ADR-13), each into this clone's view of that remote. The witness's
     refspec is a pattern whose `*` matches the empty tail, so a remote that holds no witness fails no fetch and a
     pruning fetch drops the view of one deleted. `Allocator.fetch` runs them, and `tessr system fetch` runs them with
     the default branch (`fetch_argv`)."""
@@ -163,7 +163,7 @@ class Row:
 
 @dataclass(frozen=True)
 class NameBinding:
-    """One row of the names record (UG-12.1): a name, the number it is bound to for ever, its state, the name that
+    """One row of the names record: a name, the number it is bound to for ever, its state, the name that
     succeeds it, empty when none is recorded, and for an active name a restore returned while the default branch's
     tree did not declare it, the state it was restored from, `retired` or `released`, empty otherwise (ADR-34.2.3)."""
 
@@ -659,7 +659,7 @@ def build_child(git: Git, head: LedgerHead, counter: int, rows: list[Row] | tupl
     with `acts` appended, or unless given those its `op` records (`recorded_acts`, ADR-34.2.9), which a commit of several
     acts on one name or Entry gives, the minter, `head`'s epoch, and the grant days:
     `dates` for the rows this commit grants, `head`'s for the others (`carried_dates`); `author` is Tessera's identity
-    unless the commit is a signed act, a name's binding (UG-12.1). Byte-deterministic: a function of its arguments
+    unless the commit is a signed act, a name's binding. Byte-deterministic: a function of its arguments
     only."""
     superseded = head.superseded if superseded is None else superseded
     names = head.names if names is None else names
@@ -767,7 +767,7 @@ _BLOB = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 def parse_entries(data: bytes) -> tuple[Row, ...] | None:
     """The rows of an `entries` file, or None when it is not UTF-8 or a line is not a number, one of the four states, a
     locator and a blob id, tab-separated (ADR-34.2.5): a released row's locator and blob may both be empty, as a
-    number released under `--unknown released` holds them (UG-18.2)."""
+    number released under `--unknown released` holds them."""
     try:
         lines = data.decode("utf-8").split("\n")
     except UnicodeDecodeError:
@@ -986,7 +986,7 @@ def foreign_head(registry: str, commit: str, head: LedgerHead | None) -> Tessera
 
 
 def successors(head: LedgerHead | None, declared: Callable[[str], str]) -> dict[int, str]:
-    """The successor each retired row of `head` names (UG-9.3), read through `declared`, which reads a former prefix as
+    """The successor each retired row of `head` names, read through `declared`, which reads a former prefix as
     the declared one (`DesiredState.as_declared`, ADR-1.2), so a prefix change orphans no chain; empty without a
     ledger."""
     return {number: declared(address) for number, address in head.superseded} if head is not None else {}

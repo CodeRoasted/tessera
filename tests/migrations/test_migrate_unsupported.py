@@ -231,7 +231,7 @@ def test_migrate_of_the_global_registrys_key_is_refused_as_no_form_migration(wor
 
 
 def test_ac280_a_renumber_keeps_the_verdict_of_the_other_citations_on_the_line_it_rewrites(world):
-    """UG-16.3's sequence: one line of SPEC-2 cites a section the form change leaves unproven (`E-CITE-IDENTITY`,
+    """One line of SPEC-2 cites a section the form change leaves unproven (`E-CITE-IDENTITY`,
     its heading reworded) and one it moves (`E-CITE-STALE`). The renumber of the first rewrites that line, and the
     second keeps the verdict its line's commit gives it, so `tessr fix` writes its rewrite and the change passes."""
     files = {"docs/specs/SPEC-1.md": "# SPEC-1 — Wire format\n\n## Frames\n\nx\n\n## Errors\n\ny\n",
@@ -261,7 +261,7 @@ def test_ac280_a_renumber_keeps_the_verdict_of_the_other_citations_on_the_line_i
 
 
 def test_ac280_a_line_written_twice_keeps_no_verdict_through_a_renumber(world):
-    """UG-19.2: the line the renumber rewrote is a rewrite of two lines of `HEAD`, the same line written twice, so no
+    """The line the renumber rewrote is a rewrite of two lines of `HEAD`, the same line written twice, so no
     line of `HEAD` is proven its own, and every Citation on each is the change's: `SPEC-1.frames` reads what its
     Address holds now, `E-CITE-SECTION`."""
     line = "See SPEC-1.errors, as SPEC-1.frames says.\n"

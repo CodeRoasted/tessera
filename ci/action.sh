@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The CI entry point's steps 1 to 6 (UG-11.1), one per phase, run in order by action.yml at this
 # repository's root, under bash on every runner (Git Bash on Windows). Each phase but `stop` exits non-zero to fail the
-# job; `stop` is clean-up, and prints any failure of `tessr system engine stop` as a workflow warning and succeeds (UG-11.1);
-# `judge` prints each finding a second time as a workflow command (UG-11.1) and exits with tessr check's code, except
+# job; `stop` is clean-up, and prints any failure of `tessr system engine stop` as a workflow warning and succeeds;
+# `judge` prints each finding a second time as a workflow command and exits with tessr check's code, except
 # that under `on-findings: report` an exit 1 (findings) listing no E-CONFIG-* code is printed with a count line and
-# exits 0 (UG-11.1, CI severity).
+# exits 0 (CI severity).
 #
 # Environment: RUNNER_OS, RUNNER_TEMP and GITHUB_PATH (set by the runner), TESSERA_ACTION_PATH (the
 # Action's checkout), TESSERA_REMOTE, TESSERA_TREE and TESSERA_ON_FINDINGS (the inputs `remote`, `tree` and

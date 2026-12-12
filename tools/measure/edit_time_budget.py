@@ -1,4 +1,4 @@
-"""AC-77 (UG-7.5): the end-to-end edit-time cost of `tessr check --changed` after a one-file edit.
+"""AC-77: the end-to-end edit-time cost of `tessr check --changed` after a one-file edit.
 
 Run against a clone at a fixed commit, with its ledgers fetched, from any directory:
 

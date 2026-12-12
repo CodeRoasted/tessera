@@ -1,5 +1,5 @@
-"""`tessr registry move` and the citation patterns (UG-16.2, *records follow their files* and *No pattern changes what it
-matches*; UGD-7.1): `citations.history` patterns under the old path are rewritten as `citations.exclude` ones are; no
+"""`tessr registry move` and the citation patterns (UGD-7.1): `citations.history` patterns under the old path are
+rewritten as `citations.exclude` ones are; no
 pattern, rewritten or not, may match after the move a file it did not match before (`E-MOVE-PATTERN`, and
 `E-CHECK-RELOCATE` on a relocation's tree); a pattern that stops matching a moved file at its new path, not under
 the old path or naming a file `--template` renames (AC-247), is listed with its value after the move."""

@@ -3,7 +3,7 @@
 """`tessr setup agents`: the instruction block for coding agents, the `tessera` skill, the `tessera-map` mapping
 skill (UG-2.4), `llms.txt` for agents that read only that file (UG-6), and the Claude Code plugin (UG-6.2) declaring `tessr system lsp` as the language server
 of markdown files with its lookup skill, `tessr system mcp --client claude-code` as its MCP server (UG-6.2) and the prompt
-hint's two hooks (UG-6.3), and
+hint's two hooks, and
 the repository-local marketplace listing that plugin (UG-6.2, how a user loads the plugin); the skills' and the
 plugin's bytes depend on the tool version only, the marketplace's on the project name too. It also writes the `[mcp]` table
 admitting that client where the project has written none and the configuration file is the default branch's
@@ -227,7 +227,7 @@ def marketplace_name(state: DesiredState) -> str:
 
 def marketplace(state: DesiredState) -> str:
     """The repository-local marketplace: one entry, the plugin by its relative path, named as its manifest is, and the
-    description fixed by the tool version, which `claude plugin validate --strict` requires (UG-6.2)."""
+    description fixed by the tool version, which `claude plugin validate --strict` requires."""
     return canonical_json({"name": marketplace_name(state), "owner": {"name": state.project},
                            "description": f"Tessera's registries for {state.project}: check diagnostics, lookup and "
                                           "the MCP door",

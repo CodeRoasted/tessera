@@ -1,4 +1,4 @@
-"""AC-125, history this build cannot read (ADR-6.2, UG-8.4, UG-1.2): a Citation introduced before its readable
+"""AC-125, history this build cannot read (ADR-6.2): a Citation introduced before its readable
 boundary, the oldest commit from which every commit to the judged tree declares the schema this build reads, is
 `E-CITE-HISTORY`, never resolved by the present tree and never `E-CITE-SECTION`; `tessr fix confirm` re-affirms it with
 a `confirm` line of the moves file whose two titles are the title its Address holds at the boundary and whose body is
@@ -311,7 +311,7 @@ def test_ac125_a_schema_defect_in_a_key_the_arms_read_leaves_a_commit_unreadable
 
 def test_ac125_a_configuration_breaking_only_a_rule_of_s1_s14_is_readable(world):
     """P declares schema 14 and a `max_age` on the durable Registry `spec` (`E-CONFIG-SEMANTIC`, S11, UGD-15): its
-    validation by UG-15.3's schema passes, so P is readable and the Citation is followed from P."""
+    validation by the schema passes, so P is readable and the Citation is followed from P."""
     repo = world.repo("repo")
     assert SCHEMA_14.count('[registries.spec]\nprefix = "SPEC"\n') == 1, SCHEMA_14
     world.write_config(repo, SCHEMA_14.replace('[registries.spec]\nprefix = "SPEC"\n',

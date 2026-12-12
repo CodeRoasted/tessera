@@ -1,7 +1,7 @@
 """Temporary registries (UG-13.1): AC-127 and AC-128. A temporary registry's finished entry is removed from its
 file, never retired: it reads removed, `sync` records it, its number is never granted again, a citation of it is
 refused in every tree, and a citation of a live temporary entry from anything meant to last is rooted: the default
-cite-from policy of a temporary registry, refused `E-CITE-FROM` (UG-14.4)."""
+cite-from policy of a temporary registry, refused `E-CITE-FROM`."""
 
 from __future__ import annotations
 

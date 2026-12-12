@@ -376,7 +376,7 @@ def test_ac96_nothing_is_skipped_to_fit_a_later_unit(world):
 
 def test_ac96_row_over_the_bound_is_refused(world):
     """AC-96, the row clause: a table row's line (`node.text`) and its table's header and delimiter rows
-    (`node.table_header`) are not bounded (UG-6.4), so a declaring row whose Meaning cell alone is 5 000 bytes,
+    (`node.table_header`) are not bounded, so a declaring row whose Meaning cell alone is 5 000 bytes,
     briefed at 4 096 bytes, is refused `E-MCP-BOUND` naming the size of its emptied response, which holds the row's
     line whole; emptying the line would fit, and is never done. At 65 536 bytes the same row answers with its line
     whole. The key cell is short here: the long-key case is AC-97's."""

@@ -1,4 +1,4 @@
-"""The engine log's time stamp (UG-19.1): every line the engine process writes to its standard output or standard
+"""The engine log's time stamp: every line the engine process writes to its standard output or standard
 error, which its client appends to `$GIT_DIR/tessera/engine.log`, starts with the UTC time it was written,
 `YYYY-MM-DDTHH:MM:SS.mmmZ` and one space. A line written in several pieces is stamped once, when its first piece is
 written; each line of a traceback is a line, so each is stamped. The engine installs the stamp as the first statement

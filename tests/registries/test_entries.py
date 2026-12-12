@@ -414,7 +414,7 @@ RANGE_BASES = ("attribution-last", "path-log-last")
 
 
 def test_ac31_an_index_restored_from_another_pull_request_is_a_cache_miss(world):
-    """UG-11.1's run, in its shape: two checkouts of one history, each with a pull request's commit on top, judged one
+    """A CI run, in its shape: two checkouts of one history, each with a pull request's commit on top, judged one
     after the other on a runner whose cache restores `$GIT_DIR/tessera/index/` from the first. The second holds none of
     the commits the restored records name as a range's base (`RANGE_BASES`): its `check --tree HEAD` answers, byte for
     byte and with the same exit code, what it answers with no index, never `E-GIT`, and a second run answers the same
@@ -1000,7 +1000,7 @@ def test_ac174_the_first_choice_of_the_next_runs_as_printed_and_adopts_the_numbe
 def test_ac174_a_number_a_row_holds_is_renamed_away_and_adopted_under_the_next_one_never_offered_its_template(
         world, tmp_path):
     """The loop of the second quickstart run (ADR-5.2): `check` names, for the unregistered file, the rename the
-    adoption's refusal names first (UG-9.2), and `adopt`'s `next:` leads to an adoption, never back to `tessr adopt` of
+    adoption's refusal names first, and `adopt`'s `next:` leads to an adoption, never back to `tessr adopt` of
     the same file."""
     repo = local_repo_with(world, {"docs/dec/DEC-5.md": "# Five\n"}, FORMS_REGISTRIES, name="taken")
     write(repo, {"docs/dec/0005-use-kafka.md": "# Use Kafka\n"})

@@ -1,26 +1,26 @@
-"""`tessr brief <argument>` (UG-4.1–UG-4.3): what the repository declares about one address or declared name,
+"""`tessr brief <argument>`: what the repository declares about one address or declared name,
 read only, deterministic.
 
-- **Resolution** (UG-4.1): an argument that parses as an address of a declared prefix is that address and must
+- **Resolution**: an argument that parses as an address of a declared prefix is that address and must
   resolve in the judged tree (its `E-RESOLVE-*` code otherwise); else it is a name of the global registry, exactly,
   then by slug; else, parsed as an address of a prefix no registry declares, `E-RESOLVE-ADDRESS` naming the
   declaration (ADR-26.2.21); else `E-BRIEF-TERM`, stating facts only and never a near match; a refusal of resolution names its
   nearest addresses, never resolving one (`suggestions`). A declared name no ledger act binds is
   `E-ENTRY-UNREGISTERED`: it has no address to brief.
-- **The long brief** (UG-4): the node (address, title, registry, path, line range, state, full text; a table
+- **The long brief**: the node (address, title, registry, path, line range, state, full text; a table
   row's text is its own line, and `table_header` carries its own table's header and delimiter rows, both the file's
   bytes), what it cites (one hop out, first occurrence order), what cites it or an
   address inside it (one hop in, the node's own address first, then its descendants in document order; each citer
-  marked `outside_policy` when the node's registry's cite-from policy does not admit the place it lies in, UG-14.4
-  (for a temporary registry declaring none, outside every temporary entry: rooting, UG-13.1), and `history` when the
-  citer is in history, UG-8.1, which no policy judges), and
+  marked `outside_policy` when the node's registry's cite-from policy does not admit the place it lies in
+  (for a temporary registry declaring none, outside every temporary entry: rooting), and `history` when the
+  citer is in history, which no policy judges), and
   the coverage: addresses and citers one hop beyond, a global entry's case variants (listed, never edges), entries
   whose title has the node title's slug, and the files outside the citation scope.
 - **A retired or removed node** (ADR-10.2) prints its last text, marked: from the judged tree while it holds the
   node's file or row, with its cites; else from the newest state of the tree's history holding its locator (the
   index, then the first-parent commits; a removed node's, the first parent of the removing commit), with no cites,
   `text_from` naming it; past a shallow boundary no text (`null`). When the ledger names a retired node's
-  successor, it carries the chain of successors, `superseded_by` (UG-9.3).
+  successor, it carries the chain of successors, `superseded_by`.
 - **Titles**: a section's title is its node title (UGD-8.3); a row's, its row title (UG-12.5); an entry
   document's, its root title heading on one line, less the `<id> — ` lead `tessr mint` writes.
 
@@ -118,7 +118,7 @@ Cited = Citation | NameCitation | LinkEdge
 
 
 INDEX = "index"
-"""`node.text_from` for a last text read from the index beneath a working tree (UG-4.3)."""
+"""`node.text_from` for a last text read from the index beneath a working tree."""
 
 
 @dataclass(frozen=True)
@@ -474,8 +474,8 @@ class Graph:
         return ledger.successors(self.heads[registry.key], self.state.as_declared)
 
     def superseded_by(self, address: str) -> list[dict[str, Any]]:
-        """The chain of successors of the retired entry holding `address` (UG-9.3), a global entry's included
-        (UG-12.4); empty when the ledger names none or the entry is not retired."""
+        """The chain of successors of the retired entry holding `address`, a global entry's included; empty when the
+        ledger names none or the entry is not retired."""
         if self.is_global(address):
             registry, number = self.state.names, grammar.parse(address).number
             if self.names.entries.get(number) != RETIRED:
@@ -597,7 +597,7 @@ def _first_paragraph(item: Block) -> str | None:
 
 
 def _term_error(argument: str, graph: Graph) -> TesseraError:
-    """`E-BRIEF-TERM` (UG-4.1), stating the facts only: what the argument was compared against, the global registry's
+    """`E-BRIEF-TERM`, stating the facts only: what the argument was compared against, the global registry's
     names (its key, declaring files and the count of names bound in the tree), or that the project declares no global
     registry. Its `next` lists the declared names, `tessr status <key>`, and never names a mint (ADR-26.2.24.7);
     `suggestions.suggested` makes it the brief the reader meant when the refusal has suggestions. Each fetched foreign scope
@@ -716,7 +716,7 @@ def _named(graph: Graph, argument: str) -> dict[str, Any] | None:
 def describe(graph: Graph, address: str, place: str | None, ranged: bool = False) -> dict[str, Any]:
     """A cited address: title, registry, path and first line of its node, and state; a dangling one, its code. A
     removed entry cited from `place`, the place the citing node lies in (`entries.places`), resolves where its
-    registry's cite-from policy admits that place, as `check` judges it (UG-13.2), with no title, path or line. With
+    registry's cite-from policy admits that place, as `check` judges it, with no title, path or line. With
     `ranged`, a node `tessr resolve` gives a range also carries it, `lines` and `bytes` (`row_cites`, ADR-10.2)."""
     try:
         found = graph.resolve(address)
@@ -789,7 +789,7 @@ def node_cites(graph: Graph, address: str) -> dict[str, Any]:
 
 
 def _table_header(data: bytes, line: int) -> dict[str, Any]:
-    """The header and delimiter rows of a table row's own table (UG-4): their 1-based lines and the file's bytes
+    """The header and delimiter rows of a table row's own table: their 1-based lines and the file's bytes
     over them, line endings included, decoded as `node.text` is; never rebuilt from the header's cells."""
     start, end = line_bytes(data, line, line + 1)
     return {"lines": [line, line + 1], "text": data[start:end].decode("utf-8", "replace")}
@@ -892,7 +892,7 @@ STAMPED = ("configuration", "ledger_digest", "fetched")
 
 
 def neighbour_page(payload: dict[str, Any], field: str, offset: int | None) -> dict[str, Any]:
-    """A long brief read through one neighbour list (ADR-10.2, UG-6.4): its coordinate, its node line (`NODE_LINE`)
+    """A long brief read through one neighbour list (ADR-10.2): its coordinate, its node line (`NODE_LINE`)
     and that list (`neighbours`) under its field, as the MCP door reads a coverage list (`listed`), whose bounds cut
     it. With `offset`, the command line's page: the stamp fields its stamp line reads, the items at positions `offset`
     to `offset + PAGE - 1`, and `page`, the list's field and total, the offset and the next page's offset, None on the
@@ -914,7 +914,7 @@ state."""
 
 
 def listed(payload: dict[str, Any], field: str) -> dict[str, Any]:
-    """A long brief read through one of its coverage lists (UG-6.4): its coordinate, its node line (`NODE_LINE`) and
+    """A long brief read through one of its coverage lists: its coordinate, its node line (`NODE_LINE`) and
     that one list, under the field the list has in the long brief (`coverage.case_variants` at `coverage` /
     `case_variants`)."""
     _, name = field.split(".")
@@ -1088,8 +1088,8 @@ def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
 def outside_policy(graph: Graph, registry: Registry | None, citation: Cited | Any,
                    place_of: Callable[[str, int], str | None], historic: bool) -> bool:
     """Whether a citation of a node of `registry` (None for a global entry, or a citation that resolves to no node)
-    stands outside that Registry's cite-from policy, `historic` whether it stands in history (UG-8.1), which no
-    policy judges: a brief's citer's `outside_policy` (UG-4, UG-14.4). A link, an edge or not, is never outside it:
+    stands outside that Registry's cite-from policy, `historic` whether it stands in history, which no
+    policy judges: a brief's citer's `outside_policy` (UG-4). A link, an edge or not, is never outside it:
     the policy judges citations alone (ADR-7.2)."""
     return (not historic and registry is not None and not isinstance(citation, (Link, LinkEdge))
             and not admitted(registry, place_of(citation.path, citation.line), graph.state.registries))
@@ -1172,7 +1172,7 @@ bytes."""
 
 
 def text_files(graph: Graph) -> list[tuple[str, bool, bytes]]:
-    """Every tracked text file of the tree (UG-4 item 4), read once: its path, whether the Citation scope excludes
+    """Every tracked text file of the tree, read once: its path, whether the Citation scope excludes
     it, and its bytes, in path order by bytes; a file holding a NUL in its first `BINARY_PROBE` bytes is none."""
     contents = tree_contents(graph.git, graph.tree)
     return [(path, graph.state.citation_excluded(path), contents[path]) for path in sorted(contents, key=_by_bytes)
@@ -1191,7 +1191,7 @@ def mentions(lines: MentionLines, holds: Callable[[str], Any], own: tuple[str, i
     `holds` (UG-4 item 4: a global entry's case variants, each line with its spans), the excluded ones marked, a
     line inside a neighbour marked with the smallest neighbour holding it. `citing` are the lines, `(path, line)`, the
     brief lists as citers of the node: a line that cites the entry, by its Address or by a declared name, is a citer
-    and never also a case variant (ADR-10.2, UG-4)."""
+    and never also a case variant (ADR-10.2)."""
     out: list[dict[str, Any]] = []
     excluded_with: set[str] = set()
     beside: dict[str, list[Span]] = {}

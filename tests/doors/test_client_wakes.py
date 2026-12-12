@@ -1,4 +1,4 @@
-"""The client waits for its engine on what the engine tells it, not on a poll (UG-21.1): a cold command wakes once the
+"""The client waits for its engine on what the engine tells it, not on a poll: a cold command wakes once the
 engine it started writes its ready descriptor, and `tessr system engine stop` once the connection its stop was
 answered on ends, which the engine ends only after releasing its lock.
 

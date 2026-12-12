@@ -4,7 +4,7 @@ history, restricted to a registry's storage path (and, across a relocation, its 
 The walk is the one measured on python/peps at `018ddd7` (2026-10-24, 10 951 first-parent commits, Linux under WSL2:
 about half a second for the whole history, literal folder pathspec): `git log --first-parent
 --reverse --raw --no-renames --no-abbrev -r -z` over a literal folder pathspec, with
-`--no-replace-objects` (UG-19.2) and `--root` (a user's `log.showRoot = false` would hide the root
+`--no-replace-objects` and `--root` (a user's `log.showRoot = false` would hide the root
 commit's additions), parsed here. Blobs are matched here, never by git's rename detection:
 a row follows a step only when exactly one new candidate path is added that is the same entry under the first of two
 forms that finds a copy: its canonical id, the blob id of the bytes with every CR LF and bare CR written as LF
@@ -48,7 +48,7 @@ class Step:
 
 
 class BlobForms:
-    """Each blob's ids under the two forms a move is proven under (UG-9.2), memoised by blob id: its canonical id, the
+    """Each blob's ids under the two forms a move is proven under, memoised by blob id: its canonical id, the
     blob id of its bytes under `canonical_body`, and its masked id, the blob id of `masked_form` (None for a blob
     that has none). The blobs one call of `ids` reads come from one `cat-file --batch`; a blob the object store does
     not hold (an untracked file's, hashed and never written) is read through `unstored`, blob ids to bytes. A blob

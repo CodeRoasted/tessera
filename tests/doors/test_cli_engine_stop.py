@@ -226,7 +226,7 @@ def _engine_pids(clone: Path) -> list[int]:
 
 def test_the_engine_is_the_one_process_engine_json_names(world, clone):
     """A stop on Windows waits for the process `engine.json` names to end, since until then Windows keeps the files it
-    holds open from being moved or deleted (UG-19.1): so that process is the engine's only one. Started from a virtual
+    holds open from being moved or deleted: so that process is the engine's only one. Started from a virtual
     environment, whose `python.exe` on Windows is a launcher that runs the interpreter as a child and outlives it by
     its own exit, holding the same engine log, the engine is started as that child directly; every process running the
     engine for the clone is the one `engine.json` names."""

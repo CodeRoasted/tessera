@@ -1123,7 +1123,7 @@ class AfterFetch:
 @dataclass(frozen=True)
 class Diagnostic:
     """One defect. `rule` orders validation output and is not part of the wire shape; `suggestions`, a resolution
-    refusal's nearest addresses (UG-4.1), is on the wire only when there are any. `rewrites`, the rewrites of its
+    refusal's nearest addresses, is on the wire only when there are any. `rewrites`, the rewrites of its
     text its `next:` names, or of an `E-CITE-FROM` in the working tree the identity judge's one certain rewrite of its
     Address (ADR-8.2), is on the wire of `tessr fix` only (UG-8.4). `path`, the repository path the defect is
     located in, is held beside `location` and never cut from it, since a path may hold `:` or `#` (ADR-8.2): `check
@@ -1214,7 +1214,7 @@ class Diagnostic:
         operand (the address alone without a command), and nothing after it, so the item pasted at a prompt runs; the
         line under it (`_named`) holds its title, and `(retired)` for a retired
         number (`(removed)`, `(released)` for those states, ADR-26.2.24.2), `(retired; superseded by <last>)`
-        when the ledger names its successor, `<last>` the chain's last hop (UG-4.1, UG-9.3). The first line is one
+        when the ledger names its successor, `<last>` the chain's last hop (UG-4.1). The first line is one
         line ending in one period, whatever `found` quotes: a `found` of several lines, as git's own words often are, is
         folded by `one_line`, and no period is added after one that already ends in one."""
         found = one_line(self.found)
@@ -1265,7 +1265,7 @@ def quoted(word: str) -> str:
 
 
 def literal(text: str) -> str:
-    """`text` between double quotes, as a message quotes a value it read and does not vouch for (UG-20.1): a line of
+    """`text` between double quotes, as a message quotes a value it read and does not vouch for: a line of
     a file, a character, a path component. A backslash and a double quote are written after a backslash, and every
     character that is not printable as its escape, so the value never breaks the message's line."""
     return '"' + "".join(char if char.isprintable() and char not in '\\"' else

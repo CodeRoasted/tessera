@@ -1,8 +1,8 @@
-"""Withdrawing a fully retired registry (UG-16.5, UGD-17's `prefixes` record, DEC-1.2; RUL-103): AC-129.
+"""Withdrawing a fully retired registry (UGD-17's `prefixes` record, DEC-1.2; RUL-103): AC-129.
 
 A refusal's `next:` names the declaration to restore by its table (UG-15): `[registries.<key>]` for a registry,
-`[global]` for the global registry, its `key` named when it is not the default (UG-15.1's `global.key`); a withdrawn
-ledger's prefix is freed by `tessr ledger purge` of that ledger (UG-16.5, UGD-20, UG-18.3). The global registry's cases use
+`[global]` for the global registry, its `key` named when it is not the default (`global.key`); a withdrawn
+ledger's prefix is freed by `tessr ledger purge` of that ledger (UGD-20, UG-18.3). The global registry's cases use
 the prefix `LEX`, which this repository does not declare.
 
 One prefix, one Ledger (ADR-1.2, ADR-1.3): an empty undeclared Ledger guards its prefix, and a Registry declared again

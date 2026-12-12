@@ -183,8 +183,8 @@ def card(graph: Graph, found: dict[str, Any], by_name: bool = False) -> dict[str
 
 
 def resolution(graph: Graph, address: str) -> dict[str, Any] | None:
-    """`resolve`'s answer for a citation's address, or None when it does not resolve: an answer, not a failure
-    (UG-5.1), so hover, definition, references and the citation's token read it alike. `definition_site` decides
+    """`resolve`'s answer for a citation's address, or None when it does not resolve: an answer, not a failure, so
+    hover, definition, references and the citation's token read it alike. `definition_site` decides
     from it whether the citation opens."""
     try:
         return graph.resolve(address)
@@ -203,7 +203,7 @@ def reference_target(graph: Graph, path: str, line: int, column: int) -> Target 
 
 def definition_site(graph: Graph, found: dict[str, Any]) -> tuple[str, int] | None:
     """Where a `resolve` answer's definition opens, as a path and a line, the one decision of whether a citation has
-    a location (UG-5.1), for `locate` and `citations` both: a live node's first line; for a retired id, its declaration
+    a location, for `locate` and `citations` both: a live node's first line; for a retired id, its declaration
     site (UGD-8.2), its root heading line or its row's, when the judged tree still holds its recorded file or row;
     else None (RUL-70). A global entry's site is its declaring row's line, while the tree holds it."""
     if graph.is_global(found["address"]):
@@ -220,7 +220,7 @@ def definition_site(graph: Graph, found: dict[str, Any]) -> tuple[str, int] | No
 
 
 def opening(graph: Graph, address: str) -> tuple[dict[str, Any], tuple[str, int]] | None:
-    """Whether a citation of `address` opens (UG-5.1): its `resolve` answer and its definition site, or None when it
+    """Whether a citation of `address` opens: its `resolve` answer and its definition site, or None when it
     has no location. `locate` reads only this; `Classes` reads it first."""
     resolved = resolution(graph, address)
     site = None if resolved is None else definition_site(graph, resolved)
@@ -252,7 +252,8 @@ class _FormErrors:
 
 
 class Classes:
-    """The class of each citation of one file (UG-5.1, RUL-131), decided once per address (a removed entry's, once per address and place, `entries.places`) by the routine that
+    """The class of each citation of one file (RUL-131), decided once per address (a removed entry's, once per address
+    and place, `entries.places`) by the routine that
     decides whether it opens: `OPENS`; else `RETIRED_GONE` for a citation of a retired entry whose recorded file or
     row the judged tree no longer holds; else `REFUSED` where `check --tree worktree` refuses it at its location, read
     from C4's own verdict (`check.entry_verdict`), never a second rule; else None. A routed section address (`ROUTED`)
@@ -306,7 +307,7 @@ class Classes:
         return self._by_address[slot]
 
     def _place(self, citation: Citation | NameCitation) -> str | None:
-        """The place a citation of a removed entry lies in (`entries.places`), which decides its class (UG-13.2); None
+        """The place a citation of a removed entry lies in (`entries.places`), which decides its class; None
         for a citation of any other entry, whose class its address alone decides."""
         found = self.graph.entry_of(citation.address)
         if found is None or found[1].state != REMOVED:
@@ -477,7 +478,7 @@ def text_links(graph: Graph, text: str, units: str, reach: check.Reach) -> list[
 
 
 def definition_spans(graph: Graph, path: str) -> list[tuple[int, int, int]]:
-    """The definition spans (UG-5.1) of the nodes of the entries the file declares, as (line, start, end) in code
+    """The definition spans of the nodes of the entries the file declares, as (line, start, end) in code
     points, read from the positions the parsers record: an entry document's root or a heading row, the declaration
     of its own id the citation table leaves out; a table row, its key cell; a declared label or an anchor, the range
     `prepareRename` answers, judged by the one judgement `prepareRename` reads (`_labelled`), so a label a rename
@@ -599,7 +600,7 @@ def classification(graph: Graph, path: str, units: str, reach: check.Reach) -> l
 
 def served(ranges: list[dict[str, Any]], definitions: bool) -> dict[str, Any]:
     """`/v1/citations`'s answer from a file's classification (`classification`): its ranges, each a copy, less each
-    `definition` unless `definitions` (the Markdown preview's spans, UG-5.2) is asked, so no answer shares a range
+    `definition` unless `definitions` (the Markdown preview's spans) is asked, so no answer shares a range
     with the classification a graph keeps (`Graph.classification`)."""
     if definitions:
         return {"ranges": [dict(token) for token in ranges]}
@@ -607,7 +608,7 @@ def served(ranges: list[dict[str, Any]], definitions: bool) -> dict[str, Any]:
 
 
 def citations(graph: Graph, path: str, units: str, reach: check.Reach, definitions: bool = False) -> dict[str, Any]:
-    """Semantic tokens (UG-5.1), and with `definitions` the Markdown preview's spans (UG-5.2): a file's
+    """Semantic tokens, and with `definitions` the Markdown preview's spans (UG-5.2): a file's
     classification computed for this answer alone (`classification`, `served`), what a graph that keeps nothing
     answers. The engine answers `/v1/citations` from the classification its graph keeps instead
     (`Graph.classification`)."""
@@ -756,7 +757,7 @@ def citable(graph: Graph, path: str) -> Citable | None:
 
 
 def complete(graph: Graph, path: str, line: int, column: int, units: str) -> dict[str, Any]:
-    """Completion at a position (UG-5.1, ADR-25.2.12 to ADR-25.2.14), answered only where accepting an item writes a
+    """Completion at a position (ADR-25.2.12 to ADR-25.2.14), answered only where accepting an item writes a
     Citation (`citable`): after an Address's start, its ids or sections (`listed`), as the shell completes them; else
     at a word's first letters, the declared names and the prefix stems that typed text begins (`worded`). Each item is
     ranged at the part it replaces; at most 200, then `incomplete`."""
@@ -950,7 +951,7 @@ def _location(path: str, line: int, column: int) -> str:
 
 
 def _labelled(graph: Graph, address: str, where: str) -> tuple[Registry, EntryState, Span]:
-    """The node a rename answers on (UG-5.1), with its entry: the node of an address that resolves and ends with a
+    """The node a rename answers on, with its entry: the node of an address that resolves and ends with a
     declared label or an anchor, its label where the entry's address table (`Graph.spans`) records it; refused
     otherwise, with the code the resolution or the rename answers. The one judgement of a label: `prepareRename`
     answers its range and the semantic tokens colour it as a definition span, never one without the other."""

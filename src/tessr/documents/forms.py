@@ -1,6 +1,6 @@
 """Document forms (UG-8.2): what makes a position inside an entry addressable.
 
-- The **default form** (UG-8.2, UG-8.3), applied when a registry declares no document form: top-level
+- The **default form**, applied when a registry declares no document form: top-level
   headings are sections addressed by sibling-unique slugs, list items by positions, and an opt-in
   `{#id}` anchor gives a node one stable address; rulings A1 to A17.
 - A **declared form** (UG-16.3): label rules (`on`, `shape`, `syntax`, `at`, `scope`, `required`) whose
@@ -256,7 +256,7 @@ def render_label(rule: LabelRule, label: str, entry_id: str) -> str:
 
 
 MISSING_LABEL = "a heading lacks a required label"
-"""The message of the `E-FORM-LABEL` a heading without its required label gets (UG-16.3, AC-49)."""
+"""The message of the `E-FORM-LABEL` a heading without its required label gets (AC-49)."""
 
 
 def missing_label_next(rules: tuple[LabelRule, ...], entry_id: str) -> str:

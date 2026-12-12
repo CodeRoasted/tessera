@@ -1,7 +1,7 @@
 """AC-16 install: `uv tool install` from the repository yields a working `tessr`; the pre-commit framework,
 installing the repository through its `.pre-commit-hooks.yaml`, runs `tessr check` on the staged tree (UG-7.5); and
 AC-218: the VS Code extension installs as its README prints, with AC-217's and AC-222's halves of the manifest;
-AC-228, the extension's terminal links, and AC-232, the extension's Markdown preview (UG-5.2), the halves that run
+AC-228, the extension's terminal links, and AC-232, the extension's Markdown preview, the halves that run
 under Node without VS Code; and AC-229, the Claude Code mod in `editors/claude-code`, whose kit tests and manifest
 check `claude` runs; AC-239, every licence copy the licence it names, judged from the tree; and AC-311, an
 installed copy reads its version from the one `METADATA` beside its package, loading neither the standard

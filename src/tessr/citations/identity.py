@@ -2,18 +2,18 @@
 commit that introduced the citation's line (plain blame), and the cited node is followed from there to
 the judged tree by exact proofs only; anything else is refused with a named choice.
 
-- **Citations** are UG-8.1's definition (`citations.py`, the one citation table). Only citations with
+- **Citations** are `citations.py`'s, the one citation table. Only citations with
   segments whose entry is bound or followed in the judged tree reach this judge; every other citation is
   `check`'s (UG-1.2).
-- **Attribution** (UG-19.2) runs the pinned blame invocation, one call per citing file with every citation
+- **Attribution** runs the pinned blame invocation, one call per citing file with every citation
   line as `-L n,n`, on a pool of workers merged in path order; the full call at a tip, the range call
   `<last-seen>..<tip>` when the last-seen tip is on the tip's first-parent chain, `HEAD..` for the working
   tree and `--contents - HEAD..` for the staged tree, with the five reading rules and the fallback.
 - **Every git call that reads an object carries `--no-replace-objects`**: the judge's `Git` is
   `Git.history()`, which prefixes it to every invocation; a non-empty `info/grafts` is refused.
 - **Meaning and lineage** (UG-8.4–UGD-8.3): the entry's document at the introducing commit is located on
-  the judged tree's first-parent history by following its path back through exact moves (UG-9.2's rule
-  read backwards), and the node is followed along every step that changes the entry's blob by rules
+  the judged tree's first-parent history by following its path back through exact moves (read
+  backwards), and the node is followed along every step that changes the entry's blob by rules
   R1 (exact), R2 (body edit), R3 (renamed in place), the confirmations covering a break: the judged tree's
   moves file's `confirm` lines. A citation
   off the first-parent chain enters it at the first first-parent commit that has its introducing commit as an
@@ -88,7 +88,7 @@ def cpus() -> int:
 
 
 class Batch:
-    """One request's blames on the pool (UG-21.1, *The pool shares its workers among the batches waiting*): its tasks
+    """One request's blames on the pool: its tasks
     not yet started, in the order submitted, how many of them run, and its place in the pool's line. `results` waits
     for them; a request has at most one batch on the pool, since it waits for its batch before it submits another."""
 
@@ -130,13 +130,13 @@ class Batch:
 
 
 class BlamePool:
-    """The engine's one pool of attribution workers (UG-21.1, *Workers within the budget*; UG-19.2): every blame of
+    """The engine's one pool of attribution workers (UG-19.2): every blame of
     every request runs on it, none on a request's thread, so at most w blames run at once however many requests are
     served. The engine sizes it once at start (`size`, with the w of `connections.capacity`); a worker thread is
     started only when a task finds none idle, up to w.
 
-    A request submits its blames as one batch, and the batches with blames waiting stand in a line (UG-21.1, *The pool
-    shares its workers among the batches waiting*): a batch joins the line's end when it is submitted and goes back to
+    A request submits its blames as one batch, and the batches with blames waiting stand in a line: a batch joins the
+    line's end when it is submitted and goes back to
     the end each time a worker takes one of its blames; a free worker takes the next blame of the batch that has the
     fewest blames running, the first in the line among those. So no batch waits for another to finish: a commit hook's
     few blames are not queued behind another request's full build. The order decides when a blame runs, never what it
@@ -243,7 +243,7 @@ class BlamePool:
 
 
 POOL = BlamePool()
-"""The engine's attribution pool (UG-21.1, *Workers within the budget*): one per engine process, sized at its start."""
+"""The engine's attribution pool: one per engine process, sized at its start."""
 
 
 JUDGE_NEEDS = "the citation judge needs git 2.34.1 or later, the oldest git its blame invocation is measured on"
@@ -411,7 +411,6 @@ class Attributor:
         return self.bound.commit if self.bound is not None else None
 
     def _bounded(self, revision: list[str]) -> list[str]:
-        """`revision` with the identity baseline's `^C` beside it (UG-19.2)."""
         return [f"^{self.bound.commit}", *revision] if self.bound is not None else revision
 
     def blame(self, path: str, lines: list[int], revision: list[str], contents: bytes | None = None,
@@ -516,7 +515,7 @@ class Attributor:
 
     def _run(self, tasks: dict[str, Callable[[], dict[int, str]]]) -> dict[str, dict[int, str]]:
         """Each task on the engine's pool (`POOL`); the results merged in path order, so nothing depends on the pool's
-        size, on completion order or on what else the pool ran (UG-21.1, AC-31)."""
+        size, on completion order or on what else the pool ran (AC-31)."""
         order = sorted(tasks, key=lambda name: name.encode("utf-8", "surrogateescape"))
         return dict(zip(order, POOL.run([tasks[path] for path in order])))
 
@@ -623,7 +622,7 @@ class Attributor:
         """The attribution of the lines of `table`'s citations that `keep` selects (by default those with segments,
         the identity judge's) in a judged tree; `head_table` is `HEAD`'s whole table beneath a staged or working tree,
         and `staged` the staged bytes of each of its citing files. `HEAD`'s attributions are brought current for the
-        lines of `head_table` in the judged paths alone (UG-19.2, *The working tree and the staged tree*): a line on
+        lines of `head_table` in the judged paths alone: a line on
         the boundary at `HEAD` that the record lacks, a judged file renamed from another path, takes rule 2's
         fallback. A file `HEAD` cannot hold, an untracked candidate or the path `check --propose` writes untracked,
         has every line introduced by the judged tree."""
@@ -662,7 +661,7 @@ class Attributor:
     def carried(self, tree: Tree, table: CitationTable, head_table: CitationTable | None,
                 found: dict[str, dict[int, str]], sections: Iterable[SectionMove | Confirmation]) -> dict[Citation, str]:
         """The Citations on a line `found` credits to the judged tree (`TREE`) that keep the attribution of a line of
-        `HEAD` (UG-8.4, UG-19.2): the line is that line of `HEAD`'s file with one Citation or more rewritten from the
+        `HEAD` (UG-8.4): the line is that line of `HEAD`'s file with one Citation or more rewritten from the
         source of a section move of the moves file, `sections`, to its target, every other character equal. Each
         Citation the rewrite left as written keeps that line's attribution; each one it wrote stays the judged tree's.
         When several lines of `HEAD` are such a rewrite of it, none is kept. Empty for a tree with no `HEAD` beneath it
@@ -918,7 +917,7 @@ def back_step(records: dict[str, Any], path: str, locators: frozenset[str], is_c
 
 @dataclass(frozen=True)
 class Locators:
-    """The repository paths no exact move may land on (UG-9.2), every live row locator of a ledger under one
+    """The repository paths no exact move may land on, every live row locator of a ledger under one
     declaration, and the digest that names them in a `timelines` key: the SHA-256 of the sorted paths' canonical
     JSON, so the key changes exactly when the set does and its length never grows with the ledger."""
 
@@ -1131,8 +1130,8 @@ class History:
         return self._logs[(paths, tip)]
 
     def _read_log(self, tip: str, paths: tuple[str, ...]) -> list[list]:
-        """The range after the last tip read joined to its record when that tip is on `tip`'s first-parent chain
-        (UG-9.2's walk and UG-19.2's attributions extend the same way); else the whole log."""
+        """The range after the last tip read joined to its record when that tip is on `tip`'s first-parent chain;
+        else the whole log."""
         last = self.index.get("path-log-last", self._log_key(paths))
         if last is not None and last["tip"] != tip:
             known = self.index.get("path-logs", self._log_key(paths, tip=last["tip"]))
@@ -1655,7 +1654,7 @@ class _Entry:
 
 @dataclass(frozen=True)
 class _Origin:
-    """Where a citing line's commit meets an entry's timeline (UG-8.4, UGD-8.3): the entry's (path, document id)
+    """Where a citing line's commit meets an entry's timeline (UGD-8.3): the entry's (path, document id)
     there, the declaration it is read under (`owner`), and the steps (label, (path, document id) after, its
     declaration) from there to the judged tree. With `diff`, the commit is off the timeline's commits and `state` is
     the entry's where the commit enters the judged tree's history; the entry's state in the commit itself is read at
@@ -2179,7 +2178,7 @@ class CitationJudge:
         tree: along the tip's first-parent chain, then a staged or working tree's own steps (your change). During a
         merge (`merging`, the `MERGE_HEAD` commits), a commit of a merged branch, an ancestor of none of the chain's
         commits, enters it at the index: its steps are the index, read under the index's own declaration, then the
-        judged tree, each labelled your change (UG-8.4, UGD-8.3), so a form the index declares and a relocation the
+        judged tree, each labelled your change (UGD-8.3), so a form the index declares and a relocation the
         working tree declares are two steps, each judged as itself."""
         timeline = entry.timeline
         tail = timeline.extra_steps()

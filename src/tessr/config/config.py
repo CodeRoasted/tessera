@@ -688,7 +688,7 @@ def _storage_path(key: str, *names: str) -> tuple[str, ...]:
 
 def _label_rules(reg: dict[str, Any] | None, flagged: set[str]) -> list[Diagnostic]:
     """S22 (UGD-15.8, ADR-4.2): what a label rule carries under its `on`, each break `E-CONFIG-SEMANTIC`, so a commit
-    holding one stays readable (`unreadable`): `required = true` only with `on = "heading"` (UG-15.3); the heading
+    holding one stays readable (`unreadable`): `required = true` only with `on = "heading"`; the heading
     rules marked `required` read as one set, so a heading rule not marked beside one that is is refused at that rule,
     one error per rule, `required = false` written out counting as not marked; and a paragraph rule's own keys
     (`_paragraph_rule`). A rule whose `on` or `required` the schema already refused is not judged again."""
@@ -1199,7 +1199,7 @@ class Registry:
         return any(wildmatch.matches(pattern, locator) for pattern in self.exclude)
 
     def is_candidate(self, path: str) -> bool:
-        """A candidate document (UG-15.3) that is no draft and no file `never_entry` leaves out: an entry document,
+        """A candidate document that is no draft and no file `never_entry` leaves out: an entry document,
         registered or not."""
         return self._document(path) and self.draft_of(path) is None and not self.never_entry(path)
 
@@ -1225,7 +1225,7 @@ class Registry:
                 and not any(char in path for char in _UNREPRESENTABLE))
 
     def _document(self, path: str) -> bool:
-        """A candidate as UG-15.3 defines it, a draft included: a markdown file under the storage path, not excluded,
+        """A candidate, a draft included: a markdown file under the storage path, not excluded,
         and under `"named"` a name the template names or a draft's (ADR-5.2)."""
         return self._markdown(path) and (not self.named or self.template_names(path) or self.draft_of(path) is not None
                                          or self.included(path))
@@ -1236,7 +1236,7 @@ class Registry:
         return path == self.path if self.is_file else self._document(path)
 
     def draft_of(self, path: str) -> str | None:
-        """The Provisional id a draft file of this registry at `path` is named after (UG-3), whichever clone minted
+        """The Provisional id a draft file of this registry at `path` is named after, whichever clone minted
         it: a file directly under the storage path named `<Provisional id>.md` with the registry's prefix, or one of
         its former prefixes read as the declared one (ADR-1.2, ADR-2.2); else None. A draft is never a candidate: only
         `sync` makes it an entry."""
@@ -1379,7 +1379,7 @@ MCP_MAX_CALLS_PER_MINUTE = 130
 
 @dataclass(frozen=True)
 class McpPolicy:
-    """The desired state's `[mcp]` table (UG-15.3): the client names the MCP door admits, the bounds of every
+    """The desired state's `[mcp]` table: the client names the MCP door admits, the bounds of every
     answer it gives and the tool calls one door process serves in any 60 s window (UGD-6 S2; the default is
     gate G9's); absent keys take their defaults."""
 
@@ -1394,7 +1394,7 @@ class DesiredState:
     coordinate: str | None
     project: str
     default_branch: str
-    """The default branch the state is read from (UG-1.4): in remote mode the branch the clone records as the remote's
+    """The default branch the state is read from: in remote mode the branch the clone records as the remote's
     HEAD, in Local mode `project.default_branch`; empty on a remote-mode state read with no clone, for its declarations
     alone (`state_from`)."""
     remote: str
@@ -1419,16 +1419,16 @@ class DesiredState:
     declares: read from the default branch until it lands, and named by `check`'s shape notice; empty on every other
     state."""
     draft_all: bool = False
-    """`policy.draft = "all"` (UG-15.3, ADR-34.2.9): every act of every tree is drafted; `"endings"`, the default, drafts
+    """`policy.draft = "all"` (ADR-34.2.9): every act of every tree is drafted; `"endings"`, the default, drafts
     the acts that end or rebind what a citation means alone."""
     links_untracked: tuple[str, ...] | None = None
     """`links.untracked` (UG-15.3, ADR-8.2): the patterns of the repository paths a build writes and git does not
     track, in the order written; None when the configuration declares no such key."""
     baseline: str | None = None
-    """`identity.baseline` (UG-15.3, ADR-6.2): the commit the identity baseline is declared at, behind which a
+    """`identity.baseline` (ADR-6.2): the commit the identity baseline is declared at, behind which a
     Citation's judgement reads no history; None when the configuration declares none."""
     vouched: str | None = None
-    """`identity.vouched` (UG-15.3, ADR-6.2): the Address of the ruling a first identity baseline is declared on."""
+    """`identity.vouched` (ADR-6.2): the Address of the ruling a first identity baseline is declared on."""
     citation_debt: tuple[str, ...] = ()
     """`citations.debt` (ADR-7.2): the repository paths of the files that hold debt, each one file exactly."""
     carried: "DesiredState | None" = None
@@ -1565,7 +1565,7 @@ class DesiredState:
         return next((pattern for pattern in self.links_untracked or () if wildmatch.matches(pattern, path)), None)
 
     def in_history(self, path: str) -> bool:
-        """Whether `citations.history` makes a repository path history (ADR-7.2, UG-8.1): its citations are resolved
+        """Whether `citations.history` makes a repository path history (ADR-7.2): its citations are resolved
         and listed, never a finding, never rewritten. A path `citations.exclude` also matches is excluded."""
         return (not self.citation_excluded(path)
                 and any(wildmatch.matches(pattern, path) for pattern in self.citation_history))
@@ -1691,7 +1691,7 @@ def half_move(git: Git, errors: list[Diagnostic], contents: dict[str, bytes | No
     """`errors` with each refusal of a move from Local mode made by half (ADR-8.2) naming the other half, in the same
     commit: `project.default_branch` kept beside a remote, its removal; removed with `allocator.remote` left empty,
     located at that key, the remote to set, or the key to restore. Only while `HEAD`'s committed configuration is in
-    Local mode: the refusals of a tree whose `HEAD` reads a remote keep their words (UG-15.3)."""
+    Local mode: the refusals of a tree whose `HEAD` reads a remote keep their words."""
     pointers = head_pointers(git)
     if pointers is None or pointers[1] != "":
         return errors
@@ -1737,7 +1737,7 @@ def _named_pointers(contents: dict[str, bytes]) -> tuple[str | None, str] | None
 def head_pointers(git: Git) -> tuple[str | None, str] | None:
     """The default branch and allocator remote `HEAD`'s committed `.tessera/` names, None when it cannot name
     them; the LSP door's reads alone locate the desired state with them, while the working tree cannot
-    (UG-1.4, UGD-7.1)."""
+    (UGD-7.1)."""
     head = git.resolve("HEAD")
     if head is None:
         return None
@@ -1768,7 +1768,7 @@ def set_head_next(remote: str) -> str:
 
 
 NO_DEFAULT_BRANCH = "; set-head records it once the remote's HEAD names a branch the remote holds"
-"""What a refusal at the record of the remote's HEAD says of a remote set-head cannot read (UG-1.4), in its message,
+"""What a refusal at the record of the remote's HEAD says of a remote set-head cannot read, in its message,
 so that its `next:` stays one command line."""
 
 
@@ -2178,7 +2178,7 @@ class DesiredAbsent(TesseraError):
 
 
 class DesiredElsewhere(TesseraError):
-    """`E-CONFIG-SOURCE`: the working tree and the default branch locate the Desired state differently (UG-1.4), as a
+    """`E-CONFIG-SOURCE`: the working tree and the default branch locate the Desired state differently, as a
     move between Local mode and a remote in flight does until it lands (ADR-8.2)."""
 
 
@@ -2200,7 +2200,7 @@ def load_desired(git: Git, cache: dict[tuple, DesiredState] | None = None,
                  pointers: tuple[str | None, str] | None = None) -> DesiredState:
     """The desired state: the configuration as committed at the default branch of the allocator remote, located by
     `pointers` (`head_pointers`, the LSP door's fallback) or else by the working tree. In remote mode its
-    `default_branch` is the branch located, the remote's HEAD as the clone records it (UG-1.4)."""
+    `default_branch` is the branch located, the remote's HEAD as the clone records it."""
     ref, commit, branch, remote = locate_coordinate(git, pointers)
     ctx = format_context(git)
     cache_key = (ref, commit, ctx.remotes)
@@ -2353,9 +2353,9 @@ def relocated(before: Registry, after: Registry) -> bool:
 
 PATTERN_LISTS = ("exclude", "history")
 """The `citations` lists whose patterns name files by path: a relocation rewrites them and judges what each matches
-(UGD-7.1, UG-16.2)."""
+(UGD-7.1)."""
 REWRITTEN_LISTS = (*PATTERN_LISTS, "debt")
-"""The `citations` lists whose entries a relocation rewrites by its storage path's prefix (UGD-7.1, UG-16.2, ADR-8.2):
+"""The `citations` lists whose entries a relocation rewrites by its storage path's prefix (UGD-7.1, ADR-8.2):
 the patterns, and `debt`, whose paths name one file each and so never match another."""
 
 

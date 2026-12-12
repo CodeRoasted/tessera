@@ -50,7 +50,7 @@ T = TypeVar("T")
 
 COMMAND_SECONDS = 300
 """How long the harness waits for a process it runs to exit: above a `tessr` command's own longest wait, the client's
-start deadline, lock wait and answer wait end to end (15 s, 15 s and 90 s, UG-21.1); past it the process is killed and
+start deadline, lock wait and answer wait end to end (15 s, 15 s and 90 s); past it the process is killed and
 the test fails, naming the command (`run_bounded`)."""
 
 
@@ -929,7 +929,7 @@ class World:
         An engine an in-process client starts (`Client._start`, which gives it this process's environment) records its
         start in this world's `engine-starts`, as an engine this world spawns does (`ENGINE_STARTS_SHIM`, first on
         `PYTHONPATH`), so `stop_all` waits for it too. Unrecorded, a second engine whose start was in flight, started
-        beside the first by a concurrent request or once the start interval passed (UG-21.1), takes the lock once
+        beside the first by a concurrent request or once the start interval passed, takes the lock once
         `stop_all` has stopped the first and serves past the test (measured 2026-12-05: AC-230's buffer-change tests,
         under 12 busy processes on 8 CPUs, left one in 14 runs of 30). That engine gives a lazy fetch this world's
         deadline (`LAZY_FETCH_ENV`), or the product's when the world keeps it."""
@@ -1054,7 +1054,7 @@ class World:
         """Ends only once every engine of this world's clones has let its lock go, and no engine start its environment
         made is in flight (`starts_in_flight`): an engine spawned whose interpreter has not run yet, by its spawn
         record, and one still starting, by its own. One started while another held the lock tries it again for a
-        bounded while (UG-21.1) and serves when it frees, and one spawned by a process that did not wait for it can
+        bounded while and serves when it frees, and one spawned by a process that did not wait for it can
         still be starting when that process has exited, so an engine stopped here can be followed by one whose start
         was in flight; each such engine is stopped in turn (`_stop_engines`), within `START_TIMEOUT_SECONDS` of
         teardown's beginning. Every door process still running is ended first (`_end_doors`): a door is a client of

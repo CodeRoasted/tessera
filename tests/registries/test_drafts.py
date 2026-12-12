@@ -1,4 +1,4 @@
-"""Drafts and `tessr sync` (ADR-2.2, UG-3, UG-8.4, UG-1.2): AC-274 to AC-277. A mint never finalises a draft;
+"""Drafts and `tessr sync` (ADR-2.2, UG-3): AC-274 to AC-277. A mint never finalises a draft;
 `sync` grants each Provisional id the working tree states, and each `adopt` line of the tree's moves file, its number
 once, each Registry whole or not at all, in the order the moves file chooses, records each draft in the Ledger's `map`,
 and rewrites every Citation of it and every link to its file; a draft committed on a branch other than the default is

@@ -1,10 +1,10 @@
-"""A side effect's body waits for the engine's go-ahead (UG-21.1; UG-20.1 `E-ENGINE-LOST`; UG-19.1; AC-240): a client
+"""A side effect's body waits for the engine's go-ahead (UG-21.1; UG-19.1; AC-240): a client
 sends a side effect's request line and headers with `Expect: 100-continue`, and its body, `{}` at least, only once the
 engine answers `100 Continue`. An engine that answers the headers with a final status instead receives no body. A
 connection that fails before the go-ahead or a final status sent no body, so its side effect was not served, and it is
 sent again within the start deadline; once the go-ahead has come, a lost answer fails `E-ENGINE-LOST` and is not sent
 again; at the answer bound before the go-ahead, `found` says the body was not sent. A request without a body and a
-`shutdown` are sent in one step; a read that carries a body waits for the go-ahead too (amended 2026-11-05, UG-21.1, the
+`shutdown` are sent in one step; a read that carries a body waits for the go-ahead too (amended 2026-11-05, the
 client authenticates its engine).
 
 The engine is the scripted fake (`support.scripted`), which gives the go-ahead to every request that asks for it and
@@ -106,7 +106,7 @@ def test_ac240_a_request_without_a_body_and_a_shutdown_are_sent_in_one_step_and_
         world, method, path, body, two_steps):
     """No go-ahead is asked for a request without a body, nor for a `shutdown`, whose body is `{}` and whose lost answer
     is waited for as an answered one; a read that carries a body asks for it, so that no peer reads the body before it
-    proves the key (UG-21.1)."""
+    proves the key."""
     assert is_read(method, path, body) or path == SHUTDOWN_PATH, f"{method} {path} is not a read"
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [WHOLE], release_after=1)

@@ -372,7 +372,7 @@ class Knowledge:
 
     def _foreign(self, written: ForeignCitation | ForeignName) -> tuple[str | None, str, str | None, str | None]:
         """A foreign Citation's `to`, `scope`, `verdict` and `code` (ADR-30.2.1); its `outside_policy` is false, as for
-        every Citation of no Registry of this repository (UG-14.4). Of a scope the configuration declares: the verdict
+        every Citation of no Registry of this repository. Of a scope the configuration declares: the verdict
         `check` gave it (`scopes.judged`), its Address in its scope when verified, its refusal's code when refused. Of
         any other scope: no verdict, and the code `check` locates at it, `E-CITE-SCOPE`. `check` judges no Citation in
         history (UG-8.1): one there holds no verdict, no `to` and no code, as a local Citation there holds no code."""

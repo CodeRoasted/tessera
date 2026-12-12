@@ -1,4 +1,4 @@
-"""The configuration's one editor (UG-16.2, *How the declaration is rewritten*): `set_storage_key` in the three
+"""The configuration's one editor: `set_storage_key` in the three
 layouts of a registry's storage table, `rewrite_patterns` one element at a time, `set_registry_key` in a registry's
 table or dotted keys, every other byte kept; a layout the editor does not write refused `E-CONFIG-LAYOUT` before
 anything is written, a registry declared inline at `registries.<key>` whichever key changes (AC-248)."""

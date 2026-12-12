@@ -1,6 +1,6 @@
 """AC-249: an engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
-(UG-21.1, *Workers within the budget*; UG-19.2). AC-251's budget table: a soft limit above 1 024 gives the
-budget 1 024 (UG-21.1, *The budget is at most 1 024*).
+(UG-19.2). AC-251's budget table: a soft limit above 1 024 gives the
+budget 1 024.
 
 The budget's table and its rule substitute the inputs of the engine's own budget code in this process (the platform,
 the soft open-file limit read from `RLIMIT_NOFILE`, the CPUs available) and read `connections.capacity()`. The start

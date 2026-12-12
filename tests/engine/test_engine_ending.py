@@ -1,5 +1,5 @@
 """An engine's last instant (UG-21.1, a side effect's body waits for the engine's go-ahead; a stop answers what it
-accepted; the stale-client amendment; UG-20.1 `E-ENGINE-LOST`; UG-19.1; AC-240): the engine gives the go-ahead (`100
+accepted; the stale-client amendment; UG-19.1; AC-240): the engine gives the go-ahead (`100
 Continue`) on no connection it accepts once its stop has drained; a side effect sent while its engine ends, its
 connection closed after the drain or reset in the listening socket's queue, is answered by the engine that replaces it,
 served once; and each stop writes one line to the engine log naming its cause.

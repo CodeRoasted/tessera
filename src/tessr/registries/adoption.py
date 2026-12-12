@@ -24,7 +24,7 @@ from .trees import Tree, WorktreeTree, symlink
 @dataclass(frozen=True)
 class Candidate:
     """A file, or a file registry's row member `<file>#<key>`, to adopt; `order` is a row's position in its
-    file (rows are adopted in file order, UG-12.5), 0 for a file; `tracked`, whether the git index holds its file."""
+    file (rows are adopted in file order), 0 for a file; `tracked`, whether the git index holds its file."""
 
     path: str
     locator: str
@@ -46,7 +46,7 @@ class AdoptionPlan:
     def assign(self, head: LedgerHead | None, counter_start: int, floor: int | None = None) -> list[Row]:
         """The rows this adoption records against `head`: numbered files under their number, ascending,
         then unnumbered files from `counter + 1` in ascending locator order (UTF-8 bytes); a file registry's
-        unnumbered rows in file order. A number at or below the prefix's `floor` is refused (UG-18.3)."""
+        unnumbered rows in file order. A number at or below the prefix's `floor` is refused."""
         rows_by_number = head.by_number() if head is not None else {}
         counter = max([head.counter if head is not None else counter_start - 1, *([floor] if floor is not None else [])])
         known = {row.locator for row in rows_by_number.values() if row.state not in VACATED}
@@ -517,7 +517,7 @@ default branch's configuration, so the declaration numbers the file only once it
 
 def _name_number_error(registry: Registry, judgement: Judgement, path: str, stated: Stated) -> Diagnostic:
     """A file the declared template does not number, whose name `stated.template`, which it does not declare,
-    numbers (UG-2.1): adopted unnumbered, it would get the counter's next number while its name states another. Its
+    numbers: adopted unnumbered, it would get the counter's next number while its name states another. Its
     `next` is a choice (ADR-26.2.24.7): first the rename that leads to an adoption, run as printed (`renamed`), then the
     template, only when declaring it is safe (`_declarable`, ADR-5.2), with what landing it means, then the exclusion."""
     template = (f"to number every such file by its name: declare {stated.template} as "
@@ -534,7 +534,7 @@ def _name_number_error(registry: Registry, judgement: Judgement, path: str, stat
 
 def renamed(registry: Registry, judgement: Judgement, path: str, stated: Stated) -> tuple[str, str]:
     """The rename `E-ADOPT-NAME-NUMBER`'s `next` names first, and the adoption under the new name (ADR-5.2), as the
-    words that say what it does and its command line, which `check` names for the file too (UG-9.2): to the
+    words that say what it does and its command line, which `check` names for the file too: to the
     declared template's rendering of the number the name states, with the `{title}` text it read, when no row of the
     Ledger holds that number, no candidate of the Registry states or holds it, it is no year, and the target is free;
     else to that `{title}` text alone, a name stating no number, which adoption gives the counter's next number;
@@ -846,7 +846,7 @@ def _check_names(registry: Registry, judgement: Judgement, paths: list[str]) -> 
 # -- relink, retire, record-move --------------------------------------------------------------------------
 
 def relink_check(registry: Registry, judgement: Judgement, number: int, path: str) -> None:
-    """Check `relink <id> <path>` (UG-9.2) against the working tree: an unbound or pending entry, and the path an
+    """Check `relink <id> <path>` against the working tree: an unbound or pending entry, and the path an
     unregistered candidate of the same registry, a file or a row; `E-RELINK-STATE` or `E-RELINK-TARGET` otherwise."""
     entry_id = registry.entry_id(number)
     entry = judgement.entries.get(number)
@@ -922,7 +922,7 @@ def retire_op(number: int, reason: str) -> str:
 def moves_of(judgement: Judgement, tree_blobs: dict[str, str], states: tuple[str, ...] = (FOLLOWED, OTHER_KIND)
              ) -> list[Row]:
     """The rows `sync` records as moved: every entry followed on the default branch (UG-9.2), and every entry bound
-    there by a locator of the other storage kind (UG-9.1), recorded at its new file or row; no number is granted.
+    there by a locator of the other storage kind, recorded at its new file or row; no number is granted.
     With `states` `(RELINKED,)`, every entry a `relink` line of the default branch's moves file binds (UG-9.2)."""
     moved = []
     for number in sorted(judgement.entries):

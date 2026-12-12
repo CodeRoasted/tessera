@@ -1,4 +1,4 @@
-"""`tessr brief` long (UG-4.1–UG-4.3): AC-78 to AC-82; `--short`'s first stage, the coverage as counts (UG-4.2):
+"""`tessr brief` long: AC-78 to AC-82; `--short`'s first stage, the coverage as counts (UG-4.2):
 AC-199."""
 
 from __future__ import annotations
@@ -202,7 +202,7 @@ def test_ac81_no_guess(world):
 
 def test_ac81_the_refusal_states_the_global_registry(world):
     """`E-BRIEF-TERM` states the global registry it compared against, and its `next` is the command that declares the
-    argument as a name (UG-4.1), after the brief of the entry it suggests."""
+    argument as a name, after the brief of the entry it suggests."""
     repo = brief_repo(world)
     error = brief(world, repo, "Ledgers", "--json").error()
     assert (error["code"], error["message"], error["expected"], error["next"]) == (
@@ -689,7 +689,7 @@ def test_ac82a_a_retired_row_whose_key_was_taken_with_no_own_row_in_history_prin
 
 
 def test_ac82a_a_retired_file_whose_path_another_file_took_prints_its_own_last_text(world):
-    """DEC-1 retired, its file deleted, DEC-2 minted and its file moved onto that path (DEC-2 unbound, UG-9.2): the
+    """DEC-1 retired, its file deleted, DEC-2 minted and its file moved onto that path (DEC-2 unbound): the
     path is no longer DEC-1's, so `brief DEC-1` prints DEC-1's own last text, from the first parent of the commit
     that deleted it, with no cites, and never DEC-2's moved text (ADR-10.2)."""
     own = "# Notes\n\nThe first notes, after DEC-9.\n"

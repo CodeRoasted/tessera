@@ -116,7 +116,7 @@ def pythons_quotes(path: Path) -> list[tuple[int, str]]:
 
 
 def test_no_message_quotes_a_value_as_python_does():
-    """One quoting style for a value in a message (UG-20.1): double quotes, written by the message itself, by
+    """One quoting style for a value in a message: double quotes, written by the message itself, by
     `literal` for a value read from a file, or by `sent` for one a request gave. Python's own quoting, single quotes
     around a string, is written by no file of the package but those of `PYTHONS_OWN`, which the scan must find doing
     so: it reads them."""

@@ -14,7 +14,7 @@ The declaration, read from the commit itself, names:
 - `entries`: the addresses of the entries the cut leaves out, each resolved at the commit by `tessr resolve`, a whole
   entry file removed with its file, a row removed with its bytes and the blank line that followed it;
 - `rows`: a table of registry keys, each with the numbers of its entries the cut leaves out, removed as an entry is:
-  the form for a registry whose entries a file outside it may not cite (a cite-from policy, UG-13.2);
+  the form for a registry whose entries a file outside it may not cite (a cite-from policy);
 - `names`: the declared names whose rows the cut leaves out, each found by `tessr brief` and removed as an entry is;
 - `fields`: a table of registry keys, each a File registry of heading rows, with the names of the fields of its shape
   the cut leaves out of every row it keeps: the field's line and its value, as tessr's shape judge reads them, with

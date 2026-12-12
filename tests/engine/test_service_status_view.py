@@ -1,4 +1,4 @@
-"""AC-216: the view notice of `tessr status` (UG-10.2, RUL-128): a clone is told that its ledger view is
+"""AC-216: the view notice of `tessr status` (RUL-128): a clone is told that its ledger view is
 behind what it can already see, with no clock and no network.
 
 In a clone of a remote, `status` reads two coordinates that move apart: the default branch's commit C
@@ -6,7 +6,7 @@ In a clone of a remote, `status` reads two coordinates that move apart: the defa
 (`refs/tessera/fetched/<remote>/*`, which it does not). A number C states above the view's counter may have been
 granted, or may be a wrong id written by hand, and the two coordinates cannot tell which: the notice is a function of
 the commit and the ledger heads (ADR-1), last in the `notices` of `status` (UG-13.4), and it keeps AC-7's
-byte-identical `status --json` (UG-19.3 lets no wall-clock value into `status`).
+byte-identical `status --json` (no wall-clock value in `status`).
 
 Every scenario is a real bare remote and real clones driven through the CLI: the property is the gap between two
 sets of refs that git, the engine and the two doors each touch, and no unit below them holds both.
@@ -93,7 +93,7 @@ def told_reader(world, *granted: tuple[str, str]):
 
 
 def expected_line(registry: str, address: str, viewed: int) -> str:
-    """The view notice's head (UG-10.2): neither the Registry's path nor C's hex, which `--json` keeps (AC-265)."""
+    """The view notice's head: neither the Registry's path nor C's hex, which `--json` keeps (AC-265)."""
     return (f"notice[view]: {registry}: {address} stands at the default branch, above this clone's ledger view at "
             f"counter {viewed}; it may have been granted (still above after the fetch, it was never allocated: tessr adopt "
             "claims it)")
@@ -263,7 +263,7 @@ def test_ac216_a_rewound_ledger_refuses_the_fetch_and_moves_no_mark(world):
 
 
 def test_ac216_local_mode_has_nothing_to_fetch(world):
-    """UG-17.1: the text says so, `--json` answers `{"mode": "local"}`, exit 0, and no ref moves."""
+    """The text says so, `--json` answers `{"mode": "local"}`, exit 0, and no ref moves."""
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": "# DEC-1 — One\n"}, adopt=("docs/dec",))
     before = every_ref(world, repo)
     local = world.tessr(repo, "system", "fetch")

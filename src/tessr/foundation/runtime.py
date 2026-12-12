@@ -244,7 +244,7 @@ def _create_private(path: Path) -> int:
 
 
 def pid_space() -> str | None:
-    """The pid space this process's pid is a number in (UG-19.1, its pid line): on Linux the target of
+    """The pid space this process's pid is a number in (its pid line): on Linux the target of
     `/proc/self/ns/pid`, the pid namespace; None elsewhere, and when that link cannot be read."""
     if not sys.platform.startswith("linux"):
         return None

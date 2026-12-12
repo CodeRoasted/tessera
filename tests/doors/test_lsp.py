@@ -342,7 +342,7 @@ def _published_configuration_error(world, repo: Path, session: Session, path: st
                                               (_break_schema, "E-CONFIG-SCHEMA")],
                          ids=["syntax", "schema"])
 def test_ac83_an_unreadable_working_tree_configuration_answers_with_the_default_branch(world, unreadable, code):
-    """UGD-7.1, UG-1.4: while the working tree's `.tessera/` is unreadable, hover, definition,
+    """UGD-7.1: while the working tree's `.tessera/` is unreadable, hover, definition,
     references and completion answer with the default branch's configuration (located from `HEAD`'s committed
     `.tessera/` when the working tree cannot name it) and the card says so; diagnostics stay `check`'s; the
     CLI's `resolve` still refuses."""
@@ -367,7 +367,7 @@ def test_ac83_an_unreadable_working_tree_configuration_answers_with_the_default_
 
 
 def test_ac83_both_configurations_unreadable_answers_nothing(world):
-    """UG-1.4: when `HEAD`'s committed `.tessera/` cannot name the default branch either, the LSP's reads
+    """When `HEAD`'s committed `.tessera/` cannot name the default branch either, the LSP's reads
     answer nothing, though the default branch itself is intact, and only the diagnostic is published."""
     repo = brief_repo(world)
     path, line, column, address = citations_of(repo)[0]
@@ -883,7 +883,7 @@ class _OneAnswer:
 
 def door(tmp_path: Path, answer: dict) -> tuple[Server, Path, _OneAnswer]:
     """A `tessr.doors.lsp.Server` over no stream, initialized on one folder: a git working tree holding
-    `.tessera/registries.toml`, so a Tessera clone it serves (UG-5.1), whose engine client is `_OneAnswer`; one buffer
+    `.tessera/registries.toml`, so a Tessera clone it serves, whose engine client is `_OneAnswer`; one buffer
     is open. Before `initialize` it answers nothing but `ServerNotInitialized`."""
     clone = tmp_path.resolve() / "clone"
     (clone / ".tessera").mkdir(parents=True)
@@ -1919,7 +1919,7 @@ FAILURES = [http.client.RemoteDisconnected("closed"), ConnectionResetError(104, 
 """What the client's `request` raises or answers when it reaches no engine or cannot read an answer: an `OSError` (a
 connection the engine closes before it is open, `RemoteDisconnected` being a `ConnectionResetError`), an answer that is
 not JSON, and a failing status with no error. An answer lost once the connection is open is the client's own
-`E-ENGINE-LOST`, never an exception of `http.client` (UG-21.1, the lost class)."""
+`E-ENGINE-LOST`, never an exception of `http.client` (the lost class)."""
 
 
 @pytest.mark.parametrize("failure", FAILURES, ids=["remote-disconnected", "connection-reset", "unreadable-answer",
@@ -2281,7 +2281,7 @@ def ledgers_never_fetched(world) -> Path:
 
 def undecided_projection(world) -> Path:
     """The fixture with a registry `note` declared and committed whose ledger was never written, its initialisation
-    not deciding the tree that holds `NOTE-1` (UG-7.1), and `docs/cites.md` citing `NOTE-1` and `NOTE-7`."""
+    not deciding the tree that holds `NOTE-1`, and `docs/cites.md` citing `NOTE-1` and `NOTE-7`."""
     repo = refused_repo(world)
     world.write_config(repo, REFUSED_REGISTRIES.replace(
         "[citations]", '[registries.note]\nprefix = "NOTE"\ntitle = "Notes"\ncounter_start = 1\n\n'
@@ -2309,7 +2309,7 @@ UNJUDGED_CITES = [(*written(2, "DEC-1"), CITATION), (*written(2, "DEC-3"), CITAT
                  ("E-CHECK-LEDGER", "refs/tessera/alloc/note"), UNJUDGED_CITES, id="projection-undecided"),
 ])
 def test_ac223_no_citation_reads_red_where_check_stops_before_judging_citations(world, stopped, path, stop, every):
-    """UGD-7.1 and UG-7.1: with the working tree's configuration unreadable, a declared ledger never fetched, or an
+    """UGD-7.1: with the working tree's configuration unreadable, a declared ledger never fetched, or an
     absent ledger whose initialisation does not decide the tree, `check --tree worktree` runs C1 alone, so it locates
     no refusal at any citation, and none reads red in any file; what resolution gives, the links and the grey
     citation, is unchanged."""
@@ -3021,7 +3021,7 @@ def test_ac87_agent_plugin(world):
 
 
 def test_ac87_the_marketplace_installs_the_plugin(world, tmp_path):
-    """UG-6.2, how a user loads the plugin: in a scratch home directory (never the user's own), the two install
+    """How a user loads the plugin: in a scratch home directory (never the user's own), the two install
     commands `init --agents` prints exit 0 and `claude plugin list` shows the plugin enabled, read from the
     repository's own plugin directory."""
     repo, _ = remote_pair(world)

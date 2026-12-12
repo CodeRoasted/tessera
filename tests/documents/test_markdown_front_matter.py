@@ -349,7 +349,7 @@ def test_ac221_brief_status_and_the_mcp_door_name_the_front_matter_title(world):
 
 
 def test_ac221_move_renders_the_front_matter_title_into_the_name(world):
-    """UG-16.2: the name title a `registry move --template` renders is the Entry's title; a document with neither a
+    """The name title a `registry move --template` renders is the Entry's title; a document with neither a
     title heading nor a front-matter title is still refused `E-MOVE-TITLE`, alone."""
     untitled = "---\nstatus: Final\n---\n\nNo title anywhere.\n"
     repo = local_repo_with(world, {"docs/dec/DEC-1.md": FRONT_TITLED, "docs/dec/DEC-2.md": untitled,

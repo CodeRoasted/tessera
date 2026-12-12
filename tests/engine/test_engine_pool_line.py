@@ -1,5 +1,5 @@
 """AC-250: the attribution pool shares its workers among the requests waiting: a hook-sized request is not queued
-behind a full build (UG-21.1, *The pool shares its workers among the batches waiting*; UG-19.2).
+behind a full build (UG-19.2).
 
 The three pool cases run on a pool of this process, each blame replaced by a task that holds its worker until the test
 ends it and records the order tasks start in; the test ends the running task that started earliest, waits for the

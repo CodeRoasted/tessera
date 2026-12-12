@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 if __name__ == "__main__":
-    # The engine process: before any other import, so a failure of one is stamped too (UG-19.1, `logstamp`).
+    # The engine process: before any other import, so a failure of one is stamped too (`logstamp`).
     from tessr.foundation.logstamp import stamp_standard_streams
     stamp_standard_streams()
 
@@ -51,7 +51,7 @@ from .service import LAZY_FETCH_SECONDS, MintRequest, Service
 LOCK_ATTEMPTS = 11
 LOCK_RETRY_SECONDS = 0.010
 """A refused engine lock is tried again: a client asking whether an engine serves holds the lock for an instant, so a
-start tries it `LOCK_ATTEMPTS` times, each at least `LOCK_RETRY_SECONDS` after the refusal before (UG-21.1)."""
+start tries it `LOCK_ATTEMPTS` times, each at least `LOCK_RETRY_SECONDS` after the refusal before."""
 PEER_WAIT_SECONDS = 5.0
 """How long the engine waits for each next byte of a request, and to write an answer (UG-21.1): past it, the connection
 is closed unanswered and no longer counted, so a peer that does not move never holds the stop or the idle exit."""
@@ -76,7 +76,7 @@ WHILE = "while"
 AFTER = "after"
 ACCEPT_RETRY_SECONDS = 0.1
 """An `accept` the OS refused for want of a descriptor or a thread is tried again this long after, never at once, so the
-accept loop costs no core while the limit lasts (UG-21.1, an engine out of descriptors, threads or processes)."""
+accept loop costs no core while the limit lasts (an engine out of descriptors, threads or processes)."""
 WATCH_SECONDS = 0.1
 """How often the engine closes the unadmitted connections past their head deadline (UG-21.1)."""
 ACCEPT = "accept"
@@ -103,7 +103,7 @@ class Stop:
     def __init__(self, cause: str):
         self.cause = cause
 CONVERGE = ("POST", "/v1/converge")
-"""The one effect row whose body carries `plan`: it fetches into the clone's refs even to plan (UG-21.1)."""
+"""The one effect row whose body carries `plan`: it fetches into the clone's refs even to plan."""
 DOOR_SWITCH = ("POST", "/v1/door")
 """The MCP door's kill switch: a side effect the engine runs on the request's thread under the door lock, never on the
 serial queue (UGD-6, UG-21.1)."""
@@ -451,7 +451,7 @@ class Engine:
 
     def _asked_stop(self, client_build: str | None) -> Stop:
         """The stop a `shutdown` asks for, its cause naming the builds of the client that asked, of this engine, and of
-        the package on disk (UG-21.1, the stale-client amendment)."""
+        the package on disk (the stale-client amendment)."""
         return Stop(f"asked by a client of build {client_build or 'none named'}; this engine is of build {self.build}, "
                     f"the package on disk of build {package_digest()}")
 
@@ -547,8 +547,7 @@ class Engine:
 
     def watch_connections(self) -> None:
         """Every `WATCH_SECONDS` until the engine has ended, the unadmitted connections past their head deadline
-        closed, and the line counting their closures and the one counting the shortages written when each is due
-        (UG-21.1)."""
+        closed, and the line counting their closures and the one counting the shortages written when each is due."""
         while not self.ended.wait(WATCH_SECONDS):
             self.connections.watch()
             self.shortages.watch()
@@ -606,7 +605,7 @@ class Engine:
         self._admitted(client)
 
     def admit(self, body: dict[str, Any]) -> dict[str, Any]:
-        """`POST /v1/door/admit` (UG-6.4): the door open, then the client name declared; the bounds to send
+        """`POST /v1/door/admit`: the door open, then the client name declared; the bounds to send
         and the door's rate limit (UGD-6 S2)."""
         if body.get("door") != MCP_DOOR:
             raise _door_usage("door", f'"{MCP_DOOR}"', body.get("door"))
@@ -622,11 +621,11 @@ class Engine:
                  client_build: str | None) -> Any:
         """Serve `method` `path` with `body`, a JSON object: refused `unknown endpoint` off the table, then for a field
         that classes it (`_fields`), then run. `client_build`: the build the request names (`X-Tessera-Build`), which a
-        `shutdown` writes to the engine log with the stop (UG-21.3)."""
+        `shutdown` writes to the engine log with the stop."""
         return self._route(method, path, body, progress, door, client_build)()
 
     def request_body(self, method: str, path: str, raw: bytes) -> dict[str, Any]:
-        """A request's body as the engine reads it (UG-21.1), once a door's gate has passed: refused `unknown endpoint`
+        """A request's body as the engine reads it, once a door's gate has passed: refused `unknown endpoint`
         off the table, then unless it is a JSON object (`{}` when empty), then for a field that classes it; each
         `E-CLI-USAGE` at the path, before anything runs, so no body a peer sends is answered `E-ENGINE-INTERNAL`."""
         _served(method, path)
@@ -636,11 +635,11 @@ class Engine:
 
     def routes(self, method: str, path: str) -> bool:
         """Whether the engine serves `method` `path`: a row of the endpoint table, the one way a line it writes names a
-        path, never a byte a peer chose (UG-21.1)."""
+        path, never a byte a peer chose."""
         return row_of(method, path) is not None
 
     def _retire_planned(self, body: dict[str, Any]) -> Callable[[], Any]:
-        """`tessr retire --name`, `tessr retire <id> --release` (ADR-23.2.4) and `tessr retire <id> --plan` (UG-9.3): a
+        """`tessr retire --name`, `tessr retire <id> --release` (ADR-23.2.4) and `tessr retire <id> --plan`: a
         plan, which writes nothing, or the act."""
         service, by, plan_only = self.service, _optional(body, "by"), body["plan"]
         release, now = body.get("release") is True, body.get("now") is True
@@ -654,7 +653,8 @@ class Engine:
                client_build: str | None) -> Callable[[], Any]:
         """What serves `method` `path`, not yet run: its row's handler (`HANDLERS`), run as `wire.is_read` classes the
         request, a read on the request's thread (the engine's state from its memory, `recalled`) and any other request
-        on the serial queue, the door switch alone on the request's thread under the door lock (UG-21.1). A method and path off the table, and a field that classes
+        on the serial queue, the door switch alone on the request's thread under the door lock. A method and path off
+        the table, and a field that classes
         the request but is not a boolean, are refused before anything runs, here too for a caller in this process
         (`request_body` refuses them first for a peer). Nothing of the service is touched until it runs."""
         _served(method, path)
@@ -694,7 +694,7 @@ def _moves_marks(body: dict[str, Any], door: str | None) -> bool:
 
 
 def _door_reads(door: str, code: str, message: str, method: str, path: str) -> None:
-    """A read-only door's rule (UG-21.1): every method and path that none of the door's rows of the endpoint table
+    """A read-only door's rule: every method and path that none of the door's rows of the endpoint table
     holds is refused, served by the engine or not, `expected` the door's rows in the table's order."""
     rows = door_rows(door)
     if row_of(method, path) not in rows:
@@ -717,7 +717,7 @@ _JSON_TYPES = ((bool, "boolean"), (int, "number"), (float, "number"), (str, "str
 
 
 def _object(path: str, raw: bytes) -> dict[str, Any]:
-    """A request's body, a JSON object, `{}` when it is empty (UG-21.1). A body the engine cannot read as a JSON object
+    """A request's body, a JSON object, `{}` when it is empty. A body the engine cannot read as a JSON object
     is the caller's error, refused `E-CLI-USAGE` at the path, its `found` one of five: bytes that are not UTF-8; text
     that is not JSON; JSON nested past the interpreter's recursion limit; an integer past Python's limit on its
     digits, the one other `ValueError` `json.loads` raises; or, for JSON that is not an object, the JSON type it is."""
@@ -992,7 +992,8 @@ def _internal_payload(progress: Progress) -> dict[str, Any]:
 
 
 def _exhausted_payload(refused: limits.Refusal, progress: Progress) -> dict[str, Any]:
-    """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread or a process (UG-19.1, `E-ENGINE-EXHAUSTED` in full): `found`
+    """`E-ENGINE-EXHAUSTED` for a request admitted, then refused a descriptor, a thread or a process
+    (`E-ENGINE-EXHAUSTED` in full): `found`
     the OS error, the phase and the limits; `next` how to free or raise them, then to send the request again, or, for a
     side effect whose operation had begun, to read the state first."""
     phase = {BEFORE: f"before {progress.verb} began, which changed nothing",
@@ -1031,7 +1032,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
         def setup(self) -> None:
             """The connection's record (`Connections`), read first from the bytes read before it was given this thread,
             its whole head among them (`HeadReaders`). It is counted by the stop and the idle exit only from its
-            admission (`_handle`): an unadmitted connection holds neither (UG-21.1)."""
+            admission (`_handle`): an unadmitted connection holds neither."""
             super().setup()
             self.record = engine.connections.of(self.connection)
             self.rfile.close()
@@ -1044,7 +1045,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             self.gone = False
 
         def handle(self) -> None:
-            """A peer gone ends the connection with no traceback (UG-21.1): a write of an answer to an admitted request
+            """A peer gone ends the connection with no traceback: a write of an answer to an admitted request
             that fails (any `OSError` of that write) writes one line; any `OSError` on a connection never admitted, a
             read or a write, is only counted. Its place among the N is freed once its socket is closed
             (`_Server.shutdown_request`)."""
@@ -1072,8 +1073,8 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             return super().parse_request()
 
         def handle_expect_100(self) -> bool:
-            """A request that asks for the go-ahead (`Expect: 100-continue`, every request with a body but `shutdown`,
-            UG-21.1) is given it by `_handle` once its host, credential, build and the engine's stopping are checked,
+            """A request that asks for the go-ahead (`Expect: 100-continue`, every request with a body but `shutdown`)
+            is given it by `_handle` once its host, credential, build and the engine's stopping are checked,
             never here, before them: a request refused gets its final status and sends no body."""
             self.awaiting = True
             return True
@@ -1093,7 +1094,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
             does a final status given instead of the go-ahead, whose body the client does not send, and a refusal given
             before the body is read (`unread`), so no request's body is left unread on a kept-alive connection. An
             answer to a request the key's proof admitted carries the engine's proof (UG-21.1). The answer is written
-            within `PEER_WAIT_SECONDS`, its headers and its body together (UG-21.1), the body in pieces of
+            within `PEER_WAIT_SECONDS`, its headers and its body together, the body in pieces of
             `WRITE_PIECE_BYTES`, each waiting at most what is left of that bound. An admitted `shutdown` answered once
             the engine is stopping keeps its connection open until the engine lock is released (`Connection.kept`)."""
             data = canonical_json(payload)
@@ -1226,7 +1227,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
         def _body(self, method: str) -> bytes | None:
             """The admitted request's body, read whole; None when it is not (a reset, a per-byte wait passing, a close
             short of its `Content-Length`): one line is written and the connection closed unanswered, so the request is
-            never served (UG-21.1)."""
+            never served."""
             length = int(self.headers.get("Content-Length") or 0)
             if not length:
                 return b"{}"
@@ -1270,7 +1271,7 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
 
         def _stopping(self) -> bool:
             """Whether the engine is stopping, answered then with the refusal `the engine is stopping`, which says the
-            request was not served (UG-21.1)."""
+            request was not served."""
             with engine.activity_lock:
                 stopping = engine.stopping
             if stopping:
@@ -1338,7 +1339,7 @@ class _Server(ThreadingHTTPServer):
     and the connection giving way to a new one is closed at once, on the serving thread. The
     backlog is `request_queue_size`.
 
-    Out of descriptors or threads (UG-21.1), the accept loop neither spins nor writes a line per attempt: an `accept`
+    Out of descriptors or threads, the accept loop neither spins nor writes a line per attempt: an `accept`
     refused is tried again `ACCEPT_RETRY_SECONDS` later, a connection whose thread cannot start is closed unanswered,
     and the lines about the shortage are written as `limits.Shortages` rules: one about a shortage a minute."""
 
@@ -1386,7 +1387,7 @@ class _Server(ThreadingHTTPServer):
             connections.release(connections.of(request))
 
     def get_request(self) -> tuple[socket.socket, Any]:
-        """Every connection accepted is written without Nagle's delay (`TCP_NODELAY`, UG-21.1): an answer written after
+        """Every connection accepted is written without Nagle's delay (`TCP_NODELAY`): an answer written after
         the go-ahead waits for no delayed acknowledgement of the client's. Room is made among the N before the accept
         (`Connections.make_room`); an `accept` refused for a limit waits before the loop tries it again."""
         self.RequestHandlerClass.connections.make_room(self.readers.end_here)
@@ -1402,7 +1403,7 @@ class _Server(ThreadingHTTPServer):
         return connection, address
 
     def process_request(self, request: Any, client_address: Any) -> None:
-        """The connection's record, its head then read by a head reader (UG-21.1): accepted when N are open, none
+        """The connection's record, its head then read by a head reader: accepted when N are open, none
         unadmitted to give way (`Connections.make_room`), it is closed unanswered."""
         connections: Connections = self.RequestHandlerClass.connections
         record = connections.accept(request)

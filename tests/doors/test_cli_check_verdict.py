@@ -214,7 +214,7 @@ the buffered one alone passed while `tessr status | true` printed a traceback un
 
 
 def test_ac298_the_commit_hook_prints_the_verdict_first_on_a_refused_commit(world):
-    """The hook prints check's whole output on standard output, standard error empty (UG-7.5), so it is run
+    """The hook prints check's whole output on standard output, standard error empty, so it is run
     directly rather than through `World.tessr`, whose shape check wants a refusal on standard error."""
     repo = repo_with(world, CLEAN)
     write_lf(repo / A_MD, ONE[A_MD])

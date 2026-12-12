@@ -67,7 +67,7 @@ AC78_ADDRESSES = ["DEC-1", "DEC-2", "DEC-2.d4", "NOTE-1", "NOTE-1.2", "LEX-1", "
 
 
 def exit_event(repo: Path, session: Mcp) -> str:
-    """The `exit` event the door's log (UG-6.4) holds for the ended `session`, its line's time and pid cut off."""
+    """The `exit` event the door's log holds for the ended `session`, its line's time and pid cut off."""
     marker = f" tessr mcp {session.proc.pid}: exit "
     lines = [line for line in (repo / ".git/tessera/mcp.log").read_text("utf-8").splitlines() if marker in line]
     assert len(lines) == 1, f"one exit line for pid {session.proc.pid}, found {lines}"

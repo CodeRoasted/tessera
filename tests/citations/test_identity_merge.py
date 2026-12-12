@@ -100,7 +100,7 @@ def test_ac243_a_b_a_merged_branchs_citing_line_means_its_title_at_the_branchs_c
 def test_ac243_c_a_line_main_changed_kept_as_the_branch_holds_it_keeps_its_commit_before_the_fork(world, tmp_path):
     """The resolution keeps plan.md's third line as the branch holds it, unchanged since the fork, which `main`
     changed after it: the range call stops at a commit of `HEAD`'s history reached through `MERGE_HEAD` and falls
-    back to the blame with no revision, which gives the commit the committed merge's full blame gives (UG-19.2)."""
+    back to the blame with no revision, which gives the commit the committed merge's full blame gives."""
     repo = fixture(world)
     introduced = world.git(repo, "rev-parse", "HEAD")
     branch(world, repo, "side", {"docs/dec/DEC-3.md": f"{DEC_DOC}\n{SIDE_LINE}\n", "docs/plan.md": plan_with("Side")})

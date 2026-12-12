@@ -159,7 +159,7 @@ def test_ac125_move_path_refusals(world):
 
 
 def test_ac125_an_uncommitted_configuration_edit_refuses_the_move(world):
-    """UG-16.2: the move rewrites the storage table of `.tessera/registries.toml`, so an uncommitted edit of any other
+    """The move rewrites the storage table of `.tessera/registries.toml`, so an uncommitted edit of any other
     key of that file refuses it `E-REWRITE-DIRTY` at that file, writing nothing, whether or not an earlier move's
     uncommitted relocation is in the file beside it."""
     alone = relocation_repo(world, "edited")

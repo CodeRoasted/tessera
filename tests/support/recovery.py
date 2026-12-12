@@ -74,7 +74,7 @@ def next_line(text: str) -> str:
 
 
 def planned(world, repo: Path, remote: Path | None) -> dict:
-    """`tessr setup clear --plan --json`, asserting that it wrote nothing (UG-18.1 R2), the engine started first by a
+    """`tessr setup clear --plan --json`, asserting that it wrote nothing, the engine started first by a
     status, or, in a working tree that holds no configuration after the first run, by a plan."""
     warm = ("status",) if (repo / ".tessera/registries.toml").is_file() else ("setup", "clear", "--plan", "--json")
     _ok(world.tessr(repo, *warm), "the engine started before the plan")

@@ -365,7 +365,7 @@ def name_title(title: str, prefixes: tuple[str, ...], number: int) -> str:
 
 
 def after_lead(rest: str, prefixed: bool) -> str | None:
-    """The title after an id lead whose id ends where `rest` starts (UG-16.2): empty at the end of the text; after
+    """The title after an id lead whose id ends where `rest` starts: empty at the end of the text; after
     spaces, possibly none, and one separator then the end or at least one space; or, after an id written with its
     prefix (`prefixed`), after at least one space alone. None when `rest` continues the id in another way."""
     if rest == "":

@@ -1,5 +1,5 @@
-"""AC-261: brief, the language server, the MCP door and the prompt hint serve name citations (ADR-23.2.1, UG-12.3,
-UG-4.1, UG-4, UG-5.1, UG-6.4, UG-6.3), on the names fixture of AC-252 (`support.names`: "Ledger" is `GLOBAL-2`,
+"""AC-261: brief, the language server, the MCP door and the prompt hint serve name citations (ADR-23.2.1), on the names
+fixture of AC-252 (`support.names`: "Ledger" is `GLOBAL-2`,
 "Acceptance criteria" `GLOBAL-3`).
 
 The matcher itself, which line cites which entry, is AC-252's (`test_naming_prose.py`, beside it); this file holds

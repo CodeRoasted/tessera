@@ -50,7 +50,7 @@ class Reading:
 
 
 def choice_next(address: str, new_id: str, hand: bool = False) -> str:
-    """The choice a Citation with segments of a released id needs when no rewrite is proven (UG-18.2): the section
+    """The choice a Citation with segments of a released id needs when no rewrite is proven: the section
     pairs `renumber` takes, or, where the released content is unreadable in this clone (`hand`), the hand rewrite,
     never a `renumber` it would refuse."""
     if hand:
@@ -61,7 +61,7 @@ def choice_next(address: str, new_id: str, hand: bool = False) -> str:
 
 def bound_to(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead, entry: EntryState, tree: Tree,
              path: str, blob: str | None) -> bool:
-    """Whether `path` (its blob `blob`) of `tree` is the released `entry`'s last document (UG-18.2): its last locator,
+    """Whether `path` (its blob `blob`) of `tree` is the released `entry`'s last document: its last locator,
     a file holding its last blob, or a file git proves moved from it."""
     row = entry.row
     if not row.locator:
@@ -214,7 +214,7 @@ def is_released(reader: Released, source: str) -> bool:
 def renumber_pairs(reader: Released, heads: dict[str, LedgerHead | None], table: CitationTable,
                    historic: Callable[[str], bool],
                    held: moving.Moves, pairs: list[tuple[str, str]]) -> Renumbered:
-    """Each pair whose `<from>` is a released id (UG-18.2), against the working tree `reader` judges, its
+    """Each pair whose `<from>` is a released id, against the working tree `reader` judges, its
     citations `table`, outside history (`historic`), and its moves file `held`:
 
     - `<released id>=<id>`, `<id>` bound to the released row's last document (`bound_to`), else `E-RENUMBER-SOURCE`
@@ -285,7 +285,7 @@ def _last_document(registry: Registry, entry: EntryState) -> str:
 
 
 def _adoption(registry: Registry, entry: EntryState) -> str:
-    """The step UG-18.2 names for a released `entry`, the `next:` of both its `E-RENUMBER-TARGET` and its
+    """The step for a released `entry`, the `next:` of both its `E-RENUMBER-TARGET` and its
     `E-RENUMBER-SOURCE`: adopting its last document, whose id is the `<to>` to write; a row whose last Row key states
     the released number can never be adopted under it again, so for it the hand rewrite."""
     if registry.is_file:
@@ -300,7 +300,7 @@ def _adoption(registry: Registry, entry: EntryState) -> str:
 
 def adoption_next(reader: Released, source: str) -> str:
     """The `next:` of a refusal of a pair whose `<from>`, `source`, names a released id (`is_released`): the adoption
-    UG-18.2 names (UG-8.4)."""
+    (UG-8.4)."""
     registry, entry = reader.entry(source.split(".", 1)[0])
     return _adoption(registry, entry)
 
@@ -308,7 +308,7 @@ def adoption_next(reader: Released, source: str) -> str:
 def _bound_target(reader: Released, head: LedgerHead, registry: Registry, entry: EntryState, target: str) -> None:
     """`E-RENUMBER-SOURCE` unless `target` is an entry id bound in the working tree to the released `entry`'s last
     document: in a directory registry `bound_to`; in a File registry the row at its last locator, under its last Row
-    key, a row's identity (UG-8.4). A row whose last key states the released number can never be adopted again under
+    key, a row's identity. A row whose last key states the released number can never be adopted again under
     it, so its refusal names the hand rewrite, never an adoption."""
     parsed = grammar.parse(target)
     owner = next((reg for reg in reader.state.registries.values() if parsed is not None
@@ -342,7 +342,7 @@ def _bound_target(reader: Released, head: LedgerHead, registry: Registry, entry:
 def stale_rewrites(reader: Released, table: CitationTable, historic: Callable[[str], bool],
                    held: moving.Moves) -> list[tuple[Citation, str]]:
     """Each Citation of a released id, outside history, that the moves file `held` makes `E-CITE-STALE`, with its
-    rewrite: what `tessr fix` and `tessr sync` rewrite (UG-18.2)."""
+    rewrite: what `tessr fix` and `tessr sync` rewrite."""
     mapped, sections = held.released, held.sections
     out = []
     for citation in table.citations:

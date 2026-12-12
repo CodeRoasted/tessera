@@ -526,8 +526,7 @@ level = 2
 def test_ac28_a_row_minted_on_a_dropped_branch_names_its_row_and_retires(world):
     """On a File registry, a row minted on a branch that is then dropped is pending, and `resolve` names it as a row,
     `its row docs/tasks.md#CHORE-2 is not in this tree`, never `its file`, its `next:` naming `<its row in this tree>`
-    and never `tessr retire`, nor, in local mode, a fetch; after `tessr retire CHORE-2` it resolves as retired
-    (UG-20.3)."""
+    and never `tessr retire`, nor, in local mode, a fetch; after `tessr retire CHORE-2` it resolves as retired."""
     repo = local_repo_with(world, {"docs/tasks.md": "# Tasks\n\n## CHORE-1 — One\n\nFirst.\n"},
                            registries=TASKS_REGISTRIES)
     world.git(repo, "checkout", "-q", "-b", "dropped")

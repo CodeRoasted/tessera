@@ -58,7 +58,7 @@ class Bounds:
 
 @lru_cache(maxsize=1)
 def ranges() -> dict[str, tuple[int, int]]:
-    """The accepted range of each bound: the published schema's `[mcp]` keys (UG-15.3), one definition."""
+    """The accepted range of each bound: the published schema's `[mcp]` keys, one definition."""
     keys = load_schema()["$defs"]["registries"]["properties"]["mcp"]["properties"]
     return {key: (keys[key]["minimum"], keys[key]["maximum"]) for key in BOUND_KEYS}
 

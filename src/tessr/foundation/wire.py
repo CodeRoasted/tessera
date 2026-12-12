@@ -62,7 +62,7 @@ def shown_span(span: str) -> str:
 
 def is_hex(value: Any, length: int) -> bool:
     """Whether `value` is a string of exactly `length` lowercase hexadecimal characters: a nonce (32), a key or a proof
-    (64), as UG-21.1 writes them."""
+    (64)."""
     return isinstance(value, str) and len(value) == length and set(value) <= _HEX_DIGITS
 
 
@@ -81,7 +81,7 @@ def named_git_dir(value: str) -> str | bytes:
 
 
 def client_proof(key: str, nonce: str, clone_id: str, git_dir: str, method: str, path: str) -> str:
-    """The client's proof of the key (UG-21.1, ADR-3.2): the HMAC-SHA256, under the key's 32 bytes, of `tessera client`
+    """The client's proof of the key (ADR-3.2): the HMAC-SHA256, under the key's 32 bytes, of `tessera client`
     LF `<nonce>` LF `<clone id>` LF `<git dir>` LF `<method>` LF `<path>` as UTF-8, `clone_id` the client's clone id,
     `git_dir` the `X-Tessera-Git-Dir` value as sent, `path` the request target as sent; 64 lowercase hexadecimal
     characters."""
@@ -90,7 +90,7 @@ def client_proof(key: str, nonce: str, clone_id: str, git_dir: str, method: str,
 
 
 def engine_proof(key: str, nonce: str, clone_id: str, git_dir: str) -> str:
-    """The engine's proof of the key (UG-21.1, ADR-3.2): the HMAC-SHA256 under the key of `tessera engine` LF `<nonce>`
+    """The engine's proof of the key (ADR-3.2): the HMAC-SHA256 under the key of `tessera engine` LF `<nonce>`
     LF `<clone id>` LF `<git dir>`, `clone_id` the engine's own, recorded at its start, and `git_dir` the request's
     `X-Tessera-Git-Dir` value as sent."""
     message = f"tessera engine\n{nonce}\n{clone_id}\n{git_dir}".encode("utf-8", "surrogateescape")
@@ -105,7 +105,7 @@ def same_proof(found: str | None, expected: str) -> bool:
 READ = "read"
 PLAN = "plan"
 EFFECT = "effect"
-"""The three classes of an endpoint (UG-21.1): a read whatever its body; a plan row, a read when its body carries
+"""The three classes of an endpoint: a read whatever its body; a plan row, a read when its body carries
 `"plan": true` and no `"staged_if_policy": true`, a side effect otherwise; a side effect whatever its body."""
 
 
@@ -454,7 +454,7 @@ PACKAGE = Path(__file__).resolve().parents[1]
 
 @lru_cache(maxsize=1)
 def build_digest() -> str:
-    """The build of this process (UG-21.1, amended): its package's digest (`package_digest`), computed once, at the
+    """The build of this process (amended): its package's digest (`package_digest`), computed once, at the
     first call. A client and an engine of different builds never serve each other. A door that lives beyond one
     request calls it when it starts (UG-21.1, a stale client), so that its build names the code it imported."""
     return package_digest()

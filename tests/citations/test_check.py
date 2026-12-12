@@ -1,4 +1,4 @@
-"""`tessr check` and the citation table (UG-8.1, UG-7.1): AC-68 to AC-76, AC-119, and AC-294's sequence of edits under a
+"""`tessr check` and the citation table (UG-7.1): AC-68 to AC-76, AC-119, and AC-294's sequence of edits under a
 shape. AC-77 (the edit-time budget on Tessera's repository after its documentation is migrated) is measured, not
 asserted here."""
 
@@ -154,7 +154,7 @@ def file_name_refusals(world) -> dict[str, dict]:
 @pytest.mark.parametrize("location", ["docs/notes.yaml:1:6", "docs/front.md:2:6", "docs/spanned.md:2:7"],
                          ids=["yaml", "front-matter", "front-matter-code-span"])
 def test_ac235_a_file_name_in_text_read_whole_is_refused_and_offered_no_code_span(world, location):
-    """UG-8.1: where a code span exempts nothing, `next:` names the address repair and offers no code span."""
+    """Where a code span exempts nothing, `next:` names the address repair and offers no code span."""
     refused = file_name_refusals(world)
     assert location in refused, f"SPEC-1.md is refused E-CITE-SECTION, in a code span or not: {sorted(refused)}"
     advice = refused[location]["next"]
@@ -163,7 +163,7 @@ def test_ac235_a_file_name_in_text_read_whole_is_refused_and_offered_no_code_spa
 
 
 def test_ac235_a_file_name_in_a_markdown_body_is_offered_the_code_span(world):
-    """UG-8.1: in a markdown file's body a code span exempts, so `next:` offers it, and following it clears it."""
+    """In a markdown file's body a code span exempts, so `next:` offers it, and following it clears it."""
     refused = file_name_refusals(world)
     assert [location for location in refused if location.startswith("docs/body.md")] == ["docs/body.md:3:5"], \
         f"the bare token is refused, the token in a code span is an example: {sorted(refused)}"
@@ -196,7 +196,7 @@ def padded_reports(world) -> dict[str, dict]:
                                       "docs/padded-spanned.md:2:7"],
                          ids=["yaml", "front-matter", "front-matter-code-span"])
 def test_ac235_a_padded_lookalike_in_text_read_whole_is_offered_no_code_span(world, location):
-    """UG-8.1: where a code span exempts nothing, `next:` and `rewrites` name the address and the entry alone, and
+    """Where a code span exempts nothing, `next:` and `rewrites` name the address and the entry alone, and
     `next:` says the text is read whole."""
     reported = padded_reports(world)
     assert location in reported, f"SPEC-001.2 is reported E-CITE-PADDED, in a code span or not: {sorted(reported)}"
@@ -211,7 +211,7 @@ def test_ac235_a_padded_lookalike_in_text_read_whole_is_offered_no_code_span(wor
 
 
 def test_ac235_a_padded_lookalike_in_a_markdown_body_is_offered_the_code_span(world):
-    """UG-8.1: in a markdown file's body a code span exempts, so `next:` and `rewrites` also offer it."""
+    """In a markdown file's body a code span exempts, so `next:` and `rewrites` also offer it."""
     reported = padded_reports(world)
     assert [location for location in reported if location.startswith("docs/padded-body.md")] == \
         ["docs/padded-body.md:3:5"], f"the bare lookalike is reported, the one in a code span an example: {sorted(reported)}"
@@ -1288,7 +1288,7 @@ DUPLICATE_NEXT = ("if both are records, rename one to a name stating no number: 
 """`E-CONVERGE-DUPLICATE`'s own `next:`."""
 PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if nothing cites that ledger's ids: tessr "
                "ledger purge old --plan; if something does: choose another prefix")
-"""`E-CONVERGE-PREFIX`'s own `next:` for a prefix a withdrawn Ledger records (UG-16.5)."""
+"""`E-CONVERGE-PREFIX`'s own `next:` for a prefix a withdrawn Ledger records."""
 
 
 def test_ac134_an_absent_ledger_is_judged_as_its_initialisation(world):
@@ -1649,7 +1649,7 @@ def test_ac135_the_hook_refuses_a_declaration_its_initialisation_does_not_decide
 
 
 def test_ac135_a_declaration_over_unnumbered_documents_main_holds_lands_through_the_hook(world, tmp_path):
-    """AC-135, UG-2.1's path: on a default branch that already holds `docs/notes/auth.md`, unnumbered, beside
+    """AC-135: on a default branch that already holds `docs/notes/auth.md`, unnumbered, beside
     `docs/notes/NOTE-1.md`, and `docs/chores.md` with two unnumbered rows, the commit that declares `notes` and `chores`
     passes the hook with no finding, the projection adopting NOTE-1 alone; a declaration that also adds the unnumbered
     `docs/notes/draft.md` is still refused, naming that file alone. Landed, the default branch names `tessr setup
@@ -2244,7 +2244,7 @@ def hooked_commit(repo: Path, env: dict[str, str]) -> subprocess.CompletedProces
 
 
 def test_ac119_the_hook_adopts_nothing_during_a_bump(world, tmp_path):
-    """AC-119's hook clause (UG-7.5): while the default branch is of another schema, the hook's adoption writes
+    """AC-119's hook clause: while the default branch is of another schema, the hook's adoption writes
     nothing, prints nothing and exits 0, whatever the old-schema file consents to; an unregistered file staged with
     the bump, a change to a judged path, is refused `E-CHECK-BUMP` before C2, so a bump lands alone; a default branch
     this tool cannot parse still refuses from the adopt line."""

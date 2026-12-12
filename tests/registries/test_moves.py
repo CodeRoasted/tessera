@@ -1,4 +1,4 @@
-"""The moves file's `released` lines (UG-18.2, UG-8.4): two lines giving one released id different ids are
+"""The moves file's `released` lines (UG-18.2): two lines giving one released id different ids are
 `E-MOVES-CONFLICT` at both lines and neither is followed; an identical line counts once; lines of different released
 ids never conflict. A property of the parser alone, read from bytes: no repository, no clock."""
 

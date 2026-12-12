@@ -54,6 +54,6 @@ def parse(text: str) -> Address | None:
 
 
 def provisional_prefix(text: str) -> str | None:
-    """The prefix of a provisional id (UG-3, `<PREFIX>-draft-<clone6>-<k>`), or None."""
+    """The prefix of a provisional id (`<PREFIX>-draft-<clone6>-<k>`), or None."""
     match = _PROVISIONAL.match(text)
     return match.group(1) if match else None

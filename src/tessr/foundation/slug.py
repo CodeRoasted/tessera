@@ -1,4 +1,4 @@
-"""The slug of a text (UG-8.2, steps 2-4), computed over the Unicode 15.0.0 tables this
+"""The slug of a text (steps 2-4), computed over the Unicode 15.0.0 tables this
 package carries (`unicode15`), never over the running Python's `unicodedata`.
 
 Two policies, chosen once per project by `project.slugs`:

@@ -739,7 +739,7 @@ def test_ac276_renumber_reads_a_granted_drafts_line_through_the_map_before_it_wr
 
 
 def test_a_line_is_a_renumbers_rewrite_only_when_a_recorded_move_rewrote_one_of_its_citations_and_nothing_else():
-    """UG-19.2 (`identity._kept`, `identity._gaps`): the Citations a renumber left as written are those equal on both
+    """`identity._kept`, `identity._gaps`: the Citations a renumber left as written are those equal on both
     lines, once one Citation at least went from a move's source to its target; a line that equals its old line, or
     that changed any other Citation, is no rewrite."""
     from tessr.citations.citations import Citation

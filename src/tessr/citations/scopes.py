@@ -814,7 +814,7 @@ def _newer(citation: ForeignCitation, view: Foreign, fetched: bool, otherwise: s
 
 def verdict(citation: ForeignCitation, view: Foreign, fetched: bool) -> Diagnostic | None:
     """The finding of `citation` against its scope read at its fetched tip (ADR-33.2.4, ADR-33.2.6, ADR-33.2.11), as a
-    local Address is resolved (UG-1.2): None when it resolves, a retired Entry's Citation included; a name's number
+    local Address is resolved: None when it resolves, a retired Entry's Citation included; a name's number
     `E-CITE-NAME-NUMBER` in place of every other verdict; an Address the scope never allocated `E-CITE-UNKNOWN`; an
     allocated Entry the tip does not hold `E-CITE-PENDING`, a released or removed one as locally; a section the tip
     does not hold `E-CITE-SECTION`, or `E-CITE-STALE` with the rewrite, the scope written, where the scope's moves file

@@ -492,7 +492,7 @@ class WorktreeTree(Tree):
 
     def rewritable(self, paths: list[str]) -> None:
         """Refuse an in-place rewrite of a file whose git conversion changes more than its line endings
-        (`E-REWRITE-FILTER`, UG-8.4): its locations, found in git's bytes, would not hold on the disk's."""
+        (`E-REWRITE-FILTER`): its locations, found in git's bytes, would not hold on the disk's."""
         committed = self.read_many(paths)
         for path in sorted(paths, key=lambda name: name.encode("utf-8", "surrogateescape")):
             disk = self.shown(path)
@@ -545,7 +545,7 @@ def head_commit(git: Git) -> str | None:
 
 def merge_heads(git: Git) -> tuple[str, ...]:
     """The commits `MERGE_HEAD` names while a merge is in progress (one, or several for an octopus merge), read at
-    `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress (UG-8.4)."""
+    `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress."""
     path = Path(git.check("rev-parse", "--git-path", "MERGE_HEAD").text.strip())
     path = path if path.is_absolute() else Path(git.worktree) / path
     return tuple(path.read_text("ascii").split()) if path.is_file() else ()

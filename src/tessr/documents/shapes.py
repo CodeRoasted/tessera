@@ -1,14 +1,15 @@
 """Entry shapes (UG-14.1, ADR-21): the written contract of a registry's entries, read through its form.
 
-- **The declaration** (`Shape`, `shape_of`): a registry's `[registries.<key>.shape]` table (UG-14.1), its fields
-  (UG-14.2), its caps (UG-14.4), `cited_from` (UG-14.4) and `enforce` (UG-14.3).
+- **The declaration** (`Shape`, `shape_of`): a registry's `[registries.<key>.shape]` table (UG-14.1), its fields, its
+caps (UG-14.4), `cited_from` (UG-14.4) and `enforce` (UG-14.3).
 - **The reading** (`fields_of`): the field lines of an entry's lead, each with its value (the rest of the line and
   the lines that continue its paragraph up to the next field-shaped line, each trimmed, joined with one space, one
   final full stop dropped; or the block below it up to the next field-shaped line when the rest is empty) and the
   lines the value spans. The outline the fields are read in is the document form's (`forms.outline`).
 - **The judgement** (`judge_entry`): one entry's `E-SHAPE-SECTION`, `E-SHAPE-FIELD` and `E-SHAPE-LINES` findings,
   each located by its line and column in the bytes read; a section is a direct child heading of the root, matched by
-  its title (label syntax removed, NFC) and its label as the document form reads them (UG-14.1). A value's citations are the caller's: UG-8.1's scanner belongs to the
+  its title (label syntax removed, NFC) and its label as the document form reads them. A value's citations are the
+  caller's: UG-8.1's scanner belongs to the
   citations domain.
 - **The skeleton** (`skeleton`, UG-14): what `mint` writes after the entry's heading.
 
@@ -44,7 +45,7 @@ KINDS = {TEXT: "a value, on its line or in the block below it",
 
 @dataclass(frozen=True)
 class FieldRule:
-    """One `[[shape.fields]]` (UG-14.2)."""
+    """One `[[shape.fields]]`."""
 
     name: str
     value: str = TEXT
@@ -55,7 +56,7 @@ class FieldRule:
 
 @dataclass(frozen=True)
 class SectionRule:
-    """One `[[shape.sections]]` (UG-14.1)."""
+    """One `[[shape.sections]]`."""
 
     title: str | None
     label: str | None
@@ -246,7 +247,7 @@ _ANY_MARKER = re.compile(rf"\*\*([A-Z](?:[A-Za-z0-9 '-]{{0,30}}[A-Za-z0-9'-])?){
 
 
 def field_names(outline: Outline) -> list[str]:
-    """The names of every `**<Name>:**` line of the lead that a field name could be (UG-15.3's name grammar), in line
+    """The names of every `**<Name>:**` line of the lead that a field name could be, in line
     order, each once: what `detect` observes before any field is declared (UG-14.1)."""
     first_line, lead_end = outline.root_end_line + 1, outline.lead_end
     out: list[str] = []
@@ -261,7 +262,7 @@ def field_names(outline: Outline) -> list[str]:
 
 
 def fields_of(outline: Outline, names: list[str]) -> list[FieldLine]:
-    """Every line of the lead that names one of `names` (UG-14.2), in line order: a line of a top-level paragraph
+    """Every line of the lead that names one of `names`, in line order: a line of a top-level paragraph
     between the root heading and the first heading after it; a line in a code block, a block quote or a list item
     is not one. A value on the line continues over the next lines of its paragraph, the parser's paragraph block
     (which a blank line or a line starting another block ends), up to the next field-shaped line, declared or not; a
@@ -469,7 +470,7 @@ def matches_section(rules: tuple[SectionRule, ...], heading: OutlineHeading) -> 
 
 
 def _sections(shape: Shape, outline: Outline, facts: EntryFacts, shift: int, root: tuple[int, int]) -> list[Finding]:
-    """UG-14.1's `E-SHAPE-SECTION` rules 1-5 and a section's `E-SHAPE-LINES`, over the direct child headings."""
+    """The `E-SHAPE-SECTION` rules 1-5 and a section's `E-SHAPE-LINES`, over the direct child headings."""
     out: list[Finding] = []
     rules = shape.sections
     order = ", ".join(section_name(rule) for rule in rules)
@@ -539,7 +540,7 @@ def _day_rewrite(rule: FieldRule, field: FieldLine, outline: Outline, facts: Ent
 
 
 def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 0) -> list[Finding]:
-    """The `E-SHAPE-SECTION`, `E-SHAPE-FIELD` and `E-SHAPE-LINES` findings of one entry (UG-14.1 to UG-14.4), in line
+    """The `E-SHAPE-SECTION`, `E-SHAPE-FIELD` and `E-SHAPE-LINES` findings of one entry, in line
     order, every line `shift` lines below the bytes read (a heading row's lines are the file's); a missing section,
     a missing field and the entry's length are located at the root."""
     out: list[Finding] = []
@@ -596,7 +597,7 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
 # -- the skeleton a mint writes (UG-14) -------------------------------------------------------------------
 
 def section_heading(rule: SectionRule, form: DocumentForm | None, entry_id: str) -> str:
-    """A declared section's heading text as a mint writes it in the entry `entry_id` (UG-14): a labelled section
+    """A declared section's heading text as a mint writes it in the entry `entry_id`: a labelled section
     rendered through the first heading label rule of the form whose shape admits its label, its identity fields
     rendered from `entry_id`, then its title; a rule reading its label at the end of the heading writes the title
     first, since that is where it reads it."""

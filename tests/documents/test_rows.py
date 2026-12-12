@@ -384,7 +384,7 @@ def test_convergence_adopts_numbered_rows_when_it_creates_a_ledger(world):
 
 def test_provisional_rows_and_sync(world):
     """A row keyed by id carries its Provisional id; a row keyed by text carries none, so its draft is the `adopt`
-    line `mint --provisional` appends to the moves file (UG-12.2, UG-3). Sync grants each Registry in key order."""
+    line `mint --provisional` appends to the moves file (UG-3). Sync grants each Registry in key order."""
     lexicon = "# Lexicon\n\n| Term | Meaning |\n|---|---|\n"
     roadmap = "# Roadmap\n\n| Id | Title |\n|---|---|\n"
     remote = world.seeded_remote(FILE_REGISTRIES, {"docs/lexicon.md": lexicon, "docs/roadmap.md": roadmap})

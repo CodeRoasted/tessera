@@ -136,7 +136,7 @@ def test_ac193_engine_json_holds_one_ace_for_the_engines_user(world, tmp_path):
 
 
 def request(info: dict, credentials: dict[str, str]) -> int:
-    """`GET /v1/status` with `credentials`, the request's `Authorization` and nonce (UG-21.1); its status."""
+    """`GET /v1/status` with `credentials`, the request's `Authorization` and nonce; its status."""
     connection = http.client.HTTPConnection("127.0.0.1", info["port"], timeout=30)
     connection.request("GET", "/v1/status", headers={"X-Tessera-API": "1", "X-Tessera-Build": info["build"],
                                                      **credentials})

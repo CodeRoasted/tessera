@@ -5,10 +5,10 @@ one verdict per citation, never a warning.
   the desired state the other arms judge with (the default branch's configuration governs; a
   configuration change takes effect once it lands). A defect that leaves the configuration unreadable (a
   syntax error, a schema defect, an absent file) stops the run after C1.
-- **Full history is required** (UG-7.1, UG-11.1): in a shallow repository (git's own test) the run exits 2
+- **Full history is required** (UG-11.1): in a shallow repository (git's own test) the run exits 2
   (`E-CHECK-SHALLOW`) before any arm, for every tree, so the verdict never depends on which citations need history.
   A repository that is not shallow but holds `info/grafts` is judged, and C2 and C4 refuse what the grafts hide.
-- **The ledger is required** (UG-7.1): every declared registry's ledger as last fetched; an absent ref exits 2
+- **The ledger is required**: every declared registry's ledger as last fetched; an absent ref exits 2
   (`E-CHECK-LEDGER`) before any arm judges a citation, unless the ledgers were fetched (another declared registry's
   ledger is present, local mode, or the run's own fetch found the ledger absent on the remote) and the ledger's
   projection, the initial commit convergence would write on this tree, decides everything the tree gives it
@@ -18,18 +18,18 @@ one verdict per citation, never a warning.
   `E-FORM-LABEL`) and of a file registry's file (`E-FORM-ROWS`).
 - **C3 unregistered**: every candidate (file or row) no ledger row resolves to, refused in the staged tree
   and in a commit, allowed in the working tree (unfinished).
-- **C4 citations**: every citation of the scope (UG-8.1), the first row of UG-1.2 that applies; a citation with
+- **C4 citations**: every citation of the scope; a citation with
   segments that resolved where its line was introduced is judged by the identity judge
   (`identity.CitationJudge`), never re-implemented here. A citation of an entry whose document holds form
   errors gets no verdict: the form error is that defect's one error, as for an unbound entry. A citation from a
-  place the cited registry's cite-from policy does not admit (UG-14.4; for a temporary registry declaring none,
-  anywhere outside every temporary registry's entries: rooting, UG-13.1) is `E-CITE-FROM`, refused in the staged
-  tree and in a commit, allowed in the working tree. History's citations (`citations.history`,
-  UG-8.1) are judged apart and never a finding: each is listed with the code it would have had.
+  place the cited registry's cite-from policy does not admit (for a temporary registry declaring none,
+  anywhere outside every temporary registry's entries: rooting) is `E-CITE-FROM`, refused in the staged
+  tree and in a commit, allowed in the working tree. History's citations (`citations.history`) are judged apart and
+  never a finding: each is listed with the code it would have had.
 - **C5 links**: every relative markdown link of the scope lands, its target path and its anchor (`links`), in every
   tree, less the links written in history or in the files of a registry declaring `check_links = false`, read with
   the configuration C2-C4 use (`E-LINK-TARGET`, `E-LINK-ANCHOR`).
-- **C6 shapes**: every resolving entry of every registry declaring an entry shape (UG-14.1), read through its form, and
+- **C6 shapes**: every resolving entry of every registry declaring an entry shape, read through its form, and
   each such registry's entry count; refused in the staged tree and in a commit, allowed in the working tree
   (unfinished), with the configuration C2-C4 use: sections, fields, the line caps and the entry count
   (`E-SHAPE-SECTION`, `E-SHAPE-FIELD`, `E-SHAPE-LINES`, `E-SHAPE-COUNT`).
@@ -40,7 +40,7 @@ from the errors, each listed with its reason; on a full run (neither `--changed`
 judged tree's list whose finding the tree holds fewer times than its count is `E-IGNORE-STALE`. The judged tree's
 list is validated with C1.
 
-`--changed` (UG-7.5) computes the arms only over what a change relative to `HEAD` (the staged and working
+`--changed` computes the arms only over what a change relative to `HEAD` (the staged and working
 trees) or the first parent (a commit) can have affected, and keeps exactly the full verdict's errors located
 in a changed file or citing a node whose bytes changed."""
 
@@ -258,7 +258,7 @@ class Snapshot:
 
 
 STATED = "stated"
-"""`Outcome.fetched` of a run told the ledgers were just fetched (`check --fetched`, UG-1.2)."""
+"""`Outcome.fetched` of a run told the ledgers were just fetched (`check --fetched`)."""
 FETCHED_BY_RUN = "run"
 """`Outcome.fetched` of a second judgement, after the lazy fetch of the run (ADR-26.2.8)."""
 
@@ -289,7 +289,7 @@ class Outcome:
     names while the staged tree is judged, and each entry a merge commit or a squash would leave unbound
     (`unfollowed`); None when there is none, and for every other tree."""
     untracked_links: list[Untracked] | None = None
-    """The links C5 left unjudged under `links.untracked` (UG-7.1), in location order: a list whenever the
+    """The links C5 left unjudged under `links.untracked`, in location order: a list whenever the
     configuration that judged declares the key, empty when it left none; None otherwise, and when C5 did not run."""
     baselines: dict[str, str | None] = field(default_factory=dict)
     """The baseline B of each registry the judging state declares `enforce = "new"` for (UG-14.3, AC-180), by key:
@@ -516,7 +516,7 @@ def worktree_differ(git: Git, tree: Tree, state: DesiredState | None) -> dict[st
 
 def _link_blob(git: Git, path: str) -> str | None:
     """The blob git would commit for a symbolic link the disk holds at `path`, its target's text, as the index holds
-    one staged (UG-4.3): a link is then told from a deleted path, which has the zero id; None for no link."""
+    one staged: a link is then told from a deleted path, which has the zero id; None for no link."""
     full = Path(git.worktree) / path
     return git.object_oid("blob", os.fsencode(os.readlink(full))) if full.is_symlink() else None
 
@@ -533,7 +533,7 @@ def unwritten(git: Git, tree: Tree, state: DesiredState | None, coordinate: dict
 
 
 def untracked_read(state: DesiredState | None, untracked: Iterable[str]) -> set[str]:
-    """Those of the working tree's `untracked` paths the judgement reads (UG-4.3): the files of `.tessera/` and the
+    """Those of the working tree's `untracked` paths the judgement reads: the files of `.tessera/` and the
     candidates of the Registries' storage of `state`, the configuration that judges the tree; of `.tessera/` alone
     when none does. The stamp counts these, and the list-only rule compares them (UG-7.3)."""
     storage = [registry.path for registry in state.registries.values()] if state is not None else []
@@ -1006,7 +1006,7 @@ def entry_origins(git: Git, index: DerivedIndex, state: DesiredState, keys: list
                   heads: dict[str, ledger.LedgerHead | None], tree: Tree, tracked: list[str]) -> dict[str, str]:
     """The path before the relocation of `keys` of each file among `tracked` that UGD-7.1's first rule maps: the
     relocated registries judged on `tree` under the judged configuration `state`, an entry file the judgement follows
-    (UG-9.2) maps to the path it was followed from, and, when the entry's file name has a directory part, every file
+    maps to the path it was followed from, and, when the entry's file name has a directory part, every file
     inside the entry's directory maps by that directory, the rest of its path unchanged."""
     registries = [state.registries[key] for key in keys]
     tree.prepare(registries)
@@ -1037,7 +1037,7 @@ def widened_patterns(desired: dict[str, dict[str, Any]], judged: dict[str, dict[
                      tracked: list[str], kept: set[str], origins: dict[str, str]) -> list[str]:
     """Each pattern of `citations.exclude` and `citations.history` that matches, among the judged tree's files under the
     relocated paths (`tracked`), one its desired-state value does not match at that file's path before the relocation of
-    `keys` (UGD-7.1, UG-16.2), read in UGD-7.1's order: a file the relocated registries' judgement maps (`origins`,
+    `keys` (UGD-7.1), read in UGD-7.1's order: a file the relocated registries' judgement maps (`origins`,
     `entry_origins`) is where it maps; a file the desired state's tree already holds at its path (`kept`) is where it
     was; any other is mapped back to the old path. A judged pattern's value before the relocation is every desired
     pattern the relocation rewrites to its text, none paired with it (ADR-8.2): a file it matches that none of them
@@ -1859,7 +1859,7 @@ def removal_errors(git: Git, declaration: Declaration, refs: dict[str, str]) -> 
 def prefix_errors(git: Git, state: DesiredState, refs: dict[str, str]) -> list[Diagnostic]:
     """C2's `E-CONVERGE-PREFIX` for each declared ledger the clone holds, as last fetched, that convergence would refuse
     once the judged configuration lands: the same refusals from the same facts (`converge.prefix_refusals`, ADR-1.2,
-    ADR-8.2, UG-16.5). A ledger the clone lacks is decided by the projection."""
+    ADR-8.2). A ledger the clone lacks is decided by the projection."""
     present = frozenset(key for key in state.ledger_keys() if key in refs)
     return [diagnostic for _, refusal in prefix_refusals(git, state, refs, present)
             for diagnostic in refusal.diagnostics]
@@ -1872,7 +1872,7 @@ def ledger_errors(git: Git, index: DerivedIndex, state: DesiredState, view: "Led
     (`converge.absent_evidence`, ADR-2.2), the request's own fetch having brought no ref of it, the `next:` is
     `E-ALLOC-ABSENT`'s, which no fetch can replace: in a run that follows that fetch (`refreshed`), or as the
     after-fetch form a lazy fetch that moved nothing gives (`Diagnostic.after_fetch`). A `--fetched` that states the
-    fetch alone keeps the fetch, since this clone may never have fetched the Ledger its remote holds (UG-7.1)."""
+    fetch alone keeps the fetch, since this clone may never have fetched the Ledger its remote holds."""
     out = []
     for key in sorted(state.ledger_keys()):
         if key in view.refs:
@@ -2430,10 +2430,10 @@ class Reach:
 
     @kept_property
     def stop(self) -> str | None:
-        """Where `check` stops before C4: `STOP_SHALLOW`, the run refused as a whole (`shallow_refusal`, UG-7.1);
+        """Where `check` stops before C4: `STOP_SHALLOW`, the run refused as a whole (`shallow_refusal`);
         `STOP_CONFIGURATION`, C1 alone, the configuration unreadable (UGD-7.1); `STOP_UNFETCHED`, C1 and
         `E-CHECK-LEDGER`, no declared ledger in the clone and no fetch of the run's own (`observed`); `STOP_UNDECIDED`, an absent ledger whose initialisation
-        does not decide the tree (UG-7.1). None where `check` judges citations."""
+        does not decide the tree. None where `check` judges citations."""
         if self.shallow:
             return STOP_SHALLOW
         if not self.readable:
@@ -2689,7 +2689,7 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     before any fetch: no fetch can make it resolve, and `tessr adopt` reads the remote's ledger before it grants. A
     candidate an `adopt` or `draft` line of the tree's moves file names (`drafted`) is a draft that sync adopts in its
     turn, whatever number its name states: its `next:` names `tessr sync` (ADR-2.2, ADR-34.2.9). Otherwise the
-    `next:` names who the candidate may be (AC-30, UG-9.2): `relink` to the unbound entry whose number its name
+    `next:` names who the candidate may be (AC-30): `relink` to the unbound entry whose number its name
     states; for a name stating a released number, which is never granted again, the rename to a name stating none,
     then `adopt` (UG-18.2); `adopt` alone for a name stating a number no unbound entry has, or in a registry holding no unbound
     entry, and for a candidate `citations.debt` lists, which its owner kept as older material, the named choice of that
@@ -2697,7 +2697,8 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     entries, and `adopt`, each after its `if`. Wherever it names the adoption, it names its plan, `tessr adopt <path>
     --plan`, whose own `next:` is the apply (ADR-26.2.24.7); for a file whose name states a number under a template
     the Registry does not declare, which that plan refuses `E-ADOPT-NAME-NUMBER`, the rename that refusal names first,
-    then the plan under the new name (`adoption.renamed`, UG-9.2). A candidate `relinking` names, the path of a line of a standing relink conflict
+    then the plan under the new name (`adoption.renamed`). A candidate `relinking` names, the path of a line of a
+    standing relink conflict
     (`relink_conflict_nexts`), gives that conflict's `next:` whatever else holds, never another relink (ADR-5.2). A
     row or file stating the number of a removed entry (UG-13.2) names it and the commit `removal` gives, and its
     `next:` is to delete it or reopen it under a new number, never `tessr adopt`, which refuses a taken number.
@@ -3006,7 +3007,7 @@ def in_flight_route(key: str, restored: list[str], carried: list[str], adopted: 
 
 def _revived(location: str, path: str, message: str, expected: str, registry: Registry, entry: EntryState,
              commit: str | None) -> Diagnostic:
-    """`E-ENTRY-UNREGISTERED` for a row or file a tree holds, or brings back, whose number a removal took (UG-13.2),
+    """`E-ENTRY-UNREGISTERED` for a row or file a tree holds, or brings back, whose number a removal took,
     located at `location` in the file `path`: its `found` names the entry and the removing commit, and its `next:` is
     to delete it or reopen it under a new number (ADR-16.2)."""
     held = "row" if registry.is_file else "file"
@@ -3027,10 +3028,10 @@ def judges_entries(registry: Registry) -> bool:
 
 def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement, tree: Tree,
                    head: ledger.LedgerHead | None, numbers: Callable[[int], bool]) -> dict[int, list[Diagnostic]]:
-    """C6's per-entry findings for one registry declaring a shape (UG-14.1 to UG-14.4), by entry number: every
+    """C6's per-entry findings for one registry declaring a shape, by entry number: every
     resolving entry whose number `numbers` selects, read through its registry's form, a document holding form
     errors included (a section written twice under a label rule is also two nodes reaching one address); a registry
-    of table rows has none (UG-14.1). The caller decides by tree kind."""
+    of table rows has none. The caller decides by tree kind."""
     if not judges_entries(registry):
         return {}
     entries = [judgement.entries[number] for number in sorted(judgement.entries)
@@ -3060,7 +3061,7 @@ def shape_findings(state: DesiredState, registry: Registry, judgement: Judgement
 
 def shaped_document(registry: Registry, path: str, piece: bytes, shift: int, facts: EntryFacts,
                     pattern: re.Pattern[str]) -> list[Diagnostic]:
-    """C6's findings of one document of `registry` (UG-14.1 to UG-14.4): `piece`, the bytes of the file at `path` or
+    """C6's findings of one document of `registry`: `piece`, the bytes of the file at `path` or
     of a row of it starting `shift` lines below its first, judged by the registry's shape through its form, `facts`
     completed with the citations `pattern` scans in it."""
     cited = tuple((citation.line, citation.start, citation.end, citation.address)
@@ -3115,7 +3116,7 @@ def held_notices(git: Git, index: DerivedIndex, state: DesiredState, judgements:
 
 def shape_notices(git: Git, index: DerivedIndex, state: DesiredState,
                   heads: dict[str, ledger.LedgerHead | None]) -> list[dict[str, Any]]:
-    """The shape notices of `tessr status` (UG-14.3): one per registry whose shape the desired state enforces on new
+    """The shape notices of `tessr status`: one per registry whose shape the desired state enforces on new
     entries only, by key, with the findings C6 and C4's cite-from policy would give its grandfathered entries and
     citations in the default branch's commit C, as if `enforce = "all"`, in `check`'s order and shape. A function of
     C, its history and the ledger heads: no working tree is read."""
@@ -3224,7 +3225,7 @@ def directive_error(directive: Directive) -> Diagnostic | None:
 
 def padded_error(lookalike: Citation, read_whole: bool, granted: bool, tree: str, counter: int | None = None,
                  withheld: "Withheld | None" = None) -> Diagnostic:
-    """`E-CITE-PADDED` (UG-8.1): a declared prefix's token whose number carries leading zeros cites nothing. When the
+    """`E-CITE-PADDED`: a declared prefix's token whose number carries leading zeros cites nothing. When the
     ledger this clone holds grants the entry it resembles and has not released it (`granted`, `padded_reading`), its
     `next:` is `tessr fix`, which writes that address, the one rewrite of a token with no segments; with segments, it
     names the address and the entry alone and, outside text read whole (`read_whole`, where a code span exempts
@@ -3467,11 +3468,11 @@ UNCOMMITTED = ", and the line is not committed yet"
 
 def _section_error(citation: Citation, entry_id: str, nodes: list[str], table_row: bool,
                    read_whole: bool, git: Git, clause: str = "") -> Diagnostic:
-    """`E-CITE-SECTION`, naming the nearest existing ancestor and its children's segments (UG-1.2), its message
+    """`E-CITE-SECTION`, naming the nearest existing ancestor and its children's segments, its message
     ending with `clause`: `WRITTEN` only when the judge read the line's introducing commit and found no node there,
     `UNCOMMITTED` for a line not committed yet, nothing when no commit was read (ADR-6.2); outside text
     read whole (`read_whole`, where a code span exempts nothing), and only when a tracked path's file name equals the
-    Citation's text (`tracked_names`), its `next:` also offers the code span a file name takes (UG-8.1)."""
+    Citation's text (`tracked_names`), its `next:` also offers the code span a file name takes."""
     parts = citation.address.split(".")
     existing = set(nodes) | {entry_id}
     ancestor = next(".".join(parts[:size]) for size in range(len(parts) - 1, 0, -1) if ".".join(parts[:size]) in existing)
@@ -3495,7 +3496,7 @@ def _section_error(citation: Citation, entry_id: str, nodes: list[str], table_ro
 
 def tracked_names(git: Git) -> frozenset[str]:
     """The file name of every path the git index tracks, read once per state of the index: the names whose text, cited
-    as an address, `E-CITE-SECTION` offers to put in a code span (UG-8.1)."""
+    as an address, `E-CITE-SECTION` offers to put in a code span."""
     index = git.git_dir() / "index"
     stamp = (git.worktree, index.stat().st_mtime_ns if index.exists() else None)
     if _TRACKED_NAMES.get("stamp") == stamp:
@@ -3511,9 +3512,9 @@ _TRACKED_NAMES: dict[str, Any] = {}
 
 
 def from_error(citation: Citation, registry: Registry, place: str | None, citer: str) -> Diagnostic:
-    """`E-CITE-FROM` (UG-14.4): a citation from a place the cited registry's cite-from policy does not admit, its
+    """`E-CITE-FROM`: a citation from a place the cited registry's cite-from policy does not admit, its
     subject the citer (`entries.citers`: an entry's id, `the preamble of <file>`, or a path), naming the places the
-    policy admits; under a temporary registry's default, only a temporary entry may cite it (UG-13.2)."""
+    policy admits; under a temporary registry's default, only a temporary entry may cite it."""
     entry_id = citation.address.split(".", 1)[0]
     cited = citation.address if citation.address == entry_id else f"{citation.address}, in {entry_id}"
     policy = registry.shape.cited_from if registry.shape is not None else None
@@ -3552,7 +3553,7 @@ Refusal = tuple[Registry, str | None, str]
 
 def policy_refusals(state: DesiredState, table: CitationTable, judgements: dict[str, Judgement],
                     stated: Callable[[Citation], bool] = lambda citation: False) -> dict[Citation, Refusal]:
-    """The citations of `table` C4 would refuse `E-CITE-FROM` before grandfathering (UG-14.4): of an entry that
+    """The citations of `table` C4 would refuse `E-CITE-FROM` before grandfathering: of an entry that
     resolves, or of a Provisional id of a declared prefix, which `entry_verdict` reads as a bound Entry where the tree
     states and admits its draft (ADR-34.2.11.1), or of an id no Entry holds that `stated` says a drafted adoption's file
     states, read as that draft (`stated_draft`), from a place its registry's cite-from policy does not admit; each with
@@ -3654,7 +3655,7 @@ granted, or one no row of the tree declares."""
 
 @dataclass(frozen=True)
 class Drafts:
-    """What judges a Citation of a Provisional id (UG-1.2): the final id each ledger's `map` records for a draft
+    """What judges a Citation of a Provisional id: the final id each ledger's `map` records for a draft
     sync granted, by Provisional id; the Provisional ids the judged tree states (`drafts.stated`), which the working
     tree resolves; and where each draft of the tree declares its own id, (path, line): a draft file's first line, a
     draft row's id line."""
@@ -3678,7 +3679,7 @@ class Drafts:
     then `E-CITE-PROVISIONAL`, a refusal still."""
 
     shaped: Callable[[str], list[Diagnostic]] = lambda entry_id: []
-    """C6's findings of a draft of `stated` (UG-14.1 to UG-14.4), judged as the entry its grant makes it
+    """C6's findings of a draft of `stated`, judged as the entry its grant makes it
     (ADR-34.2.11.1): an entry the grant adds is new, so `enforce = "new"` judges it, but in the tree standing for the
     registry's adoption commit, whose every entry is grandfathered (ADR-21.2); its `granted` lines as the grant leaves
     them (`EntryFacts.drafted`)."""
@@ -3769,7 +3770,7 @@ def adoptable(state: DesiredState, judgements: dict[str, Judgement], member: str
 
 def moves_errors(state: DesiredState, moves: moving.Moves, facts: Drafts,
                  judgements: dict[str, Judgement]) -> list[Diagnostic]:
-    """The judged tree's moves file's refusals (UG-8.4): its lines no kind reads and its conflicts
+    """The judged tree's moves file's refusals: its lines no kind reads and its conflicts
     (`moves.Moves.errors`), then each `draft` line naming no Provisional id the tree states, and each `adopt` line
     naming no unregistered candidate of the tree, and each `relink` line whose entry is bound at its recorded locator
     or retired, or whose path the tree does not hold (`E-MOVES-LINE`, UG-9.2); such a line binds nothing."""
@@ -3921,7 +3922,7 @@ def entry_verdict(citation: Citation, prefixes: dict[str, Registry], judgements:
     segments included, in every tree: a declared name is cited by its name. A citation
     of a removed entry resolves where `admits` says the cited registry admits a removed entry's citation in the place
     it stands in (`entries.removal_admitted`: absent a declared policy, a durable registry admits none, ADR-5.2), and
-    is `E-CITE-REMOVED` elsewhere, in every tree (UG-13.2)."""
+    is `E-CITE-REMOVED` elsewhere, in every tree."""
     head = citation.address.split(".", 1)[0]
     if grammar.provisional_prefix(head) is not None:
         facts = drafted()
@@ -4100,8 +4101,8 @@ def citation_verdicts(git: Git, index: DerivedIndex, state: DesiredState, heads:
                       branch: Callable[[], bool] = lambda: False, fetched: bool = False,
                       located: dict[tuple[str, str | None], baselines.Baseline | None] | None = None,
                       ignoring: bool = False) -> list[Diagnostic]:
-    """C4: one verdict per address citation of `table` (UG-1.2), `entry_verdict`'s, the routed ones judged by
-    `routed_verdicts`; the refusals. With `historic`, the verdicts history's citations would have had (UG-8.1): a
+    """C4: one verdict per address citation of `table`, `entry_verdict`'s, the routed ones judged by
+    `routed_verdicts`; the refusals. With `historic`, the verdicts history's citations would have had: a
     provisional id is one in every tree, and no cite-from policy judges. `lasting` (by default, a staged tree or a
     commit) turns the working tree's allowances off: a provisional id and a citation outside its cite-from policy are
     refused. `named` is the global registry judged in the tree, which judges its prefix's citations and its name
@@ -4405,8 +4406,8 @@ def base_state(git: Git, state: DesiredState, commit: str) -> DesiredState:
 
 def changed_declarations(git: Git, index: DerivedIndex, state: DesiredState, named: NamesJudgement | None,
                          base_tree: Tree | None, changed: set[str] | None) -> set[str]:
-    """The ids of the global entries whose declaring row `--changed`'s change adds, removes or edits (ADR-23.2.8,
-    UG-7.5): read only when a changed file is a declaring file. A declaring row's edit changes its entry's node, and
+    """The ids of the global entries whose declaring row `--changed`'s change adds, removes or edits (ADR-23.2.8): read
+    only when a changed file is a declaring file. A declaring row's edit changes its entry's node, and
     so the verdict of a name citation in any file (a retired name the tree stops declaring is refused there), so
     `--changed` judges every citation of such an entry, by name and by address, wherever it stands."""
     if named is None or changed is None or base_tree is None or not (REGISTRIES_FILE in changed
@@ -5299,9 +5300,9 @@ def only_list_differs(git: Git, tree: Tree, state: DesiredState) -> bool:
 
 def only_file_differs(git: Git, tree: Tree, state: DesiredState, only: str) -> bool:
     """Whether `tree` lists the same paths as the default branch's commit (`state.coordinate`), each with the same blob
-    and mode, the file `only` aside, and its `only` differs from the commit's (UG-7.3, the list-only change; ADR-8.2,
+    and mode, the file `only` aside, and its `only` differs from the commit's (the list-only change; ADR-8.2,
     the outcome-only change): a tree equal to the commit is none. The paths compared are those the
-    judgement reads, the ones the stamp counts (UG-4.3): of the working tree's untracked files and editor buffers,
+    judgement reads, the ones the stamp counts: of the working tree's untracked files and editor buffers,
     those `untracked_read` names, so an untracked file nothing reads changes neither the stamp nor the list."""
     commit = state.coordinate
     spec = f"{commit}:{only}"

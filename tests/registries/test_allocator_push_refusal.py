@@ -1,4 +1,4 @@
-"""What a refused push quotes (UG-18.2, *What a refused push quotes*; UG-10.2, UGD-18 item 8, UG-20.1): one
+"""What a refused push quotes (UG-10.2, UGD-18 item 8, UG-20.1): one
 reading of git's words for a mint's and a publish's push, a reset's and a purge's, in remote and local mode.
 
 The words are git's standard error, then the `!` lines of its `--porcelain` report; never the report's other lines,

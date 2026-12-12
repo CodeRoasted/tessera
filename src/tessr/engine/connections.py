@@ -34,13 +34,13 @@ HEAD_BYTES = 8192
 closed before its credential is read (UG-21.1)."""
 OWN_DESCRIPTORS = 64
 """The descriptors the engine needs for itself: its lock, log, standard streams, listening socket, index and
-configuration files, `cat-file` processes (UG-21.1)."""
+configuration files, `cat-file` processes."""
 DESCRIPTORS_PER_WORKER = 8
 """The descriptors one worker of the attribution pool needs: one git with its pipes (UG-19.2)."""
 LEAST_CONNECTIONS = 16
 """N's floor: the engine serves at least this many connections at once (UG-21.1)."""
 BUDGET_CEILING = 1024
-"""The most descriptors the engine budgets (UG-21.1, *The budget is at most 1 024*): its budget where no per-process limit
+"""The most descriptors the engine budgets: its budget where no per-process limit
 bounds sockets (Windows), where the open-file limit is infinite, and where it is any finite number above this one. The
 engine's own count, not a limit it sets: its process keeps the limit its user set, and so does every git it starts."""
 LINE_SECONDS = 60.0
@@ -59,7 +59,7 @@ ONE_CLOSED = {DEADLINE: DEADLINE, OVERSIZE: OVERSIZE, GIVEN_WAY: GIVEN_WAY, GONE
 @dataclass(frozen=True)
 class Capacity:
     """N, the connections served at once, and what it is read from: the descriptor budget, the attribution workers w
-    and the CPUs available to the engine c (UG-21.1, *Workers within the budget*)."""
+    and the CPUs available to the engine c."""
 
     connections: int
     budget: int
@@ -68,14 +68,14 @@ class Capacity:
 
 
 def workers(budget: int, count: int) -> int:
-    """w, the attribution pool's workers (UG-21.1, *Workers within the budget*): one per CPU available, `count`, but no
+    """w, the attribution pool's workers: one per CPU available, `count`, but no
     more than `budget` leaves once the engine's own descriptors and N's floor are kept, and at least one:
     min(c, max(1, (budget - 64 - 16) // 8))."""
     return min(count, max(1, (budget - OWN_DESCRIPTORS - LEAST_CONNECTIONS) // DESCRIPTORS_PER_WORKER))
 
 
 def capacity() -> Capacity:
-    """N and w read once at start (UG-21.1, *Workers within the budget*): the budget is the soft `RLIMIT_NOFILE` on
+    """N and w read once at start: the budget is the soft `RLIMIT_NOFILE` on
     Linux and macOS or `BUDGET_CEILING`, whichever is less (`BUDGET_CEILING` on Windows, and for an infinite limit); w
     is `workers` of the budget and the CPUs available; N is the budget less `OWN_DESCRIPTORS` and
     `DESCRIPTORS_PER_WORKER` per worker, at least `LEAST_CONNECTIONS`."""
@@ -274,7 +274,7 @@ connection's record."""
 
 
 class HeadReaders:
-    """The heads of unadmitted connections, read with no thread for any of them (UG-21.1), on the serving thread: its
+    """The heads of unadmitted connections, read with no thread for any of them, on the serving thread: its
     selector watches the listening socket, a wake socket (`wake`) and the connections whose head is not whole yet
     (`wait`). The accept loop
     reads all a connection sent before its accept (`read`), so it closes at once a connection its peer already ended,

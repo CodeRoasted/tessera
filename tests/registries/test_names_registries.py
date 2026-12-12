@@ -80,7 +80,6 @@ def errors(result) -> list[tuple[str, str, str, str]]:
 
 
 def configured(world, repo: Path, tree: str) -> str | None:
-    """The configuration line of `check --tree <tree>`'s stamp block (UG-7.1)."""
     return stamp_block(world.tessr(repo, "check", "--verbose", "--tree", tree).out).configuration
 
 

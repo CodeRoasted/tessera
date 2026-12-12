@@ -427,7 +427,7 @@ def test_ac297_the_skill_front_matter_parses_as_yaml_whatever_the_titles(world):
 
 def test_the_mapping_skill_calls_a_key_permanent_and_a_prefix_taken_for_good() -> None:
     """ADR-26.2.19: the text `tessr setup agents` writes into a user's repository says of a prefix what the refusals
-    say, taken for good, and never that it is permanent: a prefix can be changed (UG-16.5)."""
+    say, taken for good, and never that it is permanent: a prefix can be changed."""
     assert "the key is permanent and the prefix is taken for good once the registry's ledger exists" in MAP_SKILL
     assert "both are permanent" not in MAP_SKILL
 

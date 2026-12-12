@@ -21,7 +21,7 @@ never their text, never resolving one.
   like an address, `E-RESOLVE-ADDRESS`'s candidates, since a prefix not declared as typed reaches `brief` as a term
   miss.
 
-A retired suggestion whose ledger names its successor carries the chain of successors (`superseded_by`, UG-9.3).
+A retired suggestion whose ledger names its successor carries the chain of successors (`superseded_by`).
 
 An `E-BRIEF-TERM` with suggestions takes its `next` from them (ADR-26.2.24.7): `tessr brief ADR-1` for one, a global
 entry named by its name (ADR-23.2.10), and `run the did you mean line that names what you meant` for several. It

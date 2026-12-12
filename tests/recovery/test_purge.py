@@ -114,7 +114,6 @@ def plan_text(world, repo: Path, *argv: str) -> str:
 
 
 def planned(world, repo: Path, remote: Path | None, *argv: str) -> dict:
-    """`tessr ledger purge <argv> --plan --json`, asserting that it wrote nothing (UG-18.1 R2)."""
     ok(world.tessr(repo, "status"), "status before the plan")
     before = git_state(world, repo, remote)
     result = world.tessr(repo, "ledger", "purge", *argv, "--plan", "--json")

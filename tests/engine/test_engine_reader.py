@@ -32,7 +32,7 @@ REQUESTS = {
 MINT = ("mint", "adr", "x", "--json")
 PRE_COMMIT = ("system", "pre-commit")
 PRE_COMMIT_CALLS = 2
-"""`tessr system pre-commit` is two engine requests (UG-7.5, `cli._pre_commit`), each with its own readers."""
+"""`tessr system pre-commit` is two engine requests (`cli._pre_commit`), each with its own readers."""
 BOUNDS = {"check-worktree": 17, "check-worktree-changed": 19, "check-staged": 19, "check-staged-changed": 20,
           "brief": 16, "resolve": 14, "status": 15}
 """AC-309's table: each request served a second time, the Derived index warm, starts at most this many git processes."""

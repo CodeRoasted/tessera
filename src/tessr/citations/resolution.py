@@ -1,4 +1,4 @@
-"""`tessr resolve <address>` (UG-20.3): one address, answered against one judged tree, read
+"""`tessr resolve <address>`: one address, answered against one judged tree, read
 only. Bound or followed: the path, byte range and line range; retired: the id, its reason and, when the ledger names
 its successor, the chain of successors (UG-9.3); released, removed (naming the removing commit), pending, unbound, never
 allocated, or no such section: refused with its code; history the clone lacks: exit 2."""
@@ -136,7 +136,7 @@ def _pending_error(text: str, why: str, next_action: str, found: str = "no docum
 
 
 NO_DRAFT = "no draft of this tree states it"
-"""`E-RESOLVE-PENDING`'s `found` for a Provisional id no draft of the judged tree states (UG-20.3, AC-277)."""
+"""`E-RESOLVE-PENDING`'s `found` for a Provisional id no draft of the judged tree states (AC-277)."""
 
 
 def root_title(entry_id: str, heading: str, former: tuple[str, ...] = ()) -> str:
@@ -168,7 +168,7 @@ def hop_title(tree: Tree, index: DerivedIndex, registry: Registry, entry: EntryS
 def superseded_by(state: DesiredState, tree: Tree, index: DerivedIndex, judge: Callable[[Registry], Judgement],
                   successors: Successors, registry: Registry | GlobalRegistry, number: int,
                   named: Callable[[], NamesJudgement] | None = None) -> list[dict[str, Any]]:
-    """The chain of successors of the retired entry `number` (UG-9.3, ADR-5.2), in order, each hop its address,
+    """The chain of successors of the retired entry `number` (ADR-5.2), in order, each hop its address,
     title and state in the judged tree: followed while a hop is retired with a successor, ended by the first hop that
     is not (bound, retired with none, released, removed, unbound, pending, or `unknown` when its registry is no
     longer declared or never allocated its number). Empty when the ledger names no successor. A chain cannot close on
@@ -247,8 +247,8 @@ def above_view_fresh(entry_id: str, counter: int) -> str:
 
 
 def above_view_after(claimed: str) -> str:
-    """What the message of an unregistered candidate stating a number above the ledger view adds (UG-1.2,
-    ADR-26.2.21): a number still above after the fetch was never allocated, so it is a document to claim, by `claimed`
+    """What the message of an unregistered candidate stating a number above the ledger view adds (ADR-26.2.21): a number
+    still above after the fetch was never allocated, so it is a document to claim, by `claimed`
     (`claim`, its operand the candidate), or to rename; never a wrong id. It is said once the ledgers were fetched
     (`check --fetched`, or a lazy fetch that moved nothing); before, `above_view_before` says what the number may be."""
     return f"still above after the fetch, it was never allocated: claim it with {claimed}, or rename it"
@@ -261,7 +261,7 @@ def claim(git: Git, index: DerivedIndex, state: DesiredState, stated: dict[str, 
     adoption grants for good, so a line names its plan (ADR-26.2.24.7's rule 1). `tessr adopt` adopts what the working
     tree holds, so when `HEAD` holds every file or row stating those numbers it is `tessr adopt … --plan` alone; when the default branch's commit C, as last fetched, holds them and `HEAD` does not, the fast-forward to C
     comes first, from the default branch, switched to first from any other checkout (a detached `HEAD` included). A
-    number C does not state either (a candidate only a branch, the index or the working tree holds, UG-1.2) is
+    number C does not state either (a candidate only a branch, the index or the working tree holds) is
     claimed by `tessr adopt` alone: C has nothing of it to bring. The merge reads the fetched C and no network, so the
     command is a function of `HEAD`, C and the view. `read`, kept by a caller that claims many numbers in one run,
     holds the numbers each commit's storage states, by (commit, registry key), so each is read once."""
@@ -309,7 +309,7 @@ def _states(git: Git, index: DerivedIndex, state: DesiredState, commit: str, sta
 
 def fetched_unknown(entry_id: str) -> str:
     """What a number above the fetched counter is once the caller states the ledgers were just fetched
-    (`check --fetched`, UG-1.2): a wrong id."""
+    (`check --fetched`): a wrong id."""
     return f"{entry_id} was never allocated, though the ledgers were just fetched"
 
 

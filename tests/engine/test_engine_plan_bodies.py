@@ -1,4 +1,4 @@
-"""A body that carries `"plan": true` never writes (UG-21.1): whatever else it carries, `staged_if_policy` included,
+"""A body that carries `"plan": true` never writes: whatever else it carries, `staged_if_policy` included,
 the engine runs the plan of the endpoint it names, never its act.
 
 The defect this pins lived in the engine's dispatch: a plan body with `staged_if_policy` fell through to the apply of

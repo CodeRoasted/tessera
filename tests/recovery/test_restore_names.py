@@ -1,5 +1,5 @@
 """AC-446: `tessr ledger restore --name` returns a retired or released name to its Entry, and its plan lists every span
-that cites again (ADR-34.2.3, ADR-34.2.8, UG-9.6, UG-12.1).
+that cites again (ADR-34.2.3, ADR-34.2.8).
 
 AC-446's repository (`fixture`): a remote whose Global registry `lexicon`, prefix `LEX`, declared in
 `docs/lexicon.md`, binds, each minted by `tessr mint` in clone A:

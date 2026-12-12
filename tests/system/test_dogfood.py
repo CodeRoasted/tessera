@@ -305,7 +305,7 @@ def ledger_ids(cwd: Path, ledgers: str) -> list[str]:
 def judge_documents(cwd: Path, rows: tuple[str, ...], stated: str, ledgers: str, resolver) -> dict[str, object]:
     """The documents of HEAD whose path matches one of `rows`, each judged an entry bound at its path (AC-88). The
     path of an entry is the one `resolve --tree default` answers for its id (`resolver`), never the path its
-    ledger row recorded, so an exact move the ledger has not recorded yet still counts (followed, UG-9.1).
+    ledger row recorded, so an exact move the ledger has not recorded yet still counts (followed).
     `resolver` answers the engine's JSON whatever its exit. A ledger row pending on the default branch (minted or
     adopted on a branch that has not landed, `E-RESOLVE-PENDING`) is no document of the branch and is not judged;
     every other row that does not resolve bound is red (unbound).
@@ -340,7 +340,7 @@ def judge_documents(cwd: Path, rows: tuple[str, ...], stated: str, ledgers: str,
 
 def test_ac88_judges_a_document_followed_across_an_unrecorded_move(world):
     """An exact move's commit, before `tessr sync` records it, leaves the ledger holding the old paths: every moved
-    document is still an entry, resolving followed at its new path (UG-9.1), so the AC-88 judgement passes."""
+    document is still an entry, resolving followed at its new path, so the AC-88 judgement passes."""
     repo = guide_repo(world, "dogfood-documents-move")
     moved = world.tessr(repo, "registry", "move", "guide", "--path", GUIDE_NEW, "--template", "{n:03}-{title}.md")
     assert moved.code == 0, moved.err

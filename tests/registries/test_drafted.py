@@ -1,5 +1,5 @@
 """AC-453: an act that ends or rebinds what a citation means writes a line of the Moves file by default, read as made
-in every tree that holds it, and `--now` writes the Ledger at once (ADR-34.2.9, UG-3.1).
+in every tree that holds it, and `--now` writes the Ledger at once (ADR-34.2.9).
 
 Every clause runs the CLI on AC-453's repository (`support.drafted.drafted_fixture`). What an act must leave untouched
 is read from every ref of the clone and of the remote, never from its own words; what it records, from the Ledger."""

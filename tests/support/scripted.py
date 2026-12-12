@@ -2,7 +2,7 @@
 answers connection `n` with the bytes `script[n]` names, then closes it; no clock decides what it answers. `SILENT` in
 the script keeps that connection open, unanswered, until the fake stops: an engine that accepts and never answers.
 
-A request that asks for the go-ahead (`Expect: 100-continue`, every request with a body but `shutdown`, UG-21.1) is
+A request that asks for the go-ahead (`Expect: 100-continue`, every request with a body but `shutdown`) is
 given it, as the engine gives it on every connection it counts, before its body is read and its script entry written: a
 script entry is then what follows the go-ahead; `ahead`, the interim answers written before every go-ahead, without
 the engine's proof when `ahead_proved` is False. A `Paced`
@@ -51,7 +51,7 @@ SILENT = None
 GO_AHEAD_LINE = b"HTTP/1.1 100 Continue\r\n"
 """The go-ahead's status line, which its proof follows (`proved`)."""
 GO_AHEAD = GO_AHEAD_LINE + b"\r\n"
-"""The engine's go-ahead (UG-21.1): the interim answer after which a client sends a request's body, the engine's proof
+"""The engine's go-ahead: the interim answer after which a client sends a request's body, the engine's proof
 inserted after its status line (`proved`)."""
 KEY = "6b" * 32
 """The key every fake's `engine.json` names: a fake proves it as the engine proves its own (UG-21.1)."""

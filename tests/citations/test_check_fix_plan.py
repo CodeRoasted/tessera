@@ -1,4 +1,4 @@
-"""`tessr fix [--plan]` (ADR-26.2.5, UG-8.4, ADR-8.2): AC-177 and AC-289. The working tree is judged, and
+"""`tessr fix [--plan]` (ADR-26.2.5, ADR-8.2): AC-177 and AC-289. The working tree is judged, and
 every finding whose `next:` names exactly one rewrite of its text is planned as a unified diff, which `--plan` prints
 and writes nothing, and which `tessr fix` writes."""
 

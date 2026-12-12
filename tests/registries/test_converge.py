@@ -455,7 +455,7 @@ AFAR = "while converging registry wip (not among your arguments): "
 
 def refused_wip(world) -> Path:
     """A clone whose first convergence is refused about registry `wip` alone: a padded name the default
-    template cannot own (UG-2.1)."""
+    template cannot own."""
     remote = world.seeded_remote(extra={"docs/wip/WIP-07.md": "# seven\n"})
     clone = world.clone(remote, "clone")
     (clone / "docs/dec").mkdir(parents=True)

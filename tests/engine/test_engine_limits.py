@@ -1,5 +1,5 @@
 """AC-244: an engine out of descriptors, threads or processes pauses its accepts, refuses with the limit, and logs a
-vanished peer in one line (UG-21.1, UG-19.1 `E-ENGINE-EXHAUSTED`).
+vanished peer in one line (`E-ENGINE-EXHAUSTED`).
 
 The accept loop is measured on a real engine process started as its client starts it, its output appended to the
 clone's engine log, under an open-file limit its connections spend before it reaches N: the engine serves at most N
@@ -404,7 +404,7 @@ def agreeing(one: str, many: str) -> str:
 
 
 CUTS = ["reset", "wait", "short"]
-"""How an admitted request's body ends before its `Content-Length` (UG-21.1, *a peer gone before its answer*): a reset,
+"""How an admitted request's body ends before its `Content-Length`: a reset,
 the per-byte wait passing, a close short of the length."""
 RESET_NAME = errno.errorcode[errno.ECONNRESET]
 """A reset as the engine names it, the error's own name on this OS (UG-21): `ECONNRESET`, `WSAECONNRESET` on Windows."""

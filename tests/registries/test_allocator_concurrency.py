@@ -60,7 +60,7 @@ def mint_many(clone, label, numbers, latencies, errors, count=None, seconds=None
 
 def joined_while_minting(threads, what, answered):
     """Every thread of `threads` joined while its mints go on: the test fails, naming `what`, once no mint has been
-    answered for `COMMAND_SECONDS`, above the longest one call's own waits can take (UG-21.1). `answered()` counts the
+    answered for `COMMAND_SECONDS`, above the longest one call's own waits can take. `answered()` counts the
     calls answered so far. A bound on a hang, never on the machine's speed: the length of a series is the machine's. A
     bound on the whole series, 600 s, held AC-8's 1 000 mints on Linux (322 s under load, 2026-11-04) and not on
     Windows, where a mint starts about 63 git processes at about 40 ms each against 1 ms or 2 ms on Linux: 2 395 ms a

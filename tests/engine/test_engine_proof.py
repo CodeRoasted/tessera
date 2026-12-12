@@ -254,8 +254,8 @@ def _byte_by_byte(monkeypatch) -> None:
 @pytest.mark.parametrize("pieces", ["as sent", "byte by byte"])
 def test_a_refusal_at_the_head_reads_the_body_sent_unasked_before_its_connection_closes(world, monkeypatch, pieces):
     """A request refused at its head, its body of `REFUSED_BODY_BYTES` sent at once without asking for the go-ahead,
-    gets its 403, then its connection closed with no byte of that body unread, so it ends with the refusal and no reset
-    (UG-21.1): the body, longer than what the engine read with the head, is read and dropped after the refusal is
+    gets its 403, then its connection closed with no byte of that body unread, so it ends with the refusal and no reset:
+    the body, longer than what the engine read with the head, is read and dropped after the refusal is
     written, in whatever pieces the socket gives it."""
     unread, errors, closed = recording_closes(monkeypatch)
     if pieces == "byte by byte":

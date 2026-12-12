@@ -1,8 +1,9 @@
-"""The client's waits are the engine's to name (UG-21.1; UG-20.1 `E-ENGINE-LOST`, `E-ENGINE-STOP`; UG-19.1; AC-238): an
+"""The client's waits are the engine's to name (UG-21.1; UG-19.1; AC-238): an
 engine writes its answer bound to `engine.json` as `answer_seconds`, twice the sum of its mint retry budget and 15 s;
 once connected, a client waits at most that bound for each operation of its socket, then fails `E-ENGINE-LOST` and sends nothing again; a replacement waits for the old engine's mint and is not counted
 against the start deadline; `tessr system engine stop` reports a stop only once the engine lock is released. An engine that
-keeps its lock is reported by the step that finds the lock's holder, never by the pid `engine.json` names (UG-19.1, the step that finds the lock's holder; no
+keeps its lock is reported by the step that finds the lock's holder, never by the pid `engine.json` names (the step that
+finds the lock's holder; no
 refusal names a pid; AC-242).
 
 Where the clock decides, each wait is bounded both ways against an instant the test records before the event it

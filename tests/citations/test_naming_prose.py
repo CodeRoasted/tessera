@@ -107,7 +107,7 @@ def test_ac252_a_case_variant_is_no_citation_and_its_entry_lists_it(world):
 
 def test_a_line_citing_the_entry_is_a_citer_and_never_also_a_case_variant(world):
     """`The Ledger, which the LEDGER table holds.` cites the entry by its name as written and holds a case variant: it
-    is listed under cited by and not among the case variants (UG-4, ADR-10.2); a line holding the variant alone is
+    is listed under cited by and not among the case variants (ADR-10.2); a line holding the variant alone is
     one."""
     repo = names_fixture(world)
     write_lf(repo / A, "# Prose\n\nThe Ledger, which the LEDGER table holds.\n\nThe LEDGER table alone.\n")

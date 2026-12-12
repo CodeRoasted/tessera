@@ -1,4 +1,4 @@
-"""An engine out of descriptors, threads or processes (UG-21.1, AC-244): which OS refusal is a limit, how the
+"""An engine out of descriptors, threads or processes (AC-244): which OS refusal is a limit, how the
 engine names it in its log and in `E-ENGINE-EXHAUSTED`, and the next step on each OS. A limit is never a defect: it is
 answered as the resource it lacks, never `E-ENGINE-INTERNAL`."""
 
@@ -92,7 +92,7 @@ def _limit(value: int) -> str:
 
 
 def next_step(resend: bool) -> str:
-    """`E-ENGINE-EXHAUSTED`'s `next` on this OS (ADR-26.2.24.7, rows 22 and 23; UG-19.1, `E-ENGINE-EXHAUSTED` in full):
+    """`E-ENGINE-EXHAUSTED`'s `next` on this OS (ADR-26.2.24.7, rows 22 and 23, `E-ENGINE-EXHAUSTED` in full):
     free or raise the limits, each route naming the request sent again last in its words, before its command, when it
     was a read or refused before its operation began (`resend`); else, for a side effect whose operation had begun,
     the routes, then the reading of the state before it is sent again."""

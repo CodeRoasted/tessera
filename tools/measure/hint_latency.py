@@ -33,7 +33,7 @@ records once the first build is complete.
 command line. Every sample records its
 milliseconds, its exit code, its standard output's and standard error's byte counts and the one-minute load average
 read just before it; each row its median and nearest-rank 95th percentile. The record also names the tool commit
-(and whether `src/` differs from it), the measured package's build digest (UG-21.1), the repository's `HEAD`, the
+(and whether `src/` differs from it), the measured package's build digest, the repository's `HEAD`, the
 interpreter, git, the CPUs the process may use (`cpus_usable`, its affinity mask, as `nproc` counts) and the
 logical CPUs of the machine (`cpus_logical`).
 

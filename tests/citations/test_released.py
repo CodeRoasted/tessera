@@ -292,7 +292,7 @@ def test_a_slug_keyed_released_table_row_adopted_again_under_its_key_is_bound(wo
 
 
 def test_a_released_table_row_rekeyed_binds_nothing_and_names_the_hand_rewrite(world):
-    """UG-12.1: the row `| TSK-2 | Ship |`, released and rekeyed to `| Ship | Ship |`, is a new row keyed `ship`."""
+    """The row `| TSK-2 | Ship |`, released and rekeyed to `| Ship | Ship |`, is a new row keyed `ship`."""
     _, b, _, _ = released_row(world, slug=False, table=True)
     tasks = b / "docs/tasks.md"
     write_lf(tasks, tasks.read_text("utf-8").replace("| TSK-2 | Ship |", "| Ship | Ship |"))
@@ -342,7 +342,7 @@ def test_renumber_refuses_an_id_that_does_not_resolve_target_first_its_next_the_
 
 
 def test_a_released_section_moved_into_a_draft_records_the_drafts_node_and_its_title(world):
-    """UG-18.2 with ADR-6.2: a released id's section moved into a draft's section, written with its Provisional id, is
+    """ADR-6.2: a released id's section moved into a draft's section, written with its Provisional id, is
     rewritten there and recorded by a `section` line whose target is the draft's Address and whose target title is the
     draft node's."""
     _, b = adopted_again(world)
