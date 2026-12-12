@@ -13275,7 +13275,7 @@ whether the `HEAD` commit holds it.
 
 ## AC-draft-6377ee-1 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 
-Decided, not built. The fixture is a repository in local mode whose project name is `widget`, with a directory
+The fixture is a repository in local mode whose project name is `widget`, with a directory
 Registry `doc`, prefix `DOC`, whose one Entry `DOC-1`, titled `Notes`, writes "The ledges hold nothing.", and a Global
 registry over `docs/lexicon.md`, prefix `LEX`, declaring `Address` (`LEX-1`), `Ledger` (`LEX-2`), `Label` (`LEX-3`),
 `Widget` (`LEX-4`), `Tasks` (`LEX-5`) and `Derived column` (`LEX-6`), each bound. Each prompt is sent to `tessr system

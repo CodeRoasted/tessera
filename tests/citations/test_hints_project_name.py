@@ -46,8 +46,9 @@ ROWS = {"widget": ("| Widget |  | The product. |", "| Widget engine |  | The one
                    "| Ledger |  | The allocation history. |"),
         "alias": ("| Gizmo | Widget | The product, by another name. |", "| Widget engine |  | The one process per clone. |",
                   "| Ledger |  | The allocation history. |")}
-CROWD = tuple(f"Widgte{suffix}" for suffix in ("ab", "cd", "ef", "gh", "ij"))
-"""Five names at slug distance 2 from `widgte`, each a near candidate ranked after `Widget`, at distance 1."""
+CROWD = tuple(f"Widgte{suffix}" for suffix in "abcdef")
+"""Six names, `LEX-4` to `LEX-9`, each one edit from `widgte` with its first code point and of 7 code points: each a
+name `"Widgte"` misspells (ADR-22.2.3), as `Widget` is, one more than the note shows."""
 ROWS["plain"] = ("| Gizmo |  | The product, by another name. |", *ROWS["widget"][1:])
 ROWS["crowd"] = ROWS["widget"] + tuple(f"| {name} |  | A near name. |" for name in CROWD)
 """The declaring rows of each fixture, in file order: the first is `LEX-1`."""
@@ -141,15 +142,15 @@ def test_no_project_name_in_the_lexicon_nothing_changes(world, rows):
 
 
 def test_the_project_s_own_entry_takes_no_place_among_the_near_candidates(world):
-    """AC-549, no near candidate: `What is "Widgte"?` on a variant declaring five more names near `widgte`,
-    each ranked after `Widget`, offers those five, as many as "did you mean" offers: the project's own Entry is left
-    out before the candidates are cut, never after."""
+    """AC-549, no near candidate: `What is "Widgte"?` on a variant declaring six more names `widgte` misspells, as
+    it misspells `Widget`, offers those six, the note showing five and counting the sixth: the project's own Entry is
+    left out before the note's bound, never after."""
     repo = project_repo(world, rows="crowd")
     result = world.tessr(repo, "system", "hint", "-", "--json", stdin='What is "Widgte"?'.encode("utf-8"))
     assert result.code == 0, result
     answer = result.json()
     near = [item["title"] for item in answer["items"] if item["class"] == "near"]
-    assert near == list(CROWD)[:len(near)] and len(near) + answer["not_shown"] == len(CROWD), \
+    assert near == list(CROWD)[:len(near)] and len(near) + answer["not_shown"] == len(CROWD) and answer["not_shown"], \
         f"the near candidates, those the note shows and the count it leaves out: {answer}"
 
 

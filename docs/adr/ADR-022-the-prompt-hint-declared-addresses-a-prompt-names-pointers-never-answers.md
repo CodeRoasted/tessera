@@ -508,7 +508,7 @@ for good: that is a choice about the lexicon, not about the hint.
 
 ### 2.3. A quoted or code span is offered the name it misspells
 
-*Decided on 2026-12-12, not built (AC-draft-6377ee-1).*
+*Decided and built on 2026-12-12 (AC-draft-6377ee-1).*
 
 **The problem.** The near class read each span between backticks or double quotes with "did you mean"'s candidate
 function, as `tessr brief` reads a refused term: a name at distance 1 (a span of up to 5 code points) or 2 (a longer
