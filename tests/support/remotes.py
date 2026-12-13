@@ -224,11 +224,13 @@ class Refusing(_Listener):
 class Throttle(_Listener):
     """A proxy in front of `upstream` (a port on 127.0.0.1): what the client sends goes up at once; what the server
     sends comes down `chunk` bytes per `every` seconds, and, with `pause`, falls silent for `pause` seconds once
-    `pause_after` bytes of one connection have come down."""
+    `pause_after` bytes of one connection have come down. `paused` holds the instant (`time.monotonic()`) each pause
+    began, in the order they began."""
 
     def __init__(self, upstream: int, chunk: int, every: float, pause_after: int | None = None, pause: float = 0.0):
         self.upstream, self.chunk, self.every = upstream, chunk, every
         self.pause_after, self.pause = pause_after, pause
+        self.paused: list[float] = []
         super().__init__(self._proxied)
 
     def _proxied(self, conn: socket.socket) -> None:
@@ -273,6 +275,7 @@ class Throttle(_Listener):
         while data := self._received(server, self.chunk):
             if self.pause_after is not None and sent >= self.pause_after and not paused:
                 paused = True
+                self.paused.append(time.monotonic())
                 if self.stopped.wait(self.pause):
                     return
                 due = time.monotonic()
