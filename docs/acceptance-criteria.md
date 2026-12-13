@@ -4326,7 +4326,7 @@ again. On `adopt`, `migrate`, `move`, `renumber`, `readdress`, `confirm`, `fix`,
 `clear`, `detect`, `declare`, `horizon`, `mint`, `retire` and `fetch`, a body without `plan`, or whose `plan` is
 neither `true` nor `false`, or whose `staged_if_policy` is present, not `null`, and neither `true` nor `false`, is
 refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing`,
-as is a body of `converge` with no `plan` or a `plan` of another value (RUL-draft-cdbedb-1);
+as is a body of `converge` with no `plan` or a `plan` of another value (RUL-211);
 on every endpoint, sent without a door header, a body that is not a JSON object (`[]`, `1`, `null`, bytes that are not UTF-8, text that is not JSON, JSON
 nested 100 000 levels deep, or a JSON integer of 5 000 digits) is refused
 `E-CLI-USAGE` located at the endpoint's path, never `E-ENGINE-INTERNAL`; after each refusal the working tree, the
@@ -13491,7 +13491,7 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 - **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
   `tessr setup validate --worktree`.
 
-## AC-draft-cdbedb-2 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
+## AC-563 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
 
 On every endpoint of the endpoint table that declares a body field, a body holding one declared field of another JSON
 type is refused `E-CLI-USAGE`, exit 1. Its `location` is the field's path in the body (`registry`, `bounds.max_results`,
@@ -13501,9 +13501,9 @@ type, and its `found` is the JSON type sent: `string`, `integer`, `number`, `boo
 After the refusal the working tree, the git index, every ref, the Derived index and the engine log's lines of
 operations are byte-unchanged, and no fetch ran. `"registry": 7` on `/v1/list` and `"term": ["x"]` on `/v1/brief` are
 refused at `registry` and `term`, never read as the strings `7` and `['x']`. The same body sent to the engine in its own
-process, past `request_body`, is refused with the same bytes (RUL-draft-cdbedb-1, points 2 to 5).
+process, past `request_body`, is refused with the same bytes (RUL-211, points 2 to 5).
 
-## AC-draft-cdbedb-3 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
+## AC-564 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
 
 For every endpoint and every field its row declares, nested fields and array items included, a body holding that field
 with each JSON type other than the declared one, every other field valid, is answered `E-CLI-USAGE` located at that
@@ -13511,9 +13511,9 @@ field, and never `E-ENGINE-INTERNAL`. The cases are generated from the declarati
 covered without a new test. Among them, at public main `51fa912`'s three failures, `"line": "3"` on `/v1/locate`,
 `"aliases": [1]` on `/v1/mint` and `"paths": "a.md"` on `/v1/adopt` are each refused at `line`, `aliases[0]` and
 `paths`. A conditional field is checked whenever it is sent: `/v1/adopt` with `"index_file": 1` and no
-`staged_if_policy` is refused at `index_file` (RUL-draft-cdbedb-1, points 1, 3 and 10).
+`staged_if_policy` is refused at `index_file` (RUL-211, points 1, 3 and 10).
 
-## AC-draft-cdbedb-4 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
+## AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
 
 A body holding a field its endpoint does not declare is refused `E-CLI-USAGE` located at that field, its `expected`
 naming the endpoint's declared fields in the table's order and its `found` `a field it does not declare`; inside a
@@ -13523,12 +13523,12 @@ the same body without it, byte for byte; a required field sent `null` is refused
 declared `integer`, `true`, `false`, `1.0` and `1e3` are refused, their `found` `boolean`, `number` and `number`; where
 it is declared `boolean`, `0` and `1` are refused, their `found` `integer`. A value of the declared type that today's
 check of values refuses (`units` other than its two, `floor` below 0, a bound out of range, `unknown` other than
-`released`) is refused with the bytes it is refused with today (RUL-draft-cdbedb-1, points 6 to 9).
+`released`) is refused with the bytes it is refused with today (RUL-211, points 6 to 9).
 
-## AC-draft-cdbedb-5 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
+## AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
 
 Each endpoint's request line in UGD-21 sections 13 to 15 is written in the notation of the declarations, and a test
 reads every line and compares it with the endpoint's declared fields both ways: a field, a type, an optional mark or
 a nested shape present in one and not in the other fails, naming the endpoint and the field. An endpoint that takes no
 body is written so, and a row that declares no field matches it. UGD-21.4.2 states the type check and its refusal,
-and no longer that fields are read without one (RUL-draft-cdbedb-1, point 11).
+and no longer that fields are read without one (RUL-211, point 11).

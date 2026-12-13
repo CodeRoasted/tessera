@@ -2487,7 +2487,7 @@ point is decided and not built.
 **Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
 AC-546.
 
-## RUL-draft-cdbedb-1 — Every field of an API body is declared with its JSON type in the endpoint table, and a field of another type, or one the endpoint does not declare, is refused at the field before anything runs
+## RUL-211 — Every field of an API body is declared with its JSON type in the endpoint table, and a field of another type, or one the endpoint does not declare, is refused at the field before anything runs
 
 **Date:** 2026-12-13.
 
@@ -2565,5 +2565,5 @@ read as strings (`registry` 7, `term` `["x"]`). Every point is decided and not b
 not declare (`src/tessr/doors/cli.py`, `mcp.py`, the hint and the language server), `docs/user-guide-depth/021-engine-protocol.md`
 (sections 4.2, 12 and 13 to 15), and tests under `tests/engine/` and `tests/support/endpoints.py`.
 
-**Informs:** ADR-3.2; ADR-26.2.23; ADR-26.2.24.4; AC-237; AC-draft-cdbedb-2; AC-draft-cdbedb-3; AC-draft-cdbedb-4;
-AC-draft-cdbedb-5.
+**Informs:** ADR-3.2; ADR-26.2.23; ADR-26.2.24.4; AC-237; AC-563; AC-564; AC-565;
+AC-566.
