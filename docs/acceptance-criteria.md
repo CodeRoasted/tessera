@@ -2117,6 +2117,24 @@ and a second clone that has fetched `plan`'s Ledger:
   counter is 7: its first mint returns `PLN-8`, and adopting a file the template numbers 3 is refused
   `E-ADOPT-FLOOR`; in the second clone, whose high-water mark names the purged head, the same mint
   succeeds and `E-ALLOC-REGRESSION` is not raised;
+- a stale mark is judged by its counter, never by ancestry (decided, not built). In a third clone whose high-water
+  mark names an earlier head of `plan` at counter 5, which never fetched the purged head, the fetch after the purge
+  drops the mark, exits 0, and no output names `refs/tessera/alloc/plan`; so does a mark at counter 7. With the
+  clone's objects of both heads present and the mark's head on another history of `plan` at counter 6, the same. A
+  mark of `plan` at counter 9, written as a clone that saw a head the remote was rewound from before the purge would
+  hold it, is refused on every fetch `E-ALLOC-REGRESSION`, the mark kept, with the lines `tessr:
+  error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a
+  descendant of it; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9;
+  expected <the mark's head> or a descendant, found no ref.` and `  next: raise the floor to this clone's mark: tessr
+  ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
+  push of its head; in each case no line of the output holds `git push` or `git update-ref` with
+  `refs/tessera/alloc/plan`;
+- from that clone (decided, not built), `tessr ledger purge plan --plan` prints `refs/tessera/floor/PLN` from 7 to 9
+  and a digest, and writes nothing; confirmed, one push without force writes a child of the floor commit at counter 9,
+  its `purged` lines the first one and `plan\t<the mark's head>\t9\t<P>`, judged by the read-back; the next fetch
+  drops the mark and exits 0; a Registry of prefix `PLN` declared after it converges at counter 9; in a clone holding
+  no mark of `plan` above 7, the same purge is refused `E-MINT-REGISTRY`, and on a declared `plan`,
+  `E-PURGE-DECLARED`;
 - a second purge of a later `PLN` Ledger at counter 12 advances the floor ref to 12 by a push without
   force, its parent the first floor commit, both `purged` lines kept;
 - a purge of an undeclared Ledger that still holds active rows lists each as forgotten in the plan and
@@ -2139,6 +2157,24 @@ folding, so that a disk that folds case holds each beside `refs/tessera/floor/PL
   that ref and exit as they do without it; a Registry of prefix `PLN` declared after the purge still converges at
   counter 7, never 99;
 - `tessr setup clear` deletes that ref with the floors, and lists it in its plan.
+
+A ref `refs/tessera/floor/<PREFIX>` holding no floor commit of its prefix is refused by the writers of that prefix
+alone (decided, not built). On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
+is no floor commit, and again to a floor commit whose `prefix` file reads `ADR`, and a declared Registry `adr` (prefix
+`ADR`):
+- `tessr setup converge` of a Registry declaring `PLN`, `tessr mint` and `tessr adopt` into it, and `tessr sync`
+  granting a drafted id under `PLN`, each with and without `--plan`, are refused `E-ALLOC-REGRESSION` naming
+  `refs/tessera/floor/PLN` and its commit, with the `next:` `restore refs/tessera/floor/PLN to the last floor commit
+  of its prefix, by a push`, and write nothing: no ref, no file, no Ledger commit;
+- `tessr mint adr "<title>"`, `tessr check`, `tessr status` and `tessr setup horizon` exit as they do without that
+  ref and print what they print without it, plus one line `tessr: notice[floor]: refs/tessera/floor/PLN holds
+  <commit>, which is no floor commit of PLN: every write under PLN is refused until it is restored` on standard
+  output;
+- `tessr ledger purge` of an undeclared Registry of prefix `OLD` plans and applies as without that ref, its digest
+  the same, and the notice printed; a purge that writes the floor of `PLN` is refused `E-ALLOC-REGRESSION` at that
+  ref;
+- in a clone whose mark the fetch would refuse, the fetch is refused at `refs/tessera/floor/PLN` in place of the
+  mark's refusal; with no such mark, the fetch exits 0.
 
 ## AC-131 — Moving a Registry's files
 
@@ -9356,8 +9392,9 @@ entry writes them, each starting from the state the steps before it left:
   afresh, each of which matches its shape and nothing more:
   - the digest of the Ledger heads an answer read, any 12 hex digits, in a stamp (`ledgers <digest>`, `ledgers:
     <digest>`), as `"ledger_digest"` in a JSON answer, and last on the first line of a completion answer;
-  - the digest of a reset, purge or clear plan, any 16 hex digits, on its `digest` line, in a refusal's `found`, and
-    as `"digest"` in a JSON answer;
+  - the digest of a plan, that of a reset, a purge, a clear, a restore, a sync or a draft stop, any 16 hex digits,
+    on its `digest` line, in a `next:` line that types it after `--digest`, in a refusal's `found`, and as
+    `"digest"` in a JSON answer;
   - a run of 7 to 64 hex digits that begins the id of a Ledger commit the run holds, a granted, fetched, reset or
     last-seen head included, and a 40-digit commit id on a line naming a ref under `refs/tessera/`: any hex of its
     length;
@@ -11023,8 +11060,9 @@ Every push of a Ledger commit names the commit its builder read on the remote, a
   adr`) expect the commits their command read: with the ref forced back or deleted meanwhile, each changes no ref of
   the remote, and its command is refused as it is when the ref moved forward meanwhile;
 - each of these pushes names the commit it expects for every ref it writes, `--force-with-lease=<ref>:<commit>`,
-  the commit empty where it expects no ref, and the commit it pushes to a Ledger ref is that commit's child or, with
-  no ref expected, a first commit; no push of any `tessr` command carries `--force`, and none carries
+  the commit empty where it expects no ref, and the commit it pushes to a Ledger ref descends from that commit (its
+  child for a mint or a reset, a descendant several commits ahead for a publish) or, with no ref expected, creates
+  the ref; no push of any `tessr` command carries `--force`, and none carries
   `--force-with-lease` without an expected value.
 
 ## AC-472 — A mint pushes on the Ledger head its clone holds, with no fetch first, where the clone wrote that head and its parent
