@@ -902,3 +902,221 @@ def test_a_purge_of_a_declared_global_registry_is_refused_and_of_one_no_longer_d
     plan = world.tessr(repo, "ledger", "purge", "global", "--plan", "--json")
     assert plan.code == 0 and plan.json()["registry"] == "global" and plan.json()["forgotten"], plan.out + plan.err
     assert world.git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/") == refs
+
+
+# -- AC-130: a floor ref holding no floor commit of its prefix refuses the writers of that prefix alone ------------
+
+ADR_HEAD = HEAD.replace('prefix = "DEC"', 'prefix = "ADR"')
+OLD = PLAN.format(key="old").replace('"PLN"', '"OLD"').replace('"Plans"', '"Old"')
+JUNK_NEXT = f"restore {FLOOR} to the last floor commit of its prefix, by a push"
+JUNK_KINDS = [pytest.param("no-floor", id="no-floor-commit"), pytest.param("adr-floor", id="floor-commit-of-ADR")]
+
+
+def junk_commit(world, repo: Path, kind: str) -> str:
+    """What `refs/tessera/floor/PLN` is pushed to: a commit that is no floor commit, or a well-formed floor commit
+    whose `prefix` file reads ADR, the prefix of the declared Registry `adr`."""
+    if kind == "no-floor":
+        return raw_commit(world, repo, {"README": "not a floor\n"}, "no floor commit")
+    return raw_commit(world, repo, {"prefix": "ADR\n", "counter": "99\n",
+                                    "purged": "adr\t" + "1" * 40 + "\t99\t" + "2" * 40 + "\n"}, "Floor ADR at 99")
+
+
+def configure(world, repo: Path, body: str, message: str) -> None:
+    """Commit `body` as the configuration and push it."""
+    world.write_config(repo, body, "origin")
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", message)
+    world.git(repo, "push", "-q", "origin", "main")
+
+
+def junk_floor_remote(world) -> tuple[Path, Path]:
+    """AC-130's fixture for a floor ref holding no floor commit: a remote whose `plan` (PLN) granted PLN-1 and PLN-2
+    and was purged by clone `a`, its floor at 2, beside a declared Registry `adr` of prefix ADR and an undeclared Ledger
+    `old` of prefix OLD that granted OLD-1 and is not purged."""
+    remote = world.bare()
+    seed = world.repo("seed")
+    world.write_config(seed, ADR_HEAD + PLAN.format(key="plan") + OLD)
+    world.commit_all(seed, "configuration")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
+    retire_all(world, a, mint(world, a, "plan", 2) + mint(world, a, "old", 1))
+    for key in ("plan", "old"):
+        shutil.rmtree(a / "docs" / key)
+    configure(world, a, ADR_HEAD, "withdraw plan and old")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge after the withdrawal")
+    ok(applied(world, a, planned(world, a, remote, "plan")), "the purge of plan")
+    assert world.git(a, "show", f"{world.remote_refs(remote)[FLOOR]}:counter") == "2", "the premise: PLN's floor is at 2"
+    return remote, a
+
+
+def push_floor(world, repo: Path, commit: str | None) -> None:
+    """`refs/tessera/floor/PLN` pushed to `commit` on the remote, or deleted there when None, then fetched."""
+    world.git(repo, "push", "-q", "-f", "origin", f"{commit}:{FLOOR}" if commit else f":{FLOOR}")
+    ok(world.tessr(repo, "system", "fetch"), "the fetch after the floor ref moved")
+
+
+def notice_of(commit: str, prefix: str = "PLN") -> str:
+    return (f"tessr: notice[floor]: refs/tessera/floor/{prefix} holds {commit}, which is no floor commit of {prefix}: "
+            f"every write under {prefix} is refused until it is restored")
+
+
+def shown(what: str, result) -> str:
+    return f"{what}: exit {result.code}\nstdout:\n{result.out}\nstderr:\n{result.err}"
+
+
+def written_state(world, repo: Path, remote: Path) -> dict:
+    """What a refused writer leaves byte-unchanged (`git_state`): the engine's derived index aside, a cache any read
+    may fill, never a ref, a file of the tree or a Ledger commit."""
+    state = git_state(world, repo, remote)
+    return {**state, "runtime": {name: data for name, data in state["runtime"].items()
+                                 if not name.startswith("tessera/index/")}}
+
+
+def refused_at_junk(world, repo: Path, remote: Path | None, junk: str, argv: tuple[str, ...], prefix: str = "PLN"
+                    ) -> None:
+    """`tessr <argv>` refused `E-ALLOC-REGRESSION` at the floor ref, its two lines as ADR-13.2 states them, writing
+    nothing: every ref of the clone and of the remote, the working tree, the index, the high-water marks and the rest
+    of the runtime state (`written_state`)."""
+    before = written_state(world, repo, remote)
+    result = world.tessr(repo, *argv)
+    after = written_state(world, repo, remote)
+    ref = f"refs/tessera/floor/{prefix}"
+    expected = (f"tessr: error[E-ALLOC-REGRESSION]: {ref}: the floor ref does not hold a floor commit; expected a "
+                f"floor commit whose `prefix` file names {prefix}, found {junk}.\n"
+                f"  next: restore {ref} to the last floor commit of its prefix, by a push\n")
+    assert (result.code, result.err) == (1, expected), shown(f"tessr {' '.join(argv)}", result)
+    assert NOTICE_HEAD not in result.out, shown(f"tessr {' '.join(argv)} prints the notice beside its refusal", result)
+    assert not diff_state(before, after), f"tessr {' '.join(argv)} wrote: {diff_state(before, after)}"
+
+
+NOTICE_HEAD = "tessr: notice[floor]:"
+KEPT = "docs/adr/ADR-7" + ".md"
+"""A file of `adr` that no Ledger row binds, which `tessr adopt --plan` plans."""
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_changes_no_reader_and_no_writer_under_another_prefix(world, kind):
+    """ADR-13.2: `tessr mint adr`, `check`, `status`, `setup horizon` and the purge of `old` (prefix OLD) answer with
+    `refs/tessera/floor/PLN` holding no floor commit of PLN as with no such ref, byte for byte and exit for exit, plus
+    one notice line on standard output after the answer; the purge's digest is the same, and it applies; the fetch,
+    with no mark it refuses, exits 0."""
+    remote, a = junk_floor_remote(world)
+    read = world.git(a, "rev-parse", "origin/main")
+    argvs = [("check", "--verbose"), ("status",), ("setup", "horizon", read, "--plan"), ("mint", "adr", "Item", "--plan"),
+             ("ledger", "purge", "old", "--plan"), ("setup", "converge", "--plan"), ("sync", "--plan"),
+             ("adopt", KEPT, "--plan")]
+    write_lf(a / KEPT, "# ADR-7 — Kept\n\nBody.\n")
+    push_floor(world, a, None)
+    first = world.tessr(a, "mint", "adr", "Item")
+    assert first.code == 0 and "ADR-1" in first.out, shown("mint adr with no floor ref", first)
+    without = answers(world, a, argvs)
+    digest = planned(world, a, remote, "old")["digest"]
+
+    junk = junk_commit(world, a, kind)
+    world.git(a, "push", "-q", "origin", f"{junk}:{FLOOR}")
+    fetched = world.tessr(a, "system", "fetch")
+    assert (fetched.code, fetched.err) == (0, ""), shown("the fetch with no mark it refuses", fetched)
+    with_junk = answers(world, a, argvs)
+    for argv, (code, out, err), (junk_code, junk_out, junk_err) in zip(argvs, without, with_junk):
+        assert (junk_code, junk_err, junk_out) == (code, err, out + notice_of(junk) + "\n"), (
+            f"tessr {' '.join(argv)}\nwithout the ref: exit {code}\nstdout:\n{out}\nstderr:\n{err}\n"
+            f"with the ref: exit {junk_code}\nstdout:\n{junk_out}\nstderr:\n{junk_err}")
+    second = world.tessr(a, "mint", "adr", "Item")
+    assert (second.code, second.err, second.out) == (
+        0, first.err, first.out.replace("ADR-1", "ADR-2") + notice_of(junk) + "\n"), (
+        f"mint adr with no floor ref:\n{shown('first', first)}\nwith the ref:\n{shown('second', second)}")
+    old = planned(world, a, remote, "old")
+    assert old["digest"] == digest, ("the floor ref is an input of the purge's digest", digest, old)
+    assert old["floor_notices"] == [{"ref": FLOOR, "prefix": "PLN", "commit": junk}], old
+    landed = world.tessr(a, "ledger", "purge", "old", "--confirm", "old", "--digest", digest)
+    assert landed.code == 0 and landed.out.endswith(notice_of(junk) + "\n"), shown("the purge of old", landed)
+    refs = world.remote_refs(remote)
+    assert (refs[FLOOR], world.git(a, "show", f"{refs['refs/tessera/floor/OLD']}:counter")) == (junk, "1"), refs
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_refuses_every_writer_of_its_prefix(world, kind):
+    """ADR-13.2: with `plan` (PLN) declared again after the purge and `refs/tessera/floor/PLN` holding no floor commit
+    of PLN, the convergence, a mint and an adoption into it, and the sync that grants its drafted id, each with and
+    without `--plan`, are refused `E-ALLOC-REGRESSION` at that ref, naming its commit, and write nothing."""
+    remote, a = junk_floor_remote(world)
+    configure(world, a, ADR_HEAD + PLAN.format(key="plan"), "plan again")
+    junk = junk_commit(world, a, kind)
+    push_floor(world, a, junk)
+    (a / "docs/plan").mkdir()
+    write_lf(a / "docs/plan/PLN-9.md", "# PLN-9 — Kept\n\nBody.\n")
+    for argv in (("setup", "converge"), ("mint", "plan", "Next"), ("adopt", "docs/plan/PLN-9.md")):
+        for plan in ((), ("--plan",)):
+            refused_at_junk(world, a, remote, junk, (*argv, *plan))
+    (a / "docs/plan/PLN-9.md").unlink()
+    drafted = world.tessr(a, "mint", "plan", "Drafted", "--provisional", "--json")
+    assert drafted.code == 0 and "-draft-" in payload(drafted)["id"], shown("the provisional mint", drafted)
+    for plan in ((), ("--plan",)):
+        refused_at_junk(world, a, remote, junk, ("sync", *plan))
+    assert "refs/tessera/alloc/plan" not in world.remote_refs(remote), world.remote_refs(remote)
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_refuses_the_purge_that_writes_its_prefix(world, kind):
+    """ADR-13.2: the purge of `roadmap`, an undeclared Ledger of prefix PLN that granted PLN-3, would write the floor
+    of PLN: its plan and its apply are refused `E-ALLOC-REGRESSION` at that ref and write nothing."""
+    remote, a = junk_floor_remote(world)
+    configure(world, a, ADR_HEAD + PLAN.format(key="roadmap"), "PLN under roadmap")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge roadmap")
+    retire_all(world, a, mint(world, a, "roadmap", 1))
+    shutil.rmtree(a / "docs/roadmap")
+    configure(world, a, ADR_HEAD, "withdraw roadmap")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge after withdrawing roadmap")
+    digest = planned(world, a, remote, "roadmap")["digest"]
+    junk = junk_commit(world, a, kind)
+    push_floor(world, a, junk)
+    refused_at_junk(world, a, remote, junk, ("ledger", "purge", "roadmap", "--plan"))
+    refused_at_junk(world, a, remote, junk, ("ledger", "purge", "roadmap", "--confirm", "roadmap", "--digest", digest))
+    configure(world, a, ADR_HEAD + PLAN.format(key="roadmap").replace('"PLN"', '"RDM"'), "roadmap under RDM")
+    for plan in ((), ("--plan",)):
+        refused_at_junk(world, a, remote, junk, ("setup", "converge", *plan))
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_of_the_global_prefix_refuses_its_writers_in_local_mode(world, kind):
+    """ADR-13.2, the Global registry's prefix in Local mode: with `refs/tessera/floor/GLOBAL` holding no floor commit
+    of GLOBAL, a name's mint and its plan and the convergence and its plan are refused `E-ALLOC-REGRESSION` at that
+    ref and write nothing; a mint into `dec` (prefix DEC) answers, the notice printed after it."""
+    repo = names_fixture(world)
+    junk = junk_commit(world, repo, kind)
+    world.git(repo, "update-ref", "refs/tessera/floor/GLOBAL", junk)
+    status = world.tessr(repo, "status")
+    assert status.code == 0 and status.out.endswith(notice_of(junk, "GLOBAL") + "\n"), shown("status", status)
+    for argv in (("mint", "global", "Fresh"), ("setup", "converge")):
+        for plan in ((), ("--plan",)):
+            refused_at_junk(world, repo, None, junk, (*argv, *plan), "GLOBAL")
+    minted = world.tessr(repo, "mint", "dec", "Other")
+    assert minted.code == 0 and minted.out.endswith(notice_of(junk, "GLOBAL") + "\n"), shown("mint dec", minted)
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_the_fetch_refuses_at_a_junk_floor_in_place_of_a_mark(world, kind):
+    """ADR-13.2: in a clone whose mark of `plan` at 5 the fetch refuses (the purged line records 4), with
+    `refs/tessera/floor/PLN` holding no floor commit of PLN, the fetch is refused at that ref in place of the mark's
+    refusal, the mark kept; with no such mark, the fetch exits 0 and prints nothing on standard error."""
+    a, b, seen = stale_mark_after_purge(world)
+    held = {name: mark for name, mark in marks(b).items() if name != "plan"}
+    written = {**held, "plan": {**seen, "counter": 5}}
+    write_lf(b / ".git/tessera/high-water.json", json.dumps(written))
+    junk = junk_commit(world, a, kind)
+    world.git(a, "push", "-q", "-f", "origin", f"{junk}:{FLOOR}")
+    fetched = world.tessr(b, "system", "fetch")
+    expected = (f"tessr: error[E-ALLOC-REGRESSION]: {FLOOR}: the floor ref does not hold a floor commit; expected a "
+                f"floor commit whose `prefix` file names PLN, found {junk}.\n  next: {JUNK_NEXT}\n")
+    assert (fetched.code, fetched.err) == (1, expected), shown("the fetch of a clone whose mark it refuses", fetched)
+    assert marks(b) == written, ("the refused fetch keeps the mark", marks(b))
+    other = "refs/tessera/floor/ABC"
+    world.git(a, "push", "-q", "origin", f"{junk}:{other}")
+    fetched = world.tessr(b, "system", "fetch")
+    assert fetched.code == 1 and fetched.err.startswith(f"tessr: error[E-ALLOC-REGRESSION]: {other}: "), \
+        shown(f"the fetch refuses at the first such ref in ref order, {other}", fetched)
+    write_lf(b / ".git/tessera/high-water.json", json.dumps(held))
+    fetched = world.tessr(b, "system", "fetch")
+    assert (fetched.code, fetched.err) == (0, ""), shown("the fetch with no mark it refuses", fetched)

@@ -394,7 +394,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     whose prefixes are wider, stops every purge of every Registry, and this build has no command that removes
     it but `setup clear`. Ignored, a floor pushed by hand under a misspelt name guards nothing, and nothing says
     so: the guide's rule that no ref under `refs/tessera/` is written by hand is what covers it.
-- **A floor ref holding no floor commit** (decided on 2026-12-13, not built). A ref `refs/tessera/floor/<PREFIX>`,
+- **A floor ref holding no floor commit** (decided and built on 2026-12-13). A ref `refs/tessera/floor/<PREFIX>`,
   its name a prefix, holds no floor commit of that prefix when its commit is no floor commit (`ledger.read_floor`
   finds no `prefix` or no decimal `counter`) or its `prefix` file names another prefix. The refusal follows the
   claim, prefix by prefix:

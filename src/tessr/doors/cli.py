@@ -1782,6 +1782,8 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
     print(_human("ledger purge", payload, colour.out))
+    for line in floor_notices(payload, colour.out):
+        print(line)
     print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "), end="", flush=True)
     typed = _typed_line()
     if typed is None:
@@ -3714,6 +3716,15 @@ def unfinished_notice(error: dict[str, Any], paint: _Paint) -> str:
     return head.replace(label, f"{paint.notice('unfinished')}: {error['code']}: ", 1) + newline + rest
 
 
+def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
+    (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
+    prefix, and this command wrote none."""
+    return [f"tessr: {paint.notice('floor')}: {item['ref']} holds {item['commit']}, which is no floor commit of "
+            f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
+            for item in payload.get("floor_notices", ())]
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4345,6 +4356,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
+            for line in floor_notices(payload, colour.out):
+                print(line)
         return payload["exit"]
     if as_json:
         print(canonical_json(payload).decode("utf-8"))
@@ -4360,6 +4373,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for item in payload.get("scopes", ()):
                 if not item["fetched"]:
                     print(scope_fetch_notice(item, colour.out))
+        for line in floor_notices(payload, colour.out):
+            print(line)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
     return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK

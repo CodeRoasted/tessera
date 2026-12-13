@@ -4845,7 +4845,7 @@ def horizon_notices(git: Git, index: DerivedIndex, state: DesiredState,
         return []
     view = viewing(state)
     old, new = state.horizon_move
-    floors = horizon.floors_in_view(git, state, view.view)
+    floors = horizon.floors_in_view(git, state, view.view).held
     return [item.to_json(new) for item in horizon.freed(git, index, state, view.heads, floors, old, new)]
 
 

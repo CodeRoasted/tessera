@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from ..config.config import REGISTRIES_FILE, DesiredState
-from ..config.declare import PREFIX, discover
+from ..config.declare import discover
 from ..config.detect import stated_number
 from ..foundation.errors import EXIT_ENVIRONMENT, Diagnostic, Rewrite, TesseraError
 from ..foundation.gitio import Git
@@ -524,15 +524,9 @@ def _number(prefix: str, path: str) -> int | None:
     return found.number if found is not None else None
 
 
-def floors_in_view(git: Git, state: DesiredState, refs: dict[str, str]) -> dict[str, ledger.Floor]:
-    """Every floor of the view `refs` (`Allocator.view_refs`), by prefix, each purge read: the clone's own in Local
-    mode, else its view of the remote's. A ref whose name is no prefix (`declare.PREFIX`) is no floor, and is not read
-    (ADR-13.2)."""
+def floors_in_view(git: Git, state: DesiredState, refs: dict[str, str]) -> ledger.Floors:
+    """Every floor ref of the view `refs` (`Allocator.view_refs`), read (`ledger.read_floors`), each purge read: the
+    clone's own in Local mode, else its view of the remote's. A ref whose name is no prefix (`declare.PREFIX`) is no
+    floor, and is not read; a ref at a prefix's name holding no floor commit of it is unread (ADR-13.2)."""
     prefix = ledger.FLOOR_PREFIX if state.local_mode else f"{ledger.FETCHED_FLOOR_PREFIX}{state.remote}/"
-    found = {}
-    for name, oid in sorted(refs.items()):
-        if name.startswith(prefix) and PREFIX.fullmatch(name[len(prefix):]):
-            floor = ledger.read_floor(git, oid)
-            if floor is not None and floor.prefix == name[len(prefix):]:
-                found[floor.prefix] = floor
-    return found
+    return ledger.read_floors(git, refs, prefix)

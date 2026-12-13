@@ -8,6 +8,9 @@ The apply recomputes the plan, refuses unless the registry's key is typed and th
 plan's, then deletes the ledger and reset refs and writes the floors in one atomic push: each deletion leased to the
 head the plan read, each floor a child of the floor it replaces, never forced (local mode: one `update-ref --stdin`
 transaction). It judges that push by its exit code and a read-back of every ref it touches, never by the push's report.
+A floor ref at a prefix's name holding no floor commit of it refuses the purge that would write that prefix's floor;
+any other purge plans and applies as without it, the ref no input of its plan or digest, and its notice printed
+(ADR-13.2).
 
 A purge frees no number: each `purged` line of a floor ends with the default-branch commit the purge read, and only
 a move of the horizon to it or after it frees the numbers the floor holds (ADR-6.2, RUL-158); the landed purge's
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..config.config import GLOBAL_KEY, REGISTRIES_FILE, DesiredState, Registry, registries_at_many
@@ -116,17 +119,9 @@ class Purge:
                            f"plan it again: tessr ledger purge {request.registry} --plan")
         return refs
 
-    def _floors(self, refs: dict[str, str]) -> dict[str, ledger.Floor]:
-        floors = {}
-        for name in sorted(refs):
-            if name.startswith(FLOOR_PREFIX):
-                floor = ledger.read_floor(self.git, refs[name])
-                if floor is None or floor.prefix != name[len(FLOOR_PREFIX):]:
-                    raise fail("E-ALLOC-REGRESSION", name, "the floor ref does not hold a floor commit",
-                               f"a floor commit whose `prefix` file names {name[len(FLOOR_PREFIX):]}",
-                               refs[name], f"restore {name} to the last floor commit of its prefix, by a push")
-                floors[floor.prefix] = floor
-        return floors
+    def _floors(self, refs: dict[str, str]) -> ledger.Floors:
+        """The floor refs the plan listed, read (`ledger.read_floors`, ADR-13.2)."""
+        return ledger.read_floors(self.git, refs, FLOOR_PREFIX)
 
     # -- the plan --------------------------------------------------------------------------------------------
 
@@ -144,7 +139,8 @@ class Purge:
                        "and keep it declared")
         marks = self.runtime.high_water()
         refs = self._remote(request)
-        floors = self._floors(refs)
+        listed = self._floors(refs)
+        floors = listed.held
         read = self.state.coordinate
         body: dict[str, Any] = {
             "plan": True, "registry": key, "mode": "local" if self.state.local_mode else "remote",
@@ -161,7 +157,7 @@ class Purge:
             resets.append({"ref": name, "commit": refs[name], "counter": found.counter if found else None})
         mark = marks.get(key)
         if alloc not in refs:
-            return self._raise(key, alloc, body, floors, resets, mark, read)
+            return self._noticed(self._raise(key, alloc, body, floors, resets, mark, read), listed)
         head = ledger.require_head(self.git, key, refs[alloc])
         granted = bool(self.git.has_parent(head.commit) or head.rows or resets
                        or (mark is not None and mark["ledger"] != head.commit))
@@ -173,6 +169,9 @@ class Purge:
                        f"restore {declaring_table(key, head)} on the default branch and converge once, which "
                        f"records its prefix, then remove its declaration and plan the purge again: tessr ledger purge {key} "
                        "--plan")
+        blocked = listed.refusal(head.prefixes) if granted else None
+        if blocked is not None:
+            raise blocked
         body["granted"] = granted
         body["ledger"] = {"ref": alloc, "head": head.commit, "counter": head.counter}
         body["resets"] = resets
@@ -194,7 +193,14 @@ class Purge:
         body["forgotten"] = [{"id": f"{shown}-{row.number}", "number": row.number, "state": row.state,
                               "locator": row.locator} for row in head.rows]
         body["digest"] = digest_of(body)
-        return Plan(body, tuple(deletes), tuple(written))
+        return self._noticed(Plan(body, tuple(deletes), tuple(written)), listed)
+
+    @staticmethod
+    def _noticed(plan: Plan, listed: ledger.Floors) -> Plan:
+        """`plan`, its answer followed by the notice of each floor ref holding no floor commit of its prefix (ADR-13.2):
+        added after the digest, so that such a ref is no input of the plan or of its digest. A plan that would write
+        that prefix's floor is refused before it is made."""
+        return replace(plan, json={**plan.json, **ledger.floor_notices(listed)})
 
     def _raise(self, key: str, alloc: str, body: dict[str, Any], floors: dict[str, ledger.Floor],
                resets: list[dict[str, Any]], mark: dict[str, Any] | None, read: Any) -> Plan:
@@ -277,7 +283,8 @@ class Purge:
                                for (built_ref, _, built), item in zip(plan.floors, floors)],
                     "next": self.route(name, floors[-1]["prefix"]) if floors else None,
                     "undo": (ledger.purge_undo(name, plan.json["ledger"]["head"])
-                             if floors and plan.json["ledger"] is not None else None), "digest": plan.digest}
+                             if floors and plan.json["ledger"] is not None else None), "digest": plan.digest,
+                    **({"floor_notices": plan.json["floor_notices"]} if "floor_notices" in plan.json else {})}
         raise self._lost(name, names, before, expected, result, back)
 
     def push(self, plan: Plan, floors: tuple[tuple[str, str | None, BuiltCommit], ...]) -> Completed:

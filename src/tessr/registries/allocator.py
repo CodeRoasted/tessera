@@ -18,7 +18,6 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, TypeVar
 
 from ..config.config import DesiredState, Registry, describe, head_ref, set_head_next
-from ..config.declare import PREFIX
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import Completed, Git, push_refusal
 from ..foundation.runtime import Runtime
@@ -376,14 +375,14 @@ class Allocator:
         """Ledgers living in this repository's own `refs/tessera/alloc/*` (local mode, or awaiting publishing)."""
         return {name[len(ledger.REF_PREFIX):]: oid for name, oid in self.git.refs(ledger.REF_PREFIX).items()}
 
-    def floors(self, refs: dict[str, str] | None = None, whole: bool = False) -> dict[str, ledger.Floor]:
+    def floors(self, refs: dict[str, str] | None = None, whole: bool = False, read: ledger.Floors | None = None
+               ) -> dict[str, ledger.Floor]:
         """Every floor a purge left, as last fetched (or local), by prefix, as the horizon reads it
         (`Floor.in_force`, ADR-6.2): a purge whose commit lies at or behind the Desired state's horizon is not read, and
         a floor none of whose purges is left is none; every purge read when `whole`. From `refs`, a listing of the view
-        (`view_refs`), when given. A ref whose name is no prefix (`declare.PREFIX`) is no floor, and is not read
-        (ADR-13.2)."""
-        prefix = self._view_prefixes()[2]
-        listed = self.git.refs(prefix) if refs is None else refs
+        (`view_refs`), when given. A ref whose name is no prefix (`declare.PREFIX`) is no floor, and is not read; nor
+        is a ref at a prefix's name holding no floor commit of it, which `floor_refs` names (ADR-13.2). From `read`,
+        the view's floor refs `floor_refs` read, when given."""
         start = self.state.horizon
         behind: dict[str, bool] = {}
 
@@ -393,14 +392,33 @@ class Allocator:
                                                      and self.git.is_ancestor(commit, start))
             return behind[commit]
         found = {}
-        for name, oid in sorted((name, oid) for name, oid in listed.items()
-                                if name.startswith(prefix) and PREFIX.fullmatch(name[len(prefix):])):
-            floor = ledger.read_floor(self.git, oid)
-            if floor is not None and floor.prefix == name[len(prefix):]:
-                read = floor if whole or start is None else floor.in_force(lies_behind)
-                if read is not None:
-                    found[floor.prefix] = read
+        for prefix, floor in (self.floor_refs(refs) if read is None else read).held.items():
+            read = floor if whole or start is None else floor.in_force(lies_behind)
+            if read is not None:
+                found[prefix] = read
         return found
+
+    def floor_refs(self, refs: dict[str, str] | None = None) -> ledger.Floors:
+        """The floor refs of the view, as last fetched (or local), read (`ledger.read_floors`, ADR-13.2): each floor,
+        every purge read, and each ref at a prefix's name holding no floor commit of it. From `refs`, a listing of the
+        view (`view_refs`), when given."""
+        prefix = self._view_prefixes()[2]
+        return ledger.read_floors(self.git, self.git.refs(prefix) if refs is None else refs, prefix)
+
+    def floor_refusal(self, key: str, prefix: str, *views: dict[str, str], read: ledger.Floors | None = None
+                      ) -> TesseraError | None:
+        """The refusal of a write under the Registry `key` of prefix `prefix` (ADR-13.2, *A floor ref holding no floor
+        commit*): `E-ALLOC-REGRESSION` at the first floor ref of the view, in ref order, holding no floor commit of
+        `prefix` or of a prefix the Ledger head of `key` records in one of `views`, Ledger heads by key (the view's,
+        `local_view`, when none is given); None when none does. No Ledger head is read while the view holds no such
+        ref. From `read`, the view's floor refs `floor_refs` read, when given."""
+        floors = self.floor_refs() if read is None else read
+        if not floors.unread:
+            return None
+        commits = [view[key] for view in (views or (self.local_view(),)) if key in view]
+        recorded = [name for commit in commits if (head := ledger.read_head(self.git, commit)) is not None
+                    for name in head.prefixes]
+        return floors.refusal([prefix, *recorded])
 
     def floor_counter(self, prefix: str) -> int | None:
         floor = self.floors().get(prefix)
@@ -526,7 +544,9 @@ class Allocator:
         """Refuse any ledger of `heads` that is not the last-seen head or a descendant of it, as `accept` refuses it,
         recording nothing: a plan that read the remote's heads without fetching them is refused as its command is
         (ADR-26.2.24.3). Returns the registries whose last-seen head a floor records as purged or the clear's witness
-        lists as deleted, which `accept` drops."""
+        lists as deleted, which `accept` drops. A mark it would refuse is refused instead at the first floor ref, in ref
+        order, holding no floor commit of its prefix, where the view holds one (ADR-13.2): that floor may be the one
+        that recorded the mark's purge."""
         marks = self.runtime.high_water()
         awaiting = self._awaiting_publication(marks, heads)
         floors: list[ledger.Floor] | None = None
@@ -548,7 +568,10 @@ class Allocator:
             if self._purged(registry, counter, floors) or self._cleared(registry, seen, counter, cleared):
                 purged.append(registry)
                 continue
-            raise ConvergenceRefusal(self._regression(registry, seen, head, gone, counter, floors, cleared), registry)
+            view = self.floor_refs()
+            unread = view.refusal(view.unread)
+            raise ConvergenceRefusal(unread if unread is not None else
+                                     self._regression(registry, seen, head, gone, counter, floors, cleared), registry)
         return purged
 
     @staticmethod
