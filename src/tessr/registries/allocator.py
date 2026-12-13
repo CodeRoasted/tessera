@@ -544,42 +544,48 @@ class Allocator:
             floors = list(self.floors(whole=True).values()) if floors is None else floors
             if not looked:
                 cleared, looked = ledger.cleared_at(self.git, self.remote), True
-            if self._purged(registry, seen, marks[registry]["counter"], floors) or self._cleared(registry, seen,
-                                                                                                  cleared):
+            counter = marks[registry]["counter"]
+            if self._purged(registry, counter, floors) or self._cleared(registry, seen, counter, cleared):
                 purged.append(registry)
                 continue
-            raise ConvergenceRefusal(self._regression(registry, seen, head, gone), registry)
+            raise ConvergenceRefusal(self._regression(registry, seen, head, gone, counter, floors, cleared), registry)
         return purged
 
-    def _purged(self, registry: str, seen: str, counter: int, floors: list[ledger.Floor]) -> bool:
-        """Whether a floor records the purge of `registry`'s Ledger at the last-seen head `seen` or at a descendant of
-        it, `counter` the counter this clone's mark records at `seen`. A purge whose deleted head this clone never
-        fetched, as when the Ledger moved on after this clone last saw it and was purged since, cannot be placed by
-        ancestry: it covers `seen` when its line records a counter at or above `counter`, since every number `seen`
-        granted is then at or below the floor, which every later declaration of the prefix starts above (ADR-13.2).
-        Refused instead, the clone could only be told to push `seen` back, which recreates the purged Ledger."""
-        for floor in floors:
-            for key, deleted, purged_at, _ in floor.purged:
-                if key != registry:
-                    continue
-                if deleted == seen:
-                    return True
-                if not self.git.has_commit(deleted):
-                    if counter <= purged_at:
-                        return True
-                    continue
-                if self.git.has_commit(seen) and self.git.is_ancestor(seen, deleted):
-                    return True
-        return False
+    @staticmethod
+    def _purged(registry: str, counter: int, floors: list[ledger.Floor]) -> bool:
+        """Whether a floor covers the mark of `registry` at `counter` (ADR-13.2, *A stale mark is judged by its
+        counter*, rule 1): some floor carries a `purged` line of `registry` whose counter is `counter` or more. The
+        line's head, the mark's, and whether this clone holds either play no part: every number the mark's head
+        granted is at or below that floor. The line's counter, never the floor's: the purge of another Registry can
+        raise one prefix's floor alone."""
+        return any(key == registry and counter <= purged_at
+                   for floor in floors for key, _, purged_at, _ in floor.purged)
 
-    def _cleared(self, registry: str, seen: str, cleared: ledger.Cleared | None) -> bool:
-        """Whether the witness lists the ledger of `registry` deleted at `seen` or at a descendant of it."""
+    def _cleared(self, registry: str, seen: str, counter: int, cleared: ledger.Cleared | None) -> bool:
+        """Whether the clear's witness covers the mark of `registry` at the head `seen`, `counter` its counter (ADR-13.2,
+        rule 2): the witness lists the Registry's Ledger ref deleted at `seen` or at a head descending from it, or
+        lists it deleted and records, for every prefix `seen`'s Ledger records, a counter of `counter` or more
+        (`_witnessed`). The witness records counters by prefix, so `seen`'s prefixes are read from `seen`."""
         if cleared is None:
             return False
         ref = ledger.ledger_ref(registry)
-        return any(name == ref and (head == seen or (self.git.has_commit(seen) and self.git.has_commit(head)
-                                                     and self.git.is_ancestor(seen, head)))
-                   for name, head in cleared.deleted)
+        heads = [head for name, head in cleared.deleted if name == ref]
+        if not heads:
+            return False
+        held = self.git.has_commit(seen)
+        if any(head == seen or (held and self.git.has_commit(head) and self.git.is_ancestor(seen, head))
+               for head in heads):
+            return True
+        return self._witnessed(seen, counter, cleared)
+
+    def _witnessed(self, seen: str, counter: int, cleared: ledger.Cleared) -> bool:
+        """Whether the witness records, for every prefix `seen`'s Ledger records (none when this clone does not hold
+        `seen`, or it records none), a counter at or above `counter`."""
+        found = ledger.read_head(self.git, seen) if self.git.has_commit(seen) else None
+        if found is None or not found.prefixes:
+            return False
+        return all((recorded := cleared.counter(prefix)) is not None and counter <= recorded[0]
+                   for prefix in found.prefixes)
 
     def _awaiting_publication(self, marks: dict, heads: dict[str, str]) -> set[str]:
         """Registries whose last-seen head is a local ledger (or its ancestor) that the remote does not
@@ -598,18 +604,30 @@ class Allocator:
             awaiting.add(registry)
         return awaiting
 
-    def _regression(self, registry: str, seen: str, head: str | None, gone: bool):
-        """The refusal of a ledger that is not the last-seen head `seen` or a descendant of it, `head` the one found.
-        Its `next` restores `seen` (`restoring`) when the ref is absent or holds an ancestor of `seen`; when `head`
-        carries another history it is the reset's plan that joins both (`joining`); when `seen` is `gone` from this
-        clone, which can push it no more, it is the reset's plan."""
+    def _regression(self, registry: str, seen: str, head: str | None, gone: bool, counter: int,
+                    floors: list[ledger.Floor], cleared: ledger.Cleared | None):
+        """The refusal of a ledger that is not the last-seen head `seen` or a descendant of it, `head` the one found,
+        `counter` the mark's counter, the mark covered by no floor and no witness (ADR-13.2, *A stale mark is judged by
+        its counter*, rules 3 to 5). Its `next`: when `head` carries another history, the reset's plan that joins both
+        (`joining`); when `seen` is `gone` from this clone, which can push it no more, the reset's plan; when a floor
+        records the Registry's purge, every `purged` line below the mark, the purge that raises the floor to the mark
+        (rule 3), the message naming the floor whose line is the highest; when only the witness lists the Ledger
+        deleted, the reset's plan (rule 4); else the push that restores `seen` (`restoring`, rule 5). No `next` writes a
+        Ledger ref a floor or the witness records as deleted."""
         found, why = head or "no ref", ""
-        if gone:
-            then = f"tessr ledger reset {operand(registry)} --plan"
-        elif head is None or self.git.is_ancestor(head, seen):
-            then = restoring(self.state, registry, seen, head)
-        else:
+        lines = sorted(((purged_at, ledger.floor_ref(floor.prefix)) for floor in floors
+                        for key, _, purged_at, _ in floor.purged if key == registry), key=lambda line: (-line[0], line[1]))
+        listed = cleared is not None and any(name == ledger.ledger_ref(registry) for name, _ in cleared.deleted)
+        if head is not None and not gone and not self.git.is_ancestor(head, seen):
             found, then, why = f"{head}, which carries another history", joining(registry), f"; {JOINING}"
+        elif lines:
+            highest, ref = lines[0]
+            why = f"; the floor {ref} records its purge at counter {highest}, below this clone's mark at {counter}"
+            then = f"raise the floor to this clone's mark: tessr ledger purge {operand(registry)} --plan"
+        elif gone or listed:
+            then = f"tessr ledger reset {operand(registry)} --plan"
+        else:
+            then = restoring(self.state, registry, seen, head)
         return fail("E-ALLOC-REGRESSION", ledger.ledger_ref(registry),
                     f"the ledger regressed: it is not the last-seen head or a descendant of it{why}",
                     f"{seen} or a descendant", found, then)

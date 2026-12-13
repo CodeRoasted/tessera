@@ -1805,8 +1805,12 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
         return "\n".join(lines)
     where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
     lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
-    item = payload["ledger"]
-    lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+    item, raised = payload["ledger"], payload["raises"]
+    if item is not None:
+        lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+    else:
+        lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
+                     f"{raised['counter']}")
     lines += [f"delete {item['ref']} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
     if payload["granted"] is False:
         lines.append("no number granted: no floor written")

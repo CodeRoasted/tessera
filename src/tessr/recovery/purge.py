@@ -148,22 +148,21 @@ class Purge:
         read = self.state.coordinate
         body: dict[str, Any] = {
             "plan": True, "registry": key, "mode": "local" if self.state.local_mode else "remote",
-            "remote": self.state.remote, "read": read, "ledger": None, "resets": [], "floors": [], "granted": None,
-            "forgotten": [],
+            "remote": self.state.remote, "read": read, "ledger": None, "raises": None, "resets": [], "floors": [],
+            "granted": None, "forgotten": [],
         }
         deletes: list[tuple[str, str]] = []
         written: list[tuple[str, str | None, BuiltCommit]] = []
         alloc = ledger.ledger_ref(key)
-        if alloc not in refs:
-            raise fail("E-MINT-REGISTRY", key, "no ledger of this registry is held",
-                       f"the ledger ref {alloc}", "no ref", "name a registry no longer declared; to list them: tessr status")
-        head = ledger.require_head(self.git, key, refs[alloc])
         prefix = reset_prefix(key)
         resets = []
         for name in sorted(name for name in refs if ref_epoch(prefix, name) is not None):
             found = ledger.read_head(self.git, refs[name])
             resets.append({"ref": name, "commit": refs[name], "counter": found.counter if found else None})
         mark = marks.get(key)
+        if alloc not in refs:
+            return self._raise(key, alloc, body, floors, resets, mark, read)
+        head = ledger.require_head(self.git, key, refs[alloc])
         granted = bool(self.git.has_parent(head.commit) or head.rows or resets
                        or (mark is not None and mark["ledger"] != head.commit))
         if granted and not head.prefixes:
@@ -196,6 +195,33 @@ class Purge:
                               "locator": row.locator} for row in head.rows]
         body["digest"] = digest_of(body)
         return Plan(body, tuple(deletes), tuple(written))
+
+    def _raise(self, key: str, alloc: str, body: dict[str, Any], floors: dict[str, ledger.Floor],
+               resets: list[dict[str, Any]], mark: dict[str, Any] | None, read: Any) -> Plan:
+        """The purge of a Registry whose Ledger is gone, whose floor this clone's high-water mark outruns (ADR-13.2, *A
+        purge raises a floor its Registry's mark outruns*): with a floor carrying a `purged` line of `key` and a mark of
+        `key` above every such line's counter, each such floor's child, its counter the greater of its own and the
+        mark's, a line `<key>\t<the mark's head>\t<its counter>\t<read>` added, and the Registry's reset refs still
+        held deleted; else refused `E-MINT-REGISTRY`, no Ledger of the Registry being held."""
+        carrying = [floor for _, floor in sorted(floors.items()) if any(line[0] == key for line in floor.purged)]
+        highest = max((line[2] for floor in carrying for line in floor.purged if line[0] == key), default=None)
+        if highest is None or mark is None or mark["counter"] <= highest:
+            raise fail("E-MINT-REGISTRY", key, "no ledger of this registry is held",
+                       f"the ledger ref {alloc}", "no ref", "name a registry no longer declared; to list them: tessr status")
+        counter = mark["counter"]
+        written: list[tuple[str, str | None, BuiltCommit]] = []
+        for held in carrying:
+            top = max(held.counter, counter)
+            purged = (*held.purged, (key, mark["ledger"], counter, read))
+            written.append((ledger.floor_ref(held.prefix), held.commit,
+                            ledger.build_floor(self.git, held.prefix, top, purged, held.commit)))
+            body["floors"].append({"prefix": held.prefix, "ref": ledger.floor_ref(held.prefix), "counter": top,
+                                   "parent": held.commit, "was": held.counter})
+        body["raises"] = {"head": mark["ledger"], "counter": counter}
+        body["granted"] = True
+        body["resets"] = resets
+        body["digest"] = digest_of(body)
+        return Plan(body, tuple((item["ref"], item["commit"]) for item in resets), tuple(written))
 
     def route(self, key: str, prefix: str) -> str:
         """The landed purge's `next:` (ADR-6.2, restarting a Registry's numbers from 1): the move of the horizon to
@@ -250,7 +276,8 @@ class Purge:
                                 "counter": item["counter"]}
                                for (built_ref, _, built), item in zip(plan.floors, floors)],
                     "next": self.route(name, floors[-1]["prefix"]) if floors else None,
-                    "undo": ledger.purge_undo(name, plan.json["ledger"]["head"]) if floors else None, "digest": plan.digest}
+                    "undo": (ledger.purge_undo(name, plan.json["ledger"]["head"])
+                             if floors and plan.json["ledger"] is not None else None), "digest": plan.digest}
         raise self._lost(name, names, before, expected, result, back)
 
     def push(self, plan: Plan, floors: tuple[tuple[str, str | None, BuiltCommit], ...]) -> Completed:
