@@ -119,6 +119,8 @@ def test_ac499_the_find_tool_is_listed_after_kinds_with_the_inputs_of_the_comman
     said = [tool["description"].index(text) for text in (
         "one registry a call", "four stages", "plan true and no registry", "is refused", "A hit carries", "grep")]
     assert said == sorted(said), "the description says, in this order, what ADR-36.2.10 lists"
+    assert tool["description"].startswith("Search one registry a call, by what it declares; ") and \
+        tool["description"].endswith(" are not searched: use grep for them."), tool["description"]
     assert door.close() == 0
 
 
