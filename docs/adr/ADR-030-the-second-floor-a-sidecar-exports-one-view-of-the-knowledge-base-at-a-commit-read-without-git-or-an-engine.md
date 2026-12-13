@@ -155,6 +155,28 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       kind. The engine's one reader of a field gives them, the reader `check` judges by.
     - **What breaks if this is wrong.** A reader that parsed field lines itself would be a second reader of a
       value, and a query over a file would disagree with the gate of the repository it was exported from.
+  - *Amended* on 2026-12-13: **each node counts its citers outside every Entry's document, each Registry says how its
+    ids are read, and the answer is read inside the clone, from fetched ledgers.** The two fields are decided, not
+    built, and added, so they keep the format number; the two refusals are built, and stated here so that no change
+    loses them.
+    - Each node gains `outside_citers`: the number of citations and links of its Address that `/v1/citers` lists at
+      that tree in a file that is no Entry's document. `citations` lists none of them (above), so this count is how a
+      reader of the file says what it does not list.
+    - Each item of `kinds` gains, in `declared`, the keys of its declaration that the Citation grammar reads:
+      `cite_policy`, and `id_width`, `id_separator` and `cite_separator` once each is built (ADR-4.2), each as the
+      configuration declares it or its default. The reader reads an Address written in a prompt or an argument by
+      this grammar alone.
+    - At a folder above the clone (ADR-37.2.3) the command is refused `E-ROOT-WRITE` and answers nothing, as it is
+      today: there every path of an answer would start with the clone's path from the folder, and a file would
+      depend on where its export ran. In a clone that never fetched its ledgers, the read is refused with the
+      findings `check` gives, `E-CHECK-LEDGER`, as it is today, its `next:` `tessr system fetch`: from no Ledger,
+      every Address of the tree would read as above the clone's Ledger view.
+    - **What breaks if this is wrong.** Without the count, a reader's brief of a view that shows everything lists
+      fewer citers than the engine's and does not say so. Without the reading keys, the reader of a Registry declared
+      with an id width or without a separator misses, in a prompt, an Address the engine's hint names. Served at the
+      folder, two exports of one commit differ by a path prefix, and a pinned digest fails for a change of working
+      directory. Answered from no Ledger, a CI job whose checkout fetched its branch alone would publish a file whose
+      every Address is refused, from an export that exits 0.
   - Order: nodes by Registry key in bytes, then number, a root before its sections; citations by root in node
     order, then `within`. Canonical JSON (UG-19.3).
   - A read (UG-21.1): it writes no file of the tree, no index, no Ledger and no ref, and never fetches, as the MCP
@@ -227,6 +249,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     2.5). Neither the view's `include` and `exclude` nor any digest of the policy file is written: an exclusion
     names what the view withholds, and a digest of the policy file confirms a guessed exclusion in a few hundred
     tries. The policy file's digest is in the export's printed record (section 2.8).
+    *Amended* on 2026-12-13 (decided, not built): `view` also holds `withholds`. It is `false` when the file's lines
+    and text are the graph's own: every node of the graph has its line, with the graph's text and no card, and every
+    Citation its line. It is `true` otherwise, whatever withheld it: a node left out, a section cut, a Citation
+    removed, redacted or carded, a retired text left out under `history = false`. It is the one bit the file says
+    of what its view leaves out, and every answer of the reader carries it (section 2.6).
   - `registries`: each Registry the view shows a node of, as `kinds` answers it, with `counter` `null` and `counts`
     over the shown nodes. A Registry the view shows nothing of is absent.
     *Amended* on 2026-12-06 (RUL-198; decided, not built): each carries its `declared` as `kinds` gives it
@@ -301,7 +328,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   stay open into, each a scope the configuration declares (ADR-33.2.7). An exported file holds one scope, so a
   Citation of another repository has no target in it; `open` names the repositories whose files the publisher
   expects a merge to bring (section 2.5). A string that is no declared scope is refused `E-KB-POLICY`, as an
-  `include` is.
+  `include` is. *Amended* on 2026-12-13 (decided, not built): so is a scope declared `judged = false` (ADR-33.2.3),
+  whose tokens make no Citation: the graph lists none of them, and `open` would name nothing to keep open.
 - **`url`**, optional: the URL at which the view's reader is served over HTTP (section 2.7), which the view's
   plugin names (section 2.8).
 - **The marker is fixed**: `[withheld]`, the same bytes at every place it is written, never numbered and never
@@ -381,6 +409,18 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   record follow UG-6.4, with the door's default bounds, set by `--max-results` and `--max-bytes`.
   *Amended* on 2026-12-06 (RUL-198; decided, not built): a ninth tool, `find`, listed after `kinds`. It is
   the door's tool of the same name, inputs, description and answer shape (ADR-36.2.10).
+  *Amended* on 2026-12-13 (decided, not built): `brief`'s description and its `short` property's are the reader's
+  own fixed text. The door's say that the short brief is a map, each item with its path and lines, and that the
+  answer comes from reading those lines (ADR-12.2); a reader holds no file at any path. Its `brief` description is:
+  "Everything this knowledge base declares about an address or a declared name: the node's text, its cites and
+  citers, and what one hop does not cover. The short brief (short true) is a map, not the answer: the outline of a
+  document, or what a row cites, each by its address. Ask for it first, then call brief with short false on the
+  addresses that hold what you were asked, and read that text before you answer. Paths and line ranges name files
+  of the repository this knowledge base was exported from, which are not here." Its `short` property's: "the short
+  brief: the node's text as its outline (each addressed heading with its address), a row's cites listed by address,
+  and the coverage and the other neighbours as counts per registry; default false". **What breaks if this is
+  wrong:** told to read lines by path, an agent with no repository either answers from the outline or the row, the
+  failure the door's wording was written against, or spends its calls opening files that do not exist.
 - **No search of a Knowledge base's whole text** (RUL-157). An agent is never invited to grep a Knowledge base: it is
   given pointers, and reads by Address.
   *Amended* on 2026-12-06 (RUL-198; decided, not built): this item read "No full-text search". `find` searches
@@ -395,6 +435,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     file declares and the name matching of ADR-23.2.3, over the text's first 32 768 bytes; the title and near
     classes are the engine's judgements over the whole tree, and are not served. A withheld node or name is never
     an item.
+    *Amended* on 2026-12-13 (decided, not built): every answer is a partial one as ADR-22.2.4 defines it, saying
+    so: `"partial": true`, `"partial_reason": "knowledge-base"` and `"missing": ["title", "near", "unresolved"]`.
+    The title and near classes read tables computed from every document of the tree, which a view's text cannot
+    give; the unresolved class names the spans the near class leaves, so without the near class its items would be
+    no subsequence of the whole answer's. The name class follows ADR-22.2 whole: its plurals, which need no table,
+    and the project's own Entry, never an item unless its Address is written. **What breaks if this is wrong:** a
+    hint that leaves out classes and says nothing reads as whole, and an agent told nothing by title concludes that
+    nothing by that title is declared.
   - **`lookup`** (AC-334) takes `query`, a few words of a title or a name, and answers the shown entries whose
     title, or for a Global entry one of its names, holds every token of the query (ADR-22.2's tokens): each
     `{"address", "title", "registry", "state", "match"}`, `match` `title` or the name matched, never a text. An
@@ -419,11 +467,37 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     with titles, never content. Then call brief on the addresses you need, and read them before relying on them.
     With nothing from hint, call lookup with a few words of a title, or list one registry. Never guess an id: cite
     only an address that hint, lookup, list or brief returned." Then the door's own sentences on stamps, bounds and
-    suggestions (UGD-6), `check`'s left out.
+    suggestions (UGD-6), `check`'s left out. *Amended* on 2026-12-13 (decided, not built): the door's sentence on
+    `brief` is replaced by the reader's: "brief: everything this knowledge base declares about an address or a
+    declared name, one hop each way. The short brief (short true) is a map, not the answer: the outline of a
+    document, or what a row cites, each by its address. Ask for it first, then brief with short false the addresses
+    that hold what you were asked, and read that text before you answer." When the stamp's `withholds` is `true`,
+    one sentence follows the first paragraph: "This knowledge base is a view: it answers only what its owner chose to
+    show, so a list may be shorter than in its repository, and what it does not show is answered as what it does not
+    hold."
 - **Every answer is stamped with its Knowledge base**: `coordinate` the stamp's commit, `configuration`,
   `ledger_digest` and `engine_version` the stamp's, `fetched` `null`, and one added field, `knowledge_base`:
   `{"sha256", "identity", "view", "exporter_version"}`, the file's digest, its content identity and the view's name.
-  `serverInfo` names `tessr-kb` and its version.
+  `serverInfo` names `tessr-kb` and its version. *Amended* on 2026-12-13 (decided, not built): `knowledge_base` also
+  holds `withholds`, the stamp's (section 2.3).
+- **The reader never answers what its repository denies** (decided on 2026-12-13, not built). Asked at the stamp's
+  commit and Ledger view, the engine of the repository the file was exported from gives each call an answer. The
+  reader's answer to the same call is one of three:
+  - **that answer**, cut to what the view shows, after the projection stated below;
+  - **a refusal whose code is true of the repository**: `E-KB-ABSENT` for what the file does not hold (below), or the
+    refusal the graph gives for a node it holds, such as `E-RESOLVE-PENDING`;
+  - **an answer that says what it lacks**: the hint's partial answer, a `null` where the file carries no value
+    (`kinds`' `counter`, `coverage.case_variants`, `coverage.excluded`), and a count where it carries no list
+    (`coverage.outside_citers`, section 2.1's `outside_citers` summed over the node and the addresses under it).
+
+  The reader gives no code and no field whose meaning the repository's answer denies. A view withholds without saying
+  what: `withholds`, in every answer and in the instructions' sentence above, is one bit for the whole file, never a
+  count by answer, which would tell how much each answer hides. A merge of several files keeps the rule, each part
+  answering for its own repository; its record states how.
+  - **What breaks if this is wrong.** An agent cannot tell an answer of the file from its repository's, so it acts on
+    it as on the repository's. Told "never allocated", the agent a company deploys for its clients says that the
+    policy a client asks about does not exist, when the view only withholds it; given a citers list shorter than
+    the repository's, with no word of why, it reports that nothing else relies on an Entry.
 - **The reader matches and walks; it judges nothing of the repository.** Every resolution, state, refusal code,
   section boundary, name binding and equal title comes from the graph the engine answered; a brief's
   `coverage.case_variants` is `null` for every node, the file holding none (section 2.1). The reader
@@ -432,20 +506,31 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   bounds. To match the text `hint` and `lookup` are given, it carries Tessera's pinned slug and case folding (UG-8.2) over the same Unicode
   15.0 tables, which `tools/unicode15/generate.py` writes for both packages byte for byte. Slug matching of `brief`'s
   argument and the refusals' did-you-mean suggestions are not served.
+  *Amended* on 2026-12-13 (decided, not built): a `brief` argument that is no Address is matched against the shown
+  names as the engine matches it (ADR-10.2), the same name, then a name with the same slug, by the pinned slug the
+  reader carries. Refused `E-KB-ABSENT`, a name the file holds under another case would be a refusal its repository
+  denies. Did-you-mean suggestions are still not served.
   *Amended* on 2026-12-06 (RUL-198; decided, not built): for `find` the reader also filters, matches patterns
   and ranks, each by a rule ADR-36 states and the contract suite holds to the engine. It still judges
   nothing of the repository: every declaration and every field value it filters on comes from the graph the engine
   answered. Over a view that withholds, no count, no weight, no predicate and no followed edge reads a byte the view
   does not serve.
-- **A withheld Address is answered as an Address never allocated** (AC-332): `E-RESOLVE-UNKNOWN`, the same bytes
-  for both but the argument, its `next:` naming `lookup` and `list`. A withheld section of a shown Entry is answered
-  as a section that does not exist, `E-RESOLVE-SECTION`, and a withheld Global entry's name as a name never
-  declared, `E-BRIEF-TERM`. No counter, no suggestion and no state reaches the answer.
+- **A withheld Address is answered as an Address the file never held** (AC-332). An Address, a section or a name
+  that the file holds no node or name for, whether its view withholds it or its repository never allocated it, is
+  refused `E-KB-ABSENT` with the same bytes but the argument: "<argument> is not in this knowledge base: its
+  repository never allocated it, or this file's view does not show it", its `next:` naming `lookup` and `list`. No
+  counter, no suggestion and no state reaches the answer. *Amended* on 2026-12-13 (decided, not built): the three
+  cases were refused `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION` and `E-BRIEF-TERM`, whose meanings, an id never
+  allocated, a section that does not exist, a name never declared, are false of a withheld node. One code true of
+  both keeps them indistinguishable and denies nothing the repository holds.
 - **Over a view that shows everything, its answers equal the engine's** (AC-333) at the same commit and Ledger
-  view, after one stated projection: the `knowledge_base` field and `coordinate`'s form; citers outside every
-  Registry; `kinds`' `counter`; slug matches and suggestions; `coverage.excluded` and `coverage.case_variants`; and
-  of `hint`, the items of the title and near classes and `not_shown`. The contract suite proves it on every change
-  to `src/` or to the package.
+  view, after one stated projection, each of whose items the answer itself shows: the `knowledge_base` field and
+  `coordinate`'s form; an argument the file does not hold, refused `E-KB-ABSENT` with no suggestion; a long brief's
+  citers outside every Entry's document, not listed and counted in `coverage.outside_citers`, which a short brief
+  counts as the engine's does; `kinds`' `counter`, `coverage.excluded` and `coverage.case_variants`, each `null`;
+  and `hint`'s partial answer. The contract suite proves it on every change to `src/` or to the package.
+  *Amended* on 2026-12-13 (decided, not built): the projection dropped the citers outside every Registry with no
+  trace, refused a name written under another case, and left out the hint's classes without saying so.
 - **What breaks if this is wrong.** An agent that cannot find an Entry by what it is about walks `list` and briefs
   every title, or guesses ids; one handed full-text search greps instead of reading by Address, and quotes fragments
   out of their node. An agent moving between the door and the reader would learn a second schema.
@@ -533,7 +618,10 @@ therefore still tells:
 - **an external URL** to a private file, which no policy judges;
 - **the repositories it cites**: an open Citation writes its scope and the Address it cites there, and the stamp
   names the tip each such scope was judged at, a commit id and a Ledger digest of that repository (ADR-33.2.8);
-- **that something was withheld**, wherever `[withheld]` stands;
+- **that something was withheld**, wherever `[withheld]` stands, and anywhere in the file by the stamp's
+  `withholds` (decided on 2026-12-13, not built);
+- **how many citers outside every Entry's document** each shown node has, a count with no path or line (decided on
+  2026-12-13, not built);
 - **what a shown Registry declares** (RUL-198; decided, not built): the names of its fields, the values of its
   enums and the titles of its sections, which the file carries for `find` whatever entries the view withholds. A
   `cites` list keeps only the keys of registries the view shows.
