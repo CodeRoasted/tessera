@@ -409,21 +409,22 @@ of it. A plural
   longest name in tokens first, from the left (N7), the path rule (N4), and the span quoting the prompt's words, its
   why `name "<span>"`. Plurals need no table, so a partial answer holds them.
 - **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
-  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class already
-  read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count (section 2.1) is
-  0. *Amended* on 2026-12-13 (decided, not built): no resolving Entry's document writes it in prose, as **The guard
-  reads prose** below reads it. A declared name or alias matches by misspelling when its tokens occur contiguous in the
-  prompt, each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string
-  alignment: one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which
-  has at least 6 code points and the same first code point. Distances are over the code points of the pinned slug's
-  tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its why
-  `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come after the
-  class's other items, in prompt order, ties by Address; one item per Address, its first class, as everywhere.
+  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
+  already read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count
+  (section 2.1) is 0. *Amended* on 2026-12-13: no resolving Entry's document writes it in prose, as **The guard
+  reads prose** below reads it. A declared name or alias matches by misspelling when its tokens occur contiguous in
+  the prompt, each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string
+  alignment: one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token,
+  which has at least 6 code points and the same first code point. Distances are over the code points of the pinned
+  slug's tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's
+  words, its why `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These
+  items come after the class's other items, in prompt order, ties by Address; one item per Address, its first class,
+  as everywhere.
 - **What every name class leaves out.** The project's own Entry (section 2) is neither matched in its plural nor
   offered for a misspelling.
 - **Citations do not change.** A plural or a misspelling is never a Citation (ADR-23.2.7): this section is the
   Prompt hint's alone, a pointer and never an edge.
-- **The guard reads prose** (decided on 2026-12-13, not built). A word counts as written for the guard only where a
+- **The guard reads prose** (decided and built on 2026-12-13). A word counts as written for the guard only where a
   resolving Entry's document writes it outside markdown code (a backtick span, a fenced or indented block) and outside
   a double-quoted span, from one `"` to the next within one paragraph, across its line breaks. A word the documents
   only quote or show as code is mentioned, not used, and guards nothing. The guard reads its own record per document,

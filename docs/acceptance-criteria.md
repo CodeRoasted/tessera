@@ -13174,17 +13174,16 @@ table is complete.
   near item of a quoted span), then `LEX-1`, span `adress`. "the address and the adress" answers `LEX-1` once, class
   `name`.
 - **The project's own Entry stays out.** "the widgte" prints nothing.
-- **A word the repository only quotes or shows as code is no word** (decided, not built). With `DOC-1`'s text
-  extended by a paragraph that writes `` `adress` ``, a double-quoted span that opens on one line and closes on the
-  next, holding `adress` on the second, and a fenced block holding `adress = 1`, "or the adress is resolved
-  automatically?" still answers `LEX-1`, span `adress`. With `DOC-1` writing "the adress is resolved" in its prose, it
-  prints nothing.
+- **A word the repository only quotes or shows as code is no word.** With `DOC-1`'s text extended by a paragraph that
+  writes `` `adress` ``, a double-quoted span that opens on one line and closes on the next, holding `adress` on the
+  second, and a fenced block holding `adress = 1`, "or the adress is resolved automatically?" still answers `LEX-1`,
+  span `adress`. With `DOC-1` writing "the adress is resolved" in its prose, it prints nothing.
 - **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
   answers no item.
 - **It fails on the code before it.** On a build without this rule, "or the adress is resolved automatically?" and
   "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
-  `LEX-2` and "print the lable" answers `LEX-3`. On a build whose guard reads every word of a document (decided, not
-  built), the extended `DOC-1` makes "or the adress is resolved automatically?" print nothing.
+  `LEX-2` and "print the lable" answers `LEX-3`. On a build whose guard reads every word of a document, the extended
+  `DOC-1` makes "or the adress is resolved automatically?" print nothing.
 
 ## AC-552 — A command run in a folder that is no Tessera clone reads the one Tessera clone below it
 

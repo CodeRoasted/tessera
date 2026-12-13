@@ -28,8 +28,8 @@
      backticks or double quotes on one line that overlaps no match of classes 1 to 3, the name it misspells, if any
      (ADR-22.2.3): its tokens the name's, as many and in order, each as written or plural but one word, of at least
      `QUOTED_MIN` code points, one edit from the name's token of at least `MISSPELT_MIN`, with its first code point,
-     and written in no resolving Entry's document; spans in prompt order, each span's suggestions in their order; a
-     padded span (`DN-003`) is read as `brief` reads it, its unpadded reading its near item when that reading
+     and written in prose (`prose`) in no resolving Entry's document; spans in prompt order, each span's suggestions
+     in their order; a padded span (`DN-003`) is read as `brief` reads it, its unpadded reading its near item when that reading
      resolves.
 - **What it cannot resolve, it names** (ADR-22.2, RUL-167.9): every address-shaped span the four classes leave with no
   item is an item of class `unresolved`, in prompt order, its `why` what it is (`removed by <c12>`, `never granted in
@@ -44,11 +44,12 @@
   once per document), then how many titles of the title table hold it; pairs order by the first, then the second. **A
   title's anchor** is the set of its tokens of least use: one token in general, several when they tie on both counts.
 - **The title table** (`Titles`) is the one part computed from every entry; the engine keeps it per judged tree,
-  keyed by what it is computed from (`title_key`), in memory only. It is summed from each document's token set
-  (`Corpus`, `TokenSets`): a derived-index record keyed by the document's blob id (a row's own `sha256:` digest) and the
-  slug policy, under the build's directory, written only by the engine's background build, so a hint writes no record. A
+  keyed by what it is computed from (`title_key`), in memory only. It is summed from each document's two token sets
+  (`Corpus`, `TokenSets`, `Sets`), every token it holds and the tokens it writes in prose (`prose`), the misspelling
+  guard's: two derived-index records keyed by the document's blob id (a row's own `sha256:` digest) and the slug
+  policy, under the build's directory, written only by the engine's background build, so a hint writes no record. A
   prompt tokenises at most `PROMPT_TOKENISE_BYTES` of documents whose sets the index lacks (`slug.token_set`, the
-  ASCII fast path); past that bound the table is incomplete.
+  ASCII fast path, and the markdown parse `prose` reads); past that bound the table is incomplete.
 - **Whole, partial or absent** (ADR-22.2.4): an answer is whole, or partial, `"partial": true` with its reason
   `"partial_reason"` and the classes it lacks, `"missing"`, in class order (`notes.CLASSES`); a partial answer's items
   are a subsequence of the whole answer's, never an item it would not have. `unfetched`, a clone that shows no fetch of
@@ -80,7 +81,7 @@ from ..foundation.errors import CLONE, RETIRED_SUGGESTION, STATE_SUGGESTIONS, Te
 from ..foundation.gitio import failed
 from ..foundation.slug import slug, token_set, words
 from ..foundation.spelling import distance
-from ..documents.markdown import parse
+from ..documents.markdown import Block, parse
 from ..registries.entries import BOUND, REMOVED, RETIRED
 from ..registries.ledger import ACTIVE
 from . import naming, scopes, suggestions
@@ -94,6 +95,7 @@ if TYPE_CHECKING:
 INPUT_BYTES = 32768
 PROMPT_TOKENISE_BYTES = 256 * 1024
 WORDS = "words"
+PROSE = "prose"
 NEAR_SPAN_BYTES = 64
 TITLE_MIN_TOKENS = 2
 ADDRESS = notes.ADDRESS
@@ -105,6 +107,7 @@ _SHAPED = re.compile(r"(?<![A-Za-z0-9_-])(?<!::)[A-Za-z][A-Za-z0-9]{0,7}-0*[1-9]
 _QUOTED = re.compile(r"`([^`\n]+)`|\"([^\"\n]+)\"")
 _SPACE = re.compile("[\t\n\v\f\r ]+")
 _LINE_END = re.compile("\r\n|\n|\r")
+_DOUBLE_QUOTED = re.compile('"[^"]*"')
 PLURAL_MIN = 4
 """The code points a name's token holds at least to match with `es` after it, and, ending in `y`, with `ies` in place
 of its `y` (ADR-22.2.2)."""
@@ -140,6 +143,42 @@ def _code_ranges(text: str) -> list[tuple[int, int]]:
     out = [(starts[line - 1], starts[line] if line < len(starts) else len(text)) for line in lines]
     out += [(starts[line - 1] + low, starts[line - 1] + high) for line, ranges in spans.items() for low, high in ranges]
     return out
+
+
+def prose(data: bytes) -> str:
+    """What a document writes in prose (ADR-22.2.2, the guard reads prose): its text with its markdown code
+    (`citations.markdown_code`: each line of a code block, fenced or indented, and each code span) and each
+    double-quoted span blanked. A double-quoted span runs from one `"` to the next within one paragraph, across its
+    line breaks: a paragraph or a heading is one, a table's row is one, and so is each other line; a `"` left with no
+    partner in its paragraph blanks nothing. Code is blanked first, so a `"` inside a code span pairs with nothing.
+    A blanked character or span becomes a space, so no two words around it join."""
+    document = parse(data, tables=True)
+    code, spans = markdown_code(document)
+    lines: dict[int, str] = {}
+    for source in document.source:
+        text = "" if source.number in code else source.text
+        for low, high in spans.get(source.number, ()):
+            text = text[:low] + " " * (high - low) + text[high:]
+        lines[source.number] = text
+    paragraph: dict[int, int] = {}
+
+    def visit(block: Block) -> None:
+        if block.kind in ("paragraph", "heading"):
+            for content in block.lines:
+                paragraph[content.line] = block.lines[0].line
+        for child in block.children:
+            visit(child)
+
+    visit(document.root)
+    out: list[str] = []
+    run: list[str] = []
+    for number in sorted(lines):
+        run.append(lines[number])
+        following = number + 1
+        if number not in paragraph or paragraph.get(following) != paragraph[number]:
+            out.append(_DOUBLE_QUOTED.sub(" ", "\n".join(run)))
+            run = []
+    return "\n".join(out)
 
 
 def judged_text(text: str) -> str | None:
@@ -458,8 +497,8 @@ class _Matcher:
         """The names the quoted span `argument`, at `start`, misspells (ADR-22.2.3): those whose tokens are the span's
         tokens, as many and in order, each as written or plural (`_written_as`) but one word, at distance 1 from the
         name's token with its first code point, of at least `QUOTED_MIN` code points, the token of at least
-        `MISSPELT_MIN` (`_near_tokens`), and held by no resolving Entry's document (`Titles.written`). Ties by
-        Address; the project's own Entry is no candidate (`_spellings`)."""
+        `MISSPELT_MIN` (`_near_tokens`), and written in prose by no resolving Entry's document (`Titles.written`).
+        Ties by Address; the project's own Entry is no candidate (`_spellings`)."""
         end = start + len(argument)
         inside = [token for token, low, high in self.tokens if start <= low and high <= end]
         index = self._spellings()
@@ -507,10 +546,10 @@ class _Matcher:
         """Class 4's misspellings, after its spans (ADR-22.2.2): each name whose tokens occur contiguous in the prompt,
         each as written or plural (`_written_as`), but one prompt word at distance 1 from the name's token, with its
         first code point, both of at least `MISSPELT_MIN` code points (`_near_tokens`); that word in no match of classes
-        1 to 3 and no span `read` (the quoted spans this class read), outside markdown code (`_code_ranges`), and held
-        by no resolving Entry's document (`Titles.written`). One item per name and span, its span the name's words in
-        the prompt, `did you mean, for "<span>"`, in prompt order, ties by Address. The project's own Entry is no
-        candidate (`_spellings`)."""
+        1 to 3 and no span `read` (the quoted spans this class read), outside markdown code (`_code_ranges`), and
+        written in prose by no resolving Entry's document (`Titles.written`). One item per name and span, its span the
+        name's words in the prompt, `did you mean, for "<span>"`, in prompt order, ties by Address. The project's own
+        Entry is no candidate (`_spellings`)."""
         index = self._spellings()
         taken = [*self.matched, *read]
         code: list[tuple[int, int]] | None = None
@@ -644,62 +683,83 @@ class Corpus:
         return out
 
 
+class Sets:
+    """A document's two token sets: `words`, every token it holds (ADR-22.2.1), which the anchor counts read, and
+    `prose`, the tokens of what it writes in prose (`prose`), which the misspelling guard reads (ADR-22.2.2)."""
+
+    __slots__ = ("words", "prose")
+
+    def __init__(self, words: frozenset[str], prose: frozenset[str]) -> None:
+        self.words = words
+        self.prose = prose
+
+
 class TokenSets:
-    """Each document's token set (ADR-22.2.1): the derived index's `words` record, keyed by the document's blob id, the
-    slug policy, under the build's directory, and in memory the sets of the documents the last table was built from, the
-    ones a prompt tokenised among them. The memory map is replaced whole, never mutated, so concurrent builds share it
-    without a lock."""
+    """Each document's token sets (ADR-22.2.1, ADR-22.2.2): the derived index's `words` and `prose` records, each keyed
+    by the document's blob id and the slug policy, under the build's directory, and in memory the sets of the documents
+    the last table was built from, the ones a prompt tokenised among them. The memory map is replaced whole, never
+    mutated, so concurrent builds share it without a lock."""
 
     def __init__(self, index: DerivedIndex) -> None:
         self.index = index
-        self._memory: dict[tuple[str, str], frozenset[str]] = {}
+        self._memory: dict[tuple[str, str], Sets] = {}
 
     @staticmethod
     def key(policy: str, blob: str) -> dict[str, str]:
         return {"slugs": policy, "blob": blob}
 
-    def known(self, corpus: Corpus) -> list[frozenset[str] | None]:
-        """Each document's set, from memory or the index; None where neither holds it."""
+    def known(self, corpus: Corpus) -> list[Sets | None]:
+        """Each document's sets, from memory or the index; None where neither holds both."""
         memory = self._memory
-        out: list[frozenset[str] | None] = []
+        out: list[Sets | None] = []
         for blob, _ in corpus.documents:
-            tokens = memory.get((corpus.policy, blob))
-            out.append(tokens if tokens is not None else self.index.get(WORDS, self.key(corpus.policy, blob), frozenset))
+            sets = memory.get((corpus.policy, blob))
+            if sets is None:
+                key = self.key(corpus.policy, blob)
+                words = self.index.get(WORDS, key, frozenset)
+                written = self.index.get(PROSE, key, frozenset) if words is not None else None
+                sets = Sets(words, written) if written is not None else None
+            out.append(sets)
         return out
 
-    def complete(self, corpus: Corpus, known: list[frozenset[str] | None], record: bool,
-                 between: Callable[[], None]) -> list[frozenset[str]]:
-        """Every document's set, tokenising each one `known` lacks; `record`, the background build's, writes each as
-        a `words` record, a prompt's keeps it in memory only; `between` runs before each document tokenised. Neither is
-        kept once the request's reader has failed (ADR-29.2.2)."""
+    def complete(self, corpus: Corpus, known: list[Sets | None], record: bool,
+                 between: Callable[[], None]) -> list[Sets]:
+        """Every document's sets, tokenising each document `known` lacks; `record`, the background build's, writes
+        each as its `words` and `prose` records, a prompt's keeps them in memory only; `between` runs before each
+        document tokenised. Neither is kept once the request's reader has failed (ADR-29.2.2)."""
         out = []
-        for (blob, data), tokens in zip(corpus.documents, known):
-            if tokens is None:
+        for (blob, data), sets in zip(corpus.documents, known):
+            if sets is None:
                 between()
-                tokens = token_set(data.decode("utf-8", "replace"), corpus.policy)
+                sets = Sets(token_set(data.decode("utf-8", "replace"), corpus.policy),
+                            token_set(prose(data), corpus.policy))
                 if record:
-                    self.index.put(WORDS, self.key(corpus.policy, blob), sorted(tokens), tokens)
-            out.append(tokens)
+                    key = self.key(corpus.policy, blob)
+                    self.index.put(WORDS, key, sorted(sets.words), sets.words)
+                    self.index.put(PROSE, key, sorted(sets.prose), sets.prose)
+            out.append(sets)
         if not failed():
-            self._memory = {(corpus.policy, blob): tokens for (blob, _), tokens in zip(corpus.documents, out)}
+            self._memory = {(corpus.policy, blob): sets for (blob, _), sets in zip(corpus.documents, out)}
         return out
 
 
-def missing_bytes(corpus: Corpus, known: list[frozenset[str] | None]) -> int:
-    return sum(len(data) for (_, data), tokens in zip(corpus.documents, known) if tokens is None)
+def missing_bytes(corpus: Corpus, known: list[Sets | None]) -> int:
+    return sum(len(data) for (_, data), sets in zip(corpus.documents, known) if sets is None)
 
 
 class Titles:
     """One judged tree's title table: every resolving entry's title of at least `TITLE_MIN_TOKENS` tokens whose slug no
     other resolving entry's title shares, with its tokens, its anchor (each token of least use with its two counts, in
     title order, each once, ADR-22.2.1), and the entries each pair of adjacent tokens occurs in, since a run of at least
-    2 tokens holds one; from a corpus's `titled` entries and its documents' token sets. A function of `title_key`'s inputs alone, so the engine keeps it per key (ADR-22: the hint's
-    token tables kept per judged tree)."""
+    2 tokens holds one; from a corpus's `titled` entries and its documents' token sets (`Sets`). A function of
+    `title_key`'s inputs alone, so the engine keeps it per key (ADR-22: the hint's token tables kept per judged tree)."""
 
-    def __init__(self, policy: str, titled: list[tuple[str, str]], sets: list[frozenset[str]]):
-        self.written: frozenset[str] = frozenset().union(*sets)
-        """Every token some resolving Entry's document holds: a prompt word outside it is one this repository never
-        writes, its use's first count 0 (ADR-22.2.1), which a misspelling must be (ADR-22.2.2)."""
+    def __init__(self, policy: str, titled: list[tuple[str, str]], documents: list[Sets]):
+        self.written: frozenset[str] = frozenset().union(*(document.prose for document in documents))
+        """Every token some resolving Entry's document writes in prose (`prose`): a prompt word outside it is one this
+        repository never writes, which a misspelling must be (ADR-22.2.2); a word the documents only quote or show as
+        code guards nothing."""
+        sets = [document.words for document in documents]
         found = [(entry_id, title, slug(title, policy).split("-")) for entry_id, title in titled]
         owners: dict[str, int] = {}
         for _, _, tokens in found:

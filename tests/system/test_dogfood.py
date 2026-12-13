@@ -16,7 +16,9 @@ carries no text below it, and no item names a criterion with no row; and the def
 a clone of the commit under test, its default branch too, with the origin's ledgers fetched once per module, which
 needs the network, as the allocator does. The default branch is the one the commit under test lands as
 (`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
-and a commit the origin's default branch already holds landed as it is."""
+and a commit the origin's default branch already holds landed as it is. AC-551 on this repository's own tree: the
+Founder's long prompt that misspells "address" as "adress", which the documents only quote or show as code, is
+offered Address as a near item, once the title table is complete."""
 
 from __future__ import annotations
 
@@ -25,13 +27,15 @@ import os
 import re
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
 import pytest
 
 from support.move import GUIDE_NEW, guide_repo
-from support.world import REPO, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded, write_lf
+from support.world import (REPO, WAIT_SECONDS, clone_under_test, fetch_origin_ledgers, local_repo_with, run_bounded,
+                           write_lf)
 from tessr.citations.citations import scan_bytes, token_pattern
 from tessr.documents.markdown import split_lines
 
@@ -56,6 +60,11 @@ SPECIFIED_IN = re.compile(r"[\s*_>]*Specified in\b")
 LIST_MARKER = re.compile(r"(?:[-*+]|[0-9]+[.)])(?: |$)")
 CITABLE_BY_CRITERIA = ("acceptance", "lexicon")
 BOUND = ("bound", "followed")
+FOUNDER_PROMPT = ("how does tessera work? Does the docs each have an idea? How do they cite each other, do i have to "
+                  "put proper markers lile in rst, or the adress is resolved automatically?")
+"""The Founder's example of a long prompt in which a declared idea is lost in the middle, "adress" misspelt."""
+HINT_HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address "
+               "or name> shows where each is written; read those lines before you answer.")
 
 
 def git(*args: str, cwd: Path = REPO) -> str:
@@ -531,6 +540,33 @@ def test_ac88_brief_registry_resolves_through_the_lexicon(clone):
                         node), result.stdout
     answer = json.loads(tessr(clone, "brief", "registry", "--tree", "default", "--json").stdout)
     assert re.fullmatch(r"TERM-[1-9][0-9]*", answer["node"]["address"]), answer["node"]
+
+
+@pytest.mark.reads_repository
+def test_ac551_the_founders_long_prompt_is_offered_address_on_this_repository(clone):
+    """AC-551 on this repository's tree: its documents write "adress" only in backticks, double quotes and code, so
+    the guard, which reads prose only, leaves it unguarded, and the Founder's long prompt is offered Address (its
+    Address as `brief Address` resolves it), class `near`, span `adress`, and nothing else ("Tessera" is the project's
+    own Entry; "cite" is no declared name). Asked again until the title table is complete, `WAIT_SECONDS` at most;
+    then the text the door prints is the golden."""
+    named = tessr(clone, "brief", "Address", "--json")
+    assert named.returncode == 0, f"tessr brief Address --json: exit {named.returncode}:\n{named.stdout}{named.stderr}"
+    address = json.loads(named.stdout)["resolved"]["address"]
+    deadline = time.monotonic() + WAIT_SECONDS
+    while True:
+        result = tessr(clone, "system", "hint", "--json", FOUNDER_PROMPT)
+        assert result.returncode == 0, \
+            f"tessr system hint --json: exit {result.returncode}:\n{result.stdout}{result.stderr}"
+        answer = json.loads(result.stdout)
+        if not answer["partial"] or time.monotonic() >= deadline:
+            break
+        time.sleep(0.05)
+    assert answer["partial"] is False, f"still partial {WAIT_SECONDS:.0f} s after the first prompt: {answer}"
+    assert [(item["address"], item["class"], item["span"], item["why"]) for item in answer["items"]] == [
+        (address, "near", "adress", 'did you mean, for "adress"')], answer
+    printed = tessr(clone, "system", "hint", FOUNDER_PROMPT)
+    assert (printed.returncode, printed.stdout, printed.stderr) == (
+        0, f'{HINT_HEADER}\n- "Address" (did you mean, for "adress")\n', ""), printed
 
 
 @pytest.mark.reads_repository
