@@ -7376,7 +7376,8 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   that selects nothing different (a comment) changes no byte of the file;
 - `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`,
   `project`, `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its
-  source, and nothing else; `scopes` is `{}` and `open` `[]` here;
+  source, and nothing else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13 (decided, not built): it
+  also holds `committed`, `identity` and `audience`, and `view` holds `withholds`;
 - from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
   ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
   the second by `scopes.lib.tip` alone gives another content identity.
@@ -7472,6 +7473,18 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 - exported from a clone that never fetched `lib`, with `open = ["lib"]` and no `dangling`: it exits 0, the three
   lines hold `verdict` `unverified`, and `stamp.scopes.lib` holds `tip` and `ledgers` `null`.
 
+*Amended* on 2026-12-13 (decided, not built; ADR-30.2.5, ADR-30.2.8):
+
+- `Vault` is a Citation of a withheld Global entry, so it meets `dangling`: under `block` and no `dangling` the export
+  lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]`; under `remove` it stays as a
+  word and its citation is gone, as above.
+- The scoped fixture's `lib::DEC-9` makes `tessr check` refuse its tree, so every export above that reaches it is
+  refused `E-KB-CHECK` first. Its clauses run with that one finding named in `.tessera/ignore.toml`, with a reason, so
+  that `check` passes the tree and the graph still lists the Citation as refused: with `open = ["lib"]` and no
+  `dangling`, the export exits 1 and lists that Citation alone; with `dangling = "redact"`, its token is `[withheld]`.
+- The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
+  system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
+
 ## AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
 
 Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
@@ -7490,6 +7503,11 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 - the marker is the same bytes at every place it stands: a second fixture in which the withheld Entry has another
   number and another title, of the same lengths in bytes, gives `nodes.jsonl`, `citations.jsonl` and `text.md` of the
   same bytes.
+
+*Amended* on 2026-12-13 (decided, not built; ADR-30.2.5): `Vault`, where `ADR-1`'s text writes it, is a Citation of a
+withheld Global entry, now `[withheld]`, so the exception for it is gone and no member holds `Vault`. The second
+fixture of the last clause may now differ in lengths too: a root that holds a cut serves no source coordinates, and
+AC-draft-fb6a21-4's non-interference replaces the equal-length condition.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
@@ -13489,3 +13507,348 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
   immediately before the path, with `--depth=1` written as one argument.
 - **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
   `tessr setup validate --worktree`.
+
+## AC-draft-fb6a21-2 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
+
+Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
+
+On the view fixture, its last commit made with `GIT_COMMITTER_DATE="2026-03-01T10:00:00+05:30"`, `tessr system
+identity` run, and a policy `[views.all] include = ["*"]`:
+
+- `tessr system graph --tree <commit> --json` holds `committed` `"2026-03-01T04:30:00Z"`, and `verdict` whose `exit`
+  and `findings` equal the exit status of `tessr check --tree <commit> --json` and the length of its findings, run
+  next; with `--tree worktree` it holds `committed` `null`;
+- `tessr-kb export all` run twice, once under `TZ=Pacific/Kiritimati` with the clock set to 2026-12-13 10:00 UTC and
+  once under `TZ=America/Adak` with the clock set to 2027-06-01 23:00 UTC (each by `faketime`, or by the unit suite's
+  injected clock), writes two files of equal bytes; `stamp.committed` is `"2026-03-01T04:30:00Z"`; no member holds
+  `2026-12-13`, `2027-06-01` or any offset other than `Z`;
+- a later commit that writes `ADR-99` in `ADR-1`: `tessr check --tree <it>` exits 1 with `n` findings, and `tessr-kb
+  export all --tree <it>` exits 1, `E-KB-CHECK`, naming the commit and `n`, its `next:` `tessr check --tree <it>`,
+  and no file exists at its `--out` path; `tessr-kb export all --tree <it> --plan` exits as it would on the commit
+  before and writes nothing; one more commit that takes `ADR-99` out exports again, exit 0;
+- `--tree worktree` and `--tree staged` are refused `E-KB-TREE`, naming the tree, and write no file; with `--plan`,
+  each runs and writes nothing;
+- on the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, exported from a clone that never fetched `lib` under a
+  view with `open = ["lib"]`: exit 1, `E-KB-SCOPE`, naming `lib`, its `next:` `tessr system fetch`, and no file;
+- in a clone made by `git clone --depth 1`, and in one cut at the horizon its configuration declares, `tessr system
+  graph --tree default --json` exits as `check` refuses, `E-CHECK-SHALLOW`, and answers no graph, and the export
+  writes no file;
+- the printed record, in text and with `--json`, holds `committed`, `identity` and `audience`, equal to the stamp's;
+- over the file, every answer of the reader holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the reader
+  started under each of the two clocks above answers `brief ADR-1` with equal bytes.
+
+## AC-draft-fb6a21-3 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
+
+Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
+
+On the view fixture, its `origin` a bare repository:
+
+- `tessr system identity` prints one line of 40 hexadecimal digits `F` and exits 0; `git ls-remote origin
+  refs/tessera/identity` names `F`; `git cat-file -p F` shows no `parent` line and a tree of one file holding 64
+  hexadecimal digits; run again, and run in a second clone, it prints `F` and pushes nothing;
+- two fresh clones of a new `origin` that holds no identity, each running `tessr system identity` at once, print the
+  same value, and `origin` holds one;
+- after `tessr system fetch`, `tessr system graph --tree default --json` holds `identity` `F` in the clone and in a
+  second clone; in a clone made by `git clone --depth 1`, whose `git rev-parse --is-shallow-repository` prints `true`,
+  `tessr system fetch` then `git rev-parse refs/tessera/identity` (or the fetched view of it) gives `F`, so the
+  shallow checkout reads the fingerprint a full clone reads, though its graph is refused (AC-draft-fb6a21-2);
+- a repository made from the same files in a new history (`git init`, every file added, one commit, pushed to a new
+  bare `origin`), the way a template is used, and a copy pushed with its branches and tags alone, each print, after
+  their own `tessr system identity`, a fingerprint other than `F`;
+- `F` is unchanged after `tessr ledger reset`, `tessr ledger purge` and the clear of every Ledger, each run on a copy of
+  the fixture; no other command of the suite writes `refs/tessera/identity`;
+- on a copy of the fixture that never ran `tessr system identity`, the graph holds `identity` `null`, and `tessr-kb
+  export all` exits 1, `E-KB-IDENTITY`, its `next:` `tessr system identity`, and writes no file;
+- on the scoped fixture, after `lib` ran `tessr system identity` and printed `L`, and the fixture ran `tessr system
+  fetch`: the graph's `scopes.lib.identity` is `L`; before `lib` ran it, `null`;
+- `[views.all] repository = "https://example.org/acme/app"` gives `stamp.identity`
+  `{"fingerprint": F, "repository": "https://example.org/acme/app"}`; without `repository`, `"repository": null`;
+  each of `http://example.org/acme/app`, `https://user:token@example.org/acme/app`, `https://example.org/acme/app?x=1`,
+  `https://example.org/acme/app#top` and `git@example.org:acme/app` is refused `E-KB-POLICY`, naming the view;
+- with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds `TOKEN-123` or that
+  path.
+
+## AC-draft-fb6a21-4 — What a view withholds changes no byte of its file, and a residue of it refuses the export
+
+Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
+
+On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
+that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
+withheld) and a view `all` (`include = ["*"]`):
+
+- **non-interference**: from the fixture, the test makes a second tree that changes withheld things alone: `ADR-2`'s
+  title, text, length and successor; `Vault`'s row text and its alias; `ADR-3`'s retirement reason; the number of
+  citers of `ADR-1` in `NOTES.md`; and adds a withheld `ADR-4` that `ADR-1` cites. Under `redact`, and under `remove`,
+  the files of the two trees are equal byte for byte outside the stamp's `commit`, `configuration`, `committed` and
+  `ledger_digest`; every changed thing is changed in at least one generated pair, and the generator's seed is printed;
+- **names**: under `redact`, the Citation `Vault` in `ADR-1`'s served text is `[withheld]`, the word `vault` stays, and
+  no member holds `Vault`, `TERM-2` or `Vault`'s row text; under `remove`, `Vault` stays as written and no line of
+  `citations.jsonl` has `to` `TERM-2`; under `block`, the export exits 1, `E-KB-DANGLING`, listing the Citation
+  `Vault` in a group named by the Global registry's key beside the six citations AC-329 lists; under `allow`, its line
+  has `to` `TERM-2` and `nodes.jsonl` holds a card for it;
+- **copies outside the text**: under `public.toml`, `ADR-3`'s card holds no `reason`, and holds it under
+  `history = true`; no node's refused `resolve` holds `suggestions`; every node of `ADR-1` holds `lines`, `bytes` and
+  each of its citations' `range` as `null`, and every node of a root with no cut holds them; every node's
+  `outside_citers` is `null` and `ADR-1`'s `resolve` holds no `followed_from`; under `all`, `ADR-1`'s `outside_citers`
+  is 2, its `resolve` holds `followed_from`, and `withholds` is `false`;
+- **`whole`**: under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds `true`; under `all`, every
+  node holds `true`;
+- **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
+  the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
+  commit; over the file, the reader's coverage counts only nodes the file holds, `lookup` with `secret plan` answers
+  no item, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
+- **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
+  exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
+  `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
+  the words `secret plan` written in a sentence of `ADR-1` export, and stay.
+
+## AC-draft-fb6a21-5 — A reader refuses a file that requires what it does not understand, and an exporter writes no key it does not know
+
+Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
+
+On a file AC-327's export wrote:
+
+- `manifest.json` holds `requires`, sorted, holding `withholds` and the name of each feature ADR-30.2.3 lists that the
+  file uses;
+- with a name `future-feature` added to `requires`, the manifest's digest rewritten and the zip rebuilt, `tessr-kb
+  verify` and `tessr-kb mcp` each exit 1, `E-KB-REQUIRES`, naming `future-feature`;
+- with a key `x` added to `manifest.json`'s `stamp` and to one line of `nodes.jsonl`, digests rewritten, and no name
+  added to `requires`, both read the file, and every answer of the reader equals the original file's but for
+  `knowledge_base`'s digests;
+- a zip whose first member is `other.json`, the four members following, is refused by both, `E-KB-FORMAT`, naming
+  `other.json`;
+- the exporter, given a canned graph with a key `secret_field` holding `PLANTED-123` added at its top level, on one
+  node and on one citation, exits 0 and writes no byte of `secret_field` or `PLANTED-123`;
+- the package declares, once, each member's keys and the feature name each key requires, if any; the unit suite proves
+  that every key a file of its fixtures holds is declared, and that a file using a feature lists its name.
+
+## AC-draft-fb6a21-6 — A merge keeps every part's file whole, is a function of its parts, and refuses two parts of one identity or one scope name unless one is renamed
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+**The merge fixture**, which the merge's criteria share: the scoped fixture with `lib::DEC-9` taken out of `ADR-1`;
+`lib` holding a second Entry `DEC-2` "Other rule", which `ADR-1` cites as `lib::DEC-2`; `tessr system identity` run in
+both repositories, and the view fixture fetched after it. Its files:
+
+- `app.kb.zip`: the view fixture exported under `[views.app] include = ["*"]`, `open = ["lib"]`;
+- `lib.kb.zip`: `lib` exported, at the tip the view fixture fetched, under `[views.all] include = ["*"]`;
+- `lib-later.kb.zip`: `lib` exported under `all` after a later commit that rewrites one sentence of `DEC-2` and leaves
+  `DEC-1` unchanged;
+- `twin.kb.zip`: a repository `twin` made from `lib`'s files in a new history, as a template is used, of scope `lib`,
+  with its own identity, exported under `all`; its `DEC-1` is `lib`'s, byte for byte.
+
+On the merge fixture:
+
+- `tessr-kb merge app.kb.zip lib.kb.zip` exits 0; `zipinfo` lists `merge.json`, `bindings.jsonl`, then
+  `parts/<scope>.kb.zip` for the view fixture's scope and for `lib`, in the order of their bytes, the parts stored;
+  `unzip -p merged.kb.zip parts/lib.kb.zip | sha256sum` equals `sha256sum lib.kb.zip`, and the same for the other part;
+- run again with the files in the other order, in another directory, under another locale, `PYTHONHASHSEED` and clock,
+  it writes the same bytes; `merge.parts` holds, for each part, its stamp's `commit`, `committed`, `fingerprint`,
+  `repository`, `view` and `withholds`, its file's digest and its content identity; `tessr-kb verify merged.kb.zip`
+  prints the file's digest and the SHA-256 of `merge.json`;
+- `tessr-kb merge app.kb.zip lib.kb.zip lib-later.kb.zip` exits 1, `E-KB-MERGE`, naming both `lib` files, its
+  `next:` `--as <file>=<scope>`, and writes no file; with `--as lib-later.kb.zip=lib-next`, it exits 0 with the parts
+  `lib` and `lib-next`;
+- `tessr-kb merge lib.kb.zip twin.kb.zip` exits 1, `E-KB-MERGE`, naming one scope name; with `--as twin.kb.zip=twin`
+  it exits 0; `twin` exported again with `repository` set to the URL `lib`'s view declares, both declaring it, is
+  refused even renamed, naming the URL;
+- each is refused `E-KB-MERGE`, writing no file: an `--as` naming a file not given; `--home nowhere`; a file exported
+  from a copy of the view fixture that declares no `project.scope`, unless `--as` names it; `app.kb.zip` merged with
+  `twin.kb.zip` kept under the scope `lib`, since `app`'s Citations write `lib::` and `twin` is not their target,
+  naming one such Citation, `twin` and the fingerprint it would need, its `next:` `--as`;
+- with a third file `team.kb.zip` (AC-draft-fb6a21-13): `merge (merge a b) c`, `merge a (merge b c)`, `merge (merge a c)
+  b` and `merge a b c`, over `app.kb.zip`, `lib.kb.zip` and `team.kb.zip`, give one content identity; an inner merge's
+  `--home` is dropped, and the outer merge prints that it dropped it.
+
+## AC-draft-fb6a21-7 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+On the merge fixture:
+
+- `tessr-kb merge app.kb.zip lib.kb.zip`: `bindings.jsonl` holds one line per open foreign Citation of `app.kb.zip`,
+  the two of `lib::DEC-1` and the one of `lib::DEC-2`, each `verdict` `verified`, `target` `lib`, `cited_commit` and
+  `target_commit` both `lib.kb.zip`'s commit; over the merged file, the reader's `brief <scope>::ADR-1` lists those
+  citations with their target in `lib`;
+- `tessr-kb merge app.kb.zip lib-later.kb.zip`: the two `lib::DEC-1` lines are `verified-identical`, naming
+  `cited_commit` the tip the view fixture fetched and `target_commit` `lib-later.kb.zip`'s commit; the `lib::DEC-2`
+  line is `foreign-changed`, naming both commits, with `to` and `target` `null`, and the reader's brief of
+  `lib::DEC-2` lists no citer from the view fixture's part, while `<scope>::ADR-1`'s cites show the Citation with its
+  verdict and both commits;
+- `lib` exported after a later commit that retires `DEC-1` and leaves its text unchanged: the `lib::DEC-1` lines are
+  `foreign-changed`;
+- a copy of `app.kb.zip` whose `cited` on the `lib::DEC-1` line of `ADR-2` is changed, its manifest rewritten to
+  match, merged with `lib-later.kb.zip`: that line alone becomes `foreign-changed`, so the digest decides; merged with
+  `lib.kb.zip`, at the exact commit, the merge exits 1, `E-KB-MERGE`, naming the two files that disagree about one
+  commit;
+- `cited` equals the SHA-256 of the canonical JSON of `{"names", "state", "superseded_by", "text"}` for `DEC-1` as
+  a brief of `DEC-1` in `lib` at the tip gives them.
+
+## AC-draft-fb6a21-8 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+On the merge fixture, the reader's answers read over each merged file:
+
+- **a namesake**: `tessr-kb merge app.kb.zip twin.kb.zip --as twin.kb.zip=twin`: every line of `bindings.jsonl` is
+  `unverified`, `reason` `no-part`, `target` `null`, though `twin`'s `DEC-1` is byte for byte the cited text; the
+  brief of `twin::DEC-1` lists no citer from the view fixture's part in `across`;
+- **a part left out**: `app.kb.zip` merged with `team.kb.zip` alone: every line is `unverified`, `no-part`, and the
+  reader's `brief lib::DEC-1` is refused `E-KB-NO-PART`, naming the parts' scopes;
+- **withheld**: `lib` exported at the fetched tip under `include = ["dec"]`, `exclude = ["DEC-1"]`, merged with
+  `app.kb.zip`: the `lib::DEC-1` lines are `absent`; the reader answers `brief lib::DEC-1` and `brief lib::DEC-99`
+  with the same bytes but the argument, `E-KB-ABSENT`;
+- **cut**: `lib` exported after the later commit under a view that redacts a Citation inside `DEC-1`: the `lib::DEC-1`
+  lines are `unverified`, `not-comparable`, never `foreign-changed`;
+- **two parts of one identity**: `lib-later.kb.zip` and a second export of `lib`'s later commit under another view,
+  renamed apart and merged with `app.kb.zip`: every line is `unverified`, `ambiguous`; with `lib.kb.zip` added under
+  its own scope `lib`, the lines bind to it alone, `verified`.
+
+## AC-draft-fb6a21-9 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-later.kb.zip`:
+
+- **part-locality**: for every tool and every Address of either part, the merged answer less `knowledge_base` and
+  `across` equals byte for byte the answer of that part's file served alone, the Address scoped; the same holds with
+  `team.kb.zip` added, and a `find` over `lib::dec` ranks the same hits in the same order with or without it;
+- `brief lib::DEC-1` lists in `across.citers` the citations of `ADR-1` and `ADR-2`, each with the view fixture's scope
+  and its verdict, and its own `citers` holds `lib`'s alone; with a bound of 1 on `across`, `across` holds one item and
+  a Truncation record, and the part's own lists are unchanged; over the merge with `lib-later.kb.zip`, each such citer
+  is `verified-identical` and names both commits;
+- `brief <scope>::ADR-1` holds in `across.bindings` the verdict of each of its foreign citations;
+- an answer about a node of `lib` carries `coordinate` `lib`'s commit; `hint`, `lookup` and `kinds` carry the merged
+  file's content identity, and `brief lib::DEC-1` with `tree` set to it, to `lib`'s commit or to `default` answers
+  the same bytes; any other `tree` is refused `E-KB-TREE`;
+- `knowledge_base` holds the parts the answer read, each with its `commit` and `committed`, `committed` equal to `git
+  show -s --format=%cI <commit>` converted to UTC, and no other part; `kinds` lists both parts first;
+- the reader started on the merged file under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
+  with equal bytes.
+
+## AC-draft-fb6a21-10 — A merged file is read-only input: no merge or reader writes into a repository, and a part changed inside it is refused
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view fixture as the working directory:
+
+- after `tessr-kb merge app.kb.zip lib.kb.zip --out ../merged.kb.zip` and a reader session that calls every tool, every
+  path under the clone, `.git` included, and under `$HOME` has the same bytes as before, `git status --porcelain`
+  prints nothing, and `git for-each-ref` prints the same lines; the one file added is `../merged.kb.zip`;
+- `tessr-kb --help` lists `export`, `verify`, `merge` and `mcp`, and no other word;
+- with one byte of `parts/lib.kb.zip` changed and the merged zip rebuilt, `merge.json` unchanged, `tessr-kb verify` and
+  `tessr-kb mcp` each exit 1, `E-KB-MEMBER`, naming `parts/lib.kb.zip`, and serve nothing; with `--expect` the
+  digest of the merged file before the change, `E-KB-EXPECT`, naming both digests;
+- a reader restarted on another merged file answers every call with that file's `knowledge_base.sha256`.
+
+## AC-draft-fb6a21-11 — Tessera's public and private repositories, each exported under its own view and merged, answer a remote Claude Code session that cloned nothing from the file alone
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+Run by anyone with read access to both of Tessera's repositories, at a public commit `P` and a private commit `Q`,
+the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
+
+1. In a fresh clone of each, `tessr system fetch`, then `tessr-kb export`: the public one under `[views.public]
+   include = ["*"]`, the private one under `[views.internal] include = ["*"]`, `open = ["tessera"]`. Both exit 0.
+2. `tessr-kb merge public.kb.zip internal.kb.zip` exits 0; its record counts every binding `verified`, and their
+   number equals the number of lines of the private file's `citations.jsonl` whose `scope` is `tessera` and
+   `verdict` `verified`.
+3. The merged file is served by `tessr-kb mcp --kb merged.kb.zip --listen <host>:<port>`, reachable from the session
+   alone, behind a proxy that admits it.
+4. A scripted MCP client over that URL calls `brief`, `short` false, on every Address of each part and compares each
+   answer with `tessr brief <Address> --tree <P or Q> --json` in that part's clone, after ADR-30.2.6's projection and
+   with the Address scoped: it prints `0 differences`.
+5. The session: Claude Code started in a container whose working directory is empty, with no `git`, no `tessr`, no
+   clone of either repository and no network but the reader's URL, its MCP configuration naming that URL alone
+   (`--strict-mcp-config`), every tool but the reader's denied. It is asked, each in a fresh session, the questions
+   of a list fixed before the run, which a stranger reads beside this criterion: three on the public repository
+   alone, three on the private one alone (held in the private repository with their expected addresses), and two
+   whose answer is a private Entry's Citation of a public one, answered with both addresses, the public one scoped
+   `tessera::`.
+6. The scripted client of step 4 also asks `brief TERM-1` and `list lexicon`, and each is refused `E-KB-AMBIGUOUS`
+   with the two scoped candidates, both repositories declaring the Global registry under `lexicon` and `TERM`.
+7. From each session's `stream-json` transcript: every tool called is the reader's; every Address the final answer
+   cites stands in a result of that session; and the answer cites the question's expected Address.
+
+It passes when step 4 prints `0 differences`, step 6 holds, and, with each question asked in three fresh sessions,
+the first two checks of step 7 hold in every session and the third in at least two of each question's three. Where the
+reader is served for this run is the Founder's to decide; the run needs only that the session reaches it and nothing
+else.
+
+## AC-draft-fb6a21-12 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+At a public commit `P`, the public file `public.kb.zip` exported under `[views.public] include = ["*"]`, and a private
+commit `Q`:
+
+- the candidates are, from the private repository at `Q`: every Address of its own registries its graph lists; every
+  title and every declared name and alias of 8 bytes or more; every path `git ls-tree -r --name-only Q` lists, and
+  each of their last segments of 8 bytes or more; every line of its tracked text files of 40 bytes or more, spaces at
+  both ends trimmed; its file's fingerprint, its commit and its Ledger digest; and its remote's URL;
+- a candidate that occurs in the public repository's tree at `P`, in any tracked file or path, is no private byte, and
+  is dropped;
+- no remaining candidate occurs in any member of `public.kb.zip`, unzipped; the test prints the number of candidates
+  kept and the number dropped, and on a failure names each candidate found and its member;
+- the public part inside AC-draft-fb6a21-11's merged file has the same SHA-256 as `public.kb.zip`;
+- on a copy of the public clone whose first Entry holds one line copied from a private text file, of 40 bytes or more,
+  exported again: the test fails and names that line;
+- the public file's export passes AC-draft-fb6a21-4's non-interference and residue checks on the public repository
+  itself, with its view `include = ["*"]`, which withholds nothing: `withholds` is `false`, so this test, not the
+  view, carries the proof that no private byte reached the public text.
+
+## AC-draft-fb6a21-13 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
+
+Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+
+On a merge of `app.kb.zip` (the merge fixture) with `team.kb.zip`, the file of a repository of scope `team` whose
+directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registry declares `Ledger`, exported under
+`include = ["*"]`, the reader answering:
+
+- `brief ADR-1` and `brief ADR-2` are refused `E-KB-AMBIGUOUS`, each naming the candidates `<scope>::ADR-n` and
+  `team::ADR-n`, in the order of scope bytes, with no title and no state, the two answers equal but for the argument;
+  `team` exported again under `exclude = ["ADR-1"]` gives `brief ADR-1` the same bytes;
+- `brief JOB-1` answers the view fixture's `JOB-1`, which `team` does not declare; `brief team::ADR-1` answers `team`'s;
+- `brief Ledger` is refused `E-KB-AMBIGUOUS`, naming both parts' `Ledger`; `brief Vault`, which `team` does not hold,
+  answers the view fixture's; `list adr` is refused `E-KB-AMBIGUOUS`, and `list team::adr` lists `ADR-1` alone;
+- `hint` with the text `see ADR-1 and JOB-1` answers one item of class `ambiguous` for `ADR-1`, its span and both
+  candidates and no title, and one item for `JOB-1` with the view fixture's scope; its answer is partial;
+- inside a part, a bare Citation is its own: `brief <scope>::ADR-2` lists `<scope>::ADR-1` among its cites, and no
+  answer about the view fixture's part names `team`;
+- merged with `--home team`: `brief ADR-1` answers `team`'s, with `across.also` naming `<scope>::ADR-1`; `brief ADR-2`
+  is refused `E-KB-ABSENT`, never the view fixture's; `brief JOB-1` answers the view fixture's;
+- every Address in `cites`, `citers`, `across`, `hint`, `lookup` and `list` answers over the merged file is written
+  `<scope>::<Address>`; `brief nowhere::ADR-1` is refused `E-KB-NO-PART`.
+
+## AC-draft-fb6a21-14 — A file with a private part is never served bare, and a reader fetches a private file with a credential it reads from the environment
+
+Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
+
+On the view fixture's file under a view with no `audience`, and under `audience = "public"`:
+
+- `stamp.audience` is `"private"` without the line, `"public"` with it;
+- `tessr-kb mcp --kb <private file> --listen 0.0.0.0:<port>` exits 1, `E-KB-AUDIENCE`, naming the file and the
+  host, and serves nothing; with `--behind-proxy` it serves; on `127.0.0.1` it serves without the flag; the public
+  file serves on `0.0.0.0` without it; a merged file with one private part is refused as the private file is;
+- `tessr-kb mcp --kb https://<test server>/f.kb.zip --expect <digest> --kb-header-env KB_TOKEN`, with `KB_TOKEN` set to
+  `Authorization: Bearer abc`, sends that header to the test server, which refuses any request without it; the value
+  appears in no argument, log line or answer; with `KB_TOKEN` unset, the start exits 1, `E-KB-FETCH`, naming the
+  variable;
+- `export --plugin` and `merge --plugin <dir> --url <url>` each write a plugin that Claude Code's strict validation
+  passes, the merged one naming `<url>`.
+
+## AC-draft-fb6a21-15 — A reader checks the whole container and each size before it inflates, refuses a file older than it is told to accept, and find refuses a query over its work budget
+
+Decided, not built: the contract of the second floor's exporter and reader, `tessr-kb`.
+
+On a file AC-327's export wrote:
+
+- each of these, built by hand, is refused by `verify`, `mcp` and `merge`, `E-KB-MEMBER`, naming what it found: 16
+  bytes before the first member; a fifth member `extra.txt`; two members named `text.md`; an archive comment;
+- a file whose `text.md` declares 1 000 bytes in `manifest.json` and inflates to 10 MB is refused before more than
+  the declared bytes are inflated; `--max-load-bytes 1000` refuses a member declared larger, naming it and the bound;
+- `--not-before 2026-03-02` refuses a file whose `committed` is `2026-03-01T04:30:00Z`, `E-KB-STALE`, naming both; a
+  merged file with one part older than the date is refused, naming the part;
+- once `find` is built: a query whose selected bytes times its pattern's expanded size pass the declared budget is
+  refused `E-FIND-BUDGET` by the reader and by the engine on the same tree, its `next:` naming a narrower filter, and
+  the refusal comes before any match, in under 50 ms on the desk that runs the suite.
