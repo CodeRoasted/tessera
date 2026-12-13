@@ -13436,3 +13436,61 @@ hook with "see DOC-1".
   door's deadline, the session prints the folder's note and notice alone, unchanged from the build before.
 - **It fails on the code before it.** On the build this criterion amends, the fresh clone's session hook prints nothing
   and the clone holds no ledger ref after it.
+
+## AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
+
+Decided, not built: a configured remote name is checked before any git process takes it.
+
+The fixture is a bare remote `origin` holding a repository in remote mode with a directory Registry `doc`, prefix
+`DOC`, and a clone of it whose Ledgers are fetched. Every git process the commands below start is started through a
+`git` first on `PATH` that appends its argument list to a file, then runs the real git with the same arguments. Each
+value below is committed as `[allocator] remote` on the clone's branch, and each case runs `tessr check`, `tessr
+system fetch` and `tessr system pre-commit`.
+- **A name that begins with `-` is refused before git.** With `--tessr-test-option`, `tessr check` is refused
+  `E-CONFIG-SCHEMA` and `tessr system fetch` `E-CONFIG-SOURCE`, each once, located at
+  `.tessera/registries.toml#allocator.remote`, with the same message, its `found` `"--tessr-test-option"`, and a
+  `next:` line that holds no part of the value; no argument list recorded by any of the three runs holds the value.
+  So with `-x`, after `git remote add -- -x` names `origin`'s path in the clone.
+- **A name git cannot write as a ref component is refused before git.** With `or*gin`, with `a b`, and with the three
+  code points `a`, U+0007, `b`, each case is refused the same way, the last one's `found` written `"a\u0007b"`.
+- **A name the clone does not have is refused before any network.** With `upstream`, a name the clone does not
+  configure, `tessr check` is refused `E-CONFIG-SCHEMA` and `tessr system fetch` `E-CONFIG-SOURCE`, each once, with the
+  `next:` they print on the build before, `git remote rename origin upstream`, and none of the three runs records an
+  `ls-remote`, a `fetch` or a `push`.
+- **Each remote command marks the end of its options.** With `origin`, `tessr system fetch`, `tessr mint doc "Next
+  step"` and `tessr sync --plan` succeed as on the build before, and every recorded `fetch`, `push` and `ls-remote`
+  holds `--end-of-options` immediately before its repository operand, `origin`, and no argument after it begins with
+  `-`.
+- **A remote the clone lists and cannot name is skipped.** With `origin` committed and a second remote `-y` added to
+  the clone by `git remote add -- -y`, `tessr check` and `tessr system pre-commit` answer as they do
+  without it, no recorded argument list holds `-y` outside an argument that begins with `remote.` or `refs/`, and the
+  engine's log holds one line naming the remote `"-y"` as skipped.
+- **The spawn point refuses an unchecked operand.** Asked to start `git ls-remote` with a repository operand that is
+  a plain string and was not checked, the engine's git layer starts no process and raises an internal error.
+- **It fails on the code before it.** On the build this criterion amends, `tessr check` with `--tessr-test-option`
+  records an `ls-remote` whose argument list holds the value.
+
+## AC-562 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
+
+Decided, not built: a scope's URL is limited to an https or ssh URL, or an absolute local path.
+
+The fixture is a repository in remote mode whose configuration declares a scope `kb`, and a bare repository holding
+`kb`'s Ledgers at an absolute path. Every git process the commands below start is started through a `git` first on
+`PATH` that appends its argument list to a file, then runs the real git with the same arguments. Each value below is
+written as `[scopes.kb] url` in the working tree, then judged by `tessr setup validate --worktree`.
+- **Accepted.** `https://example.invalid/kb.git`, `https://user:token@example.invalid:8443/kb.git`,
+  `ssh://git@example.invalid/kb.git`, `git@example.invalid:kb.git`, `file://` followed by the bare repository's
+  absolute path, and that path itself; on Windows also the path written with `\` and with `/` after its drive.
+- **Refused.** `http://example.invalid/kb.git`, `git://example.invalid/kb.git`, `ftp://example.invalid/kb.git`,
+  `ext::sh`, `fd::0`, `helper::example.invalid/kb`, `../kb.git`, `kb.git`, `~/kb.git`, `--tessr-test-option`,
+  `-x:kb.git`, `git@-x:kb.git`, `ssh://-x/kb.git`, and the https one with U+0007 inside it: each is refused
+  `E-CONFIG-SCHEMA` located at `.tessera/registries.toml#scopes.kb.url`, its `expected` `an https or ssh URL, or an
+  absolute local path`, its `found` the value written as a JSON string.
+- **Nothing is fetched from a refused URL.** Committed with `http://example.invalid/kb.git` on the default branch,
+  `tessr system fetch` and `tessr check` of a document citing `kb::DOC-1` are refused with the configuration's
+  `E-CONFIG-SCHEMA`, and no `fetch` is recorded.
+- **Each scope fetch marks the end of its options.** With the bare repository's absolute path, `tessr system fetch`
+  fetches `kb` as on the build before, and both of the scope's recorded `fetch` argument lists hold `--end-of-options`
+  immediately before the path, with `--depth=1` written as one argument.
+- **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
+  `tessr setup validate --worktree`.

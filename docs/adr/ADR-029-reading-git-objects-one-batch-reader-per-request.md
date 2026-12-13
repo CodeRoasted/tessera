@@ -200,6 +200,87 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 - **Fewer gits per request is the larger lever, on every platform**, and another decision (section 5, deferred).
   This rule halves what each git costs on Windows and leaves their number as it is.
 
+### 2.4. A configured value reaches git as a checked operand
+
+*Decided on 2026-12-13, not built (AC-561, AC-562).*
+
+**The problem.** Two values a commit writes reach git's command line: `[allocator] remote`, the name of the remote
+that holds the Ledgers (ADR-1), and a scope's `url` (ADR-33.2.3). git reads an argument that begins with `-` as an
+option wherever it stands before the repository operand, and no `fetch`, `push` or `ls-remote` Tessera starts marks
+where its options end. The remote's name reached `git ls-remote` before Tessera checked that the clone has that
+remote, and a scope's URL was checked only for being non-empty.
+
+**The rule.**
+
+- **A remote's name is checked before git takes it.** A remote's name that Tessera places on a git command line,
+  `[allocator] remote` and each name that `git remote` lists for the clone, is used only when it does not begin with
+  `-` and is a valid ref component, as `git check-ref-format` judges `refs/remotes/<name>/HEAD`, which also refuses
+  a control character, a space, `*` and `:`; `[allocator] remote` must also be one of the remotes `git remote` lists.
+  The checks run in that order, before any git process takes the name as an argument: the first needs no git, and
+  `git remote` takes no operand. The empty name is Local mode, as before.
+- **A scope's URL is one of the forms ADR-33.2.3 admits**, checked when the configuration is validated, before any
+  fetch.
+- **Refused at the key, once.** An `[allocator] remote` that fails the first check is refused at
+  `.tessera/registries.toml#allocator.remote`: message `the configuration names a remote whose name Tessera does not
+  give git: it begins with - or is no valid ref component`, `found` the value, `next:` `set allocator.remote to the
+  name of one of this clone's remotes, or to "" for Local mode, and land it`. A name the clone does not have keeps its
+  refusal and its `next:` (the remote's rename or addition), now given before any git process that takes the name.
+  The code is that of the reading that meets the name first. A command that judges a tree's configuration, `check`
+  and the commit hook, refuses it `E-CONFIG-SCHEMA` by the remote's format, as it refuses every key of that tree, and
+  states it once (ADR-8.2). A command that locates the coordinate without judging a tree, `tessr system fetch`, `tessr
+  mint` and `tessr sync` among them, refuses it `E-CONFIG-SOURCE`, before the configuration is validated, as every
+  refusal of the coordinate. Message, `found` and `next:` are the same under both codes. A scope's URL is refused
+  `E-CONFIG-SCHEMA` at its key (ADR-33.2.3).
+- **A `next:` line carries only checked values.** Every operand of a command a `next:` line writes is fixed text or a
+  value that passed this section's checks. A refused value is written only in the refusal's `found`, as a JSON
+  string, so a control character in it is written escaped.
+- **A remote the clone lists and cannot name is skipped.** Where a command reads every remote the clone lists, as the
+  search of the other remotes for a Ledger, a clear's default branches and the commit hook's reading of a clone made
+  empty do, a name that fails the first check is read as if the clone did not have it, and the engine's log records
+  it once per engine.
+- **Each remote command marks the end of its options.** Every `fetch`, `push` and `ls-remote` Tessera starts writes
+  `--end-of-options` immediately before its repository operand, and every argument before it is an option written as
+  one argument (`--depth=1`, never `--depth` then `1`). In any other git command, an argument that begins with a
+  configured value is built from an object id instead.
+- **The spawn point refuses an unchecked operand.** The one place every git process starts (section 2.3), which
+  already refuses an undeclared subcommand, refuses a `fetch`, `push` or `ls-remote` whose repository operand did not
+  pass this section's checks: an internal error, and no process starts. A call site that misses the check fails in
+  the tests rather than at a user's.
+- **A plan prints what it runs.** `tessr system fetch --plan` prints the git command it would run, `--end-of-options`
+  included. A `next:` line writes the command a user types, without it: a checked value cannot begin with `-`.
+- **Every schema.** The checks apply to every configuration schema this tool reads, with no bump: a bump would leave
+  the configurations of the earlier schemas unchecked.
+
+**Why.**
+
+- The check gives the user a refusal located at the key, and keeps an unchecked value out of every `next:` line,
+  which an agent is told to run. The marker makes a call site that misses the check fail closed. Either alone leaves
+  the other's gap.
+- `--end-of-options` exists in git since 2.24, below the 2.34.1 floor (section 2.3), and `fetch`, `push` and
+  `ls-remote` read their options with the parser that honours it (from git's documentation; run here on git 2.56.1
+  alone, not on 2.34.1). `--` is not the marker, since for some git commands it starts a list of paths.
+
+**What breaks if it is wrong.**
+
+- **Too strict.** A remote whose name begins with `-`, which `git remote add -- <name>` accepts, cannot hold the
+  Ledgers until it is renamed, and is skipped where a command reads every remote: a Ledger held only on it is not
+  found by the search of the other remotes. A scope served only over plain http or the git protocol must be served
+  over https or ssh.
+- **Too loose.** A call site the check misses would hand git a value from a commit where git reads options. Two
+  producers stand against it: the spawn point's refusal, and the criterion's recorded argument lists, which hold the
+  marker before every repository operand.
+
+**Alternatives rejected.**
+
+- **Shell quoting alone**, as `next:` lines quote every operand: it keeps a value one word for the shell, and git still
+  reads that word.
+- **The marker alone.** git would no longer read the value as an option, but the refusal would come from git, not
+  located at the key, and a `next:` line could still print an unchecked value.
+- **Refusing a listed remote that cannot be named.** One such remote in a clone would stop the commit hook there,
+  for a remote the configuration does not name.
+- **A notice for a skipped remote.** A new notice family, printed on every command, for a remote that no other
+  command of Tessera reads.
+
 ## 3. Why
 
 - **The processes are the cost.** On the census of section 1, the reader removes 13 to 39 processes from a `check`,
@@ -324,3 +405,4 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
 - AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
+- AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
