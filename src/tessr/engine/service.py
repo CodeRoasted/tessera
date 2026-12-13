@@ -6379,8 +6379,8 @@ class Service:
         added and never fetched hides no Local-mode landing. A remote the clone records no ref of, and no `HEAD` record,
         cloned empty (`_cloned_empty`), is a default branch with no commit yet. A remote whose default branch cannot be
         located refuses (`_unlocated`), a `HEAD` record naming a branch the clone no longer holds among them."""
-        named = None if (self.worktree / REGISTRIES_FILE).is_file() else head_pointers(self.git)
-        if (self.worktree / REGISTRIES_FILE).is_file() or named is not None:
+        named = None if leads_to_file(self.worktree / REGISTRIES_FILE) else head_pointers(self.git)
+        if leads_to_file(self.worktree / REGISTRIES_FILE) or named is not None:
             try:
                 ref, commit, branch, remote = locate_coordinate(self.git, named)
             except DesiredAbsent:
@@ -7904,7 +7904,7 @@ class Service:
         if preset is not None and preset not in PRESETS:
             raise fail("E-CLI-USAGE", "--preset", "unknown preset", "one of " + ", ".join(PRESETS),
                        f'"{preset}"', "pass --preset decisions, planning or full")
-        if (self.worktree / REGISTRIES_FILE).is_file():
+        if leads_to_file(self.worktree / REGISTRIES_FILE):
             if preset is not None:
                 raise fail("E-INIT-EXISTS", REGISTRIES_FILE, "init never overwrites a configuration",
                            f"no {REGISTRIES_FILE} with --preset", f"{REGISTRIES_FILE} present",
@@ -9111,7 +9111,7 @@ class Service:
         else:
             include = ()
         path = path or ROOT
-        present = (self.worktree / REGISTRIES_FILE).is_file()
+        present = leads_to_file(self.worktree / REGISTRIES_FILE)
         horizon = None
         if present:
             state = validate_worktree(self.git)
@@ -9297,7 +9297,7 @@ class Service:
                        "a file of the working tree, neither under .git nor .tessera, or a path to create one at",
                        path or ".", "name the declaring file: tessr setup declare docs/lexicon.md --global")
         data = full.read_bytes() if full.is_file() else None
-        present = (self.worktree / REGISTRIES_FILE).is_file()
+        present = leads_to_file(self.worktree / REGISTRIES_FILE)
         if present:
             state = validate_worktree(self.git)
             _, commit, branch, remote = locate_coordinate(self.git)
@@ -9865,8 +9865,8 @@ class Service:
 
         identity.check_git_version(self.git, clearing.GIT_NEEDS)
         state, removed = None, None
-        pointers = None if (self.worktree / REGISTRIES_FILE).is_file() else clearing.declaring(self.git)
-        if pointers is not None or (self.worktree / REGISTRIES_FILE).is_file():
+        pointers = None if leads_to_file(self.worktree / REGISTRIES_FILE) else clearing.declaring(self.git)
+        if pointers is not None or leads_to_file(self.worktree / REGISTRIES_FILE):
             try:
                 state = self.desired(pointers)
             except DesiredAbsent:
