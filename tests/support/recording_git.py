@@ -1,7 +1,13 @@
 """A recording `git` (AC-561, AC-562): a program named `git` first on `PATH` that appends its argument list to a file,
 one JSON array per line, then runs the real git with the same arguments. Tessera starts PATH's git for every remote
 subcommand, and on POSIX for every subcommand (ADR-29.2.3), so the file holds every git a command and the engine it
-starts ran. Only `tessr` runs given `recording_env` are recorded; the test's own `world.git` calls are not."""
+starts ran. Only `tessr` runs given `recording_env` are recorded; the test's own `world.git` calls are not.
+
+On Windows Tessera starts only a `git.exe` from PATH, never a `.cmd` or `.bat`, which `CreateProcess` would hand to
+`cmd.exe` (`gitio.on_path`), so the recording git is a real `git.exe`: the console launcher pip's scripts are made with
+(distlib's `ScriptMaker`), running the recorder under this interpreter. A `git.cmd` would be passed over, and record
+nothing. There the recorder runs the real git as its child and exits with its code, since `os.execv` on Windows starts a
+new process and returns at once."""
 
 from __future__ import annotations
 
@@ -13,9 +19,11 @@ from pathlib import Path
 
 from support.world import write_lf
 
-SHIM = """import json, os, sys
+SHIM = """import json, os, subprocess, sys
 with open({log!r}, "a", encoding="utf-8") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
+if os.name == "nt":
+    sys.exit(subprocess.run([{real!r}, *sys.argv[1:]]).returncode)
 os.execv({real!r}, [{real!r}, *sys.argv[1:]])
 """
 REPOSITORY_SUBCOMMANDS = ("fetch", "push", "ls-remote")
@@ -30,9 +38,15 @@ def recording(world, name: str = "recording") -> tuple[dict[str, str], Path]:
     directory.mkdir()
     log = directory / "argv.jsonl"
     if os.name == "nt":
-        script = directory / "git.py"
-        write_lf(script, SHIM.format(log=str(log), real=real))
-        write_lf(directory / "git.cmd", f'@"{sys.executable}" "{script}" %*\r\n')
+        from distlib.scripts import ScriptMaker
+
+        source = directory / "source"
+        source.mkdir()
+        write_lf(source / "git.py", "#!python\n" + SHIM.format(log=str(log), real=real))
+        maker = ScriptMaker(str(source), str(directory), add_launchers=True)
+        maker.variants = {""}
+        made = maker.make("git.py")
+        assert made == [str(directory / "git.exe")], made
     else:
         program = directory / "git"
         write_lf(program, f"#!{sys.executable}\n" + SHIM.format(log=str(log), real=real))
@@ -45,8 +59,9 @@ def recorded(log: Path) -> list[list[str]]:
     return [json.loads(line) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
 
 
-def subcommand_at(argv: list[str]) -> int:
-    """The index of the git subcommand in `argv`: past `-C <dir>`, `-c <key=value>` and every other global option."""
+def subcommand_at(argv: list[str]) -> int | None:
+    """The index of the git subcommand in `argv`: past `-C <dir>`, `-c <key=value>` and every other global option; None
+    for a git run with options alone, as the engine on Windows asks `git --exec-path` (ADR-29.2.3)."""
     at = 0
     while at < len(argv):
         if argv[at] in ("-C", "-c"):
@@ -55,7 +70,7 @@ def subcommand_at(argv: list[str]) -> int:
             at += 1
         else:
             return at
-    raise AssertionError(f"no subcommand in {argv}")
+    return None
 
 
 def remote_commands(log: Path) -> list[list[str]]:
@@ -63,7 +78,7 @@ def remote_commands(log: Path) -> list[list[str]]:
     out = []
     for argv in recorded(log):
         at = subcommand_at(argv)
-        if argv[at] in REPOSITORY_SUBCOMMANDS:
+        if at is not None and argv[at] in REPOSITORY_SUBCOMMANDS:
             out.append(argv[at:])
     return out
 
