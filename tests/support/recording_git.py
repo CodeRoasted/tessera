@@ -1,4 +1,4 @@
-"""A recording `git` (AC-draft-4d8e4d-1, AC-draft-4d8e4d-2): a program named `git` first on `PATH` that appends its argument list to a file,
+"""A recording `git` (AC-561, AC-562): a program named `git` first on `PATH` that appends its argument list to a file,
 one JSON array per line, then runs the real git with the same arguments. Tessera starts PATH's git for every remote
 subcommand, and on POSIX for every subcommand (ADR-29.2.3), so the file holds every git a command and the engine it
 starts ran. Only `tessr` runs given `recording_env` are recorded; the test's own `world.git` calls are not."""

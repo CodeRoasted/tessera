@@ -1,4 +1,4 @@
-"""AC-draft-4d8e4d-2 (ADR-33.2.3 as amended, ADR-29.2.4): a scope's URL is an https or ssh URL or an absolute local path, and
+"""AC-562 (ADR-33.2.3 as amended, ADR-29.2.4): a scope's URL is an https or ssh URL or an absolute local path, and
 reaches git after the end of its options.
 
 The fixture is a bare repository `kb.git`, set up by `tessr init --defaults --preset decisions` and pushed, which holds
@@ -26,7 +26,7 @@ TEST_OPTION = "--tessr-test-option"
 REFUSED = ("http://example.invalid/kb.git", "git://example.invalid/kb.git", "ftp://example.invalid/kb.git", "ext::sh",
            "fd::0", "helper::example.invalid/kb", "../kb.git", "kb.git", "~/kb.git", TEST_OPTION, "-x:kb.git",
            "git@-x:kb.git", "ssh://-x/kb.git", "https://example.invalid/k\u0007b.git")
-"""The values AC-draft-4d8e4d-2 refuses, the https one with U+0007 inside it last."""
+"""The values AC-562 refuses, the https one with U+0007 inside it last."""
 
 
 def kb_fixture(world) -> tuple[Path, Path]:

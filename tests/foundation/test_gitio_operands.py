@@ -1,4 +1,4 @@
-"""ADR-29.2.4 (AC-draft-4d8e4d-1): the spawn point gives `fetch`, `push` and `ls-remote` one checked repository operand, after
+"""ADR-29.2.4 (AC-561): the spawn point gives `fetch`, `push` and `ls-remote` one checked repository operand, after
 `--end-of-options`, and starts no process for any other; the name check judges a ref component as `git check-ref-format`
 does, and the scope URL check admits ADR-33.2.3's forms alone."""
 

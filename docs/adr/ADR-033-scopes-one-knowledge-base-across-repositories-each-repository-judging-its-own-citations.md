@@ -597,4 +597,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 - AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
 - AC-545 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
-- AC-draft-4d8e4d-2 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
+- AC-562 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options

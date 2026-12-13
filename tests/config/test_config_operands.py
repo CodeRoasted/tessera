@@ -1,4 +1,4 @@
-"""AC-draft-4d8e4d-1 (ADR-29.2.4): a configured remote name reaches git only once checked, and each remote command marks the end of
+"""AC-561 (ADR-29.2.4): a configured remote name reaches git only once checked, and each remote command marks the end of
 its options.
 
 The fixture is a bare remote `origin` holding a repository in remote mode with a directory Registry `doc`, prefix `DOC`,

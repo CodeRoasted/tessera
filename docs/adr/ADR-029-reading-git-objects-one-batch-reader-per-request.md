@@ -202,7 +202,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 
 ### 2.4. A configured value reaches git as a checked operand
 
-*Decided and built on 2026-12-13 (AC-draft-4d8e4d-1, AC-draft-4d8e4d-2).*
+*Decided and built on 2026-12-13 (AC-561, AC-562).*
 
 **The problem.** Two values a commit writes reach git's command line: `[allocator] remote`, the name of the remote
 that holds the Ledgers (ADR-1), and a scope's `url` (ADR-33.2.3). git reads an argument that begins with `-` as an
@@ -405,4 +405,4 @@ Inferred from the census of section 1, each `git cat-file` counted as one reader
 - AC-309 — Each request kind starts no more git processes than its bound on the decisions fixture
 - AC-312 — A request whose git object reader failed leaves no record, graph or memo that a later request reads
 - AC-484 — On Windows the engine starts git's own binary for a clone subcommand and PATH's git for a remote one, bypasses no launcher it does not recognise, and refuses an undeclared subcommand
-- AC-draft-4d8e4d-1 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
+- AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
