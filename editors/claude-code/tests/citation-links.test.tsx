@@ -11,7 +11,7 @@ const CLONE_ID_FILE = `${GITDIR}/tessera/clone-id`
 /** The clone id the test clone's `clone-id` holds, with the device and inode it was drawn for (ADR-3.2). */
 const CLONE_ID = '0123456789abcdef0123456789abcdef'
 const PORT = 41234
-/** The key the test engine's `engine.json` names, which it proves as the engine does (UG-21.1). */
+/** The key the test engine's `engine.json` names, which it proves as the engine does. */
 const KEY = '6b'.repeat(32)
 
 const REPLY = {
@@ -28,7 +28,7 @@ const RESOLVED: Record<string, { path: string; line: number }> = {
   'QA-1': { path: 'docs/a file#1.md', line: 7 },
 }
 
-/** The addresses that open nothing and that the engine classifies (UG-5.1, what reads grey or red): refused where check refuses them, retired with their file gone. An address in neither map, `QA-9999`, the engine leaves unclassified, as a provisional id. */
+/** The addresses that open nothing and that the engine classifies (what reads grey or red): refused where check refuses them, retired with their file gone. An address in neither map, `QA-9999`, the engine leaves unclassified, as a provisional id. */
 const BROKEN: Record<string, 'refused' | 'retired'> = {
   'QA-404': 'refused',
   'QG-3': 'retired',
@@ -44,7 +44,7 @@ const CITATION = /(?<![A-Za-z0-9_-])(?:QA|QG)-[1-9][0-9]*(?:\.[A-Za-z0-9][A-Za-z
  * default, `HOST_PATH`; `files` the regular files the host holds, `PROGRAMS` when absent; `gits` each program git was
  * run by; `toasts` what the mod said in a toast. `squatter`: what listens on the
  * engine's port is not the engine, and answers every request well formed and without the engine's proof, `received`
- * holding each body it read (UG-21.1, AC-241); `unprovenLinks`: the engine proves its key on `/v1/door` and a peer
+ * holding each body it read (AC-241); `unprovenLinks`: the engine proves its key on `/v1/door` and a peer
  * that does not answers `/v1/text-links`, as when the engine died between the two connections. `cloneId`: the clone id
  * of the clone the engine serves, `CLONE_ID` when absent; another is the engine of another clone, whose `engine.json`
  * a copied clone carries (ADR-3.2).
@@ -779,7 +779,7 @@ test('a retired address takes the italic mark no neighbour holds, and stays plai
   await ui.unmount()
 })
 
-// -- the client authenticates its engine (UG-21.1, AC-241) --------------------------------------------------------------
+// -- the client authenticates its engine (AC-241) -----------------------------------------------------------------------
 
 test('the test engine computes HMAC-SHA256 as RFC 4231 and Python do', async () => {
   // RFC 4231, section 4, test cases 1 to 4 (HMAC-SHA-256).

@@ -803,7 +803,7 @@ LOOKUP_READ = ("- The short brief is where to read, not what to answer: read the
                "them, page by page from a truncation record's `next_offset`.")
 
 
-def test_the_lookup_skill_says_a_brief_is_where_to_read(world):
+def test_ac548_the_lookup_skill_says_a_brief_is_where_to_read(world):
     """AC-548: the `tessera-lookup` skill `tessr setup agents` writes holds `LOOKUP_MAP` in its first bullet,
     in place of the sentence on counts it held, and its second bullet begins `LOOKUP_READ`, the rest unchanged."""
     repo = set_up(world)

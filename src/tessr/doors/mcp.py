@@ -1,4 +1,4 @@
-"""`tessr system mcp`: the Model Context Protocol over stdio, a thin client of the clone's engine (UG-6.4). It reads and
+"""`tessr system mcp`: the Model Context Protocol over stdio, a thin client of the clone's engine. It reads and
 writes newline-delimited JSON-RPC 2.0 messages and serves two protocol eras (UGD-6): the current revision,
 whose every request carries its version and capabilities in `_meta`, and the handshake revisions, opened by
 `initialize`; the first request fixes the era of the process. It maps each tool call to one engine request carrying
@@ -233,7 +233,7 @@ def _schema_failure(name: str, arguments: Any) -> TesseraError | None:
 
 
 def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
-    """`brief`'s rule across its arguments (UG-6.4): `offset` reads the one list `list` names, and `list` reads it
+    """`brief`'s rule across its arguments: `offset` reads the one list `list` names, and `list` reads it
     from the long brief, so `offset` without `list` and `list` with `short` are refused."""
     if "offset" in arguments and "list" not in arguments:
         return fail("E-CLI-USAGE", "brief.offset", "offset reads the one list that list names",
@@ -246,7 +246,7 @@ def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
 
 
 def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tuple[str, str, dict[str, Any]]:
-    """The one engine request a tool call maps to (UG-6.4's table): its method, path and body, with the
+    """The one engine request a tool call maps to: its method, path and body, with the
     admission's bounds."""
     tree = arguments.get("tree", "worktree")
     if name == "kinds":
@@ -286,7 +286,7 @@ def launch_name(client: str | None) -> str:
 
 
 def server_info() -> dict[str, str]:
-    """The MCP `serverInfo` (UG-6.4): the server's name and the product's version (AC-269)."""
+    """The MCP `serverInfo`: the server's name and the product's version (AC-269)."""
     return {"name": "tessera", "version": product_version()}
 
 _EOF = object()
@@ -491,7 +491,7 @@ class Server:
         self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
 
     def _admit(self, era: str, info: Any) -> Admission:
-        """The admission (UG-6.4) on the launch name: one `POST /v1/door/admit`, the session's first one introduced
+        """The admission on the launch name: one `POST /v1/door/admit`, the session's first one introduced
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
         reached."""
         try:
@@ -702,7 +702,7 @@ def main(client: str | None) -> int:
             return exc.exit_code
         if terminal:
             log.notice(NOTICE)
-        build_digest()  # the door's build, taken before its first message (UG-21.1, a stale client)
+        build_digest()  # the door's build, taken before its first message (a stale client)
         server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log)
         try:
             status = interrupt.serve(log, server.run)

@@ -60,7 +60,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   A spelling a declaration lists as an alias is matched in class 2; any other variant reaches the hint through
   class 4 only. The
   four classes are all: the catalogue lines once planned as a fifth were retired with the knowledge cache.
-- **The project's own Entry is never an item unless its Address is written** (decided on 2026-12-11, not built). A
+- **The project's own Entry is never an item unless its Address is written** (decided and built on 2026-12-11). A
   Global entry one of whose names or aliases has the slug of `project.name`, under the project's slug policy, is the
   project's own Entry: it is no item of the name, title or near classes, nor a candidate of the near class, and an
   address-shaped span that names it is still an item of class 1. The Entry is left out whole, by every name it
@@ -157,7 +157,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
 
   Each item is an Address, its title in double quotes, and in parentheses why it matched, quoting the prompt's
   span, never the node's text. The header is fixed text: it names the note as pointers, the command that shows where
-  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (decided, not built): it said "read one
+  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (built that day): it said "read one
   with tessr brief <address or name> before relying on it", which an agent given a declared name's row took as leave
   to answer from the brief; it now says that the brief shows where each is written and that the answer comes from
   those lines (ADR-10.2, the short brief of a row). The header's text is fixed by AC-548, which ADR-12 lists, since
@@ -166,7 +166,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
   up at a deadline of 1 000 ms counted from its own start. When no engine runs it requests a start (ADR-3) and
-  waits for it no later than that deadline. *Amended* on 2026-12-13 (decided, not built): it printed nothing at the
+  waits for it no later than that deadline. *Amended* on 2026-12-13: it printed nothing at the
   deadline, on a refusal and when no engine answered, and did not wait for the start it requested; at a Tessera
   clone it now prints one line saying why no hint came (section 2.4). The plugin's hook declares `timeout` 2 (seconds)
   as a backstop,
@@ -295,7 +295,7 @@ window. Four rules close it:
   is the complete one. Past the bound the answer is partial. The build pauses before each document while a hint is
   answered, and parses the titles before it records the token sets, so the prompt that finds the build complete pays for
   neither (measured 2026-11-04).
-- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13 (decided, not built): it is a
+- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13: it is a
   subsequence of the whole answer, and its note says it is partial and why (section 2.4). It holds the address and name
   classes only, neither
   the title class nor the near class. Near is left out because it reads the spans the title class matched. The
@@ -408,20 +408,57 @@ of it. A plural
   longest name in tokens first, from the left (N7), the path rule (N4), and the span quoting the prompt's words, its
   why `name "<span>"`. Plurals need no table, so a partial answer holds them.
 - **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
-  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
-  already read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count
-  (section 2.1) is 0. A declared name or alias matches by misspelling when its tokens occur contiguous in the prompt,
-  each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string alignment:
-  one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which has at
-  least 6 code points and the same first code point. Distances are over the code points of the pinned slug's
-  tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its
-  why `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come
-  after the class's other items, in prompt order, ties by Address; one item per Address, its first class, as
-  everywhere.
+  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class already
+  read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count (section 2.1) is
+  0. *Amended* on 2026-12-13 (decided, not built): no resolving Entry's document writes it in prose, as **The guard
+  reads prose** below reads it. A declared name or alias matches by misspelling when its tokens occur contiguous in the
+  prompt, each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string
+  alignment: one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which
+  has at least 6 code points and the same first code point. Distances are over the code points of the pinned slug's
+  tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its why
+  `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come after the
+  class's other items, in prompt order, ties by Address; one item per Address, its first class, as everywhere.
 - **What every name class leaves out.** The project's own Entry (section 2) is neither matched in its plural nor
   offered for a misspelling.
 - **Citations do not change.** A plural or a misspelling is never a Citation (ADR-23.2.7): this section is the
   Prompt hint's alone, a pointer and never an edge.
+- **The guard reads prose** (decided on 2026-12-13, not built). A word counts as written for the guard only where a
+  resolving Entry's document writes it outside markdown code (a backtick span, a fenced or indented block) and outside
+  a double-quoted span, from one `"` to the next within one paragraph, across its line breaks. A word the documents
+  only quote or show as code is mentioned, not used, and guards nothing. The guard reads its own record per document,
+  the token set of its prose, keyed as the token set of section 2.1 is. The anchor counts of section 2.1 keep reading
+  every word, so no title match changes.
+  - **The problem.** The documents that specify the rule quote its example. On 2026-12-13, at public main, the
+    acceptance criteria, this record and both chapters of the User guide on the hint write "adress", each time in
+    backticks or double quotes, so in Tessera's own repository "adress" names nothing: the prompt this section was
+    decided for, "how does tessera work? … or the adress is resolved automatically?", gets an empty hint. With its 30
+    mentions rewritten in a scratch copy, the same prompt names Address, `did you mean, for "adress"`. The same effect
+    runs the
+    other way: 9 English words the measurement below lists as false items (`penning`, `unsound`, `lodger`, …) are
+    guarded in Tessera's repository only because this record quotes them, so the repository where the rule is
+    developed hides its own false rate.
+  - **Why.** The guard exists because a repository's prose holds its ordinary words. A quoted or code span holds the
+    words a document talks about: an example, an identifier, a misspelling, a prompt. Reading them as used words lets
+    a document about a word switch the rule off for it, and the repositories that document their vocabulary most
+    are the ones that lose most.
+  - **Measured** on 2026-12-13 over Tessera's tree at public main, its 125 registry files read whole: 7 151 distinct
+    tokens, 6 010 of them written in prose. 680 tokens of at least 6 code points are written only in code or quotes;
+    15 of them are one edit from a declared name's token of at least 6 code points with its first code point, and
+    lose the guard. They are `adress` (Address), the misspellings `ledgre`, `ledgerx` and `ledgerz` (Ledger), `tesera`
+    (the project's own Entry, left out anyway), and 10 English words: `coordinated`, `divest`, `ledges`, `lodger`,
+    `penning`, `remover`, `retiree`, `roofed`, `rotted` and `unsound`. 9 of the 10 are written only in this record's
+    lists of false items, and `ledges` only in a criterion's fixture.
+  - **What breaks if this is wrong.** Those 10 words, typed in a prompt's prose in Tessera's repository, are offered
+    a name as a near miss, as they would be in any repository that never writes them: the false rate the rules above
+    were measured for, no longer hidden here. In an adopter's repository, a word written only as an identifier in
+    backticks (a command, a field) is now unguarded; typed in prose, one edit from a name, it is offered that name. A
+    stray `"` pairs with the next one in its paragraph and hides the prose between them from the guard, which only
+    loosens the guard for that paragraph's words.
+  - **Alternatives rejected.** The documents stop writing the misspelling: every new example switches the rule off
+    again for its word, and the criteria must write the prompts they test. Leaving out the documents of the
+    registries that specify the hint: a rule that knows which documents describe it holds only in Tessera's
+    repository. Excluding code but not quotes: the criteria quote their prompts in double quotes, so "adress" stays
+    guarded.
 
 **Why these rules.**
 
@@ -489,7 +526,7 @@ for good: that is a choice about the lexicon, not about the hint.
 - **A misspelling of 5 code points names nothing.** `ledgr` for Ledger names nothing, and a name of 5 code points
   (`Store`, `Proxy`, `Arena`) is offered for no misspelling. Quoted, `"ledgr"` is still offered Ledger (section 2.3).
 - **The answer depends on every document's words**, as section 2.1's anchors already do: a document that starts to
-  write "adress" removes the item. The title table's key already holds every resolving Entry's blob.
+  write "adress" in its prose removes the item. The title table's key already holds every resolving Entry's blob.
 - **A pasted log or code outside markdown code** is prose to the rule, and an identifier one edit from a name, never
   written in the repository, is offered.
 - **A plural that is another word**: `rags` for RAG, `landes` (French) for Land. One item, labelled with the word.
@@ -608,7 +645,7 @@ agrees with the build's filtered items on every word of the English list on all 
 
 ### 2.4. A hint that is not the whole answer says so
 
-*Decided on 2026-12-13, not built (AC-559).*
+*Decided and built on 2026-12-13 (AC-559).*
 
 **The problem.** A prompt's hint is either the whole answer, the function of section 2's inputs, or less than it,
 and today the less is silent: the note keeps its form with fewer items, and no answer prints nothing. An agent

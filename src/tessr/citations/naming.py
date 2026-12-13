@@ -35,7 +35,7 @@ import hashlib
 import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from .. import quantity
 from ..config.config import DesiredState
@@ -506,13 +506,14 @@ def names_key(oid: str, prefixes: list[str], digest: str, scopes: tuple[str, ...
 
 
 def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names: NameSet,
-               only: set[str] | None = None) -> CitationTable:
+               only: set[str] | None = None, between: Callable[[], None] | None = None) -> CitationTable:
     """`table` with its name rows (ADR-23.2.8): every markdown file of its scope, or of it those `only` names (`check
     --changed`, whose judgement keeps a name citation only in a changed file, since the address it cites is the
     global registry's, never a changed node of a registry), answered by its names record, keyed by its object
     (`names_key`); a miss scans the file with the scope record its address scan wrote and the spans its address
     record claims, reading the bytes the table's scan did not, every blob in one batch, and parsing only a blob whose
-    scope is recorded nowhere. `prefixes` are the table's own."""
+    scope is recorded nowhere. `prefixes` are the table's own. `between`, when given, runs before each file scanned:
+    the Prompt hint's background build pauses there while a hint is answered (ADR-22.2.4)."""
     sources = table.sources
     paths = sorted((path for path in table.blobs if path.endswith(".md") and (only is None or path in only)),
                    key=lambda path: path.encode("utf-8", "surrogateescape"))
@@ -538,6 +539,8 @@ def with_names(git: Git, index, table: CitationTable, prefixes: list[str], names
     unread = sorted({table.blobs[path] for path in missing if path not in sources.data})
     found = git.read_objects(unread) if unread else {}
     for path in missing:
+        if between is not None:
+            between()
         oid = table.blobs[path]
         data = sources.data.get(path)
         if data is None and found.get(oid):
@@ -648,14 +651,15 @@ def granted_head(registry, counter: int, rows: tuple, bound: tuple) -> ledger.Le
                              names=ledger.with_names((), list(bound)))
 
 
-def creation(git: Git, index, state: DesiredState, tree, floor: int | None, coordinate: str | None) -> Creation:
+def creation(git: Git, index, state: DesiredState, tree, floor: int | None, coordinate: str | None,
+             between: Callable[[], None] | None = None) -> Creation:
     """The global ledger's creation on `tree` (ADR-23.2.6), for convergence (on the default branch's commit) and for
     the projection of the absent ledger: the bindings `creation_bindings` grants, refused as it refuses, then
     the declaring rows of `tree` the tree accepts (`creation_rows`, judged against those bindings), and a commit authored by Tessera's fixed identity whose message records, for each name it binds, the citations the
     name scan finds in `tree` (`preview`, the scan `check` runs), `at <coordinate>`, the default-branch commit the
     creation is a function of. Each granted row's grant day is that commit's committer day, or, while the default
     branch has no commit, the day of the commit being made (`next_commit_day`), as a registry's initialisation reads
-    it."""
+    it. `between`, when given, runs before each file the scans read (`citation_table`, `with_names`)."""
     registry = state.names
     counter, rows, bound = creation_bindings(git, state, floor)
     judgement = judge_names(git, state, granted_head(registry, counter, rows, bound), tree, index)
@@ -663,8 +667,9 @@ def creation(git: Git, index, state: DesiredState, tree, floor: int | None, coor
     rows, bound = rows + declared, bound + named
     day = None if not rows else committer_day(git, coordinate) if coordinate is not None else next_commit_day(git)
     names = name_set(state, judge_names(git, state, granted_head(registry, counter, rows, bound), tree, index))
-    table = citation_table(git, tree, state, index, {})
-    previews = preview(git, with_names(git, index, table, state.prefixes(), names), [item.name for item in bound])
+    table = citation_table(git, tree, state, index, {}, between=between)
+    previews = preview(git, with_names(git, index, table, state.prefixes(), names, between=between),
+                       [item.name for item in bound])
     record = "".join(f'bind "{item.name}" to {registry.entry_id(binding.number)}: {item.counts()} at {coordinate}\n'
                      for item, binding in zip(previews, bound))
     built = ledger.build_initial(git, registry.key, registry.prefix, counter, list(rows), day, bound, record,

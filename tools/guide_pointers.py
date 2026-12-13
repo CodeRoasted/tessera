@@ -6,9 +6,9 @@ guide (UGD) instead.
 
     python3 tools/guide_pointers.py [--json]
 
-A citation inside backticks cites nothing and is not counted. It prints one line per citation, `path:line: UG-<n>`,
-then their count, and exits 1 when there is any. With `--json` it prints them as a list instead. It writes
-nothing."""
+A citation inside backticks cites nothing and is not counted, a span of them read across the line breaks of its
+unit. It prints one line per citation, `path:line: UG-<n>`, then their count, and exits 1 when there is any. With
+`--json` it prints them as a list instead. It writes nothing."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 ROOTS = ("src", "tests", "tools", "ci")
 CITATION = re.compile(r"(?<![\w`-])UG-[1-9][0-9]*(?:\.[0-9a-z][0-9a-z-]*)*(?![\w-])")
-CODE = re.compile(r"`[^`\n]+`")
+CODE = re.compile(r"`[^`]+`")
 
 
 def units(path: Path) -> list[tuple[int, str]]:

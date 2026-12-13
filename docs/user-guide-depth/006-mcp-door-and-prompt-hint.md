@@ -575,3 +575,40 @@ JSON object, its `systemMessage` for you and its `hookSpecificOutput.additionalC
 A clone's name is cut at 64 bytes, and at most 10 are named, then `(+<k> more)`. The notice holds at most 96 bytes:
 a long name is cut further until it fits. With one clone, the hook also requests its engine's start without waiting.
 Inside a clone, and in a folder with no Tessera clone here or below, it prints nothing.
+
+### 8.4. When the hint is not the whole answer
+
+A hint is whole, partial or absent, and only the whole answer is silent about itself: a whole answer that names
+nothing prints nothing.
+
+A partial answer's items are some of the whole answer's, with the same fields and in the same order, and never one the
+whole answer would not hold. Its note ends with its reason's line, and its notice with its reason's part; with no item,
+the note is the header and that line, and the notice that part alone.
+
+| Reason | When | Note's last line | Notice's last part |
+|---|---|---|---|
+| `unfetched` | the clone has a remote and no declared Registry's Ledger: its ledgers were never fetched | `- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch` | `partial, ledgers never fetched` |
+| `reading` | the engine has not yet read every document of the tree: the title table, or, where the Global registry has no Ledger, its creation | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` | `partial, still reading` |
+
+An `unfetched` answer holds no item. A `reading` one holds the address and name classes while the title table is
+built, and the address class alone, without the Global registry's Addresses, while its creation is read. The engine
+builds both in the background, the creation first, and the prompts after it get the whole answer. `tessr brief`, on
+the command line or through the MCP door, has no deadline.
+
+`tessr system hint --json` carries `"partial"`, `"partial_reason"`, the reason or `null`, and `"missing"`, the classes
+the answer lacks in class order: `["address", "name", "title", "near", "unresolved"]` under `unfetched`, `["title",
+"near", "unresolved"]` while the title table is built, `["name", "title", "near", "unresolved"]` while the Global
+registry's creation is read, and `[]` when whole.
+
+With no engine running, the hook starts one and waits for it within its deadline of 1,000 ms. At a Tessera clone, when
+no answer comes, it prints one JSON object of one note line and one notice:
+
+| Case | `additionalContext` | `systemMessage` |
+|---|---|---|
+| no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
+| the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
+| the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+| no request could reach an engine: the OS refused its start, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
+
+It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
+no Tessera clone.

@@ -2914,12 +2914,12 @@ starts, and `next` is `let this command create a TCP socket, which is how it rea
 it again`. With none running, none runs after the command and `engine.log` gains no line; with one running, it receives
 no request from the command and still serves the next one, sent without the shim. A connection that is refused, reset or
 timed out is still tried again within the start deadline, as above. The completion callback, in such a process, exits 0
-and prints what it prints for an engine that does not answer; the hook door exits 0 and prints (decided, not built), at
-a Tessera clone, the absent answer's line for an engine that cannot be reached (AC-559); neither starts an
-engine. `tessr system engine stop` with no engine running answers as it does without the shim. On the machine of AC-188,
-`tessr status` run with no `SYSTEMROOT` in its environment fails the same way with no shim, its `found` naming
-`[WinError 10106]` and ending `, with no SYSTEMROOT in this command's environment`, its `next` `set SYSTEMROOT to the
-Windows directory (C:\Windows on most machines) in the environment that runs this command, then run it again`.
+and prints what it prints for an engine that does not answer; the hook door exits 0 and prints, at a Tessera clone, the
+absent answer's line for an engine that cannot be reached (AC-559); neither starts an engine. `tessr system
+engine stop` with no engine running answers as it does without the shim. On the machine of AC-188, `tessr status` run
+with no `SYSTEMROOT` in its environment fails the same way with no shim, its `found` naming `[WinError 10106]` and
+ending `, with no SYSTEMROOT in this command's environment`, its `next` `set SYSTEMROOT to the Windows directory
+(C:\Windows on most machines) in the environment that runs this command, then run it again`.
 
 ## AC-184 — One commit, one verdict, whatever the clone judged before
 
@@ -3240,7 +3240,7 @@ that reads one, at most 5 items, each an Address, its title in quotes (cut at 96
 then `(+3 not shown)`, all at most 1 024 bytes; whose `hookSpecificOutput.hookEventName` is `UserPromptSubmit`; and
 whose `systemMessage` is one line that counts every match of the note and names every near miss of the note once, in the
 note's order. No node text appears in either. For a prompt that matches nothing and holds no address-shaped span, in a
-whole answer (decided, not built), standard output is empty: zero bytes, no notice.
+whole answer, standard output is empty: zero bytes, no notice.
 
 The notice:
 - **Its form.** The matches, the items of the address, name and title classes, read `tessr: <N> relevant: <item>;
@@ -3302,18 +3302,18 @@ GLOBAL-<a>?` gives `tessr: 1 relevant`, and `GLOBAL-<a> and DR-50` gives `tessr:
 ## AC-203 — The Prompt hint never blocks a prompt
 
 The hook door exits 0 with empty standard error in each case: no engine running (and an engine is then running within
-the start timeout, the door having waited for it no later than its 1 000 ms deadline, decided, not built), an engine
-answering after that deadline, a refusal, an internal error of the engine, an engine that cannot be reached, invalid
-JSON on standard input, a prompt that is not UTF-8, a missing configuration. Its standard output is empty for invalid
-JSON, a prompt that is not UTF-8 and a missing configuration; in the other cases (decided, not built) it is the absent
-answer's note and notice that AC-559 fixes, an internal error read as a refusal with its code. Its output
-never holds a `decision` field. The generated plugin hooks file declares both hooks with a `timeout` of 2 and no
-`onFailure`, and passes the validated Claude Code version's plugin validation.
+the start timeout, the door having waited for it no later than its 1 000 ms deadline), an engine answering after that
+deadline, a refusal, an internal error of the engine, an engine that cannot be reached, invalid JSON on standard input,
+a prompt that is not UTF-8, a missing configuration. Its standard output is empty for invalid JSON, a prompt that is
+not UTF-8 and a missing configuration; in the other cases it is the absent answer's note and notice that
+AC-559 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
+The generated plugin hooks file declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated
+Claude Code version's plugin validation.
 
 The deadline is one instant, as AC-363 states it for the completion callback, which reads through the same primitive.
 Against a test engine that gives its go-ahead and then sends its answer one byte every 400 ms, for longer than the suite
-waits for any command, the hook door has exited 0 while bytes are still to come, its standard output (decided, not
-built) the absent answer's for an engine that did not answer by the deadline and its standard error empty.
+waits for any command, the hook door has exited 0 while bytes are still to come, its standard output the absent answer's
+for an engine that did not answer by the deadline and its standard error empty.
 
 ## AC-204 — The Prompt hint is a deterministic read
 
@@ -3323,11 +3323,11 @@ cut at a code-point boundary. Every ref, the git index and the working tree are 
 prompt's text appears in no file under the git directory afterwards. A hint may add derived-index records computed from
 the Judged tree's documents alone, keyed by their content, and a record already present is byte-unchanged; once the
 records for the tree exist, a hint leaves the records byte-unchanged. When the documents without records exceed 256 KiB,
-or (decided, not built) the Global registry's creation the answer needs is not in the Derived index, the answer is
-partial, as AC-559 states; byte-identity is of whole answers, and of partial answers with the same `"partial_reason"`
-and `"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint`, and `POST
-/v1/session` (decided, not built), is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row
-of the engine's endpoint table, and a path the engine does not serve.
+or the Global registry's creation the answer needs is not in the Derived index, the answer is partial, as AC-559 states;
+byte-identity is of whole answers, and of partial answers with the same `"partial_reason"` and `"missing"`. A request
+carrying the hint's door header to any method and path but `POST /v1/hint`, and `POST /v1/session` (decided, not built),
+is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and
+a path the engine does not serve.
 
 ## AC-205 — The Prompt hint's latency is measured
 
@@ -13019,8 +13019,6 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 
 ## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
-Decided, not built: the short brief of a row lists what the row cites.
-
 The fixture is a repository in local mode with a directory Registry `doc`, prefix `DOC`, whose Entry `DOC-2` holds the
 section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table declares two names:
 `Widget` (`LEX-1`), whose row's meaning writes `Widget`, then `Gadget`, then `DOC-2.1`, then `DOC-2.1` again, and
@@ -13057,8 +13055,6 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
 
 ## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
 
-Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
-
 - **The hint's header** is, byte for byte, `tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.`. The note of every prompt of AC-202's tests changes in that line
   alone, and no notice changes.
 - **The MCP door's instructions** hold, in place of the sentence on `brief` they hold today, the sentences
@@ -13073,8 +13069,6 @@ Decided, not built: the hint's header, the wording of `brief`, and the plugin's 
   <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
 
 ## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
-
-Decided, not built: the hint leaves out the project's own Entry.
 
 The fixture is a repository in local mode whose `.tessera/registries.toml` holds `[project] name = "widget"`, with a
 directory Registry `doc`, prefix `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table
@@ -13136,11 +13130,17 @@ table is complete.
   near item of a quoted span), then `LEX-1`, span `adress`. "the address and the adress" answers `LEX-1` once, class
   `name`.
 - **The project's own Entry stays out.** "the widgte" prints nothing.
+- **A word the repository only quotes or shows as code is no word** (decided, not built). With `DOC-1`'s text
+  extended by a paragraph that writes `` `adress` ``, a double-quoted span that opens on one line and closes on the
+  next, holding `adress` on the second, and a fenced block holding `adress = 1`, "or the adress is resolved
+  automatically?" still answers `LEX-1`, span `adress`. With `DOC-1` writing "the adress is resolved" in its prose, it
+  prints nothing.
 - **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
-  answers no item (decided, not built).
+  answers no item.
 - **It fails on the code before it.** On a build without this rule, "or the adress is resolved automatically?" and
   "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
-  `LEX-2` and "print the lable" answers `LEX-3`.
+  `LEX-2` and "print the lable" answers `LEX-3`. On a build whose guard reads every word of a document (decided, not
+  built), the extended `DOC-1` makes "or the adress is resolved automatically?" print nothing.
 
 ## AC-552 — A command run in a folder that is no Tessera clone reads the one Tessera clone below it
 
@@ -13295,7 +13295,7 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
   nothing.
 - **In order with the other near items.** `Explain "Ledgr" and the adress` answers `LEX-2`, span `Ledgr`, then `LEX-1`,
   span `adress`.
-- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` answers no item (decided, not built).
+- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` answers no item.
 - **A refused brief still suggests.** `tessr brief thanks` is refused `E-BRIEF-TERM`, and its `did you mean:` line
   names `tessr brief Tasks`.
 - **It fails on the code before it.** On the build this criterion amends, `"thanks"`, `"Thanks"` and `"talks"` answer
@@ -13306,8 +13306,8 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
 
 ## AC-559 — A Prompt hint that is not the whole answer says so, and why
 
-Decided, not built: a partial or absent Prompt hint says so and why, and the hook waits within its deadline for the
-engine start it requests.
+A partial or absent Prompt hint says so and why, and the hook waits within its deadline for the engine start it
+requests.
 
 The fixture is a repository with a remote, whose directory Registry `doc`, prefix `DOC`, holds `DOC-1` titled `Notes`
 and `DOC-2` titled `Brief of a commit`, and whose Global registry, prefix `LEX`, declares `Ledger` (`LEX-1`), each

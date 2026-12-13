@@ -548,7 +548,8 @@ The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> 
 ### 13.12. `POST /v1/hint`
 
 The request is `{"text", "tree": "worktree"}`. The answer is `{"coordinate", "items": [{"address", "title", "class",
-"span", "why", "superseded_by", "cut", "anchor", "global"?}], "not_shown", "partial"}` (`tessr help system hint`).
+"span", "why", "superseded_by", "cut", "anchor", "global"?}], "not_shown", "partial", "partial_reason", "missing"}`
+(`tessr help system hint`, UGD-6.8.4).
 
 ### 13.13. `POST /v1/locate`
 
