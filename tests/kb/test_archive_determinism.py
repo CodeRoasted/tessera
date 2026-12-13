@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 from support.kb import FIXTURES, graph, public, sha256, unzipped
-from support.world import REPO
+from support.world import REPO, write_lf
 from tessr.foundation.wire import ledger_digest
 
 GOLDEN = FIXTURES / "view-public-remove.manifest.json"
@@ -39,7 +39,7 @@ def exported(directory: Path, policy: str, env: dict[str, str], clock: str) -> b
     """The bytes the export of view `public` writes in a process of its own, from the view fixture's canned graph, run
     in `directory` with `env`, its clock reading `clock`, one of `CLOCKS`."""
     directory.mkdir()
-    (directory / "views.toml").write_text(policy, encoding="utf-8")
+    write_lf(directory / "views.toml", policy)
     program = CLOCK.format(seconds=CLOCKS[clock])
     done = subprocess.run([sys.executable, "-c", program, str(FIXTURES / "view.graph.json")],
                           cwd=directory, capture_output=True, encoding="utf-8",

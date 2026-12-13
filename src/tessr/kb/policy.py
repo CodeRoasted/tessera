@@ -16,7 +16,7 @@ from typing import Any
 
 from urllib.parse import urlsplit
 
-from . import refused as kb_refused
+from .refusal import refused as kb_refused
 from ..foundation.errors import TesseraError
 
 SCHEMA = 1

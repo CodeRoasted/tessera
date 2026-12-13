@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from support.world import REPO
+from support.world import REPO, write_lf
 from tessr.foundation.errors import TesseraError
 
 FIXTURES = REPO / "tests/fixtures/kb"
@@ -113,7 +113,7 @@ class Exporter:
         from tessr.doors.cli import _run
 
         self.answer = graph(answer) if isinstance(answer, str) else answer
-        (self.directory / policy_file).write_text(policy, encoding="utf-8")
+        write_lf(self.directory / policy_file, policy)
         args = ["kb", "export", *argv] + ([] if "--out" in argv or "--plan" in argv else ["--out", out])
         self.capsys.readouterr()
         code = _run(args)

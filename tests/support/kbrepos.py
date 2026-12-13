@@ -3,7 +3,7 @@ the exporter's unit tests read (`tests/fixtures/kb/*.graph.json`) taken from the
 
 A sandbox pins git's identity and configuration and the author and committer dates of every commit, so two builds
 give graphs that differ by their coordinates and fingerprints alone (`content`). `python3 tests/support/kbrepos.py`,
-run by the interpreter whose `tessr` answers, writes the canned graphs; test_kb_canned_graphs.py builds the same
+run by the interpreter whose `tessr` answers, writes the canned graphs; test_export_canned_graphs.py builds the same
 repositories and proves every canned graph's content equals the live answer's.
 
 This repository reads its tests' text whole: a token of a scope it does not declare is spelled with `SEP`

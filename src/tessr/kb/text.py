@@ -13,7 +13,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from . import refused
+from .refusal import refused
 from .container import FORMAT, MANIFEST, MEMBERS, README, TEXT
 
 NOTICE_BYTES = 400_000
