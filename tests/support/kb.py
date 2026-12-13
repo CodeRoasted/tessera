@@ -135,18 +135,19 @@ def public(dangling: str | None = None, **more: str) -> str:
 
 
 def raw_zip(entries: list[tuple[str, bytes]], *, gaps: dict[int, bytes] | None = None, before_cd: bytes = b"",
-            comment: bytes = b"", sizes: dict[str, int] | None = None, stored: bool = False) -> bytes:
+            comment: bytes = b"", sizes: dict[str, int] | None = None, stored: bool = False,
+            crcs: dict[str, int] | None = None) -> bytes:
     """A zip of `entries` (name, bytes), written record by record: each local entry, then `gaps[i]` after entry i,
     then `before_cd`, the central directory, and the end record with `comment`. `sizes` states, for a name, the
-    inflated size both records declare in place of its true one."""
-    gaps, sizes = gaps or {}, sizes or {}
+    inflated size both records declare in place of its true one, `crcs` the CRC-32."""
+    gaps, sizes, crcs = gaps or {}, sizes or {}, crcs or {}
     body, central = b"", b""
     for index, (name, data) in enumerate(entries):
         packed = data if stored else zlib.compress(data, 9)[2:-4]
         method = 0 if stored else 8
         size = sizes.get(name, len(data))
         raw_name = name.encode()
-        fields = (method, 0, 0x21, zlib.crc32(data), len(packed), size, len(raw_name))
+        fields = (method, 0, 0x21, crcs.get(name, zlib.crc32(data)), len(packed), size, len(raw_name))
         local_at = len(body)
         body += struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, 0, *fields, 0) + raw_name + packed + gaps.get(index,
                                                                                                              b"")

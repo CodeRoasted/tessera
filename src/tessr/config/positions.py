@@ -5,10 +5,7 @@ global entry, and a finding about one of them is located at the line of `.tesser
 of every string value, an array's element by its index, to where its content is written: the 1-based line and the
 0-based character offset in that line of its first character, and the 1-based line and the 0-based character offset
 in that line past its last character. Every form of TOML key and table is followed: a table header, an array of tables (each element by its index),
-a dotted key, an inline table and an array, nested in any way.
-
-`key_lines` reads the same walk and maps the key path of every key and table header the document writes to the
-1-based line it is written on: a refusal of a key names its line."""
+a dotted key, an inline table and an array, nested in any way."""
 
 from __future__ import annotations
 
@@ -32,7 +29,6 @@ class _Reader:
         self.at = 0
         self.line_starts = [0] + [match.end() for match in re.finditer("\n", text)]
         self.found: dict[Path, Position] = {}
-        self.keys: dict[Path, int] = {}
 
     def where(self, at: int) -> tuple[int, int]:
         low, high = 0, len(self.line_starts) - 1
@@ -82,10 +78,7 @@ class _Reader:
             start += 2 if self.text.startswith("\r\n", start) else 1
         return (content if raw else _unescaped(content, len(quote) == 3)), start, end
 
-    def key(self, table: Path = ()) -> list[str]:
-        """The key that starts here, its dotted parts; each prefix of it below `table` is recorded at the line it
-        starts on, the first writing of a path kept."""
-        line = self.where(self.at)[0]
+    def key(self) -> list[str]:
         parts = []
         while True:
             self.blank(False)
@@ -95,7 +88,6 @@ class _Reader:
                 match = _BARE.match(self.text, self.at)
                 parts.append(match.group(0))
                 self.at = match.end()
-            self.keys.setdefault(table + tuple(parts), line)
             self.blank(False)
             if self.peek() != ".":
                 return parts
@@ -137,7 +129,7 @@ class _Reader:
                 self.at += 1
 
     def pair(self, table: Path) -> None:
-        parts = self.key(table)
+        parts = self.key()
         self.blank(False)
         self.at += 1
         self.blank(False)
@@ -177,23 +169,13 @@ def _within(named: Path, arrays: dict[Path, int]) -> Path:
 @lru_cache(maxsize=16)
 def string_positions(data: bytes) -> dict[Path, Position]:
     """Where `data`, a document that parses as TOML, writes each of its string values (the module's docstring)."""
-    return _walked(data).found
-
-
-def key_lines(data: bytes) -> dict[Path, int]:
-    """The line each key and table header of `data`, a document that parses as TOML, is written on (the module's
-    docstring)."""
-    return _walked(data).keys
-
-
-def _walked(data: bytes) -> _Reader:
     reader = _Reader(data.decode("utf-8"))
     table: Path = ()
     arrays: dict[Path, int] = {}
     while True:
         reader.blank(True)
         if reader.at >= len(reader.text):
-            return reader
+            return reader.found
         if reader.text.startswith("[[", reader.at):
             reader.at += 2
             named = _within(tuple(reader.key()), arrays)

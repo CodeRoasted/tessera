@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from support.kb import manifest_with, public, raw_zip
-from support.world import REPO
+from support.world import REPO, write_lf
 from tessr.kb.container import MEMBERS
 
 
@@ -44,7 +44,7 @@ def refused(done: subprocess.CompletedProcess, code: str) -> str:
 def test_ac327_verify_prints_the_files_sha256_equal_to_sha256sum_and_its_content_identity(written, tmp_path):
     done = verify(tmp_path, str(written.file))
     assert done.returncode == 0 and done.stderr == b"", done.stderr
-    summed = subprocess.run(["sha256sum", str(written.file)], capture_output=True, text=True).stdout.split()[0]
+    summed = subprocess.run(["sha256sum", str(written.file)], capture_output=True, encoding="utf-8").stdout.split()[0]
     identity = hashlib.sha256(written.members()["manifest.json"]).hexdigest()
     out = done.stdout.decode()
     assert f"  sha256     {summed}\n" in out and f"  identity   {identity}\n" in out, out
@@ -117,7 +117,7 @@ def test_ac580_the_load_bound_on_the_command_and_in_the_trust_file_refuses_a_mem
     stderr = refused(verify(tmp_path, str(written.file), "--max-load-bytes", "1000"), "E-KB-MEMBER")
     assert f"the member {big} declares more bytes than the load bound" in stderr and "at most 1000 bytes" in stderr
     trust = tmp_path / "trust.toml"
-    trust.write_text('schema = 1\nmax_load_bytes = 1000\n[files."public.kb.zip"]\ntrusted = true\n')
+    write_lf(trust, 'schema = 1\nmax_load_bytes = 1000\n[files."public.kb.zip"]\ntrusted = true\n')
     stderr = refused(verify(tmp_path, str(written.file), "--trust", str(trust)), "E-KB-MEMBER")
     assert "at most 1000 bytes" in stderr, stderr
     assert "E-CLI-USAGE" in refused(verify(tmp_path, str(written.file), "--max-load-bytes", "0"), "E-CLI-USAGE")
@@ -148,22 +148,22 @@ def test_ac583_trust_names_the_publisher_whose_pinned_key_verifies_the_signature
     sig = signed_beside(written.file, app)
     assert sig.name == "public.kb.manifest.json.sig"
     trust = tmp_path / "trust.toml"
-    trust.write_text(f'schema = 1\n[teams.lib]\nkey = "{lib_line}"\n[teams.app]\nkey = "{app_line}"\n')
+    write_lf(trust, f'schema = 1\n[teams.lib]\nkey = "{lib_line}"\n[teams.app]\nkey = "{app_line}"\n')
     done = verify(tmp_path, str(written.file), "--trust", str(trust))
     assert done.returncode == 0, done.stderr
     assert "  publisher  app\n" in done.stdout.decode(), done.stdout
     assert json.loads(verify(tmp_path, str(written.file), "--trust", str(trust), "--json").stdout)["publisher"] == "app"
-    trust.write_text(f'schema = 1\n[teams.lib]\nkey = "{lib_line}"\n')
+    write_lf(trust, f'schema = 1\n[teams.lib]\nkey = "{lib_line}"\n')
     assert "no key the trust file pins verifies" in refused(verify(tmp_path, str(written.file), "--trust",
                                                                    str(trust)), "E-KB-SIGNATURE")
-    trust.write_text(f'schema = 1\n[teams.app]\nkey = "{app_line}"\nscopes = ["other"]\n')
+    write_lf(trust, f'schema = 1\n[teams.app]\nkey = "{app_line}"\nscopes = ["other"]\n')
     assert "its scopes leave out" in refused(verify(tmp_path, str(written.file), "--trust", str(trust)),
                                              "E-KB-SIGNATURE")
     sig.unlink()
-    trust.write_text(f'schema = 1\n[teams.app]\nkey = "{app_line}"\n')
+    write_lf(trust, f'schema = 1\n[teams.app]\nkey = "{app_line}"\n')
     assert "carries no signature" in refused(verify(tmp_path, str(written.file), "--trust", str(trust)),
                                              "E-KB-SIGNATURE")
-    trust.write_text(f'schema = 1\n[teams.app]\nkey = "{app_line}"\n[files."public.kb.zip"]\ntrusted = true\n')
+    write_lf(trust, f'schema = 1\n[teams.app]\nkey = "{app_line}"\n[files."public.kb.zip"]\ntrusted = true\n')
     assert "  publisher  trusted\n" in verify(tmp_path, str(written.file), "--trust", str(trust)).stdout.decode()
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
@@ -174,7 +174,7 @@ def test_ac583_trust_names_the_publisher_whose_pinned_key_verifies_the_signature
 def test_ac583_a_trust_file_with_an_undeclared_key_or_an_rsa_line_refuses_e_kb_trust_naming_the_line(written,
                                                                                                      tmp_path):
     trust = tmp_path / "trust.toml"
-    trust.write_text('schema = 1\n\n[teams.app]\nkey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ app"\n')
+    write_lf(trust, 'schema = 1\n\n[teams.app]\nkey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ app"\n')
     stderr = refused(verify(tmp_path, str(written.file), "--trust", str(trust)), "E-KB-TRUST")
     assert stderr.startswith(f"tessr: error[E-KB-TRUST]: {trust}:4: teams.app.key"), stderr
 
@@ -182,8 +182,8 @@ def test_ac583_a_trust_file_with_an_undeclared_key_or_an_rsa_line_refuses_e_kb_t
 def test_ac580_not_before_after_the_files_commit_date_refuses_e_kb_stale_naming_both_dates(written, tmp_path):
     committed = written.manifest()["stamp"]["committed"]
     trust = tmp_path / "trust.toml"
-    trust.write_text('schema = 1\nnot_before = "2999-01-01"\n[files."public.kb.zip"]\ntrusted = true\n')
+    write_lf(trust, 'schema = 1\nnot_before = "2999-01-01"\n[files."public.kb.zip"]\ntrusted = true\n')
     stderr = refused(verify(tmp_path, str(written.file), "--trust", str(trust)), "E-KB-STALE")
     assert "2999-01-01" in stderr and committed in stderr, stderr
-    trust.write_text(f'schema = 1\nnot_before = "{committed[:10]}"\n[files."public.kb.zip"]\ntrusted = true\n')
+    write_lf(trust, f'schema = 1\nnot_before = "{committed[:10]}"\n[files."public.kb.zip"]\ntrusted = true\n')
     assert verify(tmp_path, str(written.file), "--trust", str(trust)).returncode == 0
