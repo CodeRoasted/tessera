@@ -7,8 +7,8 @@ MCP_ROWS = (("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), (
             ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
             ("POST", "/v1/check"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"))
 """The MCP door's eleven rows, in AC-100's order, which is the table's."""
-HINT_ROWS = (("POST", "/v1/hint"),)
-"""The hint door's one row (AC-204)."""
+HINT_ROWS = (("POST", "/v1/hint"), ("POST", "/v1/session"))
+"""The hint door's two rows (AC-204 as amended, AC-560)."""
 UNSERVED = ("POST", "/v1/undeclared")
 """A path the engine does not serve."""
 WRONG_METHOD = {"mcp": ("POST", "/v1/status"), "hint": ("GET", "/v1/hint")}

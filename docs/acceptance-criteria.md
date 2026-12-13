@@ -3325,9 +3325,9 @@ the Judged tree's documents alone, keyed by their content, and a record already 
 records for the tree exist, a hint leaves the records byte-unchanged. When the documents without records exceed 256 KiB,
 or the Global registry's creation the answer needs is not in the Derived index, the answer is partial, as AC-559 states;
 byte-identity is of whole answers, and of partial answers with the same `"partial_reason"` and `"missing"`. A request
-carrying the hint's door header to any method and path but `POST /v1/hint`, and `POST /v1/session` (decided, not built),
-is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and
-a path the engine does not serve.
+carrying the hint's door header to any method and path but `POST /v1/hint`, and `POST /v1/session`, is refused
+`E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and a path the
+engine does not serve.
 
 ## AC-205 — The Prompt hint's latency is measured
 
@@ -13397,8 +13397,6 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
   table is being built; and the hook door with no engine running prints nothing.
 
 ## AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
-
-Decided, not built: the session's start fetches the ledgers of a clone that never fetched them.
 
 The fixture is a bare remote `origin` holding a repository with a directory Registry `doc`, prefix `DOC`, whose `DOC-1`
 is granted on the remote's Ledger, and a branch `other` and a tag `t1` no clone has; a fresh `git clone` of it; and a
