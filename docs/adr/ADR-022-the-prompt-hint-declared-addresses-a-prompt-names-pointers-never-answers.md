@@ -426,18 +426,20 @@ of it. A plural
   Prompt hint's alone, a pointer and never an edge.
 - **The guard reads prose** (decided and built on 2026-12-13). A word counts as written for the guard only where a
   resolving Entry's document writes it outside markdown code (a backtick span, a fenced or indented block) and outside
-  a double-quoted span, from one `"` to the next within one paragraph, across its line breaks. A word the documents
-  only quote or show as code is mentioned, not used, and guards nothing. The guard reads its own record per document,
-  the token set of its prose, keyed as the token set of section 2.1 is. The anchor counts of section 2.1 keep reading
-  every word, so no title match changes.
+  a double-quoted span, from one `"` to the next within one paragraph, across its line breaks. A paragraph is a
+  markdown paragraph block, one inside a list item or a block quote included; a heading is one paragraph, and so is a
+  table's row; every other line, a line of an HTML block or of front matter among them, is a paragraph of its own. A
+  `"` left with no partner in its paragraph quotes nothing, so a stray `"` silences at most one paragraph. A word the
+  documents only quote or show as code is mentioned, not used, and guards nothing. The guard reads its own record per
+  document, the token set of its prose, keyed as the token set of section 2.1 is. The anchor counts of section 2.1 keep
+  reading every word, so no title match changes.
   - **The problem.** The documents that specify the rule quote its example. On 2026-12-13, at public main, the
     acceptance criteria, this record and both chapters of the User guide on the hint write "adress", each time in
     backticks or double quotes, so in Tessera's own repository "adress" names nothing: the prompt this section was
     decided for, "how does tessera work? … or the adress is resolved automatically?", gets an empty hint. With its 30
     mentions rewritten in a scratch copy, the same prompt names Address, `did you mean, for "adress"`. The same effect
-    runs the
-    other way: 9 English words the measurement below lists as false items (`penning`, `unsound`, `lodger`, …) are
-    guarded in Tessera's repository only because this record quotes them, so the repository where the rule is
+    runs the other way: 9 English words the measurement below lists as false items (`penning`, `unsound`, `lodger`, …)
+    are guarded in Tessera's repository only because this record quotes them, so the repository where the rule is
     developed hides its own false rate.
   - **Why.** The guard exists because a repository's prose holds its ordinary words. A quoted or code span holds the
     words a document talks about: an example, an identifier, a misspelling, a prompt. Reading them as used words lets
