@@ -7324,23 +7324,9 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
   "scope": "spare"}]`, in the order of the scopes' bytes, and no item `spare` or `ietf` in `scopes`; a view with `open = ["spare"]`
   exports, its file naming no `spare`, and one with `open = ["ietf"]` is refused `E-KB-POLICY` (decided, not built).
 
-## AC-324 — The exporter starts no process but the tessr command, its suites pass where tessr is not installed, and the reader's pass from the reader's files alone
-
-Dropped on 2026-12-13 (RUL-212; ADR-30.2.2): no package of its own is built. The exporter, the merge and
-the import are modules of `tessr`, tested by Tessera's suite, so there is no boundary between two packages to guard.
-Nothing here is built or tested; ending the criterion is the Founder's act.
-
-
-## AC-325 — A change confined to the exporter's directory runs the exporter's suites and none of Tessera's, and a change to Tessera's source runs both
-
-Dropped on 2026-12-13 (RUL-212; ADR-30.2.2): no package of its own is built, so the suite has no third
-half and a change to the exporter runs Tessera's suite. Nothing here is built or tested; ending the criterion is the
-Founder's act.
-
-
 ## AC-326 — Equal inputs give a Knowledge base file of equal content identity, and of equal bytes on one deflate implementation
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 From the view fixture's canned graph and `public.toml` with `dangling = "redact"`:
 
@@ -7368,7 +7354,7 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 
 ## AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On a file `tessr kb export public` wrote from the view fixture with `dangling = "redact"`, in an environment whose
 `PATH` holds no `git` and no `tessr`:
@@ -7393,11 +7379,11 @@ On a file `tessr kb export public` wrote from the view fixture with `dangling = 
 
 
 *Amended* on 2026-12-13 (decided, not built): the members are five, `README.md` second, and a root's text is
-sliced by its `text_at` and `text_bytes` (ADR-30.2.3), in place of the sum of the earlier lines' `text_bytes`.
+sliced by its `text_at` and `text_bytes`, in place of the sum of the earlier lines' `text_bytes`.
 
 ## AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture, each policy below exported with `dangling = "remove"` unless said, the shown nodes being the
 `address` of each line of `nodes.jsonl`:
@@ -7423,7 +7409,7 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture and `public.toml` (`ADR-2` and `Vault` withheld), comparing `ADR-1`'s served text with its text
 at the commit:
@@ -7461,7 +7447,7 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 - exported from a clone that never fetched `lib`, with `open = ["lib"]` and no `dangling`: it exits 0, the three
   lines hold `verdict` `unverified`, and `stamp.scopes.lib` holds `tip` and `ledgers` `null`.
 
-*Amended* on 2026-12-13 (decided, not built; ADR-30.2.5, ADR-30.2.8):
+*Amended* on 2026-12-13 (decided, not built):
 
 - `Vault` is a Citation of a withheld Global entry, so it meets `dangling`: under `block` and no `dangling` the export
   lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]`; under `remove` it stays as a
@@ -7477,7 +7463,7 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 
 ## AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture with `dangling = "redact"`, and a second commit that adds to `ADR-2` a section `ADR-2.1` "Hidden
 detail" cited from `ADR-1` as `ADR-2.1`:
@@ -7494,21 +7480,21 @@ detail" cited from `ADR-1` as `ADR-2.1`:
   number and another title, of the same lengths in bytes, gives `nodes.jsonl`, `citations.jsonl` and `text.md` of the
   same bytes.
 
-*Amended* on 2026-12-13 (decided, not built; ADR-30.2.5): `Vault`, where `ADR-1`'s text writes it, is a Citation of a
+*Amended* on 2026-12-13 (decided, not built): `Vault`, where `ADR-1`'s text writes it, is a Citation of a
 withheld Global entry, now `[withheld]`, so the exception for it is gone and no member holds `Vault`. The second
 fixture of the last clause may now differ in lengths too: a root that holds a cut serves no source coordinates, and
 AC-569's non-interference replaces the equal-length condition.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no `exclude`:
 
 - `tessr kb export public --plan` exits 0, writes no file, and prints the shown nodes per Registry, then the
   citations leaving the view in one group per Registry of their target, in descending order of their count, ties by
   Registry key: `adr`, 4 citations into `ADR-2`; `lexicon`, the name citations `Ledger` and `Vault`, whose Global
-  entries the view withholds (ADR-30.2.5); and `tasks`, 1 into `JOB-2`; each group with its count, the number of shown entries citing into it, and each target Address with
+  entries the view withholds; and `tasks`, 1 into `JOB-2`; each group with its count, the number of shown entries citing into it, and each target Address with
   its count and its citers by source Address, file and line;
   `--json` prints the same as one object, the groups in the same order;
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;
@@ -7519,7 +7505,7 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
-Decided, not built: the engine serving an imported Knowledge base (ADR-30.2.6).
+Decided, not built: the engine serving an imported Knowledge base.
 
 A tool **called** below is a `tools/call` request sent to `tessr system mcp --kb <folder>` on standard input, at
 revision `2026-07-28`, its result's text item read, `<folder>` holding the file `public.toml` with `dangling =
@@ -7543,7 +7529,7 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
 
 ## AC-333 — Over a view that shows everything, the engine answers every tool from the imported file as from the clone, byte for byte outside the stamp
 
-Decided, not built: the engine serving an imported Knowledge base with the code that serves a clone (ADR-30.2.6).
+Decided, not built: the engine serving an imported Knowledge base with the code that serves a clone.
 
 On the view fixture, a view `all` with `include = ["*"]`, `dangling = "allow"`, `history = true`, exported at the
 default branch's commit `C` and placed, signed, in a knowledge folder whose `trust.toml` pins its key; and a clone of
@@ -7574,7 +7560,7 @@ import answers `null`:
 
 ## AC-334 — Over an import, the hint answers addresses, names and titles, never a node's text, whole for what the file holds
 
-Decided, not built: the engine serving an imported Knowledge base (ADR-30.2.6).
+Decided, not built: the engine serving an imported Knowledge base.
 
 On a knowledge folder holding the view fixture's file with `include = ["*"]` and `dangling = "remove"`, signed, each
 tool called as AC-332 calls them:
@@ -7593,7 +7579,7 @@ tool called as AC-332 calls them:
 
 ## AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 `tessr-kb mcp --kb <file> --listen 127.0.0.1:<port>`, on a file of the view fixture:
 
@@ -7613,12 +7599,12 @@ Decided, not built: the contract of the second floor's export and import (ADR-30
   certificate, exits 1, `E-KB-FETCH`, naming the URL and the cause; in no case is a file written.
 
 
-*Amended* on 2026-12-13: not in this stage (ADR-30.2.7). No serving, URL fetch or plugin is built in it; this
+*Amended* on 2026-12-13: not in this stage. No serving, URL fetch or plugin is built in it; this
 criterion is the direction of a later stage, decided then.
 
 ## AC-336 — export --plugin writes a plugin of a skill and one remote MCP server, which Claude Code's strict validation passes
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture, `public.toml` with `dangling = "remove"` and `url = "https://kb.example.org/public/mcp"`,
 `tessr kb export public --plugin <dir>`:
@@ -7640,24 +7626,27 @@ On the view fixture, `public.toml` with `dangling = "remove"` and `url = "https:
   nothing.
 
 
-*Amended* on 2026-12-13: not in this stage (ADR-30.2.7). No serving, URL fetch or plugin is built in it; this
+*Amended* on 2026-12-13: not in this stage. No serving, URL fetch or plugin is built in it; this
 criterion is the direction of a later stage, decided then.
 
 ## AC-337 — The MCP door lists the same tools over a knowledge folder as in a clone, each answer stamped with its parts
 
-Decided, not built: the MCP door over an imported Knowledge base (ADR-30.2.6, ADR-30.2.7).
+Decided, not built: the MCP door over an imported Knowledge base.
 
 `tessr system mcp --kb <folder>`, `<folder>` holding a file of the view fixture, signed, and its `trust.toml`, on
 stdio, against `tessr system mcp` in a clone of the fixture:
 
 - `tools/list` is the same bytes in both, and lists `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`,
   `kinds`, `find` and `import`, each read-only, idempotent, not destructive and not open-world; `brief`'s description
-  holds the sentence ADR-30.2.6 gives it on paths over an imported knowledge base;
+  holds the sentence "Over an imported knowledge base, paths and line ranges name files of the repository it was
+  exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
   in the clone, `import` answers `isError: true`, `E-KB-IN-CLONE`;
 - over the folder, `initialize` and `server/discover` answer `serverInfo.name` `tessera` and `instructions` that name
   the part with its commit and date; on a file whose stamp holds `withholds` `true` they hold, after their first
-  paragraph, the sentence ADR-30.2.6 declares saying that the knowledge base is a view; on a file whose stamp holds
+  paragraph, the view sentence, "This knowledge base is a view: it answers only what its owner chose to show, so a
+  list may be shorter than in its repository, and what it does not show is answered as what it does not hold."; on a
+  file whose stamp holds
   `false` they hold none;
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
   omitted; given as `"worktree"`, `"staged"`, `"HEAD"` or another commit, it is refused with `isError: true`,
@@ -11973,8 +11962,7 @@ graph read and of the exporter.
 
 ## AC-506 — Over a view that shows everything, find over an import equals find in the clone; over any other, no count, weight or predicate reads a byte the view withholds
 
-Decided, not built: `find` over an imported Knowledge base, which the engine serves with the code that serves a clone
-(ADR-30.2.6).
+Decided, not built: `find` over an imported Knowledge base, which the engine serves with the code that serves a clone.
 
 - Over a file of a view that shows everything, exported from the find fixture of AC-496 and imported from a knowledge
   folder, `tessr find` answers every query of AC-497 to AC-504 and of AC-511 as it does in the clone at the same
@@ -13499,7 +13487,7 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 
 ## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture, its last commit made with `GIT_COMMITTER_DATE="2026-03-01T10:00:00+05:30"`, `tessr system
 identity` run, and a policy `[views.all] include = ["*"]`:
@@ -13529,7 +13517,7 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 
 ## AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture, its `origin` a bare repository:
 
@@ -13560,7 +13548,7 @@ On the view fixture, its `origin` a bare repository:
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
 that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
@@ -13594,12 +13582,13 @@ withheld) and a view `all` (`include = ["*"]`):
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
-Decided, not built: the export and the engine's import (ADR-30.2.3, ADR-30.2.6).
+Decided, not built: the export and the engine's import.
 
 On a file AC-327's export wrote:
 
-- `manifest.json` holds `requires`, sorted, holding `withholds` and the name of each feature ADR-30.2.3 lists that the
-  file uses;
+- `manifest.json` holds `requires`, sorted, holding `withholds` and the name of each feature the file uses that changes how
+  another field must be read: a Citation's `judged`, the reading keys of `declared`, `outside_citers`, the foreign
+  `cited`;
 - with a name `future-feature` added to `requires`, the manifest's digest rewritten and the zip rebuilt, `tessr kb
   verify` exits 1, `E-KB-REQUIRES`, naming `future-feature`, and the engine of a knowledge folder holding it leaves it
   out, its `knowledge_base.refused` naming the file and the code;
@@ -13612,14 +13601,15 @@ On a file AC-327's export wrote:
   node and on one citation, exits 0 and writes no byte of `secret_field` or `PLANTED-123`;
 - an engine whose version is below the file's `tessera_version`, given a file whose `requires` it understands,
   imports it: every answer about its part holds `knowledge_base.newer_tessera` `true`, and the instructions carry
-  ADR-30.2.3's sentence; given a file of its own version, `newer_tessera` is `false` and the sentence absent;
+  the sentence "Part of this knowledge base was built by a newer Tessera than this one: an answer may differ from its
+  repository's where Tessera changed since."; given a file of its own version, `newer_tessera` is `false` and the sentence absent;
 - Tessera declares, once, each member's keys and the feature name each key requires, if any; the suite proves that
   every key a file of its fixtures holds is declared, and that a file using a feature lists its name.
 
 
 ## AC-571 — A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
 
-Decided, not built: the merge of the second floor (ADR-38).
+Decided, not built: the merge of the second floor.
 
 **The merge fixture**, which the merge's criteria share: the scoped fixture with `lib::DEC-9` taken out of `ADR-1`;
 `lib` holding a second Entry `DEC-2` "Other rule", which `ADR-1` cites as `lib::DEC-2`; `tessr system identity` run in
@@ -13663,7 +13653,7 @@ engine's answer over a knowledge folder holding that file and the same trust fil
 
 ## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
-Decided, not built: the merge of the second floor (ADR-38).
+Decided, not built: the merge of the second floor.
 
 On the merge fixture:
 
@@ -13687,7 +13677,7 @@ On the merge fixture:
 
 ## AC-573 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
 
-Decided, not built: the merge of the second floor (ADR-38).
+Decided, not built: the merge of the second floor.
 
 On the merge fixture, the answers over each merged file:
 
@@ -13707,7 +13697,7 @@ On the merge fixture, the answers over each merged file:
 
 ## AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 
-Decided, not built: the merge of the second floor (ADR-38).
+Decided, not built: the merge of the second floor.
 
 On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-later.kb.zip`:
 
@@ -13729,7 +13719,7 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
 
 ## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
-Decided, not built: the merge of the second floor (ADR-38) and the import (ADR-30.2.6).
+Decided, not built: the merge of the second floor and the import.
 
 On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view fixture as the working directory:
 
@@ -13739,8 +13729,8 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
   under the user's cache directory; `git status --porcelain` prints nothing, and `git for-each-ref` prints the same
   lines; the one file added is `../merged.kb.zip`;
 - over the folder, `tessr mint adr "x"`, `tessr check`, `tessr sync`, `tessr draft start`, `tessr fix`, `tessr
-  adopt` and `tessr setup converge` each exit 1, `E-KB-READONLY`, with the message ADR-30.2.6 gives, and change no
-  byte;
+  adopt` and `tessr setup converge` each exit 1, `E-KB-READONLY`, with the message "this engine serves an imported
+  knowledge base, which is read-only, and no repository is here", and change no byte;
 - `tessr kb --help` lists `export`, `merge`, `verify`, `text` and `import`, and no other word;
 - with one byte of `parts/lib/text.md` changed and the merged zip rebuilt, `merge.json` unchanged, `tessr kb verify`
   exits 1, `E-KB-MEMBER`, naming `parts/lib/text.md`; an engine over a folder holding it and `team.kb.zip` serves
@@ -13751,8 +13741,7 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
 
 ## AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
 
-Decided, not built: the merge of the second floor (ADR-38) and the engine's import (ADR-30.2.6,
-ADR-30.2.7).
+Decided, not built: the merge of the second floor and the engine's import.
 
 Run by anyone with read access to both of Tessera's repositories, at a public commit `P` and a private commit `Q`,
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
@@ -13773,8 +13762,8 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
    10 queries fixed before the run, and `hint`, for 10 texts fixed before the run, give equal answers to the part's
    clone's, `across` aside, as AC-574 defines it. The check prints `0 differences`. `brief TERM-1` and
    `list lexicon` are refused `E-KB-AMBIGUOUS` with the two scoped candidates, both repositories declaring the Global
-   registry under `lexicon` and `TERM`. Starting the engine takes no more than ADR-30.2.7's start budget, cold and
-   from its cache.
+   registry under `lexicon` and `TERM`. Starting the engine takes at most 2 s with its cache missing and at most 0.5 s
+   from it, from its start to its first answer, on WSL2 with 8 CPUs and Python 3.12.3.
 5. **The sessions.** In each environment, each question of a list fixed before the run, which a stranger reads beside
    this criterion, is asked in a fresh session, its first message the question alone: three on the public repository
    alone, three on the private one alone (held in the private repository with their expected addresses), two whose
@@ -13791,7 +13780,7 @@ second in at least two of each question's three.
 
 ## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 
-Decided, not built: the merge of the second floor (ADR-38).
+Decided, not built: the merge of the second floor.
 
 At a public commit `P`, the public file `public.kb.zip` exported under `[views.public] include = ["*"]`, and a private
 commit `Q`:
@@ -13814,7 +13803,7 @@ commit `Q`:
 
 ## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
-Decided, not built: the merge of the second floor (ADR-38).
+Decided, not built: the merge of the second floor.
 
 On a merge of `app.kb.zip` (the merge fixture) with `team.kb.zip`, the file of a repository of scope `team` whose
 directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registry declares `Ledger`, exported under
@@ -13837,7 +13826,7 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 
 ## AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
 
-Decided, not built: the contract of the second floor's export and import (ADR-30).
+Decided, not built: the contract of the second floor's export and import.
 
 On the view fixture's file under `public.toml` with `dangling = "allow"`, and on the merge fixture's merged file
 (AC-571):
@@ -13846,10 +13835,10 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 - in `text.md`, every root's text stands after one line `<!-- tessera: <Address> · <title> · <state> -->` and before a
   line ending; each root's `text_at` and `text_bytes` slice its text from `text.md`, byte for byte the graph's, and its
   `line_at` is that header's next line;
-- `README.md` holds the package's fixed paragraphs byte for byte, in the order ADR-30.2.3 lists, the tables between
+- `README.md` holds the package's fixed paragraphs byte for byte, in this order, the tables between
   them filled: the project, scope, commit, date and view; the prefixes the file declares with their Registry titles;
   the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; the foreign verdicts; and,
-  `withholds` being `true`, ADR-30.2.6's sentence;
+  `withholds` being `true`, the view sentence AC-337 quotes;
 - its index holds one row per line of `nodes.jsonl`, no other: for each, the lines it names, read from `text.md`, equal
   `node.text` of the `brief <Address>` over the import for a root and the section's bytes for a section; a card's row (`ADR-2`
   under `allow`) names its title and state and no lines; `ADR-2` under `redact` has no row; every foreign Citation has
@@ -13859,7 +13848,7 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 - `tessr kb text <file>` prints `README.md` then `text.md`, and for the merged file the merged `README.md` then each
   part's; it prints a notice to standard error, naming the size, for a form over 400 000 bytes, and none under;
 - with an agent: Claude Code without Tessera and with no MCP server, given the fixture's single-file form pasted as its
-  first message, is asked "What is ADR-2?", "What does ADR-1 cite in lib?", "Who cites ADR-1?" and "What is ADR-9?".
+  first message, is asked `What is ADR-2?`, `What does ADR-1 cite in lib?`, `Who cites ADR-1?` and `What is ADR-9?`.
   From the `stream-json` transcript: the first answer says `ADR-2`'s text is not in this knowledge base and gives its
   title, the second names `lib::DEC-1` with its verdict, the third lists only citers the index holds, and the fourth
   says not in this knowledge base and not that it does not exist. Each question is asked in three fresh sessions, and
@@ -13867,7 +13856,7 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 
 ## AC-580 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
 
-Decided, not built: the export and the engine's import (ADR-30.2.3, ADR-30.2.7).
+Decided, not built: the export and the engine's import.
 
 On a file AC-327's export wrote:
 
@@ -13887,7 +13876,7 @@ On a file AC-327's export wrote:
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
 
-Decided, not built: the knowledge folder and the engine's import (ADR-30.2.7).
+Decided, not built: the knowledge folder and the engine's import.
 
 On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml` pinning `app-key` and `lib-key`:
 
@@ -13915,12 +13904,13 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 
 ## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
 
-Decided, not built: an imported Knowledge base is read-only (ADR-30.2.6).
+Decided, not built: an imported Knowledge base is read-only.
 
 Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
-- every endpoint the endpoint table declares, sent with a body its row accepts, is answered or refused as ADR-30.2.6
-  lists: each served row answers; every other row, `check`, `validate`, `graph`, `locate`, `complete`, `citations`,
+- every endpoint the endpoint table declares, sent with a body its row accepts, is answered or refused as follows:
+  each served row answers, `status`, `kinds`, `list`, `registry`, `resolve`, `cites`, `citers`, `brief`, `hint`,
+  `session`, `find`'s row, `door`, `door/admit`, `engine`, `kb/import`, the door switch and `shutdown`; every other row, `check`, `validate`, `graph`, `locate`, `complete`, `citations`,
   `text-links` and `rename` among them, and every plan and effect row but the door switch and `shutdown`, is refused
   `E-KB-READONLY`, exit 1, before anything runs, its `expected` `a clone of the repository`, its `found` the folder,
   and its `next:` naming the repository of a part from `tessr status`; `check`'s message also says that each part was
@@ -13935,7 +13925,7 @@ Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
 ## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
 
-Decided, not built: trust and the import by hand (ADR-30.2.7, ADR-38 section 2.2).
+Decided, not built: trust and the import by hand.
 
 On the merge fixture's files and keys, in a knowledge folder:
 
@@ -13958,7 +13948,7 @@ On the merge fixture's files and keys, in a knowledge folder:
 
 ## AC-584 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
 
-Decided, not built: the two workflow templates (ADR-30.2.7).
+Decided, not built: the two workflow templates.
 
 The templates the knowledge base's User guide ships, copied as written, with only the steps each marks to fill in
 filled:

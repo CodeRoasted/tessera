@@ -973,8 +973,6 @@ as more than it is.
 ## 6. Acceptance criteria
 
 - AC-323 — tessr system graph answers a tree's Knowledge graph in one read: every node with its text and sections, every Citation and link with its place, every name and move
-- AC-324 — The exporter starts no process but the tessr command, its suites pass where tessr is not installed, and the reader's pass from the reader's files alone
-- AC-325 — A change confined to the exporter's directory runs the exporter's suites and none of Tessera's, and a change to Tessera's source runs both
 - AC-326 — Equal inputs give a Knowledge base file of equal content identity, and of equal bytes on one deflate implementation
 - AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 - AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line

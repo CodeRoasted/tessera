@@ -317,5 +317,4 @@ Nothing more is decided here for it.
 - AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 - AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 - AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
-- AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
 - AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
