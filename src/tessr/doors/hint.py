@@ -21,11 +21,13 @@ from pathlib import Path
 
 from ..foundation import notes
 from ..foundation.wire import DOOR_HEADER, HINT_DOOR, canonical_json
-from .client import UNREACHABLE, Below, Client, Located, chosen, clone_header, survey
+from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen, clone_header, survey
 
 DEADLINE_SECONDS = 1.0
 CLAUDE_CODE = "claude-code"
 PATH = "/v1/hint"
+ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE}
+"""The absent answer's case (`notes.absent_output`) of each way `Client.within` gets no answer at a Tessera clone."""
 
 
 def _answer(started: float, session: bool) -> bytes:
@@ -43,7 +45,7 @@ def _answer(started: float, session: bool) -> bytes:
         return b""
     answer = client.within("POST", PATH, {"text": prompt, "tree": "worktree"}, started + DEADLINE_SECONDS)
     if isinstance(answer, str):
-        return _absent(isinstance(found, Located) and answer != UNREACHABLE, answer)
+        return _absent(isinstance(found, Located) and answer != UNREACHABLE, ABSENT_CASES.get(answer, ""))
     status, payload = answer
     error = payload.get("error")
     if status != 200 or error is not None:

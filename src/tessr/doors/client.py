@@ -21,7 +21,6 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.notes import LATE, STARTING
 from ..foundation.runtime import Runtime, lock_holder_step, log_holder_step
 from ..foundation.settings import engine_settings
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
@@ -38,6 +37,10 @@ POLL_SECONDS = 0.05
 """The longest pause between two looks at the engine lock and `engine.json`; a pause ends sooner once what it waits on
 says the look would find a change (`_Waker.pause`)."""
 SHUTDOWN_PATH = "/v1/shutdown"
+STARTING = "starting"
+"""Why `Client.within` got no answer: no engine of this build served before its deadline (ADR-22.2.4)."""
+LATE = "late"
+"""Why `Client.within` got no answer: the engine it sent the request to did not answer by its deadline (ADR-22.2.4)."""
 UNREACHABLE = "unreachable"
 """Why `Client.within` got no answer: this process cannot create the socket it would reach an engine with (ADR-3.2)."""
 MAX_LINE = 65536
@@ -836,13 +839,13 @@ class Client:
     def within(self, method: str, path: str, body: dict[str, Any] | None, deadline: float
                ) -> tuple[int, dict[str, Any]] | str:
         """One request answered by `deadline`, a `time.monotonic()` instant, or not at all (ADR-22.2.4): the engine's
-        answer, or why none came, `notes.STARTING`, `notes.LATE` or `UNREACHABLE`. Unlike `glance`, it waits for an engine within
+        answer, or why none came, `STARTING`, `LATE` or `UNREACHABLE`. Unlike `glance`, it waits for an engine within
         the deadline: with none running it requests one start, the engine given the pipe it writes once it serves
         (`_start`), and waits for it; an engine of another build is sent `shutdown` once and the start requested once
         its lock is released; an engine that answers that it is stopping, or a request it was not sent, is looked at
         again. Between two looks it waits on what the start and the stop give it (`_Waker`), `POLL_SECONDS` at most.
-        No socket operation waits past the deadline (ADR-31.2.7); an answer read after it, or lost, is `notes.LATE`;
-        no engine of this build served by it, `notes.STARTING`."""
+        No socket operation waits past the deadline (ADR-31.2.7); an answer read after it, or lost, is `LATE`; no
+        engine of this build served by it, `STARTING`."""
         if not self._can_reach():
             return UNREACHABLE
         waker = _Waker()

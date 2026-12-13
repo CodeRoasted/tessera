@@ -51,7 +51,7 @@ READING = "reading"
 Derived index or in memory: the title table, or the Global registry's creation (ADR-22.2.4)."""
 PARTIAL_LEAD = "- partial: "
 PARTIAL_LINES = {
-    UNFETCHED: PARTIAL_LEAD + "this clone has never fetched its ledgers, so no Address is read here: tessr system fetch",
+    UNFETCHED: PARTIAL_LEAD + "this clone has never fetched its ledgers, so no address is read here: tessr system fetch",
     READING: PARTIAL_LEAD + "tessr is still reading this tree's documents, so matches by name or title may be missing",
 }
 """Each partial reason's note line, the note's last (ADR-22.2.4)."""

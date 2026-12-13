@@ -16,8 +16,7 @@ import pytest
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.endpoints import HINT_ROWS, UNSERVED, WRONG_METHOD
 from support.world import local_repo_with, write_lf
-from tessr.doors.client import START_TIMEOUT_SECONDS, UNREACHABLE, Client
-from tessr.foundation.notes import LATE, STARTING
+from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
 from tessr.registries.agents import PLUGIN_HOOKS_PATH
 
@@ -162,7 +161,7 @@ def test_ac203_ac559_a_refusal_or_an_internal_error_is_said(world, status, code)
     ("reading", ["title", "near", "unresolved"], "tessr: partial, still reading",
      "- partial: tessr is still reading this tree's documents, so matches by name or title may be missing"),
     ("unfetched", ["address", "name", "title", "near", "unresolved"], "tessr: partial, ledgers never fetched",
-     "- partial: this clone has never fetched its ledgers, so no Address is read here: tessr system fetch")],
+     "- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch")],
     ids=["reading", "unfetched"])
 def test_ac559_a_partial_answer_with_no_item_is_printed(world, reason, missing, notice, line):
     """A partial answer with no item, as the engine gives one while it reads the tree's documents or before any fetch

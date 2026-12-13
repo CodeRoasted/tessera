@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from support.hint import unhurried_hint
-from support.world import WAIT_SECONDS, index_root
+from support.world import WAIT_SECONDS, index_root, write_lf
 from tessr.config.config import SCHEMA_VERSION
 
 REGISTRIES = f"schema = {SCHEMA_VERSION}\n" + """\
@@ -53,7 +53,7 @@ WHOLE = [("DOC-1", "address"), ("LEX-1", "name"), ("DOC-2", "title")]
 CLASSES = ["address", "name", "title", "near", "unresolved"]
 HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
           "name> shows where each is written; read those lines before you answer.")
-UNFETCHED_LINE = ("- partial: this clone has never fetched its ledgers, so no Address is read here: tessr system "
+UNFETCHED_LINE = ("- partial: this clone has never fetched its ledgers, so no address is read here: tessr system "
                   "fetch")
 
 
@@ -172,7 +172,7 @@ def test_ac559_the_global_registrys_creation_is_read_off_the_prompts_path(world)
     again = asked(world, clone)
     assert again == complete, f"an engine started on the build's records did not answer whole at once: {again}"
     lexicon = clone / "docs/lexicon.md"
-    lexicon.write_text(lexicon.read_text("utf-8") + "| Holder | Who holds a number. |\n", "utf-8")
+    write_lf(lexicon, lexicon.read_text("utf-8") + "| Holder | Who holds a number. |\n")
     edited = asked(world, clone, "the holder of DOC-1")
     assert (edited["partial_reason"], items(edited)) == ("reading", [("DOC-1", "address")]), (
         f"a tree whose declaring file changed was answered from the creation of the tree before it: {edited}")

@@ -587,7 +587,7 @@ the note is the header and that line, and the notice that part alone.
 
 | Reason | When | Note's last line | Notice's last part |
 |---|---|---|---|
-| `unfetched` | the clone has a remote and no declared Registry's Ledger: its ledgers were never fetched | `- partial: this clone has never fetched its ledgers, so no Address is read here: tessr system fetch` | `partial, ledgers never fetched` |
+| `unfetched` | the clone has a remote and no declared Registry's Ledger: its ledgers were never fetched | `- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch` | `partial, ledgers never fetched` |
 | `reading` | the engine has not yet read every document of the tree: the title table, or, where the Global registry has no Ledger, its creation | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` | `partial, still reading` |
 
 An `unfetched` answer holds no item. A `reading` one holds the address and name classes while the title table is

@@ -9,9 +9,8 @@ import time
 
 from support.scripted import CUT, STOPPING, WHOLE, Before, Scripted
 from tessr.doors import client as client_module
-from tessr.doors.client import UNREACHABLE, Client, Uncreated
+from tessr.doors.client import LATE, STARTING, UNREACHABLE, Client, Uncreated
 from tessr.foundation.lock import open_lock, try_lock, unlock
-from tessr.foundation.notes import LATE, STARTING
 from tessr.foundation.wire import build_digest, canonical_json
 
 HINT = ("POST", "/v1/hint", {"text": "what does DEC-2 say?", "tree": "worktree"})

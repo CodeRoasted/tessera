@@ -645,7 +645,7 @@ clones per case, the first prompt meets three such answers:
 
   | Reason | When | Items | Note's last line |
   |---|---|---|---|
-  | `unfetched` | the clone shows no fetch of the ledgers: a remote, and no declared Registry's Ledger in the clone | none | `- partial: this clone has never fetched its ledgers, so no Address is read here: tessr system fetch` |
+  | `unfetched` | the clone shows no fetch of the ledgers: a remote, and no declared Registry's Ledger in the clone | none | `- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch` |
   | `reading` | a table computed from every document of the tree is not yet in the Derived index or in memory: the title table (section 2.1), or the Global registry's creation, which reads every document's citations | the classes that need neither | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` |
 
   The notice ends with `partial, ledgers never fetched` or `partial, still reading`, joined to its other parts by

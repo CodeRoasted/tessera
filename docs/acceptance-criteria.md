@@ -13317,7 +13317,7 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
 - **Ledgers never fetched.** In a fresh clone of the fixture, before any fetch of its ledgers, the answer is
   `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
   "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
-  fetched its ledgers, so no Address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
+  fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
   never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
   answer.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
