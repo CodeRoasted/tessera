@@ -3234,12 +3234,12 @@ Entry of its own:
 ## AC-202 — The Prompt hint's note and bounds
 
 For a prompt matching 8 addresses, the hook's standard output is one JSON object whose
-`hookSpecificOutput.additionalContext` equals its golden: the fixed header naming the items as pointers and the
-command that reads one, at most 5 items, each an Address, its title in quotes (cut at 96 bytes with `…`) and the
-matched span, then `(+3 not shown)`, all at most 1 024 bytes; whose `hookSpecificOutput.hookEventName` is
-`UserPromptSubmit`; and whose `systemMessage` is one line that counts every match of the note and names every near
-miss of the note once, in the note's order. No node text appears in either. For a prompt that matches nothing and
-holds no address-shaped span, standard output is empty: zero bytes, no notice.
+`hookSpecificOutput.additionalContext` equals its golden: the fixed header naming the items as pointers and the command
+that reads one, at most 5 items, each an Address, its title in quotes (cut at 96 bytes with `…`) and the matched span,
+then `(+3 not shown)`, all at most 1 024 bytes; whose `hookSpecificOutput.hookEventName` is `UserPromptSubmit`; and
+whose `systemMessage` is one line that counts every match of the note and names every near miss of the note once, in the
+note's order. No node text appears in either. For a prompt that matches nothing and holds no address-shaped span, in a
+whole answer (decided, not built), standard output is empty: zero bytes, no notice.
 
 The notice:
 - **Its form.** The matches, the items of the address, name and title classes, read `tessr: <N> relevant: <item>;
@@ -3300,30 +3300,33 @@ GLOBAL-<a>?` gives `tessr: 1 relevant`, and `GLOBAL-<a> and DR-50` gives `tessr:
 
 ## AC-203 — The Prompt hint never blocks a prompt
 
-The hook door exits 0 with empty standard output and empty standard error in each case: no engine running
-(and an engine is then running within the start timeout, without the door having waited), an engine answering
-after the 1 000 ms deadline, a refusal, an internal error, invalid JSON on standard input, a prompt that is not
-UTF-8, a missing configuration. Its output never holds a `decision` field. The generated plugin hooks file
-declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated Claude Code version's
-plugin validation.
+The hook door exits 0 with empty standard error in each case: no engine running (and an engine is then running within
+the start timeout, the door having waited for it no later than its 1 000 ms deadline, decided, not built), an engine
+answering after that deadline, a refusal, an internal error of the engine, invalid JSON on standard input, a prompt that
+is not UTF-8, a missing configuration. Its standard output is empty for invalid JSON, a prompt that is not UTF-8 and a
+missing configuration; in the other cases (decided, not built) it is the absent answer's note and notice that
+AC-draft-a8473e-1 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
+The generated plugin hooks file declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated
+Claude Code version's plugin validation.
 
-The deadline is one instant, as AC-363 states it for the completion callback, which reads through
-the same primitive. Against a test engine that gives its go-ahead and then sends its answer one byte every 400 ms, for
-longer than the suite waits for any command, the hook door has exited 0 with empty standard output and empty standard
-error while bytes are still to come.
+The deadline is one instant, as AC-363 states it for the completion callback, which reads through the same primitive.
+Against a test engine that gives its go-ahead and then sends its answer one byte every 400 ms, for longer than the suite
+waits for any command, the hook door has exited 0 while bytes are still to come, its standard output (decided, not
+built) the absent answer's for an engine that did not answer by the deadline and its standard error empty.
 
 ## AC-204 — The Prompt hint is a deterministic read
 
-The hint's output is byte-identical in two clones at different absolute paths with the same tree, Ledger
-heads and configuration, and after deleting the Derived index; a prompt of more than 32 768 bytes is judged on
-its first 32 768, cut at a code-point boundary. Every ref, the git index and the working tree are byte-unchanged
-by a hint, and the prompt's text appears in no file under the git directory afterwards. A
-hint may add derived-index records computed from the Judged tree's documents alone, keyed by their content, and a
-record already present is byte-unchanged; once the records for the tree exist, a hint leaves the records
-byte-unchanged. When the documents without records exceed 256 KiB, the answer is partial, marked `"partial": true` in
-`--json`, and its items are the first items of the complete answer; byte-identity is of complete answers. A request carrying the hint's door header to any method and path but `POST /v1/hint`
-is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table,
-and a path the engine does not serve.
+The hint's output is byte-identical in two clones at different absolute paths with the same tree, Ledger heads and
+configuration, and after deleting the Derived index; a prompt of more than 32 768 bytes is judged on its first 32 768,
+cut at a code-point boundary. Every ref, the git index and the working tree are byte-unchanged by a hint, and the
+prompt's text appears in no file under the git directory afterwards. A hint may add derived-index records computed from
+the Judged tree's documents alone, keyed by their content, and a record already present is byte-unchanged; once the
+records for the tree exist, a hint leaves the records byte-unchanged. When the documents without records exceed 256 KiB,
+or (decided, not built) the Global registry's creation the answer needs is not in the Derived index, the answer is
+partial, as AC-draft-a8473e-1 states; byte-identity is of whole answers, and of partial answers with the same
+`"partial_reason"` and `"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint`
+is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and
+a path the engine does not serve.
 
 ## AC-205 — The Prompt hint's latency is measured
 
@@ -3337,6 +3340,13 @@ The same measurement adds 20 recorded prompts sent to the hook started in a fold
 Tessera clone, holding at least 20 repositories, one of them this repository's Tessera clone and none other a Tessera
 clone. The hook reads a clone from the folder above it only once that 95th percentile, with the clone's engine running,
 is under 500 ms too.
+
+Decided, not built: the first prompt of a fresh clone is measured on Linux, macOS and Windows, on at least 5 fresh
+clones of this repository's remote each, with no engine running and no Derived index: the session start hook, then at
+once the prompt hook with a recorded prompt naming an Address, a declared name and a title, timed from spawn to exit,
+once before any fetch of the ledgers and once after `tessr system fetch`. Every run exits within the hook's `timeout` of
+2 s and prints either the whole answer or a partial or absent answer that says so (AC-draft-a8473e-1); the measurement
+publishes each run's milliseconds and which of the three it printed.
 
 ## AC-210 — Supersession recorded on retire, and corrected by a later retire --by
 
@@ -13126,7 +13136,7 @@ table is complete.
   `name`.
 - **The project's own Entry stays out.** "the widgte" prints nothing.
 - **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
-  prints nothing.
+  answers no item (decided, not built).
 - **It fails on the code before it.** On a build without this rule, "or the adress is resolved automatically?" and
   "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
   `LEX-2` and "print the lable" answers `LEX-3`.
@@ -13284,7 +13294,7 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
   nothing.
 - **In order with the other near items.** `Explain "Ledgr" and the adress` answers `LEX-2`, span `Ledgr`, then `LEX-1`,
   span `adress`.
-- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` prints nothing.
+- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` answers no item (decided, not built).
 - **A refused brief still suggests.** `tessr brief thanks` is refused `E-BRIEF-TERM`, and its `did you mean:` line
   names `tessr brief Tasks`.
 - **It fails on the code before it.** On the build this criterion amends, `"thanks"`, `"Thanks"` and `"talks"` answer
@@ -13292,3 +13302,48 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
   `"derived"` answers `LEX-6` and `"Notes"` answers `DOC-1`, each of class `near`. A build that bounds the span's
   misspelt word at 6 code points prints nothing for `"Ledgr"`; one that bounds the name's token at 5 answers `LEX-3`
   for `"lable"`.
+
+## AC-draft-a8473e-1 — A Prompt hint that is not the whole answer says so, and why
+
+Decided, not built: a partial or absent Prompt hint says so and why, and the hook waits within its deadline for the
+engine start it requests.
+
+The fixture is a repository with a remote, whose directory Registry `doc`, prefix `DOC`, holds `DOC-1` titled `Notes`
+and `DOC-2` titled `Brief of a commit`, and whose Global registry, prefix `LEX`, declares `Ledger` (`LEX-1`), each
+bound and granted on the remote's Ledgers. Its documents without token-set records exceed 256 KiB. The prompt "see
+DOC-1 and the ledger, and show me the brief of a commit" is sent to `tessr system hint --json` and to `tessr system
+hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`, class `name`; `DOC-2`, class
+`title`.
+- **Ledgers never fetched.** In a fresh clone of the fixture, before any fetch of its ledgers, the answer is
+  `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
+  "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
+  fetched its ledgers, so no Address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
+  never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
+  answer.
+- **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
+  `"partial_reason": "reading"`, `"missing": ["title", "near", "unresolved"]`, its items `DOC-1` and `LEX-1`; the
+  note's last line is `- partial: tessr is still reading this tree's documents, so matches by name or title may be
+  missing`, and the notice ends `; partial, still reading`. "show me the brief of a commit" alone answers no item,
+  and its hook output is that note and the notice `tessr: partial, still reading`, never empty.
+- **The Global registry's creation is read off the prompt's path.** In a clone whose ledgers were fetched but whose
+  Global registry has no Ledger, on an engine whose Derived index holds no record of the tree, the first answer is
+  `"partial_reason": "reading"` with `"missing": ["name", "title", "near", "unresolved"]`, its one item `DOC-1`.
+- **A partial answer is part of the whole one.** In each case above, every item of the partial answer is an item of
+  the whole answer at the same tree, with the same fields, in the same order.
+- **Whole is silent about itself.** The whole answer's `"partial"` is `false`, its `"partial_reason"` null, its
+  `"missing"` `[]`, and its note holds no line starting `- partial:`. A prompt that names nothing, in a whole answer,
+  prints nothing.
+- **An absent answer is said.** At a clone of the fixture, the hook door prints one JSON object, exits 0 and writes
+  nothing to standard error:
+  - with no engine running and a test engine that serves only after the 1 000 ms deadline: the note `tessr system
+    hint: no hint for this prompt: tessr's engine for this clone is starting.` and the notice `tessr: no hint, engine
+    starting`;
+  - against a test engine that answers after the deadline: the note `tessr system hint: no hint for this prompt:
+    tessr's engine did not answer within 1 000 ms.` and the notice `tessr: no hint, engine too slow`;
+  - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
+    tessr refused it with <code>.` and the notice `tessr: no hint, <code>`.
+- **The door waits for the start it requests.** With no engine running and an engine that serves within the deadline,
+  the hook prints that prompt's answer.
+- **It fails on the code before it.** On the build this criterion amends: the fresh clone's answer is `"partial":
+  false`, with `DOC-1` of class `unresolved`; "show me the brief of a commit" alone prints nothing while the title
+  table is being built; and the hook door with no engine running prints nothing.

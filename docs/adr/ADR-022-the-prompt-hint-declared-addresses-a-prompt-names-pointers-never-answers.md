@@ -163,9 +163,11 @@ are indicative only, taken under load; the budget below is judged by its own mea
   search before it briefs, the first move the hint exists for is lost; the header keeps `tessr brief` as its one
   command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
-  up at a deadline of 1 000 ms counted from its own start; at the deadline, on any refusal or failure, and when
-  no engine answers, it prints nothing. When no engine answers it requests a start (ADR-3) without waiting for
-  it, so the next prompt finds one running. The plugin's hook declares `timeout` 2 (seconds) as a backstop,
+  up at a deadline of 1 000 ms counted from its own start. When no engine runs it requests a start (ADR-3) and
+  waits for it no later than that deadline. *Amended* on 2026-12-13 (decided, not built): it printed nothing at the
+  deadline, on a refusal and when no engine answered, and did not wait for the start it requested; at a Tessera
+  clone it now prints one line saying why no hint came (section 2.4). The plugin's hook declares `timeout` 2 (seconds)
+  as a backstop,
   never `onFailure: "block"`, and the door never prints a `decision`.
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
   which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
@@ -290,12 +292,14 @@ window. Four rules close it:
   is the complete one. Past the bound the answer is partial. The build pauses before each document while a hint is
   answered, and parses the titles before it records the token sets, so the prompt that finds the build complete pays for
   neither (measured 2026-11-04).
-- **A partial answer is the prefix of the complete one.** It holds the address and name classes only, neither
+- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13 (decided, not built): it is a
+  subsequence of the whole answer, and its note says it is partial and why (section 2.4). It holds the address and name
+  classes only, neither
   the title class nor the near class. Near is left out because it reads the spans the title class matched. The
   four classes come in the order address, name, title, near, and items are added in that order, so a partial
   answer's items are the first items of the complete answer. It never names what the complete answer would not.
-  The note and the notice keep their form (AC-202), with fewer items, and nothing tells the user the titles are
-  building: no match, no output. `--json` carries `"partial": true`, so a test tells a partial answer from a
+  The note and the notice keep their form (AC-202), with fewer items, and end with section 2.4's `reading` line.
+  `--json` carries `"partial": true`, so a test tells a partial answer from a
   complete one. A last complete table is never used for a newer tree: any edit changes the counts, so it can
   change an anchor, and a stale anchor can name what the current tree would not (decided on 2026-11-04).
 
@@ -599,6 +603,126 @@ agrees with the build's filtered items on every word of the English list on all 
   and on reactjs/rfcs, from distance 2 and from short names.
 - **A list of ordinary words.** Language data, per language, which section 2.2 already declined.
 
+### 2.4. A hint that is not the whole answer says so
+
+*Decided on 2026-12-13, not built (AC-draft-a8473e-1).*
+
+**The problem.** A prompt's hint is either the whole answer, the function of section 2's inputs, or less than it,
+and today the less is silent: the note keeps its form with fewer items, and no answer prints nothing. An agent
+reads a short or empty note as "the repository declares nothing more about what this prompt names", and searches or
+answers as if the knowledge were absent. The same tree then gives a different answer depending on where and when it
+is asked, which the hint exists to prevent. Measured on 2026-12-13 on fresh clones of Tessera's source repository
+from its public remote, an AMD Ryzen 7 7800X3D under WSL2 with 8 CPUs usable, CPython 3.12.3 and git 2.56.1, 5 fresh
+clones per case, the first prompt meets three such answers:
+
+- **The ledgers were never fetched.** `git clone` fetches no Ledger, and the Prompt hint never fetches. With no
+  Ledger in the view the hint still computes the Global registry's creation on the tree, which reads every
+  document's citations. The first request took 5 547 ms (median; 5 110 to 5 573 ms), past the door's 1 000 ms deadline,
+  so the hook printed
+  nothing; 97% of its samples were in that creation, three quarters of those in the citation table. Prompts sent
+  every 1.3 s from the session's start each started the read again: the hook printed nothing for the first 10, and
+  the first answer came 13.3 s after the session started. Once answered, every Address of another Registry read
+  `above this clone's ledger view at counter 0`, no title matched, and the answer was marked whole. A clone whose
+  ledgers were fetched but whose Global registry has no Ledger pays the same read: 5 695 ms on one clone.
+- **The title table is not built yet.** With the ledgers fetched, the first request answered in 384 ms (median, the
+  command's whole process) with
+  the address and name classes only, `"partial": true` in `--json` and nothing in the note; the background build made
+  it whole 2 380 ms (median) after the engine's start. Through the hook, prompts 0.3, 0.9 and 1.4 s after the
+  session's start got that partial answer, whose note reads as whole; from 1.9 s, the whole one.
+- **No engine answered.** The door requests a start and prints nothing, at the deadline or when no engine runs. An
+  engine starts in 175 to 179 ms (medians), so the prompt that requested it could have been answered.
+
+**The rule.**
+
+- **Three kinds of answer.** A hint is whole, partial or absent, and only the whole one is silent about itself:
+  - *whole*: the answer section 2 defines; its note is unchanged, and a whole answer with no item prints nothing;
+  - *partial*: some items of the whole answer, with the reason the rest is missing;
+  - *absent*: no answer reached the door; the hook prints one line saying why.
+- **A partial answer's items are a subsequence of the whole answer's.** Each is an item of the whole answer at the
+  same inputs, with the same fields, in the same order. It never names what the whole answer would not. This
+  replaces "the prefix" of section 2.1: the classes left out need no longer be the last ones.
+- **Its reasons are a closed catalogue**, each with one fixed line in the note and one fixed part in the notice:
+
+  | Reason | When | Items | Note's last line |
+  |---|---|---|---|
+  | `unfetched` | the clone shows no fetch of the ledgers: a remote, and no declared Registry's Ledger in the clone | none | `- partial: this clone has never fetched its ledgers, so no Address is read here: tessr system fetch` |
+  | `reading` | a table computed from every document of the tree is not yet in the Derived index or in memory: the title table (section 2.1), or the Global registry's creation, which reads every document's citations | the classes that need neither | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` |
+
+  The notice ends with `partial, ledgers never fetched` or `partial, still reading`, joined to its other parts by
+  `; `; a partial answer with no item has a note and a notice too.
+- **`--json` says which classes are missing.** `"partial"` stays a boolean. `"partial_reason"` is the catalogue's key,
+  null when whole. `"missing"` lists the classes the answer lacks, in class order: `["address", "name", "title",
+  "near", "unresolved"]` under `unfetched`; `["title", "near", "unresolved"]` while only the title table is missing;
+  `["name", "title", "near", "unresolved"]` while the Global registry's creation is missing, the address class then
+  leaving out that Registry's addresses. `[]` when whole.
+- **The prompt's path reads no table computed from every document.** The title table already followed this rule.
+  The Global registry's creation now follows it too: the engine builds it in the background, in the build that builds
+  the title table and before it, and a prompt that finds it missing gets a partial answer. Under `unfetched` the
+  hint reads neither: no Address can be told granted in a clone that never fetched its ledgers, so the whole answer
+  at that state is not the knowledge the remote holds.
+- **The door waits for an engine it starts, within its deadline.** With no engine running, the door requests a start
+  and waits for it until the 1 000 ms deadline, then sends the prompt with what remains. Past the deadline, at a
+  Tessera clone, the hook prints one note line and one notice instead of nothing:
+
+  | Case | Note | Notice |
+  |---|---|---|
+  | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
+  | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
+  | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+
+  The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
+  for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera
+  clone and reads none below it. An engine of another build is asked to stop and a start is requested, as today,
+  so its case is "starting".
+- **Proposed, not decided: the session start fetches a clone's ledgers when they were never fetched.** It gives a
+  hook a reach to the network that no hook has today, so it is decided on its own.
+  - **The proposal.** At `SessionStart`, in a clone under `unfetched`, the engine runs one fetch of the ledgers on its
+    serial queue, as the lazy fetch of the command line does (ADR-26.2.8): the same 5 s deadline, the same 60 s
+    pause, git's prompts off. The hook does not wait for it.
+  - **What a user gains.** A first session on a fresh clone gets addresses and names from the first prompt that
+    follows the fetch: the fetch of the ledgers from the public remote took 1 326 ms (median).
+  - **What a user loses.** Opening a session reaches the remote once per fresh clone, before any command asked for it.
+  - **What breaks if it is adopted and wrong.** A remote that hangs costs nothing on a prompt, since the hook does
+    not wait; a host that forbids the network fails soft, and the hint stays `unfetched`.
+  - **What breaks if it is not adopted.** Nothing is lost: the `unfetched` line names `tessr system fetch`, which an
+    agent runs, and every command line run that meets a number above the view fetches lazily already.
+
+**Why.**
+
+- A short note read as whole tells the agent the repository holds nothing more, which is the one wrong thing a
+  pointer can say. A note that says it is partial tells the agent the knowledge exists and where to ask: `tessr
+  brief` on the command line or the MCP door, which have no deadline.
+- The reasons are a catalogue and the lines are fixed, so a partial answer is a function of the same inputs as a
+  whole one plus which tables the Derived index holds: two clones in the same state print the same bytes.
+- Reading a table built from every document on the prompt's path makes the first prompt's cost grow with the
+  repository. Kept off it, the first prompt costs what any prompt costs, whatever the repository's size.
+- An absent answer is said for the same reason as a partial one: printing nothing is indistinguishable from a
+  prompt that names nothing.
+
+**What breaks if it is wrong.**
+
+- **Noise.** Every prompt while a build runs, and the first after an idle engine stopped, carries one more line in
+  the agent's context and one in the user's notice. The window is one background build per tree and build; the wait
+  within the deadline turns most "starting" cases into answers.
+- **An agent that ignores the line** loses only what it loses today.
+- **A subsequence that is not one.** If the address class read without the Global registry's creation gave an item
+  the whole answer would not, a partial answer would name what the whole one does not. AC-draft-a8473e-1 compares
+  each partial answer's items with the whole answer's at the same tree.
+
+**Alternatives rejected.**
+
+- **A title table committed to the repository, or shipped with the package.** Committed, it is derived bytes in
+  the adopter's tree, stale at the first edit, since any edit can move an anchor (section 2.1), and a conflict at
+  every merge. Shipped with the package, it knows no adopter's tree.
+- **A cheap cold path that reads the tree directly for titles.** Without every document's token counts a title has
+  no anchor, and a run of common words names what the whole answer would not (section 2.1's "and the"). With them,
+  it is the corpus read on the prompt's path, which section 2.1 measured and moved off it: on the fresh clones it
+  took about 1 s of the background build's work, and it grows with the repository.
+- **Fetching the ledgers on the prompt's path.** The lazy fetch's deadline is 5 s, five times the hint's; the
+  remote took 1 326 ms (median).
+- **Silence, as before.** It is the silent difference this section removes.
+- **Waiting for the background build.** The first prompt would wait for a read that grows with the repository.
+
 ## 3. Why
 
 - The prompt names what the session is about before the agent's first call, and matching it costs no model
@@ -609,9 +733,9 @@ agrees with the build's filtered items on every word of the English list on all 
   *Decision*), so only entries' titles match.
 - A pointer is never an answer (ADR-10.3): the note carries addresses and titles, which the repository's
   reviewed commits wrote, and never a node's text; the agent reads the source through `brief`.
-- Silence on no match and on failure keeps the hint free when it has nothing to say, and a hook that can block or
-  delay a prompt would make the tool the user's problem. A hint missing on one prompt costs nothing that the
-  pull-only brief did not already cost.
+- Silence on no match keeps the hint free when it has nothing to say, and a hook that can block or delay a prompt
+  past its deadline would make the tool the user's problem. A partial or missing hint says so in one line, since
+  silence there reads as a prompt that names nothing (section 2.4).
 - The user sees the one-line notice, so an injected context is never invisible to the person whose prompt it
   rides. Credit: the user-visible hook notice comes from Glitch Cat Club, graph-memory-starter
   (https://github.com/Glitch-Cat-Club/graph-memory-starter, MIT).
@@ -619,8 +743,8 @@ agrees with the build's filtered items on every word of the English list on all 
 
 ## 4. Consequences
 
-- **Best effort, by design**: a prompt that names nothing the repository declares gets no note, and a cold
-  engine's first prompt gets none.
+- **Best effort, by design**: a prompt that names nothing the repository declares gets no note, and a prompt the
+  engine cannot answer whole in time gets a note that says so (section 2.4).
 - **Common terms fire often**: a Global registry of everyday words (`entry`, `registry`) matches many prompts. That is the
   declared vocabulary, correct by construction; the 5-item bound caps the cost.
 - **The hint depends on Claude Code's hook contract** (its JSON fields and exit codes), recorded at the validated
@@ -641,7 +765,8 @@ agrees with the build's filtered items on every word of the English list on all 
   *Amended* on 2026-12-12: a quoted or code span is read by the same rule, the span being the name's words and its word
   of 5 code points at least, and no longer by "did you mean" (section 2.3).
 - **Matching section titles.** Repeated across entries, so a match names no node.
-- **Waiting for the engine to start.** A first prompt would wait up to the start timeout, 15 s.
+- **Waiting for the engine to start past the deadline.** A first prompt would wait up to the start timeout, 15 s.
+  The door waits for the start it requests within its 1 000 ms deadline only (section 2.4).
 - **Serving the matched node's text or lead paragraph.** An answer presented without its source.
 - **Blocking a prompt on a failure.** The hint is advisory; it can never be the reason a prompt is lost.
 - **The hint as an MCP tool.** The agent would have to know to call it, which is the problem it solves.
@@ -669,3 +794,4 @@ agrees with the build's filtered items on every word of the English list on all 
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
+- AC-draft-a8473e-1 — A Prompt hint that is not the whole answer says so, and why
