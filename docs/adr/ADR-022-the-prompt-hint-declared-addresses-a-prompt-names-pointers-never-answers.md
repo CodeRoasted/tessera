@@ -58,7 +58,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   A spelling a declaration lists as an alias is matched in class 2; any other variant reaches the hint through
   class 4 only. The
   four classes are all: the catalogue lines once planned as a fifth were retired with the knowledge cache.
-- **The project's own Entry is never an item unless its Address is written** (decided on 2026-12-11, not built). A
+- **The project's own Entry is never an item unless its Address is written** (decided and built on 2026-12-11). A
   Global entry one of whose names or aliases has the slug of `project.name`, under the project's slug policy, is the
   project's own Entry: it is no item of the name, title or near classes, nor a candidate of the near class, and an
   address-shaped span that names it is still an item of class 1. The Entry is left out whole, by every name it
@@ -155,7 +155,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
 
   Each item is an Address, its title in double quotes, and in parentheses why it matched, quoting the prompt's
   span, never the node's text. The header is fixed text: it names the note as pointers, the command that shows where
-  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (decided, not built): it said "read one
+  each is written, and the read the answer comes from. *Amended* on 2026-12-11 (built that day): it said "read one
   with tessr brief <address or name> before relying on it", which an agent given a declared name's row took as leave
   to answer from the brief; it now says that the brief shows where each is written and that the answer comes from
   those lines (ADR-10.2, the short brief of a row). The header's text is fixed by AC-548, which ADR-12 lists, since

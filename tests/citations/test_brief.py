@@ -1182,7 +1182,7 @@ def block(lines: list[str], heading: str) -> list[str]:
     return lines[start:end]
 
 
-def test_a_rows_short_brief_lists_what_the_row_cites(world):
+def test_ac547_a_rows_short_brief_lists_what_the_row_cites(world):
     """AC-547: `tessr brief LEX-1 --short` lists, under `== cites (2) ==`, `LEX-2` then `DOC-2.1`, each
     with its title, Registry, path and the line and byte ranges `tessr resolve` gives, in the order of its first
     occurrence in the row, its own `LEX-1` left out and `DOC-2.1` once; no `--list cites` line; `cited by` still
@@ -1232,7 +1232,7 @@ def block_end(lines: list[str], start: int) -> int:
     return next((index for index in range(start, len(lines)) if lines[index] == ""), len(lines))
 
 
-def test_a_rows_cited_item_given_no_range_shows_its_state(world):
+def test_ac547_a_rows_cited_item_given_no_range_shows_its_state(world):
     """AC-547, an item no range is given for: with `DOC-2` retired, `LEX-1`'s short brief prints `DOC-2.1`
     as `  DOC-2.1 · Setup · doc · retired`, and its JSON item has `state` `retired` and no `lines` or `bytes`."""
     repo = row_cites_repo(world)
@@ -1248,7 +1248,7 @@ def test_a_rows_cited_item_given_no_range_shows_its_state(world):
                               "path": "docs/doc/DOC-2.md"}], items
 
 
-def test_a_documents_short_brief_is_unchanged_by_row_cites(world):
+def test_ac547_a_documents_short_brief_is_unchanged_by_row_cites(world):
     """AC-547: `tessr brief DOC-2 --short`, as text and as JSON, still counts its cites and its citers
     per Registry: a document's short brief is the long one counted (`long_as_short`), its text outlined."""
     repo = row_cites_repo(world)
@@ -1261,7 +1261,7 @@ def test_a_documents_short_brief_is_unchanged_by_row_cites(world):
         f"Widget's row, the one line citing DOC-2, is counted once as a row of no numbered document: {short}"
 
 
-def test_a_file_registrys_table_row_lists_its_cites_and_a_heading_row_counts_them(world):
+def test_ac547_a_file_registrys_table_row_lists_its_cites_and_a_heading_row_counts_them(world):
     """AC-547, a File registry's table row is a row: `LEX-3`, the Ledger's row of the text-keyed File
     registry `lexicon`, lists `DEC-2.d4` and `DEC-1` with their ranges; a heading row, `WIP-1` of AC-78.b's fixture,
     is outlined as a document is, and its cites stay counted."""
@@ -1281,7 +1281,7 @@ def test_a_file_registrys_table_row_lists_its_cites_and_a_heading_row_counts_the
         f"a heading row is outlined and counts its cites: {heading['node']}, {heading['cites']}"
 
 
-def test_a_row_that_cites_nothing(world):
+def test_ac547_a_row_that_cites_nothing(world):
     """AC-547, a row that cites nothing: `tessr brief LEX-2 --short` prints `== cites (0) ==` and no line under it, and
     its JSON `cites` is `[]`."""
     repo = row_cites_repo(world)
@@ -1300,7 +1300,7 @@ def widget_also_writes(world, repo: Path, written: str) -> None:
     world.commit_all(repo, f"Widget's row also writes {written}")
 
 
-def test_a_cite_that_does_not_resolve_and_a_node_with_no_title(world):
+def test_ac547_a_cite_that_does_not_resolve_and_a_node_with_no_title(world):
     """AC-547: on the variant where `Widget`'s row also writes `DOC-9`, never granted, the list ends with
     `  DOC-9 · <code>`, the code the long brief prints beside it, its JSON item `address` `DOC-9` and that `code`,
     with `title`, `registry`, `state` and `path` null. A node with no title in the tree, `LEX-2` once `Gadget` is
@@ -1333,7 +1333,7 @@ PUB = "pub" + "::"
 """The foreign Scope's prefix to an Address or a name, joined here so this file writes no scoped Citation of its own."""
 
 
-def test_a_foreign_cite_and_the_scopes_own_row(world):
+def test_ac547_a_foreign_cite_and_the_scopes_own_row(world):
     """AC-547, a foreign cite: a Scope `pub` holding the fixture's files, its Global registry keyed `glossary`, its
     store fetched; on the variant where `Widget`'s row writes `DOC-1` of `pub` (`PUB` before it), the item is written
     so, its Registry `doc` of `pub`, with the path, lines and bytes `tessr resolve` prints for it, its JSON item carrying

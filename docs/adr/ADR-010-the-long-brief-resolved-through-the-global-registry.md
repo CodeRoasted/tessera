@@ -58,7 +58,7 @@ deterministic, and honest about its edges, with no markers to add to the documen
     document, the Entry or one of its sections; a File registry's or the Global registry's row keeps its one line, and
     a retired or removed node keeps its marked text, since `tessr resolve` gives it no range. `--json` replaces `"text"` with `"outline"`, a list of `{"address", "title", "depth", "lines": [a, b],
     "bytes": [start, end]}` in the text's order, depth 0 for the node.
-  - **The short brief of a row lists what the row cites** (decided on 2026-12-11, not built). A row has no heading to
+  - **The short brief of a row lists what the row cites** (decided and built on 2026-12-11). A row has no heading to
     outline, so its short brief served its one line and counted its cites: a map for a document, an answer for a row.
     In a measurement on 2026-12-11 of agent sessions over this repository with the plugin, the agent read the gold file
     after the brief in each of the 15 sessions whose brief was an outline, and in none of the 9 whose brief was a

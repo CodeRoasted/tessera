@@ -1600,7 +1600,7 @@ SHORT_DESCRIPTION = ("the short brief: the node's text as its outline (each addr
                      "as counts per registry, with the commands that list them; default false")
 
 
-def test_the_door_says_a_brief_is_where_to_read(world):
+def test_ac548_the_door_says_a_brief_is_where_to_read(world):
     """AC-548: the door's instructions hold `BRIEF_SENTENCES` in place of the sentence on `brief` they held,
     between the sentences on `citers` and `check`, and no longer `then only what it does not answer`; `tools/list`
     describes `brief` and its `short` property byte for byte."""

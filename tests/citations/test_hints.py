@@ -257,7 +257,7 @@ WHERE_TO_READ = ("tessr system hint: declared addresses this prompt names. Point
 """The hint's header, byte for byte as AC-548 fixes it: 174 bytes."""
 
 
-def test_the_hint_header_says_a_brief_is_where_to_read(world):
+def test_ac548_the_hint_header_says_a_brief_is_where_to_read(world):
     """AC-548: the note's header is `WHERE_TO_READ`, 174 bytes, through the hook and the command line; the
     note of AC-202's prompt changes in that line alone (its other lines are `GOLDEN`'s), and its notice not at all."""
     assert HEADER == WHERE_TO_READ and len(WHERE_TO_READ.encode("utf-8")) == 174, HEADER
@@ -275,7 +275,7 @@ LONG_NAMES = {alias: f"{alias.capitalize()} αρχείο κάθε τμήματο
 alias of at most 32 bytes."""
 
 
-def test_five_items_titled_over_96_bytes_still_fit_the_note(world):
+def test_ac548_five_items_titled_over_96_bytes_still_fit_the_note(world):
     """AC-548, the note still fits: a prompt naming five entries, each titled with more than 96 bytes and
     matched by a name of at most 32 bytes, prints a note of at most 1 024 bytes of UTF-8 that shows all five items,
     with no `(+<k> not shown)` line."""
