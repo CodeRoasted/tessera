@@ -13008,8 +13008,6 @@ whose files write `ADR 1`, `ADR 2`, `ADR 3`, `[ADR 4](0004-d.md)`, `ADR 2` again
 
 ## AC-547 — The short brief of a row lists what the row cites, each with its title, Registry, path, line range and byte range
 
-Decided, not built: the short brief of a row lists what the row cites.
-
 The fixture is a repository in local mode with a directory Registry `doc`, prefix `DOC`, whose Entry `DOC-2` holds the
 section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table declares two names:
 `Widget` (`LEX-1`), whose row's meaning writes `Widget`, then `Gadget`, then `DOC-2.1`, then `DOC-2.1` again, and
@@ -13046,8 +13044,6 @@ section `## 1. Setup`, and a Global registry over `docs/lexicon.md`, prefix `LEX
 
 ## AC-548 — The hint's header, the MCP door's instructions and brief description and the lookup skill say that a brief is where to read, not what to answer
 
-Decided, not built: the hint's header, the wording of `brief`, and the plugin's skill.
-
 - **The hint's header** is, byte for byte, `tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or name> shows where each is written; read those lines before you answer.`. The note of every prompt of AC-202's tests changes in that line
   alone, and no notice changes.
 - **The MCP door's instructions** hold, in place of the sentence on `brief` they hold today, the sentences
@@ -13062,8 +13058,6 @@ Decided, not built: the hint's header, the wording of `brief`, and the plugin's 
   <address or name> before relying on it.`, and the door's instructions hold `then only what it does not answer`.
 
 ## AC-549 — The Prompt hint never names the project's own Global entry unless the prompt writes its Address
-
-Decided, not built: the hint leaves out the project's own Entry.
 
 The fixture is a repository in local mode whose `.tessera/registries.toml` holds `[project] name = "widget"`, with a
 directory Registry `doc`, prefix `DOC`, and a Global registry over `docs/lexicon.md`, prefix `LEX`, whose table
@@ -13125,11 +13119,17 @@ table is complete.
   near item of a quoted span), then `LEX-1`, span `adress`. "the address and the adress" answers `LEX-1` once, class
   `name`.
 - **The project's own Entry stays out.** "the widgte" prints nothing.
+- **A word the repository only quotes or shows as code is no word** (decided, not built). With `DOC-1`'s text
+  extended by a paragraph that writes `` `adress` ``, a double-quoted span that opens on one line and closes on the
+  next, holding `adress` on the second, and a fenced block holding `adress = 1`, "or the adress is resolved
+  automatically?" still answers `LEX-1`, span `adress`. With `DOC-1` writing "the adress is resolved" in its prose, it
+  prints nothing.
 - **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
   prints nothing.
 - **It fails on the code before it.** On a build without this rule, "or the adress is resolved automatically?" and
   "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
-  `LEX-2` and "print the lable" answers `LEX-3`.
+  `LEX-2` and "print the lable" answers `LEX-3`. On a build whose guard reads every word of a document (decided, not
+  built), the extended `DOC-1` makes "or the adress is resolved automatically?" print nothing.
 
 ## AC-552 — A command run in a folder that is no Tessera clone reads the one Tessera clone below it
 
