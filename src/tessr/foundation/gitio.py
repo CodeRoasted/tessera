@@ -29,6 +29,8 @@ SCRATCH_PREFIX = "tessr-objects-"
 """The name's prefix of every scratch entry an object read makes in the temporary directory, each deleted before the
 read returns: a converted blob's object directory (`Git.committed_bytes`), a reader's standard error (`_Reader`), the
 repository `ignored_paths` asks git in."""
+NONINTERACTIVE_ENV = "GCM_INTERACTIVE"
+"""What makes Git Credential Manager show no dialog, set to `never` for the session's fetch (`Git.noninteractive`)."""
 _GIT_ENV_OVERRIDES = {
     "LC_ALL": "C",
     "GIT_OPTIONAL_LOCKS": "0",
@@ -372,6 +374,13 @@ class Git:
         cited sections reads, so files, attributions and meanings are judged on one
         history whatever replace refs the clone holds."""
         return Git(self.worktree, (*self.options, "--no-replace-objects"), self.index_file, self.extra_env)
+
+    def noninteractive(self) -> "Git":
+        """The same repository with no credential dialog either (ADR-22.2.5): Git Credential Manager non-interactive
+        (`GCM_INTERACTIVE`), beside the terminal prompt and the askpass programs every invocation turns off
+        (`_GIT_ENV_OVERRIDES`). A credential a configured helper gives silently is used; one that needs the user fails
+        the git that asked for it."""
+        return Git(self.worktree, self.options, self.index_file, {**self.extra_env, NONINTERACTIVE_ENV: "never"})
 
     def with_index(self, index_file: str | None) -> "Git":
         """The same repository reading the index at `index_file` (None: the clone's own)."""

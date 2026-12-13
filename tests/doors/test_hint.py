@@ -262,16 +262,17 @@ def test_ac204_a_hint_changes_nothing_and_stores_no_prompt(world):
     assert found == [], f"the prompt's text was written under the git directory: {found}"
 
 
-def test_ac204_the_hint_door_is_refused_every_request_but_its_own_row(world):
-    """Every row of the endpoint table but `POST /v1/hint`, in the table's order, sent with the hint's door header and
-    the body `{}`, a path the engine does not serve, and `POST /v1/hint`'s path under another method: each is refused
+def test_ac204_the_hint_door_is_refused_every_request_but_its_own_rows(world):
+    """Every row of the endpoint table but `POST /v1/hint` and `POST /v1/session`, in the table's order, sent with the
+    hint's door header and the body `{}`, a path the engine does not serve, and `POST /v1/hint`'s path under another
+    method: each is refused
     `E-HINT-READONLY`, nothing changes, and the engine, sent `shutdown` among them, still runs."""
     repo = door_repo(world)
     assert world.tessr(repo, "status").code == 0
     before = snapshot(world, repo)
     client = Client(repo, {DOOR_HEADER: HINT_DOOR})
     refused = [(row.method, row.path) for row in ENDPOINTS if (row.method, row.path) not in HINT_ROWS]
-    assert len(refused) == len(ENDPOINTS) - len(HINT_ROWS), "the row AC-204 names is a row of the table"
+    assert len(refused) == len(ENDPOINTS) - len(HINT_ROWS), "the rows AC-204 names are rows of the table"
     for method, path in [*refused, UNSERVED, WRONG_METHOD["hint"]]:
         status, payload = client.request(method, path, {} if method == "POST" else None, start=False)
         code = payload.get("error", {}).get("code")

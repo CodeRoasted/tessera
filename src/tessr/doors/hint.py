@@ -3,13 +3,15 @@
 
 It never blocks a prompt: it exits 0 in every case, writes nothing to standard error, and gives up at
 `DEADLINE_SECONDS` counted from its start. When no engine runs it requests a start and waits for it within that
-deadline (`Client.within`). `--session` (`SessionStart`) requests that start without waiting, and at a folder that is no
-Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard input, sends
+deadline (`Client.within`). `--session` (`SessionStart`) waits for it the same way to ask for the session's fetch of
+a clone that never fetched its ledgers (`POST /v1/session`, ADR-22.2.5), says so when one is queued, and at a folder
+that is no Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard input, sends
 its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, and prints one JSON object: the notice as `systemMessage`,
 the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). A whole answer with no item prints nothing; a
 partial one says so and why; at a Tessera clone, no answer by the deadline, an engine that cannot be reached, or a
-refusal, prints one line saying why (`notes.absent_output`, ADR-22.2.4). It prints nothing for standard input that is not the hook's JSON, a prompt that is
-not a string, and a folder that is no Tessera clone. It never prints a `decision`."""
+refusal, prints one line saying why (`notes.absent_output`, ADR-22.2.4). It prints nothing for standard input that
+is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera clone. It never prints a
+`decision`."""
 
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen,
 DEADLINE_SECONDS = 1.0
 CLAUDE_CODE = "claude-code"
 PATH = "/v1/hint"
+SESSION_PATH = "/v1/session"
 ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE, UNREACHABLE: notes.UNREACHABLE}
 """The absent answer's case (`notes.absent_output`) of each way `Client.within` gets no answer at a Tessera clone."""
 
@@ -69,20 +72,37 @@ def _absent(clone: bool, case: str, code: str | None = None) -> bytes:
 
 
 def _session(folder: Path, started: float) -> bytes:
-    """`SessionStart` (ADR-22.2, ADR-37.2.5): the clone's engine start requested, never waited for; and at a folder
-    that is no Tessera clone, what lies below it said once (`notes.session_output`): the one clone read, the several
-    none is chosen among, or a folder too wide to search. Inside a clone, and where no clone lies here or below,
-    nothing is printed, and nothing past `DEADLINE_SECONDS` counted from the door's start, the search included."""
+    """`SessionStart` (ADR-22.2, ADR-37.2.5, ADR-22.2.5). At a Tessera clone, or the one clone below the folder, the
+    clone's engine waited for within `DEADLINE_SECONDS` counted from the door's start, the search included, and asked
+    for the session's fetch (`POST /v1/session`): when it answers that one is queued, the fetch's note and notice
+    (`notes.fetching_output`), joined after the folder's own at a folder above the clone (`notes.session_output`). At a
+    folder that is no Tessera clone, what lies below it said once: the one clone read, the several none is chosen
+    among, or a folder too wide to search. The folder's note never waits on the engine: a search that ends past the
+    deadline prints nothing, and an engine that has not answered by the deadline leaves the folder's note alone. At a
+    working tree that is no Tessera clone, its engine's start requested, never waited for, and nothing printed."""
     found = survey(folder)
     if isinstance(found, Below) and (found.clones is None or found.clones):
         return _in_time(notes.session_output(found.clones), started)
-    located = found if isinstance(found, Located) else Located(found.top) if found.top is not None else None
-    if located is None:
+    if not isinstance(found, Located):
+        if found.top is not None:
+            Client(found.top, {DOOR_HEADER: HINT_DOOR}).request_start()
         return b""
-    Client(located.worktree, {DOOR_HEADER: HINT_DOOR}).request_start()
-    if located.clone is None:
+    if time.monotonic() >= started + DEADLINE_SECONDS:
         return b""
-    return _in_time(notes.session_output([located.clone]), started)
+    client = Client(found.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(found.clone)})
+    remote = _queued(client.within("POST", SESSION_PATH, {}, started + DEADLINE_SECONDS))
+    if found.clone is not None:
+        return canonical_json(notes.session_output([found.clone], remote)) + b"\n"
+    return b"" if remote is None else canonical_json(notes.fetching_output(remote)) + b"\n"
+
+
+def _queued(answer: tuple[int, dict] | str) -> str | None:
+    """The remote of the session's fetch the engine answers queued (`{"fetch": "queued", "remote": <name>}`), else
+    None: no answer by the deadline, `{"fetch": null}`, or a refusal, whose answer holds no `fetch`."""
+    if isinstance(answer, str):
+        return None
+    remote = answer[1].get("remote")
+    return remote if answer[1].get("fetch") == "queued" and isinstance(remote, str) else None
 
 
 def _in_time(output: dict, started: float) -> bytes:

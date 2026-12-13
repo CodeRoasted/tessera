@@ -268,14 +268,17 @@ def absent_output(case: str, deadline_ms: int, code: str | None = None) -> dict[
 SESSION_EVENT = "SessionStart"
 NAME_BYTES = 64
 """The most bytes of UTF-8 a clone's name takes in the session's note; a longer one is cut (`cut_title`)."""
+REMOTE_BYTES = 32
+"""The most bytes of UTF-8 a remote's name takes in the session's fetch's note and notice (ADR-22.2.5)."""
 
 
-def session_output(clones: list[str] | None) -> dict[str, Any]:
+def session_output(clones: list[str] | None, remote: str | None = None) -> dict[str, Any]:
     """Claude Code's `SessionStart` answer at a folder that is no Tessera clone (ADR-37.2.5): what lies below it, one
     clone, several, or none read past the search's bound (`clones` None), as a note for the agent, `additionalContext`,
     and a notice for the user, `systemMessage`. Each name is cut at `NAME_BYTES`, at most `NAMED_CLONES` of them are
     named, so the note stays within `MAX_BYTES`; the notice holds at most `NOTICE_BYTES`, the one clone's name cut
-    further until it fits."""
+    further until it fits. `remote`, given for the one clone, names the remote its session's fetch fetches from
+    (ADR-22.2.5): the fetch's note follows the folder's after one space, and the notice joins both (`_reading`)."""
     if clones is None:
         context = ("tessr: this folder is no Tessera clone, and the search for one below it stopped at "
                    f"{SEARCHED} entries. tessr and its MCP door read none here: run tessr inside the project's clone.")
@@ -284,7 +287,9 @@ def session_output(clones: list[str] | None) -> dict[str, Any]:
         name = cut_title(clones[0], NAME_BYTES)[0]
         context = (f"tessr: this folder is no Tessera clone; tessr and its MCP door read the one below it, {name}, "
                    "and every path they print is relative to this folder.")
-        message = _reading(clones[0])
+        if remote is not None:
+            context += " " + _fetching_note(remote)
+        message = _reading(clones[0], remote)
     else:
         names = ", ".join(cut_title(clone, NAME_BYTES)[0] for clone in clones[:NAMED_CLONES])
         more = len(clones) - NAMED_CLONES
@@ -296,12 +301,35 @@ def session_output(clones: list[str] | None) -> dict[str, Any]:
             "hookSpecificOutput": {"hookEventName": SESSION_EVENT, "additionalContext": context}}
 
 
-def _reading(clone: str) -> str:
-    """The notice naming the one clone read, its name cut until the notice holds at most `NOTICE_BYTES`: the notice
-    with the name cut to `…` alone holds 55, so the cut ends."""
-    limit = NAME_BYTES
+def _reading(clone: str, remote: str | None = None) -> str:
+    """The notice naming the one clone read, at most `NOTICE_BYTES`: its name cut until it fits; with `remote`, the
+    session's fetch joined after `; ` (ADR-22.2.5), the remote's name, first cut at `REMOTE_BYTES`, cut first, down to
+    `…` alone, then the clone's. The notice with the clone's name cut to `…` alone holds 55 bytes, and with both cut to
+    `…` 86, so the cut ends."""
+    clone_limit, remote_limit = NAME_BYTES, REMOTE_BYTES
     while True:
-        line = f"tessr: reading the Tessera clone {cut_title(clone, limit)[0]}, below this folder"
+        line = f"tessr: reading the Tessera clone {cut_title(clone, clone_limit)[0]}, below this folder"
+        cut = None if remote is None else cut_title(remote, remote_limit)[0]
+        if cut is not None:
+            line += f"; fetching its ledgers from {cut}"
         if len(line.encode("utf-8")) <= NOTICE_BYTES:
             return line
-        limit -= 1
+        if cut is not None and cut != ELLIPSIS:
+            remote_limit -= 1
+        else:
+            clone_limit -= 1
+
+
+def _fetching_note(remote: str) -> str:
+    """The session's fetch said to the agent (ADR-22.2.5), the remote by its name cut at `REMOTE_BYTES`, never its
+    URL."""
+    return ("tessr: this clone has never fetched its ledgers; tessr is fetching them from its remote "
+            f"{cut_title(remote, REMOTE_BYTES)[0]} in the background. Until that ends, the prompt hint names no "
+            "address and says so.")
+
+
+def fetching_output(remote: str) -> dict[str, Any]:
+    """Claude Code's `SessionStart` answer in a clone whose session's fetch the engine queued (ADR-22.2.5): one note
+    for the agent and one notice for the user, the remote by its name cut at `REMOTE_BYTES`, never its URL."""
+    return {"systemMessage": f"tessr: fetching this clone's ledgers from {cut_title(remote, REMOTE_BYTES)[0]}",
+            "hookSpecificOutput": {"hookEventName": SESSION_EVENT, "additionalContext": _fetching_note(remote)}}
