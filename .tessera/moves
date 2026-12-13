@@ -6,3 +6,6 @@ confirm	ADR-30.2.8	The command line, and the consumer's plugin	The command line	
 confirm	ADR-36.2.10	The MCP door, and the reader of a Knowledge base file	The MCP door, and an imported Knowledge base	d5e48d98082eeb564853d9778c613ec1ce19ab61
 retire	AC-324	0		the exporter folded into tessr (ADR-30 as amended): no separate package, so no package guard
 retire	AC-325	0		the exporter folded into tessr (ADR-30 as amended): no separate package, so no suite half of its own
+confirm	ADR-30.2.6	The reader: pointers first, then the brief	The engine serves an imported Knowledge base	593554fec63d9cadd4bab477bc1b1c8b319824f8
+confirm	ADR-30.2.7	Serving, origin and updates	The knowledge folder: where it is, what it trusts, how it is imported, how old it is	2ac9b5f99c37fa3b59f8f649703136d2901b649b
+confirm	ADR-30.2.8	The command line, and the consumer's plugin	The command line	d1101ad70df267c78a2cf234d3506cd8b40ff31e
