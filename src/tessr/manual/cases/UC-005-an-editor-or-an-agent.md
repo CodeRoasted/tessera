@@ -44,7 +44,7 @@ See: [what setup agents writes](../../../../docs/user-guide/006-your-agent.md), 
 
 Through the MCP door an agent only reads: what an Address holds, what it cites, what cites it, what is broken. The door never writes and never takes a number. An agent with a shell can run `tessr` as you do: its instructions tell it what to ask you first.
 
-See: [the eight tools, and what each answers](../../../../docs/user-guide/006-your-agent.md#4-the-mcp-door), [what the door protects, and what it does not](../../../../docs/user-guide/003-drafts-and-agents.md#2-what-drafting-guarantees-and-what-it-does-not).
+See: [the tools, and what each answers](../../../../docs/user-guide/006-your-agent.md#4-the-mcp-door), [what the door protects, and what it does not](../../../../docs/user-guide/003-drafts-and-agents.md#2-what-drafting-guarantees-and-what-it-does-not).
 
 ## 7. My agent is not Claude Code
 

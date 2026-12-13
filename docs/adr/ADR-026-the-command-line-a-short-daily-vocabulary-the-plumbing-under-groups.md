@@ -90,6 +90,7 @@ may filter on and what each filter leaves, with no text.
     draft      draft every act of a branch, shared only once validated
     registry   move a registry's files, or migrate them to a new form
     ledger     reset, purge or restore a ledger, once you type the registry's key
+    kb         export one view of the knowledge base at a commit, or print a file
     system     what editors, agents, shells, the commit hook and CI run
 
   tessr help --all lists every command; tessr <command> -h describes one.
@@ -101,14 +102,16 @@ may filter on and what each filter leaves, with no text.
   day uses, `mint`, `check`, `fix`, `brief`, `status` and `explain`, and `sync`, `retire`, `adopt`, `relink` and
   `resolve` lead "Now and then".
 
-  *Amended* on 2026-12-13 (ADR-36.2.3): `find` joins "Every day", after `brief`, the read it stands beside.
-
   *Amended* on 2026-12-05, from a plain-language review of the printed output: `ledger`'s line says what its three
   actions do and what they ask, "reset, purge or restore a ledger, once you type the registry's key", where "red
   buttons, applied once you type its key" named a word `tessr explain` does not answer, and its "its key" had no noun
   to refer to.
   `ledger reset -h` and `ledger purge -h` no longer open on "A red button:", `ledger reset -h` adds "A reset cannot be
   undone." (UC-6.12), and `ledger restore -h` says that with `--now` it "writes the ledger at once".
+
+  *Amended* on 2026-12-14 (ADR-36.2.3, ADR-30.2.8; decided): `find` joins "Every day", after `brief`, the read it
+  stands beside; `kb` joins "Now and then", before `system`, since a view is exported on a release, not every day.
+  `tessr kb`, alone, prints its own help as the other words that hold subcommands do.
 
 - **`tessr help --all`** prints the same text with, under each word that holds subcommands, one line per
   subcommand, indented four spaces, its name padded to 10 characters, then two spaces and the description its own
@@ -117,9 +120,9 @@ may filter on and what each filter leaves, with no text.
 - **Two name widths.** A top-level command's name is padded to 9 characters, the width of `registry` and a space; a
   subcommand's or an action's name, in `help --all` and in every `actions:` section, to 10, the width of
   `pre-commit`. One width of 10 everywhere would push the line of `mint` to 80 characters.
-- **A word that holds subcommands, given alone** (`tessr setup`, `tessr registry`, `tessr ledger`, `tessr system`,
-  `tessr system engine`, `tessr system index`) prints its own help, which lists its subcommands, on standard output,
-  and exits 0. `tessr fix` alone is a command (section 2.5): `tessr fix -h` lists its subcommands.
+- **A word that holds subcommands, given alone** (`tessr setup`, `tessr registry`, `tessr ledger`, `tessr kb`, `tessr
+  system`, `tessr system engine`, `tessr system index`) prints its own help, which lists its subcommands, on standard
+  output, and exits 0. `tessr fix` alone is a command (section 2.5): `tessr fix -h` lists its subcommands.
 - **`tessr help <command>…`** prints exactly what `tessr <command>… -h` prints.
 - *Amended* (RUL-167.6, RUL-169.4, RUL-169.5): the short help's opening paragraph says the configuration is read
   from the default branch (built on 2026-11-18, the text above). Built on 2026-11-20: it lists `explain` under "Every

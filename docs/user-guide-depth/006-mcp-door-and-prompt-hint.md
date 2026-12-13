@@ -1,6 +1,6 @@
 # UGD-6 — The MCP door and the Prompt hint
 
-In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its eight tools, how an answer is
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its tools, how an answer is
 bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
 and which words of a prompt the Prompt hint matches.
 
@@ -18,7 +18,7 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
   an answer is written from the folder.
 - `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
   `{"name": "tessera", "version": <tessr version>}`.
-- `instructions` is a fixed text for a build. It says what the eight tools answer, that every answer is stamped with
+- `instructions` is a fixed text for a build. It says what the tools answer, that every answer is stamped with
   a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
   `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
   paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
@@ -142,7 +142,7 @@ each `tools/list` and `tools/call` it serves. It is off by default.
 The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
 open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
 
-## 3. The eight tools
+## 3. The tools
 
 A typical path for an agent:
 
@@ -158,7 +158,7 @@ never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists eight tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists the tools in the order below. Each has a fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 

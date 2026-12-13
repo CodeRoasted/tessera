@@ -6117,13 +6117,16 @@ Two clones holding one tree, one set of Ledger heads and one configuration print
 
 ## AC-283 — tessr help prints the short help, and help --all every command and subcommand
 
+Amended on 2026-12-14: `find`, `kb` (`export`, `text`) and `system identity` join the lists below, decided, not built
+until each command lands; the pull request that lands the last of them removes this paragraph.
+
 In a repository with no engine running, on whichever Python version runs the test:
 - `tessr`, `tessr -h`, `tessr --help` and `tessr help` print identical bytes on standard output, nothing on standard
   error, exit 0, and leave no engine running and no `engine.json` written; those bytes equal
   `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
-  mint, check, fix, brief, find, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger,
+  mint, check, fix, brief, find, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, kb,
   system; each command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after
   them comes `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no
   line holds `{` or the words `positional arguments`;
@@ -6131,20 +6134,21 @@ In a repository with no engine running, on whichever Python version runs the tes
   standard output a pipe, and under a pseudo-terminal with `TERM=xterm-256color` and `NO_COLOR` unset once every
   escape sequence is removed (AC-300 colours the headings and the names there);
 - `tessr help --all` exits 0 and prints the short help's lines in their order, and under the line of each of `setup`,
-  `fix`, `draft`, `registry`, `ledger` and `system` one line per subcommand, four spaces, the name padded to 10
+  `fix`, `draft`, `registry`, `ledger`, `kb` and `system` one line per subcommand, four spaces, the name padded to 10
   characters, two spaces and the description that subcommand's `-h` prints: `declare`, `detect`, `validate`,
-  `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`, `migrate`; `reset`, `purge`, `restore`; `mcp`, `lsp`, `hint`, `graph`, `engine`,
+  `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`,
+  `migrate`; `reset`, `purge`, `restore`; `export`, `text`; `mcp`, `lsp`, `hint`, `graph`, `identity`, `engine`,
   `index`, `fetch`, `pre-commit`, `completion`, `complete`; under each of `system mcp`, `system engine` and `system
   index`, one line per action, six spaces, the name padded to the longest of them, two spaces and the line its
   `-h` prints under `actions:`, so that every command with an entry in the examples registry is a line of it; no
   line of it is longer than 79 characters;
-- each of the 18 commands and 28 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
+- each of the 19 commands and 31 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
   the line `tessr help --all` lists for it;
-- `tessr setup`, `tessr registry`, `tessr ledger`, `tessr system`, `tessr system engine` and `tessr system index`,
-  each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no engine;
-  each lists its subcommands under a section `actions:`, one line each, two spaces, the name padded to 10 characters,
-  two spaces and its description; `tessr fix -h` lists `renumber`, `confirm` and `name` the same way, and says above
-  them that with no action `tessr fix` writes every rewrite a finding's `next:` line names alone;
+- `tessr setup`, `tessr registry`, `tessr ledger`, `tessr kb`, `tessr system`, `tessr system engine` and `tessr system
+  index`, each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no
+  engine; each lists its subcommands under a section `actions:`, one line each, two spaces, the name padded to 10
+  characters, two spaces and its description; `tessr fix -h` lists `renumber`, `confirm` and `name` the same way, and
+  says above them that with no action `tessr fix` writes every rewrite a finding's `next:` line names alone;
 - `tessr help <words>` prints the bytes `tessr <words> -h` prints, for every command and subcommand listed, and
   `tessr help frob` is refused with the two lines `tessr frob` is refused with; `tessr help --all fix` is refused
   `E-CLI-USAGE`, exit 1.
