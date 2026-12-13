@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 
 import pytest
 
@@ -61,3 +62,18 @@ def test_every_call_the_instrument_times_answers_its_subject_on_the_fixture(worl
                 assert answer["resolved"]["address"] == "LEX-3", (name, arguments, answer["resolved"])
     finally:
         assert session.close() == 0
+
+
+@pytest.mark.reads_repository
+def test_the_admission_row_admits_on_the_fixture(world):
+    """The admission row calls the door's own admission, in this process: a door whose admission is renamed or
+    refuses fails here, where a night run would stop at its last row."""
+    repo = brief_repo(world)
+    declare_mcp(world, repo)
+    saved = dict(os.environ)
+    try:
+        row = door_latency.admission(world, repo, 2)
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    assert len(row["ms"]) == 2 and all(sample > 0 for sample in row["ms"]), row
