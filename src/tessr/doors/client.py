@@ -845,11 +845,12 @@ class Client:
         (`_start`), and waits for it; an engine of another build is sent `shutdown` once and the start requested once
         its lock is released; an engine that answers that it is stopping, or a request it was not sent, is looked at
         again. Between two looks it waits on what the start and the stop give it (`_Waker`), `POLL_SECONDS` at most.
-        No socket operation waits past the deadline (ADR-31.2.7); an answer read after it, or lost, is `LATE`; no
-        engine of this build served by it, `STARTING`. `UNREACHABLE` when no request can reach an engine: no socket can
-        be created, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or, at the deadline, the engine `engine.json`
-        names did not prove its key at the last look, by its answer (`Unproven`) or by a record that names no key
-        (`keyed`)."""
+        No socket operation waits past the deadline (ADR-31.2.7); an answer the engine served read after it, or one
+        lost, is `LATE`; no engine of this build served by it, `STARTING`, an answer `E-ENGINE-VERSION` or `the engine is
+        stopping` read after it included, since neither was served by an engine of this build. `UNREACHABLE` when no
+        request can reach an engine: no socket can be created, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or,
+        at the deadline, the engine `engine.json` names did not prove its key at the last look, by its answer
+        (`Unproven`) or by a record that names no key (`keyed`)."""
         if not self._can_reach():
             return UNREACHABLE
         waker = _Waker()
@@ -891,8 +892,6 @@ class Client:
                     continue
                 except (Lost, ValueError):
                     return LATE
-                if time.monotonic() > deadline:
-                    return LATE
                 error = payload.get("error")
                 if isinstance(error, dict) and error.get("code") == "E-ENGINE-VERSION":
                     stopped = stopped or self._stop_once(endpoint, waker, deadline)
@@ -901,6 +900,8 @@ class Client:
                 if isinstance(error, dict) and error.get("message") == STOPPING_MESSAGE:
                     waker.pause()
                     continue
+                if time.monotonic() > deadline:
+                    return LATE
                 return status, payload
             return absent
         except Uncreated:
