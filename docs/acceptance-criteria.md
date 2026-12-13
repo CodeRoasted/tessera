@@ -13395,7 +13395,7 @@ hook with "see DOC-1".
 - **It fails on the code before it.** On the build this criterion amends, the fresh clone's session hook prints nothing
   and the clone holds no ledger ref after it.
 
-## AC-draft-4d8e4d-1 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
+## AC-561 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
 
 Decided, not built: a configured remote name is checked before any git process takes it.
 
@@ -13428,7 +13428,7 @@ system fetch` and `tessr system pre-commit`.
 - **It fails on the code before it.** On the build this criterion amends, `tessr check` with `--tessr-test-option`
   records an `ls-remote` whose argument list holds the value.
 
-## AC-draft-4d8e4d-2 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
+## AC-562 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
 
 Decided, not built: a scope's URL is limited to an https or ssh URL, or an absolute local path.
 
