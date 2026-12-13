@@ -2486,3 +2486,49 @@ point is decided and not built.
 
 **Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
 AC-546.
+
+## RUL-draft-fb6a21-20 — The engine serves an imported Knowledge base through the code that serves a clone, read-only, imported from a folder at start; export and merge are tessr commands, and no separate reader is built
+
+**Date:** 2026-12-13.
+
+**Decision:**
+
+1. **The engine serves an imported Knowledge base through the code that serves a clone** (ADR-30.2.6). Every door,
+   endpoint, bound, stamp, the Citation grammar, the slug, the hint and `tessr find` run the engine's own code over
+   it. What differs is the source of a judgement: over a clone the engine judges git's tree; over an import it reads
+   the judgement the exporting engine wrote, and judges nothing. No second reader is built.
+2. **The exporter and the merge are commands of `tessr`**, `tessr kb export`, `merge`, `verify`, `text` and
+   `import` (ADR-30.2.8), under Tessera's licence. This replaces RUL-155, points 2 and 3, as far as they make the
+   second floor a sidecar package depending on Tessera through its protocol, and the package name `tessr-kb` of
+   RUL-157, point 3: the engine must read the format to serve it, so a second package would hold one contract in two
+   codebases. The format number still versions a file across Tessera's releases.
+3. **Outside a clone, the engine serves a knowledge folder** (ADR-30.2.7): the folder `--kb` names on the command,
+   else `TESSR_KB_DIR`, else `.tessera/kb/` in the working directory or its nearest ancestor holding one. It imports
+   and merges every `*.kb.zip` there when it starts, for any MCP client, with a cache keyed by the files' digests and a
+   stated start budget. `tessr kb import <file>`, and the MCP tool `import`, add one by hand.
+4. **Trust is pinned in the folder.** Its `trust.toml` pins each team's SSH Ed25519 key; a file whose parts no pinned
+   key verifies is refused unless the trust file marks it trusted by its name.
+5. **An imported Knowledge base is read-only.** Every writing command and `check` is refused `E-KB-READONLY`, and
+   every answer names each part it read with its commit and the commit's date.
+6. **The hint is an MCP tool of the door in this stage** (RUL-157, point 2), as well as the hook, and `tessr find`
+   (RUL-198) is built in this stage. The reader's `lookup` of RUL-157, point 1, is not built: over an import the
+   engine's hint is whole, its title class included, and `find` searches by words.
+7. **Where:** Claude Code on the web, headless and deployed agents (`claude -p`, the Agent SDK, any MCP client). A
+   claude.ai chat, which runs no local MCP server, is out of this stage, and so is RUL-157, point 4's plugin for it.
+8. **Tessera does no serving and no authentication.** It ships two workflow templates: a team's export, signature and
+   publication to its company's own storage, under that storage's access control; and an agent deployment that
+   downloads its files into its knowledge folder before it starts.
+9. **The end state widens** to three environments, Claude Code on the web with Tessera's plugin, `claude -p` in a fresh
+   container, and an Agent SDK or MCP-only client with no hooks, each holding only the merged file of Tessera's two
+   halves and its trust file, and each answering the hint, `brief` and `find` as a clone answers them, byte for byte
+   outside the stamp (AC-draft-fb6a21-11). The file's `README.md` stays the way in for an agent without the plugin.
+
+**What breaks if this is wrong.** A separate reader answers what the engine would answer only as far as a
+cross-package suite holds it, and every MCP revision, bound and grammar change lands twice. An import that writes would
+make two copies of one text under two gates. An import with no pinned key serves whatever a storage bucket holds as a
+team's knowledge.
+
+**Informs:** RUL-155; RUL-157; RUL-197; RUL-198; ADR-30.2.2; ADR-30.2.6; ADR-30.2.7; ADR-30.2.8; ADR-36.2.10;
+AC-333; AC-337; AC-draft-fb6a21-11; AC-draft-fb6a21-16; AC-draft-fb6a21-17; AC-draft-fb6a21-18;
+AC-draft-fb6a21-19.
+
