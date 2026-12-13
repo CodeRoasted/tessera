@@ -605,7 +605,7 @@ agrees with the build's filtered items on every word of the English list on all 
 
 ### 2.4. A hint that is not the whole answer says so
 
-*Decided on 2026-12-13, not built (AC-draft-a8473e-1).*
+*Decided on 2026-12-13, not built (AC-559).*
 
 **The problem.** A prompt's hint is either the whole answer, the function of section 2's inputs, or less than it,
 and today the less is silent: the note keeps its form with fewer items, and no answer prints nothing. An agent
@@ -707,7 +707,7 @@ clones per case, the first prompt meets three such answers:
   within the deadline turns most "starting" cases into answers.
 - **An agent that ignores the line** loses only what it loses today.
 - **A subsequence that is not one.** If the address class read without the Global registry's creation gave an item
-  the whole answer would not, a partial answer would name what the whole one does not. AC-draft-a8473e-1 compares
+  the whole answer would not, a partial answer would name what the whole one does not. AC-559 compares
   each partial answer's items with the whole answer's at the same tree.
 
 **Known limits** (decided on 2026-12-13).
@@ -808,4 +808,4 @@ clones per case, the first prompt meets three such answers:
 - AC-550 — The Prompt hint's name class matches a declared name written in its plural
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
-- AC-draft-a8473e-1 — A Prompt hint that is not the whole answer says so, and why
+- AC-559 — A Prompt hint that is not the whole answer says so, and why
