@@ -158,8 +158,8 @@ needs it.
 The operands of the build at this record's base, kind by kind:
 
 - `choice`: `init --preset`, `system completion <shell>`, `system mcp <action>`, `system hint --hook`, `ledger reset
-  --unknown`, `brief --list` (`cites`, `cited-by`, `outside-policy`, ADR-10's order), every
-  `--color`;
+  --unknown`, `brief --list` (`cites`, `cited-by`, `outside-policy`, ADR-10's order), `find --kind` and
+  `find --order` (ADR-36.2.3), every `--color`;
 - `files`: `adopt <path>…`, `relink <id> <path>`'s path, `check --propose`, `check --path` (ADR-32.2.10), `mint
   --in`, `registry move --path`, `setup agents --edit` and `--leave` (ADR-26.2.24.4);
 - `code`: `check --code` (ADR-32.2.10);
@@ -172,7 +172,7 @@ The operands of the build at this record's base, kind by kind:
   completes the path and the user types any `**`; no engine read, since the folders that need an answer are known only
   once the debt is computed;
 - `registry`: `status <registry>`, `mint <registry>`, `setup detect <registry>…`, `registry move|migrate
-  <registry>`, `ledger reset <registry>`, `setup converge --new-ledger` (ADR-2.2);
+  <registry>`, `ledger reset <registry>`, `setup converge --new-ledger` (ADR-2.2), `find <registry>`;
 - `entry`: `retire <id>`, `relink <id>`, `ledger restore <id>`;
 - `address`: `resolve <address>`, `fix confirm <address>…`;
 - `term`: `brief <term>`, `retire --by`;

@@ -77,6 +77,7 @@ may filter on and what each filter leaves, with no text.
     check      find what is broken: files with no number, citations to nowhere
     fix        repair what check finds, or: renumber, confirm, name
     brief      everything the repository declares about an address or a name
+    find       search one registry by words, each hit in its entry
     status     the registries and their counters, or one registry's entries
     explain    what a word or an error code in tessr's output means
 
@@ -99,6 +100,8 @@ may filter on and what each filter leaves, with no text.
   *Amended* on 2026-12-04, from a newcomer's run (ADR-32.2.7): "Every day" listed eleven commands; it lists the six a
   day uses, `mint`, `check`, `fix`, `brief`, `status` and `explain`, and `sync`, `retire`, `adopt`, `relink` and
   `resolve` lead "Now and then".
+
+  *Amended* on 2026-12-13 (ADR-36.2.3): `find` joins "Every day", after `brief`, the read it stands beside.
 
   *Amended* on 2026-12-05, from a plain-language review of the printed output: `ledger`'s line says what its three
   actions do and what they ask, "reset, purge or restore a ledger, once you type the registry's key", where "red

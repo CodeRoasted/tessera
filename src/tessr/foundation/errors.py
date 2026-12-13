@@ -866,6 +866,75 @@ CATALOG: dict[str, Code] = {
          "The argument of tessr brief is neither an Address nor a name the repository's Global registry "
          "declares, or the project declares no Global registry."),
         "docs/user-guide/004-brief.md#1-what-you-can-ask-for"),
+    "E-FIND-REGISTRY": Code(
+        EXIT_REFUSED,
+        (
+         "A query of tessr find names no Registry and is no plan, or names a second Registry, a key the "
+         "configuration does not declare, or a path. A query reads one declared Registry."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-FIELD": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find reads a name the Registry's Entry shape does not declare. A predicate "
+         "reads a declared field, state or superseded-by."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-VALUE": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find compares with a value its name cannot hold: one outside the declared "
+         "enum, no calendar date, an Address of a Registry the field's cites does not list, or no state."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-OP": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find uses an operator the kind of its name does not take."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-WHERE": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find is none of its three forms: a name, an operator and a value; a name "
+         "alone; or a name after an exclamation mark."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-SECTION": Code(
+        EXIT_REFUSED,
+        (
+         "A --section of tessr find names a section a closed Entry shape does not declare, or a filter of "
+         "the Document form is written for a Registry whose entries are table rows."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-PATTERN": Code(
+        EXIT_REFUSED,
+        (
+         "A pattern of tessr find is outside its dialect, or its expanded size passes 4096."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-RANGE": Code(
+        EXIT_REFUSED,
+        (
+         "A range of numbers of tessr find does not parse, or --offset, --max-results or --max-bytes is "
+         "outside its bounds."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-KIND": Code(
+        EXIT_REFUSED,
+        (
+         "A --kind of tessr find is none of entry, heading and item."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-ORDER": Code(
+        EXIT_REFUSED,
+        (
+         "An --order of tessr find is neither rank nor address, or asks for rank with no word to rank by."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-QUERY": Code(
+        EXIT_REFUSED,
+        (
+         "A query of tessr find holds words with --regex, --any with no word, an empty word, or an input "
+         "of the wrong type."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-BUDGET": Code(
+        EXIT_REFUSED,
+        (
+         "The patterns of a query of tessr find would read more than its work budget allows: the bytes "
+         "each would read, times its expanded size, pass 67108864. It is refused before any pattern is "
+         "matched."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
     "E-LSP-RENAME": Code(
         EXIT_REFUSED,
         (

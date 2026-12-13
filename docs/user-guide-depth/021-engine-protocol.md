@@ -314,8 +314,8 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - An operation that read none, such as an `init` before any configuration, is stamped with the coordinate located when
   it is answered, `null` when none is. So is a refusal.
 - `GET /v1/engine`, answered from the engine's memory, carries `null`.
-- `check`, `brief`, `cites`, `hint`, `fix`, `list`, `registry` and, through the MCP door, `citers` carry the Coordinate
-  stamp of the tree they read instead, an object that names the tree (UGD-7.2).
+- `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
+  Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 
 An error is `{"error": {"code", "location", "message", "expected", "found", "next"}}` (UG-20.1).
 
@@ -326,6 +326,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `GET /v1/status` | read | MCP | `tessr status` |
 | `GET /v1/kinds` | read | MCP | the MCP door's `kinds` |
 | `POST /v1/list` | read | MCP | the MCP door's `list` |
+| `POST /v1/find` | read | MCP | `tessr find`, the MCP door's `find` |
 | `POST /v1/registry` | read | | `tessr status <registry> [--tree …] [--offset n] [--verbose]` |
 | `POST /v1/validate` | read | MCP | `tessr setup validate [--worktree]` |
 | `POST /v1/resolve` | read | MCP | `tessr resolve` |
@@ -405,8 +406,13 @@ The request has no body. The answer holds:
 The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...], "configuration"}`.
 
 `registries` holds every declared Registry in key order: `{"registry", "prefix", "title", "lifetime", "storage", "path",
-"counter", "counts": {"active", "retired", "released", "removed"}, "forms"}`. The counter and the counts are read from
-its Ledger as last fetched, and `counter` is `null` without one.
+"counter", "counts": {"active", "retired", "released", "removed"}, "forms", "declared"}`. The counter and the counts
+are read from its Ledger as last fetched, and `counter` is `null` without one.
+
+`declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy"}`.
+`file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row form, as
+the configuration declares it. `headings`, `sections` (`{"label", "title", "required"}`) and `fields` (`{"name",
+"value", "values", "cites", "required"}`) are its shape's, with the defaults where it declares none.
 
 `forms` names the Address forms (UG-8) the Registry serves: `{"form": "id"}`, then `{"form": "default"}` or one
 `{"form": "label", "on", "shape", "syntax", "at", "scope", "required"}` per declared label rule. A table row serves the
@@ -414,7 +420,8 @@ id alone.
 
 The Global registry comes last, when one is declared (UG-12.1). Its item holds its key, prefix and title, `"lifetime":
 "durable"`, `"storage": "global"`, `path` its declaring files joined by `, `, its counter and counts from its Ledger as
-last fetched, `"forms": [{"form": "id"}]` (a declaring row holds no Address inside it), and `"global": true`.
+last fetched, `"forms": [{"form": "id"}]` (a declaring row holds no Address inside it), and `"global": true`. Its
+`declared.rows` is `{"on": "table", "column", "aliases"}`.
 
 ### 13.3. `POST /v1/list`
 
@@ -623,6 +630,19 @@ The request has no body, and no door may call it. The answer comes from the engi
 - `started` is in the time format of the log's lines (UG-21.3).
 - `up_seconds` is in whole seconds.
 - `idle_seconds` is the idle period the engine read at start.
+
+### 13.20. `POST /v1/find`
+
+The request is `{"registry"?, "n"?, "title"?, "section"?, "heading"?, "depth"?, "kind"?, "where"?, "words"?, "regex"?,
+"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?}`: what `tessr find`
+takes, each option under its name (UGD-4.8). `section`, `kind` and `where` are arrays of strings, and `words` an array
+of strings or one string, split as a shell splits words.
+
+The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
+last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
+
+The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It
+never fetches.
 
 ## 14. The plan endpoints
 

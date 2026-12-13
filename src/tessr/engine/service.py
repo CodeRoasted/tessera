@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
-from ..citations import knowledge, links as linking
+from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
 from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
                                    other_width, read_parse, rewrite, rewrite_spans, scan_bytes, token_pattern,
                                    untracked_citations)
@@ -50,7 +50,7 @@ from ..documents.anchors import heading_anchors
 from ..documents.destinations import redirect
 from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
-from ..documents.shapes import GRANTED, FieldLine, fields_of, skeleton
+from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
                                  from_folder, quoted, sent)
@@ -1379,6 +1379,44 @@ def _address_forms(registry: Registry) -> list[dict[str, Any]]:
     return forms + [{"form": "label", **rule.to_json()} for rule in registry.form.labels]
 
 
+def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
+    """What a Registry declares that a reader of its entries reads (`kinds`' `declared`, ADR-30.2.1, RUL-198): its
+    Registry form, `file_name` its file-name template for a Directory registry and `rows` its Row form for a File
+    registry, each `null` for the other, the Global registry's `rows` the table column of its names and of their
+    aliases; its Entry shape's `headings`, its
+    `sections`, each with its `label`, `title` and `required`, and its `fields`, each with its `name`, `value`,
+    `values`, `cites` and `required`, an undeclared shape reading as the open one with none of either; and
+    `cite_policy`, the one key of its declaration the Citation grammar reads that this build declares (ADR-4.2), as
+    declared or its default."""
+    if isinstance(registry, GlobalRegistry):
+        return {"file_name": None, "rows": {"on": rowform.TABLE, "column": registry.column, "aliases": registry.aliases},
+                "headings": HEADINGS_OPEN, "sections": [], "fields": [], "cite_policy": registry.cite_policy}
+    rows, shape = registry.rows, registry.shape
+    return {"file_name": None if registry.is_file else registry.template.source,
+            "rows": None if rows is None else {"on": rows.on, "level": rows.level, "syntax": rows.syntax,
+                                               "column": rows.column, "key": rows.key,
+                                               "title_column": rows.title_column},
+            "headings": shape.headings if shape is not None else HEADINGS_OPEN,
+            "sections": [{"label": rule.label, "title": rule.title, "required": rule.required}
+                         for rule in (shape.sections if shape is not None else ())],
+            "fields": [{"name": rule.name, "value": rule.value, "values": list(rule.values),
+                        "cites": list(rule.cites), "required": rule.required}
+                       for rule in (shape.fields if shape is not None else ())],
+            "cite_policy": registry.cite_policy}
+
+
+def _declarations(state: DesiredState) -> list[dict[str, Any]]:
+    """Each Registry `state` declares, the Global registry last, with what a query of `find` is read against: its
+    key, prefix, title and declarations, as `kinds` lists them, and no counter, so that reading them reads no
+    Ledger."""
+    rows = [{"registry": key, "prefix": registry.prefix, "title": registry.title, "declared": _declared(registry)}
+            for key, registry in sorted(state.registries.items())]
+    if state.names is not None:
+        rows.append({"registry": state.names.key, "prefix": state.names.prefix, "title": state.names.title,
+                     "declared": _declared(state.names), "global": True})
+    return rows
+
+
 def _proposed_path(propose: Any) -> str:
     """The path of a `check --propose` request, refused `E-CLI-USAGE` unless it is a repository-relative
     POSIX path of the working tree, not under `.git`, carried with its proposed text."""
@@ -2672,7 +2710,7 @@ class Service:
             registries.append({"registry": key, "prefix": registry.prefix, "title": registry.title,
                                "lifetime": registry.lifetime, "storage": registry.kind, "path": registry.path,
                                "counter": head.counter if head is not None else None, "counts": counts,
-                               "forms": _address_forms(registry)})
+                               "forms": _address_forms(registry), "declared": _declared(registry)})
         if state.names is not None:
             names = state.names
             head = heads.get(names.key)
@@ -2681,7 +2719,7 @@ class Service:
             registries.append({"registry": names.key, "prefix": names.prefix, "title": names.title,
                                "lifetime": DURABLE, "storage": "global", "path": ", ".join(names.files),
                                "counter": None if head is None or head.projected else head.counter, "counts": counts,
-                               "forms": [{"form": "id"}], "global": True})
+                               "forms": [{"form": "id"}], "declared": _declared(names), "global": True})
         return registries
 
     def registry_entries(self, key: str, tree_label: str, offset: int, refresh: Refresh | None = None) -> dict[str, Any]:
@@ -2761,6 +2799,42 @@ class Service:
                             "path": entry.path if root else None, "line": root[0].line if root else None})
         return {"registry": key, "coordinate": checking.stamp(self.git, tree, state), "entries": entries[offset:],
                 "configuration": configuration}
+
+    # -- find (ADR-36) -------------------------------------------------------------------------------------------
+
+    def find(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST /v1/find` (`tessr find`, the MCP door's `find`, ADR-36): one Registry of the Judged tree narrowed in
+        four stages by what its configuration declares, each hit in its node. The query is read against the
+        declarations before any Ledger or document is (`find.parsed`): a Registry, a field, a value or a section they
+        do not declare is refused with the tree's configuration alone read. The tree is then judged as `list` judges
+        it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
+        its `max_results`, and the last hits left out until the answer fits its `max_bytes`. Reads only: it writes no
+        file, no Ledger and no ref, and never fetches."""
+        tree, state, configuration = self.judged(str(body.get("tree", "worktree")))
+        source = finder_parts.Cloned(state, tree, lambda: briefing.Graph(
+            self.git, self.index, state, tree, self._judged_view(state, tree)))
+        query = finder.parsed(body, _declarations(state), state.slugs, source)
+        outer = body.get("bounds")
+        if outer is not None:
+            query = replace(query, max_results=min(query.max_results, outer["max_results"]))
+        rows = self._kind_rows_in(state, source.graph.heads)
+        stamp = {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
+                 **self._ledger_digest(state)}
+        if query.row is None:
+            answer = {**finder.plan_of_all(rows, source), **stamp}
+        else:
+            row = next(row for row in rows if row["registry"] == query.key)
+            answer = {**finder.find(replace(query, row=row), source), **stamp}
+        if outer is None:
+            return answer
+        fitting = finder.fitted(answer, outer["max_bytes"], lambda payload: len(canonical_json(
+            {**payload, "engine_version": product_version()})))
+        if fitting is None:
+            raise fail("E-MCP-BOUND", "bounds.max_bytes",
+                       "the response exceeds the byte bound with every hit but its first left out",
+                       f"at most {quantity(outer['max_bytes'], 'byte', 'bytes')}", "a larger answer",
+                       "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
+        return fitting
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 

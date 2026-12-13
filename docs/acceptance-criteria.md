@@ -1487,9 +1487,9 @@ exits 0; the legacy `initialize` refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
-The engine's endpoint table declares the MCP door's endpoints as eleven rows, each a read whatever its body:
-`GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/validate`, `POST /v1/resolve`, `POST /v1/cites`,
-`POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `GET /v1/door` and `POST /v1/door/admit`. A request carrying
+The engine's endpoint table declares the MCP door's endpoints as twelve rows, each a read whatever its body:
+`GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/find`, `POST /v1/validate`, `POST /v1/resolve`,
+`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `GET /v1/door` and `POST /v1/door/admit`. A request carrying
 `X-Tessera-Door: mcp` to any other method and path is refused `E-MCP-READONLY`, whatever its body, and queues nothing:
 each other row of the table, and a path the engine does not serve. After those refusals, and after a scripted session
 calling every tool, the working tree, the git index, every ref and the runtime state are byte-unchanged.
@@ -6123,10 +6123,10 @@ In a repository with no engine running, on whichever Python version runs the tes
   `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
-  mint, check, fix, brief, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, system; each
-  command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after them comes
-  `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no line holds
-  `{` or the words `positional arguments`;
+  mint, check, fix, brief, find, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger,
+  system; each command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after
+  them comes `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no
+  line holds `{` or the words `positional arguments`;
 - no line is longer than 79 characters, and the bytes are the same under `COLUMNS=40`, under `COLUMNS=200`, with
   standard output a pipe, and under a pseudo-terminal with `TERM=xterm-256color` and `NO_COLOR` unset once every
   escape sequence is removed (AC-300 colours the headings and the names there);
@@ -6138,7 +6138,7 @@ In a repository with no engine running, on whichever Python version runs the tes
   index`, one line per action, six spaces, the name padded to the longest of them, two spaces and the line its
   `-h` prints under `actions:`, so that every command with an entry in the examples registry is a line of it; no
   line of it is longer than 79 characters;
-- each of the 16 commands and 28 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
+- each of the 18 commands and 28 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
   the line `tessr help --all` lists for it;
 - `tessr setup`, `tessr registry`, `tessr ledger`, `tessr system`, `tessr system engine` and `tessr system index`,
   each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no engine;
@@ -11794,8 +11794,6 @@ to a template that keeps `{title}`.
 
 ## AC-496 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 The find fixture is a repository with four registries: a directory Registry `adr`, prefix `ADR`, whose shape is closed,
 declares the sections `1 Context` and `2 Decision` and an optional `Status` field, an `enum` of `proposed`, `accepted`
 and `superseded`; a File registry `rulings` of heading rows, whose shape declares a `Date` field of kind `date` and an
@@ -11813,8 +11811,6 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
 - every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
 
 ## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496:
 
@@ -11839,8 +11835,6 @@ On the find fixture of AC-496:
 
 ## AC-498 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 On the find fixture of AC-496, whose `adr` counter is 12:
 
 - `tessr find adr --n 400..` exits 0, and the row of `--n` counts 0 entries, 0 parts and 0 passages;
@@ -11852,8 +11846,6 @@ On the find fixture of AC-496, whose `adr` counter is 12:
 - an answer of 0 hits to a query of two words prints a `next` that gives the count of each word and names `--any`.
 
 ## AC-499 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496:
 
@@ -11871,8 +11863,6 @@ On the find fixture of AC-496:
 - the `declared` of a plan equals what `kinds` answers for that Registry.
 
 ## AC-500 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496, where `ADR-1` writes `**Status:** accepted`, `ADR-2` writes
 `**Status:** superseded`, `ADR-3` writes no `Status` line and `ADR-4` writes `**Status:** done`:
@@ -11895,8 +11885,6 @@ On the find fixture of AC-496, where `ADR-1` writes `**Status:** accepted`, `ADR
 
 ## AC-501 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 On the find fixture of AC-496:
 
 - for every Entry of `adr` and of `rulings`, the parts `tessr find <registry> --n <number> --order address --json`
@@ -11915,8 +11903,6 @@ On the find fixture of AC-496:
   splits the fixture's text itself, and gets each hit's lines.
 
 ## AC-502 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496:
 
@@ -11938,7 +11924,8 @@ On the find fixture of AC-496:
 
 ## AC-503 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
 
-Decided, not built: `tessr find`, proved by the tests of the find read and by the contract suite of the reader.
+The reader's half of each clause is decided, not built: the reader's `find`, proved by the contract suite of the
+reader. The table of patterns and lines is `tests/support/patterns.py`.
 
 - Each of these is refused `E-FIND-PATTERN`, by `tessr find` and by the reader's `find`, as `--title`, `--heading`,
   `--regex` and the value of `~`: a back-reference `(a)\1`; a look-ahead `a(?=b)`; a named group; an inline flag
@@ -11955,8 +11942,6 @@ Decided, not built: `tessr find`, proved by the tests of the find read and by th
   each refusal above, the engine and the reader accept the same patterns and match the same lines.
 
 ## AC-504 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496, grown so that the word `cache` stands in 150 passages of `adr`, 20 of them
 in `ADR-5`:

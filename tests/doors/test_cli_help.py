@@ -25,7 +25,8 @@ from pathlib import Path
 
 import pytest
 
-from support.world import COMMAND_SECONDS, FIXTURES, FORMS_REGISTRIES, REPO, WAIT_SECONDS, World, run_bounded
+from support.world import COMMAND_SECONDS, FIXTURES, FORMS_REGISTRIES, WAIT_SECONDS, World, run_bounded
+from tessr.doors import manual
 from tessr.doors.cli import _parser
 from tessr.foundation.lock import held
 
@@ -35,7 +36,7 @@ ESCAPE = re.compile(rb"\x1b\[[0-9;]*m")
 removed."""
 SECTIONS = (
     ("Start a repository:", ("init", "setup")),
-    ("Every day:", ("mint", "check", "fix", "brief", "status", "explain")),
+    ("Every day:", ("mint", "check", "fix", "brief", "find", "status", "explain")),
     ("Now and then:", ("sync", "retire", "adopt", "relink", "resolve", "draft", "registry", "ledger", "system")),
 )
 """AC-283's three headings and the commands under each, in the help's order, written out from the criterion."""
@@ -46,7 +47,7 @@ SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "
                           "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
-"""The 17 commands and 28 subcommands AC-283 and AC-413 list, each as the words that run it."""
+"""The 18 commands and 28 subcommands AC-283 and AC-413 list, each as the words that run it."""
 GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("system",), ("system", "engine"), ("system", "index"))
 """The words that hold subcommands and, given alone, print their help (AC-283); `fix` alone acts (ADR-26.2.5)."""
 GROUP_ACTIONS = {("system", "engine"): ("status", "stop"), ("system", "index"): ("rebuild",)}
@@ -200,7 +201,7 @@ def test_ac283_the_short_help_is_its_fixed_text(world, repo):
     assert out == GOLDEN, f"Python {sys.version.split()[0]}: tessr printed:\n{out.decode()}"
 
 
-def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_headings_in_order(world, repo):
+def test_ac283_the_short_help_lists_the_18_commands_once_under_the_three_headings_in_order(world, repo):
     text = root_help(world, repo)
     assert text.endswith("\n"), repr(text[-80:])
     lines = text[:-1].split("\n")
@@ -216,7 +217,7 @@ def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_heading
     for name, line in zip(COMMANDS, rows):
         assert line[:13] == f"  {name:<9}  " and line[13:14] not in ("", " "), \
             f"two spaces, {name} padded to 9 characters, two spaces, then its text: {line!r}"
-    assert len(set(COMMANDS)) == 17, COMMANDS
+    assert len(set(COMMANDS)) == 18, COMMANDS
     assert [line for line in lines if len(line) > 79] == [], text
 
 
@@ -287,8 +288,8 @@ def test_help_all_lists_each_action_under_its_subcommand_so_every_manual_entry_i
                    line.split()[0] in actions}
         assert {action: listed[(command, sub, action)] for action in actions} == \
             {action: printed[action] for action in actions}, (command, sub, under)
-    entries = sorted(tuple(path.stem.split("-")[2:]) for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
-    known = {tuple("-".join(key).split("-")) for key in listed}
+    entries = sorted(tuple(entry.title.split()) for entry in manual.entries())
+    known = {key for key in listed}
     assert len(entries) > 30 and [entry for entry in entries if entry[1:] and entry[1:] not in known] == [], \
         [entry for entry in entries if entry[1:] not in known]
     assert every[-2] == LAST_LINE, every[-3:]
