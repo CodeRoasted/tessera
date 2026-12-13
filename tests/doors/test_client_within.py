@@ -14,7 +14,7 @@ import pytest
 from support.scripted import CUT, KEY, STOPPING, WHOLE, Before, Scripted
 from tessr.doors import client as client_module
 from tessr.doors.client import LATE, STARTING, UNREACHABLE, Client, Uncreated
-from support.world import write_endpoint
+from support.world import WAIT_SECONDS, write_endpoint
 from tessr.foundation.errors import TesseraError, fail
 from tessr.foundation.lock import open_lock, try_lock, unlock
 from tessr.foundation.wire import build_digest, canonical_json
@@ -243,7 +243,8 @@ def test_only_the_last_look_says_unreachable(world):
     try:
         outcome, _ = within(repo)
     finally:
-        removal.join()
+        removal.join(WAIT_SECONDS)
         unlock(fd)
         os.close(fd)
     assert outcome == STARTING, outcome
+    assert not removal.is_alive(), f"the record's removal had not run {WAIT_SECONDS} s after the deadline"
