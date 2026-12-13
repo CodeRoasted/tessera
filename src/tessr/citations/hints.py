@@ -71,7 +71,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 
 from ..documents.forms import form_key
 from ..documents.rows import row_slice
@@ -683,15 +683,12 @@ class Corpus:
         return out
 
 
-class Sets:
+class Sets(NamedTuple):
     """A document's two token sets: `words`, every token it holds (ADR-22.2.1), which the anchor counts read, and
     `prose`, the tokens of what it writes in prose (`prose`), which the misspelling guard reads (ADR-22.2.2)."""
 
-    __slots__ = ("words", "prose")
-
-    def __init__(self, words: frozenset[str], prose: frozenset[str]) -> None:
-        self.words = words
-        self.prose = prose
+    words: frozenset[str]
+    prose: frozenset[str]
 
 
 class TokenSets:
