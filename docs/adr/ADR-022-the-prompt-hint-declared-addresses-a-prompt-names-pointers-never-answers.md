@@ -691,6 +691,12 @@ clones per case, the first prompt meets three such answers:
 
   The notice ends with `partial, ledgers never fetched` or `partial, still reading`, joined to its other parts by
   `; `; a partial answer with no item has a note and a notice too.
+
+  *Amended* on 2026-12-13 (decided, not built): the catalogue holds a third reason, `knowledge-base`, the answer of
+  the `hint` tool of a Knowledge base file's reader (ADR-30.2.6). That file carries neither table, so every answer
+  there holds the address and name classes alone, and `"missing"` is `["title", "near", "unresolved"]`. Its line,
+  for any door that prints a note, is `- partial: this knowledge base serves matches by address and name only:
+  lookup finds entries by the words of a title`; no hook reads such a file, so it has no notice.
 - **`--json` says which classes are missing.** `"partial"` stays a boolean. `"partial_reason"` is the catalogue's key,
   null when whole. `"missing"` lists the classes the answer lacks, in class order: `["address", "name", "title",
   "near", "unresolved"]` under `unfetched`; `["title", "near", "unresolved"]` while only the title table is missing;
