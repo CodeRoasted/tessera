@@ -413,6 +413,10 @@ EXEMPT_WRITES = {
     ("tessr.engine.service.Service", "pause_lazy_fetch"): "when the remote failed to answer a lazy fetch: a fact of "
                                                           "the remote, not of a git object read",
     ("tessr.engine.service.Service", "_fetch_all"): "a fetch that succeeded lifts the lazy fetch's pause",
+    ("tessr.engine.service.Service", "session_asked"): "the session's fetch marked queued: a fact of the serial queue, "
+                                                         "not of a git object read",
+    ("tessr.engine.service.Service", "session_fetch"): "the session's fetch ended, and whether the remote served it: "
+                                                         "facts of the queue and the remote",
     ("tessr.engine.service.Service", "rebuild_index"): "drops the warm graph and the index",
     ("tessr.registries.index.RecordCache", "get"): "the hit and miss counts; a held record's recency and request are "
                                                    "`_own`'s, guarded",

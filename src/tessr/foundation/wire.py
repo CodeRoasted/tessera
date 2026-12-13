@@ -173,6 +173,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/check", READ, _MCP),
     Endpoint("POST", "/v1/graph", READ),
     Endpoint("POST", "/v1/hint", READ, _HINT),
+    Endpoint("POST", "/v1/session", READ, _HINT),
     Endpoint("POST", "/v1/locate", READ),
     Endpoint("POST", "/v1/complete", READ),
     Endpoint("POST", "/v1/citations", READ),

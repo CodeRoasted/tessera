@@ -405,6 +405,10 @@ the Knowledge graph holds that edge.
     bytes the view withholds or rewrites is not written, for that view. Counts are over the shown entries. A
     withheld number in a `--n` range counts as a number never allocated, as AC-332 has it for `resolve`. The score
     counts the passages the view serves, so over a partial view the rank may differ from the engine's.
+    *Amended* on 2026-12-13 (decided, not built): a withheld number counts as a number the file does not hold, as
+    AC-332 now has it, and wherever `find` would name it never allocated, it names it as `E-KB-ABSENT` does; and
+    the answer's `knowledge_base.withholds` says that the rank was taken over
+    what the view serves (ADR-30.2.6).
   - **The exporter cuts from every `cites` list a Registry key the view shows nothing of.** Left in, a `cites` list
     in a public file names a Registry its view withholds.
   - **The reader matches patterns itself**, by the dialect and the size cap of section 2.4.
