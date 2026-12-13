@@ -15,7 +15,8 @@ carries no text below it, and no item names a criterion with no row; and the def
 `tessr check --tree default` and briefs the name `registry` through the lexicon. Every test reads one coordinate:
 a clone of the commit under test, its default branch too, with the origin's ledgers fetched once per module, which
 needs the network, as the allocator does. The default branch is the one the commit under test lands as
-(`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first."""
+(`landed_default_branch`): a drafting branch lands only once its draft is validated, so the clone validates it first,
+and a commit the origin's default branch already holds landed as it is."""
 
 from __future__ import annotations
 
@@ -71,7 +72,7 @@ def clone(tmp_path_factory, launcher_environment):
     path = tmp_path_factory.mktemp("dogfood") / "tessr"
     clone_under_test(path)
     fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
-    landed_default_branch(path)
+    landed_default_branch(path, ORIGIN_TIP)
     yield path
     tessr(path, "system", "engine", "stop")
 
@@ -92,20 +93,30 @@ def as_default_branch(clone: Path) -> None:
     git("push", "-q", remote, f"+HEAD:refs/heads/{branch}", cwd=clone)
 
 
-def landed_default_branch(clone: Path) -> None:
-    """The clone's default branch made the tree the commit under test lands as. A branch that drafts (the line
-    `drafting` heads its `.tessera/moves`) lands only once its draft is validated (UGD-3): `tessr draft stop` is run in
-    the clone, against the remote `fetch_origin_ledgers` serves beside it, never the network origin, and its writes are
-    committed, as its `next:` line says, on the default branch. A branch that does not draft lands as it is."""
-    moves = run_bounded(["git", "show", "HEAD:.tessera/moves"], cwd=clone, capture_output=True, encoding="utf-8")
-    if moves.returncode != 0 or "drafting" not in moves.stdout.splitlines():
+def landed_default_branch(clone: Path, tip: str) -> None:
+    """The clone's default branch made the tree the commit under test lands as. A tree drafts as `tessr status` says it
+    (ADR-34.2.11.7): by the line `drafting` of its `.tessera/moves`, or by `policy.draft = "all"` on the Default branch,
+    which writes no line (ADR-34.2.11.4). A drafting commit lands only once its draft is validated (UGD-3): `tessr draft
+    stop` is run in the clone, against the remote `fetch_origin_ledgers` serves beside it, never the network origin,
+    and what it writes is committed, as its `next:` line says, on the default branch. A commit `tip`, the origin's
+    default branch, already holds has landed as it is, validated or not: its draft is never validated here, so a
+    Provisional id that reached the default branch stays the `E-CITE-PROVISIONAL` it is. A tree that does not draft
+    lands as it is."""
+    status = tessr(clone, "status", "--json")
+    assert status.returncode == 0, f"tessr status: exit {status.returncode}:\n{status.stdout}{status.stderr}"
+    if not json.loads(status.stdout)["drafting"]["on"]:
+        return
+    held = run_bounded(["git", "merge-base", "--is-ancestor", "HEAD", tip], cwd=clone, capture_output=True)
+    assert held.returncode in (0, 1), f"git merge-base --is-ancestor HEAD {tip}: exit {held.returncode}: {held.stderr}"
+    if held.returncode == 0:
         return
     stopped = tessr(clone, "draft", "stop")
     assert stopped.returncode == 0, \
         f"the validation of the draft: exit {stopped.returncode}:\n{stopped.stdout}{stopped.stderr}"
     git("add", "-A", cwd=clone)
-    git("-c", "user.name=Validated", "-c", "user.email=validated@example.invalid", "commit", "-q", "-m",
-        "Validate the draft", cwd=clone)
+    if git("status", "--porcelain", cwd=clone):
+        git("-c", "user.name=Validated", "-c", "user.email=validated@example.invalid", "commit", "-q", "-m",
+            "Validate the draft", cwd=clone)
     as_default_branch(clone)
 
 
@@ -271,8 +282,8 @@ def test_ac88_check_default_reports_a_finding_as_itself(tmp_path, launcher_envir
     hides."""
     path = tmp_path / "tessr"
     clone_under_test(path)
-    fetch_origin_ledgers(path, launcher_environment)
-    landed_default_branch(path)
+    fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
+    landed_default_branch(path, ORIGIN_TIP)
     readme = path / "README.md"
     readme.write_bytes(readme.read_bytes() + f"\nThe planted finding cites {UNGRANTED}.\n".encode())
     git("-c", "user.name=Planted", "-c", "user.email=planted@example.invalid", "commit", "-q", "-m", "plant",
