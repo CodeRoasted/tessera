@@ -1504,7 +1504,7 @@ def configuration(git: Git, index: DerivedIndex, tree_label: str, cache: dict,
                                                         _source_text(contents[REGISTRIES_FILE]), None) \
                     if documents and not errors and gate else None
                 return tree, None, errors + ([reinstalled] if reinstalled is not None else []) + \
-                    [error for error in exc.diagnostics if error not in errors], False, None
+                    _not_stated(exc, errors), False, None
             if errors:
                 return tree, None, errors, False, None
             commit, branch, desired_schema, desired = bump
@@ -1687,20 +1687,28 @@ def _mode_change(git: Git, cache: dict, tree: Tree, documents: dict[str, dict[st
 
 
 def _refused_desired(git: Git, cache: dict, errors: list[Diagnostic]) -> list[Diagnostic]:
-    """The default branch's refusal beside a judged tree's own unreadable configuration (ADR-8.2): each defect located
-    at that branch's ref, so a `next:` about the tree's file never names a key the default branch holds wrong, nor the
-    reverse; a defect the tree's own `errors` already state, the same file refused on both, is stated once, at the
-    tree. Empty when the Desired state reads, or is refused otherwise than by validation."""
+    """The default branch's refusal beside a judged tree's own unreadable configuration (ADR-8.2), less what the tree's
+    own `errors` state (`_not_stated`). Empty when the Desired state reads, or is refused otherwise than by
+    validation."""
     try:
         load_desired(git, cache)
     except DesiredRefused as refused:
-        return [shown for shown, own in zip(refused.diagnostics, refused.refused)
-                if (own.code, own.location, own.message, own.found) not in {(error.code, error.location, error.message,
-                                                                             error.found)
-                                                                  for error in errors}]
+        return _not_stated(refused, errors)
     except TesseraError:
         return []
     return []
+
+
+def _not_stated(desired: TesseraError, errors: list[Diagnostic]) -> list[Diagnostic]:
+    """The defects of the Desired state's refusal `desired` beside a judged tree's own refused configuration, its
+    `errors` (ADR-8.2, AC-381, AC-531): a validation refusal's each located at the default branch's ref, so a `next:`
+    about the tree's file never names a key the default branch holds wrong, nor the reverse; a defect the tree states
+    already, the same code, key, message and value refused on both, is stated once, at the tree, whether the
+    configuration is left readable or not."""
+    stated = {(error.code, error.location, error.message, error.found) for error in errors}
+    read = desired.refused if isinstance(desired, DesiredRefused) else desired.diagnostics
+    return [shown for shown, own in zip(desired.diagnostics, read)
+            if (own.code, own.location, own.message, own.found) not in stated]
 
 
 LENIENT_LISTS = (("citations", "exclude"), ("citations", "history"), ("citations", "debt"))

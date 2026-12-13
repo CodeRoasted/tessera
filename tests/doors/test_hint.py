@@ -15,6 +15,7 @@ import pytest
 
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.endpoints import HINT_ROWS, UNSERVED, WRONG_METHOD
+from support.hint import unhurried_hint
 from support.world import local_repo_with, write_lf
 from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
@@ -122,7 +123,7 @@ def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
     assert took < START_TIMEOUT_SECONDS, (
         f"the door took {took:.2f} s while the engine it started was held: it waited past its deadline")
     waited = wait_for_engine(repo)
-    answered, _ = hook(world, repo, prompt_json(PROMPT))
+    answered, _ = hook(world, repo, prompt_json(PROMPT), env=unhurried_hint(world))
     printed = json.loads(answered.stdout)
     assert "DEC-2" in printed["systemMessage"] and "decision" not in printed, (printed, waited)
     assert answered.stderr == b"", answered.stderr
@@ -254,7 +255,7 @@ def test_ac204_a_hint_changes_nothing_and_stores_no_prompt(world):
     assert world.tessr(repo, "system", "hint", "warm the DEC-1 tables").code == 0
     before = snapshot(world, repo)
     marker = "zebra-quokka-1729 asks about DEC-3"
-    proc, _ = hook(world, repo, prompt_json(marker))
+    proc, _ = hook(world, repo, prompt_json(marker), env=unhurried_hint(world))
     assert b"DEC-3" in proc.stdout, proc.stdout
     assert world.tessr(repo, "system", "hint", marker, "--json").json()["items"][0]["address"] == "DEC-3"
     assert snapshot(world, repo) == before, "a hint changed a ref, the git index, the working tree or a record"
