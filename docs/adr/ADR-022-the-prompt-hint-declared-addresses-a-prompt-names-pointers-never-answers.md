@@ -770,7 +770,7 @@ clones per case, the first prompt meets three such answers:
 
 ### 2.5. The session's start fetches a clone's ledgers once, when it never fetched them
 
-*Decided on 2026-12-13, not built (AC-draft-b353cd-1).*
+*Decided on 2026-12-13, not built (AC-560).*
 
 **The problem.** A clone made by `git clone` holds no Ledger, so the hint answers `unfetched` (section 2.4) and
 names no Address until a command fetches. Measured on 2026-12-13 on fresh clones of Tessera's source repository, an AMD
@@ -961,4 +961,4 @@ with addresses and names instead of the `unfetched` line.
 - AC-551 — The Prompt hint offers a declared name for a prose word the repository never writes, one edit from it
 - AC-558 — The Prompt hint offers a declared name for a quoted or code span only when the span misspells it
 - AC-559 — A Prompt hint that is not the whole answer says so, and why
-- AC-draft-b353cd-1 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
+- AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so

@@ -13352,7 +13352,7 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
   false`, with `DOC-1` of class `unresolved`; "show me the brief of a commit" alone prints nothing while the title
   table is being built; and the hook door with no engine running prints nothing.
 
-## AC-draft-b353cd-1 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
+## AC-560 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
 
 Decided, not built: the session's start fetches the ledgers of a clone that never fetched them.
 
