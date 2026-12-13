@@ -1,13 +1,13 @@
 """The warm-graph instrument (tools/measure/warm_graph_budget.py, AC-225, AC-226, AC-230) times a
-request only at a position that holds a citation in the tree it measures. Each document's position is read at run
-time from that tree's semantic tokens, and read again from the document's bytes: a document holding no citation that
-opens, or a position whose bytes start no citation's token, stops the instrument, naming the position or the document
-and the tree. The instrument is a measurement script, not a module of the package, so it is loaded from its path."""
+request only at an Address citation that opens in the tree it measures. Each document's position is read at run time
+from that tree's semantic tokens and from the document's bytes: the first unmodified token that starts an Address,
+never a declared name's. A document the tree does not hold, or one holding no such citation, stops the instrument,
+naming the document and the tree. The instrument is a measurement script, not a module of the package, so it is loaded
+from its path."""
 
 from __future__ import annotations
 
 import importlib.util
-import re
 
 import pytest
 
@@ -37,17 +37,50 @@ def tokens(*rows: tuple[int, int, int, int]) -> list[int]:
     return data
 
 
-@pytest.mark.reads_repository
-def test_the_position_is_the_first_token_with_no_modifier():
-    data = tokens((0, 3, 5, DECLARATION), (2, 4, 6, REFUSED), (2, 20, 6, DEPRECATED), (2, 30, 6, 0), (5, 1, 6, 0))
-    assert warm_graph_budget.first_opening(data) == (2, 30)
+NAMED = "# Acceptance criteria\n\nThe Ledger, then ADR-3 retired, AC-9 refused and ünïcode before UG-5.2 and AC-2.\n"
+"""A document whose first unmodified token is a declared name (`Acceptance criteria`, then `Ledger`), as in Tessera's
+criteria: the first Address that opens is `UG-5.2`, after a retired and a refused one."""
+
+
+def utf16(line: str, needle: str) -> int:
+    return len(line[:line.index(needle)].encode("utf-16-le")) // 2
 
 
 @pytest.mark.reads_repository
-def test_a_document_whose_every_token_is_modified_has_no_position():
-    data = tokens((0, 3, 5, DECLARATION), (4, 0, 6, REFUSED | DEPRECATED))
-    assert warm_graph_budget.first_opening(data) is None
-    assert warm_graph_budget.first_opening([]) is None
+def test_the_position_is_the_first_unmodified_token_that_starts_an_address_never_a_declared_name():
+    line = NAMED.split("\n")[2]
+    data = tokens((0, 2, 19, 0), (2, 4, 6, 0), (2, utf16(line, "ADR-3"), 5, DEPRECATED),
+                  (2, utf16(line, "AC-9"), 4, REFUSED), (2, utf16(line, "UG-5.2"), 6, 0), (2, utf16(line, "AC-2"), 4, 0))
+    assert warm_graph_budget.first_address(data, NAMED) == (2, utf16(line, "UG-5.2"))
+
+
+@pytest.mark.reads_repository
+def test_a_document_whose_tokens_are_names_or_modified_has_no_position():
+    line = NAMED.split("\n")[2]
+    data = tokens((0, 2, 19, 0), (2, 4, 6, 0), (2, utf16(line, "ADR-3"), 5, DEPRECATED),
+                  (2, utf16(line, "UG-5.2"), 6, DECLARATION | REFUSED))
+    assert warm_graph_budget.first_address(data, NAMED) is None
+    assert warm_graph_budget.first_address([], NAMED) is None
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("line, character, starts", [
+    ("Before \U0001d518 AC-2.", 10, True), ("Before \U0001d518 AC-2.", 9, False), ("Before \U0001d518 AC-2.", 5, False),
+    ("The Ledger", 4, False), ("", 0, False)],
+    ids=["after an astral letter", "at its characters' count", "half its code units", "a name", "an empty line"])
+def test_an_address_starts_at_a_utf16_character_of_the_documents_bytes(line, character, starts):
+    """The position is in UTF-16 code units, as the LSP door counts: an astral letter is two."""
+    assert warm_graph_budget.addressed(f"# Title\n{line}\n", 1, character) is starts
+    assert warm_graph_budget.addressed("# Title\n", 5, 0) is False
+
+
+@pytest.mark.reads_repository
+def test_each_document_measured_holds_an_address_in_this_repository():
+    """The instrument runs to its last row on this repository only if each of `DOCUMENTS` exists and writes an
+    Address: a document renamed, or stripped of every Address, fails here before a night run stops on it."""
+    for path in warm_graph_budget.DOCUMENTS:
+        text = warm_graph_budget.document_text(REPO, path)
+        assert any(warm_graph_budget.TOKEN.match(text, at) for at in range(len(text))), f"{path} writes no Address"
 
 
 @pytest.fixture
@@ -66,21 +99,17 @@ def test_a_position_holding_a_citation_is_timed_and_printed_with_its_tree(measur
     character = len(line[:line.index("AC-2")].encode("utf-16-le")) // 2
     assert warm_graph_budget.cited_at(repo, "docs/notes.md", (3, character)) == (3, character)
     printed = capsys.readouterr().out
-    assert f"zero-based line 3, character {character} (UTF-16), in {repo} at {commit}, clean" in printed, printed
+    assert (f"docs/notes.md: timed at its first Address citation that opens, zero-based line 3, character {character} "
+            f"(UTF-16), in {repo} at {commit}, clean") in printed, printed
 
 
 @pytest.mark.reads_repository
-@pytest.mark.parametrize("position", [(2, 0), (3, 1), (3, 200), (40, 0)],
-                         ids=["a line of prose", "inside a word", "past the line's end", "past the document's end"])
-def test_a_position_holding_no_citation_stops_the_instrument_naming_it_and_the_tree(measured, position):
+def test_a_document_the_tree_does_not_hold_stops_the_instrument_naming_it_and_the_tree(measured):
     repo, commit = measured
     with pytest.raises(SystemExit) as stopped:
-        warm_graph_budget.cited_at(repo, "docs/notes.md", position)
-    said = str(stopped.value)
-    expected = (rf"docs/notes\.md, zero-based line {position[0]}, character {position[1]} \(UTF-16\), holds no "
-                rf"citation in the tree measured, {re.escape(str(repo))} at {commit}, clean: it reads .*; no row of it "
-                r"is timed")
-    assert re.fullmatch(expected, said), said
+        warm_graph_budget.document_text(repo, "docs/lexicon.md")
+    assert str(stopped.value) == (f"docs/lexicon.md is no file of the tree measured, {repo} at {commit}, clean: no row "
+                                  "of it is timed"), stopped.value
 
 
 @pytest.mark.reads_repository
@@ -89,5 +118,5 @@ def test_a_document_holding_no_citation_that_opens_stops_the_instrument_naming_i
     write_lf(repo / "docs/notes.md", "# Notes\n\nEdited.\n")
     with pytest.raises(SystemExit) as stopped:
         warm_graph_budget.cited_at(repo, "docs/notes.md", None)
-    assert str(stopped.value) == (f"docs/notes.md holds no citation that opens in the tree measured, {repo} at "
+    assert str(stopped.value) == (f"docs/notes.md holds no Address citation that opens in the tree measured, {repo} at "
                                   f"{commit}, its working tree differing from it: no row of it is timed"), stopped.value
