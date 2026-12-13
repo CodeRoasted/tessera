@@ -11929,8 +11929,10 @@ On the find fixture of AC-496:
   order; the test computes the score itself, in integers, from the passages of every declared document of the tree
   and each passage's terms, and gets the answer's order;
 - a filter removes hits and reorders none: for `tessr find adr cache ledger --max-results 100` and the same query
-  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, the hits of the narrower
-  answer are a subsequence of the wider one's;
+  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, every hit of the narrower
+  answer is a hit of the wider query, in its answer or among the passages its cap of 3 an Entry held back, and any
+  two hits both answered stand in the same order; with `--order address` added to each, where no Entry is capped,
+  the hits of the narrower answer are a subsequence of the wider one's;
 - `--order address` with words prints the same hits in Address order, and `--order rank` with no word exits 1 with
   `E-FIND-ORDER`;
 - a retired Entry is a hit unless a predicate on `state` leaves it out: no filter the caller did not write removes
@@ -11943,8 +11945,9 @@ Decided, not built: `tessr find`, proved by the tests of the find read and by th
 - Each of these is refused `E-FIND-PATTERN`, by `tessr find` and by the reader's `find`, as `--title`, `--heading`,
   `--regex` and the value of `~`: a back-reference `(a)\1`; a look-ahead `a(?=b)`; a named group; an inline flag
   `(?i)a`; a lazy quantifier `a+?`; a repeat over 255, `a{256}`; a class holding a byte outside ASCII; an
-  unbalanced group; and a pattern whose expanded size passes 4 096, `(\w{255}){17}`. `(\w{255}){16}`, whose
-  expanded size is 4 080, is accepted.
+  unbalanced group; a pattern whose expanded size passes 4 096, `(\w{255}){17}`; groups nested 65 deep; the empty
+  pattern; and a class opening with `]`, `[]a]`. `(\w{255}){16}`, whose expanded size is 4 080, groups nested 64
+  deep, and `[\]a]` are accepted.
 - A pattern or a word with no upper-case ASCII letter ignores ASCII case, and `\W` alone does not make a pattern
   exact; one with an upper-case letter is exact.
 - `.` matches no line feed; `^` and `$` match at the ends of each line; a pattern is searched, never anchored.
