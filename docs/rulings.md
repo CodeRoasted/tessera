@@ -2545,14 +2545,18 @@ of its own schema under its own gates.
      tests run in full and `verdict` waits only for the required checks and the owner's approval of `.tessera/` and
      `.github/`.
 6. **The order** (point (d)):
-   0. **Before, once per change of shape:** the contract, decided, not built; point 2 and AC-draft-cf59a9-3 built on
-      the Default branch; the addition of point 3 landed and the guide moved to it.
+   0. **Before:** once, point 2, AC-draft-cf59a9-3 and AC-422's amendment built on the Default branch, the last so
+      that step 1's `[identity]` table, the public repository's own, passes the cut's test, which refuses every
+      `[identity]` table today since the private repository's names a private commit; and, once per change of shape,
+      the addition of point 3 landed and the guide moved to it.
    1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
       tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands. Tessera's repository declares
       none today.
    2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
       the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
-      paths may land: the advance crosses it.
+      paths may land: the advance crosses it. A change of the configuration that changes the node keys, a Registry
+      declared or dropped, a storage moved, `[global]` or `citations.exclude` edited, stops the advance as a
+      document's change does: it lands before step 1 or after step 4, never between them.
    3. **The bump's pull request,** two commits on the tip after step 1: the bump of point 1, then the pins of point
       5. It is rebased onto the tip if the tip moves, never updated by a merge of the Default branch into it, so each
       of its commits is a commit of the new schema made on a commit the advance reaches. Its gates: `tessera`, whose
@@ -2570,6 +2574,10 @@ of its own schema under its own gates.
      no drafted pull request is validated for the time between the two merges.
    - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
      validation stops at `fetch_build` until a new pin lands.
+   - **A Registry declared between step 1 and the bump:** the advance stops at its merge, and the bump is refused
+     `E-CHECK-BUMP` until step 1 is made again at the new tip, loud. Declared at any other time, it is an ordinary
+     change of the configuration: the schema is unchanged, every build of that schema reads it, no pin moves and no
+     writer waits.
    - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
      own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not
@@ -2610,8 +2618,20 @@ file renamed, 159 test files rewritten to the new number):
   commit hook and the Action at its merge commit, 0 findings, read at the merge commit itself. The old pin's plan of
   the bump's head refused, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA`. The guide's and the manual's replays then
   failed on the commit ids and tree digests their outputs show, which every bump changes, as the configuration's
-  bytes change: AC-draft-cf59a9-3 holds those to their shape too. The suite's full run on the bump is not finished.
+  bytes change: AC-draft-cf59a9-3 holds those to their shape too.
+- **The suite on the bump's merge commit,** every test not marked slow, 8 workers. Without the shape of
+  AC-draft-cf59a9-3: 55 failed, 6929 passed, 57 skipped, 1 error, 49 of the failures the guide's and the manual's
+  replays. With it prototyped (each commit id the run holds, and the digest in both `<n> paths differ (<digest>)` and
+  `(digest <digest>)`), and with three files the rehearsal's bump had missed carrying the new number,
+  `tools/measure/perf_corpus.py`, `tools/readme_demo.py` and a test's expected value, each a file point 1 carries:
+  1 failed, 6984 passed, 57 skipped, in 27 min 25 s. The one failure is the cut's test refusing the `[identity]`
+  table of step 1, which AC-422's amendment settles (point 6, step 0).
+- **Declaring a Registry,** on a clone of `51fa912`: `tessr setup declare` wrote the Registry's tables and left the
+  `schema` line as it was, and `tessr setup agents` rewrote the three agent files; `check --tree staged` and `check
+  --tree HEAD` of the commit gave 0 findings with the commit's own build. On a small repository that drafts every act,
+  `tessr mint` into the Registry was refused `E-MINT-REGISTRY` until the declaration landed, `tessr setup converge`
+  was refused `E-DRAFT-SHARED`, and the validation's plan of the first draft read `would create ledger` for it.
 
 Every point is decided and not built.
 
-**Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-440; AC-draft-cf59a9-2; AC-draft-cf59a9-3.
+**Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-draft-cf59a9-2; AC-draft-cf59a9-3.

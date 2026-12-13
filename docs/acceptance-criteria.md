@@ -9770,7 +9770,9 @@ At the default branch's tip of the public repository, and, until it exists, at t
 commit under test from its declaration `private/cut.toml`:
 
 - `.tessera/registries.toml` declares `scope = "tessera"` under `[project]`, no Registry of prefix `MEAS`, `AUD`,
-  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table;
+  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table. It holds no `[identity]` table of the private repository, which
+  names a private commit and which the declaration lists under `tables`; the public repository's own identity
+  baseline, a commit of its own Default branch, is kept (amended on 2026-12-13; decided, not built);
 - no tracked file holds a token `MEAS-<n>`, `AUD-<n>`, `BASE-<n>`, `DNOTE-<n>` or `TASK-<n>`, with or without a
   scope, markdown code included;
 - no ruling holds the field of the Founder's own words, which the declaration names under `fields`: no line of a
@@ -13492,6 +13494,8 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 
 ## AC-draft-cf59a9-2 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
 
+Decided, not built: the crossing of a bump that carries its build, and the read point it cannot read.
+
 In a repository with a remote whose Default branch's configuration is of schema N, declares `[identity] baseline` at
 its tip T and a directory registry `spec` holding `docs/spec/SPEC-1.md` with `## 1. Errors`, and whose
 `README.md` cites `SPEC-1.1`, with a tool that reads schema N + 1 only (the schema file of N with its `schema`
@@ -13517,6 +13521,8 @@ constant changed) and the commit hook installed:
 
 ## AC-draft-cf59a9-3 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
 
+Decided, not built: the guide's schema placeholder and the replays' shape of commit ids and tree digests.
+
 - **The placeholder.** Every chapter of `docs/user-guide/` and `docs/user-guide-depth/` writes the configuration's
   schema that the build reads as `<schema>`: in its hidden steps, its examples, the blocks it shows and its prose. The
   replay reads `<schema>` as the build's schema number before it runs a step or compares an output, and `tools/
@@ -13524,8 +13530,9 @@ constant changed) and the commit hook installed:
 - **No number of its own.** No chapter holds `schema = <n>` or `schema <n>` with `<n>` a number, in any block or
   line, shown or hidden.
 - **No id the configuration's bytes decide.** The guide's replay and the manual's hold every commit id a command
-  prints (after `commit`, `head`, `at` and in a stamp) and the digest of a tree that differs to their shape, one value
-  shown for one value of the run, as they hold a Ledger head: a bump changes the bytes of every fixture's
+  prints (after `commit`, `head`, `at` and in a stamp) and the digest of a tree that differs, `<n> paths differ
+  (<digest>)` and `<n> paths differ (digest <digest>)` alike, to their shape, one value shown for one value of the
+  run, as they hold a Ledger head: a bump changes the bytes of every fixture's
   configuration, and so every such id.
 - **A bump changes no chapter.** With the build's schema constant and its schema file changed to the next number,
   and nothing else of the guide, every chapter of both folders replays with no difference.
