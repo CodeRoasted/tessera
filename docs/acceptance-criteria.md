@@ -3946,8 +3946,9 @@ at the commit that lands it, the engine running with the Derived index and the s
 current, one buffer open and equal to the disk, and a 1-minute load average below 2 when each row starts: a
 definition and a hover at a Citation of `docs/acceptance-criteria.md`, sent through `tessr system lsp` one at a time, 24
 timed after 2 discarded, from the request's write to the response's read, under 25 ms at the median and under 50 ms
-at the nearest-rank 95th percentile; and, as measured, the same on `docs/lexicon.md`, semantic tokens, the first
-request after a buffer edit, the key alone, and the time from the pointer's arrival to the link cursor in VS Code.
+at the nearest-rank 95th percentile; and, as measured, the same on `docs/user-guide/001-start-here.md` (amended on
+2026-12-13: `docs/lexicon.md` holds no Address Citation), semantic tokens, the first request after a buffer edit, the
+key alone, and the time from the pointer's arrival to the link cursor in VS Code.
 - Items 5 and 6 differ by an untracked Entry's document, since an untracked file's own citations are never among the
   citers; a hit is tested on citations whose answers read history; the fence admits the scratch object directories.
 
