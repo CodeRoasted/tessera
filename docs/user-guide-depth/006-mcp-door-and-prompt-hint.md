@@ -530,17 +530,21 @@ A word is matched by distance only as a misspelling of a declared name (section 
 - A misspelling in prose is a near item. A prompt word is read as a misspelling of a name when it has at least 6 code
   points, is one edit from a token of the name (a code point added, removed, replaced, or two adjacent ones swapped)
   that also has at least 6 code points and starts with the same one, the name's other tokens are written around it as
-  in the name, and no document of the repository writes the word. `or the adress is resolved automatically?` gives
-  `"Address" (did you mean, for "adress")`. A word in markdown code, a code block or a code span, is never one.
+  in the name, and no document of the repository writes the word in prose. `or the adress is resolved automatically?`
+  gives `"Address" (did you mean, for "adress")`. A word in markdown code, a code block or a code span, is never one.
+  A document's prose is its text outside markdown code (a code span, a fenced or indented code block) and outside
+  double quotes, from one `"` to the next within a paragraph, across its line breaks; a heading and a table's row are
+  each a paragraph. A word your documents only quote or show as code, such as an example or a misspelling they
+  discuss, is still read as a misspelling.
   Misspellings come after the class's other items, in prompt order, and need every document's words, so an answer
   whose `partial` is true holds none.
 - A quoted or code span is a near item only when it is a name, misspelt. A span of at most 64 bytes between backticks
-  or double quotes is offered a name when its words are the name's words, each as written or in its plural, but one:
-  a word one edit from the name's word, with its first letter, of at least 5 code points, the name's word of at least
-  6, that no document of the repository writes. `` `adress` ``, `"Ledgr"` and `"derived colum"` get Address, Ledger
-  and Derived column. `"thanks"` gets nothing, though Tasks is declared, and nor do `"the adress"`, a word of a name
-  quoted alone, or a title. An address-shaped span, quoted or not, is read by "did you mean" (UGD-4) as anywhere else,
-  and `tessr brief <word>` still suggests every near name when it refuses.
+  or double quotes is offered a name when its words are the name's words, each as written or in its plural, but one: a
+  word one edit from the name's word, with its first letter, of at least 5 code points, the name's word of at least 6,
+  that no document of the repository writes in prose. `` `adress` ``, `"Ledgr"` and `"derived colum"` get Address,
+  Ledger and Derived column. `"thanks"` gets nothing, though Tasks is declared, and nor do `"the adress"`, a word of a
+  name quoted alone, or a title. An address-shaped span, quoted or not, is read by "did you mean" (UGD-4) as anywhere
+  else, and `tessr brief <word>` still suggests every near name when it refuses.
 - The project's own name names nothing. A Global entry one of whose names or aliases has the slug of the
   `project.name` your configuration declares is never an item of the name or near classes, by any of its names, nor a
   near suggestion: that name is in nearly every prompt. Its Address, written in the prompt, is still an item. A longer

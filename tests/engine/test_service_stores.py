@@ -162,7 +162,9 @@ def _token_sets(world: World) -> tuple[Callable[[], Any], Callable[[], bool]]:
     corpus: list = []
     in_request(lambda: corpus.append(hints.Corpus(graph)), CLEAN)
     sets = hints.TokenSets(world.service.index)
-    known = [hints.token_set(data.decode("utf-8", "replace"), corpus[0].policy) for _, data in corpus[0].documents]
+    policy = corpus[0].policy
+    known = [hints.Sets(hints.token_set(data.decode("utf-8", "replace"), policy),
+                        hints.token_set(hints.prose(data), policy)) for _, data in corpus[0].documents]
     return (lambda: sets.complete(corpus[0], known, record=False, between=lambda: None)), (lambda: sets._memory != {})
 
 
@@ -385,7 +387,7 @@ LIFETIME = {
     "tessr.engine.service.Service", "tessr.engine.service.Warm", "tessr.engine.connections.Capacity",
     "tessr.foundation.gitio.Git", "tessr.foundation.runtime.Runtime",
     "tessr.registries.index.DerivedIndex", "tessr.registries.index.RecordCache",
-    "tessr.citations.hints.TokenSets", "tessr.citations.hints.Titles",
+    "tessr.citations.hints.TokenSets", "tessr.citations.hints.Sets", "tessr.citations.hints.Titles",
     # The warm graph and what it holds.
     "tessr.citations.brief.Graph", "tessr.citations.brief.Span", "tessr.citations.check.Reach",
     "tessr.citations.check.LedgerView", "tessr.citations.check.Projection",

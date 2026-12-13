@@ -43,12 +43,33 @@ misspelt."""
 ADRESS = "or the adress is resolved automatically?"
 
 
-def misspellings_repo(world: World) -> Path:
-    """The fixture, every name bound in file order by the Global ledger's creation."""
+DOC_1 = "# DOC-1 — Notes\n\nThe ledges hold nothing.\n"
+MENTIONS = """
+The field `adress` holds it, and the prompt "or the
+adress is resolved" is quoted, not written.
+
+```
+adress = 1
+```
+"""
+"""The paragraph and the fenced block that only mention "adress": in a code span, in a double-quoted span that opens on
+one line and closes on the next, and in a fenced block."""
+WRITES = """
+A stray " opens nothing here.
+
+The adress is resolved, "it" says.
+"""
+"""A paragraph whose `"` has no partner in it, then one that writes "adress" in its prose: a double-quoted span ends
+within its paragraph, so the stray `"` hides nothing of the next."""
+
+
+def misspellings_repo(world: World, doc_1: str = DOC_1, name: str = "misspellings") -> Path:
+    """The fixture in the repository `name`, `DOC-1` writing `doc_1`, every name bound in file order by the Global
+    ledger's creation."""
     rows = "".join(f"| {name} | A meaning. |\n" for name in NAMES)
-    repo = local_repo_with(world, {"docs/doc/DOC-1.md": "# DOC-1 — Notes\n\nThe ledges hold nothing.\n",
+    repo = local_repo_with(world, {"docs/doc/DOC-1.md": doc_1,
                                    "docs/lexicon.md": f"# Lexicon\n\n| Term | Meaning |\n|---|---|\n{rows}"},
-                           registries=REGISTRIES, adopt=("docs/doc",), name="misspellings")
+                           registries=REGISTRIES, adopt=("docs/doc",), name=name)
     for number, name in enumerate(NAMES, start=1):
         bound = world.tessr(repo, "brief", name, "--json")
         assert bound.code == 0 and bound.json()["resolved"]["address"] == f"LEX-{number}", (name, bound.out, bound.err)
@@ -107,6 +128,22 @@ def test_ac551_prose_only(world):
                    long_span):
         assert items(world, repo, prompt) == [], prompt
     assert items(world, repo, "```\nx = 1\n```\nand the adress\n") == [near("LEX-1", "adress")]
+
+
+def test_ac551_a_word_the_repository_only_quotes_or_shows_as_code_is_no_word(world):
+    """AC-551: with `DOC-1` extended by a paragraph that writes `` `adress` `` and a double-quoted span holding
+    "adress" on its second line, then a fenced block holding `adress = 1`, the prompt still answers `LEX-1`, span
+    `adress`: the guard reads prose only. With `DOC-1` writing "the adress is resolved" in its prose, after a
+    paragraph whose stray `"` pairs with nothing, it prints nothing. On a build whose guard reads every word of a
+    document, the first prints nothing."""
+    quoting = misspellings_repo(world, DOC_1 + MENTIONS, "quoting")
+    assert items(world, quoting, ADRESS) == [near("LEX-1", "adress")], \
+        f"DOC-1 only quotes or shows \"adress\" as code, so it guards nothing; DOC-1 is:\n{DOC_1 + MENTIONS}"
+    assert hook_answer(world, quoting, ADRESS)["systemMessage"] == 'tessr: did you mean "Address" (for "adress")'
+    writing = misspellings_repo(world, DOC_1 + WRITES, "writing")
+    assert items(world, writing, ADRESS) == [], \
+        f"DOC-1 writes \"adress\" in its prose, so it is a word; DOC-1 is:\n{DOC_1 + WRITES}"
+    assert hook_printed(world, writing, ADRESS) == ""
 
 
 def test_ac551_after_every_other_class_one_item_per_address(world):
