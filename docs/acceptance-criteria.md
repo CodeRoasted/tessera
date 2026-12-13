@@ -2355,15 +2355,14 @@ output on one fixture.
 
 ## AC-137 — Domains import downward only
 
-Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones
-included, read by `ast`, names a module of its own domain, the package root, or a domain of the declared
-order below its own: `engine`, `recovery`, `migrations`, `citations`, `registries`, `config`, then
-`documents`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports
-`foundation` only; `slug` and `unicode15` are modules of `foundation`, and no module outside it defines a slug or a
-case folding of its own; the package
-root's `__init__.py` imports nothing from `tessr` and its `__main__.py` imports from `doors` only. A module
-planted with an import against the order fails the check naming the importing file, its line and both
-domains.
+Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones included, read by
+`ast`, names a module of its own domain, the package root, or a domain of the declared order below its own: `engine`,
+`recovery`, `migrations`, `citations`, `registries`, `config`, then `documents`, which imports `foundation` only, then
+`kb`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports `foundation`
+and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are modules of `foundation`, and no module outside it
+defines a slug or a case folding of its own; the package root's `__init__.py` imports nothing from `tessr` and its
+`__main__.py` imports from `doors` only. A module planted with an import against the order fails the check naming the
+importing file, its line and both domains.
 
 ## AC-138 — Tests mirror the domains
 
@@ -7576,9 +7575,10 @@ default branch's commit `C` and placed, signed, in a knowledge folder whose `tru
 the fixture at `C` with its ledgers as fetched. Each call below is sent through `tessr system mcp` twice, once in the
 clone with `tree` `C`, once with `--kb <folder>`, and through `tessr brief`, `tessr find` and `tessr system hint` with
 `--json` in the clone and in the folder. Two answers are **equal** when their canonical JSON bytes are equal outside
-`coordinate`, `fetched` and `knowledge_base`, and, for a Global entry's brief, `coverage.case_variants`, which the
-import answers `null`; and an Address the graph's nodes do not name, which the import answers as AC-332 does, where the
-clone answers `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built):
+`coordinate`, `fetched` and `knowledge_base`, and, for a Global entry's brief, `coverage.case_variants` and
+`coverage.excluded.mentioning`, which the import answers `null`; and an Address the graph's nodes do not name, which the
+import answers as AC-332 does, where the clone answers `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14;
+decided, not built):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with

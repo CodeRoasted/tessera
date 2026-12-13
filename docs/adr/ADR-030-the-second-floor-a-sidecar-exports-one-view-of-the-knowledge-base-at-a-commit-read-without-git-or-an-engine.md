@@ -314,7 +314,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `nodes.jsonl` holds `names`, its primary name first, then its aliases in the order its row writes them, as the
     graph's `names` gives them (section 2.1): a name goes with its Entry's line, so a withheld Entry's names are in no
     line. Each item of `registries` holds `counter` as `kinds` gives it while `withholds` is `false` (section 2.6), and
-    `null` otherwise. These keys only add, so the format stays 3 and `requires` gains no name. **What breaks without
+    `null` otherwise, and while `withholds` is `false` the items are the graph's `kinds` whole, a declared Registry
+    with no node included; a Registry the view shows nothing of is absent only while `withholds` is `true`. These
+    keys only add, so the format stays 3 and `requires` gains no name. **What breaks without
     them:** an import refuses `brief <name>` and the hint's names, `find` has no field to filter on, and `kinds`
     differs from the clone's on a view that withholds nothing.
   - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
@@ -614,8 +616,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **an answer that says what it lacks**: a `null` where the file carries no value.
 - **Over a view that withholds nothing, the answers equal the clone's** (AC-333). For every tool and every Address of
   the file, the answer over the import equals, byte for byte, the answer of a clone at the part's commit with its
-  ledgers as fetched, outside `coordinate`, `fetched`, `knowledge_base`, and a Global entry's `coverage.case_variants`,
-  which is `null`: they are read from every text file of the tree, and the graph carries none (section 2.1). The file
+  ledgers as fetched, outside `coordinate`, `fetched`, `knowledge_base`, and a Global entry's `coverage.case_variants`
+  and `coverage.excluded.mentioning`, each `null`: they are read from every text file of the tree, the files outside
+  the citation scope among them, and the graph carries none (section 2.1; `mentioning` amended on 2026-12-14). The file
   carries every other field an answer holds; a field the equality finds missing is added to the graph, never to this
   list. So, while `withholds` is `false`, the graph's `kinds[].counter` and each node's citers outside every Entry's
   document, as `citers` lists them, are in the file.
