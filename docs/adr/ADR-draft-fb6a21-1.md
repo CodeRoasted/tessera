@@ -29,61 +29,90 @@ Decided, not built.
 
 ### 2.1. The command and the file
 
-- **`tessr-kb merge <file>… [--as <file>=<scope>]… [--home <scope>] [--out <file>]`** writes one merged file from two
-  or more files, each the file of one repository that `tessr-kb export` wrote. `--out` defaults to `merged.kb.zip`.
-  It reads files alone: no repository, no `tessr`, no `git` and no network. It prints its record, in text and with
-  `--json` as one object: `{"file", "sha256", "identity", "parts", "bindings"}`, `parts` each part's scope, file
-  digest, commit and date, and `bindings` the count of foreign citations per verdict (section 2.3). `--plugin <dir>
-  --url <url>` writes the merged file's plugin as ADR-30.2.8 writes a view's.
-- **A merge of merged files is the merge of their parts.** A merged file given as an input contributes its parts,
-  unchanged; its `home` and its renames are not inherited, and the merge prints each one it dropped. Parts are ordered
-  by scope, so the order of the inputs and the grouping of the merges change no byte: the four ways of merging three
+- **`tessr-kb merge <configuration> [--out <file>]`** writes one merged file from the parts its configuration names.
+  `--out` defaults to `merged.kb.zip`. It reads files alone: no repository, no `tessr`, no `git` and no network. It
+  prints its record, in text and with `--json` as one object: `{"file", "sha256", "identity", "parts", "bindings"}`,
+  `parts` each part's scope, content identity, commit and date, and `bindings` the count of foreign citations per
+  verdict (section 2.3).
+- **The configuration** is TOML, `schema = 1`, held by whoever merges, never by a repository:
+
+  ```toml
+  schema = 1
+  home = "internal"
+
+  [parts.tessera]
+  file = "public.kb.zip"
+  signature = "public.kb.manifest.json.sig"
+  key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… publisher@example.org"
+
+  [parts.internal]
+  file = "merged-before.kb.zip"
+  part = "internal"
+  key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… team@example.org"
+  ```
+
+  Each table names one part by the scope it has in the merged file: its `file`, the `signature` of that file's
+  `manifest.json` (by default the file's name with `.manifest.json.sig` in place of `.zip`), and the `key` the
+  signature must verify with, an OpenSSH Ed25519 public key line. `part` takes one part out of a merged file, its
+  signature then read from inside it. `home`, optional, is section 2.4's. A key it does not read, a part with no
+  `key`, and a `file` that does not exist are refused `E-KB-MERGE`, naming the table.
+- **A merge of merged files is the merge of their parts.** A part taken from a merged file by `part` is that part's
+  members and signature, unchanged; the inner merge's `home` and scopes are not inherited. Parts are ordered by
+  scope, so the order of the tables and the grouping of the merges change no byte: the four ways of merging three
   parts give one content identity.
-- **A merged file is a zip of the part files, kept whole.** Its members, in this order:
+- **A merged file holds each part's members unchanged, and reads with `unzip`.** Its members, in this order:
 
   | Member | Holds |
   |---|---|
   | `merge.json` | `{"format": 3, "merge", "members"}` |
+  | `README.md` | the merged file's reading instructions (section 2.7) |
   | `bindings.jsonl` | one line per open foreign Citation of every part, with its verdict at the merge (section 2.3) |
-  | `parts/<scope>.kb.zip` | each part's file, its bytes unchanged, stored without compression, in the order of its scope's bytes |
+  | `parts/<scope>/manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl`, `text.md`, `manifest.json.sig` | each part's five members, their bytes unchanged, and its signature, the parts in the order of their scope's bytes |
 
   - `merge`: `merger_version`, `home` (a scope or `null`), and `parts`, one item per part in member order:
-    `{"scope", "exported_as", "sha256", "identity", "commit", "committed", "repository", "fingerprint", "view",
-    "withholds"}`. `exported_as` is the scope its file names, `sha256` its file's digest, `identity` its content
-    identity, and the rest its stamp's (ADR-30.2.3).
+    `{"scope", "exported_as", "identity", "key", "commit", "committed", "repository", "fingerprint", "view",
+    "withholds"}`. `exported_as` is the scope the part's stamp names, `identity` its content identity, `key` the
+    pinned key's SHA-256 fingerprint as `ssh-keygen -l` prints it, and the rest its stamp's (ADR-30.2.3).
   - `members`: `[{"name", "bytes", "sha256"}]` for every other member. The merged file's content identity is the
     SHA-256 of `merge.json`.
-  - Zip and JSON bytes follow ADR-30.2.3: canonical JSON, members dated 1980-01-01 00:00, no extra field, no data
-    descriptor, no comment; `merge.json` and `bindings.jsonl` deflated at level 9, the parts stored.
-- **Kept whole, each part stays provable.** A part's member is the file its publisher exported and signed. Its digest
-  is the one `tessr-kb verify` prints for that file, so a consumer checks each part against its publisher's
-  signature (ADR-30.2.7) inside the merged file, and `unzip -p merged.kb.zip parts/<scope>.kb.zip` gives the file
-  back. A merge rewrites no byte of any part. What it adds is `merge.json` and the bindings.
-- **Determinism.** A merged file is a function of the part files' bytes, the `--as` renames, `--home` and the
-  merger's version. The order the files are given in changes no byte: parts are ordered by their scope's bytes, and
-  bindings by part, then by the Citation's root and `within`.
+  - Zip and JSON bytes follow ADR-30.2.3: canonical JSON, every member deflated at level 9, dated 1980-01-01 00:00,
+    with no extra field, no data descriptor and no comment.
+- **Kept unchanged, each part stays provable.** A part's `manifest.json` names its other members' digests, and its
+  signature covers the manifest's bytes, so a consumer checks every part against its publisher's key inside the
+  merged file: `unzip -p merged.kb.zip parts/<scope>/manifest.json > m.json`, then `ssh-keygen -Y verify -n tessr-kb
+  -s` with the part's `manifest.json.sig`. A merge rewrites no byte of any part. What it adds is `merge.json`,
+  `README.md` and the bindings.
+- **Determinism.** A merged file is a function of the parts' members and signatures, the configuration's scopes, keys
+  and `home`, and the merger's version.
 - **Where it is built.** `tessr_kb/merge/`, which imports the reader's file loading and nothing of the exporter, and
   starts no process. The guard of ADR-30.2.2 holds it as it holds the reader. Its licence is the exporter's, BUSL-1.1,
   unless it is ruled otherwise.
 
 ### 2.2. Parts: identity, scope names and renames
 
-- **Every part has a scope in the merged file**: the scope its file names, or the one `--as` gives it. A scope follows
-  ADR-33.2.1's grammar. A file that names no scope, because its repository declares none, is refused unless `--as`
-  names it.
-- **A merge refuses two parts of one identity or of one scope name**, `E-KB-MERGE`, naming both files, its `next:`
-  `--as <file>=<scope>`. Two parts are of one identity when their fingerprints are equal, or when both declare a
-  `repository` URL and the two URLs are equal. Two views of one repository, or two exports of it at two commits, are
-  of one identity. Renamed, both are kept, and section 2.3 binds a foreign Citation to neither unless one alone is at
-  the cited commit.
+- **A part's identity is proved by its publisher's signature.** Each part's `manifest.json` must verify against the
+  signature and the key its table pins, as `ssh-keygen -Y verify` verifies an SSH signature of the namespace
+  `tessr-kb`; anything else refuses the merge, `E-KB-SIGNATURE`, naming the part: no signature, a signature by another
+  key, a signature of other bytes, another namespace, a key that is not Ed25519. There is no flag to merge a part
+  unverified. The package verifies with the standard library alone: the SSH signature format, and Ed25519 as RFC 8032
+  states it, which its unit suite holds to RFC 8032's test vectors and its contract suite to `ssh-keygen -Y verify`.
+  The fingerprint (ADR-30.2.1) then routes a foreign Citation to its part; the signature proves that the part, its
+  fingerprint and its commit come from the publisher the merge trusts. No transparency log is read or written.
+- **Every part has a scope in the merged file**: its table's name. A scope follows ADR-33.2.1's grammar.
+- **Two parts of one identity are kept only on purpose.** Two parts are of one identity when their fingerprints are
+  equal, or when both declare a `repository` URL and the two URLs are equal: two views of one repository, or two
+  exports of it at two commits. A merge refuses them, `E-KB-MERGE`, naming both tables, unless each table holds
+  `same_repository = true`; then both are kept, and section 2.3 binds a foreign Citation to neither unless one alone
+  is at the cited commit.
 - **A scope a Citation writes never names another part than its target.** A merge is refused, `E-KB-MERGE`, when the
-  scope an open foreign Citation of any part writes names, after the renames, a part that is not that Citation's
-  target (section 2.3), naming the Citation, the part it names and its target, its `next:` `--as`. An agent reads an
+  scope an open foreign Citation of any part writes names, in the merged file, a part that is not that Citation's
+  target (section 2.3), naming the Citation, the part it names and its target, its `next:` to name that part
+  otherwise. An agent reads an
   Address in a part's text and sends it as an argument; renamed or merged beside a namesake, `docs::ADR-3` written in
   one part would otherwise be answered from another repository.
-- **Refused inputs**, each naming the file: a file whose format, first member or requirements this merge does not read
-  (`E-KB-FORMAT`, `E-KB-REQUIRES`); a file whose container or members fail their checks (`E-KB-MEMBER`); an `--as`
-  naming no given file, and a `--home` naming no part's scope (`E-KB-MERGE`). A file always has a fingerprint, since
+- **Refused inputs**, each naming the table: a file whose format, first member or requirements this merge does not
+  read (`E-KB-FORMAT`, `E-KB-REQUIRES`); a file whose container or members fail their checks (`E-KB-MEMBER`); a `part`
+  a merged file does not hold, and a `home` naming no part's scope (`E-KB-MERGE`). A file always has a fingerprint, since
   an export refuses a repository without one (ADR-30.2.8).
 - **Two limits, stated.** Two views of one repository are one identity, and a Citation between them was removed or
   redacted at their export, so partial views cannot be recombined into a wider one: export the wider view. A local
@@ -145,7 +174,7 @@ it keeps its export's verdict.
     declares the prefix `ADR`. Candidates chosen by the numbers each part shows would say which part withholds
     `ADR-12`; chosen by the prefix, the refusal is the same bytes whether a part shows `ADR-12`, withholds it or never
     allocated it.
-- **A home scope**, `--home <scope>` at the merge, gives a bare argument to the home part when the home part declares
+- **A home scope**, `home` in the configuration, gives a bare argument to the home part when the home part declares
   it, and resolves it there alone: an Address the home part declares and does not hold is `E-KB-ABSENT`, never
   another part's. An argument the home part does not declare resolves as it would without a home. An answer resolved
   through the home scope lists in `across.also` the other parts that declare the argument, by scoped argument, so
@@ -188,7 +217,7 @@ it keeps its export's verdict.
   part's commit or the merged identity. Two replicas serving two merged files answer page 1 and page 2 of one list from
   two files unless `tree` is passed: the User guide says so.
 - **`knowledge_base`** holds the merged file's `sha256` and `identity`, `merger_version`, `home`, and the parts the
-  answer read, each with its scope, file digest, commit, date, identity, `withholds` and `audience`, never the whole
+  answer read, each with its scope, content identity, commit, date, fingerprint and `withholds`, never the whole
   table. `kinds` lists every part first, then every part's registries, each with its scope. A part's date is how old
   that repository's knowledge is. No answer states an age (ADR-30.2.6).
 - **`withholds`** is the read parts' in an answer, and the instructions carry ADR-30.2.6's sentence when any part's is
@@ -203,13 +232,28 @@ it keeps its export's verdict.
 
 - **A part is left out by merging again without it.** Every Citation that bound into it becomes `unverified`,
   `no-part`, and no byte about another part changes outside `across` (section 2.5).
-- **A served file is swapped by restarting the reader on another**, at its digest (ADR-30.2.7). Every answer carries
-  the merged file's digest and the digests of the parts it read, so a consumer sees which knowledge it reads. A part member whose bytes
+- **A file is swapped by handing the agent another**, or restarting the stdio reader on it. Every answer carries the
+  merged file's identity and the identities of the parts it read, and `README.md` names each part's commit and date,
+  so an agent sees which knowledge it reads. A part member whose bytes
   differ from the digest `merge.json` names for it is refused `E-KB-MEMBER` before anything is served.
 - **Each file carries its format**, and its first member says what it is (ADR-30.2.3), so a reader released before
   merges refuses a merged file rather than read it as one repository's.
 
-### 2.7. Import is read-only
+### 2.7. A merged file read with no tool
+
+An agent handed a merged file, with no `tessr-kb`, reads its `README.md` first (AC-draft-fb6a21-14). Fixed text with
+tables the merge fills, in this order:
+
+- what the file is: one table of the parts, each with its scope, project, commit, date, view, `withholds` and the
+  pinned key's fingerprint, and that each part's own `README.md`, under `parts/<scope>/`, is its index;
+- how to read an Address across parts: `<scope>::<Address>` names a part's node; a bare Address in a part's text is
+  that part's own; a bare Address in a question, when several parts declare its prefix, is answered with its scoped
+  candidates, never by choosing one, unless the file names a home scope, which it then names;
+- the foreign citations: one row per line of `bindings.jsonl`, its part, its root, the Address as written, its verdict
+  and both commits, with what each verdict lets an answer say (section 2.3);
+- the rules of each part's own `README.md`, which hold inside it.
+
+### 2.8. Import is read-only
 
 - **No command of the package writes into a repository.** A merge writes its `--out` file alone, and the reader writes
   nothing. No command copies a file's entries, names or text into a Registry.
@@ -218,7 +262,7 @@ it keeps its export's verdict.
 - **What breaks if this is wrong.** An import that wrote another repository's entries into this one would make two
   copies of one text, each under another gate, and a merged answer would no longer be any repository's answer.
 
-### 2.8. Several clones below a folder
+### 2.9. Several clones below a folder
 
 ADR-37.2.4 refuses a session at a folder that holds several clones. A merged file of their exports is the natural
 thing for such a session to read. This is recorded as a consequence; nothing is decided here for it.
@@ -249,8 +293,8 @@ thing for such a session to read. This is recorded as a consequence; nothing is 
   for.
 - **Use case 2 of RUL-197 runs on Tessera's two repositories** once the merge and its reader are built: each exported
   under its own view, merged, and read by an agent that holds neither (AC-draft-fb6a21-11).
-- **A merged file holds every part's bytes**, so it is as private as its most private part. It is served behind a
-  proxy that admits that audience, or not served (ADR-30.2.7).
+- **A merged file holds every part's bytes**, so it is as private as its most private part. Nothing serves it in this
+  stage (ADR-30.2.7): whoever holds it reads all of it, and handing it on is handing on every part.
 - **A Citation verified at an old tip binds `verified` only to a file of that commit.** A publisher who wants every
   Citation `verified` exports the cited repository at the tip the citing one fetched; otherwise the identical-text
   rule binds what did not change, and marks what did.
@@ -273,11 +317,12 @@ thing for such a session to read. This is recorded as a consequence; nothing is 
 
 ## 6. Acceptance criteria
 
-- AC-draft-fb6a21-6 — A merge keeps every part's file whole, is a function of its parts, and refuses two parts of one identity or one scope name unless one is renamed
+- AC-draft-fb6a21-6 — A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
 - AC-draft-fb6a21-7 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 - AC-draft-fb6a21-8 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
 - AC-draft-fb6a21-13 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 - AC-draft-fb6a21-9 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 - AC-draft-fb6a21-10 — A merged file is read-only input: no merge or reader writes into a repository, and a part changed inside it is refused
-- AC-draft-fb6a21-11 — Tessera's public and private repositories, each exported under its own view and merged, answer a remote Claude Code session that cloned nothing from the file alone
+- AC-draft-fb6a21-11 — Tessera's public and private repositories, each exported under its own view and merged, answer a remote Claude Code session that cloned nothing and has no Tessera installed, from the file alone
+- AC-draft-fb6a21-14 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the reader does
 - AC-draft-fb6a21-12 — The public repository's file holds no byte of the private repository that the public tree does not hold itself

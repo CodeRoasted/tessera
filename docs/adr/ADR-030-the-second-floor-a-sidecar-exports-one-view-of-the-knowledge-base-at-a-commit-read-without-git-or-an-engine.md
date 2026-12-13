@@ -35,8 +35,8 @@ each, the Knowledge graph, the declared names, and the coordinate it was read at
 Decided (RUL-155, RUL-157, RUL-197); section 2.1 built on 2026-11-18, at format 3 on 2026-12-05, the rest not
 built. Amended on 2026-12-13 (decided, not built): provenance and freshness from the commit, the repository's
 identity, an export refused wherever a commit would be, redaction of names, counts, paths and every copy of a
-withheld node, a must-understand list, a private file never served bare, and the package's own User guide; the merge
-is ADR-draft-fb6a21-1.
+withheld node, a must-understand list, a file an agent reads with no tool, no serving and no authentication in this
+stage, and the package's own User guide; the merge is ADR-draft-fb6a21-1.
 
 ### 2.1. The boundary: the `tessr` command's JSON, and one new read
 
@@ -229,9 +229,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
         repository, and is merged beside it only renamed (ADR-draft-fb6a21-1); one that does not makes its own.
       - What it does not prove: anyone can write a file that claims a fingerprint copied from another file. It tells
         repositories apart by accident, never against an author who lies. Who published a file is the signature's to
-        prove (section 2.7). *Open, the Founder's:* whether a merge also proves each part's identity by its
-        publisher's signature, a key's fingerprint or a CI workflow's certificate identity, refusing a part it cannot
-        verify unless told to merge it unverified; that makes signing part of every merge.
+        prove: a merge proves each part's identity by its publisher's signature, with a key the merge's configuration
+        pins, and refuses a part it cannot verify (ADR-draft-fb6a21-1, section 2.2).
     - **What breaks if this is wrong.** A fingerprint a namesake shares binds a Citation to another repository's text.
       One a shallow checkout changes binds nothing exported from CI. A digest of text alone closes, as resolving, a
       Citation of a node retired since. One read from a clock makes two exports of one commit two files, which no
@@ -315,7 +314,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     of what its view leaves out, and every answer of the reader carries it (section 2.6).
     *Amended* on 2026-12-13, second (decided, not built): `stamp` also holds `committed`, the graph's (section 2.1),
     which says how old the file's knowledge is, `identity`: `{"repository", "fingerprint"}`, the view's declared
-    `repository` URL or `null` (section 2.4) and the graph's `identity`, and `audience`, the view's (section 2.4).
+    `repository` URL or `null` (section 2.4) and the graph's `identity`.
     Each item of `scopes` holds the graph's `identity` and `committed` for that scope, so an answer can say how old a
     foreign verdict is. While `withholds` is `true`, `ledger_digest` is the digest of the Ledger heads of the
     registries the view shows, computed from `kinds[].ledger` as the engine computes a Ledger digest: a mint in a
@@ -338,10 +337,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     only the keys it reads and drops any other key of the graph's answer, since a key it does not know is one it cannot
     cut under a view. The first member says what the file is: `manifest.json` for one repository's file, `merge.json`
     for a merge (ADR-draft-fb6a21-1); a reader refuses a first member it does not read, `E-KB-FORMAT`.
-    *Open, the Founder's:* whether a reader whose contract suite held it to a range of Tessera versions, given a file
-    whose `tessera_version` is outside that range, says so in every answer and in one sentence of its instructions, or
-    refuses the file. Saying so keeps engine and reader releases apart; refusing makes every engine release a reader
-    release.
+    **A file from a newer Tessera is served and said to be newer.** A reader is built with the newest Tessera version
+    its contract suite held it to. Given a file whose `tessera_version` is newer, and whose `requires` it understands,
+    it serves the file: every answer's `knowledge_base` holds `"newer_tessera": true`, and its instructions carry one
+    sentence, "This knowledge base was built by a newer Tessera than this reader was tested with: an answer may differ
+    from its repository's where Tessera changed since." Refusing would make every engine release a reader release;
+    serving with no word would present an untested pair as tested.
     Once a file is published, a reader and a merge read a stated range of formats, and each raise of the format ships
     with a file-to-file upgrade where the new field can be derived from the old file, or a statement that it cannot.
     **What breaks if this is wrong:** an older reader that skips a key it does not understand serves a newer file as if
@@ -353,6 +354,39 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     checked against `--max-load-bytes` before it is inflated, and inflating stops at the declared size. `unzip` and
     Python's reader resolve such files differently, so a person reading `text.md` and an agent reading the reader
     would read two texts.
+  - *Amended* on 2026-12-13 (decided, not built): **an agent with no tool but a file reader answers from the file as
+    the reader would** (AC-draft-fb6a21-14). No serving is built in this stage (section 2.7): the file is what moves,
+    handed to an agent with "read this". So the file reads without `tessr-kb`:
+    - **Five members**: `manifest.json`, then `README.md`, then `nodes.jsonl`, `citations.jsonl` and `text.md`.
+    - **`text.md` names what it holds.** Each root's text stands after one line of its own, `<!-- tessera: <Address> ·
+      <title> · <state> -->`, and is followed by a line ending when its text has none. Each root's line of
+      `nodes.jsonl` gains `text_at`, the byte where its text starts in `text.md`, and `line_at`, the line, in place of
+      the rule that each root starts at the sum of the earlier roots' `text_bytes`. The bytes of each text are the
+      graph's, unchanged.
+    - **`README.md` is the file's reading instructions and its index**, written for an agent, fixed text with tables the
+      exporter fills, in this order: what the file is (the project, the scope, the commit, its date, the view, and
+      whether it withholds); what an Address is (`<PREFIX>-<n>`, `.n` for a section, `<scope>::` for another
+      repository's, the prefixes the file declares with their Registry titles and the reading keys of section 2.1);
+      how to find an Entry (the index below, then the lines of `text.md` it names); how to answer: read the lines, cite
+      only an Address the index lists, and answer an Address the index does not list "not in this knowledge base: its
+      repository never allocated it, or this file's view does not show it", never that it does not exist; what
+      `[withheld]` means (something was withheld here, never what) and what a card means (an Entry known by its
+      Address, title and state, whose text is not in this file); what a foreign Citation's verdict means and where each
+      is listed; and, when `withholds` is `true`, the sentence of section 2.6. Then the index: one row per node the file
+      holds, `| Address | Title | State | Lines of text.md | Cites |`, a section's lines inside its root's, a card's
+      lines empty; then one row per foreign Citation, its root, the Address as written, its verdict and the commit it
+      was judged at.
+    - **The single-file form**, `tessr-kb text <file>`, prints `README.md` then `text.md` as one Markdown text, for an
+      agent that takes pasted text alone; for a merged file, the merge's `README.md` then each part's
+      (ADR-draft-fb6a21-1). It is whole only within the agent's context. On 2026-12-13, at public commit `51fa912`,
+      the root texts of a full view held 3 038 822 bytes and its 5 463 nodes an index of about 716 000 bytes; at
+      private commit `0a6fce613`, 1 423 550 and about 139 000. At about 4 bytes a token, a merged single-file form of
+      the two is over a million tokens. `tessr-kb text` therefore prints a notice to standard error when its form passes
+      400 000 bytes, about 100 000 tokens, naming the size: past it, an agent reads the zip's members by the index with
+      a file reader, which every agent that reads files has.
+    - **What breaks if this is wrong.** Instructions that leave a rule out, the "not in this knowledge base" answer, the
+      marker, the card, or a foreign verdict, let a toolless agent say that a withheld policy does not exist, read
+      `[withheld]` as text, or cite a foreign Address as verified: the same differences the reader is built to refuse.
 - **Two identities, each with its use.**
   - **The file's digest**, the SHA-256 of the zip's bytes, is the deploy identity of the one canonical build: CI
     exports the file once, and the release checksum, the OCI digest and a cosign signature all name these bytes. A
@@ -432,9 +466,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   CI checkout's remote URL can carry a token, and an SSH clone and an HTTPS clone of one repository name it apart, so
   two exports of one commit would differ. A view of a private repository leaves it out, and its file names its
   repository by the fingerprint alone.
-- **`audience`**, `"private"` by default, or `"public"` (decided on 2026-12-13, not built): who the file is for, in the
-  stamp. A reader serves a file with a private part on a host other than loopback only behind a proxy it is told of
-  (section 2.7). Private by default fails safe: a view written without the line is never served bare.
+- **`foreign_broken`**, `"block"` by default, or `"mark"` (decided on 2026-12-13, not built): whether a foreign
+  Citation `check` refuses stops the export, or is kept and marked (section 2.8).
 - **The marker is fixed**: `[withheld]`, the same bytes at every place it is written, never numbered and never
   derived from what it replaces. An Address has a few thousand possible values, so a hash of one is read back by
   trying them all.
@@ -456,7 +489,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     as written, its line in `citations.jsonl` keeps its `scope`, `to` and `verdict`, and no policy applies to it. A
     merge closes it against the other repository's file, or leaves it unverified where that file is absent.
   - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view
-    and meets `dangling` as any other does. Under `allow` it is kept as an open one is, with no card: the graph
+    and meets `dangling` as any other does. *Amended* on 2026-12-13 (decided, not built): a refused one reaches an
+    export only under `foreign_broken = "mark"` or named in `.tessera/ignore.toml`, since `check` refuses it otherwise
+    (section 2.8); under `"mark"` its line keeps `verdict` `refused` and its `code`. Under `allow` it is kept as an open one is, with no card: the graph
     holds no foreign node.
   - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
     per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
@@ -713,22 +748,24 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **Updates.** A Knowledge base file is a snapshot at one commit. "Latest" is a release or an OCI tag the
   publisher's CI moves at each export; a reader serves the file it loaded at start until it is restarted on the new
   one, with the new digest. The stamp's commit, in every answer, tells a consumer which commit it reads.
-  *Amended* on 2026-12-13 (decided, not built):
-  - Nothing refreshes a served file, and no tool of the reader fetches. The publisher's CI exports and publishes a new
-    file, from a workflow template the package ships with its User guide. The template exports the citing repository
-    first, reads `stamp.scopes.<scope>.tip`, and exports the cited one at that commit, so a merge of the two binds at
-    the exact commit. For a private source it signs with a key pair: keyless signing writes the repository and the
-    workflow into a public transparency log.
-  - **A private file is never served bare.** `tessr-kb mcp --listen` on a host other than loopback refuses a file whose
-    `audience`, or any part's, is `private`, `E-KB-AUDIENCE`, unless `--behind-proxy` is given; the flag states that a
-    proxy admits the audience, which the reader cannot check.
-  - **`--kb-header-env <NAME>`** adds one HTTP header to the fetch of a `--kb` URL, its value read from the environment
-    variable `NAME`, never from the arguments, which a process list shows: a private release asset or registry needs a
-    credential.
-  - **`--not-before <date>`** refuses a file whose `committed`, or any part's, is older than the date, `E-KB-STALE`,
-    naming both. A signature proves who built a file, not that it is the newest; whoever moves the latest tag can
-    serve last month's file. The date is compared with the file's, never with a clock.
-  - *Open, the Founder's:* where Tessera's own merged file is served, and to whom.
+  *Amended* on 2026-12-13 (decided, not built): **no serving and no authentication in this stage.** The file is what
+  moves: a plain zip, handed to an agent, read with `unzip` or a file reader, or by the stdio reader as an exact door.
+  - **Not in this stage**: the Streamable HTTP transport and `--listen`, `--allow-origin`, `--kb` by URL and
+    `--expect` with a URL, any credential or proxy flag, the plugin's remote server (section 2.8), and the deploy
+    recipe. The text above that describes them stays as the direction of a later stage, decided then.
+  - Nothing refreshes a file. The publisher's CI exports, signs and publishes a new file as an artifact, from a
+    workflow template the package ships with its User guide. The template exports the citing repository first, reads
+    `stamp.scopes.<scope>.tip`, and exports the cited one at that commit, so a merge of the two binds at the exact
+    commit.
+  - **Origin is an SSH signature with a key the consumer pins**, not cosign: the publisher runs `ssh-keygen -Y sign -n
+    tessr-kb -f <key>` on `<view>.kb.manifest.json`, the bytes of the file's `manifest.json`, which the export writes
+    beside the file, and publishes the `.sig` with it. The signature covers the content identity, so it survives a
+    rebuild of the zip and a merge. No public transparency log is written: keyless signing would publish the
+    repository's and the workflow's names, which a private source must not. Only Ed25519 keys are read, and the
+    package verifies with the standard library alone (ADR-draft-fb6a21-1, section 2.2).
+  - **`--not-before <date>`** on the stdio reader refuses a file whose `committed`, or any part's, is older than the
+    date, `E-KB-STALE`, naming both. A signature proves who built a file, not that it is the newest. The date is
+    compared with the file's, never with a clock.
 
 ### 2.8. The command line, and the consumer's plugin
 
@@ -759,17 +796,21 @@ over MCP, with no git and no engine.
   is `null` is refused `E-KB-SCOPE`, its `next:` `tessr system fetch`: an access failure is never an error to a fetch
   (ADR-33.2.3), so a CI job that cannot read the foreign repository would publish, green, a file whose foreign
   citations can never bind; a view that does not need them takes the scope out of `open`. The printed record also
-  holds `committed`, `identity` and `audience`. `--plan` lists the links to files that are no Entry's document as a
+  holds `committed` and `identity`. The export also writes `<out>` with `.manifest.json` in place of `.zip`, the bytes
+  of the file's `manifest.json`, for the publisher to sign (section 2.7). `--plan` lists the links to files that are no Entry's document as a
   group of their own, "targets that are no Entry": a file carries Entries' documents alone, so a measurement's
   results beside its Entry are not in it.
-  *Open, the Founder's:* which judgement refuses. (a) The full `check` of the exported tree, foreign verdicts
-  included: a rename in a cited repository stops this one's publication until its text is fixed, and the last file
-  keeps being served, its date showing; two repositories citing each other can each stop the other. (b) The full
-  `check` less foreign refusals, which leave the view as section 2.5 says and meet `dangling`: a foreign break never
-  stops publication, and the file says the Citation's verdict. The text above is (a), which the design's first point
-  reads most literally.
-  A fourth word, `merge`, writes a merged file (ADR-draft-fb6a21-1), and `--plugin` is also an option of `merge`, with
-  `--url`, since a merged file comes from no view.
+  **A foreign break stops publication unless the view allows it, and then the file marks it.** The judgement is the
+  full `check` of the exported tree, foreign verdicts included. A view declares `foreign_broken`, `"block"` by default
+  or `"mark"`. Under `"block"`, a foreign Citation `check` refuses refuses the export like any finding: a rename in a
+  cited repository stops this one's publication until its text is fixed, the last published file still standing with
+  its date, and two repositories that cite each other can each stop the other. Under `"mark"`, those findings alone
+  do not refuse: each such Citation's bytes stay as written, its line of `citations.jsonl` keeps `verdict` `refused`
+  and its `code` whatever `dangling` does to its target, and `README.md` lists it as broken at export. A finding of any
+  other kind refuses under both.
+  Two more words: `merge` writes a merged file (ADR-draft-fb6a21-1), and `text` prints a file's single-file form
+  (section 2.3).
+- *Amended* on 2026-12-13: `--plugin` is not in this stage, since its one server is the remote one of section 2.7.
 - **`--plugin <dir>`** writes, for a view that declares `url`, a plugin marketplace a consumer adds in claude.ai,
   Cowork or Claude Code, and gets the view in one step (AC-336):
   - `.claude-plugin/marketplace.json`, naming one plugin, `<project>-<view>`;
@@ -986,5 +1027,5 @@ as more than it is.
 - AC-draft-fb6a21-3 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 - AC-draft-fb6a21-4 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 - AC-draft-fb6a21-5 — A reader refuses a file that requires what it does not understand, and an exporter writes no key it does not know
-- AC-draft-fb6a21-14 — A file with a private part is never served bare, and a reader fetches a private file with a credential it reads from the environment
+- AC-draft-fb6a21-14 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the reader does
 - AC-draft-fb6a21-15 — A reader checks the whole container and each size before it inflates, refuses a file older than it is told to accept, and find refuses a query over its work budget
