@@ -2486,3 +2486,84 @@ point is decided and not built.
 
 **Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
 AC-546.
+
+## RUL-draft-cdbedb-1 — Every field of an API body is declared with its JSON type in the endpoint table, and a field of another type, or one the endpoint does not declare, is refused at the field before anything runs
+
+**Date:** 2026-12-13.
+
+**Decision:**
+
+1. **Each row of the endpoint table declares its body fields** (UGD-21.12): each field's name, its JSON type, whether
+   it is required, and, for an object or an array, the shape inside it, nested to any depth. The types are `string`,
+   `integer`, `number`, `boolean`, `array of <type>`, an object of named fields, and an object whose keys are free,
+   such as `overlay`, `map of <type>`. A row declares one set of fields, even where its handler reads two shapes of
+   body: `/v1/init` declares `tessr init`'s fields and `tessr setup agents`' together, and `/v1/brief` its `term` and
+   its `path` forms together. A field holds one type: a field that takes a string or a list today is declared
+   as one of the two, and its clients send that one. The declaration is the type the endpoint reads; where a handler
+   converts a value today, such as a Registry key passed through `str()`, the declaration is the type it meant, and the
+   conversion goes, so `"registry": 7` is refused and never read as `"7"`.
+2. **The engine checks the declaration before it routes**, in `request_body` and in `_route` alike, once the body reads
+   as a JSON object (UGD-21.4.2), so a caller in the engine's own process meets the same check. Nothing runs before
+   it: no fetch, no read, no queue.
+3. **The refusal is located at the field**, as `include`, `floor`, `units` and `bounds.max_results` are today:
+   `E-CLI-USAGE`, exit 1, `location` the field's path in the body, `message` `<endpoint> takes <field> as <type>`,
+   `expected` the declared type in the words of point 1, `found` the JSON type sent, `next` `send <field> as <type>`.
+   The endpoint is in the message, so the refusal names both. A body that is not a JSON object stays located at the
+   endpoint's path, since it has no field.
+4. **`found` is the type sent, never the value**: `string`, `integer`, `number` (a JSON number with a fraction or an
+   exponent), `boolean`, `null`, `array` or `object`, and `missing` for a required field left out. The type is what
+   the caller must change. A value can be a whole document, and the type keeps the refusal one line long.
+5. **A nested field is named by its path**: `bounds.max_results` for a named field of an object, `aliases[2]` for an
+   item of an array, counted from 0, and `overlay["docs/a.md"]` for a free key, written as a JSON string so that a
+   dot or a bracket in a path reads as itself. The first field in the body's order that fails is the one refused, its
+   items in order, and the check stops there.
+6. **`null` is an optional field left out.** Today's handlers read an absent `index_file`, `units`, `floor` or `include`
+   and a `null` one alike, and the clients send `null` for an option not given. A required field sent `null` is refused,
+   `found` `null`.
+7. **`integer` is its own type.** A JSON `true` or `false` is a boolean, never an integer or a number, though Python reads
+   it as one. `1.0` and `1e3` are numbers, refused where an integer is declared.
+8. **A field the endpoint does not declare is refused**, located at it, `expected` `a field of <endpoint>: <its fields
+   in the table's order>`, `found` `a field it does not declare`. The client and the engine are one build (UGD-21.5),
+   so a field one sends and the other does not read is a defect of that build, which the refusal shows at once; a
+   misspelt option read as absent would run the operation the caller did not ask for. Nested objects follow the same
+   rule, so `bounds` holding a third key is refused at it.
+9. **Today's refusals of values run after the type check, and keep their bytes for every value of the declared type**:
+   `units`' two values, reset's `include`, `floor` and `unknown`, the range of each bound, `offset`'s position and the
+   rows that take it alone, `brief`'s `list`, admit's `door`. Their checks of a type go, since the declaration holds
+   it. The refusals of a type fold into the check, their bytes then point 3's: `plan` and `staged_if_policy` (a required
+   and an optional `boolean`), init's `plan`, `defaults` and `answers` and setup agents' `plan`, `edit` and `leave`
+   (ADR-26.2.23, ADR-26.2.24.4), `bounds` naming other keys than its two (point 8), and `<endpoint> takes no bounds`
+   or `no offset` (point 8). `plan`'s refusal moves from the endpoint's path to the field `plan`, with `found` the type
+   sent or `missing`: AC-237 is amended to say so, and UGD-21.6's paragraph is rewritten with the build. One location
+   for every field is worth the move: a client reads `location` to name the field it must change, and `plan` was the
+   one field located elsewhere. The tests that pin the old bytes are amended with the build.
+10. **A conditional field is checked whenever it is sent.** `index_file`, read by `adopt` only with `staged_if_policy`,
+    is declared on `adopt` and checked whatever the other fields say: a body is judged by its declaration, never by
+    which branch of the handler would read it.
+11. **The protocol chapter is tested against the declarations, not generated from them.** Each endpoint's request line
+    in UGD-21 sections 13 to 15 is written in point 1's notation, `{"registry": string, "offset"?: integer, …}`, and
+    a test reads every line and compares it with the declaration both ways: a field, a type, an optional mark or a
+    nested shape in one and not the other fails, naming the endpoint. The prose around each line stays written by
+    hand, which a generator would freeze. UGD-21.4.2's sentence that fields are read without a type check, and its
+    `E-ENGINE-INTERNAL`, are replaced by point 3's refusal when the build lands, as the User guide states what the
+    build does.
+
+**What breaks if this is wrong.** A caller's mistake answered `E-ENGINE-INTERNAL` reads as an engine defect, so an agent
+retries or reports a bug, and a real defect hides among them. A value converted in silence runs the operation on
+another argument than the one sent: `"registry": 7` reads the Registry `7`, and a term sent as `["x"]` is read as the
+string `['x']`. Caught in the handlers instead, the conversion errors would turn a real engine defect into a caller's
+mistake, the reverse failure. Ignored unknown fields would let a misspelt option run the default.
+
+**Measured** at public main `51fa912`, by the build lane, before this ruling: of 8 bodies with one field of another
+type, 3 were answered `E-ENGINE-INTERNAL` (`/v1/locate` `line`, `/v1/mint` `aliases`, `/v1/adopt` `paths`), and 2 were
+read as strings (`registry` 7, `term` `["x"]`). Every point is decided and not built.
+
+**The build touches:** `src/tessr/foundation/wire.py` (the declarations on `Endpoint`), `src/tessr/engine/engine.py`
+(the check in place of `_fields`; the handlers' `str()`, `bool()` and `tuple()` conversions go),
+`src/tessr/engine/bounds.py` (the key and row refusals that fold in), `src/tessr/engine/service.py` (the type halves of
+`_reset_includes`, `_reset_floor` and `_units`), the doors that build bodies where one sends a field its endpoint does
+not declare (`src/tessr/doors/cli.py`, `mcp.py`, the hint and the language server), `docs/user-guide-depth/021-engine-protocol.md`
+(sections 4.2, 12 and 13 to 15), and tests under `tests/engine/` and `tests/support/endpoints.py`.
+
+**Informs:** ADR-3.2; ADR-26.2.23; ADR-26.2.24.4; AC-237; AC-draft-cdbedb-2; AC-draft-cdbedb-3; AC-draft-cdbedb-4;
+AC-draft-cdbedb-5.

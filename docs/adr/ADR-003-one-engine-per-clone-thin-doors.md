@@ -840,3 +840,7 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-249 — An engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
 - AC-250 — The attribution pool shares its workers among the requests waiting: a hook-sized request is not queued behind a full build
 - AC-251 — An open-file limit above 1 024 gives the engine a descriptor budget of 1 024
+- AC-draft-cdbedb-2 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
+- AC-draft-cdbedb-3 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
+- AC-draft-cdbedb-4 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
+- AC-draft-cdbedb-5 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
