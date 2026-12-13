@@ -5,8 +5,9 @@ Parameters
 Licensor:             Emmanuel Prunet (CodeRoast)
 Licensed Work:        Tessera — the tessr engine and command line, its VS Code
                       extension and its Claude Code plugin
-                      tessera-citation-links, as the Licensor distributes
-                      them, except the MIT-0 Files and the Unicode Data below.
+                      tessera-citation-links, and the knowledge base exporter
+                      tessr-kb, as the Licensor distributes them, except the
+                      MIT-0 Files and the Unicode Data below.
                       The Licensed Work is (c) 2026 Emmanuel Prunet (CodeRoast).
 
                       MIT-0 Files. The following are not part of the Licensed

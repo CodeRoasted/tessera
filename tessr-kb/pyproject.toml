@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tessr-kb"
+version = "0.1.0.dev0"
+description = "Write one view of a Tessera Knowledge base at a commit, into one zip file read with no tool."
+readme = "README.md"
+license = "BUSL-1.1"
+license-files = ["../LICENSE"]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+tessr-kb = "tessr_kb.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tessr_kb"]
+
+# The package's suites, apart from Tessera's (ADR-30.2.2): `tests/export/` and the guard are the
+# unit suite, which reads canned graphs and runs where no `tessr` is installed; `tests/contract/` builds repositories
+# with this tree's `tessr`. `pythonpath` puts this tree's `src/` first.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

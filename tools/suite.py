@@ -8,6 +8,12 @@ usage: python3 tools/suite.py --base REV [--workers N] [--scratch memory|disk] [
 `--base` is the tree the change is measured against: for a landing, the main it lands on. The changed paths are
 `git diff --name-only --no-renames REV HEAD`.
 
+Three halves (ADR-30.2.2): Tessera's parallel half and its slow half below, which no path under `tessr-kb/` selects,
+and the package's suites, `tessr-kb/tests/` run by pytest from `tessr-kb/` (its own configuration), which run when a
+path is under `tessr-kb/`, `src/` or `tools/unicode15/`, or is `.github/test-requirements.txt` (`package_triggers`): a
+change to the package alone runs none of Tessera's tests, and a change to Tessera's source runs the package's contract
+suite against it, so a change to the graph's answer fails where it is made.
+
 The parallel half (every test not marked `slow`, under `--workers` pytest-xdist workers, `WORKERS` by default, with
 `--dist worksteal`) runs what the changed paths select (`selection`):
 
@@ -16,6 +22,7 @@ The parallel half (every test not marked `slow`, under `--workers` pytest-xdist 
     script): the package, the harness and the configuration reach every test;
   * a changed `test_` file: that file;
   * any other file under `tests/`: every test file of its directory;
+  * a path under `tessr-kb/`: nothing of Tessera's;
   * any other path (a document, the agent files, the editor extension, the action, a workflow, a tool): the tests
     marked `reads_repository`, which are every test that reads the repository outside `src/` and `tests/`, since
     tests/support/reads.py fails any test that does so unmarked.
@@ -39,7 +46,7 @@ else none. The rule:
     `.github/test-requirements.txt`, the tools' pins;
   * any file under `tests/` that holds a `slow` mark at REV or at HEAD, so a test newly marked, or unmarked, is run.
 
-The full run is both halves over every test, its scratch on disk, the filesystem users have; its verdict is recorded
+The full run is the three halves over every test, its scratch on disk, the filesystem users have; its verdict is recorded
 for HEAD in `RECORD`, in the git directory every worktree of the clone shares. A `--base` run is a full run instead
 when one is due (`due`): no full run is recorded on REV or on the `PERIOD_COMMITS` - 1 commits before it, the nearest
 recorded one was red, or REV's commit time is `PERIOD_SECONDS` or more past its commit's. So a red full run stops
@@ -76,6 +83,10 @@ SLOW_MARK = "pytest.mark.slow"
 EVERYTHING_FILES = (*TRIGGER_FILES, "tools/suite.py")
 """The files outside `TRIGGER_PREFIXES` whose change selects every test; this script among them, since it decides what
 runs."""
+PACKAGE = "tessr-kb"
+"""The second floor's package (ADR-30.2.2), its suites apart from Tessera's."""
+PACKAGE_PREFIXES = (f"{PACKAGE}/", "src/", "tools/unicode15/")
+PACKAGE_FILES = (".github/test-requirements.txt",)
 READS_REPOSITORY = "reads_repository"
 """The mark of the tests that read the repository outside `src/` and `tests/` (tests/support/reads.py)."""
 
@@ -123,6 +134,11 @@ def slow_triggers(changed: list[str], marked: set[str]) -> list[str]:
     return [path for path in changed if matches(path)]
 
 
+def package_triggers(changed: list[str]) -> list[str]:
+    """The changed paths that make the package's suites run."""
+    return [path for path in changed if path.startswith(PACKAGE_PREFIXES) or path in PACKAGE_FILES]
+
+
 @dataclass
 class Selection:
     """What the parallel half runs: every test (`everything`), or the tests marked `reads_repository` (`readers`) and
@@ -143,6 +159,8 @@ def selection(changed: list[str], test_files: list[str]) -> Selection:
                 or (path.startswith("tests/") and name in PYTEST_FILES)):
             chosen.everything = True
             chosen.why[path] = "every test"
+        elif path.startswith(f"{PACKAGE}/"):
+            chosen.why[path] = f"nothing of Tessera's: the {PACKAGE} suites alone"
         elif path.startswith("tests/") and name.startswith("test_") and name.endswith(".py"):
             files.update([path] if path in test_files else [])
             chosen.why[path] = "itself" if path in test_files else "nothing: it is deleted"
@@ -224,10 +242,16 @@ def parallel(args: list[str], workers: str, scratch: str, *more: str) -> int:
         shutil.rmtree(base, ignore_errors=True)
 
 
+def package() -> int:
+    """The package's suites, from its own directory, which its configuration names as pytest's root."""
+    return subprocess.run([sys.executable, "-m", "pytest", "-p", "no:cacheprovider"], cwd=ROOT / PACKAGE).returncode
+
+
 def full(args: list[str], workers: str, head: str) -> int:
-    """Both halves over every test, on disk; the verdict recorded for `head`."""
+    """The three halves over every test, on disk; the verdict recorded for `head`."""
     status = parallel(args, workers, "disk", "-m", "not slow")
     status = pytest(args, "-m", "slow") or status
+    status = package() or status
     verdict = "green" if status == 0 else "red"
     write_run(head, verdict)
     print(f"suite.py: full run at {head[:12]}: {verdict}, recorded in {record_path()}", flush=True)
@@ -265,11 +289,17 @@ def main() -> int:
     runs = ("every test" if chosen.everything else
             " and ".join(filter(None, [f"the tests marked {READS_REPOSITORY}" if chosen.readers else "",
                                        f"{len(chosen.files)} test files" if chosen.files else ""])) or "nothing")
-    print(f"suite.py: parallel half runs {runs} since {args.base}", flush=True)
+    print(f"suite.py: parallel half runs {runs} since {args.base}" if runs != "nothing" else
+          f"suite.py: parallel half skipped: no changed path selects a test of Tessera's since {args.base}", flush=True)
     shown = ", ".join(found[:10]) + (f" and {len(found) - 10} more" if len(found) > 10 else "")
     ran = "run" if found else f"marked {READS_REPOSITORY} run" if chosen.readers else "skipped"
     print(f"suite.py: slow criteria {ran}: "
           f"{len(found)} changed path(s) the rule matches since {args.base}{': ' + shown if found else ''}", flush=True)
+    kit = package_triggers(changed)
+    listed = ", ".join(kit[:10]) + (f" and {len(kit) - 10} more" if len(kit) > 10 else "")
+    print(f"suite.py: {PACKAGE} suites {'run' if kit else 'skipped'}: {len(kit)} changed path(s) under "
+          f"{', '.join(PACKAGE_PREFIXES)} or {', '.join(PACKAGE_FILES)} since {args.base}{': ' + listed if kit else ''}",
+          flush=True)
     if args.decide:
         return 0
 
@@ -287,6 +317,8 @@ def main() -> int:
     elif chosen.readers:
         readers = pytest(args.pytest_args, "-m", f"slow and {READS_REPOSITORY}")
         status = status or (0 if readers == NO_TESTS else readers)
+    if kit:
+        status = package() or status
     return status
 
 

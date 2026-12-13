@@ -31,6 +31,8 @@ CUT = REPO / "private/cut.toml"
 baselines and their decision (RUL-177): a criterion it leaves out is a document, and the public repository holds
 neither the criterion nor this file."""
 TESTS = REPO / "tests"
+PACKAGE_TESTS = REPO / "tessr-kb" / "tests"
+"""The second floor's package's tests, whose criteria are this repository's too (AC-324 to AC-331)."""
 PREFIX = "AC"
 HEADING = re.compile(r"^## ", re.M)
 NOT_BUILT = "Decided, not built"
@@ -167,7 +169,7 @@ def test_the_judge_refuses_a_heading_that_is_no_criterion_row():
 
 def test_every_criterion_has_its_test():
     rows = criteria(CRITERIA.read_text("utf-8"))
-    named = covered(collected_sources(TESTS))
+    named = covered({**collected_sources(TESTS), **collected_sources(PACKAGE_TESTS)})
     documents = set(DOCUMENTS) | cut_documents()
     assert set(DOCUMENTS) <= set(rows), f"DOCUMENTS names criteria that are no row: {sorted(set(DOCUMENTS) - set(rows))}"
     missing = untested(rows, named, documents)
@@ -178,7 +180,7 @@ def test_every_criterion_has_its_test():
 
 def test_no_criterion_marked_not_built_has_a_test():
     rows = criteria(CRITERIA.read_text("utf-8"))
-    stale = stale_marks(rows, covered(collected_sources(TESTS)))
+    stale = stale_marks(rows, covered({**collected_sources(TESTS), **collected_sources(PACKAGE_TESTS)}))
     assert stale == [], (
         f"{len(stale)} criteria are marked {NOT_BUILT!r} and a test names each: built, their mark outlived: "
         f"{', '.join(stale)}")
