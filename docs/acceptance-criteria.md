@@ -2905,20 +2905,21 @@ name, its `found` the value and its `next` naming the variable and its default, 
 `engine.log` gains no line; an engine started directly under such a value writes that refusal to `engine.log` as one
 line and exits without taking the lock.
 
-A client that cannot create its socket fails at once. In a client process where the creation of a
-socket is refused (a shim whose `socket.socket` raises `OSError`), `tessr status`, with an engine of the clone running
-and with none, and `tessr system engine stop`, with one running, exit 2 with `E-ENGINE-UNREACHABLE` located at
-`.git/tessera/engine.json`, sooner than the 15 s start deadline after their spawn: the message is `this process cannot
-create a socket`, `expected` is `a TCP socket to reach the engine at 127.0.0.1`, `found` is the refusal's type and text
-and names no count of engine starts, and `next` is `let this command create a TCP socket, which is how it reaches its
-engine at 127.0.0.1, then run it again`. With none running, none runs after the command and `engine.log` gains no line;
-with one running, it receives no request from the command and still serves the next one, sent without the shim. A
-connection that is refused, reset or timed out is still tried again within the start deadline, as above. The hook door
-and the completion callback, in such a process, exit 0, print what they print for an engine that does not answer, and
-start no engine. `tessr system engine stop` with no engine running answers as it does without the shim. On the machine
-of AC-188, `tessr status` run with no `SYSTEMROOT` in its environment fails the same way with no shim, its `found`
-naming `[WinError 10106]` and ending `, with no SYSTEMROOT in this command's environment`, its `next` `set SYSTEMROOT to
-the Windows directory (C:\Windows on most machines) in the environment that runs this command, then run it again`.
+A client that cannot create its socket fails at once. In a client process where the creation of a socket is refused (a
+shim whose `socket.socket` raises `OSError`), `tessr status`, with an engine of the clone running and with none, and
+`tessr system engine stop`, with one running, exit 2 with `E-ENGINE-UNREACHABLE` located at `.git/tessera/engine.json`,
+sooner than the 15 s start deadline after their spawn: the message is `this process cannot create a socket`, `expected`
+is `a TCP socket to reach the engine at 127.0.0.1`, `found` is the refusal's type and text and names no count of engine
+starts, and `next` is `let this command create a TCP socket, which is how it reaches its engine at 127.0.0.1, then run
+it again`. With none running, none runs after the command and `engine.log` gains no line; with one running, it receives
+no request from the command and still serves the next one, sent without the shim. A connection that is refused, reset or
+timed out is still tried again within the start deadline, as above. The completion callback, in such a process, exits 0
+and prints what it prints for an engine that does not answer; the hook door exits 0 and prints (decided, not built), at
+a Tessera clone, the absent answer's line for an engine that cannot be reached (AC-draft-a8473e-1); neither starts an
+engine. `tessr system engine stop` with no engine running answers as it does without the shim. On the machine of AC-188,
+`tessr status` run with no `SYSTEMROOT` in its environment fails the same way with no shim, its `found` naming
+`[WinError 10106]` and ending `, with no SYSTEMROOT in this command's environment`, its `next` `set SYSTEMROOT to the
+Windows directory (C:\Windows on most machines) in the environment that runs this command, then run it again`.
 
 ## AC-184 — One commit, one verdict, whatever the clone judged before
 
@@ -13340,7 +13341,7 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
     starting`;
   - against a test engine that answers after the deadline: the note `tessr system hint: no hint for this prompt:
     tessr's engine did not answer within 1 000 ms.` and the notice `tessr: no hint, engine too slow`;
-    - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
+  - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
     tessr refused it with <code>.` and the notice `tessr: no hint, <code>`;
   - with no engine running and a start the OS refuses, and against an engine record whose engine does not prove its
     key: the note `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` and

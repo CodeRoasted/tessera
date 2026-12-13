@@ -668,7 +668,7 @@ clones per case, the first prompt meets three such answers:
   |---|---|---|
   | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
   | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
-    | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+  | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
   | no request could reach an engine: its start was refused by the OS, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
@@ -718,7 +718,7 @@ clones per case, the first prompt meets three such answers:
   once per tree and build; and a prompt it holds past the deadline prints the "did not answer within 1 000 ms" line,
   so the hint is slow there, never silently short. Prompts sent while the first read runs start it again, as the
   Global registry's creation did. Moving it off the prompt's path takes a third `reading` case and a line naming
-    missing addresses; it is decided when a measured clone shows the state lasting.
+  missing addresses; it is decided when a measured clone shows the state lasting.
 - **A host where no socket can be created** gets the "cannot be reached" line on every prompt at a Tessera clone:
   the hint never works there, and the line says so where silence said nothing.
 
