@@ -41,6 +41,29 @@ NAME = "name"
 TITLE = "title"
 ADDRESS = "address"
 LABELLED = (NAME, TITLE, ADDRESS)
+CLASSES = (ADDRESS, NAME, TITLE, NEAR, UNRESOLVED)
+"""The answer's classes in their order, the order `"missing"` lists those a partial answer lacks (ADR-22.2.4)."""
+UNFETCHED = "unfetched"
+"""The partial reason of a clone that shows no fetch of the ledgers: a remote, and no declared Registry's Ledger in the
+clone (ADR-22.2.4); the answer holds no item."""
+READING = "reading"
+"""The partial reason of an answer read while a table computed from every document of the tree is not yet in the
+Derived index or in memory: the title table, or the Global registry's creation (ADR-22.2.4)."""
+PARTIAL_LEAD = "- partial: "
+PARTIAL_LINES = {
+    UNFETCHED: PARTIAL_LEAD + "this clone has never fetched its ledgers, so no Address is read here: tessr system fetch",
+    READING: PARTIAL_LEAD + "tessr is still reading this tree's documents, so matches by name or title may be missing",
+}
+"""Each partial reason's note line, the note's last (ADR-22.2.4)."""
+PARTIAL_PARTS = {UNFETCHED: "partial, ledgers never fetched", READING: "partial, still reading"}
+"""Each partial reason's part of the notice, its last (ADR-22.2.4)."""
+STARTING = "starting"
+"""An absent answer's case: no engine served the hook door before its deadline (ADR-22.2.4)."""
+LATE = "late"
+"""An absent answer's case: the engine did not answer the hook door by its deadline (ADR-22.2.4)."""
+REFUSED = "refused"
+"""An absent answer's case: the engine refused the prompt with a code (ADR-22.2.4)."""
+ABSENT_LEAD = "tessr system hint: no hint for this prompt: "
 GLOBAL = "global"
 """The key marking a global entry's item (ADR-23.2.10): the note and the notice name it by its primary name, in double
 quotes, never by its number; the note names a retired one so too, `"<name>" (retired)`, and the notice never shows it
@@ -92,7 +115,7 @@ def header(clone: str | None = None) -> str:
 def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0, clone: str | None = None) -> str | None:
     """The note's line naming each unresolved span (ADR-22.2): `- not resolved here: <span> (<why>), …`, cut at the
     last span that fits beside the fixed header and the `(+<not_shown> not shown)` line within `MAX_BYTES`, then
-    ` (+<k> more)`; None with none."""
+    ` (+<k> more)`; None with none. A partial answer has none (ADR-22.2.4), so no partial line stands beside it."""
     if not unresolved:
         return None
     parts = [f"{item['span']} ({item['why']})" for item in unresolved]
@@ -107,27 +130,32 @@ def unresolved_line(unresolved: list[dict[str, Any]], not_shown: int = 0, clone:
     return UNRESOLVED_LEAD.rstrip()
 
 
-def note(items: list[dict[str, Any]], not_shown: int, clone: str | None = None) -> str:
+def note(items: list[dict[str, Any]], not_shown: int, clone: str | None = None, partial: str | None = None) -> str:
     """The note of an answer's `items`, the unresolved ones (class `unresolved`) named on its last line; its header
-    names `clone` when the answer was read from the folder above it."""
+    names `clone` when the answer was read from the folder above it; a partial answer's, `partial` its reason, ends with
+    that reason's line (`PARTIAL_LINES`, ADR-22.2.4)."""
     lines = [header(clone), *(item_line(item) for item in items if item.get("class") != UNRESOLVED)]
     if not_shown:
         lines.append(_not_shown(not_shown))
     named = unresolved_line([item for item in items if item.get("class") == UNRESOLVED], not_shown, clone)
     if named is not None:
         lines.append(named)
+    if partial is not None:
+        lines.append(PARTIAL_LINES[partial])
     return "\n".join(lines)
 
 
-def fitted(items: list[dict[str, Any]], unresolved: list[dict[str, Any]] = (), clone: str | None = None
-           ) -> tuple[list[dict[str, Any]], int]:
+def fitted(items: list[dict[str, Any]], unresolved: list[dict[str, Any]] = (), clone: str | None = None,
+           partial: str | None = None) -> tuple[list[dict[str, Any]], int]:
     """The items the note shows, a prefix of `items` (added in order while the note fits, at most `MAX_ITEMS`), and
-    how many it leaves out; the line naming the `unresolved` spans takes its room first, the items giving way to it
-    (ADR-22.2); the header is `clone`'s when the note is read from the folder above it."""
+    how many it leaves out; the line naming the `unresolved` spans takes its room first, and a partial answer's line,
+    `partial` its reason, too, the items giving way to them (ADR-22.2, ADR-22.2.4); the header is `clone`'s when the
+    note is read from the folder above it."""
     shown = 0
     while shown < min(MAX_ITEMS, len(items)):
         candidate = shown + 1
-        if len(note([*items[:candidate], *unresolved], len(items) - candidate, clone).encode("utf-8")) > MAX_BYTES:
+        if len(note([*items[:candidate], *unresolved], len(items) - candidate, clone, partial).encode("utf-8")) \
+                > MAX_BYTES:
             break
         shown = candidate
     return items[:shown], len(items) - shown
@@ -144,7 +172,7 @@ def _label(item: dict[str, Any]) -> str | None:
 
 
 def _line(matches: list[dict[str, Any]], shown: dict[int, str], groups: dict[str, list[str]],
-          unresolved: list[str] = ()) -> str:
+          unresolved: list[str] = (), partial: str | None = None) -> str:
     count = f"{len(matches)} relevant"
     if shown:
         items = "; ".join(f'"{label}"' if matches[index].get(GLOBAL) else f'{matches[index]["address"]} "{label}"'
@@ -157,6 +185,8 @@ def _line(matches: list[dict[str, Any]], shown: dict[int, str], groups: dict[str
                                                   for span, addresses in groups.items()))
     if unresolved:
         parts.append("not resolved: " + ", ".join(unresolved))
+    if partial is not None:
+        parts.append(PARTIAL_PARTS[partial])
     return "tessr: " + "; ".join(parts)
 
 
@@ -166,7 +196,7 @@ def declared_unresolved(items: list[dict[str, Any]]) -> list[str]:
             if item.get("class") == UNRESOLVED and not item["why"].startswith(UNDECLARED)]
 
 
-def notice(items: list[dict[str, Any]]) -> str:
+def notice(items: list[dict[str, Any]], partial: str | None = None) -> str:
     """The user's line (RUL-152, ADR-22): the matches as `<N> relevant: <item>; … (+<k> more)`, `<N>` counting every
     match of the note, shown or not, and `<k>` those left out, ` (+<k> more)` standing only when `<k>` is at least 1,
     or as `<N> relevant` alone when none is shown; then the near misses ("did you mean", the class the engine orders
@@ -178,9 +208,13 @@ def notice(items: list[dict[str, Any]]) -> str:
     and one is shown only when the whole line, groups and count included, stays within `NOTICE_BYTES` bytes of UTF-8
     with it; a match left out does not stop a later one, and the shown ones read in the note's order.
 
+    A partial answer's, `partial` its reason, ends with that reason's part (`PARTIAL_PARTS`), and with no item reads
+    `tessr: <part>` (ADR-22.2.4); the part counts within `NOTICE_BYTES`.
+
     The line is never longer than the note. A line showing a match is within `NOTICE_BYTES`, fewer bytes than the
     note's fixed header alone. A line showing none holds its count and the near misses' addresses and spans, each of
-    which the note holds on its own item line, and the note's fixed header is longer than the line's own words."""
+    which the note holds on its own item line, and the note's fixed header is longer than the line's own words; a
+    partial answer's part is shorter than its note's line."""
     matches = [item for item in items if item.get("class") not in (NEAR, UNRESOLVED)]
     unresolved = declared_unresolved(items)
     groups: dict[str, list[str]] = {}
@@ -194,19 +228,36 @@ def notice(items: list[dict[str, Any]]) -> str:
             if label is None:
                 continue
             shown[index] = label
-            if len(_line(matches, shown, groups, unresolved).encode("utf-8")) > NOTICE_BYTES:
+            if len(_line(matches, shown, groups, unresolved, partial).encode("utf-8")) > NOTICE_BYTES:
                 del shown[index]
-    return _line(matches, shown, groups, unresolved)
+    return _line(matches, shown, groups, unresolved, partial)
 
 
-def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None = None) -> dict[str, Any]:
+def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None = None,
+                partial: str | None = None) -> dict[str, Any]:
     """Claude Code's `UserPromptSubmit` answer: the notice as `systemMessage`, the note as `additionalContext`; with no
     match, no near miss and no unresolved span of a declared prefix, the note alone, so the agent learns of the spans
-    of an undeclared prefix and the user sees nothing (ADR-22.2)."""
-    context = {"hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": note(items, not_shown, clone)}}
-    if all(item.get("class") == UNRESOLVED for item in items) and not declared_unresolved(items):
+    of an undeclared prefix and the user sees nothing (ADR-22.2). A partial answer, `partial` its reason, always has
+    both, with no item too (ADR-22.2.4)."""
+    context = {"hookSpecificOutput": {"hookEventName": EVENT,
+                                      "additionalContext": note(items, not_shown, clone, partial)}}
+    if partial is None and all(item.get("class") == UNRESOLVED for item in items) and not declared_unresolved(items):
         return context
-    return {"systemMessage": notice(items), **context}
+    return {"systemMessage": notice(items, partial), **context}
+
+
+def absent_output(case: str, deadline_ms: int, code: str | None = None) -> dict[str, Any]:
+    """Claude Code's `UserPromptSubmit` answer when no answer reached the hook door (ADR-22.2.4): one note line and one
+    notice saying why, `case` one of `STARTING`, `LATE` (`deadline_ms` the door's deadline, its thousands set apart by
+    a space) and `REFUSED` (`code` the refusal's code)."""
+    if case == STARTING:
+        why, part = "tessr's engine for this clone is starting.", "engine starting"
+    elif case == LATE:
+        why, part = f"tessr's engine did not answer within {deadline_ms:,} ms.".replace(",", " "), "engine too slow"
+    else:
+        why, part = f"tessr refused it with {code}.", code
+    return {"systemMessage": f"tessr: no hint, {part}",
+            "hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": ABSENT_LEAD + why}}
 
 
 SESSION_EVENT = "SessionStart"

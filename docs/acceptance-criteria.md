@@ -3239,7 +3239,7 @@ that reads one, at most 5 items, each an Address, its title in quotes (cut at 96
 then `(+3 not shown)`, all at most 1 024 bytes; whose `hookSpecificOutput.hookEventName` is `UserPromptSubmit`; and
 whose `systemMessage` is one line that counts every match of the note and names every near miss of the note once, in the
 note's order. No node text appears in either. For a prompt that matches nothing and holds no address-shaped span, in a
-whole answer (decided, not built), standard output is empty: zero bytes, no notice.
+whole answer, standard output is empty: zero bytes, no notice.
 
 The notice:
 - **Its form.** The matches, the items of the address, name and title classes, read `tessr: <N> relevant: <item>;
@@ -3301,18 +3301,18 @@ GLOBAL-<a>?` gives `tessr: 1 relevant`, and `GLOBAL-<a> and DR-50` gives `tessr:
 ## AC-203 — The Prompt hint never blocks a prompt
 
 The hook door exits 0 with empty standard error in each case: no engine running (and an engine is then running within
-the start timeout, the door having waited for it no later than its 1 000 ms deadline, decided, not built), an engine
-answering after that deadline, a refusal, an internal error of the engine, invalid JSON on standard input, a prompt that
-is not UTF-8, a missing configuration. Its standard output is empty for invalid JSON, a prompt that is not UTF-8 and a
-missing configuration; in the other cases (decided, not built) it is the absent answer's note and notice that
-AC-draft-a8473e-1 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
-The generated plugin hooks file declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated
-Claude Code version's plugin validation.
+the start timeout, the door having waited for it no later than its 1 000 ms deadline), an engine answering after that
+deadline, a refusal, an internal error of the engine, invalid JSON on standard input, a prompt that is not UTF-8, a
+missing configuration. Its standard output is empty for invalid JSON, a prompt that is not UTF-8 and a missing
+configuration; in the other cases it is the absent answer's note and notice that AC-draft-a8473e-1 fixes, an internal
+error read as a refusal with its code. Its output never holds a `decision` field. The generated plugin hooks file
+declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated Claude Code version's plugin
+validation.
 
 The deadline is one instant, as AC-363 states it for the completion callback, which reads through the same primitive.
 Against a test engine that gives its go-ahead and then sends its answer one byte every 400 ms, for longer than the suite
-waits for any command, the hook door has exited 0 while bytes are still to come, its standard output (decided, not
-built) the absent answer's for an engine that did not answer by the deadline and its standard error empty.
+waits for any command, the hook door has exited 0 while bytes are still to come, its standard output the absent answer's
+for an engine that did not answer by the deadline and its standard error empty.
 
 ## AC-204 — The Prompt hint is a deterministic read
 
@@ -3322,11 +3322,11 @@ cut at a code-point boundary. Every ref, the git index and the working tree are 
 prompt's text appears in no file under the git directory afterwards. A hint may add derived-index records computed from
 the Judged tree's documents alone, keyed by their content, and a record already present is byte-unchanged; once the
 records for the tree exist, a hint leaves the records byte-unchanged. When the documents without records exceed 256 KiB,
-or (decided, not built) the Global registry's creation the answer needs is not in the Derived index, the answer is
-partial, as AC-draft-a8473e-1 states; byte-identity is of whole answers, and of partial answers with the same
-`"partial_reason"` and `"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint`
-is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and
-a path the engine does not serve.
+or the Global registry's creation the answer needs is not in the Derived index, the answer is partial, as
+AC-draft-a8473e-1 states; byte-identity is of whole answers, and of partial answers with the same `"partial_reason"` and
+`"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint` is refused
+`E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and a path the
+engine does not serve.
 
 ## AC-205 — The Prompt hint's latency is measured
 
@@ -13136,7 +13136,7 @@ table is complete.
   `name`.
 - **The project's own Entry stays out.** "the widgte" prints nothing.
 - **Never in a partial answer.** While the title table is incomplete, "or the adress is resolved automatically?"
-  answers no item (decided, not built).
+  answers no item.
 - **It fails on the code before it.** On a build without this rule, "or the adress is resolved automatically?" and
   "where is the ledgre kept" print nothing. On a build whose bound is 5 code points, "where is the ledgr kept" answers
   `LEX-2` and "print the lable" answers `LEX-3`.
@@ -13294,7 +13294,7 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
   nothing.
 - **In order with the other near items.** `Explain "Ledgr" and the adress` answers `LEX-2`, span `Ledgr`, then `LEX-1`,
   span `adress`.
-- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` answers no item (decided, not built).
+- **Never in a partial answer.** While the title table is incomplete, `"Ledgr"` answers no item.
 - **A refused brief still suggests.** `tessr brief thanks` is refused `E-BRIEF-TERM`, and its `did you mean:` line
   names `tessr brief Tasks`.
 - **It fails on the code before it.** On the build this criterion amends, `"thanks"`, `"Thanks"` and `"talks"` answer
@@ -13305,8 +13305,8 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
 
 ## AC-draft-a8473e-1 — A Prompt hint that is not the whole answer says so, and why
 
-Decided, not built: a partial or absent Prompt hint says so and why, and the hook waits within its deadline for the
-engine start it requests.
+A partial or absent Prompt hint says so and why, and the hook waits within its deadline for the engine start it
+requests.
 
 The fixture is a repository with a remote, whose directory Registry `doc`, prefix `DOC`, holds `DOC-1` titled `Notes`
 and `DOC-2` titled `Brief of a commit`, and whose Global registry, prefix `LEX`, declares `Ledger` (`LEX-1`), each
