@@ -137,6 +137,15 @@ def test_ac381_a_tree_refused_too_is_refused_at_its_own_key_and_the_default_bran
         checked.err
 
 
+def test_ac381_a_tree_holding_the_default_branchs_refused_file_states_its_defect_once_at_its_own_key(world, tmp_path):
+    """The same defect on both sides, the configuration left unreadable, is stated once, at the tree (ADR-8.2), as
+    AC-531 states for a rule that leaves it readable: no `main:` copy of the finding the tree states."""
+    _, clone = broken_main(world, tmp_path)
+    checked = world.tessr(clone, "check", "--json")
+    found = [(error["code"], error["location"]) for error in checked.json()["errors"]]
+    assert checked.code == 1 and found == [("E-CONFIG-SCHEMA", f"{CONFIG}#registries.adr.title")], checked.out
+
+
 def test_ac381_mint_refuses_until_the_repair_lands_then_mints(world, tmp_path):
     _, clone = broken_main(world, tmp_path)
     refused = world.tessr(clone, "mint", "adr", "X")
