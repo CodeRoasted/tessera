@@ -1,4 +1,4 @@
-"""`Client.within`, the hook door's one request (ADR-22.2.4, AC-203 as amended, AC-draft-a8473e-1): it waits for an engine within
+"""`Client.within`, the hook door's one request (ADR-22.2.4, AC-203 as amended, AC-559): it waits for an engine within
 its deadline, and says why no answer came, `STARTING`, `LATE` or `UNREACHABLE`. Against a scripted fake of the
 engine, so what the fake answers decides the outcome and the deadline only bounds the wait."""
 

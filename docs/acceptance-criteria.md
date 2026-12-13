@@ -2915,7 +2915,7 @@ it again`. With none running, none runs after the command and `engine.log` gains
 no request from the command and still serves the next one, sent without the shim. A connection that is refused, reset or
 timed out is still tried again within the start deadline, as above. The completion callback, in such a process, exits 0
 and prints what it prints for an engine that does not answer; the hook door exits 0 and prints, at a Tessera clone, the
-absent answer's line for an engine that cannot be reached (AC-draft-a8473e-1); neither starts an engine. `tessr system
+absent answer's line for an engine that cannot be reached (AC-559); neither starts an engine. `tessr system
 engine stop` with no engine running answers as it does without the shim. On the machine of AC-188, `tessr status` run
 with no `SYSTEMROOT` in its environment fails the same way with no shim, its `found` naming `[WinError 10106]` and
 ending `, with no SYSTEMROOT in this command's environment`, its `next` `set SYSTEMROOT to the Windows directory
@@ -3306,7 +3306,7 @@ the start timeout, the door having waited for it no later than its 1 000 ms dead
 deadline, a refusal, an internal error of the engine, an engine that cannot be reached, invalid JSON on standard input,
 a prompt that is not UTF-8, a missing configuration. Its standard output is empty for invalid JSON, a prompt that is
 not UTF-8 and a missing configuration; in the other cases it is the absent answer's note and notice that
-AC-draft-a8473e-1 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
+AC-559 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
 The generated plugin hooks file declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated
 Claude Code version's plugin validation.
 
@@ -3324,7 +3324,7 @@ prompt's text appears in no file under the git directory afterwards. A hint may 
 the Judged tree's documents alone, keyed by their content, and a record already present is byte-unchanged; once the
 records for the tree exist, a hint leaves the records byte-unchanged. When the documents without records exceed 256 KiB,
 or the Global registry's creation the answer needs is not in the Derived index, the answer is partial, as
-AC-draft-a8473e-1 states; byte-identity is of whole answers, and of partial answers with the same `"partial_reason"` and
+AC-559 states; byte-identity is of whole answers, and of partial answers with the same `"partial_reason"` and
 `"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint` is refused
 `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and a path the
 engine does not serve.
@@ -3346,7 +3346,7 @@ Decided, not built: the first prompt of a fresh clone is measured on Linux, macO
 clones of this repository's remote each, with no engine running and no Derived index: the session start hook, then at
 once the prompt hook with a recorded prompt naming an Address, a declared name and a title, timed from spawn to exit,
 once before any fetch of the ledgers and once after `tessr system fetch`. Every run exits within the hook's `timeout` of
-2 s and prints either the whole answer or a partial or absent answer that says so (AC-draft-a8473e-1); the measurement
+2 s and prints either the whole answer or a partial or absent answer that says so (AC-559); the measurement
 publishes each run's milliseconds and which of the three it printed.
 
 ## AC-210 — Supersession recorded on retire, and corrected by a later retire --by
@@ -13304,7 +13304,7 @@ hint --json` and to `tessr system hint --hook claude-code`, once the title table
   misspelt word at 6 code points prints nothing for `"Ledgr"`; one that bounds the name's token at 5 answers `LEX-3`
   for `"lable"`.
 
-## AC-draft-a8473e-1 — A Prompt hint that is not the whole answer says so, and why
+## AC-559 — A Prompt hint that is not the whole answer says so, and why
 
 A partial or absent Prompt hint says so and why, and the hook waits within its deadline for the engine start it
 requests.

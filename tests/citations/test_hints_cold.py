@@ -1,4 +1,4 @@
-"""AC-draft-a8473e-1 (ADR-22.2.4): a Prompt hint that is not the whole answer says so, and why.
+"""AC-559 (ADR-22.2.4): a Prompt hint that is not the whole answer says so, and why.
 
 The fixture is a remote whose directory Registry `doc` holds `DOC-1` "Notes", `DOC-2` "Brief of a commit" and `DOC-3`,
 more than 256 KiB of filler, and whose Global registry `lexicon`, prefix `LEX`, declares `Ledger`, `LEX-1`; every number

@@ -1,4 +1,4 @@
-"""The prompt hint's hook door (ADR-22): AC-203, it never blocks a prompt; AC-draft-a8473e-1's door cases, an answer that is not
+"""The prompt hint's hook door (ADR-22): AC-203, it never blocks a prompt; AC-559's door cases, an answer that is not
 the whole one or no answer said so (ADR-22.2.4); and AC-204, a read with no side effect, refused every side-effecting
 endpoint (`E-HINT-READONLY`)."""
 
@@ -75,7 +75,7 @@ def assert_silent(proc: subprocess.CompletedProcess, case: str) -> None:
 
 
 def absent(note: str, notice: str) -> dict:
-    """The hook's output for an absent answer (AC-draft-a8473e-1): one note line and one notice."""
+    """The hook's output for an absent answer (AC-559): one note line and one notice."""
     return {"systemMessage": notice, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                                             "additionalContext": f"{ABSENT} {note}"}}
 
