@@ -32,7 +32,6 @@ def test_ac328_a_registry_covers_its_entries_and_sections_and_registries_counts_
     assert shown(run) == ADR, shown(run)
     registries = run.manifest()["registries"]
     kind = next(kind for kind in graph("view")["kinds"] if kind["registry"] == "adr")
-    kind.pop("declared")  # the file holds the keys its container declares, and `declared` is none of them
     assert registries == [{**kind, "counter": None,
                            "counts": {"active": 2, "released": 0, "removed": 0, "retired": 1}}], registries
 

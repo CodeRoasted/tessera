@@ -36,6 +36,7 @@ def stamp(graph: dict[str, Any], view: View, result: Cut) -> dict[str, Any]:
             "tessera_version": graph["engine_version"], "exporter_version": graph["engine_version"],
             "scope": graph["scope"], "project": graph["project"], "slugs": graph["slugs"], "scopes": result.scopes,
             "identity": {"repository": view.repository, "fingerprint": graph["identity"]},
+            "excluded_files": graph["excluded_files"],
             "view": {"name": view.name, "dangling": view.dangling, "history": view.history, "open": list(view.open),
                      "withholds": result.withholds}}
 

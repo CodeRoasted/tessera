@@ -42,17 +42,18 @@ KEYS: dict[str, dict[str, str | None]] = {
                  "members": None},
     "stamp": {"commit": None, "committed": None, "configuration": None, "ledger_digest": None,
               "tessera_version": None, "exporter_version": None, "scope": None, "project": None, "slugs": None,
-              "scopes": None, "identity": None, "view": None},
+              "scopes": None, "identity": None, "view": None, "excluded_files": None},
     "stamp.view": {"name": None, "dangling": None, "history": None, "open": None, "withholds": "withholds"},
     "stamp.identity": {"repository": None, "fingerprint": None},
     "stamp.scope": {"tip": None, "ledgers": None, "identity": None, "committed": None},
     "registry": {"counter": None, "counts": None, "forms": None, "global": None, "ledger": None, "lifetime": None,
-                 "path": None, "prefix": None, "registry": None, "storage": None, "title": None},
+                 "path": None, "prefix": None, "registry": None, "storage": None, "title": None, "declared": None},
     "node": {"address": None, "registry": None, "kind": None, "parent": None, "title": None, "state": None,
              "path": None, "line": None, "resolve": None, "text_from": None, "removed_by": None,
              "table_header": None, "superseded_by": None, "within": None, "equal_titles": None,
              "outside_citers": "outside_citers", "text_bytes": None, "text_at": None, "line_at": None,
-             "whole": None},
+             "whole": None, "names": None, "ended": None, "fields": None},
+    "field": {"node": None, "name": None, "value": None, "within": None, "fits": None},
     "resolve": {"address": None, "id": None, "registry": None, "state": None, "path": None, "kind": None,
                 "lines": None, "bytes": None, "row": None, "reason": None, "superseded_by": None,
                 "followed_from": None, "recorded_as": None, "error": None},
@@ -63,7 +64,10 @@ KEYS: dict[str, dict[str, str | None]] = {
 }
 """Each object a member holds, by its place, and its keys, each with the feature name it requires or None: the
 manifest; its `stamp`, the stamp's `view` and `identity`, and each item of its `scopes`; each item of `registries`; a
-line of `nodes.jsonl`, its `resolve` and a refused `resolve`'s `error`; a line of `citations.jsonl`."""
+line of `nodes.jsonl`, each item of a root's `fields`, its `resolve` and a refused `resolve`'s `error`; a line of
+`citations.jsonl`. A Global entry's line holds its `names` and its `ended` names, the graph's `names` item's
+(ADR-30.2.1): the file has no other place for them, and a brief by name, a `list` and a merge's cited digest read
+them."""
 
 
 def required(nodes: list[dict], citations: list[dict]) -> list[str]:
