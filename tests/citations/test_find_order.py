@@ -158,6 +158,44 @@ def test_ac502_a_filter_removes_hits_and_reorders_none(world, narrowing, kept):
     assert narrow == ranked_by_hand(None, "adr", ("cache", "ledger"), True, kept)
 
 
+CAPPED = (f"# {ADR}-12 — Decision 12\n\n## 1. Context\n\nCache.\n\nCache it.\n\nCache reads.\n\n## 2. Decision\n\n"
+          "The first read of a day goes through the cache, never around it.\n\n"
+          "A later read of the same day goes through the cache as well.\n")
+"""A twelfth document whose three best passages for `cache` stand under Context, so the cap of three an Entry holds
+its two passages under Decision back until a filter takes Context away."""
+
+
+@pytest.mark.parametrize("narrowing,shows_a_held_back_passage", [
+    (("--n", "2..12"), False), (("--section", "Decision"), True), (("--where", "Status != superseded"), False),
+    (("--section", "Decision", "--n", "12"), True)])
+def test_ac502_the_cap_is_a_window_over_a_kept_order(world, narrowing, shows_a_held_back_passage):
+    """In rank order a narrower query may show a passage the cap of three an Entry held back in the wider one: every
+    hit is still a hit of the wider query, and two hits both answered stand in the same order. In Address order no
+    Entry is capped, and the narrower answer is a subsequence of the wider one."""
+    repo = grown_repo(world)
+    write_lf(repo / f"docs/adr/{ADR}-12.md", CAPPED)
+    query = ("adr", "cache", "--max-results", "100", "--list")
+    wide, narrow = answer(world, repo, *query), answer(world, repo, *query, *narrowing)
+    cap = [record for record in wide["bounds"]["truncated"] if record.get("cap") == "entry"]
+    assert cap and len(wide["bounds"]["truncated"]) == 1, f"the wider answer is cut by the cap alone: {wide['bounds']}"
+    shown, kept = placed(wide), placed(narrow)
+    matched = [(hit["address"], hit["lines"][0], hit["lines"][1])
+               for hit in paged(world, repo, *query, "--order", "address")]
+    assert kept and set(kept) <= set(matched), \
+        f"a hit of the narrower answer is no hit of the wider query: {sorted(set(kept) - set(matched))}"
+    assert bool(set(kept) - set(shown)) is shows_a_held_back_passage, \
+        f"{narrowing}: passages the wider answer's cap held back: {sorted(set(kept) - set(shown))}"
+    both = set(kept) & set(shown)
+    assert [hit for hit in kept if hit in both] == [hit for hit in shown if hit in both], \
+        "two hits both answered stand in the same order"
+    remaining = iter(matched)
+    by_address = [(hit["address"], hit["lines"][0], hit["lines"][1])
+                  for hit in paged(world, repo, *query, "--order", "address", *narrowing)]
+    assert by_address and all(hit in remaining for hit in by_address), \
+        f"in Address order the narrower answer is no subsequence of the wider one: {by_address}"
+    assert set(by_address) >= set(kept), "what rank order shows, Address order holds"
+
+
 def test_ac502_order_address_puts_a_word_query_in_address_order(world):
     repo = finding_repo(world)
     ranked = placed(answer(world, repo, "adr", "ledger", "--list"))

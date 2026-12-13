@@ -32,6 +32,7 @@ MATCHES: tuple[tuple[str, bytes, bool], ...] = (
     ("^[abc]+$", b"cab", True), ("^[abc]+$", b"cabd", False), ("^[a-f0-9]+$", b"c0ffee", True),
     ("^[a-f0-9]+$", b"coffee", False), ("^[^0-9]+$", b"abc", True), ("^[^0-9]+$", b"ab1", False),
     ("^[^0-9]$", b"\xe9", True), (r"^[\d.]+$", b"1.5", True), (r"^[\d.]+$", b"1,5", False), (r"^[\]a]+$", b"]a]", True),
+    ("(" * 64 + "a" + ")" * 64, b"cab", True), ("(?:" * 64 + "a" + ")" * 64, b"cb", False),
     ("^[a\\-z]+$", b"a-z", True), ("^[a\\-z]+$", b"b", False), ("^[a-]+$", b"a-", True),
     # escapes
     (r"^\d+$", b"2026", True), (r"^\d+$", b"20x6", False), (r"^\D+$", b"abc", True), (r"^\D+$", b"ab1", False),
@@ -62,6 +63,7 @@ REFUSED: tuple[tuple[str, str], ...] = (
     (r"\x41", "an unknown escape"), (r"\pL", "an unknown escape"), ("a\\", "a trailing backslash"),
     ("a{2", "an unescaped brace"), ("a}", "an unescaped brace"), ("a]", "an unescaped bracket"), ("[z-a]", "a reversed range"),
     (r"(\w{255}){17}", "an expanded size of 4 335"),
+    ("(" * 65 + "a" + ")" * 65, "groups nested 65 deep"),
 )
 """A pattern outside the dialect, and what puts it there."""
 
