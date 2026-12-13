@@ -36,7 +36,7 @@ Decided (RUL-155, RUL-157, RUL-197); section 2.1 built on 2026-11-18, at format 
 built. Amended on 2026-12-13 (decided, not built): provenance and freshness from the commit, the repository's
 identity, an export refused wherever a commit would be, redaction of names, counts, paths and every copy of a
 withheld node, a must-understand list, a file an agent reads with no tool, no serving and no authentication in this
-stage, and the package's own User guide; the merge is ADR-draft-fb6a21-1. Amended again the same day (RUL-draft-fb6a21-20;
+stage, and the package's own User guide; the merge is ADR-38. Amended again the same day (RUL-212;
 decided, not built): the engine serves an imported file through the code that serves a clone, and the exporter and the
 merge are commands of `tessr` (sections 2.2, 2.6, 2.7, 2.8 and 2.10). Where sections 2.1 to 2.5 and 2.9 say the
 reader, they mean the engine serving an imported file (section 2.6).
@@ -210,7 +210,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       them: the node the Citation names, a section when it names a section, `text` its bytes, `state` and
       `superseded_by` its own, and `names` the names bound to it when it is a Global entry, else `[]`. Every other
       Citation's `cited` is `null`. A merge computes the same digest from the cited repository's file and compares
-      the two (ADR-draft-fb6a21-1). Text alone would not do: a retirement, a successor, or a name released and
+      the two (ADR-38). Text alone would not do: a retirement, a successor, or a name released and
       bound again changes what a Citation of the node means and no byte of its text.
     - **In a shallow clone the read is refused**, `E-CHECK-SHALLOW`, its `next:` `git fetch --unshallow; in CI, check
       out with fetch-depth 0`, whether the clone was cut at a depth or at the horizon its configuration declares. Past
@@ -235,11 +235,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
         tree and the value with it. A new key is also a bump of the schema.
       - A random value in a ref of its own passes both. A template copies no ref. Whether a host's fork copies the refs
         under `refs/tessera/` is not verified, and either way is safe: a copy that carries the ref claims to be the
-        repository, and is merged beside it only renamed (ADR-draft-fb6a21-1); one that does not makes its own.
+        repository, and is merged beside it only renamed (ADR-38); one that does not makes its own.
       - What it does not prove: anyone can write a file that claims a fingerprint copied from another file. It tells
         repositories apart by accident, never against an author who lies. Who published a file is the signature's to
         prove: a merge proves each part's identity by its publisher's signature, with a key the merge's configuration
-        pins, and refuses a part it cannot verify (ADR-draft-fb6a21-1, section 2.2).
+        pins, and refuses a part it cannot verify (ADR-38, section 2.2).
     - **What breaks if this is wrong.** A fingerprint a namesake shares binds a Citation to another repository's text.
       One a shallow checkout changes binds nothing exported from CI. A digest of text alone closes, as resolving, a
       Citation of a node retired since. One read from a clock makes two exports of one commit two files, which no
@@ -321,7 +321,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     make: the number stays, and an older reader refuses a newer file whenever it would misread it. The exporter writes
     only the keys it reads and drops any other key of the graph's answer, since a key it does not know is one it cannot
     cut under a view. The first member says what the file is: `manifest.json` for one repository's file, `merge.json`
-    for a merge (ADR-draft-fb6a21-1); a reader refuses a first member it does not read, `E-KB-FORMAT`.
+    for a merge (ADR-38); a reader refuses a first member it does not read, `E-KB-FORMAT`.
     **A file from a newer Tessera is served and said to be newer.** Given a file whose `tessera_version` is newer than
     its own, and whose `requires` it understands, the engine imports it: every answer about its part holds
     `"newer_tessera": true` in `knowledge_base`, and the door's instructions carry one sentence, "Part of this
@@ -341,7 +341,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     Python's reader resolve such files differently, so a person reading `text.md` and an agent reading the reader
     would read two texts.
   - *Amended* on 2026-12-13 (decided, not built): **an agent with no tool but a file reader answers from the file as
-    the engine would** (AC-draft-fb6a21-14). The file is what moves (section 2.7), and an agent without Tessera, a
+    the engine would** (AC-579). The file is what moves (section 2.7), and an agent without Tessera, a
     claude.ai chat among them, is handed it with "read this". So the file reads without Tessera:
     - **Five members**: `manifest.json`, then `README.md`, then `nodes.jsonl`, `citations.jsonl` and `text.md`.
     - **`text.md` names what it holds.** Each root's text stands after one line of its own, `<!-- tessera: <Address> ·
@@ -364,7 +364,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       was judged at.
     - **The single-file form**, `tessr kb text <file>`, prints `README.md` then `text.md` as one Markdown text, for an
       agent that takes pasted text alone; for a merged file, the merge's `README.md` then each part's
-      (ADR-draft-fb6a21-1). It is whole only within the agent's context. On 2026-12-13, on this repository's default
+      (ADR-38). It is whole only within the agent's context. On 2026-12-13, on this repository's default
       branch, the root texts of a full view held 3 038 822 bytes and its 5 463 nodes an index of about 716 000 bytes;
       on Tessera's private half the same day, 1 423 550 and about 139 000. At about 4 bytes a token, a merged single-file form of
       the two is over a million tokens. `tessr kb text` therefore prints a notice to standard error when its form passes
@@ -517,7 +517,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `find`'s totals, a Truncation record's and `hint`'s `not_shown`; `find` reads the `fields` and the text of shown
     roots alone;
   - each node line holds `whole`, `true` when its served bytes are the graph's, with no cut, rewrite or card inside;
-    a merge compares a cited node's digest only when its part serves it whole (ADR-draft-fb6a21-1).
+    a merge compares a cited node's digest only when its part serves it whole (ADR-38).
 - **A residue gate that refuses, never rewrites** (decided on 2026-12-13, not built). After the cut, under `redact`,
   the exporter reads every member for a token of the Citation grammar that names a withheld node, in code spans and
   code blocks too, which cite nothing and so are never cut; under every policy, it reads the shown text for a withheld
@@ -587,7 +587,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     answers only what its owner chose to show, so a list may be shorter than in its repository, and what it does not
     show is answered as what it does not hold."
 - **Every answer over an import is stamped with its parts.** It carries `knowledge_base` as the merge's record states
-  it (ADR-draft-fb6a21-1, section 2.5): the parts it read, each with its scope, its content identity, its commit, the
+  it (ADR-38, section 2.5): the parts it read, each with its scope, its content identity, its commit, the
   commit's date, its fingerprint, its publisher and its `withholds`. A folder of one file is served as a merge of one
   part, so the shape is one. `coordinate` is the commit of the part the answer is about. No answer states an age: an
   age is a difference with a clock, and the agent compares the date with its own.
@@ -679,7 +679,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - `[teams.<team>]` pins one team's OpenSSH Ed25519 public key. `scopes`, optional, names the scopes, as exported,
     whose parts that key may sign; a part signed by a key whose `scopes` leave out its scope is refused
     `E-KB-SIGNATURE`.
-  - A part is imported when one pinned key verifies its signature (ADR-draft-fb6a21-1, section 2.2), and that key's
+  - A part is imported when one pinned key verifies its signature (ADR-38, section 2.2), and that key's
     team is its publisher. A file none of whose parts is signed is refused `E-KB-SIGNATURE`, unless `[files."<name>"]`
     marks it `trusted = true`, which applies to files of the folder alone, never to a file imported by hand.
   - `[files."<name>"]` renames the file's part with `scope`, and `[files."<name>".parts.<scope>]` a part of a merged
@@ -695,7 +695,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `E-KB-TRUST`, naming the line, and nothing is served.
 - **The engine imports its folder when it starts**, for any MCP client: every `*.kb.zip` there, not below, in the order
   of their names' bytes, each part checked whole (section 2.3), verified as above, and merged by the merge's own code
-  (ADR-draft-fb6a21-1). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
+  (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
   a merged file, inside it with each part. A file refused is left out, and every answer's `knowledge_base` names it in
   `refused`, with its code, so no answer looks whole when a file was left out.
 - **The import cache.** The engine keeps what the import built under one key: the SHA-256 over the engine's build, the
@@ -722,7 +722,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   and publishes the `.sig` with it. The signature covers the content identity, so it survives a rebuild of the zip and
   a merge. No public transparency log is written: keyless signing would publish the repository's and the workflow's
   names, which a private source must not. The engine verifies with the standard library alone.
-- **Two workflow templates ship with the knowledge base's User guide** (AC-draft-fb6a21-19):
+- **Two workflow templates ship with the knowledge base's User guide** (AC-584):
   - **Publish**, a team's CI job: a checkout with its full history, `tessr system fetch`, `tessr kb export <view>`, the
     signature with a key the job reads from its secrets, and the upload of the file and its `.sig` to a destination the
     team names, a step it fills in for its own storage. The job of a citing repository exports, reads
@@ -780,7 +780,7 @@ import them into the engine of a knowledge folder.
     whatever `dangling` does to its target, and `README.md` lists it as broken at export. A finding of any other kind
     refuses under both.
 - `tessr kb merge [<folder>] [--out <file>]` merges the files of a folder under its trust file, by the code the engine's
-  import runs (ADR-draft-fb6a21-1); `<folder>` defaults to the knowledge folder section 2.7 finds.
+  import runs (ADR-38); `<folder>` defaults to the knowledge folder section 2.7 finds.
 - `tessr kb verify <file> [--expect <sha256>] [--trust <file>]` prints the file's digest, its content identity and each part's, and refuses
   as the import does, and with `--expect` refuses a file whose digest differs, `E-KB-EXPECT`, naming both; with `--trust`, it also verifies each part's signature under that trust file and names its
   publisher.
@@ -908,7 +908,7 @@ as more than it is.
   one. The merge has a decision record of its own, which is not written. What this record owes it is the format: a
   file that names its scope, and keeps each open Citation with its scope and the verdict of its export. The merge
   judges those citations again, by the three verdicts of ADR-33.2.4, against the files it is given.
-  *Amended* on 2026-12-13: the merge's record is ADR-draft-fb6a21-1. It binds a foreign Citation by the cited
+  *Amended* on 2026-12-13: the merge's record is ADR-38. It binds a foreign Citation by the cited
   repository's fingerprint and judges it by the cited commit or the cited node's digest.
 - **The floor's acceptance is three use cases** (RUL-197, point 4). This record's contract covers the
   first, one file read by an agent that has no repository. The second needs the merge's record, and the third the
@@ -987,13 +987,13 @@ as more than it is.
 - AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect
 - AC-336 — export --plugin writes a plugin of a skill and one remote MCP server, which Claude Code's strict validation passes
 - AC-337 — The MCP door lists the same tools over a knowledge folder as in a clone, each answer stamped with its parts
-- AC-draft-fb6a21-2 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
-- AC-draft-fb6a21-3 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
-- AC-draft-fb6a21-4 — What a view withholds changes no byte of its file, and a residue of it refuses the export
-- AC-draft-fb6a21-5 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
-- AC-draft-fb6a21-14 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
-- AC-draft-fb6a21-15 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
-- AC-draft-fb6a21-16 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
-- AC-draft-fb6a21-17 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
-- AC-draft-fb6a21-18 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
-- AC-draft-fb6a21-19 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
+- AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
+- AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
+- AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
+- AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
+- AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
+- AC-580 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
+- AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
+- AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
+- AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
+- AC-584 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts

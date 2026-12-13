@@ -2487,7 +2487,7 @@ point is decided and not built.
 **Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
 AC-546.
 
-## RUL-draft-fb6a21-20 — The engine serves an imported Knowledge base through the code that serves a clone, read-only, imported from a folder at start; export and merge are tessr commands, and no separate reader is built
+## RUL-212 — The engine serves an imported Knowledge base through the code that serves a clone, read-only, imported from a folder at start; export and merge are tessr commands, and no separate reader is built
 
 **Date:** 2026-12-13.
 
@@ -2521,7 +2521,7 @@ AC-546.
 9. **The end state widens** to three environments, Claude Code on the web with Tessera's plugin, `claude -p` in a fresh
    container, and an Agent SDK or MCP-only client with no hooks, each holding only the merged file of Tessera's two
    halves and its trust file, and each answering the hint, `brief` and `find` as a clone answers them, byte for byte
-   outside the stamp (AC-draft-fb6a21-11). The file's `README.md` stays the way in for an agent without the plugin.
+   outside the stamp (AC-576). The file's `README.md` stays the way in for an agent without the plugin.
 
 **What breaks if this is wrong.** A separate reader answers what the engine would answer only as far as a
 cross-package suite holds it, and every MCP revision, bound and grammar change lands twice. An import that writes would
@@ -2529,6 +2529,6 @@ make two copies of one text under two gates. An import with no pinned key serves
 team's knowledge.
 
 **Informs:** RUL-155; RUL-157; RUL-197; RUL-198; ADR-30.2.2; ADR-30.2.6; ADR-30.2.7; ADR-30.2.8; ADR-36.2.10;
-AC-333; AC-337; AC-draft-fb6a21-11; AC-draft-fb6a21-16; AC-draft-fb6a21-17; AC-draft-fb6a21-18;
-AC-draft-fb6a21-19.
+AC-333; AC-337; AC-576; AC-581; AC-582; AC-583;
+AC-584.
 

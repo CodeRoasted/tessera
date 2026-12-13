@@ -7326,14 +7326,14 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
 
 ## AC-324 — The exporter starts no process but the tessr command, its suites pass where tessr is not installed, and the reader's pass from the reader's files alone
 
-Dropped on 2026-12-13 (RUL-draft-fb6a21-20; ADR-30.2.2): no package of its own is built. The exporter, the merge and
+Dropped on 2026-12-13 (RUL-212; ADR-30.2.2): no package of its own is built. The exporter, the merge and
 the import are modules of `tessr`, tested by Tessera's suite, so there is no boundary between two packages to guard.
 Nothing here is built or tested; ending the criterion is the Founder's act.
 
 
 ## AC-325 — A change confined to the exporter's directory runs the exporter's suites and none of Tessera's, and a change to Tessera's source runs both
 
-Dropped on 2026-12-13 (RUL-draft-fb6a21-20; ADR-30.2.2): no package of its own is built, so the suite has no third
+Dropped on 2026-12-13 (RUL-212; ADR-30.2.2): no package of its own is built, so the suite has no third
 half and a change to the exporter runs Tessera's suite. Nothing here is built or tested; ending the criterion is the
 Founder's act.
 
@@ -7361,7 +7361,7 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   `project`, `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its
   source, and nothing else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13 (decided, not built): it
   also holds `committed` and `identity`, and `view` holds `withholds`; and the members are five, `README.md` second,
-  with `text.md` laid out as AC-draft-fb6a21-14 states;
+  with `text.md` laid out as AC-579 states;
 - from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
   ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
   the second by `scopes.lib.tip` alone gives another content identity.
@@ -7497,7 +7497,7 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 *Amended* on 2026-12-13 (decided, not built; ADR-30.2.5): `Vault`, where `ADR-1`'s text writes it, is a Citation of a
 withheld Global entry, now `[withheld]`, so the exception for it is gone and no member holds `Vault`. The second
 fixture of the last clause may now differ in lengths too: a root that holds a cut serves no source coordinates, and
-AC-draft-fb6a21-4's non-interference replaces the equal-length condition.
+AC-569's non-interference replaces the equal-length condition.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
@@ -13497,7 +13497,7 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 - **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
   `tessr setup validate --worktree`.
 
-## AC-draft-fb6a21-2 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
+## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
 Decided, not built: the contract of the second floor's export and import (ADR-30).
 
@@ -13527,7 +13527,7 @@ identity` run, and a policy `[views.all] include = ["*"]`:
 - over the file, every answer over the import holds `knowledge_base.committed` `"2026-03-01T04:30:00Z"`, and the
   engine started under each of the two clocks above answers `brief ADR-1` with equal bytes.
 
-## AC-draft-fb6a21-3 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
+## AC-568 — A file names its repository by a declared URL and a fingerprint no copy shares, read the same from a shallow checkout
 
 Decided, not built: the contract of the second floor's export and import (ADR-30).
 
@@ -13541,7 +13541,7 @@ On the view fixture, its `origin` a bare repository:
 - after `tessr system fetch`, `tessr system graph --tree default --json` holds `identity` `F` in the clone and in a
   second clone; in a clone made by `git clone --depth 1`, whose `git rev-parse --is-shallow-repository` prints `true`,
   `tessr system fetch` then `git rev-parse refs/tessera/identity` (or the fetched view of it) gives `F`, so the
-  shallow checkout reads the fingerprint a full clone reads, though its graph is refused (AC-draft-fb6a21-2);
+  shallow checkout reads the fingerprint a full clone reads, though its graph is refused (AC-567);
 - a repository made from the same files in a new history (`git init`, every file added, one commit, pushed to a new
   bare `origin`), the way a template is used, and a copy pushed with its branches and tags alone, each print, after
   their own `tessr system identity`, a fingerprint other than `F`;
@@ -13558,7 +13558,7 @@ On the view fixture, its `origin` a bare repository:
 - with the clone's `origin` URL set to a path holding `TOKEN-123`, no member of any file holds `TOKEN-123` or that
   path.
 
-## AC-draft-fb6a21-4 — What a view withholds changes no byte of its file, and a residue of it refuses the export
+## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
 Decided, not built: the contract of the second floor's export and import (ADR-30).
 
@@ -13592,7 +13592,7 @@ withheld) and a view `all` (`include = ["*"]`):
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
   the words `secret plan` written in a sentence of `ADR-1` export, and stay.
 
-## AC-draft-fb6a21-5 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
+## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
 Decided, not built: the export and the engine's import (ADR-30.2.3, ADR-30.2.6).
 
@@ -13617,9 +13617,9 @@ On a file AC-327's export wrote:
   every key a file of its fixtures holds is declared, and that a file using a feature lists its name.
 
 
-## AC-draft-fb6a21-6 — A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
+## AC-571 — A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+Decided, not built: the merge of the second floor (ADR-38).
 
 **The merge fixture**, which the merge's criteria share: the scoped fixture with `lib::DEC-9` taken out of `ADR-1`;
 `lib` holding a second Entry `DEC-2` "Other rule", which `ADR-1` cites as `lib::DEC-2`; `tessr system identity` run in
@@ -13657,13 +13657,13 @@ engine's answer over a knowledge folder holding that file and the same trust fil
   `lib`, `twin` renamed, both declaring it: refused as one identity, naming the URL;
 - each is refused, writing no file: a rename naming a part a merged file does not hold and `home = "nowhere"`,
   `E-KB-MERGE`; a team with no `key` and a key the schema does not read, `E-KB-TRUST`;
-- with a third part `team` (AC-draft-fb6a21-13): merging `app` and `lib`, then merging that file with `team`; merging
+- with a third part `team` (AC-578): merging `app` and `lib`, then merging that file with `team`; merging
   `lib` and `team` and adding `app`; merging `app` and `team` and adding `lib`; and merging the three at once, give
   one content identity; the inner merge's `home` is not inherited.
 
-## AC-draft-fb6a21-7 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
+## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+Decided, not built: the merge of the second floor (ADR-38).
 
 On the merge fixture:
 
@@ -13685,9 +13685,9 @@ On the merge fixture:
 - `cited` equals the SHA-256 of the canonical JSON of `{"names", "state", "superseded_by", "text"}` for `DEC-1` as
   a brief of `DEC-1` in `lib` at the tip gives them.
 
-## AC-draft-fb6a21-8 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
+## AC-573 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+Decided, not built: the merge of the second floor (ADR-38).
 
 On the merge fixture, the answers over each merged file:
 
@@ -13705,9 +13705,9 @@ On the merge fixture, the answers over each merged file:
   renamed apart and merged with `app.kb.zip`: every line is `unverified`, `ambiguous`; with `lib.kb.zip` added under
   its own scope `lib`, the lines bind to it alone, `verified`.
 
-## AC-draft-fb6a21-9 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
+## AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+Decided, not built: the merge of the second floor (ADR-38).
 
 On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-later.kb.zip`:
 
@@ -13727,9 +13727,9 @@ On `app.kb.zip` merged with `lib.kb.zip` (the merge fixture), and with `lib-late
 - the engine started over a folder holding the merged file, under two clocks a year apart answers `brief lib::DEC-1`, `kinds` and `hint`
   with equal bytes.
 
-## AC-draft-fb6a21-10 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
+## AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1) and the import (ADR-30.2.6).
+Decided, not built: the merge of the second floor (ADR-38) and the import (ADR-30.2.6).
 
 On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view fixture as the working directory:
 
@@ -13749,15 +13749,15 @@ On `app.kb.zip` and `lib.kb.zip` (the merge fixture), with a clone of the view f
   content identity.
 
 
-## AC-draft-fb6a21-11 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
+## AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1) and the engine's import (ADR-30.2.6,
+Decided, not built: the merge of the second floor (ADR-38) and the engine's import (ADR-30.2.6,
 ADR-30.2.7).
 
 Run by anyone with read access to both of Tessera's repositories, at a public commit `P` and a private commit `Q`,
 the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tessera.tip` of its file):
 
-1. In a fresh clone of each, the publish template of AC-draft-fb6a21-19 runs `tessr system fetch`, then `tessr kb
+1. In a fresh clone of each, the publish template of AC-584 runs `tessr system fetch`, then `tessr kb
    export`: the public one under `[views.public] include = ["*"]`, the private one under `[views.internal] include =
    ["*"]`, `open = ["tessera"]`. Both exit 0, and each `manifest.json` is signed with its publisher's Ed25519 key.
 2. `tessr kb merge` over a folder holding both files and a `trust.toml` that pins the two keys, with no `home`, exits
@@ -13771,7 +13771,7 @@ the private repository's fetch of the scope `tessera` at `P` (`stamp.scopes.tess
 4. **Mechanical, in each environment.** For every Address of each part, `brief` called through the door equals the
    brief of that Address in that part's clone at `P` or `Q` as AC-333 defines equal, the Address scoped; `find`, for
    10 queries fixed before the run, and `hint`, for 10 texts fixed before the run, give equal answers to the part's
-   clone's, `across` aside, as AC-draft-fb6a21-9 defines it. The check prints `0 differences`. `brief TERM-1` and
+   clone's, `across` aside, as AC-574 defines it. The check prints `0 differences`. `brief TERM-1` and
    `list lexicon` are refused `E-KB-AMBIGUOUS` with the two scoped candidates, both repositories declaring the Global
    registry under `lexicon` and `TERM`. Starting the engine takes no more than ADR-30.2.7's start budget, cold and
    from its cache.
@@ -13789,9 +13789,9 @@ question asked in three fresh sessions per environment, the first check of step 
 second in at least two of each question's three.
 
 
-## AC-draft-fb6a21-12 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
+## AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+Decided, not built: the merge of the second floor (ADR-38).
 
 At a public commit `P`, the public file `public.kb.zip` exported under `[views.public] include = ["*"]`, and a private
 commit `Q`:
@@ -13804,17 +13804,17 @@ commit `Q`:
   is dropped;
 - no remaining candidate occurs in any member of `public.kb.zip`, unzipped; the test prints the number of candidates
   kept and the number dropped, and on a failure names each candidate found and its member;
-- every member of the public part inside AC-draft-fb6a21-11's merged file, under `parts/tessera/`, equals byte for byte
+- every member of the public part inside AC-576's merged file, under `parts/tessera/`, equals byte for byte
   the member of the same name in `public.kb.zip`;
 - on a copy of the public clone whose first Entry holds one line copied from a private text file, of 40 bytes or more,
   exported again: the test fails and names that line;
-- the public file's export passes AC-draft-fb6a21-4's non-interference and residue checks on the public repository
+- the public file's export passes AC-569's non-interference and residue checks on the public repository
   itself, with its view `include = ["*"]`, which withholds nothing: `withholds` is `false`, so this test, not the
   view, carries the proof that no private byte reached the public text.
 
-## AC-draft-fb6a21-13 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
+## AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
 
-Decided, not built: the merge of the second floor (ADR-draft-fb6a21-1).
+Decided, not built: the merge of the second floor (ADR-38).
 
 On a merge of `app.kb.zip` (the merge fixture) with `team.kb.zip`, the file of a repository of scope `team` whose
 directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registry declares `Ledger`, exported under
@@ -13835,12 +13835,12 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 - every Address in `cites`, `citers`, `across`, `hint` and `list` answers over the merged file is written
   `<scope>::<Address>`; `brief nowhere::ADR-1` is refused `E-KB-NO-PART`.
 
-## AC-draft-fb6a21-14 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
+## AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
 
 Decided, not built: the contract of the second floor's export and import (ADR-30).
 
 On the view fixture's file under `public.toml` with `dangling = "allow"`, and on the merge fixture's merged file
-(AC-draft-fb6a21-6):
+(AC-571):
 
 - the file's members are, in order, `manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl`, `text.md`;
 - in `text.md`, every root's text stands after one line `<!-- tessera: <Address> · <title> · <state> -->` and before a
@@ -13865,7 +13865,7 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
   says not in this knowledge base and not that it does not exist. Each question is asked in three fresh sessions, and
   passes in at least two.
 
-## AC-draft-fb6a21-15 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
+## AC-580 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
 
 Decided, not built: the export and the engine's import (ADR-30.2.3, ADR-30.2.7).
 
@@ -13885,7 +13885,7 @@ On a file AC-327's export wrote:
   narrower filter, and the refusal comes before any match, in under 50 ms on the desk that runs the suite.
 
 
-## AC-draft-fb6a21-16 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
+## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
 
 Decided, not built: the knowledge folder and the engine's import (ADR-30.2.7).
 
@@ -13907,17 +13907,17 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **The cache.** A second start with the folder unchanged reads no member of either zip; replacing `lib.kb.zip` by
   `lib-later.kb.zip` under the same name, or changing one byte of `trust.toml`, rebuilds it; deleting the cache
   directory changes no byte of any answer.
-- **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-draft-fb6a21-11,
+- **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
 
 
-## AC-draft-fb6a21-17 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
+## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
 
 Decided, not built: an imported Knowledge base is read-only (ADR-30.2.6).
 
-Over the knowledge folder of AC-draft-fb6a21-16, holding `app.kb.zip` and `lib.kb.zip`:
+Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
 - every endpoint the endpoint table declares, sent with a body its row accepts, is answered or refused as ADR-30.2.6
   lists: each served row answers; every other row, `check`, `validate`, `graph`, `locate`, `complete`, `citations`,
@@ -13933,9 +13933,9 @@ Over the knowledge folder of AC-draft-fb6a21-16, holding `app.kb.zip` and `lib.k
   date, view, `withholds` and export verdict, then each refused file with its code.
 
 
-## AC-draft-fb6a21-18 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
+## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
 
-Decided, not built: trust and the import by hand (ADR-30.2.7, ADR-draft-fb6a21-1 section 2.2).
+Decided, not built: trust and the import by hand (ADR-30.2.7, ADR-38 section 2.2).
 
 On the merge fixture's files and keys, in a knowledge folder:
 
@@ -13956,7 +13956,7 @@ On the merge fixture's files and keys, in a knowledge folder:
   signatures it accepts, over RFC 8032's Ed25519 test vectors and each vector with one bit of its signature changed.
 
 
-## AC-draft-fb6a21-19 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
+## AC-584 — The two workflow templates run as written: a team's CI exports, signs and publishes its file, and an agent's deployment downloads its files into its knowledge folder before it starts
 
 Decided, not built: the two workflow templates (ADR-30.2.7).
 

@@ -1,4 +1,4 @@
-# ADR-draft-fb6a21-1 — A merged Knowledge base keeps each part whole, tells parts apart by scope, binds a foreign citation by identity and commit, and never guesses
+# ADR-38 — A merged Knowledge base keeps each part whole, tells parts apart by scope, binds a foreign citation by identity and commit, and never guesses
 
 ## 1. Context
 
@@ -25,7 +25,7 @@ another commit than the one it was verified at. A merge could answer silently di
 
 ## 2. Decision
 
-Decided, not built. Amended on 2026-12-13 (RUL-draft-fb6a21-20; decided, not built): the merge is a command of
+Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the merge is a command of
 `tessr`, its configuration the knowledge folder's trust file, and the engine's import runs it.
 
 ### 2.1. The command and the file
@@ -182,7 +182,7 @@ it keeps its export's verdict.
 - **Tessera's own first merge collides.** Both of its repositories declare the Global registry under the key
   `lexicon` and the prefix `TERM`, so every `TERM-n` up to the public counter, and the key `lexicon`, are declared by
   both parts. Merged with no home, a bare `TERM-n` and `list lexicon` are refused with their two scoped candidates;
-  inside each part, a bare `TERM-n` is that part's own. AC-draft-fb6a21-11 runs it so.
+  inside each part, a bare `TERM-n` is that part's own. AC-576 runs it so.
 - **What breaks if this is wrong.** A bare id resolved in the first part found answers with another repository's
   `ADR-12`, which the agent cites as the one the user meant. Candidates chosen by what each part shows tell a reader
   of the public part what the private part withholds.
@@ -232,7 +232,7 @@ it keeps its export's verdict.
 
 ### 2.7. A merged file read with no tool
 
-An agent handed a merged file, without Tessera, reads its `README.md` first (AC-draft-fb6a21-14). Fixed text with
+An agent handed a merged file, without Tessera, reads its `README.md` first (AC-579). Fixed text with
 tables the merge fills, in this order:
 
 - what the file is: one table of the parts, each with its scope, project, commit, date, view, `withholds` and the
@@ -285,7 +285,7 @@ Nothing more is decided here for it.
   (ADR-30.2.7). A pin per scope, `[scopes.<scope>] at = "<commit>"`, is for a release export, decided when one is asked
   for.
 - **Use case 2 of RUL-197 runs on Tessera's two repositories** once the merge and the engine's import are built: each exported
-  under its own view, merged, and read by an agent that holds neither (AC-draft-fb6a21-11).
+  under its own view, merged, and read by an agent that holds neither (AC-576).
 - **A merged file holds every part's bytes**, so it is as private as its most private part. Nothing serves it in this
   stage (ADR-30.2.7): whoever holds it reads all of it, and handing it on is handing on every part.
 - **A Citation verified at an old tip binds `verified` only to a file of that commit.** A publisher who wants every
@@ -310,12 +310,12 @@ Nothing more is decided here for it.
 
 ## 6. Acceptance criteria
 
-- AC-draft-fb6a21-6 — A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
-- AC-draft-fb6a21-7 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
-- AC-draft-fb6a21-8 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
-- AC-draft-fb6a21-13 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
-- AC-draft-fb6a21-9 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
-- AC-draft-fb6a21-10 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
-- AC-draft-fb6a21-11 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
-- AC-draft-fb6a21-14 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
-- AC-draft-fb6a21-12 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
+- AC-571 — A merge keeps every part's members unchanged and signed, is a function of its parts, and refuses a part its pinned key does not verify, or two parts of one identity not declared so
+- AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
+- AC-573 — A foreign citation never binds a part of another identity, a part left out, a part that withholds it or cuts it, or two parts at once
+- AC-578 — Asked bare of a merged file, an id, a name or a registry key several parts declare is refused with its scoped candidates, in the same bytes whatever the parts withhold, unless a home scope is declared
+- AC-574 — Every answer about a part's node equals that part's file served alone, outside the stamp and what other parts add, and states each part's date, never an age
+- AC-575 — An imported Knowledge base is read-only input: no merge or import writes into a repository, and a part changed inside a file is refused
+- AC-576 — Tessera's two repositories, exported, signed and merged, answer Claude Code on the web, claude -p and an MCP-only client from the merged file alone, as their clones answer
+- AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
+- AC-577 — The public repository's file holds no byte of the private repository that the public tree does not hold itself
