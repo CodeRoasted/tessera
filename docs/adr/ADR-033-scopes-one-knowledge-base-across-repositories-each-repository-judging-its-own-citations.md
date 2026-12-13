@@ -117,7 +117,7 @@ public repository exists.
 - **Declared in the configuration**, shared by the team: `[scopes.<scope>] url = "<git URL>"`, one table per
   scope this repository may cite. A token of a scope no table declares, other than the repository's own, is refused
   `E-CITE-SCOPE`, `next:` naming the table to add.
-  - **The URL's forms** (*amended* on 2026-12-13; decided, not built): `https://…`; `ssh://…`, and git's short form
+  - **The URL's forms** (*amended* on 2026-12-13, built): `https://…`; `ssh://…`, and git's short form
     `[<user>@]<host>:<path>`, with no `/` before its first `:`, each with a host that does not begin with `-`; an
     absolute local path, `/…`, and on Windows `<drive>:\…`, `<drive>:/…` or `\\<server>\…`; and `file://` followed
     by an absolute path. The value holds no control character and does not begin with `-`. Any other value is refused

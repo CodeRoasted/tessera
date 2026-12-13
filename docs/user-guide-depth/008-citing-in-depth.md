@@ -715,7 +715,7 @@ cd ..
 git init -q --bare -b main tessr.git
 mkdir tessr && cd tessr && git init -q -b main
 mkdir -p .tessera
-printf '%s\n' 'schema = 14' '' '[project]' 'name = "tessr"' 'scope = "tessr"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[scopes.logcraft]' 'url = "../logcraft.git"' > .tessera/registries.toml
+printf '%s\n' 'schema = 14' '' '[project]' 'name = "tessr"' 'scope = "tessr"' '' '[allocator]' 'remote = "origin"' '' '[registries.decisions]' 'prefix = "DEC"' 'title = "Decisions"' 'counter_start = 1' '' '[registries.decisions.storage]' 'kind = "directory"' 'path = "docs/decisions"' 'file_name = "{PREFIX}-{n}-{title}.md"' '' '[scopes.logcraft]' 'url = "https://example.invalid/logcraft.git"' > .tessera/registries.toml
 mkdir -p docs/decisions
 printf '%s\n' '# DEC-1 — Use Postgres' > docs/decisions/DEC-1-use-postgres.md
 git add . && git commit -q -m "Declare Tessera registries"

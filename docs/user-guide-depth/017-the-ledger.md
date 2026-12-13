@@ -442,7 +442,7 @@ its own refspec, as `git pull origin main` does, brings none of them.
   <n> lines, so git fetch and git pull bring the ledgers` or `removed remote.<name>.fetch: <n> lines that fetched into
   another remote's ledger view` before its `fetched from` line, and its `--json` then holds `"fetch"`, as `tessr setup
   hooks` answers it. `tessr system fetch --plan` prints the `would write` and `would remove` lines of that repair
-  before the `git fetch` command it would run.
+  before the `git fetch` command it would run, `--end-of-options` written before the remote as the run writes it.
 - **Your High-water mark**, in `.git/tessera/high-water.json`, is the newest Ledger head this clone read. No git command
   moves it. The next command that reads a head a `git fetch` brought, descending from the mark, moves the mark there
   once it has answered, a plan, the MCP door and the language server excepted. No command reads a Ledger behind its

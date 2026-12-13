@@ -37,7 +37,7 @@ from ..config import detect
 from ..config.config import (CANDIDATES_ALL, CANDIDATES_NAMED, DURABLE, NEVER_ENTRIES, REGISTRIES_FILE, RESERVED_FOLDERS, ROOT, STRICT, REWRITTEN_LISTS, DesiredAbsent, DesiredElsewhere, DesiredRefused,
                              DesiredState,
                              GlobalRegistry, Registry, SCHEMA_VERSION, bump_in_flight, coordinate_state,
-                             checked_out, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
+                             checked_out, checked_remote, head_pointers, head_ref, landing_next, recorded_head, source_ref, tessera_to_commit,
                              hook_reading, merge_first, remote_empty, unfetched_refusal, untracked_folders,
                              worktree_pointers,
                              load_desired, locate_coordinate, format_context, make_registry, registries_at, state_from,
@@ -6387,7 +6387,7 @@ class Service:
                 return []
             except TesseraError:
                 remote = (named or worktree_pointers(self.git))[1]
-                if not remote or self._cloned_empty(remote):
+                if not remote or self._cloned_empty(checked_remote(self.git, remote)):
                     return []  # Local mode's branch not created yet, or a remote cloned empty: nothing has landed
                 raise self._unlocated(remote) from None
             targets = [(f"{remote}/{branch}" if remote else branch, ref)]

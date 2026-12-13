@@ -19,7 +19,7 @@ from ..documents.forms import (PARAGRAPH, PARAGRAPH_SHAPE, PARAGRAPH_SYNTAX, SHA
 from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KEY, RowForm, syntax_fields
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
-from ..foundation.gitio import Git, failed, remembered
+from ..foundation.gitio import Git, Repository, failed, remembered, remote_fault, scope_url_fault
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
@@ -36,7 +36,7 @@ _SUPPORTED_KEYWORDS = {
     "additionalProperties", "propertyNames", "minProperties", "items", "minItems", "maxItems", "uniqueItems",
 }
 _SUPPORTED_FORMATS = {
-    "tessera-git-branch", "tessera-git-remote", "tessera-storage-path", "tessera-name-template",
+    "tessera-git-branch", "tessera-git-remote", "tessera-git-url", "tessera-storage-path", "tessera-name-template",
     "tessera-label-syntax", "tessera-exclude-pattern", "tessera-row-syntax", "tessera-citation-pattern",
     "tessera-debt-path", "tessera-include-path",
 }
@@ -188,6 +188,16 @@ def check_debt_path(value: str) -> str | None:
     return None
 
 
+REMOTE_NAME_REFUSED = ("the configuration names a remote whose name Tessera does not give git: it begins with - or is "
+                       "no valid ref component")
+"""The refusal of an `[allocator] remote` that fails the name check (ADR-29.2.4), at `allocator.remote`."""
+REMOTE_NAME_EXPECTED = "the name of one of this clone's remotes, which does not begin with - and is a valid ref component"
+REMOTE_NAME_NEXT = 'set allocator.remote to the name of one of this clone\'s remotes, or to "" for Local mode, and land it'
+"""The fixed `next:` of that refusal: it names no part of the value refused."""
+SCOPE_URL_EXPECTED = "an https or ssh URL, or an absolute local path"
+"""What a scope's `url` must be (ADR-33.2.3, `tessera-git-url`)."""
+
+
 def _check_format(name: str, value: str, ctx: FormatContext) -> tuple[str, str, str] | None:
     """Return (message, expected, next) when `value` breaks format `name`."""
     if name == "tessera-git-branch":
@@ -195,6 +205,8 @@ def _check_format(name: str, value: str, ctx: FormatContext) -> tuple[str, str, 
             return None
         return ("not a valid git branch name", "a valid git branch name", "use the name of the default branch, e.g. main")
     if name == "tessera-git-remote":
+        if value != "" and remote_fault(value):
+            return REMOTE_NAME_REFUSED, REMOTE_NAME_EXPECTED, REMOTE_NAME_NEXT
         if value == "" or value in ctx.remotes:
             return None
         configured = ", ".join(ctx.remotes) if ctx.remotes else "none"
@@ -203,6 +215,11 @@ def _check_format(name: str, value: str, ctx: FormatContext) -> tuple[str, str, 
             f'"" (local mode) or a configured remote (configured: {configured})',
             missing_remote_next(value, tuple(ctx.remotes)),
         )
+    if name == "tessera-git-url":
+        if not scope_url_fault(value):
+            return None
+        return ("not a URL a scope is fetched from (ADR-33.2.3)", SCOPE_URL_EXPECTED,
+                f"write the scope's url as {SCOPE_URL_EXPECTED}")
     if name == "tessera-storage-path":
         why = check_storage_path(value)
         if why is None:
@@ -1578,6 +1595,12 @@ class DesiredState:
         return path in self.citation_debt
 
 
+def _checked_operand(remote: str) -> str:
+    """A validated configuration's `allocator.remote` as git's repository operand: its format checked the name and the
+    clone's remotes (`tessera-git-remote`, ADR-29.2.4); `""`, Local mode, as it is."""
+    return Repository(remote) if remote else remote
+
+
 def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, source: bytes | None,
                branch: str | None = None) -> DesiredState:
     """The state the validated configuration declares, stamped with `coordinate`; `source` is the configuration file it
@@ -1608,7 +1631,7 @@ def state_from(documents: dict[str, dict[str, Any]], coordinate: str | None, sou
         registries = {key: replace(registry, horizon=horizon) for key, registry in registries.items()}
     return DesiredState(coordinate, reg["project"]["name"],
                         branch if branch is not None else reg["project"].get("default_branch", ""),
-                        reg["allocator"]["remote"], registries, slugs, tuple(reg.get("citations", {}).get("exclude", ())),
+                        _checked_operand(reg["allocator"]["remote"]), registries, slugs, tuple(reg.get("citations", {}).get("exclude", ())),
                         bool(reg.get("policy", {}).get("adopt_on_commit", False)), _mcp_policy(reg.get("mcp")),
                         tuple(reg.get("citations", {}).get("history", ())), global_registry(reg.get("global"), slugs),
                         source, links_untracked=untracked_links(reg),
@@ -1814,12 +1837,21 @@ def unfetched(git: Git, remote: str) -> bool:
     return remote != "" and not git.check("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/").text
 
 
+NOT_LISTED = "this clone lists no remote of that name"
+"""What `ask_remote` answers for a name the clone does not list, or lists and skips (ADR-29.2.4): no git is asked."""
+
+
 def ask_remote(git: Git, remote: str) -> tuple[str, ...] | str:
     """`remote`'s branches as it answers `git ls-remote --symref <remote> HEAD 'refs/heads/*'` (ADR-26.2.3), asked once
     per request (`gitio.remembered`) and within `ASK_SECONDS`: their names, none for an empty remote; or git's words,
-    a string, when it does not answer."""
+    a string, when it does not answer. The operand is the clone's own remote of that name (`Git.remotes`, ADR-29.2.4):
+    a name it does not list starts no git and is answered `NOT_LISTED`, as a remote that does not answer."""
+    listed = [name for name in git.remotes() if name == remote]
+    if not listed:
+        return NOT_LISTED
+
     def asked() -> tuple[str, ...] | str:
-        done = git.run_within(ASK_SECONDS, "ls-remote", "--symref", remote, "HEAD", "refs/heads/*")
+        done = git.run_within(ASK_SECONDS, "ls-remote", "--symref", listed[0], "HEAD", "refs/heads/*")
         if done is None:
             return f"the remote did not answer within {ASK_SECONDS:g} s"
         if done.returncode != 0:
@@ -1892,17 +1924,28 @@ def missing_remote_next(remote: str, configured: tuple[str, ...]) -> str:
     return f"add the remote the configuration names: git remote add {operand(remote)} <url>"
 
 
-def unfetched_refusal(git: Git, remote: str) -> TesseraError:
+def checked_remote(git: Git, remote: str) -> Repository:
+    """`remote`, a non-empty `[allocator] remote`, as the repository operand every git that takes it is given, once
+    checked (ADR-29.2.4), before any git process takes it: refused `E-CONFIG-SOURCE` at `allocator.remote` when its
+    name fails the check (`remote_fault`), with a `next:` that names no part of it; then at the record of its HEAD when
+    the clone does not configure it, its rename or its addition (`missing_remote_next`), since no fetch of it can
+    succeed. `git remote`, which lists the clone's remotes, takes no operand."""
+    if remote_fault(remote):
+        raise fail("E-CONFIG-SOURCE", f"{REGISTRIES_FILE}#allocator.remote", REMOTE_NAME_REFUSED, REMOTE_NAME_EXPECTED,
+                   describe(remote), REMOTE_NAME_NEXT, path=REGISTRIES_FILE)
+    configured = tuple(git.remotes())
+    if remote not in configured:
+        raise fail("E-CONFIG-SOURCE", head_ref(remote), f"the configuration names the remote {remote}, which this "
+                   "clone does not configure, so Tessera cannot read its default branch",
+                   f"a remote {remote} in this clone", f"remotes: {', '.join(configured) if configured else 'none'}",
+                   missing_remote_next(remote, configured))
+    return configured[configured.index(remote)]
+
+
+def unfetched_refusal(git: Git, remote: Repository) -> TesseraError:
     """`E-CONFIG-SOURCE` at the record of `remote`'s HEAD for a remote the clone holds no ref of that holds branches,
     or that does not answer (ADR-26.2.3): fetch it, then record its HEAD, then `tessr init`; or, unanswered, the fetch
-    alone, which states git's own reason and records the remote once it answers; for a remote the clone does not
-    configure, its rename or its addition (`missing_remote_next`), since no fetch of it can succeed."""
-    configured = tuple(git.check("remote").text.split())
-    if remote not in configured:
-        return fail("E-CONFIG-SOURCE", head_ref(remote), f"the configuration names the remote {remote}, which this "
-                    "clone does not configure, so Tessera cannot read its default branch",
-                    f"a remote {remote} in this clone", f"remotes: {', '.join(configured) if configured else 'none'}",
-                    missing_remote_next(remote, configured))
+    alone, which states git's own reason and records the remote once it answers."""
     asked = ask_remote(git, remote)
     if isinstance(asked, str):
         return fail("E-CONFIG-SOURCE", head_ref(remote), f"the clone holds no ref of remote {remote}, which does not "
@@ -2068,6 +2111,7 @@ def locate_coordinate(git: Git, pointers: tuple[str | None, str] | None = None) 
     the one the clone records as the remote's HEAD, and nothing else (ADR-1.2)."""
     branch, remote = pointers if pointers is not None else worktree_pointers(git)
     if remote != "":
+        remote = checked_remote(git, remote)
         branch = recorded_head(git, remote)
     ref = source_ref(branch, remote)
     commit = git.resolve(ref)

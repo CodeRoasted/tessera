@@ -107,10 +107,11 @@ UNTIL = "nothing to clear until {branch} declares no registry: the commit that r
 
 
 def default_branches(git: Git) -> list[tuple[str, str]]:
-    """Each default branch a clear may read, as `(remote, branch)`: for each remote of the clone in name order, the
-    branch it records as its HEAD; then, for Local mode, the branch checked out, with no remote."""
+    """Each default branch a clear may read, as `(remote, branch)`: for each remote of the clone in name order
+    (`Git.remotes`, which skips a name that fails the check), the branch it records as its HEAD; then, for Local mode,
+    the branch checked out, with no remote."""
     out = []
-    for remote in sorted(git.check("remote").text.split()):
+    for remote in git.remotes():
         try:
             out.append((remote, recorded_head(git, remote)))
         except TesseraError:

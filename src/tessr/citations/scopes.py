@@ -19,7 +19,7 @@ from ..config.config import (REGISTRIES_FILE, SCHEMA_VERSION, STRICT, DesiredSta
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, Rewrite, TesseraError, fail, from_folder
 from ..foundation import gitio
-from ..foundation.gitio import Git
+from ..foundation.gitio import Git, scope_repository
 from ..foundation.runtime import remove_tree
 from ..foundation.slug import casefold
 from ..foundation.wire import SCOPE_TOO_LONG, ledger_digest
@@ -309,8 +309,9 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
     traced = Git(path, extra_env={"GIT_DIR": str(path), "GIT_TRACE_PACKET": str(packet),
                                   "GIT_TRACE_PACKFILE": str(pack)})
     quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
-    for argv in (("fetch", *quiet, url, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES)),
-                 ("fetch", *quiet, "--depth", "1", url, f"+HEAD:{_incoming(TIP_REF)}")):
+    repository = scope_repository(url)
+    for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES)),
+                 ("fetch", *quiet, "--depth=1", repository, f"+HEAD:{_incoming(TIP_REF)}")):
         for trace in (packet, pack):
             trace.unlink(missing_ok=True)
         try:

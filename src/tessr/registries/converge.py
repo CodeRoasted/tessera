@@ -825,8 +825,8 @@ def absent_evidence(git: Git, index: DerivedIndex, state: DesiredState, registry
 def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: Evidence) -> TesseraError:
     """`E-ALLOC-ABSENT` (ADR-2.2): no Ledger of `registry` on the remote, or in Local mode in the clone, though the
     history shows one granted `evidence`'s number. Its `next:` brings the ledgers first: the rename of the remote that
-    holds them, read by one bounded `ls-remote` per other remote in name order, a remote that does not answer passed
-    over; else the rename of the fork and the addition of the repository forked, fetched and its HEAD recorded by git,
+    holds them, read by one bounded `ls-remote` per other remote in name order (`Git.remotes`, which skips a name that fails
+    the check), a remote that does not answer passed over; else the rename of the fork and the addition of the repository forked, fetched and its HEAD recorded by git,
     which records a remote's refs itself (ADR-26.2.3); in Local mode, the clone that holds them."""
     entry_id = registry.entry_id(evidence.number)
     ref = ledger.ledger_ref(registry.key)
@@ -839,7 +839,7 @@ def absent_refusal(git: Git, state: DesiredState, registry: Registry, evidence: 
                     "work in the clone that holds this repository's ledgers")
     remote = state.remote
     holder = None
-    for other in sorted(git.check("remote").text.split()):
+    for other in git.remotes():
         if other == remote:
             continue
         answered = git.run_within(ASK_SECONDS, "ls-remote", other, ref)

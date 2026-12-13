@@ -30,6 +30,6 @@ configuration: default branch at 203da6d45812
 
 ```console
 $ tessr system fetch --plan
-git fetch --prune origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*' '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*' '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
+git fetch --prune --end-of-options origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*' '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*' '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
 configuration: default branch at 203da6d45812
 ```

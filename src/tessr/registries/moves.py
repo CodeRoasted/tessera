@@ -45,7 +45,7 @@ from pathlib import Path
 from ..documents.address import provisional_prefix
 from ..foundation.errors import Diagnostic, TesseraError, fail, literal
 from ..foundation.gitio import Git
-from ..config.config import DRAFT_ALL, DesiredState
+from ..config.config import DRAFT_ALL, DesiredState, source_ref
 from ..foundation.wire import REGISTRIES_FILE
 from .trees import CommitTree, Tree, head_commit
 
@@ -495,12 +495,14 @@ def worktree_drafting(git: Git, policy: str | None = None) -> Drafting:
 def drafting_policy(git: Git, state: DesiredState | None) -> str | None:
     """The Default branch, when the configuration its commit holds now sets `policy.draft = "all"` (ADR-34.2.11.4),
     else None: read from the commit the Default branch's ref names at the call, not from `state`, so that a command
-    whose own read of the remote brought the policy refuses by it in the same run, before any write. None with no
-    state, no commit or no configuration there, whose readers refuse before any write."""
+    whose own read of the remote brought the policy refuses by it in the same run, before any write; the blob is named
+    by that commit's id, so no configured name begins an argument (ADR-29.2.4). None with no state, no commit or no
+    configuration there, whose readers refuse before any write."""
     if state is None:
         return None
-    blob = git.run("cat-file", "blob", f"{state.default_ref}:{REGISTRIES_FILE}")
-    if blob.returncode != 0:
+    tip = git.resolve(source_ref(state.default_branch, state.remote))
+    blob = git.run("cat-file", "blob", f"{tip}:{REGISTRIES_FILE}") if tip is not None else None
+    if blob is None or blob.returncode != 0:
         return None
     try:
         policy = tomllib.loads(blob.stdout.decode("utf-8")).get("policy", {})
