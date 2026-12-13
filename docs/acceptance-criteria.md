@@ -7318,7 +7318,11 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
 - in a clone of the fixture that never fetched `lib`, gives the three `verdict` `unverified`, `to` `null` and `code`
   `null`, and `scopes.lib` `tip` and `ledgers` `null`;
 - with `ADR-1` citing `nowhere::DEC-1`, a scope the configuration does not declare, gives that citation `scope`
-  `nowhere`, `verdict` `null` and `code` `E-CITE-SCOPE`, and no item `nowhere` in `scopes`.
+  `nowhere`, `verdict` `null` and `code` `E-CITE-SCOPE`, and no item `nowhere` in `scopes`;
+- with the configuration also declaring `[scopes.spare]`, cited by no file, and `[scopes.ietf]` with `judged = false`,
+  holds `declared_scopes` `[{"judged": false, "scope": "ietf"}, {"judged": true, "scope": "lib"}, {"judged": true,
+  "scope": "spare"}]`, in the order of the scopes' bytes, and no item `spare` or `ietf` in `scopes`; a view with `open = ["spare"]`
+  exports, its file naming no `spare`, and one with `open = ["ietf"]` is refused `E-KB-POLICY` (decided, not built).
 
 ## AC-324 — The exporter starts no process but the tessr command, its suites pass where tessr is not installed, and the reader's pass from the reader's files alone
 
@@ -7463,9 +7467,11 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]`; under `remove` it stays as a
   word and its citation is gone, as above.
 - The scoped fixture's `lib::DEC-9` makes `tessr check` refuse its tree, so every export above that reaches it is
-  refused `E-KB-CHECK` first. Its clauses run with that one finding named in `.tessera/ignore.toml`, with a reason, so
-  that `check` passes the tree and the graph still lists the Citation as refused: with `open = ["lib"]` and no
-  `dangling`, the export exits 1 and lists that Citation alone; with `dangling = "redact"`, its token is `[withheld]`.
+  refused `E-KB-CHECK` first, under the default `foreign_broken = "block"`. Its clauses run under `foreign_broken =
+  "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
+  the export exits 0, `lib::DEC-9`'s bytes stay as written, its line holds `verdict` `refused` and its `code`, and
+  `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
+  `E-IGNORE-STALE` by `check`, and changes nothing.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
@@ -7501,8 +7507,8 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 
 - `tessr kb export public --plan` exits 0, writes no file, and prints the shown nodes per Registry, then the
   citations leaving the view in one group per Registry of their target, in descending order of their count, ties by
-  Registry key: `adr` first, 4 citations into `ADR-2`, then `tasks`, 1 into `JOB-2`; the words `Ledger` and `Vault`
-  in no group; each group with its count, the number of shown entries citing into it, and each target Address with
+  Registry key: `adr`, 4 citations into `ADR-2`; `lexicon`, the name citations `Ledger` and `Vault`, whose Global
+  entries the view withholds (ADR-30.2.5); and `tasks`, 1 into `JOB-2`; each group with its count, the number of shown entries citing into it, and each target Address with
   its count and its citers by source Address, file and line;
   `--json` prints the same as one object, the groups in the same order;
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;

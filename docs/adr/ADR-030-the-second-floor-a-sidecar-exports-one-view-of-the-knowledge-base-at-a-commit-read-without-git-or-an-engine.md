@@ -86,6 +86,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `scopes` names each foreign scope a listed Citation cites, with the coordinate it was judged at: its `tip` and
     `ledgers` as `check --json` gives them for that scope at the same tree, both `null` for a scope never fetched
     (ADR-33.2.4). The answer holds no node of a foreign scope, since an export holds one scope (RUL-171, point 7).
+    *Amended* on 2026-12-13 (decided, not built): `declared_scopes` lists every scope the configuration declares,
+    cited or not, each `{"scope", "judged"}`, in the order of their bytes, `judged` `false` for a scope declared
+    `judged = false` (ADR-33.2.3). It is a field added, so it keeps the format number. The exporter judges a view's
+    `open` against it (section 2.4), so the file stays a function of the graph answer and reads no configuration of
+    its own.
   - `project` is `project.name`; `slugs` the project's slug policy, `project.slugs` (UG-8.2).
   - `nodes`: every allocated number of every Registry, the Global registry's included, each followed by its
     sections in document order. `kind` is `root`, `section` or `row`; `parent` the enclosing node's Address, `null`
@@ -437,7 +442,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   Citation of another repository has no target in it; `open` names the repositories whose files the publisher
   expects a merge to bring (section 2.5). A string that is no declared scope is refused `E-KB-POLICY`, as an
   `include` is. *Amended* on 2026-12-13 (decided, not built): so is a scope declared `judged = false` (ADR-33.2.3),
-  whose tokens make no Citation: the graph lists none of them, and `open` would name nothing to keep open.
+  whose tokens make no Citation: the graph lists none of them, and `open` would name nothing to keep open. Both
+  are judged against the graph's `declared_scopes` (section 2.1). A declared scope that no listed Citation cites is
+  accepted and adds nothing to the file: no Citation stays open into it, and the stamp names no tip for it.
 - **No `url`**: nothing serves a view in this stage (section 2.7), so a view declares no address to be served at.
 - **`repository`**, optional (decided on 2026-12-13, not built): the URL that names the repository in the view's file,
   `https://` with a host and a path and no user information, query or fragment, written as the publisher wants it
@@ -469,8 +476,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     merge closes it against the other repository's file, or leaves it unverified where that file is absent.
   - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view
     and meets `dangling` as any other does. *Amended* on 2026-12-13 (decided, not built): a refused one reaches an
-    export only under `foreign_broken = "mark"` or named in `.tessera/ignore.toml`, since `check` refuses it otherwise
-    (section 2.8); under `"mark"` its line keeps `verdict` `refused` and its `code`. Under `allow` it is kept as an open one is, with no card: the graph
+    export only under `foreign_broken = "mark"`, since `check` refuses it otherwise (section 2.8). There it does not
+    leave the view: its bytes stay as written whatever `dangling` says, and its line keeps `verdict` `refused` and its
+    `code`. `.tessera/ignore.toml` is no route: `check` matches an ignored finding against the tree's local citations
+    alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the graph
     holds no foreign node.
   - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
     per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
@@ -816,7 +825,15 @@ as more than it is.
 - The knowledge base has a User guide of its own, in its own folder, `docs/kb-guide/`, apart from Tessera's User guide
   and its guide in depth. It states these limits beside `redact`, and that read-only import serves agents, not
   authors: a repository cites another through a git URL (ADR-33.2.3), so a source received only as a file cannot be
-  cited. It is a Registry of its own, whose key and prefix its first chapter declares. The writing policies of the third floor can state which Registry may cite which (RUL-155.6).
+  cited. It is a Registry of its own: key `kb-guide`, prefix `KBG`, the Document form, title "Knowledge base guide". The
+  exporter's build declares it and writes its first chapter, on `tessr kb export`, its view policy file and its
+  refusals; each later slice writes the chapter of what it builds.
+- **Where a code is documented.** Every `E-KB-*` code is a code of `tessr`: it stands in `foundation/errors.py`'s
+  catalogue and in a row of the guide in depth's error tables, in a section of its own for the knowledge base
+  (UGD-20.3), as every other code does, so `tessr explain` and AC-405 read one catalogue. The row's case and
+  `tessr explain`'s `see:` point to the section of the knowledge base's guide that details the code. `tessr kb` is in
+  `tessr --help` as any command group is (ADR-26), and its chapters are the knowledge base's guide's, never the User
+  guide's. The writing policies of the third floor can state which Registry may cite which (RUL-155.6).
 
 ### 2.10. What it is not, and what is not now
 
