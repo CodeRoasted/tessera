@@ -307,8 +307,8 @@ def test_ac358_an_unreadable_configuration_and_a_title_with_a_tab(world: World) 
 STATIC = {
     ("sys",): ["system"],
     ("s",): ["setup", "status", "sync", "system"],
-    ("system", ""): ["mcp", "lsp", "hint", "graph", "engine", "index", "fetch", "pre-commit", "completion",
-                     "complete"],
+    ("system", ""): ["mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
+                     "completion", "complete"],
     ("system", "engine", "s"): ["status", "stop"],
     ("fix", ""): ["renumber", "confirm", "name"],
     ("help", "sys"): ["system"],

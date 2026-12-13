@@ -926,6 +926,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("POST", "/v1/init"): lambda engine, body, door, build: (
         _agents(engine, body) if body.get("agents") else _init(engine, body)),
     CONVERGE: lambda engine, body, door, build: _converge(engine, body),
+    ("POST", "/v1/identity"): lambda engine, body, door, build: lambda: engine.service.identity(),
     ("POST", "/v1/fetch"): lambda engine, body, door, build: (
         (lambda: engine.service.fetch(True)) if body["plan"]
         else Then(lambda: engine.service.fetch(False, body.get("rebuild") is True), engine.service.fetch_scopes)),

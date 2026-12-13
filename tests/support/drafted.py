@@ -123,6 +123,7 @@ EVERY_COMMAND = {
     "tessr system lsp": ("system", "lsp", "-h"),
     "tessr system hint": ("system", "hint", "how does the ledger work"),
     "tessr system graph": ("system", "graph"),
+    "tessr system identity": ("system", "identity"),
     "tessr system engine status": ("system", "engine", "status"),
     "tessr system engine stop": ("system", "engine", "stop"),
     "tessr system index rebuild": ("system", "index", "rebuild"),

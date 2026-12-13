@@ -1,0 +1,184 @@
+"""`tessr system identity` (ADR-30.2.1): the repository's fingerprint, a commit with no parent holding one file of
+random bytes at `refs/tessera/identity`, created once, create-only, and answered ever after in every clone; fetched
+with the ledgers, into a shallow checkout as into a full clone; shared by no copy that does not carry the ref; kept by
+a clear; never written by a drafting tree."""
+
+from __future__ import annotations
+
+import re
+import threading
+from pathlib import Path
+
+from support.scopes import initialised
+from support.view import ok
+from support.world import WAIT_SECONDS, write_lf
+
+REF = "refs/tessera/identity"
+VIEW = "refs/tessera/fetched-identity/origin"
+HEX_40 = re.compile(r"[0-9a-f]{40}\n")
+
+
+def cloned(world, name: str = "one") -> tuple[Path, Path]:
+    remote = world.bare("origin.git")
+    return initialised(world, remote, name), remote
+
+
+def remote_identity(world, clone: Path) -> str:
+    """The commit `origin` holds at the fingerprint's ref, as `git ls-remote` lists it; empty when it holds none."""
+    return world.git(clone, "ls-remote", "origin", REF).split("\t")[0]
+
+
+def test_the_first_run_creates_one_parentless_commit_of_random_bytes_and_every_later_run_prints_it(world):
+    clone, remote = cloned(world)
+    assert remote_identity(world, clone) == "", "a new repository holds a fingerprint before any was made"
+    first = ok(world.tessr(clone, "system", "identity"), "system identity")
+    assert HEX_40.fullmatch(first.out), f"not one line of 40 hexadecimal digits: {first.out!r}"
+    made = first.out.strip()
+    assert remote_identity(world, clone) == made, "origin does not hold the fingerprint printed"
+    commit = world.git(clone, "cat-file", "-p", made)
+    assert "\nparent " not in f"\n{commit}", f"the fingerprint commit has a parent:\n{commit}"
+    assert "author Tessera <tessera@invalid> 0 +0000" in commit, f"not the Ledger's own author line:\n{commit}"
+    tree = world.git(clone, "ls-tree", made).splitlines()
+    assert len(tree) == 1 and tree[0].endswith("\tidentity"), f"its tree is not one file: {tree}"
+    assert re.fullmatch(r"[0-9a-f]{64}", world.git(clone, "cat-file", "-p", f"{made}:identity")), "not 64 hex digits"
+    assert world.git(clone, "rev-parse", VIEW) == made, "the run left the clone's view without the fingerprint"
+    before = world.remote_refs(remote, "refs/")
+    again = ok(world.tessr(clone, "system", "identity", "--json"), "system identity again").json()
+    assert (again["identity"], again["created"]) == (made, False), again
+    other = world.clone(remote, "two")
+    assert ok(world.tessr(other, "system", "identity"), "in a second clone").out == first.out
+    assert world.remote_refs(remote, "refs/") == before, "a later run pushed something"
+
+
+def test_two_clones_creating_at_once_print_one_fingerprint_and_origin_holds_one(world):
+    one, remote = cloned(world)
+    two = world.clone(remote, "two")
+    printed: dict[str, str] = {}
+
+    def run(clone: Path) -> None:
+        printed[clone.name] = ok(world.tessr(clone, "system", "identity"), f"identity in {clone.name}").out
+
+    racers = [threading.Thread(target=run, args=(clone,)) for clone in (one, two)]
+    for racer in racers:
+        racer.start()
+    for racer in racers:
+        racer.join(timeout=WAIT_SECONDS * 4)
+        assert not racer.is_alive(), "a racing identity run did not end"
+    assert set(printed) == {"one", "two"} and printed["one"] == printed["two"], printed
+    assert remote_identity(world, one) == printed["one"].strip(), "origin holds another fingerprint than was printed"
+    assert list(world.remote_refs(remote, REF)) == [REF], world.remote_refs(remote, "refs/tessera/")
+
+
+def test_a_losing_creation_prints_the_one_the_remote_holds(world):
+    """The race's losing side, made certain: the clone's view holds no fingerprint, and `origin` gains one between
+    this run's read and its push only where the lease is what refuses, so the push is made to lose by a ref the
+    remote already holds and the clone never fetched."""
+    one, remote = cloned(world)
+    two = world.clone(remote, "two")
+    made = ok(world.tessr(two, "system", "identity"), "created by the other clone").out
+    assert world.git(one, "for-each-ref", VIEW) == "", "the first clone already holds a view"
+    assert ok(world.tessr(one, "system", "identity"), "the clone that did not create it").out == made
+    assert world.git(one, "rev-parse", VIEW) == made.strip()
+
+
+def test_a_shallow_checkout_reads_the_fingerprint_a_full_clone_reads(world):
+    clone, remote = cloned(world)
+    made = ok(world.tessr(clone, "system", "identity"), "system identity").out.strip()
+    shallow = world.root / "shallow"
+    world.git(world.root, "clone", "-q", "--depth", "1", remote.as_uri(), str(shallow))
+    assert world.git(shallow, "rev-parse", "--is-shallow-repository") == "true"
+    ok(world.tessr(shallow, "system", "fetch"), "fetch in the shallow checkout")
+    assert world.git(shallow, "rev-parse", VIEW) == made, "the shallow checkout's fetch did not bring the fingerprint"
+    full = world.clone(remote, "full")
+    ok(world.tessr(full, "system", "fetch"), "fetch in a full clone")
+    assert world.git(full, "rev-parse", VIEW) == made
+
+
+def test_a_copy_that_carries_no_ref_of_tesseras_makes_a_fingerprint_of_its_own(world):
+    """A repository made from the same files in a new history, as a template is used, and a copy pushed with its
+    branches alone, as a host's fork that copies no ref under `refs/tessera/` is: each prints another fingerprint."""
+    clone, remote = cloned(world)
+    made = ok(world.tessr(clone, "system", "identity"), "system identity").out.strip()
+    template = world.repo("template")
+    for path in sorted(clone.rglob("*")):
+        if path.is_file() and ".git" not in path.relative_to(clone).parts:
+            (template / path.relative_to(clone)).parent.mkdir(parents=True, exist_ok=True)
+            (template / path.relative_to(clone)).write_bytes(path.read_bytes())
+    world.commit_all(template, "from the template")
+    fingerprints = {made}
+    for name, source in (("template", template), ("branches", clone)):
+        copy = world.bare(f"{name}-copy.git")
+        world.git(source, "push", "-q", str(copy), "main")
+        world.git(copy, "symbolic-ref", "HEAD", "refs/heads/main")
+        assert world.remote_refs(copy) == {}, f"the {name} copy carries a ref of Tessera's"
+        copied = world.clone(copy, f"{name}-clone")
+        own = ok(world.tessr(copied, "system", "identity"), f"identity in the {name} copy").out.strip()
+        assert own not in fingerprints, f"the {name} copy shares a fingerprint: {own}"
+        fingerprints.add(own)
+    assert remote_identity(world, clone) == made, "a copy's fingerprint reached the repository copied"
+
+
+def test_a_clone_pointed_at_a_copy_drops_the_view_of_the_repository_it_left(world):
+    """Safe whichever way a host's fork goes: a clone whose `origin` is set to a copy holding no fingerprint must not
+    go on answering the one of the repository it was cloned from."""
+    clone, remote = cloned(world)
+    made = ok(world.tessr(clone, "system", "identity"), "system identity").out.strip()
+    copy = world.bare("fork.git")
+    world.git(clone, "push", "-q", str(copy), "main", "refs/tessera/fetched/origin/*:refs/tessera/alloc/*")
+    world.git(copy, "symbolic-ref", "HEAD", "refs/heads/main")
+    other = world.clone(remote, "two")
+    ok(world.tessr(other, "system", "fetch"), "the second clone's view of the repository")
+    assert world.git(other, "rev-parse", VIEW) == made
+    for moved in (clone, other):
+        world.git(moved, "remote", "set-url", "origin", str(copy))
+    ok(world.tessr(other, "system", "fetch"), "fetch from the copy")
+    assert world.git(other, "for-each-ref", VIEW) == "", "a fetch left the view naming the repository the clone left"
+    own = ok(world.tessr(clone, "system", "identity", "--json"), "identity at the copy").json()
+    assert own["created"] is True and own["identity"] != made, own
+    assert world.remote_refs(remote, REF) == {REF: made}, "the repository left lost or changed its fingerprint"
+
+
+def test_a_copy_that_carries_the_ref_claims_the_same_fingerprint(world):
+    """The other way a fork goes: every ref copied. It answers the fingerprint of the repository copied, creates
+    none, and is told apart at a merge, never here."""
+    clone, remote = cloned(world)
+    made = ok(world.tessr(clone, "system", "identity"), "system identity").out.strip()
+    mirror = world.root / "mirror.git"
+    world.git(world.root, "clone", "-q", "--mirror", str(remote), str(mirror))
+    copied = world.clone(mirror, "mirror-clone")
+    answer = ok(world.tessr(copied, "system", "identity", "--json"), "identity in the mirror").json()
+    assert (answer["identity"], answer["created"]) == (made, False), answer
+
+
+def test_a_drafting_tree_creates_none_and_reads_one_that_exists(world):
+    clone, remote = cloned(world)
+    world.git(clone, "switch", "-q", "-c", "work")
+    ok(world.tessr(clone, "draft", "start"), "draft start")
+    refused = world.tessr(clone, "system", "identity")
+    assert refused.code == 1 and "error[E-DRAFT-SHARED]" in refused.err and refused.out == "", refused
+    assert world.remote_refs(remote, REF) == {}, "a drafting tree wrote the fingerprint"
+    other = world.clone(remote, "two")
+    made = ok(world.tessr(other, "system", "identity"), "created outside the draft").out
+    assert ok(world.tessr(clone, "system", "identity"), "read while drafting").out == made
+
+
+def test_local_mode_keeps_the_fingerprint_in_the_clone(world):
+    repo = world.repo("local")
+    write_lf(repo / "README.md", "# Project\n")
+    world.commit_all(repo, "start")
+    ok(world.tessr(repo, "init", "--defaults", "--preset", "decisions"), "init's draft")
+    world.commit_all(repo, "Declare Tessera registries")
+    ok(world.tessr(repo, "init"), "init")
+    first = ok(world.tessr(repo, "system", "identity", "--json"), "system identity").json()
+    assert first["created"] is True and world.git(repo, "rev-parse", REF) == first["identity"], first
+    again = ok(world.tessr(repo, "system", "identity", "--json"), "system identity again").json()
+    assert again == {**first, "created": False}, again
+
+
+def test_a_ref_that_names_no_fingerprint_commit_is_refused_and_left_as_it_is(world):
+    clone, remote = cloned(world)
+    head = world.git(clone, "rev-parse", "HEAD")
+    world.git(clone, "push", "-q", "origin", f"{head}:{REF}")
+    refused = world.tessr(clone, "system", "identity")
+    assert refused.code != 0 and refused.out == "" and "names no fingerprint commit" in refused.err, refused
+    assert world.remote_refs(remote, REF) == {REF: head}, "the run moved a ref it did not write"
