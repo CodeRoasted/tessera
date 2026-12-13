@@ -599,11 +599,16 @@ class _Asking(Exception):
                 **({"after": list(self.after)} if self.after else {})}
 
 
+EVIDENCE_RECORD = "evidence"
+"""The derived index's record of what a draft reads of one file (`_Readings.corpus`)."""
+
+
 class _Readings:
     """What a draft reads of the tree once (ADR-26.2.26), at the first question that needs it: every token and link
     of the Citation scope, the default branch's tracked files as the working tree holds them, outside `.tessera/`;
-    the root title of each markdown file of `folders`; and each markdown file's parse, which the draft's citation
-    table scans from (`parsed`): one parse of each file for all three."""
+    the root title of each markdown file; and each markdown file's parse, which the draft's citation
+    table scans from (`parsed`): one parse of each file for all three, and none of a file whose reading the derived
+    index records (`evidence`), whose citation table record the index holds as well."""
 
     def __init__(self, service: "Service", tracked: list[str], folders: list[declaring.Folder]):
         self.service, self.tracked, self.folders = service, tracked, folders
@@ -616,26 +621,44 @@ class _Readings:
             dashed: list[declaring.Written] = []
             spaced: list[declaring.Written] = []
             links: list[declaring.Linked] = []
-            titled = {f"{found.path}/{name}" for found in self.folders for name in found.files}
             for path in self.tracked:
                 if path.split("/", 1)[0] in RESERVED_FOLDERS:
                     continue
                 full = self.service.worktree / path
                 if full.is_symlink() or not full.is_file():
                     continue
-                data = full.read_bytes()
-                document = parse_markdown(data, tables=True) if path.endswith(".md") else None
-                reading = read_parse(document) if document is not None else None
-                if reading is not None:
-                    self.parsed[path] = Parsed(hashlib.sha256(data).hexdigest(), reading)
-                    if path in titled:
-                        self._titles[path] = root_title(document)
-                found = evidence_of(path, data, reading, document.source if document is not None else None)
+                found, title = self._reading(path, full.read_bytes())
+                if title is not None:
+                    self._titles[path] = title
                 dashed.extend(found[0])
                 spaced.extend(found[1])
                 links.extend(found[2])
             self._read = dashed, spaced, links
         return self._read
+
+    def _reading(self, path: str, data: bytes
+                 ) -> tuple[tuple[list[declaring.Written], list[declaring.Written], list[declaring.Linked]], str | None]:
+        """What `corpus` reads of one file: its evidence (`evidence_of`) and, for a markdown file, its root title, from
+        one parse, kept in `parsed`; None for the title of any other file. Recorded in the derived index (`evidence`)
+        by the path and the digest of the bytes, so a later draft of the same bytes, a repeated `init --plan`, parses
+        nothing: the citation table it builds reads its own record of each file."""
+        digest = hashlib.sha256(data).hexdigest()
+        key = {"path": path, "object": "sha256:" + digest}
+        cached = self.service.index.get(EVIDENCE_RECORD, key, decode=lambda value: value)
+        if cached is None:
+            document = parse_markdown(data, tables=True) if path.endswith(".md") else None
+            reading = read_parse(document) if document is not None else None
+            if reading is not None:
+                self.parsed[path] = Parsed(digest, reading)
+            found = evidence_of(path, data, reading, document.source if document is not None else None)
+            title = root_title(document) if document is not None else None
+            cached = [[[item.line, item.prefix, item.number, item.text] for item in found[0]],
+                      [[item.line, item.prefix, item.number, item.text] for item in found[1]],
+                      [[item.line, item.text, item.target, item.fragment] for item in found[2]], title]
+            self.service.index.put(EVIDENCE_RECORD, key, cached, cached)
+        dashed, spaced, links, title = cached
+        return ([declaring.Written(path, *item) for item in dashed], [declaring.Written(path, *item) for item in spaced],
+                [declaring.Linked(path, *item) for item in links]), title
 
     def titles(self, found: declaring.Folder) -> list[tuple[str, str | None]]:
         """Each markdown file of `found` by name, with its root title read in the working tree under the default
