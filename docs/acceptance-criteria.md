@@ -13489,3 +13489,45 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
   immediately before the path, with `--depth=1` written as one argument.
 - **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
   `tessr setup validate --worktree`.
+
+## AC-draft-cf59a9-2 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
+
+In a repository with a remote whose Default branch's configuration is of schema N, declares `[identity] baseline` at
+its tip T and a directory registry `spec` holding `docs/spec/SPEC-1.md` with `## 1. Errors`, and whose
+`README.md` cites `SPEC-1.1`, with a tool that reads schema N + 1 only (the schema file of N with its `schema`
+constant changed) and the commit hook installed:
+
+- **Its build and its workflow ride with it.** A commit on T changing `.tessera/registries.toml` to `schema = N + 1`
+  and nothing else of it, `src/x.py` and `.github/workflows/ci.yml` passes the hook, `check --tree staged` before it
+  is committed and `check --tree <commit>`, each exit 0, its `configuration.baseline.read_at` the judged tree.
+- **Once landed, the advance crosses it.** Landed by a merge commit L whose first parent is T, `check --tree default
+  --json`'s `configuration.baseline.effective` is L. A later commit that retitles `## 1. Errors` and rewrites its body
+  makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
+- **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
+  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2.
+- **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
+  `citations.history` and `src/x.py` moves `effective` past it.
+- **A read point of another schema covers nothing.** With that refused commit landed on the Default branch by a merge
+  that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`, and so does a
+  check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never passes
+  with no finding.
+- **It fails on the code before it.** On the build before it, the first clause is refused `E-CHECK-BUMP`,
+  "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
+  advances to; and the fifth clause reports neither code on the Citation.
+
+## AC-draft-cf59a9-3 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
+
+- **The placeholder.** Every chapter of `docs/user-guide/` and `docs/user-guide-depth/` writes the configuration's
+  schema that the build reads as `<schema>`: in its hidden steps, its examples, the blocks it shows and its prose. The
+  replay reads `<schema>` as the build's schema number before it runs a step or compares an output, and `tools/
+  guide_replay.py --write` writes `<schema>` back where the run printed that number in `schema = <n>` or `schema <n>`.
+- **No number of its own.** No chapter holds `schema = <n>` or `schema <n>` with `<n>` a number, in any block or
+  line, shown or hidden.
+- **No id the configuration's bytes decide.** The guide's replay and the manual's hold every commit id a command
+  prints (after `commit`, `head`, `at` and in a stamp) and the digest of a tree that differs to their shape, one value
+  shown for one value of the run, as they hold a Ledger head: a bump changes the bytes of every fixture's
+  configuration, and so every such id.
+- **A bump changes no chapter.** With the build's schema constant and its schema file changed to the next number,
+  and nothing else of the guide, every chapter of both folders replays with no difference.
+- **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
+  with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.

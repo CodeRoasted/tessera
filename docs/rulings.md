@@ -2486,3 +2486,132 @@ point is decided and not built.
 
 **Informs:** RUL-202; RUL-203; RUL-206; ADR-4.2; ADR-7.2; ADR-33.2.2; AC-544; AC-545;
 AC-546.
+
+## RUL-draft-cf59a9-1 — Tessera's repository lands a bump of its own schema as one commit of the configuration, its build and its tests, no document beside them, with the validation's pin moved by the same pull request
+
+**Date:** 2026-12-13.
+
+**Decision:** settles RUL-208's point 9, the four points it left open on how Tessera's source repository lands a bump
+of its own schema under its own gates.
+
+1. **The bump is one commit that changes no judged path but `.tessera/registries.toml`.** Its configuration changes
+   the `schema` line alone. Beside it, the commit carries the build that reads the new number (its schema constant
+   and schema file), the tests, and every other file outside the judged paths: `src/` but for the three paths
+   Registries declare there (`src/tessr/manual/cases`, `src/tessr/manual/examples`, `src/tessr/manual/words.md`),
+   `tests/`, `ci/`, `.github/`, `tools/`. It changes no document of a Registry, no Global registry file, nothing
+   else under `.tessera/` and no `.gitattributes`. This is the commit a user makes: the configuration and the tool
+   that reads it, together, so that no commit of the Default branch holds a configuration its own build cannot read.
+   Point (a) of RUL-208.9 is settled: the bump carries its build, and it carries no document.
+2. **A bump's crossing reads the judged paths it changes, not every file** (ADR-6.2, amended; decided, not built).
+   The advance and the read point cross a step that changes `.tessera/registries.toml` with the node keys equal and,
+   beside it, only files outside every judged path. Each half is crossed alone, a file outside the judged paths
+   holding a Citation's line and never its meaning, so the union is crossed too. The same crossing applies outside a
+   bump, to a policy change committed with a file outside the judged paths. **What breaks without it:** the build
+   refuses every commit of point 1 `E-CHECK-BUMP`, "a commit since it changes a judged path", with a `next:` that
+   declares the identity baseline the Desired state already advances to, so following it never ends. A user who
+   bumps the configuration with the pinned version of the Action in the same commit is refused the same way.
+3. **The bump carries no document, so a change of shape reaches the guide before its bump.** A bump that changes
+   a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
+   on a commit of the schema before it, which this build reads at no configuration. ADR-6.2's refusal of such a bump
+   is load-bearing (point 8 says why). Tessera's repository therefore never needs a document in its bump:
+   - **The guide states no schema number** (AC-draft-cf59a9-3). It writes the schema the build reads as
+     `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
+     examples pass with the new build unchanged.
+   - **A key moved or removed, or a file added or removed, lands as an addition, then a removal.** Before the first
+     release, the schema absorbs the new key or file (ADR-1.2), the configuration and the guide move to it, and the
+     bump removes the old one: one bump, which the guide no longer names. From the first release, the addition is a
+     bump of its own, since a released schema absorbs nothing: two bumps for one move, and a user who skips the
+     first migrates once.
+   - **A value's meaning never changes under the same spelling** in Tessera's own schema: a new meaning is a new
+     value, added, then the old value removed, the same two steps.
+   - The decision records and criteria lead the build as always, marked decided, not built; the marks that say
+     built land after the bump, as ordinary changes judged by its configuration.
+4. **The dogfood test needs nothing new** (point (b) of RUL-208.9). `clone_under_test` makes the commit under
+   test the clone's Default branch, so its `check --tree default` reads the bump's own configuration, with no bump
+   in flight in that clone, and with point 2 the advance crosses the bump and reads the identity baseline at it.
+   RUL-208.9(b)'s premise, a refusal while the Default branch is of the old schema, does not hold for that fixture.
+5. **The pins move in the bump's own pull request** (point (c)). Its second commit sets `TESSR_COMMIT` of
+   `.github/workflows/validator.yml` and of the job `drafts` of `.github/workflows/verdict.yml` to the bump's own
+   commit, the first one. Both workflows run as the Default branch holds them, so the old pin serves every run
+   until the merge, against a Default branch of the old schema, and the new pin every run after it, against the new
+   one: there is no window in which a pin and the Default branch disagree. The pull request is merged with a merge
+   commit, never squashed or rebased, so the pinned commit is in the Default branch's history, which `fetch_build`
+   requires.
+   - **The bump drafts nothing.** Every writer waits for the landing (RUL-208.4), so a Provisional id in the bump
+     could not be validated by either pin.
+   - **Its `drafts` check reads refused, and that is expected.** The old pin plans the bump's head with a tree of
+     the new schema and refuses the plan, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA` with `next: set schema = <old>`,
+     a `next:` this bump ignores. `drafts` is no required check and a refused plan counts no drafted act, so the
+     tests run in full and `verdict` waits only for the required checks and the owner's approval of `.tessera/` and
+     `.github/`.
+6. **The order** (point (d)):
+   0. **Before, once per change of shape:** the contract, decided, not built; point 2 and AC-draft-cf59a9-3 built on
+      the Default branch; the addition of point 3 landed and the guide moved to it.
+   1. **The identity baseline at the tip.** A change that declares `[identity] baseline = <the Default branch's
+      tip>`, alone, judged by the old build (`E-CHECK-BASELINE` verifies it), lands. Tessera's repository declares
+      none today.
+   2. **No judged path lands between 1 and 3.** A change of a document stops the advance before the bump's base, and
+      the bump is refused `E-CHECK-BUMP` until step 1 is made again at the new tip. A change outside the judged
+      paths may land: the advance crosses it.
+   3. **The bump's pull request,** two commits on the tip after step 1: the bump of point 1, then the pins of point
+      5. It is rebased onto the tip if the tip moves, never updated by a merge of the Default branch into it, so each
+      of its commits is a commit of the new schema made on a commit the advance reaches. Its gates: `tessera`, whose
+      Action at the merge commit fetches by RUL-208 and judges the bump by its own configuration, read at the bump;
+      `linux`, the suite with the new build, the guide replay and the dogfood included; `identity`; `verdict`.
+   4. **After the merge,** nothing is declared again: the advance crosses the merge, and the effective identity
+      baseline is the merge commit, a commit of the new schema.
+7. **What breaks if this ruling is wrong.**
+   - **The bump with a document in it,** landed past its refusal: every later identity verdict of a Citation that
+     the old-schema baseline holds passes unread. Measured below, it hid an `E-CITE-IDENTITY`.
+   - **The bump before step 1, or after a document landed since:** `E-CHECK-BUMP` on its pull request, loud.
+   - **The pins in a pull request of their own,** before the bump: the new build plans every drafting pull request
+     against a Default branch of the old schema, a writer that waits (RUL-208.4). After it: the old build cannot
+     read the Default branch, and its `tessr system fetch` refuses every validation until the pins land. Either way
+     no drafted pull request is validated for the time between the two merges.
+   - **The bump squashed or rebased on merge:** the pinned commit is in no history of the Default branch, and every
+     validation stops at `fetch_build` until a new pin lands.
+   - **The build first, or the configuration first, in two pull requests:** the Default branch holds a commit whose
+     own build cannot read its configuration, and its own Action refuses it, `E-CONFIG-SCHEMA`.
+8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not
+   built). When the effective identity baseline C is a commit whose configuration is of another schema and is not
+   carried to a read point this build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a
+   line older than its readable boundary is, and is never resolved unread. AC-draft-cf59a9-2 states it. Today such
+   a C gives those citations no lineage verdict at all.
+9. **Not chosen:**
+   - **Reading C with the bump's configuration**, so that a bump could carry its documents and be judged from C
+     overlaid with its configuration. It would be the one engine path that only Tessera's repository takes, and a
+     key outside the node keys that changes what a line cites would make it wrong in silence.
+   - **Relaxing the refusal alone**, to accept a bump on the tip whatever it changes, reading it at C. Measured
+     below, it passed the bump that rewrote a cited section with no finding.
+   - **Judging Tessera's repository with a pinned build**, the build landing as an ordinary change and the
+     configuration later, as a user upgrades. Between the two merges the build under test could not judge its own
+     repository, and the Action at the commit (`uses: ./`) would refuse the Default branch.
+   - **The pins in a later pull request:** a window with no validation (point 7).
+
+On 2026-12-13, on a copy of the repository (a bare remote holding `main` at `51fa912` and its eight ledger refs,
+never the real remote), with the build of `51fa912` and the same build reading schema 15 (its constant, its schema
+file renamed, 159 test files rewritten to the new number):
+
+- **The build as it is.** On a Default branch declaring the identity baseline at its tip, a bump carrying its build
+  and tests and no document was refused `E-CHECK-BUMP` "a commit since it changes a judged path", its `next:`
+  naming the tip the Desired state already advanced to; the same with the guide rewritten to 15 was refused the same
+  way. The guide's replay of `004-brief.md` with the new build and the old guide failed at its first step,
+  `E-CONFIG-SCHEMA`.
+- **Point 2 alone (10 lines in `baseline.py`).** The bump carrying its build and tests passed with 0 findings; the
+  bump carrying the guide too was still refused.
+- **The silent miss.** With `README.md` citing `ADR-14.1` in a commit the identity baseline advanced to, and a bump
+  that also retitled and rewrote `## 1. Context`: the refusal relaxed alone passed it with the two shape findings
+  and no `E-CITE-IDENTITY`; the same edit as an ordinary change under the old build gave `E-CITE-IDENTITY`. Landed
+  past its refusal, and again with the rewrite in a later ordinary commit, `check --tree default` gave no
+  `E-CITE-IDENTITY`, its effective identity baseline the commit of schema 14. After a bump of the configuration
+  alone, the same later commit gave `E-CITE-IDENTITY`, the effective identity baseline the bump's merge.
+- **The order, rehearsed** with point 2 and the guide's placeholder prototyped: the identity baseline declared at the
+  tip passed the commit hook and the Action, 0 findings; the bump of point 1 with the pins of point 5 passed the
+  commit hook and the Action at its merge commit, 0 findings, read at the merge commit itself. The old pin's plan of
+  the bump's head refused, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA`. The guide's and the manual's replays then
+  failed on the commit ids and tree digests their outputs show, which every bump changes, as the configuration's
+  bytes change: AC-draft-cf59a9-3 holds those to their shape too. The suite's full run on the bump is not finished.
+
+Every point is decided and not built.
+
+**Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-440; AC-draft-cf59a9-2; AC-draft-cf59a9-3.

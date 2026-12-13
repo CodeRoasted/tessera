@@ -372,10 +372,17 @@ stopped for editing a section nobody cites.
     J and such that, over every commit reachable from C and not from D, a merge's branches included, not only its
     first parent: each is a descendant of D (`git rev-list D..C` lists exactly what `git rev-list --ancestry-path
     D..C` lists), and each, read against every one of its parents, either changes no judged path, or changes no
-    file but `.tessera/registries.toml` and leaves the node keys equal: the Registry set, `[global]`, `citations.exclude`,
+    judged path but `.tessera/registries.toml` and leaves the node keys equal: the Registry set, `[global]`, `citations.exclude`,
     every Document form and every storage declaration, compared as plain TOML as `E-CHECK-BUMP` compares them
     (UGD-7.1). The second kind is the commit that declares D, a bump, or a policy change: it changes no citing line
     and no node, so it is crossed as an untouched commit is, and the advance passes the declaration itself.
+    - *Amended* on 2026-12-13 (RUL-draft-cf59a9-1, point 2; decided, not built): **the files outside the judged paths
+      ride with the configuration.** The second kind reads the judged paths a step changes, never every file: a step
+      that changes `.tessera/registries.toml` with the node keys equal and, beside it, only files outside every
+      judged path is crossed. Each half is crossed alone for its own reason, a file outside the judged paths holding a
+      Citation's line and never its meaning, so their union is too. Before it, the second kind changed no file at all
+      but the configuration, and a bump committed with its tool, its build or a workflow's pinned version, was
+      refused `E-CHECK-BUMP` whatever its baseline.
     The **judged paths** are: every Registry's storage path as the configuration at D declares it, a directory
     Registry's folder and a File registry's file, the Global registry's files included; everything
     under `.tessera/`, the configuration and the moves file included; and every `.gitattributes` file, wherever it
@@ -412,6 +419,12 @@ stopped for editing a section nobody cites.
     `next:` to declare the identity baseline at the default branch's tip, land that alone, and stage the bump on it; and a
     bump that changes the identity baseline is refused too, since it lands alone. Before the first release, a bump so
     staged meets no `E-CITE-HISTORY`; from the first release on, the reader of every released schema is kept as well.
+    - *Amended* on 2026-12-13 (RUL-draft-cf59a9-1, points 3 and 8; decided, not built): **the refusal guards a read
+      point this build reads, and a read point it cannot read is refused.** A bump that also changes a judged path
+      beside its configuration stops the advance, so once it lands C stays on a commit of the schema before it. A
+      Citation with segments that C holds is then `E-CITE-HISTORY`, as a line older than its readable boundary is,
+      never resolved unread: C covers a line only at a read point whose configuration this build reads. The bump's refusal
+      is what keeps a gated history from reaching that state.
   - **Past a judged path, moved by a reviewed line, its candidate named automatically.** Not chosen: (a) a ref the Action writes when the
     default branch's check passes: the Action would hold a token that writes `refs/tessera/*`, a secret the gate never
     needed (ADR-14), Local mode has no Action, and the ref would be one producer certifying itself outside every diff
@@ -890,6 +903,7 @@ stopped for editing a section nobody cites.
 - AC-278 — A section move renumber writes in the tree's moves file is followed in every tree that holds it, and a dropped section is refused
 - AC-295 — The Derived index holds the records of one build, under its build digest, and the engine prunes the rest without changing an answer
 - AC-313 — A full check asks whether the identity baseline is an ancestor in two git processes per request, whatever the commits since it
+- AC-draft-cf59a9-2 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
 - AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it frees
 - AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
