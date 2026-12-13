@@ -11,14 +11,16 @@ import sys
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, TesseraError, fail, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
+from ..kb import Listed
 from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, marked, shown_span,
                                withheld_reason, yes_no)
@@ -331,6 +333,21 @@ COMMANDS = _sections((
             Command("reset", "start a registry's bindings over, never giving a number twice", ("Starts a registry's bindings over, from the evidence of every number it ever", 'granted, so that no number is given twice. A reset cannot be undone. --plan', 'prints the reset, its witnesses, its floor and its digest; the reset applies', "only with --confirm, the registry's key typed, and that digest. It reads the", "default branch's configuration. It keeps a retired number retired, and does not", 'take the global registry.')),
             Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
+        ), prints=False),
+        Command("kb", "export one view of the knowledge base at a commit, or print a file", subcommands=(
+            Command("export", "write one view's knowledge base file at a commit, or --plan it",
+                    ("Writes one view of this repository's knowledge base, as the view policy file",
+                     "declares it, into one file read without git or an engine: a zip of its",
+                     "reading instructions, its nodes, its citations and its text, at the commit",
+                     "--tree names, under the clone's ledgers as last fetched. It refuses a commit",
+                     "tessr check refuses, and a citation that leaves a view whose policy is block.",
+                     "--plan writes nothing and lists, per registry, what the view shows and every",
+                     "citation that leaves it.")),
+            Command("text", "print a file as one Markdown text",
+                    ("Prints a knowledge base file as one Markdown text, its reading instructions",
+                     "and index then its text, for an agent that takes pasted text alone. It reads",
+                     "the file alone: no repository, no engine. Past 400 000 bytes it says so on",
+                     "standard error.")),
         ), prints=False),
         Command("system", "what editors, agents, shells, the commit hook and CI run", subcommands=(
             MCP, LSP,
@@ -1101,6 +1118,16 @@ def _parser() -> _Parser:
     purge.add_argument("--plan", action="store_true", help="print what the purge would do and its digest, write nothing")
     purge.add_argument("--confirm", metavar="registry", help="the registry's key, typed", kind=NONE)
     purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
+    exported = commands["kb export"]
+    exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
+    exported.add_argument("--policy", default="views.toml", metavar="file",
+                          help="the view policy file (default: views.toml)", kind=FILES)
+    exported.add_argument("--tree", default="default", kind=TREE,
+                          help="default (default), or a revision; --plan also reads worktree and staged")
+    exported.add_argument("--out", metavar="file", help="the file to write (default: <view>.kb.zip)", kind=FILES)
+    exported.add_argument("--plan", action="store_true",
+                          help="print what the view shows and every citation that leaves it, write nothing")
+    commands["kb text"].add_argument("file", help="the knowledge base file", kind=FILES)
     commands["system graph"].add_argument("--tree", default="worktree", kind=TREE,
                                           help="default, worktree (default), staged, or a revision")
     hint = commands["system hint"]
@@ -4731,6 +4758,19 @@ def main(argv: list[str] | None = None) -> int:
     return code
 
 
+def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
+    """The graph a tree's `POST /v1/graph` answers, as `tessr system graph` asks it (ADR-30.2.2), for `tessr kb export`;
+    an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
+    def read(tree: str) -> dict[str, Any]:
+        _, payload = client.request("POST", "/v1/graph", {"tree": tree})
+        if "error" in payload:
+            refused = payload["error"]
+            raise TesseraError([Diagnostic.from_json(item) for item in refused] if isinstance(refused, list)
+                               else Diagnostic.from_json(refused))
+        return payload
+    return read
+
+
 def _run(argv: list[str] | None) -> int:
     started = time.monotonic()
     _utf8_streams()
@@ -4787,6 +4827,9 @@ def _run(argv: list[str] | None) -> int:
             return EXIT_OK
         if command == "explain":
             return _explain(parser, args.word)
+        if command == "kb text":
+            from ..kb.text import text
+            return text(args)
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client)
@@ -4808,6 +4851,9 @@ def _run(argv: list[str] | None) -> int:
             return prompted(client, args, colour)
         if command == "system pre-commit":
             return _pre_commit(client, colour)
+        if command == "kb export":
+            from ..kb.export import export
+            return export(args, _graph_read(client))
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)
@@ -4828,8 +4874,11 @@ def _run(argv: list[str] | None) -> int:
         return code
     except (TesseraError, Uninstalled) as caught:
         exc = caught if isinstance(caught, TesseraError) else uninstalled(caught)
+        listing = exc.listing if isinstance(exc, Listed) else ""
         if _json_refusal(parser):
-            print(canonical_json({"error": exc.to_json(), "exit": exc.exit_code}).decode("utf-8"))
+            print(canonical_json({**(exc.extra if listing else {}), "error": exc.to_json(),
+                                  "exit": exc.exit_code}).decode("utf-8"))
         else:
             print(_colour_of(parser).errors(str(exc)), file=sys.stderr)
+            sys.stderr.write(listing)
         return exc.exit_code

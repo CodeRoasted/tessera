@@ -1,0 +1,203 @@
+"""The view policy file (ADR-30.2.4): TOML, any number of views, each a list of what it includes and excludes, what a
+Citation leaving it meets (`dangling`), whether a retired node shows its text (`history`), and the foreign scopes a
+Citation may stay open into (`open`), what a foreign Citation `check` refuses meets (`foreign_broken`), and the URL the
+file names its repository by (`repository`).
+
+A view is read in two steps. `load` refuses a file or a view whose shape is wrong before anything else is read; then
+`Selection` refuses every string that names nothing the graph declares, before anything is written. Every refusal is
+`E-KB-POLICY`, naming the view and the string or key."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass
+from typing import Any
+
+from urllib.parse import urlsplit
+
+from . import refused as kb_refused
+from ..foundation.errors import TesseraError
+
+SCHEMA = 1
+POLICIES = ("block", "remove")
+"""The `dangling` policies this exporter writes (ADR-30.2.5), `block` the default. `allow` and `redact` are decided
+there too, and wait for the card and the redaction gate this build does not write: a view that declares either is
+refused, never written as another policy."""
+HELD = ("allow", "redact")
+FOREIGN = ("block",)
+"""The `foreign_broken` policies this exporter writes (ADR-30.2.8), `block` the default: a foreign Citation `check`
+refuses refuses the export. `mark` waits for the graph to tell a foreign finding from every other one."""
+FOREIGN_HELD = ("mark",)
+KEYS = {"include", "exclude", "dangling", "history", "open", "repository", "foreign_broken"}
+EVERYTHING = "*"
+STATES_CARDED = ("retired", "removed")
+"""The states whose node, under `history = false`, shows its card and no text."""
+
+
+@dataclass(frozen=True)
+class View:
+    name: str
+    include: tuple[str, ...]
+    exclude: tuple[str, ...]
+    dangling: str
+    history: bool
+    open: tuple[str, ...]
+    repository: str | None = None
+    """The URL the file names its repository by (ADR-30.2.4), declared, never read from the clone's remote."""
+
+
+def refused(view: str, what: str, message: str, expected: str, found: str, next: str) -> TesseraError:
+    return kb_refused("E-KB-POLICY", f"view {view}: {what}", message, expected, found, next)
+
+
+def strings(view: str, key: str, value: Any) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise refused(view, key, f"{key} is no list of strings", "a list of strings", repr(value),
+                      f"write {key} = [\"…\"]")
+    return tuple(value)
+
+
+def repository(view: str, value: Any) -> str | None:
+    """The view's `repository`, an `https://` URL with a host and a path and no user information, query or fragment
+    (ADR-30.2.4), or None when the view declares none."""
+    if value is None:
+        return None
+    parts = urlsplit(value) if isinstance(value, str) else None
+    if parts is None or parts.scheme != "https" or not parts.hostname or parts.path in ("", "/") \
+            or parts.username is not None or parts.password is not None or parts.query or parts.fragment \
+            or "?" in value or "#" in value:
+        raise refused(view, "repository", "repository is no https URL with a host and a path, and no user "
+                      "information, query or fragment", "https://<host>/<path>", repr(value),
+                      'write repository = "https://<host>/<path>", as the publisher wants it read')
+    return value
+
+
+def load(data: bytes, where: str, name: str) -> View:
+    """The view `name` of the policy file whose bytes are `data`, read from `where`, its shape proved."""
+    try:
+        document = tomllib.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as cause:
+        raise kb_refused("E-KB-POLICY", where, "the policy file is no TOML", "a TOML file", str(cause),
+                         f"correct {where}") from None
+    unknown = sorted(set(document) - {"schema", "views"})
+    if unknown:
+        raise kb_refused("E-KB-POLICY", where, f"the policy file declares an unknown key: {unknown[0]}",
+                         "schema and views", unknown[0], f"remove {unknown[0]} from {where}")
+    if document.get("schema") != SCHEMA:
+        raise kb_refused("E-KB-POLICY", where, "the policy file's schema is not the one this tessr reads",
+                         f"schema = {SCHEMA}", repr(document.get("schema")), f"write schema = {SCHEMA}")
+    views = document.get("views", {})
+    if not isinstance(views, dict) or not isinstance(views.get(name), dict):
+        declared = sorted(views) if isinstance(views, dict) else []
+        raise kb_refused("E-KB-POLICY", f"view {name}", f"{where} declares no view {name}", f"[views.{name}]",
+                         ", ".join(declared) or "no view", f"declare [views.{name}] in {where}")
+    table = views[name]
+    unknown = sorted(set(table) - KEYS)
+    if unknown:
+        raise refused(name, unknown[0], f"no view key is named {unknown[0]}", ", ".join(sorted(KEYS)), unknown[0],
+                      f"write one of {', '.join(sorted(KEYS))}")
+    dangling = table.get("dangling", "block")
+    if dangling in HELD:
+        raise refused(name, "dangling", f"this tessr writes no {dangling} view yet: it writes no card and no "
+                      "redaction", " or ".join(POLICIES), repr(dangling), f"write one of {', '.join(POLICIES)}")
+    if dangling not in POLICIES:
+        raise refused(name, "dangling", f"{dangling!r} is no policy", " or ".join((*POLICIES, *HELD)), repr(dangling),
+                      f"write one of {', '.join(POLICIES)}")
+    foreign = table.get("foreign_broken", "block")
+    if foreign in FOREIGN_HELD:
+        raise refused(name, "foreign_broken", f"this tessr writes no {foreign} view yet: the graph does not tell a "
+                      "foreign finding from another", " or ".join(FOREIGN), repr(foreign),
+                      f'write foreign_broken = "{FOREIGN[0]}", or leave it out')
+    if foreign not in FOREIGN:
+        raise refused(name, "foreign_broken", f"{foreign!r} is no foreign_broken policy",
+                      " or ".join((*FOREIGN, *FOREIGN_HELD)), repr(foreign),
+                      f'write foreign_broken = "{FOREIGN[0]}", or leave it out')
+    history = table.get("history", False)
+    if not isinstance(history, bool):
+        raise refused(name, "history", "history is no boolean", "true or false", repr(history),
+                      "write history = true or false")
+    return View(name, strings(name, "include", table.get("include", [])),
+                strings(name, "exclude", table.get("exclude", [])), dangling, history,
+                strings(name, "open", table.get("open", [])), repository(name, table.get("repository")))
+
+
+@dataclass(frozen=True)
+class Selection:
+    """What a view's strings select in one graph: the Registry keys, the Entry and section addresses it includes and
+    excludes, each name read as the Address of its Global entry."""
+
+    view: View
+    registries: frozenset[str]
+    included: frozenset[str]
+    excluded_registries: frozenset[str]
+    excluded: frozenset[str]
+
+    @staticmethod
+    def of(view: View, graph: dict[str, Any]) -> Selection:
+        """The view's strings read against the graph's declarations: each refused that is no declared key, no declared
+        name, no Address of a declared prefix and not `"*"`; an `include` of a section or of a Global entry's number, an
+        `exclude` of a Global entry's number, and an `open` that names no scope of the graph's `declared_scopes`, or
+        one declared `judged = false`."""
+        kinds = {kind["registry"]: kind for kind in graph["kinds"]}
+        prefixes = {kind["prefix"]: kind for kind in kinds.values()}
+        names = {name: item["address"] for item in graph["names"] for name in item["names"]}
+        named_by = {item["address"]: item["names"][0] for item in graph["names"] if item["names"]}
+        pattern = re.compile(r"(?P<prefix>[A-Za-z][A-Za-z0-9_]*)-(?P<number>[1-9][0-9]*)(?P<section>(?:\.[^.\s]+)+)?")
+
+        def read(key: str, string: str) -> tuple[str, str]:
+            """("registry", key) or ("address", address) for one string of `include` or `exclude`."""
+            if string == EVERYTHING and key == "include":
+                return "everything", string
+            if string in kinds:
+                return "registry", string
+            if string in names:
+                return "address", names[string]
+            match = pattern.fullmatch(string)
+            if match is None or match["prefix"] not in prefixes:
+                raise refused(view.name, f"{key} {string!r}",
+                              "no declared registry key, declared name or address of a declared prefix",
+                              "a registry key, a declared name or an address", repr(string),
+                              f"correct {key}: tessr status lists the registries, tessr brief <name> a name")
+            kind = prefixes[match["prefix"]]
+            if kind.get("global"):
+                address = f"{match['prefix']}-{match['number']}"
+                said = named_by.get(address)
+                raise refused(view.name, f"{key} {string!r}", "a global entry is selected by its name, never by its "
+                              "number", "a declared name", repr(string),
+                              f"write {said!r} in its place" if said else "write the entry's name")
+            if match["section"] and key == "include":
+                raise refused(view.name, f"{key} {string!r}", "a view includes registries, entries and names, never a "
+                              "section", "a registry key, an entry or a name", repr(string),
+                              f"include {match['prefix']}-{match['number']} and exclude what it withholds")
+            return "address", string
+
+        included = [read("include", string) for string in view.include]
+        excluded = [read("exclude", string) for string in view.exclude]
+        declared = {item["scope"]: item["judged"] for item in graph["declared_scopes"]}
+        for scope in view.open:
+            if scope not in declared:
+                raise refused(view.name, f"open {scope!r}", "no scope the configuration declares",
+                              "a declared scope", ", ".join(sorted(declared, key=str.encode)) or "no declared scope",
+                              f"take {scope!r} out of open, or declare the scope")
+            if not declared[scope]:
+                raise refused(view.name, f"open {scope!r}", "the scope is declared judged = false, so no Citation "
+                              "of it is judged and open would keep none", "a judged scope", "judged = false",
+                              f"take {scope!r} out of open")
+        everything = any(kind == "everything" for kind, _ in included)
+        return Selection(
+            view,
+            frozenset(kinds) if everything else frozenset(value for kind, value in included if kind == "registry"),
+            frozenset(value for kind, value in included if kind == "address"),
+            frozenset(value for kind, value in excluded if kind == "registry"),
+            frozenset(value for kind, value in excluded if kind == "address"))
+
+    def selects(self, node: dict[str, Any]) -> bool:
+        """Whether an `include` covers the node and no `exclude` does: a Registry covers its entries and their
+        sections, an Entry its sections, a section its subsections."""
+        def covered(addresses: frozenset[str], registries: frozenset[str]) -> bool:
+            address = node["address"]
+            return node["registry"] in registries or any(
+                address == other or address.startswith(other + ".") for other in addresses)
+
+        return covered(self.included, self.registries) and not covered(self.excluded, self.excluded_registries)
