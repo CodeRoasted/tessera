@@ -16,10 +16,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support.hint import hook_answer
 from support.lsp import Session, uri_path
 from support.mcp import Mcp, declare_mcp
 from support.names import NUMBER, names_fixture, refusal
 from support.world import write_lf
+from tessr.doors import hint
 
 A = "docs/a.md"
 NAMES = "docs/names.md"
@@ -378,17 +380,15 @@ def test_a_global_address_in_a_prompt_is_in_the_address_class(world):
 
 
 def test_ac261_the_hints_notice_names_the_ledger_by_its_name(world):
-    """The hook's notice, its `systemMessage`, holds `"ledger"`, the name as the prompt wrote it, and no number; the
-    hook reads an engine that runs, so the `--json` hint, which starts one, is asked first."""
-    import json
-
+    """The hook's notice, its `systemMessage`, holds `"ledger"`, the name as the prompt wrote it, and no number. The door
+    is run as every test of what it prints runs it (`support.hint`), its deadline lifted, and made to lose its whole
+    second before it asks, as a loaded runner made it lose it (public run 48621082828, Windows, 8 workers): what it
+    prints never reads the machine's load."""
     repo = written(world)
     prompt = "what is the allocation record, the ledger?"
     assert hinted(world, repo, prompt) == [(LEDGER, "Ledger", "name", 'name "ledger"')]
-    event = {"prompt": prompt, "hook_event_name": "UserPromptSubmit", "cwd": str(repo)}
-    hook = world.tessr(repo, "system", "hint", "--hook", "claude-code", stdin=json.dumps(event).encode("utf-8"))
-    assert (hook.code, hook.err) == (0, ""), hook.out + hook.err
-    assert json.loads(hook.out)["systemMessage"] == 'tessr: 1 relevant: "ledger"', hook.out
+    answer = hook_answer(world, repo, prompt, lost=hint.DEADLINE_SECONDS)
+    assert answer["systemMessage"] == 'tessr: 1 relevant: "ledger"', answer
 
 
 # -- a row of a text-keyed file registry ----------------------------------------------------------------------------

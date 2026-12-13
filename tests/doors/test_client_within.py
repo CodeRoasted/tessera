@@ -82,6 +82,40 @@ def test_an_engine_that_is_stopping_is_looked_at_again(world):
     assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
 
 
+def read_past_the_deadline(monkeypatch) -> None:
+    """`Client._send` made to return its answer, read whole within the deadline as every socket operation is, only
+    once real time has passed the deadline: the instant a busy machine can put between reading an answer and
+    classifying it. No clock is faked."""
+    real = Client._send
+
+    def late(self, *args, deadline=None, **kwargs):
+        answer = real(self, *args, deadline=deadline, **kwargs)
+        if deadline is not None:
+            while time.monotonic() <= deadline:
+                time.sleep(deadline - time.monotonic() + 0.01)
+        return answer
+
+    monkeypatch.setattr(Client, "_send", late)
+
+
+@pytest.mark.parametrize(("answer", "expected"), [(VERSION, STARTING), (STOPPING, STARTING), (WHOLE, LATE)],
+                         ids=["another-build", "stopping", "served"])
+def test_an_answer_read_past_the_deadline_is_classified_before_it_is_late(world, monkeypatch, answer, expected):
+    """An answer read once the deadline has passed (`read_past_the_deadline`): `E-ENGINE-VERSION` and the refusal
+    `the engine is stopping` say no engine of this build served the prompt, so the outcome is `STARTING` (ADR-22.2.4);
+    an answer the engine served is `LATE`. The prompt is sent once, and no stop is sent past the deadline."""
+    repo = world.repo("repo")
+    engine = Scripted(repo, build_digest(), [answer] * LOOKS)
+    read_past_the_deadline(monkeypatch)
+    try:
+        outcome, took = within(repo)
+    finally:
+        engine.stop()
+    assert outcome == expected, f"an answer read past the deadline gave {outcome!r}, expected {expected!r}"
+    assert engine.paths == ["/v1/hint"], f"asked {engine.paths}: one prompt, and no stop past the deadline"
+    assert took >= DEADLINE_SECONDS, f"returned {took:.3f} s in, before its deadline"
+
+
 def test_a_request_not_sent_is_sent_again(world):
     """A connection the engine closes before its go-ahead is a request not sent: it is sent again at the next look,
     and at the deadline the outcome is `STARTING`."""
