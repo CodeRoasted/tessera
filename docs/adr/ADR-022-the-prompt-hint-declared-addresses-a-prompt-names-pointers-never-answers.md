@@ -645,7 +645,7 @@ clones per case, the first prompt meets three such answers:
 
   | Reason | When | Items | Note's last line |
   |---|---|---|---|
-  | `unfetched` | the clone shows no fetch of the ledgers: a remote, and no declared Registry's Ledger in the clone | none | `- partial: this clone has never fetched its ledgers, so no Address is read here: tessr system fetch` |
+  | `unfetched` | the clone shows no fetch of the ledgers: a remote, and no declared Registry's Ledger in the clone | none | `- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch` |
   | `reading` | a table computed from every document of the tree is not yet in the Derived index or in memory: the title table (section 2.1), or the Global registry's creation, which reads every document's citations | the classes that need neither | `- partial: tessr is still reading this tree's documents, so matches by name or title may be missing` |
 
   The notice ends with `partial, ledgers never fetched` or `partial, still reading`, joined to its other parts by
@@ -668,7 +668,8 @@ clones per case, the first prompt meets three such answers:
   |---|---|---|
   | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
   | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
-  | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+    | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+  | no request could reach an engine: its start was refused by the OS, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
   for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera
@@ -708,6 +709,19 @@ clones per case, the first prompt meets three such answers:
 - **A subsequence that is not one.** If the address class read without the Global registry's creation gave an item
   the whole answer would not, a partial answer would name what the whole one does not. AC-draft-a8473e-1 compares
   each partial answer's items with the whole answer's at the same tree.
+
+**Known limits** (decided on 2026-12-13).
+
+- **A Registry whose Ledger is absent in a fetched clone** is read as its projection (ADR-8.2), which reads every
+  document's citations, on the prompt's path. It stays there: the state lasts from a Registry's declaration to its
+  first `sync`, mostly in the declaring author's own clone; the read is recorded in the Derived index, so it is paid
+  once per tree and build; and a prompt it holds past the deadline prints the "did not answer within 1 000 ms" line,
+  so the hint is slow there, never silently short. Prompts sent while the first read runs start it again, as the
+  Global registry's creation did. Moving it off the prompt's path takes a third `reading` case and a line naming
+    missing addresses; it is decided when a measured clone shows the state lasting.
+- **A host where no socket can be created** gets the "cannot be reached" line on every prompt at a Tessera clone:
+  the hint never works there, and the line says so where silence said nothing.
+
 
 **Alternatives rejected.**
 

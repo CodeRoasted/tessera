@@ -3302,12 +3302,12 @@ GLOBAL-<a>?` gives `tessr: 1 relevant`, and `GLOBAL-<a> and DR-50` gives `tessr:
 
 The hook door exits 0 with empty standard error in each case: no engine running (and an engine is then running within
 the start timeout, the door having waited for it no later than its 1 000 ms deadline, decided, not built), an engine
-answering after that deadline, a refusal, an internal error of the engine, invalid JSON on standard input, a prompt that
-is not UTF-8, a missing configuration. Its standard output is empty for invalid JSON, a prompt that is not UTF-8 and a
-missing configuration; in the other cases (decided, not built) it is the absent answer's note and notice that
-AC-draft-a8473e-1 fixes, an internal error read as a refusal with its code. Its output never holds a `decision` field.
-The generated plugin hooks file declares both hooks with a `timeout` of 2 and no `onFailure`, and passes the validated
-Claude Code version's plugin validation.
+answering after that deadline, a refusal, an internal error of the engine, an engine that cannot be reached, invalid
+JSON on standard input, a prompt that is not UTF-8, a missing configuration. Its standard output is empty for invalid
+JSON, a prompt that is not UTF-8 and a missing configuration; in the other cases (decided, not built) it is the absent
+answer's note and notice that AC-draft-a8473e-1 fixes, an internal error read as a refusal with its code. Its output
+never holds a `decision` field. The generated plugin hooks file declares both hooks with a `timeout` of 2 and no
+`onFailure`, and passes the validated Claude Code version's plugin validation.
 
 The deadline is one instant, as AC-363 states it for the completion callback, which reads through the same primitive.
 Against a test engine that gives its go-ahead and then sends its answer one byte every 400 ms, for longer than the suite
@@ -13317,7 +13317,7 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
 - **Ledgers never fetched.** In a fresh clone of the fixture, before any fetch of its ledgers, the answer is
   `"partial": true`, `"partial_reason": "unfetched"`, `"missing": ["address", "name", "title", "near",
   "unresolved"]`, with no item. The note is the fixed header, then the one line `- partial: this clone has never
-  fetched its ledgers, so no Address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
+  fetched its ledgers, so no address is read here: tessr system fetch`; the notice reads `tessr: partial, ledgers
   never fetched`. After `tessr system fetch`, once the background build is complete, the same prompt gets the whole
   answer.
 - **Still reading.** With the ledgers fetched and the title table not yet built, the answer is `"partial": true`,
@@ -13340,8 +13340,11 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
     starting`;
   - against a test engine that answers after the deadline: the note `tessr system hint: no hint for this prompt:
     tessr's engine did not answer within 1 000 ms.` and the notice `tessr: no hint, engine too slow`;
-  - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
-    tessr refused it with <code>.` and the notice `tessr: no hint, <code>`.
+    - against an engine that refuses the prompt with a code: the note `tessr system hint: no hint for this prompt:
+    tessr refused it with <code>.` and the notice `tessr: no hint, <code>`;
+  - with no engine running and a start the OS refuses, and against an engine record whose engine does not prove its
+    key: the note `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` and
+    the notice `tessr: no hint, engine unreachable`.
 - **The door waits for the start it requests.** With no engine running and an engine that serves within the deadline,
   the hook prints that prompt's answer.
 - **It fails on the code before it.** On the build this criterion amends: the fresh clone's answer is `"partial":
