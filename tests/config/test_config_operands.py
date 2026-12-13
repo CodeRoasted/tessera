@@ -37,6 +37,9 @@ REFUSED_NEXT = 'set allocator.remote to the name of one of this clone\'s remotes
 TEST_OPTION = "--tessr-test-option"
 THREE = (("check",), ("system", "fetch"), ("system", "pre-commit"))
 """The three runs of each case."""
+JSON = {("check",): ("--json",), ("system", "fetch"): ("--json",), ("mint", "doc", "Next step"): ("--json",),
+        ("sync", "--plan"): ("--json",)}
+"""The runs answered as JSON: the commit hook takes no `--json`, and answers in its own lines."""
 
 
 def fetched_clone(world) -> tuple[Path, Path]:
@@ -67,11 +70,12 @@ def committed_remote(world, clone: Path, value: str) -> None:
 
 
 def runs(world, clone: Path, name: str, argvs=THREE) -> tuple[dict, Path]:
-    """Each of `argvs` run with `--json` through a fresh recording `git`, the engine stopped before and after, so that
-    the engine each run uses is one the recording `git` starts: the results by argv, and the record."""
+    """Each of `argvs` run through a fresh recording `git`, as JSON where it answers so (`JSON`), the engine stopped
+    before and after, so that the engine each run uses is one the recording `git` starts: the results by argv, and the
+    record."""
     env, log = recording(world, name)
     stop(world, clone)
-    results = {argv: world.tessr(clone, *argv, "--json", env=env) for argv in argvs}
+    results = {argv: world.tessr(clone, *argv, *JSON.get(argv, ()), env=env) for argv in argvs}
     stop(world, clone)
     return results, log
 
@@ -86,6 +90,27 @@ def errors_of(result) -> list[dict]:
         f"expected a refusal as JSON, found exit {result.code}\nstdout:\n{result.out}\nstderr:\n{result.err}"
     found = answer.get("error", answer.get("errors"))
     return found if isinstance(found, list) else [found]
+
+
+def next_lines(result) -> list[str]:
+    """Every `next:` a run answers: each `"next"` of its JSON, at any depth, and each `next:` line it prints."""
+    found = [line.strip() for line in (result.out + result.err).splitlines() if line.strip().startswith("next:")]
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            found.extend(str(value) for key, value in node.items() if key == "next")
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    for text in (result.out, result.err):
+        try:
+            walk(json.loads(text))
+        except ValueError:
+            pass
+    return found
 
 
 CODES = {("check",): "E-CONFIG-SCHEMA", ("system", "fetch"): "E-CONFIG-SOURCE"}
@@ -113,6 +138,8 @@ def refused_before_git(world, clone: Path, value: str, case: str) -> None:
     results, log = runs(world, clone, case)
     for argv in THREE[:2]:
         refused_at_the_key(case, argv, results[argv], value)
+    echoed = [line for line in next_lines(results[THREE[2]]) if value in line]
+    assert echoed == [], (case, "the commit hook's next: names the value", echoed)
     assert holding(log, value) == [], (case, holding(log, value))
     assert recorded(log), f"{case}: the recording git recorded nothing, so it proves nothing"
 
@@ -139,6 +166,30 @@ def test_ac561_a_name_git_cannot_write_as_a_ref_component_is_refused_before_git(
         world.git(clone, "checkout", "-q", "HEAD~1", "--", ".tessera/registries.toml")
         world.git(clone, "commit", "-q", "--no-verify", "-am", "back to origin")
     assert json.dumps("a\u0007b", ensure_ascii=False) == '"a\\u0007b"'
+
+
+def test_ac561_the_commit_hook_refuses_the_name_on_a_branch_that_never_held_a_configuration(world):
+    """On an orphan branch whose index holds only `notes.txt`, the configuration untracked in the working tree and
+    naming `--tessr-test-option`: `system pre-commit` refuses `E-CONFIG-SOURCE` at `allocator.remote` with the one
+    message and the fixed `next:`, no line of its answer holding the value, and records no argument holding it."""
+    _, clone = fetched_clone(world)
+    world.git(clone, "checkout", "-q", "--orphan", "side")
+    world.git(clone, "rm", "-q", "-r", "--cached", ".")
+    path = clone / ".tessera/registries.toml"
+    text = path.read_text("utf-8")
+    assert text.count('remote = "origin"') == 1, text
+    write_lf(path, text.replace('remote = "origin"', f"remote = {json.dumps(TEST_OPTION)}"))
+    write_lf(clone / "notes.txt", "notes\n")
+    world.git(clone, "add", "notes.txt")
+    results, log = runs(world, clone, "orphan-hook", (("system", "pre-commit"),))
+    result = results[("system", "pre-commit")]
+    assert result.code == 1, (result.out, result.err)
+    assert f"error[E-CONFIG-SOURCE]: {AT_KEY}: {REFUSED_MESSAGE};" in result.err, result.err
+    assert f"next: {REFUSED_NEXT}" in result.err, result.err
+    assert [line for line in (result.out + result.err).splitlines() if TEST_OPTION in line and
+            not line.lstrip().startswith(("found", "tessr: error"))] == [], result.err
+    assert holding(log, TEST_OPTION) == [], holding(log, TEST_OPTION)
+    assert recorded(log), "the recording git recorded nothing, so it proves nothing"
 
 
 def test_ac561_a_name_the_clone_does_not_have_is_refused_before_any_network(world):
@@ -185,8 +236,8 @@ def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
     lines_before = log_file.read_text("utf-8").count('"-y"') if log_file.exists() else 0
     after, log = runs(world, clone, "with", argvs)
     for argv in argvs:
-        assert (after[argv].code, after[argv].out) == (before[argv].code, before[argv].out), \
-            (argv, before[argv].out, after[argv].out, after[argv].err)
+        assert (after[argv].code, after[argv].out, after[argv].err) == \
+            (before[argv].code, before[argv].out, before[argv].err), (argv, before[argv], after[argv])
     incidental = {arg for argv in recorded(without) for arg in argv if "-y" in arg}
     stray = [argv for argv in recorded(log)
              if any("-y" in arg and arg not in incidental and not arg.startswith(("remote.", "refs/")) for arg in argv)]

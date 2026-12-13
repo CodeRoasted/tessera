@@ -104,7 +104,7 @@ SCOPE_REFUSED = ("http://example.invalid/kb.git", "git://example.invalid/kb.git"
                  "ext::sh", "fd::0", "helper::example.invalid/kb", "../kb.git", "kb.git", "~/kb.git", TEST_OPTION,
                  "-x:kb.git", "git@-x:kb.git", "ssh://-x/kb.git", "https://-x/kb.git", "https://example.invalid/k\u0007b",
                  "file://srv/kb.git", "file://", "https://", "ssh://", "", "host:", "HTTPS://example.invalid/kb.git",
-                 "https://user@-x/kb.git")
+                 "https://user@-x/kb.git", "path/to:kb.git", "./kb:git", "../up:kb.git")
 WINDOWS_ACCEPTED = ("C:\\srv\\kb.git", "C:/srv/kb.git", "\\\\server\\share\\kb.git", "file://C:/srv/kb.git")
 
 
