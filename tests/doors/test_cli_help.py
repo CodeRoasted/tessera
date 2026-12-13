@@ -43,7 +43,7 @@ SECTIONS = (
 COMMANDS = tuple(name for _, names in SECTIONS for name in names)
 SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "agents", "horizon", "clear"), "fix": ("renumber", "confirm", "name"),
                "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
-               "kb": ("export", "text"),
+               "kb": ("export", "verify", "text"),
                "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
                           "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
@@ -258,7 +258,7 @@ def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(wo
                 f"four spaces, {sub} padded to 10 characters, two spaces, then its text: {line!r}"
     assert not any(line.startswith("    ") for line in every
                    if every.index(line) < every.index("Start a repository:")), "no subcommand line above the commands"
-    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 31, every
+    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 32, every
 
 
 ACTIONS = {("system", "mcp"): ("close", "open", "status"), ("system", "engine"): ("status", "stop"),

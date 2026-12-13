@@ -334,7 +334,7 @@ COMMANDS = _sections((
             Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
-        Command("kb", "export one view of the knowledge base at a commit, or print a file", subcommands=(
+        Command("kb", "export one view of the knowledge base, verify or print a file", subcommands=(
             Command("export", "write one view's knowledge base file at a commit, or --plan it",
                     ("Writes one view of this repository's knowledge base, as the view policy file",
                      "declares it, into one file read without git or an engine: a zip of its",
@@ -343,6 +343,12 @@ COMMANDS = _sections((
                      "tessr check refuses, and a citation that leaves a view whose policy is block.",
                      "--plan writes nothing and lists, per registry, what the view shows and every",
                      "citation that leaves it.")),
+            Command("verify", "check a file: its digest, its members and its signature",
+                    ("Checks a knowledge base file as the engine's import checks it, reading the",
+                     "file alone: the zip whole, each member's size before it is inflated, and each",
+                     "member's SHA-256 against its manifest. It prints the file's SHA-256 and its",
+                     "content identity. --expect refuses a file whose SHA-256 is another; --trust",
+                     "verifies its signature under that trust file and prints its publisher.")),
             Command("text", "print a file as one Markdown text",
                     ("Prints a knowledge base file as one Markdown text, its reading instructions",
                      "and index then its text, for an agent that takes pasted text alone. It reads",
@@ -1128,6 +1134,14 @@ def _parser() -> _Parser:
     exported.add_argument("--plan", action="store_true",
                           help="print what the view shows and every citation that leaves it, write nothing")
     commands["kb text"].add_argument("file", help="the knowledge base file", kind=FILES)
+    verified = commands["kb verify"]
+    verified.add_argument("file", help="the knowledge base file", kind=FILES)
+    verified.add_argument("--expect", metavar="sha256", help="the file's SHA-256 expected: refuse any other",
+                          kind=NONE)
+    verified.add_argument("--trust", metavar="file", help="the trust file to verify its signature under", kind=FILES)
+    verified.add_argument("--max-load-bytes", type=int, metavar="n",
+                          help="the bytes one member may inflate to (default: the trust file's, else 268435456)",
+                          kind=NONE)
     commands["system graph"].add_argument("--tree", default="worktree", kind=TREE,
                                           help="default, worktree (default), staged, or a revision")
     hint = commands["system hint"]
@@ -4830,6 +4844,9 @@ def _run(argv: list[str] | None) -> int:
         if command == "kb text":
             from ..kb.text import text
             return text(args)
+        if command == "kb verify":
+            from ..kb.verify import verify
+            return verify(args)
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client)

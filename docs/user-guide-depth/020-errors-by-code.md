@@ -296,8 +296,9 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 
 ### 3.12. The knowledge base
 
-The codes of `tessr kb`, which exports one view of the repository's knowledge base at a commit and prints a knowledge
-base file. Nothing is written when an export is refused.
+The codes of `tessr kb`, which exports one view of the repository's knowledge base at a commit, verifies and prints a
+knowledge base file, and of an engine that serves an imported knowledge base. Nothing is written when an export is
+refused.
 
 | Code | When | Exit |
 |---|---|---|
@@ -308,8 +309,17 @@ base file. Nothing is written when an export is refused.
 | `E-KB-SCOPE` | a scope the view's `open` names, which the exported tree cites, was never fetched, so its open citations could never bind; `next:` `tessr system fetch`, or take the scope out of `open` | 1 |
 | `E-KB-DANGLING` | a view whose `dangling` is `block` has citations that leave it: each is listed after the refusal, grouped as `--plan` groups them, and under `--json` in `groups`; `next:` the plan, then an `include` of their targets or another policy | 1 |
 | `E-KB-RESIDUE` | what the view withholds stands in shown text where no cut reaches it: a withheld Entry's file name outside every Citation and every withheld section, or a title a cut stands in whose words its heading line does not hold; each place is listed after the refusal, its root, file, line and literal, and under `--json` in `residue`; `next:` rewrite those lines, or widen the view | 1 |
-| `E-KB-MEMBER` | `tessr kb text` of a file that cannot be read, is no zip archive, or whose members are not a knowledge base file's five in order | 1 |
-| `E-KB-FORMAT` | `tessr kb text` of a file whose first member is not `manifest.json`, or whose manifest states no format this build reads | 1 |
+| `E-KB-MEMBER` | `tessr kb verify` or `tessr kb text` of a file that cannot be read, is no zip archive, or is not exactly its five members in order, contiguous from byte 0: bytes before the first member or between members, a member not named, two members of one name, an archive comment, a data descriptor; a member whose declared size passes the load bound, `--max-load-bytes` or the trust file's `max_load_bytes`, 256 MiB by default, checked before it is inflated, naming the member and the bound; a member whose size in the zip differs from the manifest's, inflating stopped at the declared size; a member whose SHA-256 differs from the manifest's, naming it | 1 |
+| `E-KB-FORMAT` | `tessr kb verify` or `tessr kb text` of a file whose first member is not `manifest.json`, naming the member found, or whose manifest states no format this build reads, naming the number read and the number this build reads | 1 |
+| `E-KB-REQUIRES` | the file's manifest `requires` a feature this build does not implement, naming it, or lists no `requires`; a key no required feature covers is read past | 1 |
+| `E-KB-EXPECT` | `tessr kb verify --expect` of a file whose SHA-256 is another, naming both; checked before any member is read | 1 |
+| `E-KB-SIGNATURE` | under a trust file, a part no pinned key verifies, naming the file and why: no signature beside it (`<name>.manifest.json.sig` in place of `.zip`), a signature no pinned key verifies (other bytes, another namespace than `tessera-kb`, a key no team pins or that is not Ed25519), or a key whose `scopes` leave out the part's scope; a file of the knowledge folder that `[files."<name>"]` marks `trusted = true` is read unsigned, its publisher `trusted` | 1 |
+| `E-KB-TRUST` | the trust file cannot be read, is no TOML, states no `schema = 1`, holds a key its schema does not declare at any level, a team with no `key`, a key line that is not Ed25519, a value of the wrong type, a `not_before` that is no `YYYY-MM-DD` date, a `max_load_bytes` that is no positive integer, or an `[mcp]` key or value the configuration's `[mcp]` table does not accept; location = the trust file and the line; nothing is served | 1 |
+| `E-KB-STALE` | the part's commit date, `committed`, is a day before the trust file's `not_before`, naming both dates; the date is compared with the file's, never with a clock | 1 |
+| `E-KB-READONLY` | over an imported knowledge base, a row that writes or reads a working tree, `check` among them: "this engine serves an imported knowledge base, which is read-only, and no repository is here"; `expected` `a clone of the repository`, `found` the knowledge folder, `next:` naming the part's repository from `tessr status`; for `check`, each part was judged at its export | 1 |
+| `E-KB-ABSENT` | over an imported knowledge base, an Address, a section or a name the file holds no node or name for: `<argument> is not in this knowledge base: its repository never allocated it, or this file's view does not show it`; `next:` naming `hint`, `find` and `list` | 1 |
+| `E-KB-IN-CLONE` | a knowledge folder named by `--kb` inside a clone, or the door's `import` called over a clone; `next:` run outside the clone, or cite the other repository through a scope | 1 |
+| `E-KB-MERGE` | files of the knowledge folder that cannot be served together: two parts of one scope, two parts of one identity the trust file does not mark `same_repository = true`, a scope a foreign Citation writes naming another part than its target, a rename naming no part, or a `home` naming no part's scope; naming the files | 1 |
 
 ## 4. The engine's refusals in detail
 

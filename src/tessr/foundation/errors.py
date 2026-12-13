@@ -1117,11 +1117,47 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-MEMBER": Code(
         EXIT_REFUSED,
-        "The file is not a knowledge base file: it cannot be read, is no zip archive, or its members are not the five in order. Name the file tessr kb export wrote.",
+        "The file is not a whole knowledge base file: it cannot be read, is no zip archive, holds other bytes or members than its five in order, a member past the load bound, or a member whose size or SHA-256 differs from its manifest's. Name the file tessr kb export wrote.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-FORMAT": Code(
         EXIT_REFUSED,
         "The knowledge base file is of a format this build does not read. Read it with a tessr that reads it, or export it again.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-REQUIRES": Code(
+        EXIT_REFUSED,
+        "The knowledge base file requires a feature this build does not implement, so it would misread the file. Read it with a tessr that implements it.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-EXPECT": Code(
+        EXIT_REFUSED,
+        "The knowledge base file's SHA-256 is not the digest --expect pinned. Download the file again, or pin the digest its publisher printed.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-SIGNATURE": Code(
+        EXIT_REFUSED,
+        "No key the trust file pins verifies the part's signature: it has none, a key no team pins signed it, or the key's scopes leave out the part's scope. A file of the knowledge folder is read unsigned only when the trust file marks it trusted.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-TRUST": Code(
+        EXIT_REFUSED,
+        "The trust file holds a key its schema does not declare, a team with no key, a key that is not Ed25519, or a value it does not accept, so nothing is served. Correct the line it names.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-STALE": Code(
+        EXIT_REFUSED,
+        "The part's commit is older than the trust file's not_before date, so it is left out. Download a newer file of that part.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-READONLY": Code(
+        EXIT_REFUSED,
+        "This engine serves an imported knowledge base, which is read-only, and no repository is here. Run the command in a clone of the part's repository.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-ABSENT": Code(
+        EXIT_REFUSED,
+        "What was asked is not in this knowledge base: its repository never allocated it, or this file's view does not show it. Look it up with hint, find or list.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-IN-CLONE": Code(
+        EXIT_REFUSED,
+        "A knowledge folder was named, or a file imported, inside a clone, which the engine serves itself. Run outside the clone, or cite the other repository through a scope.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-MERGE": Code(
+        EXIT_REFUSED,
+        "Files of the knowledge folder cannot be served together: two parts of one scope or of one identity not declared same_repository, a scope a citation writes naming another part, or a rename naming no part. Rename a part in the trust file.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
 }
 
