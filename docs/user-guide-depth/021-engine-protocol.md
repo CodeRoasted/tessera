@@ -187,7 +187,7 @@ The class decides what a client sends again (section 7) and how the engine runs 
 
 | Class | A read or a side effect |
 |---|---|
-| read | A read, whatever its body. A read writes no file of the tree, no index, no Ledger (a Registry's record of the numbers it granted, UG-17) and no branch. It may fill the Derived index (UG-19.2), which is a cache and holds no state. The lazy fetch of `check`, `brief` or `resolve` moves the clone's view of the remote: the fetched refs of the ledgers, the reset refs and the floors, and the high-water marks. |
+| read | A read, whatever its body. A read writes no file of the tree, no index, no Ledger (a Registry's record of the numbers it granted, UG-17) and no branch. It may fill the Derived index (UG-19.2), which is a cache and holds no state. The lazy fetch of `check`, `brief` or `resolve`, and the session's fetch `POST /v1/session` queues (UGD-6.8.5), move the clone's view of the remote: the fetched refs of the ledgers, the reset refs and the floors, and the high-water marks. |
 | plan | A read when the body carries `"plan": true` and no `"staged_if_policy": true`; a side effect otherwise. With both, the engine runs the plan on its serial queue: a side effect to the client, never the act. |
 | effect | A side effect, whatever its body. `converge` and `sync` fetch into the clone's refs even to plan. |
 
@@ -213,7 +213,7 @@ names. `tessr system fetch` and `tessr sync` wait for the lock.
 ### 6.3. What a door may call
 
 A door calls only read rows, those its column names: the MCP door's eleven endpoints (UG-6.4), and the Prompt hint's
-`POST /v1/hint`.
+`POST /v1/hint` and `POST /v1/session`.
 
 A request carrying a door's header to any other method and path is refused before it is queued, `E-MCP-READONLY` or
 `E-HINT-READONLY`. Its `expected` lists the door's rows in the table's order, each written `METHOD path`. A client that
@@ -335,6 +335,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `POST /v1/check` | read | MCP | `tessr check` |
 | `POST /v1/graph` | read | | `tessr system graph [--tree <tree>]`, `worktree` by default |
 | `POST /v1/hint` | read | Prompt hint | `tessr system hint` |
+| `POST /v1/session` | read | Prompt hint | `tessr system hint --session` |
 | `POST /v1/locate` | read | | |
 | `POST /v1/complete` | read | | |
 | `POST /v1/citations` | read | | |
@@ -550,6 +551,10 @@ The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> 
 The request is `{"text", "tree": "worktree"}`. The answer is `{"coordinate", "items": [{"address", "title", "class",
 "span", "why", "superseded_by", "cut", "anchor", "global"?}], "not_shown", "partial", "partial_reason", "missing"}`
 (`tessr help system hint`, UGD-6.8.4).
+
+`POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
+the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the
+session's fetch is queued or running, and `{"coordinate", "fetch": null}` when nothing is queued.
 
 ### 13.13. `POST /v1/locate`
 

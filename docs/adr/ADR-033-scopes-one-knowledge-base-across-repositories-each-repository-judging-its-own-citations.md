@@ -117,6 +117,21 @@ public repository exists.
 - **Declared in the configuration**, shared by the team: `[scopes.<scope>] url = "<git URL>"`, one table per
   scope this repository may cite. A token of a scope no table declares, other than the repository's own, is refused
   `E-CITE-SCOPE`, `next:` naming the table to add.
+  - **The URL's forms** (*amended* on 2026-12-13; decided, not built): `https://…`; `ssh://…`, and git's short form
+    `[<user>@]<host>:<path>`, with no `/` before its first `:`, each with a host that does not begin with `-`; an
+    absolute local path, `/…`, and on Windows `<drive>:\…`, `<drive>:/…` or `\\<server>\…`; and `file://` followed
+    by an absolute path. The value holds no control character and does not begin with `-`. Any other value is refused
+    `E-CONFIG-SCHEMA` at `scopes.<scope>.url`, `expected` `an https or ssh URL, or an absolute local path`, `found`
+    the value as a JSON string: `http://` and `git://` among them, an address `<transport>::…`, and a relative path.
+    The scope's fetch writes `--end-of-options` before the URL (ADR-29.2.4). The forms hold for every schema that
+    admits `[scopes]`, with no bump.
+  - **Why these forms.** The URL is written in a commit, and the lazy fetch runs it without the user typing it. Over
+    plain http or the git protocol, the network can rewrite the foreign Ledgers a check judges by; an address
+    `<transport>::` starts a remote helper the commit chooses; and a relative path is read from the scope's store,
+    `$GIT_DIR/tessera/scopes/<scope>.git`, where git runs, never from the clone's root, so it never named what its
+    writer meant.
+  - **What breaks if this is wrong.** A scope served only over plain http or the git protocol must move to https or
+    ssh before a clone can fetch it, and a configuration that declares one is refused until it does.
 - **A schema of its own.** No schema before it admits `project.scope` or `[scopes]`, so both arrive with the next
   free schema number when the build that reads them lands, its bump alone (ADR-1.2): 13, after the horizon's 12 and
   before debt's 14, in the order the builds land. A build that lands before it takes that number, and this one the
@@ -582,3 +597,4 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
 - AC-525 — A scope declared with judged = false is never fetched or judged: a token after it is one span that cites nothing, check counts it, and a scope no table declares stays refused
 - AC-528 — A foreign Address written without a separator is read only after a declared scope, and is judged by that scope's configuration
 - AC-545 — A foreign Address written with a space is read after a declared scope, judged by that scope's configuration, and is that scope's token after one not judged
+- AC-562 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options

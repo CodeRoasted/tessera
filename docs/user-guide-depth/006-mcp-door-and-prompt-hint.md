@@ -616,3 +616,36 @@ no answer comes, it prints one JSON object of one note line and one notice:
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
 no Tessera clone.
+
+### 8.5. The session's fetch
+
+A fresh `git clone` holds no Ledger, so its hint answers `unfetched`. The session's start, `tessr system hint --hook
+claude-code --session`, fetches the ledgers of such a clone once, in the background, so the first prompts get the
+`reading` answer, then the whole one.
+
+- **When.** The hook waits for the clone's engine within its deadline of 1 000 ms and asks it with `POST /v1/session`.
+  The engine queues the fetch only in remote mode, when no declared Registry's Ledger is in the clone, and when the
+  configuration's `[allocator] remote` names a remote of the clone's own git configuration. In Local mode, and in a
+  clone whose ledgers were fetched, nothing is queued. On one engine, a fetch that succeeded is never queued again.
+- **What it fetches.** The ledgers, the reset refs and the floors of that remote, in one atomic fetch into the clone's
+  view, as a command's lazy fetch does: never a branch, a tag or a foreign Scope. It writes refs under
+  `refs/tessera/` alone.
+- **Never waited on.** The engine answers before the fetch runs, and the fetch runs on the engine's serial queue within
+  5 s of its queuing. A fetch that fails or runs out of time starts the lazy fetch's pause (UGD-7.1): for 60 s neither
+  the session's fetch nor a command's lazy fetch runs, and `tessr system fetch` still fetches.
+- **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt and askpass are off, and Git
+  Credential Manager runs with `GCM_INTERACTIVE=never`. A credential a helper gives silently is used; one that needs
+  you fails the fetch, and the hint's `unfetched` line still names `tessr system fetch`.
+- **Who asks.** `tessr system hint --session` alone. The prompt's hook, the MCP door and the language server never
+  fetch.
+
+When the fetch is queued, the session prints one note and one notice; `<remote>` is the remote's name, cut at 32 bytes,
+never its URL:
+
+| | `additionalContext` | `systemMessage` |
+|---|---|---|
+| in the clone | `tessr: this clone has never fetched its ledgers; tessr is fetching them from its remote <remote> in the background. Until that ends, the prompt hint names no address and says so.` | `tessr: fetching this clone's ledgers from <remote>` |
+| at a folder above it (UGD-6.8.3) | the folder's note, one space, then the note above | `tessr: reading the Tessera clone <clone>, below this folder; fetching its ledgers from <remote>` |
+
+The notice above the clone holds at most 96 bytes: the remote's name is cut first, down to `…`, then the clone's. When
+nothing is queued, or the engine has not answered by the deadline, the session prints what it prints without the fetch.
