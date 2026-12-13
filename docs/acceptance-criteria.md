@@ -3324,10 +3324,10 @@ prompt's text appears in no file under the git directory afterwards. A hint may 
 the Judged tree's documents alone, keyed by their content, and a record already present is byte-unchanged; once the
 records for the tree exist, a hint leaves the records byte-unchanged. When the documents without records exceed 256 KiB,
 or (decided, not built) the Global registry's creation the answer needs is not in the Derived index, the answer is
-partial, as AC-559 states; byte-identity is of whole answers, and of partial answers with the same
-`"partial_reason"` and `"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint`
-is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row of the engine's endpoint table, and
-a path the engine does not serve.
+partial, as AC-559 states; byte-identity is of whole answers, and of partial answers with the same `"partial_reason"`
+and `"missing"`. A request carrying the hint's door header to any method and path but `POST /v1/hint`, and `POST
+/v1/session` (decided, not built), is refused `E-HINT-READONLY`, whatever its body, and changes nothing: each other row
+of the engine's endpoint table, and a path the engine does not serve.
 
 ## AC-205 — The Prompt hint's latency is measured
 
@@ -13351,3 +13351,39 @@ hint --hook claude-code`. Its whole answer is `DOC-1`, class `address`; `LEX-1`,
 - **It fails on the code before it.** On the build this criterion amends: the fresh clone's answer is `"partial":
   false`, with `DOC-1` of class `unresolved`; "show me the brief of a commit" alone prints nothing while the title
   table is being built; and the hook door with no engine running prints nothing.
+
+## AC-draft-b353cd-1 — The session start fetches a clone's ledgers from its own remote, once, when it never fetched them, and says so
+
+Decided, not built: the session's start fetches the ledgers of a clone that never fetched them.
+
+The fixture is a bare remote `origin` holding a repository with a directory Registry `doc`, prefix `DOC`, whose `DOC-1`
+is granted on the remote's Ledger, and a branch `other` and a tag `t1` no clone has; a fresh `git clone` of it; and a
+second remote, `mirror`, holding the same commits and no ledger. A test askpass program and a test credential helper
+each record every call. The hook is `tessr system hint --hook claude-code --session`, run in the clone, then the prompt
+hook with "see DOC-1".
+- **Queued once, never waited on.** With the clone fresh, the session hook exits 0 within its 1 000 ms deadline plus
+  the time to print, with empty standard error, and prints the note `tessr: this clone has never fetched its ledgers;
+  tessr is fetching them from its remote origin in the background. Until that ends, the prompt hint names no address
+  and says so.` and the notice `tessr: fetching this clone's ledgers from origin`. Against a remote that answers the
+  fetch only after 3 s, the hook has exited before the fetch ends. Once the fetch has ended, the clone holds the
+  remote's ledger refs in its view, the prompt hook's answer is no longer `unfetched`, and `DOC-1` is an item once the
+  hint is whole.
+- **Only the ledgers, only from the clone's own remote.** After the fetch, the clone holds no ref of `other`, no tag
+  `t1`, and its branches, index, working tree and git configuration are byte-unchanged. With `[allocator] remote`
+  naming `upstream`, a remote the clone does not have, nothing is fetched and the session prints nothing. With a
+  declared scope whose URL is `mirror`'s, no fetch reaches `mirror`.
+- **Never twice, never in Local mode.** A second session start after a successful fetch prints nothing and runs no
+  git fetch; so does a session start in a clone in Local mode.
+- **Silent failure, stated by the hint.** With the remote unreachable, the session hook prints its note and notice,
+  exits 0, and the next prompt's answer is `"partial_reason": "unfetched"` with its line naming `tessr system fetch`;
+  a session start within the next 60 s on the same engine queues nothing and prints nothing.
+- **Nothing interactive.** With the remote requiring a credential, neither the askpass program nor the credential
+  helper is called in an interactive mode, `GCM_INTERACTIVE` reads `never` in the fetch's environment, and the fetch
+  fails silently.
+- **The door's one write.** `POST /v1/session` with the hint's door header is answered, and every other
+  side-effecting request with that header is still refused `E-HINT-READONLY`.
+- **Above the clone.** Started in a folder holding the clone as its one Tessera clone below, the session prints the
+  folder's note first and the fetch's sentence after it, separated by one space, and one notice joining both by `; `,
+  within 96 bytes.
+- **It fails on the code before it.** On the build this criterion amends, the fresh clone's session hook prints nothing
+  and the clone holds no ledger ref after it.
