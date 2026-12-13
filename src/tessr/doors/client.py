@@ -845,21 +845,31 @@ class Client:
         its lock is released; an engine that answers that it is stopping, or a request it was not sent, is looked at
         again. Between two looks it waits on what the start and the stop give it (`_Waker`), `POLL_SECONDS` at most.
         No socket operation waits past the deadline (ADR-31.2.7); an answer read after it, or lost, is `LATE`; no
-        engine of this build served by it, `STARTING`."""
+        engine of this build served by it, `STARTING`. `UNREACHABLE` when no request can reach an engine: no socket can
+        be created, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or, at the deadline, the engine `engine.json`
+        names did not prove its key at the last look, by its answer (`Unproven`) or by a record that names no key
+        (`keyed`)."""
         if not self._can_reach():
             return UNREACHABLE
         waker = _Waker()
         started = stopped = False
+        absent = STARTING
         try:
             while time.monotonic() < deadline:
+                absent = STARTING
                 if not self.engine_running():
                     if not started:
                         started = True
-                        self._start(waker)
+                        if not self._started(waker):
+                            return UNREACHABLE
                     waker.pause()
                     continue
                 endpoint = self.endpoint()
-                if endpoint is None or not keyed(endpoint):
+                if endpoint is None:
+                    waker.pause()
+                    continue
+                if not keyed(endpoint):
+                    absent = UNREACHABLE
                     waker.pause()
                     continue
                 if other_build(endpoint):
@@ -871,6 +881,10 @@ class Client:
                     return LATE
                 try:
                     status, payload = self._send(endpoint, method, path, body, timeout=remaining, deadline=deadline)
+                except Unproven:
+                    absent = UNREACHABLE
+                    waker.pause()
+                    continue
                 except NotSent:
                     waker.pause()
                     continue
@@ -887,11 +901,22 @@ class Client:
                     waker.pause()
                     continue
                 return status, payload
-            return STARTING
+            return absent
         except Uncreated:
             return UNREACHABLE
         finally:
             waker.close()
+
+    def _started(self, waker: _Waker) -> bool:
+        """The engine start `within` requests, the engine given `waker`'s pipe (`_start`): False when the OS refuses it
+        (`E-ENGINE-UNREACHABLE`); any other refusal propagates."""
+        try:
+            self._start(waker)
+        except TesseraError as error:
+            if [diagnostic.code for diagnostic in error.diagnostics] == ["E-ENGINE-UNREACHABLE"]:
+                return False
+            raise
+        return True
 
     def _stop_once(self, endpoint: dict[str, Any], waker: _Waker, deadline: float) -> bool:
         """`shutdown` sent to an engine of another build, not waited for past `deadline`, its connection's end watched

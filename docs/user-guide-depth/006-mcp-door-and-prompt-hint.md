@@ -608,6 +608,7 @@ no answer comes, it prints one JSON object of one note line and one notice:
 | no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this clone is starting.` | `tessr: no hint, engine starting` |
 | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
 | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
+| no request could reach an engine: the OS refused its start, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
 no Tessera clone.

@@ -63,6 +63,9 @@ LATE = "late"
 """An absent answer's case: the engine did not answer the hook door by its deadline (ADR-22.2.4)."""
 REFUSED = "refused"
 """An absent answer's case: the engine refused the prompt with a code (ADR-22.2.4)."""
+UNREACHABLE = "unreachable"
+"""An absent answer's case: no request could reach an engine, its start refused by the OS, no socket created, or the
+engine that answered not proving its key (ADR-22.2.4)."""
 ABSENT_LEAD = "tessr system hint: no hint for this prompt: "
 GLOBAL = "global"
 """The key marking a global entry's item (ADR-23.2.10): the note and the notice name it by its primary name, in double
@@ -249,11 +252,13 @@ def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None =
 def absent_output(case: str, deadline_ms: int, code: str | None = None) -> dict[str, Any]:
     """Claude Code's `UserPromptSubmit` answer when no answer reached the hook door (ADR-22.2.4): one note line and one
     notice saying why, `case` one of `STARTING`, `LATE` (`deadline_ms` the door's deadline, its thousands set apart by
-    a space) and `REFUSED` (`code` the refusal's code)."""
+    a space), `UNREACHABLE` and `REFUSED` (`code` the refusal's code)."""
     if case == STARTING:
         why, part = "tessr's engine for this clone is starting.", "engine starting"
     elif case == LATE:
         why, part = f"tessr's engine did not answer within {deadline_ms:,} ms.".replace(",", " "), "engine too slow"
+    elif case == UNREACHABLE:
+        why, part = "tessr's engine for this clone cannot be reached.", "engine unreachable"
     else:
         why, part = f"tessr refused it with {code}.", code
     return {"systemMessage": f"tessr: no hint, {part}",

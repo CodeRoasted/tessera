@@ -7,8 +7,8 @@ deadline (`Client.within`). `--session` (`SessionStart`) requests that start wit
 Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard input, sends
 its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, and prints one JSON object: the notice as `systemMessage`,
 the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). A whole answer with no item prints nothing; a
-partial one says so and why; at a Tessera clone, no answer by the deadline, or a refusal, prints one line saying why
-(`notes.absent_output`, ADR-22.2.4). It prints nothing for standard input that is not the hook's JSON, a prompt that is
+partial one says so and why; at a Tessera clone, no answer by the deadline, an engine that cannot be reached, or a
+refusal, prints one line saying why (`notes.absent_output`, ADR-22.2.4). It prints nothing for standard input that is not the hook's JSON, a prompt that is
 not a string, and a folder that is no Tessera clone. It never prints a `decision`."""
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen,
 DEADLINE_SECONDS = 1.0
 CLAUDE_CODE = "claude-code"
 PATH = "/v1/hint"
-ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE}
+ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE, UNREACHABLE: notes.UNREACHABLE}
 """The absent answer's case (`notes.absent_output`) of each way `Client.within` gets no answer at a Tessera clone."""
 
 
@@ -45,7 +45,7 @@ def _answer(started: float, session: bool) -> bytes:
         return b""
     answer = client.within("POST", PATH, {"text": prompt, "tree": "worktree"}, started + DEADLINE_SECONDS)
     if isinstance(answer, str):
-        return _absent(isinstance(found, Located) and answer != UNREACHABLE, ABSENT_CASES.get(answer, ""))
+        return _absent(isinstance(found, Located), ABSENT_CASES[answer])
     status, payload = answer
     error = payload.get("error")
     if status != 200 or error is not None:

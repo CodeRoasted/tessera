@@ -87,6 +87,22 @@ def assert_printed(proc: subprocess.CompletedProcess, expected: dict, case: str)
         f"{case}: printed {proc.stdout!r}\nexpected {expected}")
 
 
+def test_ac203_ac559_a_start_the_os_refuses_is_said(world):
+    """With no engine running and its start refused by the OS, here an engine log that cannot be opened for appending
+    (a directory where the file goes, `Client._start`), the hook door prints that the engine cannot be reached, exits 0
+    and writes nothing to standard error; no engine runs after it."""
+    repo = door_repo(world)
+    world.tessr(repo, "system", "engine", "stop")
+    log = repo / ".git/tessera/engine.log"
+    if log.exists():
+        log.unlink()
+    log.mkdir()
+    proc, _ = hook(world, repo, prompt_json(PROMPT))
+    assert_printed(proc, absent("tessr's engine for this clone cannot be reached.", "tessr: no hint, engine unreachable"),
+                   "a start the OS refuses")
+    assert not engine_running(repo), "an engine runs though its start was refused"
+
+
 def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
     """The engine the door starts is held before it runs until the door has exited, so it serves only after the
     door's deadline, whatever the machine's load: the door waits for it no later than that deadline, exits 0 within
@@ -279,11 +295,14 @@ def door_answer(monkeypatch, repo: Path, answer) -> bytes:
     return door._answer(time.monotonic(), False)
 
 
-def test_ac559_no_socket_prints_nothing_and_a_listed_refusal_names_its_first_code(world, monkeypatch):
-    """A process that cannot reach any engine (`UNREACHABLE`, ADR-3.2) is in none of the absent answer's cases, and
-    prints nothing; a refusal listing several diagnostics, as a validation's, is said with the first one's code."""
+def test_ac559_an_unreachable_engine_is_said_and_a_listed_refusal_names_its_first_code(world, monkeypatch):
+    """At a clone, an engine no request can reach (`UNREACHABLE`: the OS refused its start, no socket, or an engine that
+    does not prove its key) is said; a refusal listing several diagnostics, as a validation's, is said with the first
+    one's code."""
     repo = door_repo(world)
-    assert door_answer(monkeypatch, repo, UNREACHABLE) == b""
+    printed = door_answer(monkeypatch, repo, UNREACHABLE)
+    assert json.loads(printed) == absent("tessr's engine for this clone cannot be reached.",
+                                         "tessr: no hint, engine unreachable"), printed
     listed = {"error": [{"code": "E-CONFIG-SCHEMA", "location": "a"}, {"code": "E-CONFIG-KEY", "location": "b"}]}
     printed = door_answer(monkeypatch, repo, (422, listed))
     assert json.loads(printed) == absent("tessr refused it with E-CONFIG-SCHEMA.", "tessr: no hint, E-CONFIG-SCHEMA"), \
@@ -291,10 +310,10 @@ def test_ac559_no_socket_prints_nothing_and_a_listed_refusal_names_its_first_cod
 
 
 def test_ac203_no_line_is_printed_where_no_tessera_clone_is(world, monkeypatch):
-    """At a git working tree that is no Tessera clone, neither a late answer nor a refusal is said: the absent answer
-    is a Tessera clone's (ADR-22.2.4)."""
+    """At a git working tree that is no Tessera clone, no absent answer is said, late, unreachable or refused: the
+    absent answer is a Tessera clone's (ADR-22.2.4)."""
     bare = world.repo("no-clone")
     write_lf(bare / "README.md", "DEC-2\n")
     world.commit_all(bare)
-    for answer in (STARTING, LATE, (422, {"error": {"code": "E-CONFIG-SOURCE"}})):
+    for answer in (STARTING, LATE, UNREACHABLE, (422, {"error": {"code": "E-CONFIG-SOURCE"}})):
         assert door_answer(monkeypatch, bare, answer) == b"", answer

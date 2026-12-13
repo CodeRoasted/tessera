@@ -4,12 +4,18 @@ engine, so what the fake answers decides the outcome and the deadline only bound
 
 from __future__ import annotations
 
+import json
 import os
+import threading
 import time
 
-from support.scripted import CUT, STOPPING, WHOLE, Before, Scripted
+import pytest
+
+from support.scripted import CUT, KEY, STOPPING, WHOLE, Before, Scripted
 from tessr.doors import client as client_module
 from tessr.doors.client import LATE, STARTING, UNREACHABLE, Client, Uncreated
+from support.world import write_endpoint
+from tessr.foundation.errors import TesseraError, fail
 from tessr.foundation.lock import open_lock, try_lock, unlock
 from tessr.foundation.wire import build_digest, canonical_json
 
@@ -156,3 +162,88 @@ def test_the_start_it_requests_is_watched_through_its_ready_pipe(world, monkeypa
     assert outcome == STARTING, outcome
     assert len(given) == 1 and isinstance(given[0], client_module._Waker), (
         f"the start was requested {len(given)} times, with {given}: once, with the waker, is expected")
+
+
+def held_lock(repo):
+    """The clone's engine lock taken by the test, as an engine running holds it: its fd, to release."""
+    lock = repo / ".git/tessera/engine.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = open_lock(lock)
+    assert try_lock(fd)
+    return fd
+
+
+def test_a_start_the_os_refuses_is_unreachable_at_once(world):
+    """With no engine running, a start the OS refuses (`E-ENGINE-UNREACHABLE` from `Client._start`), here an engine log
+    that cannot be opened for appending, is `UNREACHABLE` at once: no later look could find an engine that never began
+    (ADR-22.2.4)."""
+    repo = world.repo("repo")
+    (repo / ".git/tessera/engine.log").mkdir(parents=True)
+    outcome, took = within(repo)
+    assert outcome == UNREACHABLE, outcome
+    assert took < DEADLINE_SECONDS, f"took {took:.3f} s after the OS refused the start"
+
+
+def test_another_refusal_of_the_start_propagates(world, monkeypatch):
+    """A refusal of the start that is not the OS's, such as a setting the engine would read that is not of its kind
+    (`E-CONFIG-ENV`), is no unreachable engine: it propagates, as `_start` raised it."""
+    repo = world.repo("repo")
+
+    def refused(environ):
+        raise fail("E-CONFIG-ENV", "TESSR_X", "a setting is not of its kind", "a number", "x", "set it right")
+
+    monkeypatch.setattr(client_module, "engine_settings", refused)
+    with pytest.raises(TesseraError) as raised:
+        within(repo)
+    assert [diagnostic.code for diagnostic in raised.value.diagnostics] == ["E-CONFIG-ENV"], raised.value
+
+
+def test_an_engine_that_does_not_prove_its_key_is_unreachable_at_the_deadline(world):
+    """An engine record whose engine answers without proving the key it names (`Unproven`, UG-21.1) is looked at
+    again until the deadline, never answered, and is then `UNREACHABLE`: it is not this clone's engine."""
+    repo = world.repo("repo")
+    engine = Scripted(repo, build_digest(), [WHOLE] * LOOKS)
+    record = json.loads(engine.endpoint.read_text("utf-8"))
+    write_endpoint(engine.endpoint, json.dumps({**record, "key": "7c" * 32}))
+    assert KEY != "7c" * 32
+    try:
+        outcome, took = within(repo)
+    finally:
+        engine.stop()
+    assert outcome == UNREACHABLE, outcome
+    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert len(engine.paths) >= 2 and set(engine.paths) == {"/v1/hint"}, engine.paths
+
+
+def test_an_engine_record_that_names_no_key_is_unreachable_at_the_deadline(world):
+    """An engine record that names no key, an earlier build's, is a peer that does not prove the key (`keyed`): with its
+    lock held to the deadline, the outcome is `UNREACHABLE`, and no engine is started."""
+    repo = world.repo("repo")
+    fd = held_lock(repo)
+    write_endpoint(repo / ".git/tessera/engine.json", json.dumps({"pid": 0, "port": 1, "api": 1}))
+    try:
+        outcome, took = within(repo)
+    finally:
+        unlock(fd)
+        os.close(fd)
+    assert outcome == UNREACHABLE, outcome
+    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert world.engine_starts() == [], "an engine was started while the lock was held"
+
+
+def test_only_the_last_look_says_unreachable(world):
+    """A record that names no key, then none while the lock stays held, an engine starting: the last look decides, and
+    at the deadline the outcome is `STARTING`."""
+    repo = world.repo("repo")
+    fd = held_lock(repo)
+    endpoint = repo / ".git/tessera/engine.json"
+    write_endpoint(endpoint, json.dumps({"pid": 0, "port": 1, "api": 1}))
+    removal = threading.Timer(DEADLINE_SECONDS / 3, endpoint.unlink)
+    removal.start()
+    try:
+        outcome, _ = within(repo)
+    finally:
+        removal.join()
+        unlock(fd)
+        os.close(fd)
+    assert outcome == STARTING, outcome
