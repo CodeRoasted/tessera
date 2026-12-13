@@ -6,12 +6,15 @@ a clear; never written by a drafting tree."""
 from __future__ import annotations
 
 import re
+import shutil
 import threading
 from pathlib import Path
 
+import pytest
+
 from support.scopes import initialised
 from support.view import ok
-from support.world import WAIT_SECONDS, write_lf
+from support.world import WAIT_SECONDS, command_shim, path_first, run_bounded, write_lf
 
 REF = "refs/tessera/identity"
 VIEW = "refs/tessera/fetched-identity/origin"
@@ -79,6 +82,44 @@ def test_a_losing_creation_prints_the_one_the_remote_holds(world):
     assert world.git(one, "for-each-ref", VIEW) == "", "the first clone already holds a view"
     assert ok(world.tessr(one, "system", "identity"), "the clone that did not create it").out == made
     assert world.git(one, "rev-parse", VIEW) == made.strip()
+
+
+def fingerprint_commit(world, repo: Path, *parents: str) -> str:
+    """A commit shaped as a fingerprint, made with git alone: a tree of one file `identity` of 64 hexadecimal digits
+    and a newline; with `parents`, the arguments that give it a parent, which a fingerprint never has."""
+    token = repo / "token"
+    write_lf(token, "5a" * 32 + "\n")
+    blob = world.git(repo, "hash-object", "-w", str(token))
+    token.unlink()
+    listed = run_bounded(["git", "mktree"], cwd=repo, env=world.env, input=f"100644 blob {blob}\tidentity\n",
+                         capture_output=True, encoding="utf-8")
+    assert listed.returncode == 0, listed.stderr
+    return world.git(repo, "commit-tree", listed.stdout.strip(), *parents, "-m", "Tessera identity")
+
+
+RACING_GIT = """import subprocess, sys
+if "push" in sys.argv[1:] and any(word.endswith(":{ref}") for word in sys.argv[1:]):
+    subprocess.run([{git!r}, "--git-dir", {remote!r}, "update-ref", {ref!r}, {winner!r}], check=True)
+sys.exit(subprocess.run([{git!r}, *sys.argv[1:]]).returncode)
+"""
+"""A `git` that, as the fingerprint's push starts, first gives the remote a fingerprint, then runs the push."""
+
+
+def test_a_creation_another_clone_beat_between_the_read_and_the_push_keeps_the_remotes(world):
+    """The race, made certain: the engine's `git` gives the remote a fingerprint after this run's read found none and
+    just before its push. The push is create-only, so it loses, and the run prints the remote's; a push that
+    forced would replace it."""
+    clone, remote = cloned(world)
+    winner = fingerprint_commit(world, remote)
+    real = shutil.which("git", path=world.env["PATH"])
+    assert real is not None, "no git on PATH"
+    shims = world.root / "racing-git"
+    command_shim(shims, "git", RACING_GIT.format(git=real, remote=str(remote), ref=REF, winner=winner))
+    ok(world.tessr(clone, "system", "engine", "stop"), "no engine holds the plain git")
+    answer = ok(world.tessr(clone, "system", "identity", "--json",
+                            env={"PATH": path_first(shims, world.env["PATH"])}), "the losing creation").json()
+    assert world.remote_refs(remote, REF) == {REF: winner}, "the losing push moved the fingerprint the remote held"
+    assert (answer["identity"], answer["created"]) == (winner, False), answer
 
 
 def test_a_shallow_checkout_reads_the_fingerprint_a_full_clone_reads(world):
@@ -175,10 +216,13 @@ def test_local_mode_keeps_the_fingerprint_in_the_clone(world):
     assert again == {**first, "created": False}, again
 
 
-def test_a_ref_that_names_no_fingerprint_commit_is_refused_and_left_as_it_is(world):
+@pytest.mark.parametrize("shape", ["another tree", "a parent"])
+def test_a_ref_that_names_no_fingerprint_commit_is_refused_and_left_as_it_is(world, shape):
+    """A commit of the repository's history, and a commit whose tree is a fingerprint's and that has a parent."""
     clone, remote = cloned(world)
     head = world.git(clone, "rev-parse", "HEAD")
-    world.git(clone, "push", "-q", "origin", f"{head}:{REF}")
+    planted = head if shape == "another tree" else fingerprint_commit(world, clone, "-p", head)
+    world.git(clone, "push", "-q", "origin", f"{planted}:{REF}")
     refused = world.tessr(clone, "system", "identity")
     assert refused.code != 0 and refused.out == "" and "names no fingerprint commit" in refused.err, refused
-    assert world.remote_refs(remote, REF) == {REF: head}, "the run moved a ref it did not write"
+    assert world.remote_refs(remote, REF) == {REF: planted}, "the run moved a ref it did not write"
