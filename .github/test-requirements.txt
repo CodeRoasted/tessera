@@ -4,7 +4,7 @@
 # install test, which skips without it. pytest-xdist and execnet, its one dependency, run `not slow` in parallel:
 # same two sources, both agreeing (2026-11-01). psutil, an optional extra of pytest-xdist, is left out on purpose:
 # without it `-n auto` counts the CPUs this process may use, which on a hosted runner are its vCPUs.
-# pre-commit runs AC-65's hook file through the framework (UG-7.5); it and its dependencies are pinned at the
+# pre-commit runs AC-65's hook file through the framework; it and its dependencies are pinned at the
 # newest versions uploaded before 2026-10-28, a week before they were pinned, so no release younger than a week
 # reaches the job. Same two sources, all agreeing (2026-11-04). The compiled wheels carry one hash per platform of the
 # tests workflow's three legs, manylinux x86_64, win_amd64 and macosx_11_0_arm64. pyyaml has one per CPython 3.12 to

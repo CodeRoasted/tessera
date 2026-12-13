@@ -12,7 +12,7 @@ must never change shared state, and must be closable at once without stopping th
   the engine's answer verbatim, as one text item of canonical JSON; it holds no resolution, parsing,
   Citation, bounding or policy logic and imports only what the CLI and the language server import.
   It serves one clone, the working tree it started in, and ignores MCP `roots`.
-  *Amended* on 2026-12-11 (decided, not built): started in a folder that is no Tessera clone, it serves the one
+  *Amended* on 2026-12-11 (built on 2026-12-12): started in a folder that is no Tessera clone, it serves the one
   Tessera clone 1 or 2 levels below it, every path of its answers written from that folder, and serves none where there
   are several (ADR-37.2.1).
 - **Eight read-only tools**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list` and `kinds` (RUL-113;
@@ -46,7 +46,7 @@ must never change shared state, and must be closable at once without stopping th
     sentences after it are the door's today, `hint` added to the list of what each tool answers.
     *Amended* (decided on 2026-12-02, built; RUL-189): they end with the sentences on drafting that ADR-34.2.11.8
     fixes, for an agent that also holds a shell.
-- **A brief is where to read, not what to answer** (decided on 2026-12-11, not built). The door's instructions, the
+- **A brief is where to read, not what to answer** (decided and built on 2026-12-11). The door's instructions, the
   `brief` tool's description and its `short` property, and the plugin's skill said to ask for the short brief first
   "then only what it does not answer". An agent read a declared name's row as answering, and answered from it without
   reading the section the row cites. All three now say that the short brief is a map, a document's outline or what a

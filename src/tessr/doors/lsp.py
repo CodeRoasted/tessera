@@ -1,15 +1,15 @@
 """`tessr system lsp`: the Language Server Protocol (3.17) over stdio, a thin client of the engines of the window's Tessera
-clones (UG-5.1). It frames JSON-RPC messages, keeps the open editor buffers, and maps each request to one engine API
+clones. It frames JSON-RPC messages, keeps the open editor buffers, and maps each request to one engine API
 call (`/v1/locate`, `/v1/citers`, `/v1/complete`, `/v1/citations`, `/v1/rename`, `/v1/check`, `/v1/brief`) of the
 document's own clone, sending that clone's buffers as the overlay of its working tree; its custom request
 `tessr/terminalLinks` maps a terminal line to `/v1/text-links` of the clone of the terminal's directory (without
 one, of the window's only served clone), and `tessr/previewSpans` a document to `/v1/citations` with each opening
-citation's definition, for the Markdown preview (UG-5.2). It holds no resolution, parsing or citation logic: like the CLI, it imports
-only the client's modules (`tests/doors/test_lsp.py` checks it).
+citation's definition, for the Markdown preview. It holds no resolution, parsing or citation logic: like the CLI, it
+imports only the client's modules (`tests/doors/test_lsp.py` checks it).
 
 One process serves the window: a document is answered when its clone (`git rev-parse --show-toplevel` in its
 directory) holds `.tessera/registries.toml` and is a workspace folder's own clone or lies below a workspace folder,
-tested at each request; anywhere else every request answers `null` and nothing is published or shown (UG-5.1, where
+tested at each request; anywhere else every request answers `null` and nothing is published or shown (where
 it answers). An engine answer is read by its HTTP status: the five reads answer `null` on a failure and show it once;
 rename and `tessr.brief` answer it as an error; the process never exits on one (UGD-5, failures).
 
@@ -325,7 +325,7 @@ def _item(item: dict[str, Any], position: int, replace: dict[str, Any], uri: str
 
 
 def _card_markdown(card: dict[str, Any]) -> str:
-    """The hover card (UG-5.1): address and title, registry key and title, path:line, state, then the lead
+    """The hover card: address and title, registry key and title, path:line, state, then the lead
     paragraph (labelled: the markerless summary) or a table row's fields. A global
     entry's card is headed by its name alone, never its number (ADR-23.2.10), and shows the name's meaning under its
     header line, as `tessr explain` prints it."""
@@ -355,7 +355,7 @@ JOIN = "\u2060"
 
 
 def _tooltip(card: dict[str, Any]) -> str:
-    """A terminal link's tooltip (UG-5.2, terminal links): the hover card's first two lines as one line of text,
+    """A terminal link's tooltip (terminal links): the hover card's first two lines as one line of text,
     `ADR-3 · One engine per clone, thin doors · adr · docs/adr/ADR-003-….md:1 · bound`. It wraps after a separator
     (`BREAK` after each ` · `) or between two words of the title, never inside the path (`JOIN` after each of its
     hyphens and slashes); the address, which a break opportunity follows three characters on, is never cut either."""
@@ -734,7 +734,7 @@ class Server:
     # -- clones, paths and the engine ----------------------------------------------------------------------
 
     def toplevel(self, directory: Path) -> Path | None:
-        """The clone a directory is in (`git rev-parse --show-toplevel` run in it; UG-5.1, where it answers),
+        """The clone a directory is in (`git rev-parse --show-toplevel` run in it, where it answers),
         cached per directory; None for a directory in no git working tree."""
         with self.state_lock:
             if directory in self.toplevels:
@@ -757,7 +757,7 @@ class Server:
             return View(dict(self.documents), dict(self.versions), tuple(self.folders), self.units)
 
     def serves(self, clone: Path) -> bool:
-        """Whether the server answers for a clone (UG-5.1, where it answers): its working tree holds
+        """Whether the server answers for a clone (where it answers): its working tree holds
         `.tessera/registries.toml`, readable or not, tested now, and it is a workspace folder's own clone or lies
         below a workspace folder, as each clone of a folder opened on a directory of several repositories does; the
         folders are the view's (`view`)."""
@@ -901,7 +901,7 @@ class Server:
         self.log.event(f"engine {clone.as_posix()}: {'started' if started else 'connected'}, pid {pid}")
 
     def read(self, clone: Path, path: str, body: dict[str, Any]) -> dict[str, Any] | None:
-        """One of the five reads (UG-5.1): the engine's answer, or None when it answers nothing (no configuration
+        """One of the five reads: the engine's answer, or None when it answers nothing (no configuration
         can be read) or fails; a failure is shown once, and again only once a read has been answered or the failure
         has changed (RUL-130). Diagnostics share the gate: their failure is shown through it, and their answer does
         not reopen it."""
@@ -1094,7 +1094,7 @@ class Server:
                                             "value": "\n".join([_card_markdown(found["card"]), *marked])}}
 
     def _semantic_tokens(self, params: dict[str, Any]) -> Any:
-        """A whole document's tokens (UG-5.1), so no position: each range as the protocol's five integers, a range
+        """A whole document's tokens, so no position: each range as the protocol's five integers, a range
         carrying `declaration`, `retired` or `refused` with the legend's `declaration`, `deprecated` or `refused`
         set (`MODIFIER_BITS`)."""
         located = self.path_of(params["textDocument"]["uri"])
@@ -1114,7 +1114,7 @@ class Server:
         return {"data": data}
 
     def _preview_spans(self, params: dict[str, Any]) -> Any:
-        """`tessr/previewSpans` `{"textDocument"}` (UG-5.2, the Markdown preview): the semantic tokens' ranges of the
+        """`tessr/previewSpans` `{"textDocument"}` (the Markdown preview): the semantic tokens' ranges of the
         document (`/v1/citations`, the routine `_semantic_tokens` reads), each citation that opens with the location
         `textDocument/definition` answers there (`_opened`), so the preview cannot classify or open an address apart
         from the editor. `version` is the version of the buffer the answer was computed for, the one the client last
@@ -1141,12 +1141,12 @@ class Server:
         return {"version": self.view().versions.get(uri), "ranges": ranges}
 
     def _terminal_links(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`tessr/terminalLinks` `{"text", "cwd"}` (UG-5.2, terminal links): the links of one terminal line, its
+        """`tessr/terminalLinks` `{"text", "cwd"}` (terminal links): the links of one terminal line, its
         offsets in UTF-16 code units whatever `initialize` agreed (`TerminalLink.startIndex` indexes a JavaScript
         string), each with its tooltip (`_tooltip`) and the location `textDocument/definition` answers. `cwd` is the
         terminal directory's URI, read as a document's (`file_path`: a `file:` URI's path, with its drive letter on
         Windows); the clone is the working tree that directory is in. Another scheme, a directory in no git working
-        tree, or a clone the server does not serve (`serves`, UG-5.1) answers no link and contacts no engine. Without
+        tree, or a clone the server does not serve (`serves`) answers no link and contacts no engine. Without
         `cwd` (a terminal whose directory the editor does not know: no shell integration, no creation directory), the
         clone is the window's one candidate (`sole_clone`); without one there is no link and no engine is contacted
         (ADR-25.2.1). A failure answers no link
@@ -1476,7 +1476,7 @@ def main() -> int:
         log.start(f"cwd {cwd.as_posix()}")
         if terminal:
             log.notice(NOTICE)
-        build_digest()  # the door's build, taken before its first message (UG-21.1, a stale client)
+        build_digest()  # the door's build, taken before its first message (a stale client)
         server = Server(sys.stdin.buffer, sys.stdout.buffer, cwd, log)
         status = interrupt.serve(log, server.run)
         log.exited(status, server.cause)

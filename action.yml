@@ -1,4 +1,4 @@
-# The CI entry point (UG-11.1): tessr check on the tree the checkout produced. Its documented use is in
+# The CI entry point: tessr check on the tree the checkout produced. Its documented use is in
 # README.md, section "CI". It never pushes, converges, adopts or mints: `contents: read` suffices.
 name: Tessera check
 description: Judge the registries and citations of the checked-out tree with tessr check.

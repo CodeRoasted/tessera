@@ -1,7 +1,7 @@
 /** Where a link opens: the cited file, absolute, and the line of the address's definition. */
 export type Link = { file: string; line: number }
 
-/** How the engine classifies an address that opens nothing (UG-5.1, what reads grey or red): refused where `check` refuses it, retired where its retired entry's file or row is gone. */
+/** How the engine classifies an address that opens nothing (what reads grey or red): refused where `check` refuses it, retired where its retired entry's file or row is gone. */
 export type Broken = 'refused' | 'retired'
 
 /**
