@@ -169,6 +169,10 @@ def test_ac583_trusted_reads_a_file_of_the_folder_unsigned_and_never_a_file_by_h
     assert raised.value.to_json()["location"] == "the part of scope lib"
     with pytest.raises(TesseraError):
         publisher(trust, MANIFEST, None, "lib", "other.kb.zip")
+    renamed = trust_of('schema = 1\n[files."lib.kb.zip"]\nscope = "library"\n')
+    with pytest.raises(TesseraError) as raised:
+        publisher(renamed, MANIFEST, None, "lib", "lib.kb.zip")
+    assert raised.value.to_json()["code"] == "E-KB-SIGNATURE"
 
 
 def test_ac580_not_before_leaves_out_an_older_part_naming_both_dates():

@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from support.world import REPO, write_lf
+from tessr.kb import signature as ed
 from tessr.kb.signature import ed25519_verifies, fingerprint, public_key, verifies
 
 VECTORS = REPO / "tests/fixtures/kb/rfc8032-7.1.txt"
@@ -91,6 +92,16 @@ def test_a_key_or_an_r_that_encodes_no_point_is_refused():
     for bad in (past_p, no_point, key[:31]):
         assert not ed25519_verifies(bad, message, signature), bad.hex()
         assert not ed25519_verifies(key, message, bad + signature[32:]), bad.hex()
+
+
+def test_a_key_encoded_with_y_past_p_is_refused_though_it_names_a_point_modulo_p():
+    """The identity point, y = 1, written y = P + 1. Under the identity key [S]B - [k]A is [S]B whatever k is, so R =
+    [7]B and S = 7 verify under the canonical bytes, and the bytes y = P + 1 are refused for their encoding alone."""
+    message = b"tessera"
+    for encoded, accepted in (((2 ** 255 - 19) + 1).to_bytes(32, "little"), False), ((1).to_bytes(32, "little"), True):
+        r = ed._encoded(ed._times(7, ed.BASE))
+        signature = r + (7).to_bytes(32, "little")
+        assert ed25519_verifies(encoded, message, signature) is accepted, encoded.hex()
 
 
 def keygen() -> str:
@@ -171,6 +182,22 @@ def test_ac583_each_bit_of_a_real_signature_flipped_is_refused_by_both(made):
         rearmored = "\n".join([lines[0], *[encoded[i:i + 70] for i in range(0, len(encoded), 70)], lines[-1]])
         assert not verifies(pinned, data, rearmored.encode("ascii") + b"\n"), at
         assert not openssh_verifies(folder, line, data, rearmored.encode("ascii") + b"\n"), at
+
+
+def test_ac583_a_signature_carrying_another_key_than_the_pinned_one_is_refused_by_both(made):
+    """The signed blob does not hold the key: a signature by the pinned key whose SSHSIG names another key is refused,
+    as ssh-keygen, which reads the key it carries, refuses it."""
+    folder, key, line, _, other_line, message = made
+    data = message.read_bytes()
+    lines = signed(key, message).decode("ascii").strip().split("\n")
+    blob = base64.b64decode("".join(lines[1:-1]))
+    swapped = blob.replace(public_key(line), public_key(other_line), 1)
+    assert swapped != blob
+    encoded = base64.b64encode(swapped).decode("ascii")
+    armored = "\n".join([lines[0], *[encoded[i:i + 70] for i in range(0, len(encoded), 70)], lines[-1]]) + "\n"
+    assert not verifies(public_key(line), data, armored.encode("ascii"))
+    assert not openssh_verifies(folder, line, data, armored.encode("ascii"))
+    assert not openssh_verifies(folder, other_line, data, armored.encode("ascii"))
 
 
 def test_malformed_armor_is_refused_never_raised(made):

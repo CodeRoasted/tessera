@@ -194,3 +194,9 @@ def test_the_manifests_members_must_name_the_four_others_in_order(members):
     error = refusal(raw_zip(list({**members, "manifest.json": canonical(manifest)}.items())))
     assert (error["code"], error["message"]) == ("E-KB-MEMBER", "the manifest's members are not the file's other "
                                                                 "four, each with its length and SHA-256"), error
+
+
+@pytest.mark.parametrize("member", ["manifest.json", "text.md"])
+def test_a_member_whose_crc_32_is_not_the_zips_is_refused_though_its_digest_matches(members, member):
+    error = refusal(raw_zip(list(members.items()), crcs={member: zlib.crc32(members[member]) ^ 1}))
+    assert (error["code"], error["message"]) == ("E-KB-MEMBER", f"the member {member} does not match its CRC-32"), error
