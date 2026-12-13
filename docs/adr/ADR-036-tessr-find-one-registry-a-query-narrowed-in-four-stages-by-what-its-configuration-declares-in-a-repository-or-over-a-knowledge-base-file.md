@@ -54,7 +54,7 @@ Decided (RUL-198); not built.
   says `--where 'state = active'`, and every hit prints its state and its successor. Under a hidden default, a query
   about why something was dropped finds nothing, and nothing says a filter ran.
 - **It is an engine read**: one read row of the endpoint table (ADR-3), `POST /v1/find`, opened to the command line
-  and to the MCP door, and a tool of the second floor's reader (section 2.10). It carries a Coordinate stamp, writes
+  and to the MCP door, over a clone and over an imported Knowledge base alike (section 2.10). It carries a Coordinate stamp, writes
   no file, no Ledger and no ref, and never fetches.
 - **What it claims** (RUL-198):
   - read under the same reporting rules, `find` is as accurate as grep, and no more accurate;
@@ -194,8 +194,8 @@ One definition serves `--title`, `--heading`, `--regex` and the operators `~` an
 
   A pattern whose expanded size passes 4 096 is refused `E-FIND-PATTERN`. Both implementations count on the syntax,
   so both refuse the same patterns, whatever automaton each builds.
-- **What breaks if this is wrong.** The reader serves stateless HTTP with no rate limit (ADR-30.2.7). One
-  backtracking pattern would hold it for minutes on a text of a few kilobytes, and `(a{255}){255}` would do the same
+- **What breaks if this is wrong.** The engine serves every door of a clone or of an imported Knowledge base from
+  one process (ADR-30.2.6). One backtracking pattern would hold it for minutes on a text of a few kilobytes, and `(a{255}){255}` would do the same
   to an automaton with no cap on its size. A dialect that read a matched part would return two answers from two
   correct engines.
 
@@ -377,7 +377,7 @@ the Knowledge graph holds that edge.
 - **Over a Knowledge base file**, an edge is walked only when the view shows both of its ends, and the `follow`
   record counts only those (section 2.10).
 
-### 2.10. The MCP door, and the reader of a Knowledge base file
+### 2.10. The MCP door, and an imported Knowledge base
 
 - **One tool, `find`, on both**, with the command's inputs as properties and the command's answer: `registry`, `n`,
   `title`, `section[]`, `heading`, `depth`, `kind[]`, `where[]`, `words`, `regex`, `any`, `follow`, `plan`, `list`,
@@ -392,14 +392,12 @@ the Knowledge graph holds that edge.
     to call it first with `plan` and no Registry; that an undeclared field or value is refused with the declared
     ones; what a hit carries; `follow`; and that code and undeclared files are grep's.
 - **On the MCP door** it is the ninth tool, listed after `kinds` (ADR-12.2).
-- **On the reader** it is the ninth tool, listed after `kinds` (ADR-30.2.6). The reader judges nothing of the
-  repository, so it cannot parse a field or read a configuration. The engine gives both, and the file carries them
-  (ADR-30.2.1, ADR-30.2.3):
+- **Over an imported Knowledge base** it is the same tool of the same door, run by the same code (ADR-30.2.6). The
+  import judges nothing of the repository, so it parses no field and reads no configuration. The exporting engine
+  gives both, and the file carries them (ADR-30.2.1, ADR-30.2.3):
   - the graph answer's `kinds` carry each Registry's declarations;
   - each root node carries the values of its declared fields, read by the engine's one reader;
   - the manifest's `registries` carry the declarations as `kinds` gives them.
-- **The reader re-implements `find`** as this record states it: parts and passages, the predicate grammar, the
-  dialect and its matcher, the score, the order and the limits. The contract suite holds it to the engine.
 - **Four MUSTs for a view that withholds.**
   - **No count, no weight, no predicate and no followed edge reads a byte the view does not serve.** A field whose
     bytes the view withholds or rewrites is not written, for that view. Counts are over the shown entries. A
@@ -411,11 +409,10 @@ the Knowledge graph holds that edge.
     what the view serves (ADR-30.2.6).
   - **The exporter cuts from every `cites` list a Registry key the view shows nothing of.** Left in, a `cites` list
     in a public file names a Registry its view withholds.
-  - **The reader matches patterns itself**, by the dialect and the size cap of section 2.4.
-  - **Over a view that shows everything, the reader's answer equals the engine's**, after the projection ADR-30.2.6
-    states.
+  - **Over a view that shows everything, the answer over the import equals the clone's**, outside the fields
+    ADR-30.2.6 lists.
 - **What breaks if this is wrong.** A count over withheld text tells a reader that a word is common in what it cannot
-  see. A reader with a second predicate grammar teaches an agent two schemas for one question.
+  see.
 
 ### 2.11. What it is not
 
@@ -444,8 +441,8 @@ the Knowledge graph holds that edge.
 - **Words are ranked, and nothing else is.** Under a cap of 12, a wide word query in Address order shows the lowest
   numbers and never the nearest passages. A rank on everything would make paging through one Entry unstable.
 - **The title, never the file name.** The file name's title part is frozen at the first write (ADR-4.2).
-- **A pattern dialect of its own**, because the reader is exposed with no rate limit, and because two engines'
-  rules on what a match is would give two answers.
+- **A pattern dialect of its own**, because the engine serves every door from one process with no rate limit, and
+  because two implementations' rules on what a match is would give two answers.
 - **A list apart for what `--follow` reaches.** The measurements showed that an Entry tied to a task by a Citation
   alone is missed by words and reached by one hop. They did not need it to be a hit, and a list that mixes what
   matched with what was reached loses the meaning of both.
@@ -454,10 +451,8 @@ the Knowledge graph holds that edge.
 
 - **Tessera gains one endpoint, one top-level word and one tool on the MCP door** (ADR-26.2.1, ADR-12.2).
 - **The graph answer and the Knowledge base file gain fields**, which keep the format number (ADR-30.2.1).
-- **The reader gains a fifth re-implemented specification**, the largest: `find` whole. Each change to this record
-  lands twice, in the engine and in the reader, and the contract suite proves them equal.
-- **Both packages carry a matcher of their own.** Neither can use its language's regular-expression library, which
-  backtracks.
+- **The engine carries a matcher of its own.** It cannot use Python's regular-expression library, which
+  backtracks. One implementation serves a clone and an imported Knowledge base (ADR-30.2.6).
 - **The passage score has two users** (ADR-35.2.3). A change to it changes the packet's order and `find`'s.
 - **A Registry that declares no field gets little from stage 3.** On this repository on 2026-12-06, the decision
   records and the criteria declare none. The field `Build` is their first (ADR-1.2).
@@ -499,6 +494,6 @@ the Knowledge graph holds that edge.
 - AC-503 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
 - AC-504 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
 - AC-505 — The graph answer and the Knowledge base file carry the declarations of each Registry and the field values of each root; a Registry key the view shows nothing of is cut from every cites list
-- AC-506 — Over a view that shows everything, the find of the reader equals the find of the engine after the stated projection; over any other, no count, weight or predicate reads a byte the view withholds
-- AC-507 — The MCP door and the reader serve find with the inputs, the description and the answer shape of the command
+- AC-506 — Over a view that shows everything, find over an import equals find in the clone; over any other, no count, weight or predicate reads a byte the view withholds
+- AC-507 — The MCP door serves find, in a clone and over an import, with the inputs, the description and the answer shape of the command
 - AC-511 — The follow option of find adds, after the hits, the parts one Citation away from them, each with how it was reached, under caps of its own
