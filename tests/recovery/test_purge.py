@@ -267,7 +267,7 @@ def test_ac130_purge_keeps_a_floor_and_the_floor_binds_the_prefix(world):
 
 
 def stale_mark_after_purge(world) -> tuple[Path, Path, dict]:
-    """A remote whose `plan` (PLN) Ledger clone `b` last saw at counter 2, then moved on in clone `a` to counter 4 and
+    """A remote whose `plan` (PLN) Ledger clone `b` last saw at counter 5, then moved on in clone `a` to counter 7 and
     was purged there, so `b` never fetched the head the floor records as deleted; `b` pulled the withdrawal. Returns
     `a`, `b` and `b`'s mark before its first fetch since the purge."""
     remote = world.bare()
@@ -278,11 +278,11 @@ def stale_mark_after_purge(world) -> tuple[Path, Path, dict]:
     world.git(seed, "push", "-q", "origin", "main")
     a = world.clone(remote, "a")
     ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
-    ids = mint(world, a, "plan", 2)
+    ids = mint(world, a, "plan", 5)
     b = world.clone(remote, "b")
     ok(world.tessr(b, "setup", "converge", "--json"), "converge in b")
     seen = marks(b)["plan"]
-    assert seen["counter"] == 2, ("b's mark is at the second mint", seen)
+    assert seen["counter"] == 5, ("b's mark is at the fifth mint", seen)
     ids += mint(world, a, "plan", 2)
     retire_all(world, a, ids)
     withdraw(world, a, "plan", "origin")
@@ -313,11 +313,11 @@ def recreating(text: str, ref: str = ALLOC) -> list[str]:
     return [line for line in text.splitlines() if ref in line and ("git push" in line or "update-ref" in line)]
 
 
-@pytest.mark.parametrize("key, counter, dropped", [("plan", 4, True), ("plan", 5, False), ("other", 2, False)])
+@pytest.mark.parametrize("key, counter, dropped", [("plan", 7, True), ("plan", 9, False), ("other", 2, False)])
 def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counter_and_refused_otherwise(
         world, key, counter, dropped):
-    """The purged line records `plan` at counter 4. A mark of `plan` at 4 is covered, as at 2, and dropped (ADR-13.2,
-    *A stale mark is judged by its counter*, rule 1). A mark above it names numbers the floor does not hold (rule 3):
+    """The purged line records `plan` at counter 7. A mark of `plan` at 7 is covered, as at 5, and dropped (AC-130,
+    ADR-13.2, *A stale mark is judged by its counter*, rule 1). A mark above it names numbers the floor does not hold (rule 3):
     refused `E-ALLOC-REGRESSION` on every fetch, the mark kept, its message naming the floor and both counters, its
     `next:` the purge that raises the floor, and no line pushing the purged Ledger back. A mark of another Registry
     is no purge the floor records (rule 5): refused as before. The mark is written by hand, as a clone that saw a
@@ -334,37 +334,42 @@ def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counte
     error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
     assert error["location"] == f"refs/tessera/alloc/{key}", error
     assert marks(b) == written, ("the refused fetch keeps the mark", marks(b))
-    if key != "plan":
-        return
-    assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it; the floor "
-                                f"{FLOOR} records its purge at counter 4, below this clone's mark at 5"), error
-    assert error["next"] == "raise the floor to this clone's mark: tessr ledger purge plan --plan", error
     again = world.tessr(b, "system", "fetch")
     assert again.code == 1 and recreating(again.out + again.err) == [], again.out + again.err
-    assert again.err.splitlines()[-1] == "  next: raise the floor to this clone's mark: tessr ledger purge plan --plan", \
-        again.err
+    if key != "plan":
+        assert error["next"] == f"restore it with: git push origin {seen['ledger']}:refs/tessera/alloc/other", error
+        return
+    assert error["message"] == ("the ledger regressed: it is not the last-seen head or a descendant of it; the floor "
+                                f"{FLOOR} records its purge at counter 7, below this clone's mark at 9"), error
+    assert error["next"] == "raise the floor to this clone's mark: tessr ledger purge plan --plan", error
+    assert again.err.splitlines()[-2:] == [
+        f"tessr: error[E-ALLOC-REGRESSION]: {ALLOC}: the ledger regressed: it is not the last-seen head or a descendant "
+        f"of it; the floor {FLOOR} records its purge at counter 7, below this clone's mark at 9; expected "
+        f"{seen['ledger']} or a descendant, found no ref.",
+        "  next: raise the floor to this clone's mark: tessr ledger purge plan --plan"], again.err
 
 
 def test_ac130_a_mark_on_another_history_held_at_or_below_the_line_is_dropped(world):
-    """With both heads in the clone's objects, a mark on another history of `plan` at a counter at or below the purged
-    line's is dropped too: the counter decides, never ancestry, so the verdict does not depend on the objects a clone
+    """With both heads in the clone's objects, a mark on another history of `plan` at counter 6, below the purged
+    line's, is dropped too: the counter decides, never ancestry, so the verdict does not depend on the objects a clone
     holds (ADR-13.2)."""
     a, b, seen = stale_mark_after_purge(world)
     remote = Path(world.git(b, "remote", "get-url", "origin"))
     deleted = tree_file(world, a, world.remote_refs(remote)[FLOOR], "purged").split("\t")[1]
     world.git(b, "fetch", "-q", str(a), deleted)
-    forked = raw_commit(world, b, {"counter": "3\n", "registry": "plan\n", "prefixes": "PLN\n"}, "another history")
-    assert world.git(b, "merge-base", "--is-ancestor", forked, deleted, check=False) == "", "both heads are held"
-    write_lf(b / ".git/tessera/high-water.json", json.dumps({**marks(b), "plan": {"ledger": forked, "counter": 3}}))
+    forked = raw_commit(world, b, {"counter": "6\n", "registry": "plan\n", "prefixes": "PLN\n"}, "another history")
+    assert world.git(b, "cat-file", "-t", deleted) == "commit" == world.git(b, "cat-file", "-t", forked), \
+        "both heads are held"
+    write_lf(b / ".git/tessera/high-water.json", json.dumps({**marks(b), "plan": {"ledger": forked, "counter": 6}}))
     fetched = world.tessr(b, "system", "fetch", "--json")
     assert recreating(fetched.out + fetched.err) == [], fetched.out + fetched.err
-    ok(fetched, "b's fetch, its mark on another history at 3")
+    ok(fetched, "b's fetch, its mark on another history at 6")
     assert "plan" not in marks(b), marks(b)
 
 
 def test_ac130_a_purge_raises_the_floor_a_mark_outruns_and_the_next_fetch_drops_it(world):
     """ADR-13.2, *A purge raises a floor its Registry's mark outruns*: from the clone whose mark of `plan` is at 9,
-    above the line's 4, `tessr ledger purge plan --plan` prints the floor's rise and a digest and writes nothing;
+    above the line's 7, `tessr ledger purge plan --plan` prints the floor's rise and a digest and writes nothing;
     confirmed, one push writes a child of the floor commit at 9, its lines the first and `plan\t<the mark's head>\t9
     \t<P>`; the next fetch drops the mark; a Registry of prefix PLN declared after it converges at 9 and mints PLN-10.
     With no mark above the line the purge is refused `E-MINT-REGISTRY`, and on a declared `plan` `E-PURGE-DECLARED`."""
@@ -375,10 +380,10 @@ def test_ac130_a_purge_raises_the_floor_a_mark_outruns_and_the_next_fetch_drops_
     refused(world.tessr(b, "ledger", "purge", "plan", "--plan", "--json"), "E-MINT-REGISTRY", "a mark below the line")
     write_lf(b / ".git/tessera/high-water.json", json.dumps({**marks(b), "plan": {**seen, "counter": 9}}))
     plan = planned(world, b, remote, "plan")
-    assert plan["floors"] == [{"prefix": "PLN", "ref": FLOOR, "counter": 9, "parent": floor, "was": 4}], plan
+    assert plan["floors"] == [{"prefix": "PLN", "ref": FLOOR, "counter": 9, "parent": floor, "was": 7}], plan
     assert plan["raises"] == {"head": seen["ledger"], "counter": 9} and plan["ledger"] is None, plan
     text = plan_text(world, b, "plan")
-    assert f"floor PLN at 9: {FLOOR}, child of {floor} (at 4)" in text.splitlines(), text
+    assert f"floor PLN at 9: {FLOOR}, child of {floor} (at 7)" in text.splitlines(), text
     assert f"no ledger held: raise the floor to this clone's mark, {seen['ledger']} at counter 9" in text.splitlines()
     read = world.git(b, "rev-parse", "origin/main")
     ok(applied(world, b, plan), "the raise")
