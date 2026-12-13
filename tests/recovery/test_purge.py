@@ -266,6 +266,69 @@ def test_ac130_purge_keeps_a_floor_and_the_floor_binds_the_prefix(world):
     assert "refs/tessera/alloc/roadmap" not in world.remote_refs(remote)
 
 
+def stale_mark_after_purge(world) -> tuple[Path, Path, dict]:
+    """A remote whose `plan` (PLN) Ledger clone `b` last saw at counter 2, then moved on in clone `a` to counter 4 and
+    was purged there, so `b` never fetched the head the floor records as deleted; `b` pulled the withdrawal. Returns
+    `a`, `b` and `b`'s mark before its first fetch since the purge."""
+    remote = world.bare()
+    seed = world.repo("seed")
+    world.write_config(seed, HEAD + PLAN.format(key="plan"))
+    world.commit_all(seed, "configuration")
+    world.git(seed, "remote", "add", "origin", str(remote))
+    world.git(seed, "push", "-q", "origin", "main")
+    a = world.clone(remote, "a")
+    ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
+    ids = mint(world, a, "plan", 2)
+    b = world.clone(remote, "b")
+    ok(world.tessr(b, "setup", "converge", "--json"), "converge in b")
+    seen = marks(b)["plan"]
+    assert seen["counter"] == 2, ("b's mark is at the second mint", seen)
+    ids += mint(world, a, "plan", 2)
+    retire_all(world, a, ids)
+    withdraw(world, a, "plan", "origin")
+    ok(applied(world, a, planned(world, a, remote, "plan")), "purge")
+    deleted = tree_file(world, a, world.remote_refs(remote)[FLOOR], "purged").split("\t")[1]
+    assert world.git(b, "cat-file", "-t", deleted, check=False) != "commit", "b never fetched the purged head"
+    assert marks(b)["plan"] == seen, ("the purge left b's mark as it was", marks(b))
+    world.git(b, "pull", "-q", "--ff-only")
+    return a, b, seen
+
+
+def test_ac130_a_mark_older_than_the_purged_head_this_clone_never_fetched_is_dropped(world):
+    """The floor's purged line records the head the purge deleted, which `b` never fetched, so ancestry cannot place
+    `b`'s mark; its counter, at or below the line's, does: the floor holds every number the mark's head granted. `b`'s
+    fetch drops the mark and answers, and no command offers the push that would recreate the purged Ledger."""
+    _, b, _ = stale_mark_after_purge(world)
+    fetched = world.tessr(b, "system", "fetch", "--json")
+    assert ALLOC not in fetched.out, f"the fetch names the purged Ledger's ref: {fetched.out}{fetched.err}"
+    ok(fetched, "b's fetch after the purge")
+    assert "plan" not in marks(b), ("the fetch drops the mark the floor covers", marks(b))
+    status = world.tessr(b, "status")
+    ok(status, "b's status after the fetch")
+    assert ALLOC not in status.out + status.err, status.out + status.err
+
+
+@pytest.mark.parametrize("key, counter, dropped", [("plan", 4, True), ("plan", 5, False), ("other", 2, False)])
+def test_ac130_a_mark_this_clone_cannot_place_is_dropped_up_to_its_purged_counter_and_refused_otherwise(
+        world, key, counter, dropped):
+    """The purged line records `plan` at counter 4. A mark of `plan` at 4 is covered, as at 2, and dropped. A mark
+    above it names numbers the floor does not hold, and a mark of another Registry is no purge the floor records:
+    neither is a purge of what this clone saw, and the fetch refuses it `E-ALLOC-REGRESSION` as before, keeping the
+    mark. The mark is written by hand, as a clone that saw a head another history granted would hold it."""
+    _, b, seen = stale_mark_after_purge(world)
+    held = {name: mark for name, mark in marks(b).items() if name != "plan"}
+    written = {**held, key: {**seen, "counter": counter}}
+    write_lf(b / ".git/tessera/high-water.json", json.dumps(written))
+    fetched = world.tessr(b, "system", "fetch", "--json")
+    if dropped:
+        ok(fetched, f"b's fetch, its mark of {key} at {counter}")
+        assert key not in marks(b), ("the fetch drops the mark the floor covers", marks(b))
+        return
+    error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
+    assert error["location"] == f"refs/tessera/alloc/{key}", error
+    assert marks(b) == written, ("the refused fetch keeps the mark", marks(b))
+
+
 def test_ac130_the_apply_judges_by_read_back_not_report(world):
     from tessr.recovery import purge as purging
     remote, a, _, _ = withdrawn_remote(world)
