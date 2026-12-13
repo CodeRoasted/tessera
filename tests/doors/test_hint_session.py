@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from support.doorengine import RecordingServer, held_engine
+from support.hint import unhurried_hint
 from support.mcp import engine_post
 from support.world import WAIT_SECONDS, local_repo_with, write_lf
 from tessr.config.config import SCHEMA_VERSION
@@ -115,11 +116,14 @@ def fetched(world, clone: Path) -> float:
 
 
 def session(world, folder: Path, env: dict[str, str] | None = None) -> tuple[subprocess.CompletedProcess, float]:
-    """The session's hook as Claude Code runs it in `folder`, timed from spawn to exit."""
+    """The session's hook as Claude Code runs it in `folder`, timed from spawn to exit. With no `env`, its deadline is
+    lifted (`support.hint`): a fresh clone's engine starting slower than the door's second, as on a loaded Windows
+    runner, changes how long the door takes, never what it prints; a test of the deadline gives its own `env`."""
     start = time.monotonic()
     try:
         proc = subprocess.run([sys.executable, "-m", "tessr", "system", "hint", "--hook", "claude-code", "--session"],
-                              cwd=folder, env={**world.env, **(env or {})}, input=b"", capture_output=True,
+                              cwd=folder, env={**world.env, **(unhurried_hint(world) if env is None else env)},
+                              input=b"", capture_output=True,
                               timeout=HOOK_SECONDS)
     except subprocess.TimeoutExpired:
         raise AssertionError(f"the session's hook had not exited {HOOK_SECONDS} s after it started") from None
