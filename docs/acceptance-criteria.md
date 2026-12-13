@@ -2159,7 +2159,7 @@ folding, so that a disk that folds case holds each beside `refs/tessera/floor/PL
 - `tessr setup clear` deletes that ref with the floors, and lists it in its plan.
 
 A ref `refs/tessera/floor/<PREFIX>` holding no floor commit of its prefix is refused by the writers of that prefix
-alone (decided, not built). On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
+alone. On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
 is no floor commit, and again to a floor commit whose `prefix` file reads `ADR`, and a declared Registry `adr` (prefix
 `ADR`):
 - `tessr setup converge` of a Registry declaring `PLN`, `tessr mint` and `tessr adopt` into it, and `tessr sync`

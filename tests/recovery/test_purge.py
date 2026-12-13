@@ -1103,12 +1103,12 @@ def test_ac130_a_junk_floor_of_the_global_prefix_refuses_its_writers_in_local_mo
 
 @pytest.mark.parametrize("kind", JUNK_KINDS)
 def test_ac130_the_fetch_refuses_at_a_junk_floor_in_place_of_a_mark(world, kind):
-    """ADR-13.2: in a clone whose mark of `plan` at 5 the fetch refuses (the purged line records 4), with
+    """ADR-13.2: in a clone whose mark of `plan` at 9 the fetch refuses (the purged line records 7), with
     `refs/tessera/floor/PLN` holding no floor commit of PLN, the fetch is refused at that ref in place of the mark's
     refusal, the mark kept; with no such mark, the fetch exits 0 and prints nothing on standard error."""
     a, b, seen = stale_mark_after_purge(world)
     held = {name: mark for name, mark in marks(b).items() if name != "plan"}
-    written = {**held, "plan": {**seen, "counter": 5}}
+    written = {**held, "plan": {**seen, "counter": 9}}
     write_lf(b / ".git/tessera/high-water.json", json.dumps(written))
     junk = junk_commit(world, a, kind)
     world.git(a, "push", "-q", "-f", "origin", f"{junk}:{FLOOR}")
