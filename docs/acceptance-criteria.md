@@ -7201,8 +7201,6 @@ the configuration and the block on the default branch:
 
 ## AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
 
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
-
 On a clone whose default branch admits `claude-code` to the MCP door, with a Global registry declaring `Ledger`, an
 Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mcp --client claude-code`:
 
@@ -7220,8 +7218,6 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
   header, `E-MCP-READONLY`.
 
 ## AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id
-
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
 
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never
