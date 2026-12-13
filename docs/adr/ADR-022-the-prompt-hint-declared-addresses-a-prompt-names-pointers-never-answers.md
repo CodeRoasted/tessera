@@ -27,7 +27,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   the one this section defines, a function of the same inputs; the tool has no deadline, since an agent called it and
   waits for it, and it prints no notice, since the agent reads the items itself.
 - **A read and nothing else.** The door sends `X-Tessera-Door: hint`, and the engine refuses that door every
-  side-effecting endpoint with `E-HINT-READONLY` before it is queued. *Amended* on 2026-12-13 (decided, not built):
+  side-effecting endpoint with `E-HINT-READONLY` before it is queued. *Amended* on 2026-12-13:
   the door calls two read rows, `POST /v1/hint` and `POST /v1/session`, the second of which queues the session's fetch
   of a clone that never fetched its ledgers, a write of the clone's view of the remote alone (section 2.5). The
   prompt's text is not written anywhere:
@@ -174,7 +174,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   never `onFailure: "block"`, and the door never prints a `decision`.
 - **Session start.** The plugin also declares a `SessionStart` hook, `tessr system hint --hook claude-code --session`,
   which requests an engine start without waiting and prints nothing, so a session's first prompt meets a warm
-  engine. *Amended* on 2026-12-13 (decided, not built): it waits for the start within its deadline and asks for the
+  engine. *Amended* on 2026-12-13: it waits for the start within its deadline and asks for the
   session's fetch, which it reports when one is queued (section 2.5).
 - **A session above its clone** (decided on 2026-12-11, built on 2026-12-12). Started in a folder that is no Tessera clone, the
   door reads the one Tessera clone 1 or 2 levels below it, its note's header naming that clone, and prints nothing
@@ -691,6 +691,12 @@ clones per case, the first prompt meets three such answers:
 
   The notice ends with `partial, ledgers never fetched` or `partial, still reading`, joined to its other parts by
   `; `; a partial answer with no item has a note and a notice too.
+
+  *Amended* on 2026-12-13 (decided, not built): the catalogue holds a third reason, `knowledge-base`, the answer of
+  the `hint` tool of a Knowledge base file's reader (ADR-30.2.6). That file carries neither table, so every answer
+  there holds the address and name classes alone, and `"missing"` is `["title", "near", "unresolved"]`. Its line,
+  for any door that prints a note, is `- partial: this knowledge base serves matches by address and name only:
+  lookup finds entries by the words of a title`; no hook reads such a file, so it has no notice.
 - **`--json` says which classes are missing.** `"partial"` stays a boolean. `"partial_reason"` is the catalogue's key,
   null when whole. `"missing"` lists the classes the answer lacks, in class order: `["address", "name", "title",
   "near", "unresolved"]` under `unfetched`; `["title", "near", "unresolved"]` while only the title table is missing;
@@ -770,7 +776,7 @@ clones per case, the first prompt meets three such answers:
 
 ### 2.5. The session's start fetches a clone's ledgers once, when it never fetched them
 
-*Decided on 2026-12-13, not built (AC-560).*
+*Decided and built on 2026-12-13 (AC-560).*
 
 **The problem.** A clone made by `git clone` holds no Ledger, so the hint answers `unfetched` (section 2.4) and
 names no Address until a command fetches. Measured on 2026-12-13 on fresh clones of Tessera's source repository, an AMD

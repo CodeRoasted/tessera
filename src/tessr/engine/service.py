@@ -97,6 +97,8 @@ remote gets the answer of a run that never tried, and `tessr system fetch` fetch
 LAZY_FETCH_PAUSE_SECONDS = 60.0
 """How long the engine attempts no lazy fetch after one that failed or passed its deadline (ADR-26.2.8): fixed, with no
 setting; `tessr sync` and `tessr system fetch` fetch all the same, and one that succeeds ends the pause."""
+SESSION_FETCH_SECONDS = 5.0
+"""The deadline of the session's fetch (ADR-22.2.5), counted from its queuing, as the lazy fetch's (ADR-26.2.8)."""
 Refresh = Callable[[], "Fetched | None"]
 """A lazy fetch of the ledgers, run on the engine's serial queue (ADR-26.2.8): True when they were fetched. The engine
 gives one to `check`, `brief` and `resolve` asked by the CLI door alone; every other door's request gets None."""
@@ -1619,6 +1621,12 @@ class Service:
         # worker; each read or write of it is whole, and the order of two writes is the order of the events they
         # record.
         self._lazy_paused_until = float("-inf")
+        # The session's fetch (ADR-22.2.5), in memory alone, under `_session_lock`: the remote of the one fetch queued
+        # or running, None when none is; and whether one succeeded, which ends the case for this engine. A failure
+        # starts the lazy fetch's pause, the engine's one pause (`pause_lazy_fetch`).
+        self._session_lock = threading.Lock()
+        self._session_queued: str | None = None
+        self._session_fetched = False
         self.history_git = self.git.history()
         self.worktree = worktree
         self.retry_seconds = retry_seconds
@@ -1723,12 +1731,13 @@ class Service:
         working tree."""
         return checking.default_configuration(self.git, state, **reads)
 
-    def allocator(self, state: DesiredState) -> Allocator:
-        """`state`'s allocator, recording the Ledger heads the current operation reads (`Allocator.marked`)."""
+    def allocator(self, state: DesiredState, git: Git | None = None) -> Allocator:
+        """`state`'s allocator, recording the Ledger heads the current operation reads (`Allocator.marked`), driving
+        `git` when given (the session's fetch, `Git.noninteractive`), else the clone's."""
         seen = getattr(self._operation, "seen", None)
         if seen is not None:
             seen = seen.setdefault((state.local_mode, state.remote), {})
-        return Allocator(self.git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
+        return Allocator(self.git if git is None else git, self.runtime, state, retry_seconds=self.retry_seconds, pace=self.pace, rng=self.rng,
                          sleep=self.sleep, clock=self.clock, seen=seen, lost=self.lost)
 
     def seen(self) -> list[Any]:
@@ -3634,6 +3643,57 @@ class Service:
     def pause_lazy_fetch(self) -> None:
         """A lazy fetch failed or passed its deadline: none is attempted for `LAZY_FETCH_PAUSE_SECONDS` from now."""
         self._lazy_paused_until = self.clock() + LAZY_FETCH_PAUSE_SECONDS
+
+    def session_asked(self) -> tuple[str | None, bool]:
+        """`POST /v1/session` (ADR-22.2.5), read on the request's thread: the remote the session's fetch fetches from,
+        and whether this request queues it. The one already queued or running is answered again and queues nothing,
+        so a request sent again after a lost answer queues no second fetch. None, and nothing queued, once one
+        succeeded on this engine, while the lazy fetch is paused (`lazy_fetch_paused`), and where the clone shows the
+        ledgers fetched (`checking.fetched`, the hint's `unfetched` test, which Local mode always passes). An allocator remote that is no remote of the clone's own git configuration is refused
+        `E-CONFIG-SOURCE` before anything is queued (`coordinate_state`): a name the clone lacks fetches nothing, and
+        no committed file can name a URL or an option."""
+        with self._session_lock:
+            if self._session_queued is not None:
+                return self._session_queued, False
+            if self._session_fetched or self.lazy_fetch_paused():
+                return None, False
+        located = coordinate_state(self.git)
+        _, state, _ = self.judged("worktree")
+        if checking.fetched(state, self._ledgers_read(state).refs):
+            return None, False
+        with self._session_lock:
+            if self._session_queued is not None:
+                return self._session_queued, False
+            self._session_queued = located.remote
+        return located.remote, True
+
+    def session_fetch(self, remote: str, deadline: float) -> bool:
+        """The session's fetch (ADR-22.2.5), a job of the serial queue: the ledgers, the reset refs and the floors of
+        `remote`, as the lazy fetch fetches them (`Allocator.fetch_within`), never a scope, branch or tag, git given
+        what remains before `deadline`, a `time.monotonic()` instant, with no prompt, askpass or credential dialog
+        (`Git.noninteractive`). True when they were fetched, which ends the case for this engine. False, fetching
+        nothing, where a command queued ahead of it has fetched them since (`checking.fetched`), or where the
+        remote changed since it was queued; and False, starting the lazy fetch's pause (`pause_lazy_fetch`), when
+        git failed or passed the deadline (`fetch_within`, which starts no git with none of it left, the case of a job
+        that starts too late). A regressed ledger (`E-ALLOC-REGRESSION`) starts the pause too and is raised, for the
+        engine's log."""
+        fetched = failed = False
+        try:
+            located = coordinate_state(self.git)
+            _, state, _ = self.judged("worktree")
+            if located.remote != remote or checking.fetched(state, self._ledgers_read(state).refs):
+                return False
+            failed = True
+            allocator = self.allocator(located, self.git.noninteractive())
+            fetched = allocator.fetch_within(deadline - time.monotonic()) is not None
+            failed = not fetched
+        finally:
+            with self._session_lock:
+                self._session_queued = None
+                self._session_fetched = self._session_fetched or fetched
+            if failed:
+                self.pause_lazy_fetch()
+        return fetched
 
     def _resolved(self, reach: checking.Reach, address: str, fetched: bool) -> dict[str, Any]:
         """`resolve`'s answer of `address` in the tree of `reach`, judged by its configuration, against its heads

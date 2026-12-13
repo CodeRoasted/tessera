@@ -48,7 +48,7 @@ from . import bounds as bounding
 from . import limits
 from .folder import written_from
 from .connections import Connection, Connections, HeadReaders, Prefixed
-from .service import LAZY_FETCH_SECONDS, MintRequest, Service
+from .service import LAZY_FETCH_SECONDS, SESSION_FETCH_SECONDS, MintRequest, Service
 
 LOCK_ATTEMPTS = 11
 LOCK_RETRY_SECONDS = 0.010
@@ -834,6 +834,31 @@ def _refresh(engine: Engine, body: dict[str, Any], door: str | None) -> Callable
     return refresh
 
 
+def _session(engine: Engine) -> dict[str, Any]:
+    """`POST /v1/session` (ADR-22.2.5), the session's start asking for the ledgers of a clone that never fetched them,
+    a read answered on the request's thread before any fetch runs: `{"fetch": "queued", "remote": <name>}` when one is
+    queued or running, `{"fetch": null}` when none is (`Service.session_asked`). A fetch this request queues runs on the
+    serial queue, under `SESSION_FETCH_SECONDS` counted from now (`Service.session_fetch`); no answer waits for it."""
+    remote, queue = engine.service.session_asked()
+    if remote is None:
+        return {"fetch": None}
+    if queue:
+        deadline = time.monotonic() + SESSION_FETCH_SECONDS
+        engine.enqueue(lambda: _session_fetch(engine, remote, deadline), Progress("session fetch"))
+    return {"fetch": "queued", "remote": remote}
+
+
+def _session_fetch(engine: Engine, remote: str, deadline: float) -> bool:
+    """The session's fetch on the serial queue, whose answer no request reads: a refusal, a regressed ledger
+    (`E-ALLOC-REGRESSION`), is written to the engine's log as one line, and changes no answer (ADR-22.2.5)."""
+    try:
+        return engine.service.session_fetch(remote, deadline)
+    except TesseraError as exc:
+        line = " ".join(part.strip() for part in exc.diagnostics[0].render().splitlines())
+        print(f"tessr engine {os.getpid()}: the session's fetch: {line}", file=sys.stderr, flush=True)
+        return False
+
+
 Handler = Callable[[Engine, dict[str, Any], "str | None", "str | None"], Any]
 """A row's handler: from the engine, the request's body, its door and the build its client names, what serves it, not
 yet run: a job, or the item the serial queue serves (a mint's `MintRequest`, the `Stop` a `shutdown` asks for)."""
@@ -868,6 +893,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         str(body.get("tree", "worktree"))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(
         str(body.get("text", "")), str(body.get("tree", "worktree"))),
+    ("POST", "/v1/session"): lambda engine, body, door, build: lambda: _session(engine),
     ("POST", "/v1/locate"): lambda engine, body, door, build: lambda: engine.service.locate(body),
     ("POST", "/v1/complete"): lambda engine, body, door, build: lambda: engine.service.complete(body),
     ("POST", "/v1/citations"): lambda engine, body, door, build: lambda: engine.service.citations(body),
