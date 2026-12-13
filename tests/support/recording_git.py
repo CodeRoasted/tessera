@@ -1,0 +1,89 @@
+"""A recording `git` (AC-draft-4d8e4d-1, AC-draft-4d8e4d-2): a program named `git` first on `PATH` that appends its argument list to a file,
+one JSON array per line, then runs the real git with the same arguments. Tessera starts PATH's git for every remote
+subcommand, and on POSIX for every subcommand (ADR-29.2.3), so the file holds every git a command and the engine it
+starts ran. Only `tessr` runs given `recording_env` are recorded; the test's own `world.git` calls are not."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from support.world import write_lf
+
+SHIM = """import json, os, sys
+with open({log!r}, "a", encoding="utf-8") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+os.execv({real!r}, [{real!r}, *sys.argv[1:]])
+"""
+REPOSITORY_SUBCOMMANDS = ("fetch", "push", "ls-remote")
+END_OF_OPTIONS = "--end-of-options"
+
+
+def recording(world, name: str = "recording") -> tuple[dict[str, str], Path]:
+    """The environment that puts the recording `git` first on `PATH`, and the file it records to."""
+    real = shutil.which("git", path=world.env.get("PATH", os.environ.get("PATH")))
+    assert real is not None, "no git on the test's PATH"
+    directory = world.root / name
+    directory.mkdir()
+    log = directory / "argv.jsonl"
+    if os.name == "nt":
+        script = directory / "git.py"
+        write_lf(script, SHIM.format(log=str(log), real=real))
+        write_lf(directory / "git.cmd", f'@"{sys.executable}" "{script}" %*\r\n')
+    else:
+        program = directory / "git"
+        write_lf(program, f"#!{sys.executable}\n" + SHIM.format(log=str(log), real=real))
+        program.chmod(0o755)
+    return {"PATH": f"{directory}{os.pathsep}{world.env.get('PATH', os.environ.get('PATH', ''))}"}, log
+
+
+def recorded(log: Path) -> list[list[str]]:
+    """Every argument list the recording `git` was given, in order."""
+    return [json.loads(line) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
+
+
+def subcommand_at(argv: list[str]) -> int:
+    """The index of the git subcommand in `argv`: past `-C <dir>`, `-c <key=value>` and every other global option."""
+    at = 0
+    while at < len(argv):
+        if argv[at] in ("-C", "-c"):
+            at += 2
+        elif argv[at].startswith("-"):
+            at += 1
+        else:
+            return at
+    raise AssertionError(f"no subcommand in {argv}")
+
+
+def remote_commands(log: Path) -> list[list[str]]:
+    """Each recorded `fetch`, `push` and `ls-remote`, from its subcommand on."""
+    out = []
+    for argv in recorded(log):
+        at = subcommand_at(argv)
+        if argv[at] in REPOSITORY_SUBCOMMANDS:
+            out.append(argv[at:])
+    return out
+
+
+def holding(log: Path, value: str) -> list[list[str]]:
+    """Each recorded argument list one of whose arguments holds `value`."""
+    return [argv for argv in recorded(log) if any(value in arg for arg in argv)]
+
+
+def marked(command: list[str], operand: str) -> str | None:
+    """Why `command`, a recorded `fetch`, `push` or `ls-remote` from its subcommand on, does not mark the end of its
+    options before `operand`: None when `--end-of-options` stands immediately before it, every argument between the
+    subcommand and the marker is an option, and no argument after `operand` begins with `-`."""
+    if END_OF_OPTIONS not in command:
+        return f"no {END_OF_OPTIONS} in {command}"
+    at = command.index(END_OF_OPTIONS)
+    if at + 1 >= len(command) or command[at + 1] != operand:
+        return f"{END_OF_OPTIONS} is not immediately before {operand!r} in {command}"
+    if not all(arg.startswith("-") for arg in command[1:at]):
+        return f"an argument before {END_OF_OPTIONS} is no option in {command}"
+    if any(arg.startswith("-") for arg in command[at + 2:]):
+        return f"an argument after {operand!r} begins with - in {command}"
+    return None

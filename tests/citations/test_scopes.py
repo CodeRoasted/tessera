@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from support.interjecting import Interjecting
-from support.remotes import Daemon, Refusing, Silent, Throttle
+from support.remotes import Daemon, Refusing, Silent, Throttle, bridged
 from support.scopes import CITING, ENGINE, landed, scopes_fixture, spelled
 from support.view import ok
 from support.world import SRC, path_first, pause, remove_tree, resume, run_bounded, write_lf, write_sitecustomize
@@ -432,6 +432,10 @@ def test_ac426_system_fetch_deletes_the_store_of_a_scope_no_table_declares(world
 # -- AC-428, the amendments ------------------------------------------------------------------------------------------
 
 def pointed(world, scopes, url: str) -> None:
+    """`priv`'s `[scopes.pub] url` set to `url`, landed, and `priv`'s engine stopped, so the one the next command starts
+    reaches an ssh URL through the test `ssh` (`remotes.bridged`)."""
+    bridged(world)
+    ok(world.tessr(scopes.priv, "system", "engine", "stop"), "priv's engine stopped")
     path = scopes.priv / ".tessera/registries.toml"
     write_lf(path, path.read_text("utf-8").replace(f'url = "{scopes.pub_remote.as_posix()}"', f'url = "{url}"'))
     world.commit_all(scopes.priv, "pub's url changes")
@@ -483,7 +487,7 @@ def test_ac428_a_failed_scope_is_not_fetched_lazily_for_ten_minutes_and_system_f
         refusing.close()
 
 
-@pytest.mark.parametrize("scheme", ["git", "http"])
+@pytest.mark.parametrize("scheme", ["ssh", "https"])
 def test_ac428_an_attempt_fails_when_the_remote_gives_no_first_byte_within_five_seconds(world, scheme):
     import time
 

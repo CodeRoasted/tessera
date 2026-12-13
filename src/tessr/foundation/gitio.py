@@ -38,17 +38,24 @@ _GIT_ENV_OVERRIDES = {
 }
 
 
-def _subcommand(args: tuple[str, ...]) -> str:
-    """The git subcommand of an invocation: the first argument that is neither an option nor a `-c` value."""
+def _subcommand_at(args: tuple[str, ...]) -> int:
+    """The index of the git subcommand in `args`: the first argument that is neither an option nor a `-c` value;
+    `len(args)` when none is."""
     skip = False
-    for arg in args:
+    for at, arg in enumerate(args):
         if skip:
             skip = False
         elif arg == "-c":
             skip = True
         elif not arg.startswith("-"):
-            return arg
-    return args[0] if args else ""
+            return at
+    return len(args)
+
+
+def _subcommand(args: tuple[str, ...]) -> str:
+    """The git subcommand of an invocation (`_subcommand_at`), else its first argument."""
+    at = _subcommand_at(args)
+    return args[at] if at < len(args) else args[0] if args else ""
 
 
 class SpawnRefused(Exception):
@@ -149,6 +156,109 @@ MSYSTEM = "MSYSTEM"
 from the environment of every git started by that binary."""
 
 
+# -- Repository operands (ADR-29.2.4) ------------------------------------------------------------------------------
+
+REPOSITORY_SUBCOMMANDS = frozenset({"fetch", "push", "ls-remote"})
+"""The subcommands whose repository operand a configured value gives (ADR-29.2.4): each is started with one
+`Repository`, after its options and `END_OF_OPTIONS`."""
+END_OF_OPTIONS = "--end-of-options"
+"""What git reads as the end of a command's options, written immediately before its repository operand (git 2.24 and
+later, below the 2.34.1 floor)."""
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_REF_REFUSED = re.compile(r"[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{")
+"""What `git check-ref-format` refuses anywhere in a ref name: a control character, a space, `~^:?*[\\`, `..` and
+`@{`."""
+
+
+class Repository(str):
+    """The repository operand of a `fetch`, `push` or `ls-remote` that passed ADR-29.2.4's checks: a remote's name
+    (`remote_fault`, and the clone's remotes) or a scope's URL (`scope_url_fault`). The spawn point starts those
+    subcommands with one alone (`Git.popen`). It refuses on its own a value that is empty, begins with `-` or holds a
+    control character, so a call that builds one unchecked still hands git no option."""
+
+    __slots__ = ()
+
+    def __new__(cls, value: str) -> "Repository":
+        if not value or value.startswith("-") or _CONTROL.search(value):
+            raise fail("E-ENGINE-INTERNAL", "git", "a repository operand was built from a value no check passed",
+                       "a remote's name or a scope's URL that passed ADR-29.2.4's checks", literal(value),
+                       "report this defect with the engine log")
+        return super().__new__(cls, value)
+
+
+def remote_fault(name: str) -> bool:
+    """Whether a remote's name may not reach git (ADR-29.2.4): it begins with `-`, or `refs/remotes/<name>/HEAD` is no
+    ref name `git check-ref-format` accepts: an empty component or one that begins with `.` or ends with `.lock`, a
+    control character, a space, one of `~^:?*[\\`, `..` or `@{`. Judged here, with no git started, so that the check
+    precedes every git process that takes the name and adds none to a request."""
+    if name.startswith("-"):
+        return True
+    ref = f"refs/remotes/{name}/HEAD"
+    return _REF_REFUSED.search(ref) is not None or any(
+        not part or part.startswith(".") or part.endswith(".lock") for part in ref.split("/"))
+
+
+_URL_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
+_URL_TRANSPORT = re.compile(r"[A-Za-z0-9][A-Za-z0-9+.-]*::")
+_WINDOWS_ABSOLUTE = re.compile(r"[A-Za-z]:[\\/]|\\\\")
+
+
+def _absolute(path: str, windows: bool) -> bool:
+    return path.startswith("/") or windows and _WINDOWS_ABSOLUTE.match(path) is not None
+
+
+def _host_fault(host: str) -> bool:
+    return not host or host.startswith("-")
+
+
+def scope_url_fault(url: str, windows: bool = os.name == "nt") -> bool:
+    """Whether a scope's URL is none of the forms ADR-33.2.3 admits: `https://` or `ssh://` with a host that does not
+    begin with `-`; git's short form `[<user>@]<host>:<path>`, no `/` before its first `:`, so too; an absolute local
+    path, `/…`, and where `windows`, `<drive>:\\…`, `<drive>:/…` or `\\\\<server>\\…`; or `file://` followed by an
+    absolute path. A value that begins with `-` or holds a control character is none, nor is `<transport>::…`, a remote
+    helper the commit would choose."""
+    if not url or url.startswith("-") or _CONTROL.search(url) or _URL_TRANSPORT.match(url):
+        return True
+    scheme = _URL_SCHEME.match(url)
+    if scheme is not None:
+        name, rest = url[:scheme.end() - 3], url[scheme.end():]
+        if name in ("https", "ssh"):
+            return _host_fault(rest.split("/", 1)[0].rpartition("@")[2])
+        return name != "file" or not _absolute(rest, windows)
+    if _absolute(url, windows):
+        return False
+    colon, slash = url.find(":"), url.find("/")
+    if colon <= 0 or 0 <= slash < colon or colon == len(url) - 1:
+        return True
+    return _host_fault(url[:colon].rpartition("@")[2])
+
+
+def scope_repository(url: str) -> Repository:
+    """A scope's URL as the repository operand of its fetch: refused `E-ENGINE-INTERNAL` when it is none of ADR-33.2.3's
+    forms, which the configuration's validation refuses first, at its key (`tessera-git-url`)."""
+    if scope_url_fault(url):
+        raise fail("E-ENGINE-INTERNAL", "git fetch", "a scope's URL reached its fetch unchecked",
+                   "an https or ssh URL, or an absolute local path", literal(url), "report this defect with the engine log")
+    return Repository(url)
+
+
+def operands_marked(args: tuple[str, ...]) -> tuple[str, ...]:
+    """`args` with `END_OF_OPTIONS` immediately before the repository operand of a `fetch`, `push` or `ls-remote`
+    (ADR-29.2.4), every other invocation as given. One `Repository` after the subcommand, every argument between them
+    an option, or `E-ENGINE-INTERNAL` and no process: a call site that misses the check fails in the tests."""
+    at = _subcommand_at(args)
+    if at == len(args) or args[at] not in REPOSITORY_SUBCOMMANDS:
+        return args
+    rest = args[at + 1:]
+    checked = [index for index, arg in enumerate(rest) if isinstance(arg, Repository)]
+    if len(checked) != 1 or not all(arg.startswith("-") for arg in rest[:checked[0]]):
+        raise fail("E-ENGINE-INTERNAL", f"git {args[at]}", f"a git {args[at]} was started without one checked repository "
+                   "operand after its options", "one Repository after the subcommand's options",
+                   f"{len(checked)} checked operands among {len(rest)} arguments", "report this defect with the engine log")
+    operand = at + 1 + checked[0]
+    return (*args[:operand], END_OF_OPTIONS, *args[operand:])
+
+
 def reach(args: tuple[str, ...]) -> str:
     """The reach `SUBCOMMANDS` declares for the subcommand of `args`; an undeclared one is `E-ENGINE-INTERNAL`."""
     subcommand = _subcommand(args)
@@ -199,7 +309,22 @@ _REAL_BINARIES: dict[str, str] = {}
 launcher when either no longer starts."""
 _RESOLVING = threading.Lock()
 _REPORT: list[Callable[[str], None]] = []
-"""The engine's log, once `look_behind_launcher` named it: only the engine looks behind a launcher (ADR-29.2.3)."""
+"""The engine's log, once `look_behind_launcher` named it: only the engine looks behind a launcher (ADR-29.2.3), and
+only the engine names a remote it skips (`_skipped_remote`)."""
+_SKIPPED: set[str] = set()
+_SKIPPING = threading.Lock()
+
+
+def _skipped_remote(name: str) -> None:
+    """Name `name`, a remote the clone lists whose name fails the check, in the engine's log, once per engine
+    (ADR-29.2.4)."""
+    with _SKIPPING:
+        if name in _SKIPPED:
+            return
+        _SKIPPED.add(name)
+    if _REPORT:
+        _REPORT[0](f"skipped the remote {literal(name)}: its name begins with - or is no valid ref component, so "
+                   "Tessera reads this clone as if it did not have it (ADR-29.2.4)")
 
 
 def look_behind_launcher(report: Callable[[str], None]) -> None:
@@ -445,9 +570,11 @@ class Git:
 
     def popen(self, args: tuple[str, ...], stdin, stdout, stderr, options: dict) -> subprocess.Popen:
         """git started with `args` in this view (`-C`, the view's options and environment), by the file `started_by`
-        names, its streams as given and Popen's `options`. A git that cannot be found or no longer starts is `E-GIT`
+        names, its streams as given and Popen's `options`; a `fetch`, `push` or `ls-remote` with its repository operand
+        checked and marked (`operands_marked`), or refused before any process starts. A git that cannot be found or no longer starts is `E-GIT`
         naming its file, the files found forgotten (`forget_git`); any other refusal of its start is `SpawnRefused`, which
         the engine answers as a limit when it is one."""
+        args = operands_marked(args)
         path = self._env.get("PATH")
         program, env = started_by(path, args, self._env)
         try:
@@ -488,16 +615,24 @@ class Git:
                 self._git_dir = found
         return found
 
-    def remotes(self) -> list[str]:
-        """The clone's remotes, sorted: asked of git once per request (`Scope.remembered`), every configuration a request
-        validates reading the same, and once per call outside a request."""
+    def remotes(self) -> list[Repository]:
+        """The clone's remotes, sorted, each a `Repository`: asked of git once per request (`Scope.remembered`), every
+        configuration a request validates reading the same, and once per call outside a request. A remote whose name
+        fails the check (`remote_fault`) is read as if the clone did not have it, and named once in the engine's log
+        (ADR-29.2.4)."""
         scope = _SCOPE.get()
         if scope is None:
             return self._remotes()
         return list(scope.remembered((self.reader_key, "remotes"), self._remotes))
 
-    def _remotes(self) -> list[str]:
-        return sorted(line for line in self.check("remote").text.splitlines() if line)
+    def _remotes(self) -> list[Repository]:
+        named = []
+        for line in self.check("remote").text.splitlines():
+            if line and remote_fault(line):
+                _skipped_remote(line)
+            elif line:
+                named.append(Repository(line))
+        return sorted(named)
 
     def object_format(self) -> str:
         found = self._object_format

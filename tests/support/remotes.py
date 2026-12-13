@@ -1,7 +1,12 @@
 """Remotes a foreign scope is fetched from over a network transport, on 127.0.0.1 (ADR-33.2.3's fetch bounds, AC-428):
-`git daemon` serving a directory of bare repositories over `git://`; `Throttle`, a TCP proxy in front of it that
-streams what the server sends a few bytes at a time, and can fall silent once; `Silent`, a listener that answers
-nothing. Each is ended by `close`, its threads and processes with it."""
+`git daemon` serving a directory of bare repositories; `Throttle`, a TCP proxy in front of it that streams what the
+server sends a few bytes at a time, and can fall silent once; `Silent`, a listener that answers nothing; `Refusing`, one
+that closes each connection. Each is ended by `close`, its threads and processes with it.
+
+A scope's URL is an https or ssh URL or an absolute local path (ADR-33.2.3), never `git://`: each is reached at
+`ssh://127.0.0.1:<port>/<name>` through `bridged`, a test `ssh` that connects to that port and speaks `git daemon`'s
+request over it, so the bytes git receives cross the listener's TCP connection, throttled or withheld, as a remote's
+would."""
 
 from __future__ import annotations
 
@@ -9,12 +14,60 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
+from support.world import write_lf
+
 ACCEPT_SECONDS = 0.1
 """How often a listener's thread looks whether it was closed."""
+BRIDGE = """import os, socket, sys, threading
+args, port, words, at = sys.argv[1:], 22, [], 0
+while at < len(args):
+    if args[at] in ("-p", "-o"):
+        port = int(args[at + 1]) if args[at] == "-p" else port
+        at += 2
+    elif args[at].startswith("-"):
+        at += 1
+    else:
+        words.append(args[at])
+        at += 1
+host, (service, _, path) = words[0].rpartition("@")[2], words[-1].partition(" ")
+protocol = os.environ.get("GIT_PROTOCOL", "")
+request = (service + " " + path.strip("'") + "\\0host=" + host + "\\0"
+           + ("\\0" + protocol + "\\0" if protocol else "")).encode()
+connection = socket.create_connection((host, port))
+connection.sendall(b"%04x" % (len(request) + 4) + request)
+
+
+def up():
+    while data := os.read(0, 65536):
+        connection.sendall(data)
+    try:
+        connection.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+
+
+threading.Thread(target=up, daemon=True).start()
+while data := connection.recv(65536):
+    os.write(1, data)
+"""
+"""The test `ssh`: `-p <port> <host> "<service> '<path>'"` as git starts it for an ssh URL, as OpenSSH reads it
+(`GIT_SSH_VARIANT=ssh`); it sends `git daemon`'s request for `<path>`, with `GIT_PROTOCOL`'s version when git asks for
+one, then carries git's standard input up and the connection's bytes down until it ends."""
+
+
+def bridged(world) -> None:
+    """`world.env` reaching an ssh URL through the test `ssh` (`BRIDGE`), for every git started in it from now on: an
+    engine started before keeps its environment, so its caller stops it first."""
+    script = world.root / "ssh-bridge.py"
+    if not script.exists():
+        write_lf(script, BRIDGE)
+    world.env["GIT_SSH_COMMAND"] = f'"{Path(sys.executable).as_posix()}" "{script.as_posix()}"'
+    world.env["GIT_SSH_VARIANT"] = "ssh"
 
 
 def free_port() -> int:
@@ -24,7 +77,8 @@ def free_port() -> int:
 
 
 class Daemon:
-    """`git daemon` exporting every repository under `root` at `git://127.0.0.1:<port>/<name>`: on POSIX in a session
+    """`git daemon` exporting every repository under `root`, each reached at `ssh://127.0.0.1:<port>/<name>` through the
+    test `ssh` (`bridged`): on POSIX in a session
     of its own, which `close` ends whole; on Windows, where git starts `git-daemon.exe` as a child and a session does not
     exist, as a process tree, which `close` ends whole by `taskkill /T`."""
 
@@ -46,7 +100,7 @@ class Daemon:
                 time.sleep(0.05)
 
     def url(self, name: str, port: int | None = None) -> str:
-        return f"git://127.0.0.1:{port or self.port}/{name}"
+        return f"ssh://127.0.0.1:{port or self.port}/{name}"
 
     def close(self) -> None:
         """`git daemon` ended with the `git-daemon` it started and every connection it serves: on POSIX its session,
@@ -112,7 +166,7 @@ class Silent(_Listener):
     def __init__(self):
         super().__init__(lambda conn: None)
 
-    def url(self, scheme: str = "git") -> str:
+    def url(self, scheme: str = "ssh") -> str:
         return f"{scheme}://127.0.0.1:{self.port}/pub.git"
 
 
@@ -122,7 +176,7 @@ class Refusing(_Listener):
     def __init__(self):
         super().__init__(lambda conn: conn.close())
 
-    def url(self, scheme: str = "git") -> str:
+    def url(self, scheme: str = "ssh") -> str:
         return f"{scheme}://127.0.0.1:{self.port}/pub.git"
 
 
@@ -156,11 +210,17 @@ class Throttle(_Listener):
         return None
 
     def _up(self, client: socket.socket, server: socket.socket) -> None:
+        """What the client sends, carried up at once; its end of sending, carried up too, so a server that waits for the
+        client's next command, as `git upload-pack` does once it has answered, sees it end."""
         while data := self._received(client, 65536):
             try:
                 server.sendall(data)
             except OSError:
                 return
+        try:
+            server.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
 
     def _down(self, server: socket.socket, client: socket.socket) -> None:
         """Each chunk sent at its due instant, `every` seconds after the one before it was due: a wait that overshoots,

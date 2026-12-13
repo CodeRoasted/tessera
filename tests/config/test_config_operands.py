@@ -1,0 +1,195 @@
+"""AC-draft-4d8e4d-1 (ADR-29.2.4): a configured remote name reaches git only once checked, and each remote command marks the end of
+its options.
+
+The fixture is a bare remote `origin` holding a repository in remote mode with a directory Registry `doc`, prefix `DOC`,
+and a clone of it whose Ledgers are fetched, its engine stopped. Every `tessr` run below goes through the recording `git`
+(`support.recording_git`), so its engine, which it starts, does too. Each value is committed as `[allocator] remote` on
+the clone's branch. Every value is inert: `--tessr-test-option` is no option git has."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from support.recording_git import holding, marked, recorded, recording, remote_commands
+from support.world import write_lf
+from tessr.config.config import SCHEMA_VERSION
+
+REGISTRIES = f"schema = {SCHEMA_VERSION}\n" + """\
+
+[project]
+name = "operands"
+
+[registries.doc]
+prefix = "DOC"
+title = "Documents"
+counter_start = 1
+
+[registries.doc.storage]
+kind = "directory"
+path = "docs/doc"
+"""
+FILES = {"docs/doc/DOC-1.md": "# DOC-1 — Notes\n\nA note.\n"}
+AT_KEY = ".tessera/registries.toml#allocator.remote"
+REFUSED_MESSAGE = ("the configuration names a remote whose name Tessera does not give git: it begins with - or is no "
+                   "valid ref component")
+REFUSED_NEXT = 'set allocator.remote to the name of one of this clone\'s remotes, or to "" for Local mode, and land it'
+TEST_OPTION = "--tessr-test-option"
+THREE = (("check",), ("system", "fetch"), ("system", "pre-commit"))
+"""The three runs of each case."""
+
+
+def fetched_clone(world) -> tuple[Path, Path]:
+    """The fixture: the remote and a clone whose Ledgers are fetched, its engine stopped."""
+    remote = world.seeded_remote(REGISTRIES, FILES)
+    world.git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
+    clone = world.clone(remote, "clone")
+    world.clones.append(clone)
+    converged = world.tessr(clone, "setup", "converge", "--json")
+    assert converged.code == 0, converged.out + converged.err
+    assert world.git(clone, "for-each-ref", "refs/tessera/fetched/"), "the clone fetched no ledger"
+    stop(world, clone)
+    return remote, clone
+
+
+def stop(world, clone: Path) -> None:
+    stopped = world.tessr(clone, "system", "engine", "stop")
+    assert stopped.code == 0, stopped.out + stopped.err
+
+
+def committed_remote(world, clone: Path, value: str) -> None:
+    """`[allocator] remote` set to `value` in the clone's configuration and committed on its branch, hooks skipped."""
+    path = clone / ".tessera/registries.toml"
+    text = path.read_text("utf-8")
+    assert text.count('remote = "origin"') == 1, text
+    write_lf(path, text.replace('remote = "origin"', f"remote = {json.dumps(value)}"))
+    world.git(clone, "commit", "-q", "--no-verify", "-am", f"remote {value!r}")
+
+
+def runs(world, clone: Path, name: str, argvs=THREE) -> tuple[dict, Path]:
+    """Each of `argvs` run with `--json` through a fresh recording `git`, the engine stopped before and after, so that
+    the engine each run uses is one the recording `git` starts: the results by argv, and the record."""
+    env, log = recording(world, name)
+    stop(world, clone)
+    results = {argv: world.tessr(clone, *argv, "--json", env=env) for argv in argvs}
+    stop(world, clone)
+    return results, log
+
+
+def errors_of(result) -> list[dict]:
+    """Every error a refused `--json` run answers: its `error`, one or a list, or `check`'s `errors`."""
+    try:
+        answer = json.loads(result.out)
+    except ValueError:
+        answer = None
+    assert isinstance(answer, dict) and ("error" in answer or answer.get("errors")), \
+        f"expected a refusal as JSON, found exit {result.code}\nstdout:\n{result.out}\nstderr:\n{result.err}"
+    found = answer.get("error", answer.get("errors"))
+    return found if isinstance(found, list) else [found]
+
+
+CODES = {("check",): "E-CONFIG-SCHEMA", ("system", "fetch"): "E-CONFIG-SOURCE"}
+"""The code each reading refuses the name with (ADR-29.2.4, refused at the key, once): `check` judges the tree's
+configuration, `system fetch` locates the coordinate without judging one."""
+
+
+def the_one_error(result, argv: tuple[str, ...]) -> dict:
+    """The one error of a refused `--json` run, of the code its reading refuses with."""
+    errors = errors_of(result)
+    assert [error["code"] for error in errors] == [CODES[argv]], (argv, errors)
+    return errors[0]
+
+
+def refused_at_the_key(case: str, argv: tuple[str, ...], result, value: str) -> None:
+    assert result.code == 1, (case, argv, result.out, result.err)
+    error = the_one_error(result, argv)
+    assert (error["location"], error["message"]) == (AT_KEY, REFUSED_MESSAGE), (case, argv, error)
+    assert error["found"] == json.dumps(value, ensure_ascii=False), (case, argv, error["found"])
+    assert error["next"] == REFUSED_NEXT, (case, argv, error["next"])
+
+
+def refused_before_git(world, clone: Path, value: str, case: str) -> None:
+    committed_remote(world, clone, value)
+    results, log = runs(world, clone, case)
+    for argv in THREE[:2]:
+        refused_at_the_key(case, argv, results[argv], value)
+    assert holding(log, value) == [], (case, holding(log, value))
+    assert recorded(log), f"{case}: the recording git recorded nothing, so it proves nothing"
+
+
+def test_ac561_a_name_that_begins_with_a_dash_is_refused_before_git(world):
+    """`--tessr-test-option`, and `-x` after `git remote add -- -x` names origin's path in the clone: each refused once
+    at `allocator.remote`, `E-CONFIG-SCHEMA` by `check` and `E-CONFIG-SOURCE` by `system fetch`, with one message, its
+    `found` the value as a JSON string and its `next:` fixed; no argument list any of the three runs records holds the
+    value."""
+    remote, clone = fetched_clone(world)
+    refused_before_git(world, clone, TEST_OPTION, "leading-option")
+    world.git(clone, "checkout", "-q", "HEAD~1", "--", ".tessera/registries.toml")
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "back to origin")
+    world.git(clone, "remote", "add", "--", "-x", str(remote))
+    refused_before_git(world, clone, "-x", "configured-dash")
+
+
+def test_ac561_a_name_git_cannot_write_as_a_ref_component_is_refused_before_git(world):
+    """`or*gin`, `a b` and `a`, U+0007, `b`, each refused as a name that begins with `-` is, the last one's `found`
+    written `"a\\u0007b"`."""
+    _, clone = fetched_clone(world)
+    for number, value in enumerate(("or*gin", "a b", "a\u0007b")):
+        refused_before_git(world, clone, value, f"ref-component-{number}")
+        world.git(clone, "checkout", "-q", "HEAD~1", "--", ".tessera/registries.toml")
+        world.git(clone, "commit", "-q", "--no-verify", "-am", "back to origin")
+    assert json.dumps("a\u0007b", ensure_ascii=False) == '"a\\u0007b"'
+
+
+def test_ac561_a_name_the_clone_does_not_have_is_refused_before_any_network(world):
+    """`upstream`, which the clone does not configure: `check` refused `E-CONFIG-SCHEMA` and `system fetch`
+    `E-CONFIG-SOURCE`, once each, with the rename as their `next:`, and none of the three runs records an `ls-remote`,
+    a `fetch` or a `push`."""
+    _, clone = fetched_clone(world)
+    committed_remote(world, clone, "upstream")
+    results, log = runs(world, clone, "unconfigured")
+    for argv in THREE[:2]:
+        result = results[argv]
+        assert result.code == 1, (argv, result.out, result.err)
+        error = the_one_error(result, argv)
+        assert error["next"].endswith("git remote rename origin upstream"), (argv, error["next"])
+    assert remote_commands(log) == [], remote_commands(log)
+    assert recorded(log), "the recording git recorded nothing, so it proves nothing"
+
+
+def test_ac561_each_remote_command_marks_the_end_of_its_options(world):
+    """With `origin`: `system fetch`, `mint doc "Next step"` and `sync --plan` succeed, and every recorded `fetch`,
+    `push` and `ls-remote` holds `--end-of-options` immediately before `origin`, no argument after it beginning with
+    `-`; no argument of any git begins with `origin` but that operand (ADR-29.2.4: an object id instead)."""
+    _, clone = fetched_clone(world)
+    results, log = runs(world, clone, "marked", (("system", "fetch"), ("mint", "doc", "Next step"), ("sync", "--plan")))
+    for argv, result in results.items():
+        assert result.code == 0, (argv, result.out, result.err)
+    commands = remote_commands(log)
+    assert {command[0] for command in commands} >= {"fetch", "push"}, commands
+    faults = [fault for fault in (marked(command, "origin") for command in commands) if fault is not None]
+    assert faults == [], "\n".join(faults)
+    begun = [argv for argv in recorded(log) if any(arg.startswith("origin") and arg != "origin" for arg in argv)]
+    assert begun == [], f"an argument begins with the remote's name, not with an object id: {begun}"
+
+
+def test_ac561_a_remote_the_clone_lists_and_cannot_name_is_skipped(world):
+    """With `origin` committed and a second remote `-y` added by `git remote add -- -y`: `check` and `system
+    pre-commit` answer as they do without it; no recorded argument holds `-y` but one that begins with `remote.` or
+    `refs/`; the engine's log holds one line naming the remote `"-y"` as skipped."""
+    remote, clone = fetched_clone(world)
+    argvs = (("check",), ("system", "pre-commit"))
+    before, without = runs(world, clone, "without", argvs)
+    world.git(clone, "remote", "add", "--", "-y", str(remote))
+    log_file = clone / ".git/tessera/engine.log"
+    lines_before = log_file.read_text("utf-8").count('"-y"') if log_file.exists() else 0
+    after, log = runs(world, clone, "with", argvs)
+    for argv in argvs:
+        assert (after[argv].code, after[argv].out) == (before[argv].code, before[argv].out), \
+            (argv, before[argv].out, after[argv].out, after[argv].err)
+    incidental = {arg for argv in recorded(without) for arg in argv if "-y" in arg}
+    stray = [argv for argv in recorded(log)
+             if any("-y" in arg and arg not in incidental and not arg.startswith(("remote.", "refs/")) for arg in argv)]
+    assert stray == [], stray
+    skipped = [line for line in log_file.read_text("utf-8").splitlines() if '"-y"' in line]
+    assert len(skipped) - lines_before == 1 and "skipped" in skipped[-1], skipped

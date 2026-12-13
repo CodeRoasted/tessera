@@ -13397,8 +13397,6 @@ hook with "see DOC-1".
 
 ## AC-draft-4d8e4d-1 — A configured remote name reaches git only once checked, and each remote command marks the end of its options
 
-Decided, not built: a configured remote name is checked before any git process takes it.
-
 The fixture is a bare remote `origin` holding a repository in remote mode with a directory Registry `doc`, prefix
 `DOC`, and a clone of it whose Ledgers are fetched. Every git process the commands below start is started through a
 `git` first on `PATH` that appends its argument list to a file, then runs the real git with the same arguments. Each
@@ -13429,8 +13427,6 @@ system fetch` and `tessr system pre-commit`.
   records an `ls-remote` whose argument list holds the value.
 
 ## AC-draft-4d8e4d-2 — A scope's URL is an https or ssh URL or an absolute local path, and reaches git after the end of its options
-
-Decided, not built: a scope's URL is limited to an https or ssh URL, or an absolute local path.
 
 The fixture is a repository in remote mode whose configuration declares a scope `kb`, and a bare repository holding
 `kb`'s Ledgers at an absolute path. Every git process the commands below start is started through a `git` first on

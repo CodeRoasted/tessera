@@ -23,6 +23,7 @@ from support.check import NEXT_FETCH
 from support.identity import DEC_DOC, PLAN, SPEC_DOC
 from support.world import (FORMS_REGISTRIES, REPO, SRC, TESSR_SHIM, command_shim, git_shell,
                            path_first, run_bounded, venv_executable, write_lf)
+from tessr.foundation.gitio import END_OF_OPTIONS
 from tessr.registries.ledger import fetch_argv
 
 ACTION = REPO / "ci/action.sh"
@@ -528,8 +529,8 @@ def test_ac134_the_ledger_step_fetches_the_floors_with_the_ledgers(world):
 @pytest.mark.parametrize("name", ["origin", "team"])
 def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_plans(world, name):
     """The ledgers step runs `tessr system fetch` (ADR-2.2), whose one `git fetch` is, argument for argument as git
-    receives it, the command `tessr system fetch --plan` prints: `--prune`, the remote, the default branch and the alloc,
-    reset and floor refspecs, in that order; a reset witness on the remote lands in
+    receives it, the command `tessr system fetch --plan` prints: `--prune`, `--end-of-options`, the remote, the default
+    branch and the alloc, reset and floor refspecs, in that order (ADR-29.2.4); a reset witness on the remote lands in
     `refs/tessera/fetched-reset/<remote>/`, and the judge step then passes."""
     remote = remote_with_ledgers(world, name)
     developer = world.root / "developer"
@@ -552,7 +553,8 @@ def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_pla
     fetches = traced_fetches(trace)
     expected = shlex.split(planned.json()["command"])[1:]
     assert fetches == [expected], f"tessr system fetch ran {fetches}, not the fetch its plan prints, {expected}"
-    assert expected == list(fetch_argv(name, "main")), expected
+    command, prune, *rest = fetch_argv(name, "main")
+    assert expected == [command, prune, END_OF_OPTIONS, *rest], expected
     assert world.git(clone, "rev-parse", f"refs/tessera/fetched-reset/{name}/witness") == head
     judged = phase(world, clone, "judge", remote=name)
     assert judged.returncode == 0, judged.stdout + judged.stderr

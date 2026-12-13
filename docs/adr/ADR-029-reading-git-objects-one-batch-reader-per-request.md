@@ -202,7 +202,7 @@ A full `check`'s ancestry questions are asked for the commits after the identity
 
 ### 2.4. A configured value reaches git as a checked operand
 
-*Decided on 2026-12-13, not built (AC-draft-4d8e4d-1, AC-draft-4d8e4d-2).*
+*Decided and built on 2026-12-13 (AC-draft-4d8e4d-1, AC-draft-4d8e4d-2).*
 
 **The problem.** Two values a commit writes reach git's command line: `[allocator] remote`, the name of the remote
 that holds the Ledgers (ADR-1), and a scope's `url` (ADR-33.2.3). git reads an argument that begins with `-` as an

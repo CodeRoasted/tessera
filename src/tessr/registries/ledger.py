@@ -75,7 +75,7 @@ from collections.abc import Callable, Iterable
 
 from ..config.declare import PREFIX as _PREFIX
 from ..foundation.errors import TesseraError, fail, literal, operand
-from ..foundation.gitio import Git, failed
+from ..foundation.gitio import END_OF_OPTIONS, Git, failed
 from ..foundation.wire import FETCHED_CLEARED_PREFIX, FETCHED_FLOOR_PREFIX, FETCHED_PREFIX, FETCHED_RESET_PREFIX
 
 REF_PREFIX = "refs/tessera/alloc/"
@@ -140,10 +140,12 @@ def fetch_argv(remote: str, branch: str) -> tuple[str, ...]:
 
 
 def fetch_command(remote: str, branch: str) -> str:
-    """`fetch_argv` as `tessr system fetch --plan` prints it (AC-216): `git fetch --prune`, the remote as an operand, and each
-    refspec between single quotes, a shell reading back every argument as written."""
+    """`fetch_argv` as `tessr system fetch --plan` prints it (AC-216): `git fetch --prune`, `--end-of-options` as the
+    run writes it before its repository operand (ADR-29.2.4), the remote as an operand, and each refspec between single
+    quotes, a shell reading back every argument as written."""
     _, prune, named, *specs = fetch_argv(remote, branch)
-    return " ".join(["git fetch", prune, operand(named), *("'" + spec.replace("'", "'\"'\"'") + "'" for spec in specs)])
+    return " ".join(["git fetch", prune, END_OF_OPTIONS, operand(named),
+                     *("'" + spec.replace("'", "'\"'\"'") + "'" for spec in specs)])
 
 
 @dataclass(frozen=True)

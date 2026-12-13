@@ -358,6 +358,9 @@ NOT_STORES = {
                                              "of each git's `--exec-path`; nothing a request computed from a "
                                              "repository",
     "tessr.foundation.gitio._REPORT": "the engine's log, named once at the engine's start; no git",
+    "tessr.foundation.gitio._SKIPPED": "the remotes the engine's log already names as skipped (ADR-29.2.4): read from "
+                                       "`git remote`, it decides only whether a log line is written again, never an "
+                                       "answer",
     "tessr.doors.client._WSA_IOCTL": "Windows' `WSAIoctl`, loaded at a client's first connection; no git",
 }
 """Module-level objects written after import that hold nothing a request computed from git, with the reason."""

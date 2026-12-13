@@ -30,6 +30,7 @@ import pytest
 
 from tessr.engine.engine import Progress
 from tessr.engine.service import Service
+from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
 from tessr.registries.allocator import Allocator
 
@@ -779,7 +780,8 @@ def commands(log: Path, run: Callable[[], Result]) -> tuple[Result, Counter]:
 def test_ac287_a_fetch_that_moves_nothing_answers_fetched_s_bytes_and_judges_once(world, monkeypatch):
     """The remote's ledgers equal the clone's view and A's working tree cites DEC-99, above it: `check` fetches once,
     moves no ref, and prints `check --fetched`'s bytes but for the stamp's clause and `"fetched": "run"`; the git
-    processes it starts are `--fetched`'s plus the lazy fetch's own, counted from the job itself, and no other. Once a
+    processes it starts are `--fetched`'s plus the lazy fetch's own, counted from the job itself, served as the engine
+    serves it (`gitio.serve`), and no other. Once a
     ledger moves on the remote, the same run judges twice and answers the second judgement."""
     remote, minter, (clone,) = stale_pair(world, "A")
     ok(world.tessr(clone, "system", "fetch"), "the view brought to the remote's ledgers")
@@ -814,7 +816,7 @@ def test_ac287_a_fetch_that_moves_nothing_answers_fetched_s_bytes_and_judges_onc
     monkeypatch.setattr(Git, "popen", lambda self, args, *rest: spawned.append(tuple(args)) or real(self, args, *rest))
     for attempt in (1, 2):
         spawned.clear()
-        assert service.lazy_fetch(time.monotonic() + DEADLINE)["fetched"] is not None
+        assert gitio.serve(lambda: service.lazy_fetch(time.monotonic() + DEADLINE))["fetched"] is not None
     monkeypatch.undo()
     job = Counter(next(arg for arg in args if not arg.startswith("-")) for args in spawned)
     assert (lazy_git["judged"], stated_git["judged"]) == (1, 1), "the judgement runs once"
