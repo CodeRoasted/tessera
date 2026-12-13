@@ -1426,7 +1426,37 @@ WARM_GIT_FILES = ("index", "shallow", "info/grafts", "objects/info/alternates")
 
 
 def _nothing() -> None:
-    """A prompt's own build of a title table pauses for nothing."""
+    """A prompt's own build of a title table, or read of the Global registry's creation, pauses for nothing."""
+
+
+HINT_CREATION = "creation"
+"""The Derived index record the Prompt hint's background build writes once it read the Global registry's creation for
+a key (`_creation_key`): every record that creation reads is then in the index, so a prompt reads it on its own path
+(ADR-22.2.4)."""
+
+
+def _creation_key(state: DesiredState, view: checking.LedgerView, coordinate: dict[str, Any]) -> dict[str, Any]:
+    """What the Global registry's creation on a judged tree is computed from (`naming.creation`): the tree's stamp
+    (`checking.stamp`, two equal stamps two equal judgements), the Default branch's commit, the Global prefix's floor
+    and the configuration's bytes."""
+    return {"stamp": coordinate, "default": state.coordinate, "floor": view.floors.get(state.names.prefix),
+            "configuration": hashlib.sha256(state.source or b"").hexdigest()}
+
+
+def _unread() -> None:
+    """The Global registry's creation as a hint holds it while it is not read (ADR-22.2.4): none."""
+    return None
+
+
+def _held(held: naming_rows.Creation | TesseraError) -> Callable[[], naming_rows.Creation]:
+    """`held`, a creation read, as `checking.project` reads it: the creation, or its refusal raised again."""
+
+    def read() -> naming_rows.Creation:
+        if isinstance(held, TesseraError):
+            raise held.with_traceback(None)
+        return held
+
+    return read
 
 
 class WorktreeReading(NamedTuple):
@@ -1600,6 +1630,7 @@ class Service:
         self._cache: Memo = Memo()
         self._operation = threading.local()
         self._hint_tables: dict[str, hints.Titles] = {}
+        self._hint_creations: dict[bytes, naming_rows.Creation | TesseraError] = {}
         self._hint_sets = hints.TokenSets(self.index)
         self._hint_lock = threading.Lock()
         self._hint_building = False
@@ -2424,14 +2455,23 @@ class Service:
     def hint(self, text: str, tree_label: str) -> dict[str, Any]:
         """`POST /v1/hint` (ADR-22): the declared addresses a prompt names, in the judged tree (the working
         tree), stamped with that tree's coordinate; reads the ledgers as last fetched, writes nothing, and never
-        writes or logs the prompt's text."""
+        writes or logs the prompt's text. A clone that shows no fetch of the ledgers (`checking.fetched`) gets the
+        `unfetched` answer before any projection; a Global registry whose creation is not read yet gets `reading`
+        (`_hint_creation`, ADR-22.2.4)."""
         with self._hint_prompts:
             self._hint_answering += 1
         try:
             tree, state, _ = self.judged(tree_label)
-            graph = briefing.Graph(self.git, self.index, state, tree, self._judged_view(state, tree))
-            return {"coordinate": checking.stamp(self.git, tree, state),
-                    **hints.hint(graph, text, lambda: self._titles(graph))}
+            coordinate = checking.stamp(self.git, tree, state)
+            view = self._ledgers_read(state)
+            if not checking.fetched(state, view.refs):
+                return {"coordinate": coordinate, **hints.unfetched(text)}
+            creation, named = self._hint_creation(state, tree, view, coordinate)
+            projection = checking.project(self.git, self.index, state, tree, view, creation=creation)
+            if projection.shallow is not None:
+                raise TesseraError(projection.shallow)
+            graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
+            return {"coordinate": coordinate, **hints.hint(graph, text, lambda: self._titles(graph), named)}
         finally:
             with self._hint_prompts:
                 self._hint_answering -= 1
@@ -2443,6 +2483,45 @@ class Service:
         with self._hint_prompts:
             self._hint_prompts.wait_for(lambda: self._hint_answering == 0)
 
+    def _hint_creation(self, state: DesiredState, tree: Tree, view: checking.LedgerView, coordinate: dict[str, Any]
+                       ) -> tuple[Callable[[], naming_rows.Creation | None] | None, bool]:
+        """What a hint reads of the Global registry's creation (ADR-22.2.4), and whether it reads it: nothing to read
+        (None) where no Global registry is declared or its Ledger is in the view; else the creation kept in memory for
+        its key (`_creation_key`), or read on the prompt's path where the Derived index says the background build read
+        it, every record it reads being there (`HINT_CREATION`); else none read, the background build started, and
+        the answer `reading`, never the creation computed from every document on the prompt's path."""
+        if state.names is None or state.names.key in view.refs:
+            return None, True
+        key = _creation_key(state, view, coordinate)
+        slot = canonical_json(key)
+        with self._hint_lock:
+            held = self._hint_creations.get(slot)
+        if held is None and self.index.get(HINT_CREATION, key) is not None:
+            held = self._created(state, tree, view, slot, _nothing)
+        if held is None:
+            self._build_hint((state, tree, view, key), None)
+            return _unread, False
+        return _held(held), True
+
+    def _created(self, state: DesiredState, tree: Tree, view: checking.LedgerView, slot: bytes,
+                 between: Callable[[], None]) -> naming_rows.Creation | TesseraError:
+        """The Global registry's creation on `tree`, or its refusal, kept in memory under `slot` for the last
+        `HINT_TABLES` slots, none kept once the request's reader has failed (ADR-29.2.2); `between` runs before each
+        file its scans read."""
+        try:
+            held: naming_rows.Creation | TesseraError = naming.creation(
+                self.git, self.index, state, tree, view.floors.get(state.names.prefix), state.coordinate, between)
+        except TesseraError as refusal:
+            held = refusal
+        if failed():
+            return held
+        with self._hint_lock:
+            self._hint_creations.pop(slot, None)
+            self._hint_creations[slot] = held
+            while len(self._hint_creations) > HINT_TABLES:
+                self._hint_creations.pop(next(iter(self._hint_creations)))
+        return held
+
     def _titles(self, graph: briefing.Graph) -> hints.Titles | None:
         """The judged tree's title table, kept for the last `HINT_TABLES` keys it was computed for (ADR-22), or None
         while it is incomplete (ADR-22.2.1): a prompt tokenises at most `hints.PROMPT_TOKENISE_BYTES` of documents
@@ -2451,47 +2530,74 @@ class Service:
         nothing: a build at start would run git and write records no request asked for, concurrently with the
         request that started the engine (AC-31: the index's bytes follow from the requests it served)."""
         key = hints.title_key(graph)
-        with self._hint_lock:
-            table = self._hint_tables.pop(key, None)
-            if table is not None:
-                self._hint_tables[key] = table
+        table = self._kept_titles(key)
         if table is not None:
             return table
         corpus = hints.Corpus(graph)
         known = self._hint_sets.known(corpus)
         if hints.missing_bytes(corpus, known) > hints.PROMPT_TOKENISE_BYTES:
-            if failed():
-                return None
-            with self._hint_lock:
-                if self._hint_building:
-                    return None
-                self._hint_building = True
-            threading.Thread(target=self._build_titles, args=(key, corpus), daemon=True).start()
+            self._build_hint(None, (key, corpus))
             return None
         table = hints.Titles(corpus.policy, corpus.titled(_nothing),
                              self._hint_sets.complete(corpus, known, record=False, between=_nothing))
         self._keep_titles(key, table)
         return table
 
-    def _build_titles(self, key: str, corpus: hints.Corpus) -> None:
-        """The background build: the titles of `corpus` first, which records every node table they parse, then every
-        token set, each missing one tokenised and recorded, then its table kept under `key`. In that order a document
-        whose token set is recorded has its node table recorded too, so a prompt that finds the sets within its bound
-        never parses a corpus the build has not finished parsing. It reads git as one request of its own
-        (`gitio.serve`): a failure of its reader leaves no record and no table (ADR-29.2.2). No build starts in a
-        request whose reader has failed (`_titles`): its corpus may hold what a call site computed from that failure."""
+    def _kept_titles(self, key: str) -> hints.Titles | None:
+        """The title table kept under `key`, made the most recent; None when none is."""
+        with self._hint_lock:
+            table = self._hint_tables.pop(key, None)
+            if table is not None:
+                self._hint_tables[key] = table
+        return table
+
+    def _build_hint(self, creation: tuple[DesiredState, Tree, checking.LedgerView, dict[str, Any]] | None,
+                    titles: tuple[str, hints.Corpus] | None) -> None:
+        """The hint's one background build (ADR-22.2.4), started unless one runs: `creation`, the Global registry's
+        creation to read, first, kept in memory and its `HINT_CREATION` record written, then the title table of the
+        tree it judges, or `titles`, a title table's key and corpus. The title table: the titles of the corpus first,
+        which records every node table they parse, then every token set, each missing one tokenised and recorded,
+        then its table kept under its key. In that order a document whose token set is recorded has its node table
+        recorded too, so a prompt that finds the sets within its bound never parses a corpus the build has not
+        finished parsing. The build pauses before each document while a hint is answered (`_after_prompts`). It
+        reads git as one request of its own (`gitio.serve`): a failure of its reader leaves no record, no creation and
+        no table (ADR-29.2.2). No build starts in a request whose reader has failed: what it would read may hold what a
+        call site computed from that failure."""
+        if failed():
+            return
+        with self._hint_lock:
+            if self._hint_building:
+                return
+            self._hint_building = True
 
         def build() -> None:
+            table = titles
+            if creation is not None:
+                state, tree, view, key = creation
+                held = self._created(state, tree, view, canonical_json(key), self._after_prompts)
+                if failed():
+                    return
+                self.index.put(HINT_CREATION, key, True)
+                graph = briefing.Graph(self.git, self.index, state, tree, checking.project(
+                    self.git, self.index, state, tree, view, creation=_held(held)).heads)
+                found = hints.title_key(graph)
+                if self._kept_titles(found) is not None:
+                    return
+                table = (found, hints.Corpus(graph))
+            key, corpus = table
             titled = corpus.titled(self._after_prompts)
             sets = self._hint_sets.complete(corpus, self._hint_sets.known(corpus), record=True,
                                             between=self._after_prompts)
             self._keep_titles(key, hints.Titles(corpus.policy, titled, sets))
 
-        try:
-            gitio.serve(build)
-        finally:
-            with self._hint_lock:
-                self._hint_building = False
+        def run() -> None:
+            try:
+                gitio.serve(build)
+            finally:
+                with self._hint_lock:
+                    self._hint_building = False
+
+        threading.Thread(target=run, daemon=True).start()
 
     def _keep_titles(self, key: str, table: hints.Titles) -> None:
         """`table` kept under `key`, the oldest past `HINT_TABLES` dropped; none kept once the request's reader has

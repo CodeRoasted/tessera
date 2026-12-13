@@ -435,3 +435,26 @@ def test_ac433_the_hook_door_exits_with_nothing_printed_while_a_dripped_answer_i
     assert (result.code, result.out, result.err) == (0, "", ""), result
     assert engine.paths == ["/v1/hint"] and engine.expects == [True], (engine.paths, engine.expects)
     assert still > 2 * DRIP_GAP, f"the door ended with {still:.3f} s of bytes to come"
+
+
+def test_ac203_at_a_clone_the_hook_door_says_a_dripped_answer_did_not_come_in_time(world):
+    """AC-203 as amended (ADR-22.2.4): at a Tessera clone, the same dripped answer makes the door exit 0, with nothing
+    on standard error, while bytes are still to come, its standard output the absent answer of an engine that did not
+    answer by the deadline."""
+    repo = world.repo("repo")
+    world.write_config(repo)
+    engine = Scripted(repo, build_digest(), [Paced(_dripped())], answer_seconds=TRICKLE_BOUND, hang_ups=(0,))
+    hook = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "What does ADR-3 say?"}).encode("utf-8")
+    try:
+        started = time.monotonic()
+        result = world.tessr(repo, "system", "hint", "--hook", "claude-code", stdin=hook)
+        still = len(BODY) * DRIP_GAP - (time.monotonic() - started)
+    finally:
+        engine.stop()
+    assert (result.code, result.err) == (0, ""), result
+    assert json.loads(result.out) == {
+        "systemMessage": "tessr: no hint, engine too slow",
+        "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
+            "tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.")}}, result.out
+    assert engine.paths == ["/v1/hint"] and engine.expects == [True], (engine.paths, engine.expects)
+    assert still > 2 * DRIP_GAP, f"the door ended with {still:.3f} s of bytes to come"

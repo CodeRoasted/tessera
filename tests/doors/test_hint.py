@@ -1,5 +1,6 @@
-"""The prompt hint's hook door (ADR-22): AC-203, it never blocks a prompt, and AC-204, a read with no side
-effect, refused every side-effecting endpoint (`E-HINT-READONLY`)."""
+"""The prompt hint's hook door (ADR-22): AC-203, it never blocks a prompt; AC-559's door cases, an answer that is not
+the whole one or no answer said so (ADR-22.2.4); and AC-204, a read with no side effect, refused every side-effecting
+endpoint (`E-HINT-READONLY`)."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import pytest
 from support.doorengine import FakeEngine, engine_running, held_engine, wait_for_engine
 from support.endpoints import HINT_ROWS, UNSERVED, WRONG_METHOD
 from support.world import local_repo_with, write_lf
-from tessr.doors.client import START_TIMEOUT_SECONDS, Client
+from tessr.doors.client import LATE, START_TIMEOUT_SECONDS, STARTING, UNREACHABLE, Client
 from tessr.foundation.wire import DOOR_HEADER, ENDPOINTS, HINT_DOOR
 from tessr.registries.agents import PLUGIN_HOOKS_PATH
 
@@ -37,6 +38,10 @@ path = "docs/dec"
 HOOK_SECONDS = 60
 """How long a test waits for the hook door to exit: a bound on a defect, never a condition of a pass."""
 PROMPT = "what did DEC-2 decide about the hint door?"
+HEADER = ("tessr system hint: declared addresses this prompt names. Pointers, not answers: tessr brief <address or "
+          "name> shows where each is written; read those lines before you answer.")
+ABSENT = "tessr system hint: no hint for this prompt:"
+STARTING_NOTE = "tessr's engine for this clone is starting."
 ANSWER = {"coordinate": None, "engine_version": "test", "not_shown": 0,
           "items": [{"address": "DEC-2", "title": "Two", "class": "address", "span": "DEC-2", "why": None,
                      "superseded_by": [], "cut": False}]}
@@ -69,10 +74,40 @@ def assert_silent(proc: subprocess.CompletedProcess, case: str) -> None:
         f"{case}: exit {proc.returncode}, stdout {proc.stdout!r}, stderr {proc.stderr!r}; expected 0, empty, empty")
 
 
-def test_ac203_no_engine_running_starts_one_without_waiting(world, tmp_path):
-    """The engine the door starts is held before it runs until the door has exited: a door that waited for the start
-    would wait out its start timeout, so the door exits within it only if it did not wait, whatever the machine's
-    load. An engine running when the door exits was not held, and the case would prove nothing."""
+def absent(note: str, notice: str) -> dict:
+    """The hook's output for an absent answer (AC-559): one note line and one notice."""
+    return {"systemMessage": notice, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                                            "additionalContext": f"{ABSENT} {note}"}}
+
+
+def assert_printed(proc: subprocess.CompletedProcess, expected: dict, case: str) -> None:
+    assert (proc.returncode, proc.stderr) == (0, b""), (
+        f"{case}: exit {proc.returncode}, stderr {proc.stderr!r}; expected 0 and empty")
+    assert proc.stdout.endswith(b"\n") and json.loads(proc.stdout) == expected, (
+        f"{case}: printed {proc.stdout!r}\nexpected {expected}")
+
+
+def test_ac203_ac559_a_start_the_os_refuses_is_said(world):
+    """With no engine running and its start refused by the OS, here an engine log that cannot be opened for appending
+    (a directory where the file goes, `Client._start`), the hook door prints that the engine cannot be reached, exits 0
+    and writes nothing to standard error; no engine runs after it."""
+    repo = door_repo(world)
+    world.tessr(repo, "system", "engine", "stop")
+    log = repo / ".git/tessera/engine.log"
+    if log.exists():
+        log.unlink()
+    log.mkdir()
+    proc, _ = hook(world, repo, prompt_json(PROMPT))
+    assert_printed(proc, absent("tessr's engine for this clone cannot be reached.", "tessr: no hint, engine unreachable"),
+                   "a start the OS refuses")
+    assert not engine_running(repo), "an engine runs though its start was refused"
+
+
+def test_ac203_ac559_no_engine_serving_by_the_deadline_is_said(world, tmp_path):
+    """The engine the door starts is held before it runs until the door has exited, so it serves only after the
+    door's deadline, whatever the machine's load: the door waits for it no later than that deadline, exits 0 within
+    the start timeout, and prints that the engine is starting. An engine running when the door exits was not held,
+    and the case would prove nothing; once released, it runs, and the next prompt gets its answer."""
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
     assert not engine_running(repo)
@@ -82,10 +117,10 @@ def test_ac203_no_engine_running_starts_one_without_waiting(world, tmp_path):
         ran = engine_running(repo)
     finally:
         released.touch()
-    assert_silent(proc, "no engine running")
+    assert_printed(proc, absent(STARTING_NOTE, "tessr: no hint, engine starting"), "no engine running")
     assert not ran, "an engine ran when the door exited: its start was not held, so the case proves nothing"
     assert took < START_TIMEOUT_SECONDS, (
-        f"the door took {took:.2f} s while the engine it started was held: it waited for the start")
+        f"the door took {took:.2f} s while the engine it started was held: it waited past its deadline")
     waited = wait_for_engine(repo)
     answered, _ = hook(world, repo, prompt_json(PROMPT))
     printed = json.loads(answered.stdout)
@@ -93,17 +128,26 @@ def test_ac203_no_engine_running_starts_one_without_waiting(world, tmp_path):
     assert answered.stderr == b"", answered.stderr
 
 
-def test_ac203_the_session_hook_starts_an_engine_and_prints_nothing(world):
+@pytest.mark.slow
+def test_ac559_the_door_waits_for_the_start_it_requests(world):
+    """With no engine running, the door starts one and waits for it within its 1 000 ms deadline: an engine that
+    serves within it answers this prompt. Slow: whether an engine starts within the deadline reads the machine's CPUs,
+    which the serial half gives this test alone."""
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
-    proc, _ = hook(world, repo, b'{"hook_event_name": "SessionStart"}', "--session")
-    assert_silent(proc, "session start")
-    wait_for_engine(repo)
+    assert not engine_running(repo)
+    proc, took = hook(world, repo, prompt_json(PROMPT))
+    assert (proc.returncode, proc.stderr) == (0, b""), proc
+    printed = json.loads(proc.stdout) if proc.stdout else {}
+    assert "DEC-2" in printed.get("systemMessage", ""), (
+        f"the door, {took:.2f} s from spawn to exit, printed {proc.stdout!r}: it did not wait for the engine it "
+        "started")
 
 
-def test_ac203_an_answer_after_the_deadline(world):
+def test_ac203_ac559_an_answer_after_the_deadline_is_said(world):
     """The fake engine reads the door's request whole and answers only once the door has exited, so after its deadline
-    whatever the machine's load: a door that waited for the answer would never exit, and fails at `HOOK_SECONDS`."""
+    whatever the machine's load: a door that waited for the answer would never exit, and fails at `HOOK_SECONDS`. It
+    prints that the engine did not answer within 1 000 ms."""
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
     with FakeEngine(repo, 200, ANSWER, held=True, hangup=True) as engine:
@@ -111,21 +155,54 @@ def test_ac203_an_answer_after_the_deadline(world):
             proc, _ = hook(world, repo, prompt_json(PROMPT))
         finally:
             engine.release.set()
-    assert_silent(proc, "an engine answering after the door exited")
+    assert_printed(proc, absent("tessr's engine did not answer within 1 000 ms.", "tessr: no hint, engine too slow"),
+                   "an engine answering after the door exited")
     assert [json.loads(body) for body in engine.asked] == [{"text": PROMPT, "tree": "worktree"}], (
         f"the engine read {engine.asked}: the door's request did not reach it whole, so the case proves nothing")
 
 
 @pytest.mark.parametrize("status, code", [(422, "E-RESOLVE-UNKNOWN"), (500, "E-ENGINE-INTERNAL")],
                          ids=["refusal", "internal-error"])
-def test_ac203_a_refusal_or_an_internal_error(world, status, code):
+def test_ac203_ac559_a_refusal_or_an_internal_error_is_said(world, status, code):
     repo = door_repo(world)
     world.tessr(repo, "system", "engine", "stop")
     error = {"error": {"code": code, "location": "x", "message": "m", "expected": "e", "found": "f", "next": "n"},
              "exit": 1 if status == 422 else 2, "coordinate": None, "engine_version": "test"}
     with FakeEngine(repo, status, error):
         proc, _ = hook(world, repo, prompt_json(PROMPT))
-    assert_silent(proc, code)
+    assert_printed(proc, absent(f"tessr refused it with {code}.", f"tessr: no hint, {code}"), code)
+
+
+@pytest.mark.parametrize("reason, missing, notice, line", [
+    ("reading", ["title", "near", "unresolved"], "tessr: partial, still reading",
+     "- partial: tessr is still reading this tree's documents, so matches by name or title may be missing"),
+    ("unfetched", ["address", "name", "title", "near", "unresolved"], "tessr: partial, ledgers never fetched",
+     "- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch")],
+    ids=["reading", "unfetched"])
+def test_ac559_a_partial_answer_with_no_item_is_printed(world, reason, missing, notice, line):
+    """A partial answer with no item, as the engine gives one while it reads the tree's documents or before any fetch
+    of the ledgers, prints its note, the header then its reason's line, and its notice: never nothing."""
+    repo = door_repo(world)
+    world.tessr(repo, "system", "engine", "stop")
+    answer = {"coordinate": None, "engine_version": "test", "items": [], "not_shown": 0, "partial": True,
+              "partial_reason": reason, "missing": missing}
+    with FakeEngine(repo, 200, answer):
+        proc, _ = hook(world, repo, prompt_json("show me the brief of a commit"))
+    assert_printed(proc, {"systemMessage": notice, "hookSpecificOutput": {
+        "hookEventName": "UserPromptSubmit", "additionalContext": f"{HEADER}\n{line}"}}, reason)
+
+
+def test_ac559_a_partial_answer_ends_its_note_and_its_notice_with_its_reason(world):
+    """A partial answer with an item keeps the note's form and the notice's, each ending with its reason's."""
+    repo = door_repo(world)
+    world.tessr(repo, "system", "engine", "stop")
+    answer = {**ANSWER, "partial": True, "partial_reason": "reading", "missing": ["title", "near", "unresolved"]}
+    with FakeEngine(repo, 200, answer):
+        proc, _ = hook(world, repo, prompt_json(PROMPT))
+    assert_printed(proc, {"systemMessage": 'tessr: 1 relevant: DEC-2 "Two"; partial, still reading',
+                          "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
+                              f'{HEADER}\n- DEC-2 "Two"\n- partial: tessr is still reading this tree\'s documents, '
+                              "so matches by name or title may be missing")}}, "partial with an item")
 
 
 def test_ac203_bad_input_and_a_missing_configuration(world):
@@ -203,3 +280,40 @@ def test_ac204_the_hint_door_is_refused_every_request_but_its_own_row(world):
     assert engine_running(repo), "the hint door's shutdown was not refused"
     status, payload = client.request("POST", "/v1/hint", {"text": "DEC-2", "tree": "worktree"}, start=False)
     assert status == 200 and payload["items"][0]["address"] == "DEC-2", payload
+
+
+def door_answer(monkeypatch, repo: Path, answer) -> bytes:
+    """What the hook door prints in `repo` for `PROMPT` when its request comes back as `answer`, in process: the
+    door's own reading of each outcome, whatever an engine would make of the prompt."""
+    import io
+
+    from tessr.doors import hint as door
+
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(prompt_json(PROMPT))))
+    monkeypatch.setattr(Client, "within", lambda self, method, path, body, deadline: answer)
+    return door._answer(time.monotonic(), False)
+
+
+def test_ac559_an_unreachable_engine_is_said_and_a_listed_refusal_names_its_first_code(world, monkeypatch):
+    """At a clone, an engine no request can reach (`UNREACHABLE`: the OS refused its start, no socket, or an engine that
+    does not prove its key) is said; a refusal listing several diagnostics, as a validation's, is said with the first
+    one's code."""
+    repo = door_repo(world)
+    printed = door_answer(monkeypatch, repo, UNREACHABLE)
+    assert json.loads(printed) == absent("tessr's engine for this clone cannot be reached.",
+                                         "tessr: no hint, engine unreachable"), printed
+    listed = {"error": [{"code": "E-CONFIG-SCHEMA", "location": "a"}, {"code": "E-CONFIG-KEY", "location": "b"}]}
+    printed = door_answer(monkeypatch, repo, (422, listed))
+    assert json.loads(printed) == absent("tessr refused it with E-CONFIG-SCHEMA.", "tessr: no hint, E-CONFIG-SCHEMA"), \
+        printed
+
+
+def test_ac203_no_line_is_printed_where_no_tessera_clone_is(world, monkeypatch):
+    """At a git working tree that is no Tessera clone, no absent answer is said, late, unreachable or refused: the
+    absent answer is a Tessera clone's (ADR-22.2.4)."""
+    bare = world.repo("no-clone")
+    write_lf(bare / "README.md", "DEC-2\n")
+    world.commit_all(bare)
+    for answer in (STARTING, LATE, UNREACHABLE, (422, {"error": {"code": "E-CONFIG-SOURCE"}})):
+        assert door_answer(monkeypatch, bare, answer) == b"", answer

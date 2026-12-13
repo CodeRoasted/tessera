@@ -48,8 +48,14 @@
   (`Corpus`, `TokenSets`): a derived-index record keyed by the document's blob id (a row's own `sha256:` digest) and the
   slug policy, under the build's directory, written only by the engine's background build, so a hint writes no record. A
   prompt tokenises at most `PROMPT_TOKENISE_BYTES` of documents whose sets the index lacks (`slug.token_set`, the
-  ASCII fast path); past that bound the table is incomplete and the answer **partial**: the address and name classes
-  only, the prefix of the complete answer (`"partial": true`).
+  ASCII fast path); past that bound the table is incomplete.
+- **Whole, partial or absent** (ADR-22.2.4): an answer is whole, or partial, `"partial": true` with its reason
+  `"partial_reason"` and the classes it lacks, `"missing"`, in class order (`notes.CLASSES`); a partial answer's items
+  are a subsequence of the whole answer's, never an item it would not have. `unfetched`, a clone that shows no fetch of
+  the ledgers, has no item (`unfetched`); `reading` (`notes.READING`) holds the address and name classes while the
+  title table is incomplete, and the address class alone, without the Global registry's addresses, while the Global
+  registry's creation the answer needs is not read (`named` False). A whole answer's reason is null, its `"missing"`
+  `[]`.
 - **The bounds** (`foundation.notes`): titles cut at 96 bytes, the items the note shows and how many it leaves out,
   and the notice's labels.
 
@@ -756,24 +762,50 @@ def _anchored_run(prompt: list[str], title: list[str], anchor: set[str]) -> tupl
     return best, where
 
 
-def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[str, Any]:
-    """The items the note shows, in order, how many it leaves out (`not_shown`), and whether the answer is `partial`;
-    `titles` gives the judged tree's title table, read only when the prompt holds two adjacent tokens or a word that may
-    misspell a name (`_Matcher.may_misspell`, `_Matcher.may_misspell_quoted`), or None while it is incomplete: the answer is then the address and name classes only, the prefix of the complete one, since near
-    reads the spans the title class matched (ADR-22.2.1). A global entry's item carries `"global": true`, which the
-    note and the notice read to name it by its name, never its number; its `address` stays (ADR-23.2.10)."""
+def unfetched(text: str) -> dict[str, Any]:
+    """The answer in a clone that shows no fetch of the ledgers (ADR-22.2.4), read before any projection: partial,
+    `unfetched`, every class missing and no item, since no Address can be told granted there; a text that is not UTF-8
+    has the whole answer, no item, which no table changes."""
+    if judged_text(text) is None:
+        return _answer([], 0, None, [])
+    return _answer([], 0, notes.UNFETCHED, list(notes.CLASSES))
+
+
+def _answer(items: list[dict[str, Any]], not_shown: int, reason: str | None, missing: list[str]) -> dict[str, Any]:
+    return {"items": items, "not_shown": not_shown, "partial": reason is not None, "partial_reason": reason,
+            "missing": missing}
+
+
+def hint(graph: Graph, text: str, titles: Callable[[], Titles | None], named: bool = True) -> dict[str, Any]:
+    """The items the note shows, in order, how many it leaves out (`not_shown`), and whether the answer is `partial`,
+    with its `partial_reason` and the classes it lacks, `missing` (ADR-22.2.4). `titles` gives the judged tree's title
+    table, read only when the prompt holds two adjacent tokens or a word that may misspell a name
+    (`_Matcher.may_misspell`, `_Matcher.may_misspell_quoted`), or None while it is incomplete: the answer is then
+    `reading`, the address and name classes only, since near reads the spans the title class matched (ADR-22.2.1).
+    `named` False, the Global registry's creation not read: the answer is `reading`, the address class alone, and the
+    title table is not read; the Global registry's head is then None, so each of its Addresses is refused, counter 0,
+    and left with the classes a partial answer lacks (near, unresolved), never an item the whole answer would not
+    have. A partial answer names no unresolved span.
+    A global entry's item carries `"global": true`, which the note and the notice read to name it by its name, never
+    its number; its `address` stays (ADR-23.2.10)."""
     judged = judged_text(text)
     if judged is None:
-        return {"items": [], "not_shown": 0, "partial": False}
+        return _answer([], 0, None, [])
     matcher = _Matcher(graph, judged)
     addressed, misses = matcher.addresses()
-    classes = [addressed, matcher.names()]
-    wanted = len(matcher.tokens) > 1 or matcher.may_misspell() or matcher.may_misspell_quoted()
-    table = titles() if wanted else None
-    partial = wanted and table is None
-    if not partial:
-        classes.append(matcher.titles(table) if table is not None else [])
-        classes.append(matcher.near(misses, table))
+    classes = [addressed]
+    missing: list[str] = []
+    if not named:
+        missing = [NAME, TITLE, NEAR, UNRESOLVED]
+    else:
+        classes.append(matcher.names())
+        wanted = len(matcher.tokens) > 1 or matcher.may_misspell() or matcher.may_misspell_quoted()
+        table = titles() if wanted else None
+        if wanted and table is None:
+            missing = [TITLE, NEAR, UNRESOLVED]
+        else:
+            classes.append(matcher.titles(table) if table is not None else [])
+            classes.append(matcher.near(misses, table))
     items: dict[str, dict[str, Any]] = {}
     for found in classes:
         for item in found:
@@ -781,6 +813,7 @@ def hint(graph: Graph, text: str, titles: Callable[[], Titles | None]) -> dict[s
     for item in items.values():
         if graph.is_global(item["address"]):
             item[notes.GLOBAL] = True
-    unnamed = matcher.unnamed() if not partial else []
-    shown, not_shown = notes.fitted(list(items.values()), unnamed, CLONE.get())
-    return {"items": shown + unnamed, "not_shown": not_shown, "partial": partial}
+    reason = notes.READING if missing else None
+    unnamed = [] if missing else matcher.unnamed()
+    shown, not_shown = notes.fitted(list(items.values()), unnamed, CLONE.get(), reason)
+    return _answer(shown + unnamed, not_shown, reason, missing)

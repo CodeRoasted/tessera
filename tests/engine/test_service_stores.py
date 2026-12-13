@@ -406,8 +406,10 @@ EXEMPT_WRITES = {
     ("tessr.engine.service.Service", "desired"): "the operation's record on its thread, rewritten by each request",
     ("tessr.engine.service.Service", "_configured"): "the operation's record on its thread, rewritten by each request",
     ("tessr.engine.service.Service", "hint"): "the count of prompts being answered, which the background build waits on",
-    ("tessr.engine.service.Service", "_build_titles"): "the background build's flag; its writes are a request's of "
+    ("tessr.engine.service.Service", "_build_hint"): "the background build's flag; its writes are a request's of "
                                                        "its own (`gitio.serve`), kept through `_keep_titles`",
+    ("tessr.engine.service.Service", "_kept_titles"): "a reorder: the title table kept under its key put back as the "
+                                                      "most recent, the same object",
     ("tessr.engine.service.Service", "pause_lazy_fetch"): "when the remote failed to answer a lazy fetch: a fact of "
                                                           "the remote, not of a git object read",
     ("tessr.engine.service.Service", "_fetch_all"): "a fetch that succeeded lifts the lazy fetch's pause",

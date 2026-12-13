@@ -37,6 +37,12 @@ POLL_SECONDS = 0.05
 """The longest pause between two looks at the engine lock and `engine.json`; a pause ends sooner once what it waits on
 says the look would find a change (`_Waker.pause`)."""
 SHUTDOWN_PATH = "/v1/shutdown"
+STARTING = "starting"
+"""Why `Client.within` got no answer: no engine of this build served before its deadline (ADR-22.2.4)."""
+LATE = "late"
+"""Why `Client.within` got no answer: the engine it sent the request to did not answer by its deadline (ADR-22.2.4)."""
+UNREACHABLE = "unreachable"
+"""Why `Client.within` got no answer: this process cannot create the socket it would reach an engine with (ADR-3.2)."""
 MAX_LINE = 65536
 """The longest status or header line the client reads a byte at a time before an answer's headers, as
 `http.client` bounds its own."""
@@ -830,6 +836,101 @@ class Client:
         if isinstance(error, dict) and (error.get("code") == "E-ENGINE-VERSION" or error.get("message") == STOPPING_MESSAGE):
             return None
         return status, payload
+
+    def within(self, method: str, path: str, body: dict[str, Any] | None, deadline: float
+               ) -> tuple[int, dict[str, Any]] | str:
+        """One request answered by `deadline`, a `time.monotonic()` instant, or not at all (ADR-22.2.4): the engine's
+        answer, or why none came, `STARTING`, `LATE` or `UNREACHABLE`. Unlike `glance`, it waits for an engine within
+        the deadline: with none running it requests one start, the engine given the pipe it writes once it serves
+        (`_start`), and waits for it; an engine of another build is sent `shutdown` once and the start requested once
+        its lock is released; an engine that answers that it is stopping, or a request it was not sent, is looked at
+        again. Between two looks it waits on what the start and the stop give it (`_Waker`), `POLL_SECONDS` at most.
+        No socket operation waits past the deadline (ADR-31.2.7); an answer read after it, or lost, is `LATE`; no
+        engine of this build served by it, `STARTING`. `UNREACHABLE` when no request can reach an engine: no socket can
+        be created, the OS refuses the start (`E-ENGINE-UNREACHABLE`), or, at the deadline, the engine `engine.json`
+        names did not prove its key at the last look, by its answer (`Unproven`) or by a record that names no key
+        (`keyed`)."""
+        if not self._can_reach():
+            return UNREACHABLE
+        waker = _Waker()
+        started = stopped = False
+        absent = STARTING
+        try:
+            while time.monotonic() < deadline:
+                absent = STARTING
+                if not self.engine_running():
+                    if not started:
+                        started = True
+                        if not self._started(waker):
+                            return UNREACHABLE
+                    waker.pause()
+                    continue
+                endpoint = self.endpoint()
+                if endpoint is None:
+                    waker.pause()
+                    continue
+                if not keyed(endpoint):
+                    absent = UNREACHABLE
+                    waker.pause()
+                    continue
+                if other_build(endpoint):
+                    stopped = stopped or self._stop_once(endpoint, waker, deadline)
+                    waker.pause()
+                    continue
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return LATE
+                try:
+                    status, payload = self._send(endpoint, method, path, body, timeout=remaining, deadline=deadline)
+                except Unproven:
+                    absent = UNREACHABLE
+                    waker.pause()
+                    continue
+                except NotSent:
+                    waker.pause()
+                    continue
+                except (Lost, ValueError):
+                    return LATE
+                if time.monotonic() > deadline:
+                    return LATE
+                error = payload.get("error")
+                if isinstance(error, dict) and error.get("code") == "E-ENGINE-VERSION":
+                    stopped = stopped or self._stop_once(endpoint, waker, deadline)
+                    waker.pause()
+                    continue
+                if isinstance(error, dict) and error.get("message") == STOPPING_MESSAGE:
+                    waker.pause()
+                    continue
+                return status, payload
+            return absent
+        except Uncreated:
+            return UNREACHABLE
+        finally:
+            waker.close()
+
+    def _started(self, waker: _Waker) -> bool:
+        """The engine start `within` requests, the engine given `waker`'s pipe (`_start`): False when the OS refuses it
+        (`E-ENGINE-UNREACHABLE`); any other refusal propagates."""
+        try:
+            self._start(waker)
+        except TesseraError as error:
+            if [diagnostic.code for diagnostic in error.diagnostics] == ["E-ENGINE-UNREACHABLE"]:
+                return False
+            raise
+        return True
+
+    def _stop_once(self, endpoint: dict[str, Any], waker: _Waker, deadline: float) -> bool:
+        """`shutdown` sent to an engine of another build, not waited for past `deadline`, its connection's end watched
+        by `waker` (`within`); a stale client fails first and sends none (`_current`). Always True: the stop is asked
+        once, whatever its answer."""
+        self._current()
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            try:
+                self._shutdown(endpoint, timeout=remaining, ending=waker, deadline=deadline)
+            except (NotSent, Lost):
+                pass
+        return True
 
     def request(self, method: str, path: str, body: dict[str, Any] | None = None, start: bool = True) -> tuple[int, dict[str, Any]] | None:
         """Send one request. An engine of another build is stopped and replaced by one of this build first, except for

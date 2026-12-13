@@ -2042,9 +2042,11 @@ def held_on_default(git: Git, index: DerivedIndex, state: DesiredState, registry
 
 def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view: LedgerView,
             declares: tuple[str, ...] = (), drafting: bool = False, redeclares: tuple[str, ...] = (),
-            observed: bool = False) -> Projection:
+            observed: bool = False, creation: Callable[[], Creation | None] | None = None) -> Projection:
     """The global registry's head as last fetched, or its creation on `tree` (`naming.creation`, ADR-23.2.6), the
-    registries bound, undecided when convergence would refuse it; and each absent ledger
+    registries bound, undecided when convergence would refuse it; `creation`, when given, is that creation as the
+    caller holds it, refused as it refuses, or None while the caller has not read it, the Global registry's head then
+    None and undecided by nothing (the Prompt hint's, ADR-22.2.4); and each absent ledger
     judged as its initialisation, once the clone shows the ledgers were fetched (another declared registry's
     ledger is present, or local mode) or the run's own fetch of the ledgers found it absent (`observed`, ADR-8.2), save
     where that fetch is all that shows it and the history shows a Ledger granted its numbers elsewhere
@@ -2076,13 +2078,14 @@ def project(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree, view
         else:
             try:
                 created = naming.creation(git, index, state, tree, view.floors.get(state.names.prefix),
-                                          state.coordinate)
+                                          state.coordinate) if creation is None else creation()
             except TesseraError as exc:
                 undecided[key] = _refusal(exc)
                 heads[key] = None
             else:
-                projected[key] = created
-                heads[key] = created.head()
+                if created is not None:
+                    projected[key] = created
+                heads[key] = created.head() if created is not None else None
     overlay = drafted_acts(git, index, state, tree, heads)
     heads, shielded = shield_drafts(state, overlay.heads, moving.read(tree, state.as_declared))
     absent = [key for key in state.registries if key not in view.refs]

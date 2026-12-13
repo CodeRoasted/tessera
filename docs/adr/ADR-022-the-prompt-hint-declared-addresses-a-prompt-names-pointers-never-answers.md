@@ -164,7 +164,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
   command and the pointers first. It is 29 bytes longer, inside the note's 1 024 bytes.
 - **It never blocks a prompt.** The door exits 0 in every case and writes nothing to standard error. It gives
   up at a deadline of 1 000 ms counted from its own start. When no engine runs it requests a start (ADR-3) and
-  waits for it no later than that deadline. *Amended* on 2026-12-13 (decided, not built): it printed nothing at the
+  waits for it no later than that deadline. *Amended* on 2026-12-13: it printed nothing at the
   deadline, on a refusal and when no engine answered, and did not wait for the start it requested; at a Tessera
   clone it now prints one line saying why no hint came (section 2.4). The plugin's hook declares `timeout` 2 (seconds)
   as a backstop,
@@ -292,7 +292,7 @@ window. Four rules close it:
   is the complete one. Past the bound the answer is partial. The build pauses before each document while a hint is
   answered, and parses the titles before it records the token sets, so the prompt that finds the build complete pays for
   neither (measured 2026-11-04).
-- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13 (decided, not built): it is a
+- **A partial answer is the prefix of the complete one.** *Amended* on 2026-12-13: it is a
   subsequence of the whole answer, and its note says it is partial and why (section 2.4). It holds the address and name
   classes only, neither
   the title class nor the near class. Near is left out because it reads the spans the title class matched. The
@@ -642,7 +642,7 @@ agrees with the build's filtered items on every word of the English list on all 
 
 ### 2.4. A hint that is not the whole answer says so
 
-*Decided on 2026-12-13, not built (AC-559).*
+*Decided and built on 2026-12-13 (AC-559).*
 
 **The problem.** A prompt's hint is either the whole answer, the function of section 2's inputs, or less than it,
 and today the less is silent: the note keeps its form with fewer items, and no answer prints nothing. An agent

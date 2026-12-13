@@ -1,8 +1,7 @@
-"""The prompt hint's hook door run so that whether it prints is never a race (ADR-22): the door prints nothing
-when no engine runs (it requests a start and never waits for it) or when the answer comes after its one-second
-deadline, both by design (AC-203). A test of what the door prints (AC-202, AC-300) starts the engine first and lifts
-the deadline to `WAIT_SECONDS`, so a cold engine or a loaded machine changes how long the door takes, never what it
-prints."""
+"""The prompt hint's hook door run so that what it prints is never a race (ADR-22): the door waits for an engine only
+within its one-second deadline, and prints why no answer came when none came by it, both by design (AC-203,
+ADR-22.2.4). A test of what the door prints (AC-202, AC-300) starts the engine first and lifts the deadline to
+`WAIT_SECONDS`, so a cold engine or a loaded machine changes how long the door takes, never what it prints."""
 
 from __future__ import annotations
 

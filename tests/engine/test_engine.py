@@ -20,7 +20,9 @@ from support.serving import STUB_CLONE, credential, local_clone, run_engine, sto
 from support.world import clone_of, path_first, shortened_client_waits, write_sitecustomize
 from tessr.doors.client import START_INTERVAL_SECONDS, START_TIMEOUT_SECONDS
 from tessr.foundation.lock import held
+from tessr.foundation.notes import UNREACHABLE, absent_output
 from tessr.foundation.runtime import lock_holder_step
+from tessr.foundation.wire import canonical_json
 
 
 def endpoint(clone):
@@ -876,12 +878,14 @@ def test_ac183_a_client_that_cannot_create_its_socket_fails_at_once_and_starts_n
     _refused_at_once(world, repo, "status")
     assert _engines_of(repo) == [] and not held(repo / ".git/tessera/engine.lock"), "an engine of the clone runs"
     assert not log.exists() or log.read_text("utf-8") == "", "the engine log gained a line"
-    for argv in (("system", "complete", "--", "brief", "DEC-"), ("system", "hint", "--hook", "claude-code")):
+    unreachable = canonical_json(absent_output(UNREACHABLE, 1000)) + b"\n"
+    for argv, printed in ((("system", "complete", "--", "brief", "DEC-"), (b"", b"unanswered\n")),
+                          (("system", "hint", "--hook", "claude-code"), (unreachable,))):
         door = subprocess.run([sys.executable, "-m", "tessr", *argv], cwd=repo, input=b'{"prompt": "DEC-1"}',
                               env={**world.env, **_socket_refused(world, "socket-refused")}, capture_output=True,
                               timeout=60)
         assert door.returncode == 0 and door.stderr == b"", (argv, door)
-        assert door.stdout in (b"", b"unanswered\n"), (argv, door.stdout)
+        assert door.stdout in printed, (argv, door.stdout, printed)
     assert _engines_of(repo) == [] and not held(repo / ".git/tessera/engine.lock"), "a door started an engine"
 
 

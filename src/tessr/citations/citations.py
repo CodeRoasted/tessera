@@ -1155,7 +1155,8 @@ def without_declarations(citations: list[Citation], lookalikes: list[Citation], 
 
 
 def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dict,
-                   former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None) -> CitationTable:
+                   former: Collection[str] = (), parsed: Mapping[str, Parsed] | None = None,
+                   between: Callable[[], None] | None = None) -> CitationTable:
     """The citation table of `tree`, as `state`, the judging configuration, scopes it: its tracked files
     outside `citations.exclude`, and in the working tree its unmerged paths and the untracked candidates of `state`'s
     Registries (ADR-26.2.17), each scanned from the bytes the tree read once and its stamp digested, never the disk
@@ -1167,7 +1168,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     foreign token (ADR-33.2.2) is one span: written in this repository's own scope (`project.scope`), its Address is a
     local Citation; in any other, a `ForeignCitation` (`CitationTable.foreign`). `parsed`, by path, holds the parses a
     draft read the tree's evidence from (`Parsed`): a file whose bytes are those it parsed is scanned from it, never
-    parsed again."""
+    parsed again. `between`, when given, runs before each file scanned: the Prompt hint's background build pauses there
+    while a hint is answered (ADR-22.2.4)."""
     prefixes, exclude, slugs, relaxed = state.prefixes(), state.citation_excluded, state.slugs, state.relaxed()
     pattern = token_pattern([*prefixes, *former], relaxed)
     padded = padded_pattern([prefix for prefix in prefixes if prefix not in relaxed])
@@ -1204,6 +1206,8 @@ def citation_table(git: Git, tree, state: "DesiredState", index, judgements: dic
     scopes: dict[str, dict[str, Any]] = {}
 
     def scanned(path: str, data: bytes) -> dict[str, list[list]]:
+        if between is not None:
+            between()
         held = parsed.get(path) if parsed else None
         reading = held.reading if held is not None and held.digest == hashlib.sha256(data).hexdigest() else None
         record, scope = _scan_record(path, data, pattern, padded, slugs, reading)
