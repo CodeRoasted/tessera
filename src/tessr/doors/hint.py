@@ -55,6 +55,13 @@ def _answer(started: float, session: bool) -> bytes:
         first = error[0] if isinstance(error, list) and error else error
         code = first.get("code") if isinstance(first, dict) else None
         return _absent(isinstance(found, Located) and isinstance(code, str), notes.REFUSED, code)
+    return hook_bytes(payload)
+
+
+def hook_bytes(payload: dict) -> bytes:
+    """What the hook prints for the engine's answer `payload` to `POST /v1/hint`, the JSON the MCP door's `hint` tool
+    returns as it is: nothing for a whole answer with no item, else the notice and the note (`notes.hook_output`), a
+    partial answer's ending with its reason (ADR-22.2.4)."""
     items = payload.get("items") or []
     partial = payload.get("partial_reason")
     if not items and partial is None:

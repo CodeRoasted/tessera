@@ -1,6 +1,6 @@
 # UGD-6 — The MCP door and the Prompt hint
 
-In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its seven tools, how an answer is
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its eight tools, how an answer is
 bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
 and which words of a prompt the Prompt hint matches.
 
@@ -18,7 +18,8 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
   an answer is written from the folder.
 - `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
   `{"name": "tessera", "version": <tessr version>}`.
-- `instructions` is a fixed text for a build. It says what the seven tools answer, that every answer is stamped with
+- `instructions` is a fixed text for a build. It begins by telling the agent to call `hint` with the user's message
+  first, then `brief` on the addresses it needs, and never to guess an id. It says what the eight tools answer, that every answer is stamped with
   a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
   `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
   paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
@@ -142,27 +143,30 @@ each `tools/list` and `tools/call` it serves. It is off by default.
 The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
 open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
 
-## 3. The seven tools
+## 3. The eight tools
 
 A typical path for an agent:
 
-1. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
-2. With nothing to start from, `kinds` lists the registries, then `list` the entries of one.
-3. `resolve` an Address before citing it: an Address that does not resolve is refused.
-4. `check` with `changed: true` verifies the agent's own edits.
-5. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
+1. `hint` the user's message: the declared addresses and names it mentions, with their titles.
+2. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
+3. With nothing to start from, `kinds` lists the registries, then `list` the entries of one.
+4. `resolve` an Address before citing it: an Address that does not resolve is refused.
+5. `check` with `changed: true` verifies the agent's own edits.
+6. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
 
-The plugin's `tessera-lookup` skill tells the agent to brief or resolve an Address or a name before it cites one, and
+`hint`'s description tells the agent to call it first and to brief what it returns. The plugin's `tessera-lookup`
+skill tells the agent the same where the `tessera` tools are present, and to brief or resolve an Address or a name before it cites one, and
 never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists seven tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists eight tools in the order below. Each has a fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 
 | Tool | Input | Engine request |
 |---|---|---|
+| `hint` | `text` (string, required, at least one character: the user's message) | `POST /v1/hint` with `{"text", "tree": "worktree"}` |
 | `resolve` | `address` (string, required); `tree` (`"default"`, `"worktree"`, `"staged"` or a revision; default `"worktree"`) | `POST /v1/resolve` |
 | `cites` | `address` (required); `offset` (integer ≥ 0) | `POST /v1/cites` |
 | `citers` | `address` (required); `offset` | `POST /v1/citers` with `{"address", "units": "utf-32"}` |
@@ -179,7 +183,10 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
 - `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
   `brief` without `short` lists them, and lists a row's cites with the lines to read (UGD-4.7.1).
-- Every request carries the bounds the admission returned (UG-6.4).
+- `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
+  `bounds` object. It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
+  `partial_reason` and the classes `missing` (section 8.4).
+- Every request but `hint`'s carries the bounds the admission returned (UG-6.4).
 
 ### 3.2. What a call answers
 
