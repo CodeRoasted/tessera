@@ -28,8 +28,9 @@ are indicative only, taken under load; the budget below is judged by its own mea
   waits for it, and it prints no notice, since the agent reads the items itself.
 - **A read and nothing else.** The door sends `X-Tessera-Door: hint`, and the engine refuses that door every
   side-effecting endpoint with `E-HINT-READONLY` before it is queued. *Amended* on 2026-12-13 (decided, not built):
-  but `POST /v1/session`, whose one effect is the session's fetch of a clone that never fetched its ledgers (section
-  2.5). The prompt's text is not written anywhere:
+  the door calls two read rows, `POST /v1/hint` and `POST /v1/session`, the second of which queues the session's fetch
+  of a clone that never fetched its ledgers, a write of the clone's view of the remote alone (section 2.5). The
+  prompt's text is not written anywhere:
   not to the engine log, the Derived index or any ref.
 - **The input** is the prompt's first 32 768 bytes, cut back to a code-point boundary; text that is not UTF-8
   gives no note.
@@ -786,13 +787,28 @@ with addresses and names instead of the `unfetched` line.
 - **How it is asked.** The door waits for an engine it starts within its 1 000 ms deadline, as the prompt's door does
   (section 2.4), then sends `POST /v1/session` and reads the engine's answer, which is given before the fetch runs:
   `{"fetch": "queued", "remote": "<name>"}`, or `{"fetch": null}` when nothing is queued. An engine that does not answer
-  by the deadline queues nothing for this session. `POST /v1/session` is the one side-effecting request the hint's door
-  is admitted to, and its one effect is that fetch; `E-HINT-READONLY` still refuses the door every other one.
+  by the deadline queues nothing for this session.
+- **A read row, opened to the hint's door.** `POST /v1/session` is a read of the endpoint table: its one write is the
+  clone's view of the remote's ledgers, which a read may move, as the lazy fetch of a `check` does (ADR-26.2.8), and it
+  writes no file of the tree, no index, no Ledger and no branch. So the table's rule that a door calls read rows alone
+  stands, and `E-HINT-READONLY` still refuses the hint's door every other row; the MCP door is refused it
+  (`E-MCP-READONLY`). It is not the lazy fetch: a read's `"lazy_fetch": true` is still honoured from the command line
+  alone. A client sends it again after a lost answer, as any read (ADR-3.3), and a second sending queues no second
+  fetch: while the session's fetch is queued or running, the engine answers `queued` with its remote, and once it has
+  ended, `null`, as whenever nothing is queued.
+- **Where it runs.** On the request's thread, as every read: the engine reads whether the clone shows a fetch of the
+  ledgers, whether the fetch is paused, and whether the session's fetch is queued or running; it submits the fetch to
+  the serial queue as a job of its own and answers at once, without waiting for that job. Served on the serial queue,
+  the answer would wait behind any side effect queued ahead of it and miss the door's deadline.
 - **The hook never waits on the fetch.** The fetch runs on the engine's serial queue after the answer, under a
-  deadline of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8). One fetch at most is queued
-  or running per engine. A failure, the deadline passed, or a remote that does not answer, pauses the session's fetch
-  for 60 s in the engine's memory and changes no answer: the next prompt still says `unfetched`, with its line naming
-  `tessr system fetch`. A regressed Ledger (`E-ALLOC-REGRESSION`) is written to the engine's log and fetches nothing.
+  deadline of 5 s counted from its queuing, as the command line's lazy fetch (ADR-26.2.8): a job that starts with none
+  of its 5 s left fetches nothing and counts as a failure. One session's fetch at most is queued or running per
+  engine, and a job that starts once the clone shows a fetch of the ledgers, by a command queued ahead of it, fetches
+  nothing. A failure, the deadline passed, or a remote that does not answer, starts the lazy fetch's pause, the one
+  pause of the engine (ADR-26.2.8): for 60 s neither the session's fetch nor a command's lazy fetch is attempted, since
+  both reach the same remote for the same refs, and `tessr system fetch` still fetches and ends it. It changes no
+  answer: the next prompt still says `unfetched`, with its line naming `tessr system fetch`. A regressed Ledger
+  (`E-ALLOC-REGRESSION`) is written to the engine's log and fetches nothing.
 - **What it fetches**: the ledgers, the reset witnesses and the floors, as a mint fetches them, into the clone's view
   of that remote, atomic on the view. Never a branch, a tag, a submodule or the default branch, and never a scope
   (ADR-33): the lazy fetch of the command line also fetches the declared scopes; the session's fetch does not.
@@ -801,10 +817,23 @@ with addresses and names instead of the `unfetched` line.
     remote <name> in the background. Until that ends, the prompt hint names no address and says so.`
   - notice (`systemMessage`): `tessr: fetching this clone's ledgers from <name>`.
 
-  `<name>` is the remote's name, cut at 32 bytes, never its URL. At a folder above the clone, the folder's own session
-  note (ADR-37.2.5) comes first, the fetch's sentence after it, separated by one space, and the two notices are joined
-  by `; `, the remote's name cut further until the joined notice holds within 96 bytes. When nothing is queued, the
-  session prints what it prints today.
+  `<name>` is the remote's name, cut at 32 bytes at a code-point boundary and ending with `…`, never its URL. When
+  nothing is queued, the session prints what it prints today.
+- **Above the clone.** At a folder whose one Tessera clone lies below (ADR-37.2.5), the door sends `POST /v1/session`
+  with the clone's path, as every request from that folder (ADR-37.2.3). It is a read row, so the engine admits it, and
+  the fetch moves the view of the clone below, as a `check`, `brief`, `resolve` or `status` run from that folder already
+  does through its lazy fetch. ADR-37.2.3 is unchanged: the view of a remote's ledgers is no change of the clone its
+  user chose. The output is one note and one notice:
+  - the note is the folder's (ADR-37.2.5), then one space, then the fetch's note above;
+  - the notice is `tessr: reading the Tessera clone <clone>, below this folder; fetching its ledgers from <remote>`,
+    the folder's notice and the fetch's, without a second `tessr: `.
+
+  The notice holds at most 96 bytes. Its fixed text holds 80, so `widget` and `origin` give 92, uncut. Past 96, the
+  remote's name is cut first, one code point at a time from its end, ending with `…`, down to `…` alone; then the
+  clone's name, the same way. Both cut to `…`, the notice holds 86 bytes, so the cut always ends. The folder's note
+  never depends on the engine's answer: the door's 1 000 ms deadline counts the search below the folder and the
+  engine's answer together, and an engine that has not answered by then leaves the folder's note and notice as
+  ADR-37.2.5 prints them, alone.
 
 **The network trust boundary.**
 
@@ -812,8 +841,9 @@ with addresses and names instead of the `unfetched` line.
   the clone's own git configuration records for that name. A commit can choose among the user's remotes and can name
   no URL: a remote name the clone does not have fetches nothing, and nothing is fetched from a URL any committed file
   writes, the scopes' URLs included.
-- **Only what the user installed.** The fetch is asked by the plugin's `SessionStart` hook alone, where the user
-  installed and enabled the plugin. The prompt's hook, the MCP door and the language server never fetch.
+- **Only what the user installed.** The fetch is asked by `tessr system hint --session` alone, the command the plugin's
+  `SessionStart` hook runs where the user installed and enabled the plugin, or a user types. The prompt's hook, the MCP
+  door and the language server never fetch.
 - **Nothing interactive.** The fetch never asks for a credential: git's terminal prompt off, no askpass program, and
   no credential dialog (Git Credential Manager non-interactive). A credential git's configured helpers give silently is
   used; one that needs the user fails the fetch, silently, and the `unfetched` line stays.
@@ -839,6 +869,10 @@ with addresses and names instead of the `unfetched` line.
 - **A credential helper that prompts anyway**, by a mechanism the non-interactive settings do not cover, would show
   a dialog at a session's start. The criterion plants an askpass program and a credential helper that record being
   asked interactively; neither may be.
+- **A door's read that reaches the network.** The hint's door, read-only, now asks for a fetch, as a command's read
+  does: bounded to a clone that never fetched, to its own remote and to its ledgers' refs, and never on a prompt. A
+  resent request whose first sending's fetch has already ended answers `null`, so that session prints no note though
+  its fetch ran; the next prompt's hint says what the clone holds.
 - **A slow engine start** past the door's 1 000 ms deadline queues no fetch for that session: the `unfetched` line
   still names `tessr system fetch`, and the next session start asks again.
 - **A remote that serves no ledger** (a mirror without `refs/tessera/*`) fetches nothing and stays `unfetched`; each

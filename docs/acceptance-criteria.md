@@ -13376,14 +13376,21 @@ hook with "see DOC-1".
   git fetch; so does a session start in a clone in Local mode.
 - **Silent failure, stated by the hint.** With the remote unreachable, the session hook prints its note and notice,
   exits 0, and the next prompt's answer is `"partial_reason": "unfetched"` with its line naming `tessr system fetch`;
-  a session start within the next 60 s on the same engine queues nothing and prints nothing.
+  within the next 60 s on the same engine, a session start queues nothing and prints nothing, and `tessr check` runs
+  no git fetch.
 - **Nothing interactive.** With the remote requiring a credential, neither the askpass program nor the credential
   helper is called in an interactive mode, `GCM_INTERACTIVE` reads `never` in the fetch's environment, and the fetch
   fails silently.
-- **The door's one write.** `POST /v1/session` with the hint's door header is answered, and every other
-  side-effecting request with that header is still refused `E-HINT-READONLY`.
-- **Above the clone.** Started in a folder holding the clone as its one Tessera clone below, the session prints the
-  folder's note first and the fetch's sentence after it, separated by one space, and one notice joining both by `; `,
-  within 96 bytes.
+- **A read row, sent again.** `POST /v1/session` with the hint's door header is answered `{"fetch": "queued",
+  "remote": "origin"}` in the fresh clone while the remote holds its fetch, and every row of the endpoint table that is
+  not a read is still refused `E-HINT-READONLY` with that header; with the MCP door's header it is refused
+  `E-MCP-READONLY`. Sent a second time while the fetch is held, it answers the same and the remote is asked for one
+  fetch alone.
+- **Above the clone.** Started in a folder `ws` holding the clone `widget` as its one Tessera clone below, the session
+  prints one note, the folder's note, one space, then the fetch's note, and the notice `tessr: reading the Tessera
+  clone widget, below this folder; fetching its ledgers from origin`, 92 bytes; once the fetch has ended, `widget`
+  holds the remote's ledger refs. With the clone's folder named by 64 bytes of `w`, the notice holds 96 bytes or fewer,
+  the remote's name is `…` alone in it, and the clone's name ends with `…`. With the engine's answer held past the
+  door's deadline, the session prints the folder's note and notice alone, unchanged from the build before.
 - **It fails on the code before it.** On the build this criterion amends, the fresh clone's session hook prints nothing
   and the clone holds no ledger ref after it.

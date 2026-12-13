@@ -127,11 +127,15 @@ for the user, when the folder is no Tessera clone and the search of section 2.2 
   bytes is cut at a code-point boundary and ends with `…`. The note holds at most 1 024 bytes. The notice holds at
   most 96: the one clone's name in it is cut further, the same way, until it fits.
 - **Nothing else changes.** In a folder that lies in a clone, and in one with no Tessera clone below it, the session's
-  start prints nothing, as today: silence at the start then means no Tessera clone here or below. A prompt is answered
-  by section 2.3's rules or not at all; no prompt carries this note.
+  start prints nothing, as today: silence at the start then means no Tessera clone here or below. *Amended* on
+  2026-12-13 (decided, not built): but the note and notice of the session's fetch, in or above a clone that never
+  fetched its ledgers (ADR-22.2.5). A prompt is answered by section 2.3's rules or not at all; no prompt carries this
+  note.
 - **It never blocks.** The hook exits 0 in every case, under the hint's deadline of 1 000 ms, the search included; at
   the deadline or on any failure it prints nothing. It still requests the clone's engine start without waiting, where
-  there is one clone.
+  there is one clone. *Amended* on 2026-12-13 (decided, not built): it then waits for that engine within the same
+  deadline to ask for the session's fetch (ADR-22.2.5), and an engine that has not answered by the deadline leaves the
+  note and notice of this section, alone.
 - **Why once, at the start, and not on each prompt.** The note answers a question about the folder, which does not
   change within a session, not about a prompt. Printed on every prompt, it would add the same line to the agent's
   context at each turn, the noise the hint's "no match, no output" exists to avoid. **What breaks if this is wrong:** a
