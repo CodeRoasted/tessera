@@ -220,12 +220,16 @@ remote, and a scope's URL was checked only for being non-empty.
   `git remote` takes no operand. The empty name is Local mode, as before.
 - **A scope's URL is one of the forms ADR-33.2.3 admits**, checked when the configuration is validated, before any
   fetch.
-- **Refused at the key.** An `[allocator] remote` that fails the first check is refused `E-CONFIG-SOURCE` located at
-  `.tessera/registries.toml#allocator.remote`, before the configuration is validated, as every refusal of the
-  coordinate: message `the configuration names a remote whose name Tessera does not give git: it begins with - or is
-  no valid ref component`, `found` the value, `next:` `set allocator.remote to the name of one of this clone's
-  remotes, or to "" for Local mode, and land it`. A name the clone does not have keeps its refusal and its `next:`
-  (the remote's rename or addition), now given before any git process that takes the name. A scope's URL is refused
+- **Refused at the key, once.** An `[allocator] remote` that fails the first check is refused at
+  `.tessera/registries.toml#allocator.remote`: message `the configuration names a remote whose name Tessera does not
+  give git: it begins with - or is no valid ref component`, `found` the value, `next:` `set allocator.remote to the
+  name of one of this clone's remotes, or to "" for Local mode, and land it`. A name the clone does not have keeps its
+  refusal and its `next:` (the remote's rename or addition), now given before any git process that takes the name.
+  The code is that of the reading that meets the name first. A command that judges a tree's configuration, `check`
+  and the commit hook, refuses it `E-CONFIG-SCHEMA` by the remote's format, as it refuses every key of that tree, and
+  states it once (ADR-8.2). A command that locates the coordinate without judging a tree, `tessr system fetch`, `tessr
+  mint` and `tessr sync` among them, refuses it `E-CONFIG-SOURCE`, before the configuration is validated, as every
+  refusal of the coordinate. Message, `found` and `next:` are the same under both codes. A scope's URL is refused
   `E-CONFIG-SCHEMA` at its key (ADR-33.2.3).
 - **A `next:` line carries only checked values.** Every operand of a command a `next:` line writes is fixed text or a
   value that passed this section's checks. A refused value is written only in the refusal's `found`, as a JSON

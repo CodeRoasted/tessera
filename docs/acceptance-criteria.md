@@ -13404,16 +13404,17 @@ The fixture is a bare remote `origin` holding a repository in remote mode with a
 `git` first on `PATH` that appends its argument list to a file, then runs the real git with the same arguments. Each
 value below is committed as `[allocator] remote` on the clone's branch, and each case runs `tessr check`, `tessr
 system fetch` and `tessr system pre-commit`.
-- **A name that begins with `-` is refused before git.** With `--tessr-test-option`, `tessr check` and `tessr system
-  fetch` are refused `E-CONFIG-SOURCE` located at `.tessera/registries.toml#allocator.remote`, its `found`
-  `"--tessr-test-option"`, and its `next:` line holds no part of the value; no argument list recorded by any of the
-  three runs holds the value. So with `-x`, after `git remote add -- -x` names `origin`'s path in the clone.
+- **A name that begins with `-` is refused before git.** With `--tessr-test-option`, `tessr check` is refused
+  `E-CONFIG-SCHEMA` and `tessr system fetch` `E-CONFIG-SOURCE`, each once, located at
+  `.tessera/registries.toml#allocator.remote`, with the same message, its `found` `"--tessr-test-option"`, and a
+  `next:` line that holds no part of the value; no argument list recorded by any of the three runs holds the value.
+  So with `-x`, after `git remote add -- -x` names `origin`'s path in the clone.
 - **A name git cannot write as a ref component is refused before git.** With `or*gin`, with `a b`, and with the three
   code points `a`, U+0007, `b`, each case is refused the same way, the last one's `found` written `"a\u0007b"`.
 - **A name the clone does not have is refused before any network.** With `upstream`, a name the clone does not
-  configure, `tessr check` and `tessr system fetch` are refused `E-CONFIG-SOURCE` with the `next:` they print on the
-  build before, `git remote rename origin upstream`, and none of the three runs records an `ls-remote`, a `fetch` or a
-  `push`.
+  configure, `tessr check` is refused `E-CONFIG-SCHEMA` and `tessr system fetch` `E-CONFIG-SOURCE`, each once, with the
+  `next:` they print on the build before, `git remote rename origin upstream`, and none of the three runs records an
+  `ls-remote`, a `fetch` or a `push`.
 - **Each remote command marks the end of its options.** With `origin`, `tessr system fetch`, `tessr mint doc "Next
   step"` and `tessr sync --plan` succeed as on the build before, and every recorded `fetch`, `push` and `ls-remote`
   holds `--end-of-options` immediately before its repository operand, `origin`, and no argument after it begins with
