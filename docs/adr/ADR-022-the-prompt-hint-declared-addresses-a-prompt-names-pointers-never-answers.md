@@ -401,20 +401,57 @@ of it. A plural
   longest name in tokens first, from the left (N7), the path rule (N4), and the span quoting the prompt's words, its
   why `name "<span>"`. Plurals need no table, so a partial answer holds them.
 - **Misspellings, in the near class, after its spans.** A prompt word is read for a misspelling when it lies outside
-  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class
-  already read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count
-  (section 2.1) is 0. A declared name or alias matches by misspelling when its tokens occur contiguous in the prompt,
-  each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string alignment:
-  one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which has at
-  least 6 code points and the same first code point. Distances are over the code points of the pinned slug's
-  tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its
-  why `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come
-  after the class's other items, in prompt order, ties by Address; one item per Address, its first class, as
-  everywhere.
+  markdown code (a backtick span or a fenced block), in no match of classes 1 to 3 and no span the near class already
+  read, has at least 6 code points, and no resolving Entry's document holds it: its use's first count (section 2.1) is
+  0. *Amended* on 2026-12-13 (decided, not built): no resolving Entry's document writes it in prose, as **The guard
+  reads prose** below reads it. A declared name or alias matches by misspelling when its tokens occur contiguous in the
+  prompt, each equal or plural, except exactly one: that word, at Damerau–Levenshtein distance 1 (optimal string
+  alignment: one code point inserted, deleted or replaced, or two adjacent ones swapped) from the name's token, which
+  has at least 6 code points and the same first code point. Distances are over the code points of the pinned slug's
+  tokens, as "did you mean" computes them (ADR-10.2). The item is of class `near`, its span the prompt's words, its why
+  `did you mean, for "<span>"`, so the notice shows it as a near miss the user can correct. These items come after the
+  class's other items, in prompt order, ties by Address; one item per Address, its first class, as everywhere.
 - **What every name class leaves out.** The project's own Entry (section 2) is neither matched in its plural nor
   offered for a misspelling.
 - **Citations do not change.** A plural or a misspelling is never a Citation (ADR-23.2.7): this section is the
   Prompt hint's alone, a pointer and never an edge.
+- **The guard reads prose** (decided on 2026-12-13, not built). A word counts as written for the guard only where a
+  resolving Entry's document writes it outside markdown code (a backtick span, a fenced or indented block) and outside
+  a double-quoted span, from one `"` to the next within one paragraph, across its line breaks. A word the documents
+  only quote or show as code is mentioned, not used, and guards nothing. The guard reads its own record per document,
+  the token set of its prose, keyed as the token set of section 2.1 is. The anchor counts of section 2.1 keep reading
+  every word, so no title match changes.
+  - **The problem.** The documents that specify the rule quote its example. On 2026-12-13, at public main, the
+    acceptance criteria, this record and both chapters of the User guide on the hint write "adress", each time in
+    backticks or double quotes, so in Tessera's own repository "adress" names nothing: the prompt this section was
+    decided for, "how does tessera work? … or the adress is resolved automatically?", gets an empty hint. With its 30
+    mentions rewritten in a scratch copy, the same prompt names Address, `did you mean, for "adress"`. The same effect
+    runs the
+    other way: 9 English words the measurement below lists as false items (`penning`, `unsound`, `lodger`, …) are
+    guarded in Tessera's repository only because this record quotes them, so the repository where the rule is
+    developed hides its own false rate.
+  - **Why.** The guard exists because a repository's prose holds its ordinary words. A quoted or code span holds the
+    words a document talks about: an example, an identifier, a misspelling, a prompt. Reading them as used words lets
+    a document about a word switch the rule off for it, and the repositories that document their vocabulary most
+    are the ones that lose most.
+  - **Measured** on 2026-12-13 over Tessera's tree at public main, its 125 registry files read whole: 7 151 distinct
+    tokens, 6 010 of them written in prose. 680 tokens of at least 6 code points are written only in code or quotes;
+    15 of them are one edit from a declared name's token of at least 6 code points with its first code point, and
+    lose the guard. They are `adress` (Address), the misspellings `ledgre`, `ledgerx` and `ledgerz` (Ledger), `tesera`
+    (the project's own Entry, left out anyway), and 10 English words: `coordinated`, `divest`, `ledges`, `lodger`,
+    `penning`, `remover`, `retiree`, `roofed`, `rotted` and `unsound`. 9 of the 10 are written only in this record's
+    lists of false items, and `ledges` only in a criterion's fixture.
+  - **What breaks if this is wrong.** Those 10 words, typed in a prompt's prose in Tessera's repository, are offered
+    a name as a near miss, as they would be in any repository that never writes them: the false rate the rules above
+    were measured for, no longer hidden here. In an adopter's repository, a word written only as an identifier in
+    backticks (a command, a field) is now unguarded; typed in prose, one edit from a name, it is offered that name. A
+    stray `"` pairs with the next one in its paragraph and hides the prose between them from the guard, which only
+    loosens the guard for that paragraph's words.
+  - **Alternatives rejected.** The documents stop writing the misspelling: every new example switches the rule off
+    again for its word, and the criteria must write the prompts they test. Leaving out the documents of the
+    registries that specify the hint: a rule that knows which documents describe it holds only in Tessera's
+    repository. Excluding code but not quotes: the criteria quote their prompts in double quotes, so "adress" stays
+    guarded.
 
 **Why these rules.**
 
@@ -482,7 +519,7 @@ for good: that is a choice about the lexicon, not about the hint.
 - **A misspelling of 5 code points names nothing.** `ledgr` for Ledger names nothing, and a name of 5 code points
   (`Store`, `Proxy`, `Arena`) is offered for no misspelling. Quoted, `"ledgr"` is still offered Ledger (section 2.3).
 - **The answer depends on every document's words**, as section 2.1's anchors already do: a document that starts to
-  write "adress" removes the item. The title table's key already holds every resolving Entry's blob.
+  write "adress" in its prose removes the item. The title table's key already holds every resolving Entry's blob.
 - **A pasted log or code outside markdown code** is prose to the rule, and an identifier one edit from a name, never
   written in the repository, is offered.
 - **A plural that is another word**: `rags` for RAG, `landes` (French) for Land. One item, labelled with the word.
