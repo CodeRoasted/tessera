@@ -154,20 +154,20 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       lock, the Derived index's prune mark): the plan's own engine writes those, so without that rule no second run
       could plan `nothing to clear`;
     - on the remote, in one atomic push read back by `ls-remote`: every `refs/tessera/alloc/*`, `refs/tessera/reset/*`
-      and `refs/tessera/floor/*` ref, and the creation of `refs/tessera/cleared`, or a child of it without force
-      after an earlier clear: a commit whose `cleared` file lists each deleted ref and its head, so that another clone
-      whose high-water mark names one drops it, as a floor's `purged` lines make it, instead of refusing
-      `E-ALLOC-REGRESSION`, and whose `start` file holds the horizon in force, present only when one is
-      declared: with none, the witness records the clear alone. The witness is written when the clear deletes a ref,
-      or when the horizon in force is not the one it already records: a repository that holds no Ledger, reset ref
-      or floor but declares a horizon still records it, so a branch carrying an older start is refused after the
-      clear as before it (built on 2026-11-19). In Local mode the witness is the clone's own `refs/tessera/cleared`,
-      written in the same transaction, and the clear keeps it. The gate reads that start as a source of the current
-      start (ADR-6.2), so a branch that carries `.tessera/` with an older start is refused from the moment the clear
-      lands, and a reinstall starts there. *Amended* (built on 2026-11-24; AC-354): a clone that has not fetched the
-      witness, the clearing clone among them, since the clear removes its refs, judges such a branch against the
-      newest start the default branch's history declares, the read a reinstall's draft makes (ADR-6.2); it learns
-      the witness itself at its next fetch, and the clear keeps no local copy.
+      and `refs/tessera/floor/*` ref, and the creation of `refs/tessera/cleared`, or a child of it without force after
+      an earlier clear: a commit whose `cleared` file lists each deleted ref and its head, so that another clone whose
+      high-water mark the witness covers drops it instead of refusing `E-ALLOC-REGRESSION` (section 2, *A stale mark is
+      judged by its counter*, rule 2), and whose `start` file holds the horizon in force, present only when one is
+      declared: with none, the witness records the clear alone. The witness is written when the clear deletes a ref, or
+      when the horizon in force is not the one it already records: a repository that holds no Ledger, reset ref or floor
+      but declares a horizon still records it, so a branch carrying an older start is refused after the clear as before
+      it (built on 2026-11-19). In Local mode the witness is the clone's own `refs/tessera/cleared`, written in the same
+      transaction, and the clear keeps it. The gate reads that start as a source of the current start (ADR-6.2), so a
+      branch that carries `.tessera/` with an older start is refused from the moment the clear lands, and a reinstall
+      starts there. *Amended* (built on 2026-11-24; AC-354): a clone that has not fetched the witness, the clearing
+      clone among them, since the clear removes its refs, judges such a branch against the newest start the default
+      branch's history declares, the read a reinstall's draft makes (ADR-6.2); it learns the witness itself at its next
+      fetch, and the clear keeps no local copy.
   - **What it keeps, and lists:** a hook or a file it did not write or whose bytes differ from those it writes, and a
     block, of `.gitattributes` or of an agent file, that holds any text it does not write, kept whole and never in
     part, each named on the plan as kept; the documents; the history, so a reinstall's first adoption reads it again
@@ -278,8 +278,85 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
 - **A floor binds every later declaration of its prefix**: convergence initialises the new Ledger at
   the floor's counter (or `counter_start − 1`, whichever is greater), so the next mint is above it;
   adoption refuses a file or row stating a number at or below the floor (`E-ADOPT-FLOOR`); a clone whose
-  high-water mark names a head the floor's `purged` lines record drops that mark instead of refusing
-  `E-ALLOC-REGRESSION`. The allocator fetches `refs/tessera/floor/*` beside the ledgers.
+  high-water mark of a Registry records a counter at or below the counter of a `purged` line of that Registry, in
+  any floor, drops that mark instead of refusing `E-ALLOC-REGRESSION`, whatever heads the mark and the line name and
+  whether or not the clone holds them (*A stale mark is judged by its counter*, below). The allocator fetches
+  `refs/tessera/floor/*` beside the ledgers.
+- **A stale mark is judged by its counter** (decided on 2026-12-13, not built). A clone's high-water mark of a
+  Registry R names a head S and records the counter C that S holds. When R's Ledger ref is absent, or holds a commit
+  that does not descend from S, the fetch drops the mark when a floor or the clear's witness covers it, and refuses
+  it otherwise:
+  1. **A floor covers it.** Some floor carries a `purged` line of R whose counter is C or more. The line's head, S,
+     and whether this clone holds either play no part. Every number S granted is C or less, so it is at or below
+     that floor, and no later declaration of the prefix grants it again. The rule takes the line's counter, never
+     the floor's: the purge of another Registry can raise one prefix's floor alone, which then says nothing of R's
+     numbers under R's other prefixes, while the line's counter is the same in every floor R's purge wrote. A mark
+     whose head is the line's head or an ancestor of it is covered as well, since a Ledger chain's counter never
+     decreases (section 3).
+  2. **The clear's witness covers it.** The witness lists R's Ledger ref as deleted, and either it lists it
+     deleted at S or at a head that descends from S, or this clone holds S and the witness records, for every
+     prefix S's Ledger records, a counter of C or more. A reinstall grants no number at or below the witness's
+     counter for the prefix. The witness records counters by prefix, not by Registry, so S's prefixes are read
+     from S; a clone that does not hold S cannot place its mark by counter.
+  3. **A floor records R's purge, below the mark**, and the witness does not cover it: every `purged` line of R
+     records a counter below C. Refused `E-ALLOC-REGRESSION`, the mark kept. The numbers above the line were
+     granted by S's history, and nothing holds them: a later declaration of the prefix would grant them again.
+     This takes a remote rewound or forced to an older Ledger head before the purge. The refusal's `next:` raises
+     the floor from this clone, the one witness of those numbers (*A purge raises a floor its Registry's mark
+     outruns*, below), and never offers to push S back:
+
+     ```
+     tessr: error[E-ALLOC-REGRESSION]: refs/tessera/alloc/plan: the ledger regressed: it is not the last-seen head or a descendant of it; the floor refs/tessera/floor/PLN records its purge at counter 7, below this clone's mark at 9; expected <S> or a descendant, found no ref.
+       next: raise the floor to this clone's mark: tessr ledger purge plan --plan
+     ```
+
+     With R's Ledger ref holding a commit of another history (R declared again and converged), the `next:` stays
+     the reset's plan that joins both histories, which lists each number granted twice.
+  4. **The witness lists R's Ledger deleted, and no floor records its purge**, the mark not covered: refused
+     `E-ALLOC-REGRESSION`, its `next:` the reset's plan, `tessr ledger reset <R> --plan`, as when S is gone from the
+     clone, and never the push of S. Before a reinstall declares R, the reset refuses with its own `next:`; after
+     it, the plan joins S's history into the reinstalled Ledger.
+  5. **Neither records R's Ledger as deleted**: refused, its `next:` the push of S, which restores a Ledger deleted
+     or rewound by hand.
+
+  No `next:` of an `E-ALLOC-REGRESSION` refusal offers a push or a `git update-ref` that writes a Ledger ref a
+  floor's `purged` line or the witness's `cleared` list names. The way back from a purge made by mistake stays the
+  reset's plan once the Registry is declared again (ADR-34.2.6): a red button with its plan, never a bare push.
+  - **Why the counter is enough.** `E-ALLOC-REGRESSION` protects one property, that no number is granted twice.
+    Once R is purged, its rows are forgotten by the purge's own plan, and the floor is the only guarantee left: a
+    number at or below it is never granted again under its prefix, whatever history granted it, linear, forked or
+    rewound. A floor behind the horizon is read too: the horizon's move is the act that frees those numbers, so a
+    mark it covers has nothing left to protect.
+  - **Why not ancestry.** Ancestry needs both heads in the clone's object store. A clone that last saw the Ledger
+    before its final mints never fetched the deleted head, and a clone whose objects git collected after the
+    prune no longer holds its own. The verdict then depends on which objects a clone happens to hold, and the
+    refusal offers the push that recreates the purged Ledger. The counter makes the verdict a function of the
+    mark and the floor alone.
+  - **What breaks if this is wrong.** Dropped above the line, a mark loses the one record of numbers the floor
+    does not hold, and a Registry declared again under the prefix grants them a second time, to a document other
+    than the one already citing them. Kept on ancestry, the refusal blocks every fetch of the clone and offers a
+    push that recreates a Ledger its owner purged with a red button.
+  - **The test that proves it.** AC-130.
+- **A purge raises a floor its Registry's mark outruns** (decided on 2026-12-13, not built). `tessr ledger purge
+  <registry>`, where no Ledger of the Registry is held, a floor carries a `purged` line of it, and this clone's
+  high-water mark of it records a counter C above every such line's counter, plans the rise of each floor that
+  carries a line of the Registry: a child of that floor commit, without force, its counter the greater of its own
+  and C, its `purged` lines kept and one added, `<registry>\t<S>\t<C>\t<P>`, S the head the mark names and P the
+  Default branch commit the purge reads. The plan prints each floor ref with its counter before and after, and a
+  digest, and writes nothing. The act deletes no ref but the Registry's reset refs still held, as any purge does.
+  It follows the purge's red-button contract (`--confirm <registry>`, `--digest`, `E-PURGE-CONFIRM`,
+  `E-PURGE-MOVED`, `E-PURGE-DECLARED` on a declared Registry) and is judged by the `ls-remote` read-back; in Local
+  mode it is one `git update-ref --stdin` transaction. The added line names S at C, so the next fetch drops the
+  mark by rule 1 above. Where no Ledger is held and no such mark exists, the purge is refused `E-MINT-REGISTRY`
+  as before.
+  - **Why the purge, and not a verb of its own.** The purge is the one writer of floors, and its counter already
+    takes the purging clone's high-water mark. A rewound remote hid this clone's mark from the purge; raising the
+    floor from the clone that holds it is a second purge of the same Registry's history, and a second purge
+    already pushes a child of the existing floor, so that a floor only rises.
+  - **What breaks if this is wrong.** With no way to raise the floor, every fetch of the clone is refused until
+    someone edits its high-water file by hand, which loses the numbers only it records, or pushes the purged
+    Ledger back. A raise only burns numbers: a floor too high costs numbers, never an identity.
+  - **The test that proves it.** AC-130.
 - **A ref under `refs/tessera/floor/` whose name is no prefix is no floor, and is ignored.** Decided and built on
   2026-11-26. A floor is read by its prefix, and
   a prefix is an upper-case letter followed by at most seven upper-case letters or digits, the one shape a
@@ -310,12 +387,50 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
       the prefix. The guide's rule that no ref under `refs/tessera/` is written by hand is what covers it.
   - **Why ignored, when a floor ref holding no floor commit is refused.** `refs/tessera/floor/PLN` is a claim
     about a prefix a Registry can declare: a commit there that is no floor of `PLN` would drop a guarantee without
-    a word, so it is refused `E-ALLOC-REGRESSION`. A name no prefix can have claims nothing: no Registry can
-    declare it, so no number can be granted under it, and reading or refusing it protects no number.
+    a word, so every command that writes under `PLN` refuses it `E-ALLOC-REGRESSION` (*A floor ref holding no floor
+    commit*, below). A name no prefix can have claims nothing: no Registry can declare it, so no number can be
+    granted under it, and reading or refusing it protects no number.
   - **What breaks if this is wrong.** Refused, one stray ref on the remote, pushed by hand or by a later build
     whose prefixes are wider, stops every purge of every Registry, and this build has no command that removes
     it but `setup clear`. Ignored, a floor pushed by hand under a misspelt name guards nothing, and nothing says
     so: the guide's rule that no ref under `refs/tessera/` is written by hand is what covers it.
+- **A floor ref holding no floor commit** (decided on 2026-12-13, not built). A ref `refs/tessera/floor/<PREFIX>`,
+  its name a prefix, holds no floor commit of that prefix when its commit is no floor commit (`ledger.read_floor`
+  finds no `prefix` or no decimal `counter`) or its `prefix` file names another prefix. The refusal follows the
+  claim, prefix by prefix:
+  - **Every command that would write under that prefix refuses** `E-ALLOC-REGRESSION` at that ref, and writes
+    nothing: the convergence of a Registry that declares the prefix or whose Ledger records it (refused as
+    convergence refuses one Registry, the others converging), a mint, an adoption, the grants of `sync` and of
+    `draft stop`, and a purge that writes that prefix's floor; each command's `--plan` refuses as its act does.
+    The fetch reads it too, only when it would otherwise refuse a mark: a floor it cannot read may be the one that
+    recorded the mark's purge, so the fetch refuses at that ref, the first in ref order, in place of the mark's
+    own refusal. The lines:
+
+    ```
+    tessr: error[E-ALLOC-REGRESSION]: refs/tessera/floor/PLN: the floor ref does not hold a floor commit; expected a floor commit whose `prefix` file names PLN, found <commit>.
+      next: restore refs/tessera/floor/PLN to the last floor commit of its prefix, by a push
+    ```
+  - **A command that writes nothing under that prefix answers as if the ref were absent**, and prints one notice
+    per such ref, on standard output, after its answer, its exit code unchanged: `tessr check`, `tessr status`,
+    `tessr setup horizon`, and every command above when it writes under other prefixes only. A purge of a Registry
+    whose prefixes are others does not refuse, and that ref is no input of its plan or its digest.
+
+    ```
+    tessr: notice[floor]: refs/tessera/floor/PLN holds <commit>, which is no floor commit of PLN: every write under PLN is refused until it is restored
+    ```
+  - **Why the writers refuse.** Read as absent by a writer, the ref drops its guarantee without a word: a Registry
+    declared again under `PLN` converges at `counter_start − 1` and grants `PLN-1` onwards, ids the purged
+    Registry granted, and an adoption accepts a file numbered at or below the lost floor.
+  - **Why the readers do not.** `tessr check` is the gate of every pull request. A ref under `refs/tessera/` is
+    no part of any tree, so no pull request can cause or repair it, and a refusing check would fail every one of
+    them until someone pushes a ref. Every number under the prefix is refused at its writer, so a reader's answer
+    read without that floor can never become a number granted twice.
+  - **Why prefix by prefix.** A floor is a claim about one prefix. Refused by every command, one ref pushed by
+    hand stops the mints of every Registry, the harm the rule on names that are no prefix already refuses.
+  - **What breaks if this is wrong.** Skipped by the writers, a ref pushed by hand reopens
+    every number the floor held, with no word. Refused everywhere, it stops every check and every mint of the
+    repository, for a state only a push under `refs/tessera/` repairs.
+  - **The test that proves it.** AC-130.
 - **A floor binds an existing Ledger too.** A declared Registry whose
   Ledger already exists and takes a prefix its `prefixes` record lacks, while a floor holds that prefix,
   is refused by convergence and every side effect (`E-CONVERGE-PREFIX`, naming
