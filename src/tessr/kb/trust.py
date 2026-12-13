@@ -3,8 +3,9 @@ it pins each team's Ed25519 key and the scopes that key may sign, marks the file
 parts, bounds what a member may inflate to, refuses a part older than a date, and sets the door's bounds.
 
 `load` refuses, `E-KB-TRUST` naming the line, a key the schema does not declare at any level, a team with no key, a key
-line that is not Ed25519, a value of the wrong type, a `not_before` that is no date, and an `[mcp]` key or value
-outside what the configuration's table of that name accepts: then nothing is served. `publisher` names who a part
+line that is not Ed25519, a value of the wrong type, a `not_before` that is no date, and an `[mcp]` key that is none of
+the door's bounds: then nothing is served. The bounds' values are held to the configuration's `[mcp]` ranges where the
+engine reads them (`engine/kbtrust.py`), since this domain reads no configuration. `publisher` names who a part
 comes from or refuses it `E-KB-SIGNATURE`; `stale` refuses a part older than `not_before`, `E-KB-STALE`, comparing the
 part's date with the trust file's, never with a clock."""
 
@@ -17,8 +18,6 @@ from typing import Any
 
 from .refusal import refused
 from .signature import public_key, verifies
-from ..config.config import SchemaValidator, load_schema
-from ..config.positions import key_lines
 from ..foundation.errors import TesseraError
 
 SCHEMA = 1
@@ -26,6 +25,10 @@ TOP = ("schema", "home", "not_before", "max_load_bytes", "teams", "files", "mcp"
 TEAM = ("key", "scopes")
 FILE = ("trusted", "scope", "same_repository", "parts")
 PART = ("scope", "same_repository")
+MCP = ("max_results", "max_bytes", "max_calls_per_minute")
+"""The door's bounds the `[mcp]` table may set (ADR-30.2.7), the keys of the configuration's table of that name but
+`clients`: over a knowledge folder the client is the one that started the door."""
+HEADER = re.compile(r"\s*\[(?!\[)(.*)\]\s*(?:#.*)?")
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 COMMITTED = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 TRUSTED = "trusted"
@@ -77,7 +80,7 @@ class _Reading:
 
     def __init__(self, data: bytes, location: str, document: dict[str, Any]):
         self.location = location
-        self.lines = key_lines(data)
+        self.lines = key_lines(data.decode("utf-8"))
         self.document = document
 
     def refuse(self, path: tuple[str, ...], message: str, expected: str, found: str, next: str) -> TesseraError:
@@ -149,18 +152,61 @@ def _file(reading: _Reading, name: str, value: Any) -> File:
 
 
 def _mcp(reading: _Reading, value: Any) -> dict[str, Any]:
-    """The `[mcp]` table, held to the keys and ranges the configuration's `[mcp]` table accepts, as its published schema
-    declares them; `clients` is not required, since the door's defaults hold for what the table leaves out."""
-    if value is None:
-        return {}
-    schema = load_schema()
-    node = schema["$defs"]["registries"]["properties"]["mcp"]
-    table = reading.table(("mcp",), value, tuple(node["properties"]))
-    validator = SchemaValidator(schema, reading.location, None)  # type: ignore[arg-type]
-    for key, held in table.items():
-        for defect in validator.validate(node["properties"][key], held, ("mcp", key)):
-            raise reading.refuse(("mcp", key), defect.message, defect.expected, defect.found, defect.next)
-    return dict(table)
+    """The `[mcp]` table as written, its keys among the door's bounds; its values are the engine's to hold to their
+    ranges."""
+    return {} if value is None else dict(reading.table(("mcp",), value, MCP))
+
+
+def key_lines(text: str) -> dict[tuple[str, ...], int]:
+    """The 1-based line of each table header and key the trust file writes at the start of a line, by its key path,
+    each prefix of a dotted path included, the first writing kept. A line is read as a header or a key by TOML's own
+    parser, so a quoted or dotted key is read as TOML reads it; a line inside a value written over several lines is
+    none, and a refusal of a key it holds names the line of the nearest key above it in the path."""
+    found: dict[tuple[str, ...], int] = {}
+    table: tuple[str, ...] = ()
+    for number, line in enumerate(text.split("\n"), 1):
+        header = HEADER.fullmatch(line.rstrip("\r"))
+        if header is not None:
+            path = _path(f"[{header.group(1)}]")
+            if path is not None:
+                table = path
+                for length in range(1, len(path) + 1):
+                    found.setdefault(path[:length], number)
+            continue
+        key = _key_part(line)
+        path = _path(f"{key} = 0") if key is not None else None
+        if path is not None:
+            for length in range(1, len(path) + 1):
+                found.setdefault(table + path[:length], number)
+    return found
+
+
+def _key_part(line: str) -> str | None:
+    """What stands before the line's first `=` outside quotes, or None for a line with none."""
+    quote = None
+    for at, char in enumerate(line):
+        if quote is not None:
+            quote = None if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char == "#":
+            return None
+        elif char == "=":
+            return line[:at].strip() or None
+    return None
+
+
+def _path(document: str) -> tuple[str, ...] | None:
+    """The one key path a TOML document of one header or one key writes, None when it is not one."""
+    try:
+        value: Any = tomllib.loads(document)
+    except tomllib.TOMLDecodeError:
+        return None
+    path: tuple[str, ...] = ()
+    while isinstance(value, dict) and len(value) == 1:
+        (key, value), = value.items()
+        path += (key,)
+    return path or None
 
 
 def load(data: bytes, location: str) -> Trust:

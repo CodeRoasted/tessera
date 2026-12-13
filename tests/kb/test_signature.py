@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import REPO
+from support.world import REPO, write_lf
 from tessr.kb.signature import ed25519_verifies, fingerprint, public_key, verifies
 
 VECTORS = REPO / "tests/fixtures/kb/rfc8032-7.1.txt"
@@ -119,7 +119,7 @@ def signed(key: Path, message: Path, namespace: str = "tessera-kb", hash_name: s
 def openssh_verifies(folder: Path, line: str, message: bytes, armored: bytes) -> bool:
     """`ssh-keygen -Y verify -n tessera-kb` of `armored` over `message`, the signer `ci` allowed with `line`."""
     allowed = folder / "allowed_signers"
-    allowed.write_text(f"ci {line}", encoding="ascii")
+    write_lf(allowed, f"ci {line}")
     signature = folder / "checked.sig"
     signature.write_bytes(armored)
     done = subprocess.run([keygen(), "-Y", "verify", "-f", str(allowed), "-I", "ci", "-n", "tessera-kb", "-s",
@@ -186,14 +186,14 @@ def test_public_key_reads_an_ed25519_line_and_refuses_any_other(made):
     folder, _, line, _, _, _ = made
     assert len(public_key(line)) == 32
     printed = subprocess.run([keygen(), "-l", "-E", "sha256", "-f", str(folder / "app-key.pub")], check=True,
-                             capture_output=True, text=True).stdout.split()[1]
+                             capture_output=True, encoding="utf-8").stdout.split()[1]
     assert fingerprint(public_key(line)) == printed
     rsa = folder / "rsa"
     subprocess.run([keygen(), "-q", "-t", "rsa", "-b", "2048", "-N", "", "-f", str(rsa)], check=True,
                    capture_output=True)
     kind, blob, *_ = line.split()
-    for bad, said in [((folder / "rsa.pub").read_text(), "a key of type ssh-rsa, not ssh-ed25519"),
-                      (f"ssh-ed25519 {(folder / 'rsa.pub').read_text().split()[1]}", "a key of type ssh-rsa"),
+    for bad, said in [((folder / "rsa.pub").read_text("utf-8"), "a key of type ssh-rsa, not ssh-ed25519"),
+                      (f"ssh-ed25519 {(folder / 'rsa.pub').read_text("utf-8").split()[1]}", "a key of type ssh-rsa"),
                       ("ssh-ed25519", "no OpenSSH public key line"), ("ssh-ed25519 ***", "no base64"),
                       (f"ssh-ed25519 {base64.b64encode(base64.b64decode(blob)[:-1]).decode()}", "the bytes end early"),
                       (f"ssh-ed25519 {base64.b64encode(base64.b64decode(blob) + b'x').decode()}", "not 32 bytes")]:
