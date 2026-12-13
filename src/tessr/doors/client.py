@@ -32,7 +32,7 @@ START_TIMEOUT_SECONDS = 15.0
 START_INTERVAL_SECONDS = 2.0
 LOCK_WAIT_SECONDS = 15.0
 """How long a stop the client asks for waits for the engine lock after the shutdown's answer, its loss, or the answer
-bound (UG-21.1)."""
+bound."""
 POLL_SECONDS = 0.05
 """The longest pause between two looks at the engine lock and `engine.json`; a pause ends sooner once what it waits on
 says the look would find a change (`_Waker.pause`)."""
@@ -44,7 +44,7 @@ MINT_PATH = "/v1/mint"
 
 
 class Lost(Exception):
-    """An answer lost after its request was sent (UG-21.1): every failure of the connection's socket once it is open,
+    """An answer lost after its request was sent: every failure of the connection's socket once it is open,
     and every answer that ends before the last byte its `Content-Length` names, or that names none; for a side effect,
     once the engine's go-ahead has come. `found` says how far the answer got; `late` that the socket waited out the
     answer bound, after which nothing is sent again; `unsent` that the bound passed before the go-ahead, so the side
@@ -58,7 +58,7 @@ class Lost(Exception):
 
 
 class NotSent(Exception):
-    """A request that was not served, whoever ended its connection (UG-21.1): the connection could not be opened (a
+    """A request that was not served, whoever ended its connection: the connection could not be opened (a
     refusal included), or a two-step request's connection ended before the engine's go-ahead or a final status line,
     its body never sent. It is sent again within the start deadline, whatever the request."""
 
@@ -154,7 +154,7 @@ class _Connection(http.client.HTTPConnection):
 
 
 class Unproven(NotSent):
-    """A request answered by a peer that did not prove the key `engine.json` names (UG-21.1): its go-ahead or its final
+    """A request answered by a peer that did not prove the key `engine.json` names: its go-ahead or its final
     status line came without the engine's proof, or with another, so it is not that file's engine. No body was sent
     past that answer and nothing is taken from it; the request counts as not sent. `port` is where the peer answered."""
 
@@ -165,7 +165,7 @@ class Unproven(NotSent):
 
 class Superseded(Exception):
     """A `shutdown` whose wait for the engine lock found `engine.json` naming another engine than the one the stop was
-    sent to (UG-21.1, a stop the client asks for): the stop reached no engine of the file's, and counts as not sent.
+    sent to (a stop the client asks for): the stop reached no engine of the file's, and counts as not sent.
     `waited`: the seconds of that wait, which are the stop's and not counted against the start deadline."""
 
     def __init__(self, waited: float):
@@ -299,7 +299,7 @@ def _close(source: socket.socket | int) -> None:
 
 
 class _EngineProcess:
-    """The engine process a stop waits for to end once the engine lock is released, on Windows (UG-19.1): there a file
+    """The engine process a stop waits for to end once the engine lock is released, on Windows: there a file
     a process holds open cannot be deleted or have its directory moved until the process ends (`PermissionError
     [WinError 32]`), and an engine holds its log, its standard streams, and its working directory, the worktree, after
     it releases its lock, until its process ends. The process is opened from the pid `engine.json` names before the
@@ -493,7 +493,7 @@ def _is_clone(directory: Path) -> bool:
 
 
 class Client:
-    """`headers` are sent on every request: a door's name and its client's (UG-21.1), none for the CLI."""
+    """`headers` are sent on every request: a door's name and its client's, none for the CLI."""
 
     def __init__(self, worktree: Path, headers: dict[str, str] | None = None):
         self.worktree = worktree
@@ -555,14 +555,15 @@ class Client:
         the door's headers;
         the build handshake's `shutdown` is the client's engine lifecycle and goes without them (UGD-6, item 8). Each
         socket operation waits at most `timeout` seconds when given, else the answer bound `engine.json` names
-        (`answer_seconds`, UG-21.1), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
+        (`answer_seconds`), and with `deadline`, a `time.monotonic()` instant, no longer than the time left to
         it when the operation begins (`_Instant`, ADR-31.2.7).
 
         The request names this clone's `$GIT_DIR` in `X-Tessera-Git-Dir`, which the engine judges by device and inode,
         and carries the client's proof of the key for a nonce drawn for its connection, this clone's id and that
         header's value, and no answer is taken that does not carry the engine's proof for
-        that nonce and that clone (UG-21.1, the client authenticates its engine; ADR-3.2, an engine serves one clone):
-        the engine of another clone, a copy's original, whose `engine.json` a copy carries, proves another. Every request with a body but `shutdown`, whose body is `{}`, is sent in two steps (UG-21.1, a side
+        that nonce and that clone (the client authenticates its engine; ADR-3.2, an engine serves one clone):
+        the engine of another clone, a copy's original, whose `engine.json` a copy carries, proves another. Every
+        request with a body but `shutdown`, whose body is `{}`, is sent in two steps (a side
         effect's body waits for the engine's go-ahead): its request line and headers with `Expect: 100-continue`, then
         its body once the engine answers `100 Continue` with its proof; a final status instead is the answer, and no
         body is sent. A request without a body and a `shutdown` are sent in one step. An interim answer (`1xx`) other
@@ -649,7 +650,7 @@ class Client:
     def _shutdown(self, endpoint: dict[str, Any], timeout: float | None = None,
                   ending: _Waker | None = None, deadline: float | None = None) -> tuple[int, dict[str, Any]]:
         """`shutdown` sent to the engine `endpoint` names, in one step, without the door's headers, its answer taken
-        only with the engine's proof (`_send`, UG-21.1)."""
+        only with the engine's proof (`_send`)."""
         return self._send(endpoint, "POST", SHUTDOWN_PATH, None, door=False, timeout=timeout, ending=ending,
                           deadline=deadline)
 
@@ -706,7 +707,7 @@ class Client:
             waker.watch(ready[0])
 
     def _current(self) -> None:
-        """Before the client stops an engine of another build or starts one (UG-21.1, a stale client): its package's
+        """Before the client stops an engine of another build or starts one (a stale client): its package's
         digest computed afresh from disk, which every engine it can start computes too. When it differs from the
         client's build, the client is stale: it stops and starts no engine, and fails."""
         found = package_digest()
@@ -721,11 +722,11 @@ class Client:
         return held(self.runtime.lock_path)
 
     def _replace(self, endpoint: dict[str, Any], before: bytes | None) -> None:
-        """Stop an engine of another build (UG-21.1, amended): send it `shutdown` once, which every build accepts,
+        """Stop an engine of another build (amended): send it `shutdown` once, which every build accepts,
         whatever its answer, and wait for its lock; an engine that does not stop is the one refusal left. A stale client
         stops none. A `shutdown` not sent, its connection not opened or answered by a peer that did not prove the key
         (`NotSent`, `Unproven`), waits for no lock, that peer's or none's: it propagates, and the request reads
-        `engine.json` and the lock again (UG-21.1, the client authenticates its engine). `before`: the bytes `endpoint`
+        `engine.json` and the lock again (the client authenticates its engine). `before`: the bytes `endpoint`
         was read from, whose replacement ends the lock wait (`_released`)."""
         self._current()
         began = time.monotonic()
@@ -746,11 +747,11 @@ class Client:
 
     def _released(self, before: bytes | None, since: float, waker: _Waker) -> bool:
         """Whether the engine lock is released within `LOCK_WAIT_SECONDS`, waited for once a `shutdown` was sent and its
-        answer came, was lost, or waited out the answer bound (UG-21.1). The wait also ends, at the first poll that
+        answer came, was lost, or waited out the answer bound. The wait also ends, at the first poll that
         finds it, once `engine.json` is there and its bytes are not `before`, those read before the stop was sent: an
         engine writes its file only once it holds the lock, so that file names the engine holding it now, which the
         stop did not reach; `Superseded` is raised, the stop counting as not sent and its time, from `since`, not
-        counted against the start deadline (UG-21.1, a stop the client asks for). A file removed is not another engine:
+        counted against the start deadline (a stop the client asks for). A file removed is not another engine:
         an engine removes its own at its exit, then releases the lock. Between two looks it waits on `waker`, which the
         stop's connection ending wakes."""
         began = time.monotonic()
@@ -765,7 +766,7 @@ class Client:
 
     def _stopped(self, before: bytes | None, since: float, how: str, answer: tuple[int, dict[str, Any]] | None,
                  waker: _Waker, process: _EngineProcess) -> tuple[int, dict[str, Any]]:
-        """A `shutdown` sent, `how` its answer went (UG-21.1): the client waits for the engine lock, then for `process`,
+        """A `shutdown` sent, `how` its answer went: the client waits for the engine lock, then for `process`,
         the engine's process on Windows, and answers once the lock is released and the process ended, with the
         engine's answer when one came whole and `{"engine": "stopped"}` otherwise; with the lock still held, or the
         process still running, `LOCK_WAIT_SECONDS` after the wait began, it fails `E-ENGINE-STOP`, `next` the step that
@@ -806,7 +807,7 @@ class Client:
         of the request waits past that instant (ADR-31.2.7). When no engine
         runs, one is started and not waited for; an engine of another build is sent `shutdown` and not waited for, so a
         later request starts one of this build. An answer read after the deadline, or saying the engine is stopping or
-        of another build, is None too, and so is an answer that does not prove the key (UG-21.1)."""
+        of another build, is None too, and so is an answer that does not prove the key."""
         if not self.engine_running():
             if self._can_reach():
                 self._start()
@@ -838,18 +839,18 @@ class Client:
         one that answers that it is stopping, it waits within the start deadline as for any request.
 
         Once connected, the client waits for each byte of the answer at most the answer bound the engine names
-        (`_send`, UG-21.1); at the bound it sends nothing again, whatever the request, and fails `E-ENGINE-LOST`, `next`
+        (`_send`); at the bound it sends nothing again, whatever the request, and fails `E-ENGINE-LOST`, `next`
         naming `tessr system engine stop` first. An answer lost before the bound is sent again only when the request is a read
         (`is_read`); a side effect whose answer is lost after the engine's go-ahead fails `E-ENGINE-LOST`. A request not
         sent (`NotSent`: its connection not opened, or a two-step request's ended before the go-ahead or a final status
         line) and the refusal `the engine is stopping` are sent again whatever the request. So is a request a peer
-        answered without proving the key `engine.json` names (`Unproven`, UG-21.1): it is not that file's engine, and no
+        answered without proving the key `engine.json` names (`Unproven`): it is not that file's engine, and no
         engine is started while the lock is held; past the deadline, `found` names how many such answers came from
         which port. A `shutdown` sent and answered by the engine, or whose answer is lost, is not sent again, and the
         engine lock is then waited for (`_stopped`). An `engine.json` that is not `keyed` is treated as such a peer, sent
         nothing (ADR-3.2).
 
-        The start deadline (UG-21.1) is the request's beginning, then its first engine start, plus
+        The start deadline is the request's beginning, then its first engine start, plus
         `START_TIMEOUT_SECONDS`; within it at most one engine starts every `START_INTERVAL_SECONDS`, and a later start
         only while that whole interval fits before the deadline, so no start is cut short by it. It counts only the
         client's own waiting: the time spent waiting for an answer, or for an engine it stops to release its lock, each
@@ -983,7 +984,7 @@ def _engine_interpreter(env: dict[str, str]) -> str:
 
 def keyed(endpoint: dict[str, Any]) -> bool:
     """Whether `engine.json` names a key, 64 lowercase hexadecimal characters, an answer bound, a positive number, and
-    a build, as every engine of this build writes them (UG-21.1). One that names any of them not is an earlier build's,
+    a build, as every engine of this build writes them. One that names any of them not is an earlier build's,
     which the client treats as a peer that does not prove the key (ADR-3.2, ADR-1.2: nothing is kept for
     compatibility before the first release)."""
     bound = endpoint.get("answer_seconds")
@@ -992,12 +993,11 @@ def keyed(endpoint: dict[str, Any]) -> bool:
 
 
 def other_build(endpoint: dict[str, Any]) -> bool:
-    """Whether a `keyed` `engine.json` names an engine of another build than the client's (UG-21.1)."""
     return endpoint.get("build") != build_digest()
 
 
 def _waited(wait: Callable[[], None]) -> float:
-    """The seconds `wait()` took: a wait the start deadline does not count (UG-21.1)."""
+    """The seconds `wait()` took: a wait the start deadline does not count."""
     began = time.monotonic()
     wait()
     return time.monotonic() - began
@@ -1005,7 +1005,7 @@ def _waited(wait: Callable[[], None]) -> float:
 
 def _go_ahead(conn: http.client.HTTPConnection, method: str, path: str, headers: dict[str, str], length: int,
               proof: str, port: int, interims: list[int]) -> http.client.HTTPResponse | None:
-    """A two-step request's first step (UG-21.1): its request line and headers with `Expect: 100-continue`, then the
+    """A two-step request's first step: its request line and headers with `Expect: 100-continue`, then the
     engine's answers up to the go-ahead: None once it is the go-ahead (`100 Continue`), read whole and carrying
     `proof`, the engine's proof of the key, the body then the client's to send; else the final status the engine
     answered instead, its headers read, its body still to read and no body of the request to send. An interim answer before either is read and
@@ -1029,7 +1029,7 @@ def _go_ahead(conn: http.client.HTTPConnection, method: str, path: str, headers:
 
 def _final(conn: http.client.HTTPConnection, method: str, proof: str, port: int, after_go_ahead: bool,
            interims: list[int]) -> http.client.HTTPResponse:
-    """The final answer to a request whose body is sent (UG-21.1), its status line and headers read, its body still to
+    """The final answer to a request whose body is sent, its status line and headers read, its body still to
     read: every interim answer before it read and skipped, each counted in `interims` and each carrying `proof`, the
     engine's proof of the key, the request's wait at the answer bound starting again with each (ADR-3.4, ADR-33.2.3).
     An interim answer without the proof is a peer that is not that file's engine (`Unproven`), or, after a go-ahead
@@ -1084,7 +1084,7 @@ def _proof_of(raw: io.RawIOBase) -> str | None:
 
 def _proven(response: http.client.HTTPResponse, proof: str, port: int, after_go_ahead: bool) -> None:
     """A final answer's status line and headers checked for `proof`, the engine's proof of the key, before any of it
-    is taken (UG-21.1): without it, the peer is not that file's engine and the request was not sent (`Unproven`); after
+    is taken: without it, the peer is not that file's engine and the request was not sent (`Unproven`); after
     a go-ahead that proved the key, the answer is lost (`Lost`), the peer being the engine."""
     if same_proof(response.getheader(PROOF_HEADER), proof):
         return
@@ -1115,7 +1115,7 @@ def _failed(what: str, when: str, exc: BaseException) -> str:
 
 
 def _lost(method: str, path: str, body: dict[str, Any] | None, lost: Lost) -> TesseraError:
-    """`E-ENGINE-LOST` (UG-20.1): a request whose answer was lost after it was sent, not sent again. Lost before the
+    """`E-ENGINE-LOST`: a request whose answer was lost after it was sent, not sent again. Lost before the
     bound, it is a side effect, and `next` names the state to read before sending it again; at the bound, it may be
     any request, still served, and `next` names `tessr system engine stop` first, which ends it, then that state, or for a
     read the command again; at the bound before a side effect's go-ahead, its body was not sent, and `next` names

@@ -1,5 +1,5 @@
 /**
- * Tessera citation links (RUL-132, UG-5.2): each address a reply cites is
+ * Tessera citation links (RUL-132): each address a reply cites is
  * drawn as a link to its file and the line of its definition, the address
  * itself being the link.
  *
@@ -7,8 +7,7 @@
  * (git toplevel and git dir, a `.tessera/registries.toml`); with none, every
  * hook hands on unchanged.
  *
- * Colour without links inside a terminal Tessera's VS Code extension links
- * (UG-5.2, terminal links beside the Claude Code mod): the extension sets
+ * Colour without links inside a terminal Tessera's VS Code extension links: the extension sets
  * `TESSERA_TERMINAL_LINKS=editor` in its window's terminals, and a session
  * started with it draws each address in Claude Code's link colour with no
  * hyperlink, as a Markdown link with an empty target (`[AC-226]()`), which Claude Code draws in that colour without
@@ -123,8 +122,7 @@ const FLIGHT_MS = 5_000
 const WAIT_MS = 250
 /** The bytes of a text `/v1/text-links` reads (AC-227): a request's lines stay within them. */
 const TEXT_BYTES = 32_768
-/** The variable Tessera's VS Code extension sets in the terminals it links (UG-5.2, terminal links beside the
- * Claude Code mod). */
+/** The variable Tessera's VS Code extension sets in the terminals it links. */
 const EDITOR_LINKS = 'editor'
 
 const OUTSIDE: Fence = { inFence: false, mark: '' }
@@ -144,11 +142,11 @@ const PATH_LINE = /^(\/[^#]*)#(\d+)$/
 /** A Windows absolute path as a file URL carries it after `file://`. */
 const WINDOWS_PATH = /^\/[A-Za-z]:\//
 const FILE_HEAD = 'file://'
-/** A key, a nonce or a proof as UG-21.1 writes it: lowercase hexadecimal. */
+/** A key, a nonce or a proof: lowercase hexadecimal. */
 const KEY_HEX = /^[0-9a-f]{64}$/
 /** A clone id as `clone-id`'s first line holds it (ADR-3.2, UGD-15): 32 lowercase hexadecimal characters. */
 const CLONE_ID_HEX = /^[0-9a-f]{32}$/
-/** The bytes of a nonce the mod draws for each request (UG-21.1). */
+/** The bytes of a nonce the mod draws for each request. */
 const NONCE_BYTES = 16
 /** HMAC-SHA256's block, in bytes (RFC 2104): the key is padded with zeros to it. */
 const HMAC_BLOCK = 64
@@ -367,7 +365,7 @@ async function bulletOf($: EngineInterface): Promise<string> {
  * The engine serving the clone now, read from its `engine.json`, with the clone id its `clone-id` holds, which both
  * proofs carry beside the clone's `$GIT_DIR` (ADR-3.2): the engine draws or checks that id at its start, so the mod
  * reads it as the engine left it and never writes it. Null when no engine is advertised, when the file names no key,
- * an engine of a build before the key, which serves this mod nothing (UG-21.1), or when no clone id is there to prove.
+ * an engine of a build before the key, which serves this mod nothing, or when no clone id is there to prove.
  */
 async function engineOf($: EngineInterface, at: Clone): Promise<Engine | null> {
   const path = `${at.gitdir}/tessera/engine.json`
@@ -399,7 +397,7 @@ async function engineOf($: EngineInterface, at: Clone): Promise<Engine | null> {
 /**
  * One POST to the engine: its status and JSON body, or null when no engine of this clone answered.
  *
- * The client authenticates its engine (UG-21.1): `fetch` sends a body with its headers and shows no go-ahead, so the
+ * The client authenticates its engine: `fetch` sends a body with its headers and shows no go-ahead, so the
  * mod first sends `GET /v1/door`, which has no body, and sends the POST, on a new connection, only once that answer
  * carries the engine's proof of the key for its nonce. Each request carries the mod's proof of the key for a nonce of
  * its own; an answer that does not carry the engine's proof is taken as no engine answering.
@@ -423,7 +421,7 @@ async function call($: EngineInterface, engine: Engine, path: string, body: unkn
 /**
  * One request naming the clone's `$GIT_DIR` as git prints it, percent-encoded, in `X-Tessera-Git-Dir`, which the
  * engine judges by device and inode, with the mod's proof of the key for a nonce of its own, the clone id and that
- * header's value as sent; its answer when it carries the engine's proof for the same, else null (UG-21.1, ADR-3.2).
+ * header's value as sent; its answer when it carries the engine's proof for the same, else null (ADR-3.2).
  */
 async function proven($: EngineInterface, engine: Engine, method: string, path: string, body: string | undefined): Promise<{ status: number; text: string } | null> {
   const nonce = toHex(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)))

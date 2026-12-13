@@ -1,5 +1,5 @@
 "use strict";
-// The Markdown preview's half of Tessera (UG-5.2, the Markdown preview): a markdown-it plugin that places the spans
+// The Markdown preview's half of Tessera: a markdown-it plugin that places the spans
 // tessr system lsp classified (`tessr/previewSpans`) in the exact text they were computed for, and parses no address. It
 // parses the text as VS Code does (the clean tokens, which render), parses a copy with Private Use Area markers at the
 // server's offsets (the marked tokens, which only locate), and per inline token adopts the marked children, the

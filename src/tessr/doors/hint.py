@@ -1,4 +1,4 @@
-"""`tessr system hint --hook claude-code [--session]`: the prompt hint's hook door (ADR-22, UG-6.3), a thin client like
+"""`tessr system hint --hook claude-code [--session]`: the prompt hint's hook door (ADR-22), a thin client like
 `cli.py` (it imports only the client's modules).
 
 It never blocks a prompt: it exits 0 in every case, writes nothing to standard error, and prints nothing on a
