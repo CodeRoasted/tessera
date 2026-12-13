@@ -56,7 +56,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import BINARY, Runtime, write_atomic
+from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
 from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
@@ -1536,7 +1536,7 @@ def _followed_item(full: str) -> tuple[bytes, bytes]:
     """The key's item for the file C1 opens, a symbolic link followed, as `WorktreeTree.followed` reads it: the bytes
     of the regular file the path leads to, or its absence where it leads to none (nothing there, a dangling link, a
     directory)."""
-    if not Path(full).is_file():
+    if not leads_to_file(full):
         return b"absent", b""
     with open(full, "rb") as handle:
         return b"followed", handle.read()

@@ -18,6 +18,7 @@ from ..config.template import Folded
 from ..documents.markdown import line_texts
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
+from ..foundation.runtime import leads_to_file
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -459,7 +460,7 @@ class WorktreeTree(Tree):
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:
             full = Path(self.git.worktree) / path
-            if not full.is_file():
+            if not leads_to_file(full):
                 data = None
             elif path in self.overlay:
                 data = self.overlay[path]
