@@ -286,7 +286,8 @@ def test_an_engine_an_in_process_client_spawns_is_in_flight_before_its_interpret
     engine serving past the session, every test passed. The engine's own record comes only once its interpreter runs,
     so an in-process spawn that wrote none before it left a window, as long as the runner's load makes the interpreter's
     start, in which `stop_all` saw no start in flight and returned. Made rather than waited for: what `stop_all` reads is
-    read at the instant the child is created, before any interpreter of it can run, and names the spawn."""
+    read at each instant a child is created, before any interpreter of it can run, and names that spawn alone. On
+    Windows a job that forbids breaking away refuses the first creation (`Client._start`), whose record goes with it."""
     seen: list[list[str]] = []
     create = subprocess.Popen._execute_child
 
@@ -301,8 +302,8 @@ def test_an_engine_an_in_process_client_spawns_is_in_flight_before_its_interpret
     with monkeypatch.context() as patch:
         patch.setattr(subprocess.Popen, "_execute_child", created)
         client._start()
-    assert len(seen) == 1 and len(seen[0]) == 1 and seen[0][0].endswith(".spawned"), (
-        f"what stop_all reads as the engine's process was created: {seen}")
+    assert seen and all(len(read) == 1 and read[0].endswith(".spawned") for read in seen), (
+        f"what stop_all read at each creation of the engine's process: {seen}")
     waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
     assert client.engine_running(), "the spawned engine never served its clone"
 
