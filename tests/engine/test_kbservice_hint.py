@@ -134,17 +134,33 @@ def test_a_prefix_no_registry_declares_is_read_near_the_declared_ones_from_the_f
         ("DEC-1", "near", 'did you mean, for "dec-1"', []),
         ("DEC-3", "near", 'did you mean, for "DEX-3"; retired; superseded by DEC-1 "Shared rule"',
          [{"address": "DEC-1", "state": "bound", "title": "Shared rule"}]),
-        ("XYZ-1", "unresolved", "no registry here has the prefix XYZ", [])], found
+        ("XYZ-1", "unresolved", NOT_HERE, [])], found
 
 
 def test_a_near_candidate_is_an_entry_that_resolves_or_is_retired_and_its_section_one_the_file_serves():
-    undeclared = "no registry here has the prefix dec"
     assert items("dec-2 and dec-4 and dec-5") == [("DEC-2", "near", "Kept card", 'did you mean, for "dec-2"'),
-                                                  ("dec-4", "unresolved", None, undeclared),
-                                                  ("dec-5", "unresolved", None, undeclared)]
-    assert items("dec-1.1") == [("dec-1.1", "unresolved", None, "no registry here has the prefix dec")]
-    assert items("nam-1") == [("nam-1", "unresolved", None, "no registry here has the prefix nam")], (
+                                                  ("dec-4", "unresolved", None, NOT_HERE),
+                                                  ("dec-5", "unresolved", None, NOT_HERE)]
+    assert items("dec-1.1") == [("dec-1.1", "unresolved", None, NOT_HERE)]
+    assert items("nam-1") == [("nam-1", "unresolved", None, NOT_HERE)], (
         "a Global entry is named near by the Registry prefixes, as in a clone, which never read the Global one")
+
+
+def test_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_named_as_an_absent_address():
+    for written in ("XYZ-1", "Q-7", "nam-1.2"):
+        found = answer(f"about {written}")
+        assert found["items"] == [{"address": written, "title": None, "class": "unresolved", "span": written,
+                                   "why": NOT_HERE, "superseded_by": [], "cut": False, "anchor": []}], found
+        assert "no registry here" not in json.dumps(found), found
+
+
+def test_a_file_written_before_former_was_added_reads_no_former_prefix():
+    """ADR-30.2.1: a file written before a field was added holds no key for it and is read as without it."""
+    old = part([{**_registry("dec", "DEC"), "declared": {"cite_policy": "strict"}},
+                _registry("names", "NAME", storage="global", **{"global": True})])
+    assert "former" not in old.manifest["registries"][0]["declared"]
+    assert items("see OLD-1", old) == [("OLD-1", "unresolved", None, NOT_HERE)]
+    assert items("see DEC-1", old) == [("DEC-1", "address", "Shared rule", None)]
 
 
 def test_the_name_class_reads_the_names_bound_active_to_a_bound_entry_whose_shape_no_prefix_refuses():
@@ -198,7 +214,7 @@ def test_a_span_in_a_former_prefix_is_read_through_the_prefix_the_file_declares_
 def test_a_former_prefix_two_registries_held_is_read_through_none_as_in_the_clone():
     twice = part([_registry("dec", "DEC", ("OLD",)), _registry("rul", "RUL", ("OLD", "PREV")),
                   _registry("names", "NAME", storage="global", **{"global": True})])
-    assert items("see OLD-1", twice) == [("OLD-1", "unresolved", None, "no registry here has the prefix OLD")]
+    assert items("see OLD-1", twice) == [("OLD-1", "unresolved", None, NOT_HERE)]
     assert items("see PREV-1", twice) == [("PREV-1", "unresolved", None, NOT_HERE)]
 
 

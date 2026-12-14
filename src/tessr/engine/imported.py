@@ -587,6 +587,12 @@ class Imported:
                   if prefix in (row.get("declared") or {}).get("former", ())]
         return owners[0] + token[len(prefix):] if len(owners) == 1 else None
 
+    def undeclared_why(self, prefix: str) -> str:
+        """What an address-shaped span is whose prefix the file knows neither as declared nor as former: the reason of
+        `E-KB-ABSENT`'s sentence (`NOT_HERE`), as for an Address it holds no node for, so that a Registry the view shows
+        nothing of is told apart from none never declared (ADR-30.2.6)."""
+        return NOT_HERE
+
     def foreign_resolves(self, scope: str, address: str) -> bool:
         """Whether a shown root's Citation of `<scope>::<address>` was verified in that scope's store (ADR-30.2.6): the
         foreign Address the file vouches for, never by the digest it carries (`cited`)."""

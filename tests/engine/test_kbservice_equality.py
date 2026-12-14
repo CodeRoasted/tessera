@@ -40,7 +40,7 @@ TEXTS = (
     ("ADR-3 was retired", ()),
     ("JOB-01 and ADR-002", ()),
     ("the Vault and the Ledger", ()),
-    ("XYZ-1 is no prefix", ()),
+    ("XYZ-1 is no prefix", ("XYZ-1",)),
     ("job-2 and Adr-1.1", ()),
     (f"Is {NO_SECTION} a section?", (NO_SECTION,)),
     ("WORD-1 and WORD-7", ("WORD-7",)),

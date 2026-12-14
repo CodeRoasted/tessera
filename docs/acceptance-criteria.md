@@ -7578,7 +7578,7 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
   `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`, nor the words `no registry here has the prefix`; `hint` of `JOB-1`, with
   `tasks` withheld, answers one `unresolved` item whose `why` is the same sentence as for `ADR-7` (amended on
-  2026-12-14; decided, not built);
+  2026-12-14);
 - `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
@@ -7652,7 +7652,7 @@ tool called as AC-332 calls them:
   hand);
 - outside a clone, with `TESSR_KB_DIR` naming the folder and its engine made unreachable, `tessr system hint --hook`
   prints the note `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be
-  reached.`, and no line it prints names a clone (amended on 2026-12-14; decided, not built).
+  reached.`, and no line it prints names a clone (amended on 2026-12-14).
 
 
 ## AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect

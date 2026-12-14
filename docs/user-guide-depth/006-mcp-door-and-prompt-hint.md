@@ -619,8 +619,8 @@ the answer lacks in class order: `["address", "name", "title", "near", "unresolv
 "near", "unresolved"]` while the title table is built, `["name", "title", "near", "unresolved"]` while the Global
 registry's creation is read, and `[]` when whole.
 
-With no engine running, the hook starts one and waits for it within its deadline of 1,000 ms. At a Tessera clone, when
-no answer comes, it prints one JSON object of one note line and one notice:
+With no engine running, the hook starts one and waits for it within its deadline of 1,000 ms. At a Tessera clone or a
+knowledge folder (section 9), when no answer comes, it prints one JSON object of one note line and one notice:
 
 | Case | `additionalContext` | `systemMessage` |
 |---|---|---|
@@ -628,10 +628,11 @@ no answer comes, it prints one JSON object of one note line and one notice:
 | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
 | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
 | no request could reach an engine: the OS refused its start, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
+| over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
+| over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
-no Tessera clone and reads no knowledge folder (section 9). Over a knowledge folder, it prints none of these lines:
-when no answer comes, it prints nothing.
+no Tessera clone and reads no knowledge folder (section 9).
 
 ### 8.5. The session's fetch
 
@@ -697,11 +698,12 @@ cache directory, in `tessera/kb/`.
   it is a path and names grep.
 - `hint` reads a span in a former prefix, and a padded one under the cite policy `strict`, as the clone reads it, by
   the prefixes and the cite policy the file declares; when the Address it reads as is not in the file, the span is an
-  `unresolved` item with `E-KB-ABSENT`'s reason, never a prefix no registry has.
+  `unresolved` item with `E-KB-ABSENT`'s reason. A span whose prefix the file knows neither as declared nor as former
+  gets that reason too: no answer over an import says that no registry has a prefix.
 - `hint` names a foreign Address, `<scope>::<Address>`, only when a root the file shows cites it and that Citation was
   verified when the file was exported.
 - Outside a clone, the hook `tessr system hint --hook claude-code` reads the same folder and the part's commit, and
-  prints what it prints in a clone; it prints nothing when the folder's engine gives no answer.
+  prints what it prints in a clone; when no answer comes, its line names the folder's engine (section 8.4).
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
 - A `find` hit in a document the file's view cut names its file and no line, as `resolve` names no line range there.

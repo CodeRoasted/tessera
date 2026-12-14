@@ -249,16 +249,21 @@ def hook_output(items: list[dict[str, Any]], not_shown: int, clone: str | None =
     return {"systemMessage": notice(items, partial), **context}
 
 
-def absent_output(case: str, deadline_ms: int, code: str | None = None) -> dict[str, Any]:
+CLONE_ENGINE, FOLDER_ENGINE = "tessr's engine for this clone", "tessr's engine for this knowledge folder"
+"""How a no-hint line names the engine that gave no answer: a clone's, or a knowledge folder's (ADR-30.2.6)."""
+
+
+def absent_output(case: str, deadline_ms: int, code: str | None = None, engine: str = CLONE_ENGINE) -> dict[str, Any]:
     """Claude Code's `UserPromptSubmit` answer when no answer reached the hook door (ADR-22.2.4): one note line and one
     notice saying why, `case` one of `STARTING`, `LATE` (`deadline_ms` the door's deadline, its thousands set apart by
-    a space), `UNREACHABLE` and `REFUSED` (`code` the refusal's code)."""
+    a space), `UNREACHABLE` and `REFUSED` (`code` the refusal's code); `engine`, how the engine is named, a clone's
+    (`CLONE_ENGINE`) or a knowledge folder's (`FOLDER_ENGINE`, ADR-30.2.6)."""
     if case == STARTING:
-        why, part = "tessr's engine for this clone is starting.", "engine starting"
+        why, part = f"{engine} is starting.", "engine starting"
     elif case == LATE:
         why, part = f"tessr's engine did not answer within {deadline_ms:,} ms.".replace(",", " "), "engine too slow"
     elif case == UNREACHABLE:
-        why, part = "tessr's engine for this clone cannot be reached.", "engine unreachable"
+        why, part = f"{engine} cannot be reached.", "engine unreachable"
     else:
         why, part = f"tessr refused it with {code}.", code
     return {"systemMessage": f"tessr: no hint, {part}",

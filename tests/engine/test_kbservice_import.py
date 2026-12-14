@@ -227,7 +227,9 @@ NEVER = "ADR-" + "99"
 """An Address the fixture never allocated, written in two pieces: whole, it would cite this repository's own."""
 ABSENT = ("ADR-2", "ADR-2.1", NEVER, "JOB-1", "NOPE-1", "Vault", "nothing of that name")
 """Withheld by the view (`ADR-2`, `Vault`, the Registry of `JOB-1`), never allocated, of no declared prefix, no name."""
-DENIED = ("E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM")
+DENIED = ("E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM", "no registry here has the prefix")
+"""What no answer over an import holds (AC-332): a clone's refusal codes, and the words that a prefix is no Registry's,
+which over a file would tell a withheld Registry from one never declared."""
 
 
 def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_with_the_same_bytes(world):
@@ -431,8 +433,11 @@ def test_ac334_the_tools_listed_over_a_knowledge_folder_hold_no_lookup(world):
 def test_ac332_the_hint_answers_a_withheld_address_as_one_never_allocated(world):
     folder = world.folder("hint-view", [world.view], world.trusting())
     never = "ADR-" + "7"
-    withheld, allocated = hinted(world.ask(folder, ("hint", {"text": "about Vault and ADR-2"}),
-                                           ("hint", {"text": f"about Nothing and {never}"})))
+    withheld, allocated, registry = hinted(world.ask(folder, ("hint", {"text": "about Vault and ADR-2"}),
+                                                     ("hint", {"text": f"about Nothing and {never}"}),
+                                                     ("hint", {"text": "about JOB-1"})))
+    assert classed(registry) == [("JOB-1", "unresolved", NOT_HERE)], (
+        "a span of a Registry the view shows nothing of is told as an Address never allocated", registry)
     assert [(item["address"], item["class"], item["why"]) for item in withheld["items"]] == [
         ("ADR-2", "unresolved", NOT_HERE)], withheld
     assert not any(character.isdigit() for character in NOT_HERE)
@@ -449,6 +454,11 @@ def classed(answer: dict[str, Any]) -> list[tuple[str, str, str | None]]:
     return [(item["address"], item["class"], item["why"]) for item in answer["items"]]
 
 
+RENAMED = "TA" + "SK"
+"""The prefix the renamed copy gives `tasks` (AC-334), written in two pieces: in one piece it is a token of this
+repository's own private Registry, which the public cut must not hold (AC-422)."""
+
+
 @pytest.fixture(scope="module")
 def renamed(world):
     """A copy of the view fixture whose `tasks` prefix was changed from `JOB` to `TASK` (ADR-1.2), its tokens rewritten
@@ -460,10 +470,10 @@ def renamed(world):
     text = config.read_text("utf-8")
     declared = '[registries.tasks]\nprefix = "JOB"'
     assert text.count(declared) == 1 and text.count("[registries.adr]\n") == 1, text
-    box.write(config, text.replace(declared, '[registries.tasks]\nprefix = "TASK"'))
+    box.write(config, text.replace(declared, f'[registries.tasks]\nprefix = "{RENAMED}"'))
     box.git(clone, "add", "-A")
     box.tessr(clone, "fix")
-    box.commit_all(clone, "the tasks' prefix is TASK")
+    box.commit_all(clone, f"the tasks' prefix is {RENAMED}")
     box.push(clone)
     box.tessr(clone, "setup", "converge")
     text = config.read_text("utf-8")
@@ -485,16 +495,16 @@ def test_ac334_a_span_in_a_former_prefix_is_read_through_the_files_grammar_as_th
     asked = [("hint", {"text": text}) for text in texts]
     held, two, never = hinted(world.ask(folder, *asked))
     _, over_clone = kbimport.session(world.box, clone, asked)
-    assert classed(held) == [("TASK-1", "near", 'did you mean, for "JOB-1"')], held
+    assert classed(held) == [(f"{RENAMED}-1", "near", 'did you mean, for "JOB-1"')], held
     assert [item["title"] for item in held["items"]] == ["First task"], held
-    assert classed(two)[0] == ("TASK-2", "near", 'did you mean, for "JOB-2"'), two
+    assert classed(two)[0] == (f"{RENAMED}-2", "near", 'did you mean, for "JOB-2"'), two
     assert classed(two)[1][:2] == ("JOB-3", "unresolved") and classed(two)[1][2].startswith(
-        "reads as TASK-3, the entry is pending in this tree"), ("JOB-3 is allocated, its row on no default branch", two)
+        f"reads as {RENAMED}-3, the entry is pending in this tree"), ("JOB-3 is allocated, its row on no default branch", two)
     for text, answer, clone_answer in zip(texts[:2], (held, two), over_clone[:2]):
         assert outside(answer) == outside(clone_answer.value), (text, answer, clone_answer.value)
     assert classed(never) == [("JOB-9", "unresolved", NOT_HERE)], never
-    assert classed(over_clone[2].value)[0][2].startswith("reads as TASK-9, "), (
-        "the clone names TASK-9's counter, the one stated difference (AC-332)", over_clone[2].value)
+    assert classed(over_clone[2].value)[0][2].startswith(f"reads as {RENAMED}-9, "), (
+        "the clone names the counter, the one stated difference (AC-332)", over_clone[2].value)
     said = json.dumps([held, two, never])
     assert "no registry here has the prefix" not in said, said
 

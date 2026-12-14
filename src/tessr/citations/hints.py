@@ -285,7 +285,7 @@ class _Matcher:
                 rewritten = graph.rewrite(token)
                 if rewritten is None:
                     misses.append((start, written, UNDECLARED))
-                    self.unresolved[start] = (written, f"{notes.UNDECLARED}{prefix}")
+                    self.unresolved[start] = (written, graph.undeclared_why(prefix))
                     continue
                 try:
                     graph.resolve(rewritten)
@@ -693,6 +693,10 @@ class Clone:
 
     def rewrite(self, token: str) -> str | None:
         return _former(self.graph, token)
+
+    def undeclared_why(self, prefix: str) -> str:
+        """What an address-shaped span is whose prefix no Registry declares, now or formerly (ADR-22.2)."""
+        return f"{notes.UNDECLARED}{prefix}"
 
     def foreign_resolves(self, scope: str, address: str) -> bool:
         """Whether `<scope>::<address>` names a declared scope and resolves in its fetched store (ADR-33.2.9)."""

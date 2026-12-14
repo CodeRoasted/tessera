@@ -9,11 +9,11 @@ that is no Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise 
 input, sends its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, at a clone's working tree or, outside a
 clone, at the one tree of the knowledge folder every command reads there (ADR-30.2.7), and prints one JSON object:
 the notice as `systemMessage`, the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). A whole answer
-with no item prints nothing; a partial one says so and why; at a Tessera clone, no answer by the deadline, an engine
-that cannot be reached, or a refusal, prints one line saying why (`notes.absent_output`, ADR-22.2.4). It prints
-nothing for standard input that is not the hook's JSON, a prompt that is not a string, a folder that is no Tessera
-clone and reads no knowledge folder, and over a knowledge folder that gives no answer. It never prints a
-`decision`."""
+with no item prints nothing; a partial one says so and why; at a Tessera clone or a knowledge folder, no answer by
+the deadline, an engine that cannot be reached, or a refusal, prints one line saying why, naming the folder's engine
+as the folder's (`notes.absent_output`, ADR-22.2.4, ADR-30.2.6). It prints nothing for standard input that is not
+the hook's JSON, a prompt that is not a string, and a folder that is no Tessera clone and reads no knowledge folder.
+It never prints a `decision`."""
 
 from __future__ import annotations
 
@@ -52,15 +52,16 @@ def _answer(started: float, session: bool) -> bytes:
         return b""
     tree = WORKTREE if located.kb is None else DEFAULT
     answer = client.within("POST", PATH, {"text": prompt, "tree": tree}, started + DEADLINE_SECONDS)
-    clone = isinstance(found, Located) and found.kb is None
+    read = isinstance(found, Located)
+    engine = notes.CLONE_ENGINE if located.kb is None else notes.FOLDER_ENGINE
     if isinstance(answer, str):
-        return _absent(clone, ABSENT_CASES[answer])
+        return _absent(read, ABSENT_CASES[answer], engine)
     status, payload = answer
     error = payload.get("error")
     if status != 200 or error is not None:
         first = error[0] if isinstance(error, list) and error else error
         code = first.get("code") if isinstance(first, dict) else None
-        return _absent(clone and isinstance(code, str), notes.REFUSED, code)
+        return _absent(read and isinstance(code, str), notes.REFUSED, engine, code)
     return hook_bytes(payload)
 
 
@@ -76,12 +77,12 @@ def hook_bytes(payload: dict) -> bytes:
                                             partial)) + b"\n"
 
 
-def _absent(clone: bool, case: str, code: str | None = None) -> bytes:
-    """At a Tessera clone (`clone`), the line saying why no answer came (`notes.absent_output`, ADR-22.2.4); elsewhere
-    nothing."""
-    if not clone:
+def _absent(read: bool, case: str, engine: str, code: str | None = None) -> bytes:
+    """At a Tessera clone or a knowledge folder the door reads (`read`), the line saying why no answer came, naming the
+    engine as `engine` says (`notes.absent_output`, ADR-22.2.4, ADR-30.2.6); elsewhere nothing."""
+    if not read:
         return b""
-    return canonical_json(notes.absent_output(case, round(DEADLINE_SECONDS * 1000), code)) + b"\n"
+    return canonical_json(notes.absent_output(case, round(DEADLINE_SECONDS * 1000), code, engine)) + b"\n"
 
 
 def _session(folder: Path, started: float) -> bytes:
