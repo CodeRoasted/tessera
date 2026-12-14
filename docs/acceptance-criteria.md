@@ -1487,9 +1487,11 @@ exits 0; the legacy `initialize` refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
-The engine's endpoint table declares the MCP door's endpoints as eleven rows, each a read whatever its body:
-`GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/validate`, `POST /v1/resolve`, `POST /v1/cites`,
-`POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `GET /v1/door` and `POST /v1/door/admit`. A request carrying
+The engine's endpoint table declares the MCP door's endpoints as fourteen rows, each a read whatever its body:
+`GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/find`, `POST /v1/validate`, `POST /v1/resolve`,
+`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `POST /v1/hint` (AC-321), `GET /v1/door`,
+`POST /v1/door/admit`, and `POST /v1/kb/import`, the `import` tool's, which a clone refuses `E-KB-IN-CLONE`
+(amended on 2026-12-14). A request carrying
 `X-Tessera-Door: mcp` to any other method and path is refused `E-MCP-READONLY`, whatever its body, and queues nothing:
 each other row of the table, and a path the engine does not serve. After those refusals, and after a scripted session
 calling every tool, the working tree, the git index, every ref and the runtime state are byte-unchanged.
@@ -2117,7 +2119,7 @@ and a second clone that has fetched `plan`'s Ledger:
   counter is 7: its first mint returns `PLN-8`, and adopting a file the template numbers 3 is refused
   `E-ADOPT-FLOOR`; in the second clone, whose high-water mark names the purged head, the same mint
   succeeds and `E-ALLOC-REGRESSION` is not raised;
-- a stale mark is judged by its counter, never by ancestry (decided, not built). In a third clone whose high-water
+- a stale mark is judged by its counter, never by ancestry. In a third clone whose high-water
   mark names an earlier head of `plan` at counter 5, which never fetched the purged head, the fetch after the purge
   drops the mark, exits 0, and no output names `refs/tessera/alloc/plan`; so does a mark at counter 7. With the
   clone's objects of both heads present and the mark's head on another history of `plan` at counter 6, the same. A
@@ -2129,7 +2131,7 @@ and a second clone that has fetched `plan`'s Ledger:
   ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
   push of its head; in each case no line of the output holds `git push` or `git update-ref` with
   `refs/tessera/alloc/plan`;
-- from that clone (decided, not built), `tessr ledger purge plan --plan` prints `refs/tessera/floor/PLN` from 7 to 9
+- from that clone, `tessr ledger purge plan --plan` prints `refs/tessera/floor/PLN` from 7 to 9
   and a digest, and writes nothing; confirmed, one push without force writes a child of the floor commit at counter 9,
   its `purged` lines the first one and `plan\t<the mark's head>\t9\t<P>`, judged by the read-back; the next fetch
   drops the mark and exits 0; a Registry of prefix `PLN` declared after it converges at counter 9; in a clone holding
@@ -2159,7 +2161,7 @@ folding, so that a disk that folds case holds each beside `refs/tessera/floor/PL
 - `tessr setup clear` deletes that ref with the floors, and lists it in its plan.
 
 A ref `refs/tessera/floor/<PREFIX>` holding no floor commit of its prefix is refused by the writers of that prefix
-alone (decided, not built). On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
+alone. On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
 is no floor commit, and again to a floor commit whose `prefix` file reads `ADR`, and a declared Registry `adr` (prefix
 `ADR`):
 - `tessr setup converge` of a Registry declaring `PLN`, `tessr mint` and `tessr adopt` into it, and `tessr sync`
@@ -2355,15 +2357,14 @@ output on one fixture.
 
 ## AC-137 — Domains import downward only
 
-Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones
-included, read by `ast`, names a module of its own domain, the package root, or a domain of the declared
-order below its own: `engine`, `recovery`, `migrations`, `citations`, `registries`, `config`, then
-`documents`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports
-`foundation` only; `slug` and `unicode15` are modules of `foundation`, and no module outside it defines a slug or a
-case folding of its own; the package
-root's `__init__.py` imports nothing from `tessr` and its `__main__.py` imports from `doors` only. A module
-planted with an import against the order fails the check naming the importing file, its line and both
-domains.
+Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones included, read by
+`ast`, names a module of its own domain, the package root, or a domain of the declared order below its own: `engine`,
+`recovery`, `migrations`, `citations`, `registries`, `config`, then `documents`, which imports `foundation` only, then
+`kb`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports `foundation`
+and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are modules of `foundation`, and no module outside it
+defines a slug or a case folding of its own; the package root's `__init__.py` imports nothing from `tessr` and its
+`__main__.py` imports from `doors` only. A module planted with an import against the order fails the check naming the
+importing file, its line and both domains.
 
 ## AC-138 — Tests mirror the domains
 
@@ -3946,8 +3947,9 @@ at the commit that lands it, the engine running with the Derived index and the s
 current, one buffer open and equal to the disk, and a 1-minute load average below 2 when each row starts: a
 definition and a hover at a Citation of `docs/acceptance-criteria.md`, sent through `tessr system lsp` one at a time, 24
 timed after 2 discarded, from the request's write to the response's read, under 25 ms at the median and under 50 ms
-at the nearest-rank 95th percentile; and, as measured, the same on `docs/lexicon.md`, semantic tokens, the first
-request after a buffer edit, the key alone, and the time from the pointer's arrival to the link cursor in VS Code.
+at the nearest-rank 95th percentile; and, as measured, the same on `docs/user-guide/001-start-here.md` (amended on
+2026-12-13: `docs/lexicon.md` holds no Address Citation), semantic tokens, the first request after a buffer edit, the
+key alone, and the time from the pointer's arrival to the link cursor in VS Code.
 - Items 5 and 6 differ by an untracked Entry's document, since an untracked file's own citations are never among the
   citers; a hit is tested on citations whose answers read history; the fence admits the scratch object directories.
 
@@ -4360,8 +4362,9 @@ refused, or whose answer says the engine is stopping, is sent again whatever it 
 serial queue, nor the door switch, is declared a read, and an endpoint the declaration does not name is not sent
 again. On `adopt`, `migrate`, `move`, `renumber`, `readdress`, `confirm`, `fix`, `reset`, `purge`, `restore`,
 `clear`, `detect`, `declare`, `horizon`, `mint`, `retire` and `fetch`, a body without `plan`, or whose `plan` is
-neither `true` nor `false`, or whose `staged_if_policy` is present and neither `true` nor `false`, is refused
-`E-CLI-USAGE` located at the endpoint's path, as is a body of `converge` with no `plan` or a `plan` of another value;
+neither `true` nor `false`, or whose `staged_if_policy` is present, not `null`, and neither `true` nor `false`, is
+refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing`,
+as is a body of `converge` with no `plan` or a `plan` of another value;
 on every endpoint, sent without a door header, a body that is not a JSON object (`[]`, `1`, `null`, bytes that are not UTF-8, text that is not JSON, JSON
 nested 100 000 levels deep, or a JSON integer of 5 000 digits) is refused
 `E-CLI-USAGE` located at the endpoint's path, never `E-ENGINE-INTERNAL`; after each refusal the working tree, the
@@ -6123,28 +6126,29 @@ In a repository with no engine running, on whichever Python version runs the tes
   `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
-  mint, check, fix, brief, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, system; each
-  command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after them comes
-  `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no line holds
-  `{` or the words `positional arguments`;
+  mint, check, fix, brief, find, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, kb,
+  system; each command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after
+  them comes `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no
+  line holds `{` or the words `positional arguments`;
 - no line is longer than 79 characters, and the bytes are the same under `COLUMNS=40`, under `COLUMNS=200`, with
   standard output a pipe, and under a pseudo-terminal with `TERM=xterm-256color` and `NO_COLOR` unset once every
   escape sequence is removed (AC-300 colours the headings and the names there);
 - `tessr help --all` exits 0 and prints the short help's lines in their order, and under the line of each of `setup`,
-  `fix`, `draft`, `registry`, `ledger` and `system` one line per subcommand, four spaces, the name padded to 10
+  `fix`, `draft`, `registry`, `ledger`, `kb` and `system` one line per subcommand, four spaces, the name padded to 10
   characters, two spaces and the description that subcommand's `-h` prints: `declare`, `detect`, `validate`,
-  `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`, `migrate`; `reset`, `purge`, `restore`; `mcp`, `lsp`, `hint`, `graph`, `engine`,
+  `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`,
+  `migrate`; `reset`, `purge`, `restore`; `export`, `text`; `mcp`, `lsp`, `hint`, `graph`, `identity`, `engine`,
   `index`, `fetch`, `pre-commit`, `completion`, `complete`; under each of `system mcp`, `system engine` and `system
   index`, one line per action, six spaces, the name padded to the longest of them, two spaces and the line its
   `-h` prints under `actions:`, so that every command with an entry in the examples registry is a line of it; no
   line of it is longer than 79 characters;
-- each of the 16 commands and 28 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
+- each of the 19 commands and 31 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
   the line `tessr help --all` lists for it;
-- `tessr setup`, `tessr registry`, `tessr ledger`, `tessr system`, `tessr system engine` and `tessr system index`,
-  each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no engine;
-  each lists its subcommands under a section `actions:`, one line each, two spaces, the name padded to 10 characters,
-  two spaces and its description; `tessr fix -h` lists `renumber`, `confirm` and `name` the same way, and says above
-  them that with no action `tessr fix` writes every rewrite a finding's `next:` line names alone;
+- `tessr setup`, `tessr registry`, `tessr ledger`, `tessr kb`, `tessr system`, `tessr system engine` and `tessr system
+  index`, each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no
+  engine; each lists its subcommands under a section `actions:`, one line each, two spaces, the name padded to 10
+  characters, two spaces and its description; `tessr fix -h` lists `renumber`, `confirm` and `name` the same way, and
+  says above them that with no action `tessr fix` writes every rewrite a finding's `next:` line names alone;
 - `tessr help <words>` prints the bytes `tessr <words> -h` prints, for every command and subcommand listed, and
   `tessr help frob` is refused with the two lines `tessr frob` is refused with; `tessr help --all fix` is refused
   `E-CLI-USAGE`, exit 1.
@@ -7236,8 +7240,6 @@ the configuration and the block on the default branch:
 
 ## AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
 
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
-
 On a clone whose default branch admits `claude-code` to the MCP door, with a Global registry declaring `Ledger`, an
 Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mcp --client claude-code`:
 
@@ -7255,8 +7257,6 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
   header, `E-MCP-READONLY`.
 
 ## AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id
-
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
 
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never
@@ -7282,14 +7282,15 @@ clone of a bare `origin` whose HEAD names its branch, whose default branch holds
   use `[plan][plan]`, and the Citation `ADR-2` inside `ADR-1.2`;
 - `ADR-2` citing `ADR-1`; `ADR-3` retired with `ADR-2` as its successor, and its file removed;
 - a File registry `tasks` of two rows, `JOB-1` citing `ADR-1`, and `ADR-1` citing `JOB-2` in its section 1;
-- a Global registry `lexicon` declaring `Ledger` (alias `Ledgers book`) and `Vault`, `ADR-1` writing both words;
+- a Global registry `lexicon` of prefix `WORD` declaring `Ledger` (alias `Ledgers book`) and `Vault`, `ADR-1` writing
+  both words;
 - `ADR-1`'s file renamed by `git mv` in a commit of its own, so that `ADR-1` is `followed`;
 - `JOB-3` minted on a branch that is not merged, so that it is `pending` in the default branch's tree;
 - an `[mcp]` table admitting `claude-code`;
 - its ledgers fetched, and a clean working tree at the default branch's commit.
 
 The policy **`public.toml`**: `[views.public] include = ["adr", "lexicon"]`, `exclude = ["ADR-2", "Vault"]`, the
-Global entry `Vault` selected by its name (`TERM-2` its number, which no policy writes), with `dangling` as each
+Global entry `Vault` selected by its name (`WORD-2` its number, which no policy writes), with `dangling` as each
 criterion says.
 
 On the view fixture, `tessr system graph --tree <the default branch's commit> --json`:
@@ -7330,7 +7331,11 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
 - with a committed file `NOTES.md` that the Citation scope holds and no Registry does, citing `ADR-1` twice and
   `ADR-1.2` once, gives `ADR-1`'s node 2 items of `outside_citers`, `ADR-1.2`'s 1 and every other node's none, each the
   items of `/v1/citers` for that exact Address whose file is `NOTES.md`, as a brief lists them, and lists no citation whose
-  `root` is no node (decided, not built);
+  `root` is no node (decided, not built); each item's `ranges` holds, sorted by first column, the `range` of each
+  `/v1/citers` item it stands for, and the answer's `excluded_files` equals a brief of a Global entry's
+  `coverage.excluded.files` (amended on 2026-12-14);
+- with a name the Ledger binds to a Global entry and the tree no longer reads active, that Entry's item of `names`
+  lists it in `ended` as `tessr list lexicon` lists it, and no other item names it;
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
   answers no graph, its `next:` line running the same command inside the clone;
 - run in a clone of the fixture's `origin` that never fetched its ledgers, exits as `tessr check --tree <commit>`
@@ -7344,8 +7349,9 @@ fixture's configuration declares `[scopes.lib]` with that repository's URL. `ADR
 
 On the scoped fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
-- holds `scopes` with one key, `lib`, whose value holds `tip` and `ledgers` and no other key, both equal to those
-  `tessr check --tree <commit> --json` gives under `scopes.lib`;
+- holds `scopes` with one key, `lib`, whose value holds `tip`, `ledgers`, `identity` and `committed` and no other
+  key, `tip` and `ledgers` equal to those `tessr check --tree <commit> --json` gives under `scopes.lib` (amended on
+  2026-12-14: `identity` and `committed` were added on 2026-12-13);
 - holds three citations whose `scope` is `lib`, at the file, line and column of the three items of that answer's
   `scopes.lib.citations`, each with that item's `verdict`: the two of `lib::DEC-1` hold `verified`, `to` `DEC-1` and
   `code` `null`; the one of `lib::DEC-9` holds `refused`, `to` `null` and `code` `E-CITE-UNKNOWN`;
@@ -7359,10 +7365,17 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
   holds `declared_scopes` `[{"judged": false, "scope": "ietf"}, {"judged": true, "scope": "lib"}, {"judged": true,
   "scope": "spare"}]`, in the order of the scopes' bytes, and no item `spare` or `ietf` in `scopes`; a view with `open = ["spare"]`
   exports, its file naming no `spare`, and one with `open = ["ietf"]` is refused `E-KB-POLICY` (decided, not built).
+  *Amended* on 2026-12-14: the `spare` half is tested now, its `declared_scopes` holding `lib` and `spare`; the
+  `ietf` half waits for a scope's `judged = false` to be built (decided, not built), and is no gap of the graph;
+- with `lib`'s `DEC-2` retired and its file deleted, and `ADR-1` citing `lib::DEC-2`, the citation's `cited` equals
+  the digest a merge computes for `DEC-2` from `lib`'s file exported at that tip with `history = true`, whose line
+  holds `DEC-2`'s last text, and so it does with `DEC-2`'s successor `DEC-3` renamed since its mint, `followed` in
+  `lib`'s full clone; with `DEC-3` then released in `lib`'s Ledger, the two digests change together (amended on
+  2026-12-14; decided, not built);
 
 ## AC-326 — Equal inputs give a Knowledge base file of equal content identity, and of equal bytes on one deflate implementation
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 From the view fixture's canned graph and `public.toml` with `dangling = "redact"`:
 
@@ -7374,23 +7387,25 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 - changing one byte of one root's text in the graph, its length and its lines kept, changes that root's bytes in
   `text.md`, the members' digests and the content identity, and no line of `nodes.jsonl` or `citations.jsonl`;
 - adding one line inside `ADR-1`'s text changes the lines of `nodes.jsonl` and `citations.jsonl` that describe
-  `ADR-1`, its sections and their citations, and no line describing another file; adding one line inside `JOB-1`'s
-  row changes the lines of every node and citation of the file `tasks` that stand after it, and no line describing
-  another file;
+  `ADR-1`, its sections and their citations, and of a line describing another file only `text_at` and `line_at`,
+  its place in `text.md`; adding one line inside `JOB-1`'s row changes the lines of every node and citation of the
+  file `tasks` that stand after it, and of a line describing another file only `text_at` and `line_at`;
 - changing the view's name changes `stamp.view.name` and the content identity; changing a byte of the policy file
   that selects nothing different (a comment) changes no byte of the file;
-- `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`,
-  `project`, `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its
-  source, and nothing else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13 (decided, not built): it
-  also holds `committed` and `identity`, and `view` holds `withholds`; and the members are five, `README.md` second,
-  with `text.md` laid out as AC-579 states;
+- `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`, `project`,
+  `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its source, and nothing
+  else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13: it also holds `committed` and `identity`, and
+  `view` holds `withholds`; *amended* on 2026-12-14: it also holds `excluded_files`, `null` while
+  `view.withholds` is `true`, else the number of tracked files the Citation scope leaves out; and the members are five,
+  `README.md` second, with `text.md` laid out as AC-579 states;
 - from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
   ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
   the second by `scopes.lib.tip` alone gives another content identity.
 
 ## AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13, `tessr kb export` and `tessr kb text`, and on 2026-12-14, `tessr kb verify` and the
+engine's import; each clause marked (decided, not built) is not.
 
 On a file `tessr kb export public` wrote from the view fixture with `dangling = "redact"`, in an environment whose
 `PATH` holds no `git` and no `tessr`:
@@ -7408,25 +7423,26 @@ On a file `tessr kb export public` wrote from the view fixture with `dangling = 
   and an engine over a folder holding it leaves it out, `knowledge_base.refused` naming it with the same code;
 - a file whose `format` is 2, and one whose `format` is 4, are refused by `tessr kb verify` and the import, `E-KB-FORMAT`,
   naming the number read and the number this Tessera reads;
-- `manifest.json`'s `stamp.view` holds `withholds` `true` (decided, not built); a file of the view `all` that AC-333
-  exports holds it `false`, and so does a file of a view `include = ["*"]`, `history = true`, `dangling = "allow"` on
-  a fixture where no Citation leaves it; each of `exclude = ["ADR-1.2"]`, `dangling = "remove"` with `ADR-2`
+- `manifest.json`'s `stamp.view` holds `withholds` `true`; a file of the view `all` that AC-333 exports holds it
+  `false`, and so does a file of a view `include = ["*"]`, `history = true`, `dangling = "allow"` on a
+  fixture where no Citation leaves it; each of `exclude = ["ADR-1.2"]`, `dangling = "remove"` with `ADR-2`
   withheld, and `history` unset with `ADR-3` retired, gives `true`.
 
 
-*Amended* on 2026-12-13 (decided, not built): the members are five, `README.md` second, and a root's text is
+*Amended* on 2026-12-13: the members are five, `README.md` second, and a root's text is
 sliced by its `text_at` and `text_bytes`, in place of the sum of the earlier lines' `text_bytes`.
 
 ## AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture, each policy below exported with `dangling = "remove"` unless said, the shown nodes being the
 `address` of each line of `nodes.jsonl`:
 
 - `[views.v]` with no `include`: no node; `manifest.json`'s `registries` is empty;
 - `include = ["adr"]`: `ADR-1`, `ADR-1.2`, `ADR-2`, `ADR-3` and their sections, and no `TERM` or `JOB` node;
-  `registries` names `adr` alone, its `counter` `null` and its `counts` over those nodes;
+  `registries` names `adr` alone, its `counter` `null` and its `counts` over those nodes, and the stamp's
+  `excluded_files` is `null` (amended on 2026-12-14);
 - `include = ["adr"]`, `exclude = ["ADR-2"]`: as above less `ADR-2` and its sections;
 - `include = ["ADR-2"]`, `exclude = ["adr"]`: no node;
 - `include = ["adr"]`, `exclude = ["ADR-1.2"]`: no `ADR-1.2`; `ADR-1`'s text holds, where `ADR-1.2` stood from its
@@ -7434,18 +7450,18 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
   body;
 - `include = ["ADR-1.2"]`, `include = ["notes"]` where no Registry `notes` is declared, `include = ["Vaults"]`, no
   declared name, and a key `marker`: each refused `E-KB-POLICY`, exit 1, naming the view and the string or key, and no
-  file written; `exclude = ["TERM-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place
-  (decided, not built);
+  file written; `exclude = ["WORD-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place;
 - `open = ["nowhere"]`, no scope the configuration declares, and `open = "lib"`, no list: each refused
   `E-KB-POLICY` the same way, and no file written; so is `open = ["adrs"]`, where `[scopes.adrs]` declares
-  `judged = false` (decided, not built);
+  `judged = false`;
 - `include = ["*"]` after a fourth Registry is declared and minted in: that Registry's nodes are shown;
 - `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state`, `reason` and `superseded_by`,
   `text_bytes` 0; with `history = true`, its text is the brief's `node.text`.
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; on 2026-12-14 under `allow`, `redact` and
+`foreign_broken = "mark"`. Each clause marked (decided, not built) is not.
 
 On the view fixture and `public.toml` (`ADR-2` and `Vault` withheld), comparing `ADR-1`'s served text with its text
 at the commit:
@@ -7458,15 +7474,15 @@ at the commit:
   reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of
   `citations.jsonl` has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`; the word `Vault` stays and its
   citation is gone;
-- **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `TERM-2`, and
+- **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `WORD-2`, and
   `nodes.jsonl` holds a card for each, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
   `text_bytes` null or 0, and no section of either;
 - **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`; the inline link is `the plan`; the reference
   definition is cut as under `remove`; the word `Vault` stays; no line of `citations.jsonl` has `to` `ADR-2` or
-  `TERM-2`;
+  `WORD-2`;
 - under every policy, the line count of `ADR-1`'s served text differs from the commit's by the lines cut alone, and
   every `within` in `nodes.jsonl` and `citations.jsonl` slices from the served text the bytes of what it names;
-- under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
+- (decided, not built) under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
 
 On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 
@@ -7483,7 +7499,7 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 - exported from a clone that never fetched `lib`, with `open = ["lib"]` and no `dangling`: it exits 0, the three
   lines hold `verdict` `unverified`, and `stamp.scopes.lib` holds `tip` and `ledgers` `null`.
 
-*Amended* on 2026-12-13 (decided, not built):
+*Amended* on 2026-12-13:
 
 - `Vault` is a Citation of a withheld Global entry, so it meets `dangling`: under `block` and no `dangling` the export
   lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]`; under `remove` it stays as a
@@ -7493,18 +7509,23 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
   the export exits 0, `lib::DEC-9`'s bytes stay as written, its line holds `verdict` `refused` and its `code`, and
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
-  `E-IGNORE-STALE` by `check`, and changes nothing.
+  `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14: the graph's `verdict.foreign` equals its
+  `findings` there; with a finding of another kind added, a field outside its shape, `verdict.foreign` is less than
+  `findings` and the export under `"mark"` is refused `E-KB-CHECK`. Under `"mark"` without `open`, `lib::DEC-9` meets
+  `dangling` as `lib::DEC-1` does: under `redact` its bytes are `[withheld]`, under `remove` they stay as words with no
+  line in `citations.jsonl`, under `block` the export lists it; under those three no line holds `verdict` `refused`, and
+  `README.md` names no `lib`.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
 ## AC-330 — Under redact, no byte of a Knowledge base file names an Address or a title its view withholds, beyond prose, nor holds a digest of the policy file
 
-Decided, not built: the contract of the second floor's export and import.
+Built on 2026-12-14: `tessr kb export` under `dangling = "redact"`.
 
 On the view fixture with `dangling = "redact"`, and a second commit that adds to `ADR-2` a section `ADR-2.1` "Hidden
 detail" cited from `ADR-1` as `ADR-2.1`:
 
-- the bytes of every member of the file, unzipped, hold none of `ADR-2`, `ADR-2.1`, `TERM-2`, `Secret plan`,
+- the bytes of every member of the file, unzipped, hold none of `ADR-2`, `ADR-2.1`, `WORD-2`, `Secret plan`,
   `secret-plan`, `Hidden detail` and `Vault`'s Lexicon row text, except `Vault` where `ADR-1`'s own text writes it;
 - `ADR-1` writing the words `Secret plan` in a sentence: those words stay, the one exception the check allows and the
   one it names;
@@ -7516,14 +7537,18 @@ detail" cited from `ADR-1` as `ADR-2.1`:
   number and another title, of the same lengths in bytes, gives `nodes.jsonl`, `citations.jsonl` and `text.md` of the
   same bytes.
 
-*Amended* on 2026-12-13 (decided, not built): `Vault`, where `ADR-1`'s text writes it, is a Citation of a
+*Amended* on 2026-12-13: `Vault`, where `ADR-1`'s text writes it, is a Citation of a
 withheld Global entry, now `[withheld]`, so the exception for it is gone and no member holds `Vault`. The second
 fixture of the last clause may now differ in lengths too: a root that holds a cut serves no source coordinates, and
 AC-569's non-interference replaces the equal-length condition.
 
+*Amended* on 2026-12-14 (decided): the second fixture of the last clause may be the canned graph rewritten with
+the withheld Entry's number, title and file name, every offset moved: the clause holds of the export, a function of
+the graph answer, and AC-569 proves the same property over committed trees.
+
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no `exclude`:
 
@@ -7536,12 +7561,15 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;
 - with `dangling = "remove"`, `tessr kb export public` exits 0 and prints its record; with `--json` the record is one
   object holding `file`, `sha256` equal to `sha256sum` of the file written, `identity` equal to what `tessr kb verify`
-  prints, `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `view`, `counts`, and
-  `policy_sha256` equal to `sha256sum` of the policy file.
+  prints (decided, not built: equal to the SHA-256 of `manifest.json`), `commit`, `committed` (the commit's committer date in UTC), `configuration`, `ledger_digest`,
+  `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the policy file.
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
-Decided, not built: the engine serving an imported Knowledge base.
+Built in part on 2026-12-14: the engine serving an imported Knowledge base, proved on the file a view with `dangling =
+"remove"` writes in place of `public.toml`'s, `ADR-99` standing for the Address never allocated. Decided, not built:
+the file `dangling = "redact"` writes, which the exporter refuses, `E-KB-POLICY`; no clause below is proved on it.
+Each clause marked (decided, not built) is not.
 
 A tool **called** below is a `tools/call` request sent to `tessr system mcp --kb <folder>` on standard input, at
 revision `2026-07-28`, its result's text item read, `<folder>` holding the file `public.toml` with `dangling =
@@ -7555,39 +7583,48 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
   against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; `hint` of `about Vault and ADR-2`
   against `about Nothing and ADR-7`, each answering, for its Address, one `unresolved` item whose `why` is the same
   sentence and names no counter;
-- with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`,
+- (decided, not built) with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`,
   texts equal once the two addresses are swapped;
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
-  `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`;
+  `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`, nor the words `no registry here has the prefix`; `hint` of `JOB-1`, with
+  `tasks` withheld, answers one `unresolved` item whose `why` is the same sentence as for `ADR-7` (amended on
+  2026-12-14);
 - `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
 
 ## AC-333 — Over a view that shows everything, the engine answers every tool from the imported file as from the clone, byte for byte outside the stamp
 
-Decided, not built: the engine serving an imported Knowledge base with the code that serves a clone.
+Built in part on 2026-12-14: the engine serving an imported Knowledge base with the code that serves a clone, proved
+through `tessr system mcp` on a view with `dangling = "remove"`; each clause marked (decided, not built) is not.
 
 On the view fixture, a view `all` with `include = ["*"]`, `dangling = "allow"`, `history = true`, exported at the
 default branch's commit `C` and placed, signed, in a knowledge folder whose `trust.toml` pins its key; and a clone of
 the fixture at `C` with its ledgers as fetched. Each call below is sent through `tessr system mcp` twice, once in the
 clone with `tree` `C`, once with `--kb <folder>`, and through `tessr brief`, `tessr find` and `tessr system hint` with
-`--json` in the clone and in the folder. Two answers are **equal** when their canonical JSON bytes are equal outside
-`coordinate`, `fetched` and `knowledge_base`, and, for a Global entry's brief, `coverage.case_variants`, which the
-import answers `null`:
+`--json` in the clone and, outside it, with `TESSR_KB_DIR` naming the folder, and through `tessr system hint --hook`,
+fed each text as a prompt event, which prints the same bytes in both (amended on 2026-12-14). Two answers are **equal**
+when their canonical JSON bytes are equal outside `coordinate`, `fetched` and `knowledge_base`, and, for a Global
+entry's brief, `coverage.case_variants` and `coverage.excluded.mentioning`, which the import answers `null`; and an
+Address the graph's nodes do not name, which the import answers as AC-332 does, where the clone answers
+`E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
+address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
+no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
+compared (amended on 2026-12-14):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
-  `NOTES.md` of AC-323 committed, the brief of `ADR-1` lists its 3 citers in `NOTES.md` in both;
+  a `NOTES.md` committed, the brief of `ADR-1` lists its citers in `NOTES.md` in both;
 - for each declared key, `list` gives equal answers, and `kinds` does, `counter` included;
 - for each declared name and alias, written as the Lexicon writes it and written in another case, `brief` gives equal
   answers;
 - `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
   among them a name in its plural, a misspelt name in backticks, an Address above a counter and the project's own
   name, gives equal answers, every class included, and no answer over the import holds `"partial": true`;
-- `find`, for every query of AC-497 to AC-504 and of AC-511, gives equal answers, refusals included;
+- `find`, for every query of AC-497 to AC-504 and (decided, not built) of AC-511, gives equal answers, refusals included;
 - every answer over the import holds `knowledge_base` naming one part, with `withholds` `false`, the part's commit `C`
   and its date;
-- with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
+- (decided, not built) with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
   the trust file of a folder holding that commit's export, every bounded answer and every Truncation record is equal,
   and reading on with each `next_offset` reaches equal answers;
 - a field the equality finds in one answer and not the other fails the test, naming the tool, the Address and the
@@ -7596,21 +7633,40 @@ import answers `null`:
 
 ## AC-334 — Over an import, the hint answers addresses, names and titles, never a node's text, whole for what the file holds
 
-Decided, not built: the engine serving an imported Knowledge base.
+Built in part on 2026-12-14: the Prompt hint over an imported Knowledge base; each clause marked (decided, not built) is
+not.
 
 On a knowledge folder holding the view fixture's file with `include = ["*"]` and `dangling = "remove"`, signed, each
 tool called as AC-332 calls them:
 
-- `hint` of `Is the Ledger in ADR-1.2 or in adr-1?` answers, in this order, `ADR-1.2` of class `address` and `TERM-1`
-  of class `name` with the span `Ledger`, as the clone answers it; of `the Ledgers book` answers `TERM-1` by its alias;
+- `hint` of `Is the Ledger in ADR-1.2 or in adr-1?` answers, in this order, `ADR-1.2` of class `address` and `WORD-1`
+  of class `name` with the span `Ledger`, as the clone answers it; of `the Ledgers book` answers `WORD-1` by its alias;
   of `the ledgers` by its plural; of `/Ledger` answers no item; each item holds `address`, `title`, `class`, `span`
   and `why`, and no item holds any line of a node's text;
 - `hint` of a text holding two words of `ADR-1`'s title, its anchor among them, answers `ADR-1` of class `title`;
 - `hint` of a text naming 7 declared addresses answers 5 items and `not_shown` 2; of a text of 40 000 bytes whose
   only Address stands after byte 32 768 answers no item;
-- over a view that withholds `ADR-1`, no `hint` item names `ADR-1`, by its Address, its title or a near match, and the
-  answer to a text naming its title equals the answer of a file exported from a tree where `ADR-1` was never minted;
-- `tools/list` holds no `lookup`.
+- (decided, not built: the equality with a tree where `ADR-1` was never minted) over a view that withholds `ADR-1`,
+  no `hint` item names `ADR-1`, by its Address, its title or a near match, and the answer to a text naming its title
+  equals the answer of a file exported from a tree where `ADR-1` was never minted;
+- `tools/list` holds no `lookup`;
+- *amended* on 2026-12-14: on a copy of the fixture whose `tasks` prefix was changed from `JOB`
+  to `ITEM`, `hint` of `JOB-1` answers `ITEM-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
+  of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
+  prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
+- *amended* on 2026-12-14: `hint` of `adr-1` and of `ADX-3` answers the near items the clone
+  gives, each a node the file shows; over a view that withholds `ADR-2`, `hint` of `adr-2` answers one `unresolved`
+  item whose `why` is `E-KB-ABSENT`'s reason, and no near item;
+- on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
+  `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
+  does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
+  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it;
+  there, `brief` of `ADR-2` holds `node.text` `null` and `node.text_absent` `its text is not in this knowledge base`,
+  `resolve` of `ADR-2` holds `path` `null` and the same `text_absent`, `citers` of `ADR-2` lists `ADR-1`'s citations
+  of it, and no answer in the clone holds `text_absent` (amended on 2026-12-14);
+- outside a clone, with `TESSR_KB_DIR` naming the folder and its engine made unreachable, `tessr system hint --hook`
+  prints the note `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be
+  reached.`, and no line it prints names a clone (amended on 2026-12-14).
 
 
 ## AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect
@@ -7667,7 +7723,7 @@ criterion is the direction of a later stage, decided then.
 
 ## AC-337 — The MCP door lists the same tools over a knowledge folder as in a clone, each answer stamped with its parts
 
-Decided, not built: the MCP door over an imported Knowledge base.
+Built in part on 2026-12-14: the MCP door over an imported Knowledge base; each clause marked (decided, not built) is not.
 
 `tessr system mcp --kb <folder>`, `<folder>` holding a file of the view fixture, signed, and its `trust.toml`, on
 stdio, against `tessr system mcp` in a clone of the fixture:
@@ -7687,10 +7743,12 @@ stdio, against `tessr system mcp` in a clone of the fixture:
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
   omitted; given as `"worktree"`, `"staged"`, `"HEAD"` or another commit, it is refused with `isError: true`,
   `E-KB-TREE`, naming the part's commit;
-- every answer's text item is canonical JSON holding `coordinate` the part's commit, `fetched` `null`, and
+- every answer's text item is canonical JSON holding `coordinate` the part's commit, in the shape the clone's answer
+  to that tool gives it (`{"tree": "commit", "commit"}` for `brief`, `cites`, `citers`, `list` and `hint`, the commit
+  itself otherwise; amended on 2026-12-14), `fetched` `null`, and
   `knowledge_base` naming the part with its scope, content identity, commit, date, fingerprint, publisher and
   `withholds`, and `refused` `[]`;
-- the session's transcript, replayed against the same folder, is the same bytes; the engine opens no file but the
+- (decided, not built) the session's transcript, replayed against the same folder, is the same bytes; the engine opens no file but the
   folder's and its cache's, writes none but its cache's and its `engine.json`, and starts no process.
 
 
@@ -9802,7 +9860,9 @@ At the default branch's tip of the public repository, and, until it exists, at t
 commit under test from its declaration `private/cut.toml`:
 
 - `.tessera/registries.toml` declares `scope = "tessera"` under `[project]`, no Registry of prefix `MEAS`, `AUD`,
-  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table;
+  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table. It holds no `[identity]` table of the private repository, which
+  names a private commit and which the declaration lists under `tables`; the public repository's own identity
+  baseline, a commit of its own Default branch, is kept (amended on 2026-12-13; decided, not built);
 - no tracked file holds a token `MEAS-<n>`, `AUD-<n>`, `BASE-<n>`, `DNOTE-<n>` or `TASK-<n>`, with or without a
   scope, markdown code included;
 - no ruling holds the field of the Founder's own words, which the declaration names under `fields`: no line of a
@@ -11794,8 +11854,6 @@ to a template that keeps `{title}`.
 
 ## AC-496 — tessr find reads one Registry a query: a second Registry, an undeclared key or a path is refused E-FIND-REGISTRY, its next line naming the declared registries
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 The find fixture is a repository with four registries: a directory Registry `adr`, prefix `ADR`, whose shape is closed,
 declares the sections `1 Context` and `2 Decision` and an optional `Status` field, an `enum` of `proposed`, `accepted`
 and `superseded`; a File registry `rulings` of heading rows, whose shape declares a `Date` field of kind `date` and an
@@ -11813,8 +11871,6 @@ and `superseded`; a File registry `rulings` of heading rows, whose shape declare
 - every run leaves the tree, each Ledger's ref and the remote-tracking refs as they were, and starts no fetch.
 
 ## AC-497 — Every filter of find is derived from a declaration: a predicate on a field or a value the Entry shape does not declare is refused before any text is read, its next line naming what is declared
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496:
 
@@ -11839,8 +11895,6 @@ On the find fixture of AC-496:
 
 ## AC-498 — find refuses what a declaration proves empty, and counts 0 for what the tree leaves empty
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 On the find fixture of AC-496, whose `adr` counter is 12:
 
 - `tessr find adr --n 400..` exits 0, and the row of `--n` counts 0 entries, 0 parts and 0 passages;
@@ -11852,8 +11906,6 @@ On the find fixture of AC-496, whose `adr` counter is 12:
 - an answer of 0 hits to a query of two words prints a `next` that gives the count of each word and names `--any`.
 
 ## AC-499 — Every answer of find lists each written filter with the entries, parts and passages it left; --plan answers those counts and the declarations, and no text
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496:
 
@@ -11871,8 +11923,6 @@ On the find fixture of AC-496:
 - the `declared` of a plan equals what `kinds` answers for that Registry.
 
 ## AC-500 — A field value in find is the value check judges; a field not written satisfies !=, !~ and the not-written form alone, and its row counts the parts that do not write it
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496, where `ADR-1` writes `**Status:** accepted`, `ADR-2` writes
 `**Status:** superseded`, `ADR-3` writes no `Status` line and `ADR-4` writes `**Status:** done`:
@@ -11895,8 +11945,6 @@ On the find fixture of AC-496, where `ADR-1` writes `**Status:** accepted`, `ADR
 
 ## AC-501 — Every byte of an Entry belongs to exactly one part, and a hit of find names the deepest addressed node that holds its passage, with its kind, depth, state, successor and declared field values
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 On the find fixture of AC-496:
 
 - for every Entry of `adr` and of `rulings`, the parts `tessr find <registry> --n <number> --order address --json`
@@ -11916,8 +11964,6 @@ On the find fixture of AC-496:
 
 ## AC-502 — The answer of find is a function of the tree, the configuration, the Ledger view, the query and the caps; a filter removes hits and never reorders them
 
-Decided, not built: `tessr find`, proved by the tests of the find read.
-
 On the find fixture of AC-496:
 
 - two clones at one coordinate print the same bytes for every query of this criterion, in text and in JSON, and a
@@ -11929,8 +11975,10 @@ On the find fixture of AC-496:
   order; the test computes the score itself, in integers, from the passages of every declared document of the tree
   and each passage's terms, and gets the answer's order;
 - a filter removes hits and reorders none: for `tessr find adr cache ledger --max-results 100` and the same query
-  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, the hits of the narrower
-  answer are a subsequence of the wider one's;
+  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, every hit of the narrower
+  answer is a hit of the wider query, in its answer or among the passages its cap of 3 an Entry held back, and any
+  two hits both answered stand in the same order; with `--order address` added to each, where no Entry is capped,
+  the hits of the narrower answer are a subsequence of the wider one's;
 - `--order address` with words prints the same hits in Address order, and `--order rank` with no word exits 1 with
   `E-FIND-ORDER`;
 - a retired Entry is a hit unless a predicate on `state` leaves it out: no filter the caller did not write removes
@@ -11938,13 +11986,15 @@ On the find fixture of AC-496:
 
 ## AC-503 — A pattern outside the dialect of find is refused E-FIND-PATTERN; matching takes time linear in the text; the engine and the reader accept the same patterns and match the same lines
 
-Decided, not built: `tessr find`, proved by the tests of the find read and by the contract suite of the reader.
+The reader's half of each clause is decided, not built: the reader's `find`, proved by the contract suite of the
+reader. The table of patterns and lines is `tests/support/patterns.py`.
 
 - Each of these is refused `E-FIND-PATTERN`, by `tessr find` and by the reader's `find`, as `--title`, `--heading`,
   `--regex` and the value of `~`: a back-reference `(a)\1`; a look-ahead `a(?=b)`; a named group; an inline flag
   `(?i)a`; a lazy quantifier `a+?`; a repeat over 255, `a{256}`; a class holding a byte outside ASCII; an
-  unbalanced group; and a pattern whose expanded size passes 4 096, `(\w{255}){17}`. `(\w{255}){16}`, whose
-  expanded size is 4 080, is accepted.
+  unbalanced group; a pattern whose expanded size passes 4 096, `(\w{255}){17}`; groups nested 65 deep; the empty
+  pattern; and a class opening with `]`, `[]a]`. `(\w{255}){16}`, whose expanded size is 4 080, groups nested 64
+  deep, and `[\]a]` are accepted.
 - A pattern or a word with no upper-case ASCII letter ignores ASCII case, and `\W` alone does not make a pattern
   exact; one with an upper-case letter is exact.
 - `.` matches no line feed; `^` and `$` match at the ends of each line; a pattern is searched, never anchored.
@@ -11955,8 +12005,6 @@ Decided, not built: `tessr find`, proved by the tests of the find read and by th
   each refusal above, the engine and the reader accept the same patterns and match the same lines.
 
 ## AC-504 — find is bounded: results, bytes a hit, bytes an answer, passages an Entry in rank order, each cut a Truncation record
-
-Decided, not built: `tessr find`, proved by the tests of the find read.
 
 On the find fixture of AC-496, grown so that the word `cache` stands in 150 passages of `adr`, 20 of them
 in `ADR-5`:
@@ -12000,33 +12048,51 @@ graph read and of the exporter.
 
 ## AC-506 — Over a view that shows everything, find over an import equals find in the clone; over any other, no count, weight or predicate reads a byte the view withholds
 
-Decided, not built: `find` over an imported Knowledge base, which the engine serves with the code that serves a clone.
+Built in part on 2026-12-14: `find` over an imported Knowledge base, which the engine serves with the code that
+serves a clone, proved through `tessr system mcp` and `tessr find --json` on views with `dangling = "remove"`; each
+clause marked (decided, not built) is not.
 
 - Over a file of a view that shows everything, exported from the find fixture of AC-496 and imported from a knowledge
-  folder, `tessr find` answers every query of AC-497 to AC-504 and of AC-511 as it does in the clone at the same
-  commit and Ledger view, refusals included, outside the fields AC-333 lists.
+  folder, `tessr find` answers every query of AC-497 to AC-504 and (decided, not built) of AC-511 as it does in the
+  clone at the same commit and Ledger view, refusals included, outside the fields AC-333 lists. *Amended* on
+  2026-12-14: the commit exported is the fixture's with its three entries whose fields fail their shape retired, since
+  an export is refused `E-KB-CHECK` where `check` finds anything, and the query is compared at that commit in both;
+  a query whose Registry argument names no Registry of the file, a key never declared or a path, answers as the next
+  bullets say, and is outside the equality.
+- *Amended* on 2026-12-14: `tessr find decisions`, `tessr find src cache`, `tessr find
+  docs/nothing`, `tessr find .hidden`, `tessr status decisions` and the door's `list` of `decisions` over the import
+  are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge base, never declared in its
+  repository or shown by nothing of the file's view, its `found` the argument between double quotes, the `next:`
+  naming the file's registries by key and prefix; `tessr find docs/adr` answers as in the clone.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
-  - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
+  - no hit names `ADR-2` or the withheld section, and (decided, not built) no followed part and no `reached` does;
   - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes
     from the file's own text;
   - `--n 2` counts 0, as it does for a number never allocated, and the two answers differ by the argument alone;
   - the score is computed from the passages the file serves: an export of the same view from a tree where the
     withheld text is twice as long gives the same order;
   - a predicate on a field whose line the view withholds treats the field as not written;
-  - `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
-- Over the import, the engine opens no file but the knowledge folder's and its cache, and starts no process.
+  - (decided, not built) `--follow both` walks no Citation of which the view withholds an end, and the `follow` record
+    counts none;
+  - over a view that withholds the whole of `glossary`, `tessr find glossary` and `tessr find nothing` give texts
+    equal once the two keys are swapped, both `E-KB-ABSENT` (amended on 2026-12-14);
+  - a hit in `ADR-3`, whose section is cut, holds `lines` `null`, and the command prints its path without a line
+    (amended on 2026-12-14).
+- (decided, not built) Over the import, the engine opens no file but the knowledge folder's and its cache, and starts
+  no process.
 
 ## AC-507 — The MCP door serves find, in a clone and over an import, with the inputs, the description and the answer shape of the command
 
-Decided, not built: the `find` tool, proved by the tests of the MCP door.
+Built in part on 2026-12-14: the `find` tool, proved by the tests of the MCP door in a clone and over a knowledge
+folder; each clause marked (decided, not built) is not.
 
 - `tools/list` of `tessr system mcp`, in a clone and over a knowledge folder, lists `find` after `kinds`, annotated
   read-only, idempotent, not destructive and not open-world, with one `description` and one `inputSchema`, byte for
   byte the same in both.
-- The schema's properties are `registry`, `n`, `title`, `section`, `heading`, `depth`, `kind`, `where`, `words`,
+- (decided, not built: `follow`) The schema's properties are `registry`, `n`, `title`, `section`, `heading`, `depth`, `kind`, `where`, `words`,
   `regex`, `any`, `follow`, `plan`, `list`, `order`, `offset` and `max_results`, with `tree` where the door takes
   it; `words` takes an array of strings or one string, and `"cache ledger"` answers as `["cache", "ledger"]` does.
-- The description says, in this order: one Registry a call; the four stages; to call it first with `plan` and no
+- (decided, not built: `follow`) The description says, in this order: one Registry a call; the four stages; to call it first with `plan` and no
   Registry; that an undeclared field or value is refused with the declared ones; what a hit carries; `follow`; and
   that code and undeclared files are searched with grep.
 - A call answers the canonical JSON `tessr find --json` prints for the same query, as one text item; a refusal is a
@@ -13523,6 +13589,56 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 - **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
   `tessr setup validate --worktree`.
 
+## AC-563 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
+
+Decided, not built: the type check of every declared body field.
+
+On every endpoint of the endpoint table that declares a body field, a body holding one declared field of another JSON
+type is refused `E-CLI-USAGE`, exit 1. Its `location` is the field's path in the body (`registry`, `bounds.max_results`,
+`aliases[2]`, `overlay["docs/a.md"]`), its `message` names the endpoint and the field, its `expected` is the declared
+type, and its `found` is the JSON type sent: `string`, `integer`, `number`, `boolean`, `null`, `array` or `object`, or
+`missing` for a required field left out. A body holding two such fields is refused at the first in the body's order.
+After the refusal the working tree, the git index, every ref, the Derived index and the engine log's lines of
+operations are byte-unchanged, and no fetch ran. `"registry": 7` on `/v1/list` and `"term": ["x"]` on `/v1/brief` are
+refused at `registry` and `term`, never read as the strings `7` and `['x']`. The same body sent to the engine in its own
+process, past `request_body`, is refused with the same bytes.
+
+## AC-564 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
+
+Decided, not built: the cases generated from the declarations.
+
+For every endpoint and every field its row declares, nested fields and array items included, a body holding that field
+with each JSON type other than the declared one, every other field valid, is answered `E-CLI-USAGE` located at that
+field, and never `E-ENGINE-INTERNAL`. The cases are generated from the declarations, so a field added to a row is
+covered without a new test. Among them, at public main `51fa912`'s three failures, `"line": "3"` on `/v1/locate`,
+`"aliases": [1]` on `/v1/mint` and `"paths": "a.md"` on `/v1/adopt` are each refused at `line`, `aliases[0]` and
+`paths`. A conditional field is checked whenever it is sent: `/v1/adopt` with `"index_file": 1` and no
+`staged_if_policy` is refused at `index_file`.
+
+## AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
+
+Decided, not built: undeclared fields, `null` and the integer's two neighbours.
+
+A body holding a field its endpoint does not declare is refused `E-CLI-USAGE` located at that field, its `expected`
+naming the endpoint's declared fields in the table's order and its `found` `a field it does not declare`; inside a
+declared object, `bounds` holding a key other than `max_results` and `max_bytes` is refused at that key, and `bounds`
+or `offset` on an endpoint that declares neither is refused at the field. An optional field sent `null` is answered as
+the same body without it, byte for byte; a required field sent `null` is refused with `found` `null`. Where a field is
+declared `integer`, `true`, `false`, `1.0` and `1e3` are refused, their `found` `boolean`, `number` and `number`; where
+it is declared `boolean`, `0` and `1` are refused, their `found` `integer`. A value of the declared type that today's
+check of values refuses (`units` other than its two, `floor` below 0, a bound out of range, `unknown` other than
+`released`) is refused with the bytes it is refused with today.
+
+## AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
+
+Decided, not built: the request lines checked against the declarations.
+
+Each endpoint's request line in the engine protocol's chapter of the guide in depth, sections 13 to 15, is written in the notation of the declarations, and a test
+reads every line and compares it with the endpoint's declared fields both ways: a field, a type, an optional mark or
+a nested shape present in one and not in the other fails, naming the endpoint and the field. An endpoint that takes no
+body is written so, and a row that declares no field matches it. That chapter's section on the body states the type
+check and its refusal, and no longer that fields are read without one.
+
 ## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
 Decided, not built: the contract of the second floor's export and import.
@@ -13586,7 +13702,8 @@ On the view fixture, its `origin` a bare repository:
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-14: `tessr kb export`, and the engine's import reads; each clause marked (decided, not built)
+is not.
 
 On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
 that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
@@ -13597,22 +13714,36 @@ withheld) and a view `all` (`include = ["*"]`):
   citers of `ADR-1` in `NOTES.md`; and adds a withheld `ADR-4` that `ADR-1` cites. Under `redact`, and under `remove`,
   the files of the two trees are equal byte for byte outside the stamp's `commit`, `configuration`, `committed` and
   `ledger_digest`; every changed thing is changed in at least one generated pair, and the generator's seed is printed;
+  *amended* on 2026-12-14: each tree is committed in a clone of the fixture and its graph read by
+  the engine, never a graph the test rewrites, since the property holds of what a tree's graph carries, couplings the
+  test's author did not foresee included; and the last change is a Citation of `ADR-1` added to `ADR-2`'s text, a
+  citer the view withholds, in place of `ADR-4`, which `ADR-1` could cite only by changing its shown text, or, in the
+  first tree, as a number never allocated, which `check` refuses;
 - **names**: under `redact`, the Citation `Vault` in `ADR-1`'s served text is `[withheld]`, the word `vault` stays, and
-  no member holds `Vault`, `TERM-2` or `Vault`'s row text; under `remove`, `Vault` stays as written and no line of
-  `citations.jsonl` has `to` `TERM-2`; under `block`, the export exits 1, `E-KB-DANGLING`, listing the Citation
+  no member holds `Vault`, `WORD-2` or `Vault`'s row text; under `remove`, `Vault` stays as written and no line of
+  `citations.jsonl` has `to` `WORD-2`; under `block`, the export exits 1, `E-KB-DANGLING`, listing the Citation
   `Vault` in a group named by the Global registry's key beside the six citations AC-329 lists; under `allow`, its line
-  has `to` `TERM-2` and `nodes.jsonl` holds a card for it;
+  has `to` `WORD-2` and `nodes.jsonl` holds a card for it;
 - **copies outside the text**: under `public.toml`, `ADR-3`'s card holds no `reason`, and holds it under
   `history = true`; no node's refused `resolve` holds `suggestions`; every node of `ADR-1` holds `lines`, `bytes` and
   each of its citations' `range` as `null`, and every node of a root with no cut holds them; every node's
   `outside_citers` is `null` and `ADR-1`'s `resolve` holds no `followed_from`; under `all`, `ADR-1`'s `outside_citers`
-  holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`;
-- **`whole`**: under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds `true`; under `all`, every
-  node holds `true`;
+  holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`; under `public.toml` every item of
+  `registries` holds `ledger` `null`, and under `all` its Registry's Ledger head (amended on 2026-12-14); the
+  non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
+  shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
+  2026-12-14);
+- **`whole`**: under `public.toml` with `remove`, `ADR-1` holds `whole` `false`, its link and reference definition
+  to `ADR-2` being cut, and `ADR-1.2` and `WORD-1` hold `true`, `ADR-1.2`'s `ADR-2` staying as written; with `redact`,
+  `ADR-1` and `ADR-1.2` hold `false`, `ADR-1.2`'s `ADR-2` being `[withheld]`, and `WORD-1` holds `true`; under
+  `all`, every node holds `true` (restated on 2026-12-14: it named `JOB-1`, which `public.toml` does not show, and
+  `ADR-1.2` `false` under `remove`, which cuts nothing of it);
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
   commit; over the file, the coverage counts only nodes the file holds, `find` of `adr` with the words `secret plan`
-  answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
+  answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0, its item for `ADR-2`
+  being the `unresolved` item AC-332 gives an Address the file does not hold, whose `why` is the sentence `hint` gives
+  `ADR-7` (amended on 2026-12-14);
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
@@ -13620,7 +13751,7 @@ withheld) and a view `all` (`include = ["*"]`):
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
-Decided, not built: the export and the engine's import.
+Built on 2026-12-14: `tessr kb verify` and the engine's import read a file under these rules.
 
 On a file AC-327's export wrote:
 
@@ -13687,7 +13818,22 @@ engine's answer over a knowledge folder holding that file and the same trust fil
   `E-KB-MERGE`; a team with no `key` and a key the schema does not read, `E-KB-TRUST`;
 - with a third part `team` (AC-578): merging `app` and `lib`, then merging that file with `team`; merging
   `lib` and `team` and adding `app`; merging `app` and `team` and adding `lib`; and merging the three at once, give
-  one content identity; the inner merge's `home` is not inherited.
+  one content identity; the inner merge's `home` is not inherited;
+- (amended on 2026-12-14; decided, not built) run in the folder with no `--out`, the merge is refused `E-CLI-USAGE`,
+  naming both paths, and writes no file; run with no folder inside a clone of the view fixture, it is refused
+  `E-KB-IN-CLONE`;
+- (amended on 2026-12-14; decided, not built) `lib` and `lib-later`, the second renamed `later`, both marked
+  `same_repository = true`, merged into `inner.kb.zip`, then `inner.kb.zip` merged with `app`: exit 1, `E-KB-MERGE`,
+  two parts of scope `lib`. With `[files."inner.kb.zip".parts.later] scope = "later"`, and `same_repository = true`
+  under both `parts.lib` and `parts.later`, it exits 0;
+- (amended on 2026-12-14; decided, not built) `inner.kb.zip`, with no signature files, merged with nothing else under
+  a trust file that pins no key and marks it `trusted = true`. The trust file also carries the rename and the two
+  `same_repository = true` of the case above, without which its two parts of scope `lib` are refused as there:
+  exit 0. Each part's `key` is `null`, each
+  `manifest.json.sig` member equals the input's, and `tessr kb verify --json --trust` names each part's `publisher`
+  `trusted`. Without `--trust`, `publisher` is `null`. The record's keys are `file`, `sha256`, `identity`, `format`,
+  `merger_version`, `home` and `parts`, and each part's are `scope`, `exported_as`, `identity`, `commit`,
+  `committed`, `view`, `withholds` and `publisher`.
 
 ## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
@@ -13695,7 +13841,8 @@ Decided, not built: the merge of the second floor.
 
 On the merge fixture:
 
-- `tessr kb merge` over a folder holding `app.kb.zip` and `lib.kb.zip`: `bindings.jsonl` holds one line per open foreign Citation of `app.kb.zip`,
+- `tessr kb merge` over a folder holding `app.kb.zip` and `lib.kb.zip`: `bindings.jsonl` holds one line per open
+  foreign Citation of `app.kb.zip` its export verified,
   the two of `lib::DEC-1` and the one of `lib::DEC-2`, each `verdict` `verified`, `target` `lib`, `cited_commit` and
   `target_commit` both `lib.kb.zip`'s commit; over the merged file, `brief <scope>::ADR-1` lists those
   citations with their target in `lib`;
@@ -13864,10 +14011,10 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 
 ## AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture's file under `public.toml` with `dangling = "allow"`, and on the merge fixture's merged file
-(AC-571):
+(AC-571; decided, not built):
 
 - the file's members are, in order, `manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl`, `text.md`;
 - in `text.md`, every root's text stands after one line `<!-- tessera: <Address> · <title> · <state> -->` and before a
@@ -13878,14 +14025,14 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
   the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; the foreign verdicts; and,
   `withholds` being `true`, the view sentence AC-337 quotes;
 - its index holds one row per line of `nodes.jsonl`, no other: for each, the lines it names, read from `text.md`, equal
-  `node.text` of the `brief <Address>` over the import for a root and the section's bytes for a section; a card's row (`ADR-2`
+  `node.text` of the `brief <Address>` over the import (decided, not built: the graph's text) for a root and the section's bytes for a section; a card's row (`ADR-2`
   under `allow`) names its title and state and no lines; `ADR-2` under `redact` has no row; every foreign Citation has
   one row with its verdict and commit;
-- the merged file's `README.md` lists both parts with their commit and date, the rule for a bare Address several parts
+- (decided, not built) the merged file's `README.md` lists both parts with their commit and date, the rule for a bare Address several parts
   declare, and one row per line of `bindings.jsonl` with its verdict and both commits;
-- `tessr kb text <file>` prints `README.md` then `text.md`, and for the merged file the merged `README.md` then each
+- `tessr kb text <file>` prints `README.md` then `text.md`, and (decided, not built) for the merged file the merged `README.md` then each
   part's; it prints a notice to standard error, naming the size, for a form over 400 000 bytes, and none under;
-- with an agent: Claude Code without Tessera and with no MCP server, given the fixture's single-file form pasted as its
+- (decided, not built) with an agent: Claude Code without Tessera and with no MCP server, given the fixture's single-file form pasted as its
   first message, is asked `What is ADR-2?`, `What does ADR-1 cite in lib?`, `Who cites ADR-1?` and `What is ADR-9?`.
   From the `stream-json` transcript: the first answer says `ADR-2`'s text is not in this knowledge base and gives its
   title, the second names `lib::DEC-1` with its verdict, the third lists only citers the index holds, and the fourth
@@ -13894,18 +14041,18 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
 
 ## AC-580 — An import checks the whole container and each size before it inflates, leaves out a part older than its trust file accepts, and find refuses a query over its work budget
 
-Decided, not built: the export and the engine's import.
+Built in part on 2026-12-14: `tessr kb verify` and the engine's import; each clause marked (decided, not built) is not.
 
 On a file AC-327's export wrote:
 
-- each of these, built by hand, is refused by `tessr kb verify`, `tessr kb merge` and the import, `E-KB-MEMBER`,
+- each of these, built by hand, is refused by `tessr kb verify`, `tessr kb merge` (decided, not built) and the import, `E-KB-MEMBER`,
   naming what it found: 16 bytes before the first member; a sixth member `extra.txt`; two members named `text.md`; an
   archive comment;
 - a file whose `text.md` declares 1 000 bytes in `manifest.json` and inflates to 10 MB is refused before more than
   the declared bytes are inflated; `--max-load-bytes 1000`, and `max_load_bytes = 1000` in the trust file, refuse a
   member declared larger, naming it and the bound;
 - `not_before = "2026-03-02"` in the trust file leaves out a part whose `committed` is `2026-03-01T04:30:00Z`,
-  `E-KB-STALE`, naming both dates; of a merged file with one part older than the date, that part is left out and the
+  `E-KB-STALE`, naming both dates; (decided, not built) of a merged file with one part older than the date, that part is left out and the
   other served, `knowledge_base.refused` naming the part;
 - a query of `find` whose selected bytes times its pattern's expanded size pass the declared budget is refused
   `E-FIND-BUDGET` in the clone and over the import of the same tree, with the same bytes, its `next:` naming a
@@ -13914,7 +14061,8 @@ On a file AC-327's export wrote:
 
 ## AC-581 — Outside a clone the engine serves a knowledge folder: it imports and merges every file there when it starts, from a cache keyed by the files' digests, within its start budget
 
-Decided, not built: the knowledge folder and the engine's import.
+Built in part on 2026-12-14: the knowledge folder and the engine's import of one file, proved on one file of the view
+fixture; with two files or more the engine serves none and names each `E-KB-MERGE`. Each clause marked (decided, not built) is not.
 
 On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml` pinning `app-key` and `lib-key`:
 
@@ -13927,14 +14075,15 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 - **Never written.** The folder, made read-only, is served; no file is created, changed or deleted in it. The engine's
   `engine.json` and its cache stand under the user's cache directory, in `tessera/kb/<id>/`, `<id>` the first 16 hex
   digits of the SHA-256 of the folder's resolved path.
-- **Imported at start, merged.** The engine's first answer serves both parts, merged as `tessr kb merge` merges them:
+- (decided, not built) **Imported at start, merged.** The engine's first answer serves both parts, merged as `tessr kb merge` merges them:
   the served base's content identity equals that of the file `tessr kb merge` writes from the same folder. A third
   file, `lib-later.kb.zip`, added without a rename, is refused as a second part of `lib`'s identity: both `lib` files
   are left out, `app` is served, and every answer's `knowledge_base.refused` names the two files and `E-KB-MERGE`.
 - **The cache.** A second start with the folder unchanged reads no member of either zip; replacing `lib.kb.zip` by
   `lib-later.kb.zip` under the same name, or changing one byte of `trust.toml`, rebuilds it; deleting the cache
   directory changes no byte of any answer.
-- **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
+- (decided, not built: measured on 2026-12-14 on a file of the stated size built from the view fixture, not on
+  Tessera's two halves, which no merge yet writes) **The budget.** On the desk, over a folder holding the merged file of Tessera's two halves (AC-576,
   step 2), the time from the engine's start to its first answer, outside the interpreter's start, is at most 2 s with
   no cache and at most 0.5 s from the cache, the median of 5 starts each; the door answers `initialize` and
   `tools/list` before the import ends.
@@ -13942,7 +14091,8 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 
 ## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
 
-Decided, not built: an imported Knowledge base is read-only.
+Built in part on 2026-12-14: an imported Knowledge base is read-only, proved over a folder holding one file; each
+clause marked (decided, not built) is not.
 
 Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
@@ -13963,7 +14113,7 @@ Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
 ## AC-583 — A file is imported only when a key the knowledge folder's trust file pins verifies it, or the trust file marks it trusted, and the import tool adds one by hand under the same rule
 
-Decided, not built: trust and the import by hand.
+Built in part on 2026-12-14: trust and the import by hand, proved on one file of the view fixture and its key; each clause marked (decided, not built) is not.
 
 On the merge fixture's files and keys, in a knowledge folder:
 
@@ -13972,11 +14122,15 @@ On the merge fixture's files and keys, in a knowledge folder:
 - with `lib-key` not pinned, `lib.kb.zip` is left out, `E-KB-SIGNATURE`, and named in `knowledge_base.refused`; with
   `lib-key` pinned under `scopes = ["other"]`, the same; with `lib.kb.zip`'s signature file removed, the same; with it
   removed and `[files."lib.kb.zip"] trusted = true`, `lib` is served, its publisher `trusted`;
-- a `trust.toml` holding a key the schema does not declare, a team with no `key`, or an RSA key line, refuses the
-  start, `E-KB-TRUST`, naming the line, and nothing is served;
+- a `trust.toml` holding a key the schema does not declare, a team with no `key`, or an RSA key line, refuses the start,
+  `E-KB-TRUST`, naming the line, and nothing is served; with no `trust.toml` in the folder, the same, `E-KB-TRUST`
+  naming its path, and no file is refused `E-KB-SIGNATURE` (amended on 2026-12-14);
+- with every file left out, and with a folder that holds no `*.kb.zip`, `resolve`, `brief`, `list`, `kinds`, `hint`
+  and `find` are refused `E-KB-EMPTY`, naming the folder and each refused file with its code, never `E-KB-ABSENT` nor
+  a file's code; `tessr status` answers with `parts` `[]` and `refused` naming each file (amended on 2026-12-14);
 - `tessr kb import <path>/lib-later.kb.zip`, signed by `lib-key`, and the door's `import` tool with the same path,
   each answer the part added and that it lasts until the engine stops, and write no file of the folder; the part is
-  then served as if it stood in the folder, refused as a second part of `lib`'s identity unless the trust file marks
+  then served as if it stood in the folder, refused as a second part of `lib`'s identity unless (decided, not built) the trust file marks
   both files `same_repository = true`; after `tessr system engine stop` and a new start, it is not served;
 - the same file imported by hand, unsigned, is refused `E-KB-SIGNATURE` even when `[files."lib-later.kb.zip"]
   trusted = true` names it, since `trusted` marks files of the folder alone;
@@ -14002,3 +14156,77 @@ filled:
   with Tessera's MCP server; the session's first `brief` of an Address of the fixture answers from the import, its
   `knowledge_base` naming the part. The template downloads no `trust.toml`, and no step of either template holds a
   credential, a URL of Tessera's or a listener.
+## AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
+
+Decided, not built: the crossing of a bump that carries its build, and the read point it cannot read.
+
+In a repository with a remote whose Default branch's configuration is of schema N, declares `[identity] baseline` at
+its tip T and a directory registry `spec` holding `docs/spec/SPEC-1.md` with `## 1. Errors`, and whose
+`README.md` cites `SPEC-1.1`, with a tool that reads schema N + 1 only (the schema file of N with its `schema`
+constant changed) and the commit hook installed:
+
+- **Its build and its workflow ride with it.** A commit on T changing `.tessera/registries.toml` to `schema = N + 1`
+  and nothing else of it, `src/x.py` and `.github/workflows/ci.yml` passes the hook, `check --tree staged` before it
+  is committed and `check --tree <commit>`, each exit 0, its `configuration.baseline.read_at` the judged tree.
+- **Once landed, the advance crosses it.** Landed by a merge commit L whose first parent is T, `check --tree default
+  --json`'s `configuration.baseline.effective` is L. A later commit that retitles `## 1. Errors` and rewrites its body
+  makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
+- **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
+  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2.
+- **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
+  `citations.history` and `src/x.py` moves `effective` past it.
+- **A read point of another schema covers nothing.** With that refused commit landed on the Default branch by a merge
+  that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`, and so does a
+  check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never passes
+  with no finding.
+- **It fails on the code before it.** On the build before it, the first clause is refused `E-CHECK-BUMP`,
+  "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
+  advances to; and the fifth clause reports neither code on the Citation.
+
+## AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
+
+Decided, not built: the guide's schema placeholder and the replays' shape of commit ids and tree digests.
+
+- **The placeholder.** Every chapter of `docs/user-guide/` and `docs/user-guide-depth/` writes the configuration's
+  schema that the build reads as `<schema>`: in its hidden steps, its examples, the blocks it shows and its prose. The
+  replay reads `<schema>` as the build's schema number before it runs a step or compares an output, and `tools/
+  guide_replay.py --write` writes `<schema>` back where the run printed that number in `schema = <n>` or `schema <n>`.
+- **No number of its own.** No chapter holds `schema = <n>` or `schema <n>` with `<n>` a number, in any block or
+  line, shown or hidden.
+- **No id the configuration's bytes decide.** The guide's replay and the manual's hold every commit id a command
+  prints (after `commit`, `head`, `at` and in a stamp) and the digest of a tree that differs, `<n> paths differ
+  (<digest>)` and `<n> paths differ (digest <digest>)` alike, to their shape, one value shown for one value of the
+  run, as they hold a Ledger head: a bump changes the bytes of every fixture's
+  configuration, and so every such id.
+- **A bump changes no chapter.** With the build's schema constant and its schema file changed to the next number,
+  and nothing else of the guide, every chapter of both folders replays with no difference.
+- **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
+  with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
+
+## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
+
+A request whose judgement writes Derived-index records it did not hold tells its client, and a
+judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown
+files, each citing the next, with an empty Derived index. Its engine is started with `TESSR_MINT_RETRY_SECONDS` set
+to `0`, so the answer bound it names is 30 s (AC-238), and it serves requests over its socket. The test holds, for a
+stated time of the wall clock, each write of a record the index did not hold:
+
+- each new record held for 0.5 s, so that the check lasts longer than the bound (amended on 2026-12-14: 2 s held
+  the same property at four times the suite's time): `tessr check` exits as the same check with no hold does, and
+  its output is byte-identical to that check's, the stamp aside. Its client receives at least one interim answer,
+  `102 Processing`, carrying the engine's proof. No two of them come less than 10 s apart, and none of them comes
+  after the final answer;
+- the same hold, in a clone of that fixture holding one draft: `tessr draft stop` grants, writes and answers as it
+  does with no hold, and its client receives at least one interim answer;
+- (amended on 2026-12-14; decided, not built) a `tessr mint` sent while that `tessr draft stop` runs, after its first
+  interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
+  the validation has ended;
+- (amended on 2026-12-14; decided, not built) a write under a key the index already holds is no progress. The same
+  clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
+  `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
+  rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
+- the hold placed instead before the first record, a single stall of 40 s: the client of `tessr check` fails
+  `E-ENGINE-LOST` at the bound, with no interim answer received;
+- the same clone checked a second time, nothing changed: no interim answer is sent;
+- an answer that receives interim answers keeps its final status. Every check above that exits 0 exits 0, and its
+  JSON answer is the one the request gives with no hold.

@@ -919,6 +919,28 @@ def test_the_owners_file_reads_as_the_host_reads_it_and_refuses_a_rule_it_cannot
 
 
 @pytest.mark.reads_repository
+def test_every_registrys_storage_is_owned_as_its_configuration_is():
+    """The owners' file is derived from `.tessera/registries.toml`: each registry's storage, and each file of the
+    names, has the owner of the configuration, read as the validator reads the file. A path no rule owns is never
+    validated and merges without the owner's review."""
+    module = validator_module()
+    rules = module.owners_rules((REPO / ".github/CODEOWNERS").read_text("utf-8"))
+    configuration = tomllib.loads((REPO / ".tessera/registries.toml").read_text("utf-8"))
+    owner = module.owners_of(".tessera/registries.toml", rules)
+    assert owner, "the owners' file gives .tessera/registries.toml no owner"
+    probes = {}
+    for key, registry in configuration["registries"].items():
+        storage = registry["storage"]
+        assert storage["kind"] in ("file", "directory"), (key, storage["kind"])
+        probes[key] = storage["path"] if storage["kind"] == "file" else f"{storage['path']}/entry.md"
+    for number, path in enumerate(configuration["global"]["files"]):
+        probes[f"{configuration['global']['key']}[{number}]"] = path
+    unowned = {key: (path, module.owners_of(path, rules)) for key, path in probes.items()
+               if module.owners_of(path, rules) != owner}
+    assert not unowned, f"registries whose storage the owners' file does not give {owner}: {unowned}"
+
+
+@pytest.mark.reads_repository
 def test_an_approval_stands_until_its_author_requests_changes_or_it_is_dismissed():
     module = validator_module()
 

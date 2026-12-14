@@ -35,19 +35,22 @@ ESCAPE = re.compile(rb"\x1b\[[0-9;]*m")
 removed."""
 SECTIONS = (
     ("Start a repository:", ("init", "setup")),
-    ("Every day:", ("mint", "check", "fix", "brief", "status", "explain")),
-    ("Now and then:", ("sync", "retire", "adopt", "relink", "resolve", "draft", "registry", "ledger", "system")),
+    ("Every day:", ("mint", "check", "fix", "brief", "find", "status", "explain")),
+    ("Now and then:", ("sync", "retire", "adopt", "relink", "resolve", "draft", "registry", "ledger", "kb",
+                       "system")),
 )
 """AC-283's three headings and the commands under each, in the help's order, written out from the criterion."""
 COMMANDS = tuple(name for _, names in SECTIONS for name in names)
 SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "agents", "horizon", "clear"), "fix": ("renumber", "confirm", "name"),
                "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
-               "system": ("mcp", "lsp", "hint", "graph", "engine", "index", "fetch", "pre-commit",
+               "kb": ("export", "import", "verify", "text"),
+               "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
                           "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
-"""The 17 commands and 28 subcommands AC-283 and AC-413 list, each as the words that run it."""
-GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("system",), ("system", "engine"), ("system", "index"))
+"""The 19 commands and 31 subcommands AC-283 and AC-413 list, each as the words that run it."""
+GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("kb",), ("system",), ("system", "engine"),
+          ("system", "index"))
 """The words that hold subcommands and, given alone, print their help (AC-283); `fix` alone acts (ADR-26.2.5)."""
 GROUP_ACTIONS = {("system", "engine"): ("status", "stop"), ("system", "index"): ("rebuild",)}
 SERVED = {"lsp": ("Language Server Protocol", "editor", "lsp.log", ("Tessera extension for VS Code",
@@ -200,7 +203,7 @@ def test_ac283_the_short_help_is_its_fixed_text(world, repo):
     assert out == GOLDEN, f"Python {sys.version.split()[0]}: tessr printed:\n{out.decode()}"
 
 
-def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_headings_in_order(world, repo):
+def test_ac283_the_short_help_lists_the_19_commands_once_under_the_three_headings_in_order(world, repo):
     text = root_help(world, repo)
     assert text.endswith("\n"), repr(text[-80:])
     lines = text[:-1].split("\n")
@@ -216,7 +219,7 @@ def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_heading
     for name, line in zip(COMMANDS, rows):
         assert line[:13] == f"  {name:<9}  " and line[13:14] not in ("", " "), \
             f"two spaces, {name} padded to 9 characters, two spaces, then its text: {line!r}"
-    assert len(set(COMMANDS)) == 17, COMMANDS
+    assert len(set(COMMANDS)) == 19, COMMANDS
     assert [line for line in lines if len(line) > 79] == [], text
 
 
@@ -255,7 +258,7 @@ def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(wo
                 f"four spaces, {sub} padded to 10 characters, two spaces, then its text: {line!r}"
     assert not any(line.startswith("    ") for line in every
                    if every.index(line) < every.index("Start a repository:")), "no subcommand line above the commands"
-    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 28, every
+    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 33, every
 
 
 ACTIONS = {("system", "mcp"): ("close", "open", "status"), ("system", "engine"): ("status", "stop"),
@@ -287,10 +290,11 @@ def test_help_all_lists_each_action_under_its_subcommand_so_every_manual_entry_i
                    line.split()[0] in actions}
         assert {action: listed[(command, sub, action)] for action in actions} == \
             {action: printed[action] for action in actions}, (command, sub, under)
-    entries = sorted(tuple(path.stem.split("-")[2:]) for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
-    known = {tuple("-".join(key).split("-")) for key in listed}
-    assert len(entries) > 30 and [entry for entry in entries if entry[1:] and entry[1:] not in known] == [], \
-        [entry for entry in entries if entry[1:] not in known]
+    entries = sorted(tuple(path.read_text("utf-8").split("\n", 1)[0].partition(" — ")[2].split())
+                     for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
+    assert len(entries) > 30 and [entry for entry in entries if entry[:1] != ("tessr",) or
+                                  entry[1:] and entry[1:] not in listed] == [], \
+        [entry for entry in entries if entry[1:] not in listed]
     assert every[-2] == LAST_LINE, every[-3:]
     no_engine(repo)
 
@@ -383,7 +387,7 @@ def test_system_mcp_h_gives_serving_its_usage_line_and_the_actions_theirs(world,
     code, out, err = piped(world, repo, "system", "mcp", "-h")
     assert (code, err) == (0, b""), (code, err)
     text = out.decode("utf-8")
-    assert text.split("\n")[:2] == ["usage: tessr system mcp --client <name>",
+    assert text.split("\n")[:2] == ["usage: tessr system mcp --client <name> [--kb <dir>]",
                                     "       tessr system mcp <action> [--json] [--color <when>]"], text
     assert tuple(listed(text)) == ("(none)", "close", "open", "status"), text
 

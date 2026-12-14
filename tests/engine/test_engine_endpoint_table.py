@@ -82,7 +82,7 @@ def test_the_table_declares_each_method_and_path_once_and_opens_read_rows_alone_
     assert [key for key, count in Counter(ROWS).items() if count > 1] == [], ROWS
     assert {row.cls for row in ENDPOINTS} == {READ, PLAN, EFFECT}, ENDPOINTS
     assert [row for row in ENDPOINTS if row.doors and row.cls != READ] == [], "a door names a plan or an effect row"
-    assert [(row.method, row.path) for row in wire.door_rows(MCP_DOOR)] == list(MCP_ROWS), "AC-100's eleven rows"
+    assert [(row.method, row.path) for row in wire.door_rows(MCP_DOOR)] == list(MCP_ROWS), "AC-100's thirteen rows, then the import tool's (ADR-12.2)"
     assert [(row.method, row.path) for row in wire.door_rows(HINT_DOOR)] == list(HINT_ROWS), "AC-204's two rows"
 
 

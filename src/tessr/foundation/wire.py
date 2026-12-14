@@ -160,10 +160,18 @@ def _table(rows: tuple[Endpoint, ...]) -> tuple[Endpoint, ...]:
 
 _MCP = frozenset({MCP_DOOR})
 _HINT = frozenset({HINT_DOOR})
+FIND_KINDS = ("entry", "heading", "item")
+"""The kinds of part `tessr find --kind` takes (ADR-36.2.2): the Entry's own, a heading's and a list item's."""
+FIND_ORDERS = ("rank", "address")
+"""The orders `tessr find --order` takes (ADR-36.2.7)."""
+FIND_LEDGER_NAMES = ("state", "superseded-by")
+"""The two names a predicate of `tessr find` reads from the Ledger, in every Registry (ADR-36.2.3)."""
+
 ENDPOINTS = _table((
     Endpoint("GET", "/v1/status", READ, _MCP),
     Endpoint("GET", "/v1/kinds", READ, _MCP),
     Endpoint("POST", "/v1/list", READ, _MCP),
+    Endpoint("POST", "/v1/find", READ, _MCP),
     Endpoint("POST", "/v1/registry", READ),
     Endpoint("POST", "/v1/validate", READ, _MCP),
     Endpoint("POST", "/v1/resolve", READ, _MCP),
@@ -172,7 +180,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/brief", READ, _MCP),
     Endpoint("POST", "/v1/check", READ, _MCP),
     Endpoint("POST", "/v1/graph", READ),
-    Endpoint("POST", "/v1/hint", READ, _HINT),
+    Endpoint("POST", "/v1/hint", READ, _MCP | _HINT),
     Endpoint("POST", "/v1/session", READ, _HINT),
     Endpoint("POST", "/v1/locate", READ),
     Endpoint("POST", "/v1/complete", READ),
@@ -182,6 +190,7 @@ ENDPOINTS = _table((
     Endpoint("GET", "/v1/door", READ, _MCP),
     Endpoint("POST", "/v1/door/admit", READ, _MCP),
     Endpoint("GET", "/v1/engine", READ),
+    Endpoint("POST", "/v1/kb/import", READ, _MCP),
     Endpoint("POST", "/v1/adopt", PLAN),
     Endpoint("POST", "/v1/migrate", PLAN),
     Endpoint("POST", "/v1/move", PLAN),
@@ -203,6 +212,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/init", EFFECT),
     Endpoint("POST", "/v1/converge", EFFECT),
     Endpoint("POST", "/v1/relink", EFFECT),
+    Endpoint("POST", "/v1/identity", EFFECT),
     Endpoint("POST", "/v1/index", EFFECT),
     Endpoint("POST", "/v1/hooks", EFFECT),
     Endpoint("POST", "/v1/draft", EFFECT),
@@ -302,6 +312,11 @@ VIEW_PREFIXES = (FETCHED_PREFIX, FETCHED_RESET_PREFIX, FETCHED_FLOOR_PREFIX, FET
 """Where a clone holds its view of a remote (ADR-2.2): the ledgers, the reset refs, the floors and the clear's witness,
 each under `<prefix><remote>`; a `fetch` value whose destination starts with one is a line of Tessera's
 (`registries.fetchlines`)."""
+
+
+FETCHED_IDENTITY_PREFIX = "refs/tessera/fetched-identity/"
+"""Where a clone holds its view of a remote's fingerprint (ADR-30.2.1), `<prefix><remote>`: no part of the Ledger view,
+so no line of git's fetch configuration brings it; `tessr system fetch` and `tessr system identity` do."""
 
 
 def refspec_destination(value: str) -> str:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import threading
 from concurrent.futures import Future
+from contextlib import ExitStack
 from dataclasses import replace
 
 import pytest
@@ -227,7 +228,8 @@ def test_ac13_also_kept_in_the_whole_command_a_misnamed_registry_suggests(world)
 
 @pytest.fixture
 def held_engine(world):
-    """An engine whose worker waits behind a gate, so the test fills the queue before it runs; stopped at teardown."""
+    """An engine whose worker waits behind a gate, so the test fills the queue before it runs; each stopped at teardown,
+    even when another's stop fails."""
     running = []
 
     def make(clone):
@@ -248,9 +250,11 @@ def held_engine(world):
         return engine, gate, pushes
 
     yield make
-    for engine, gate, serving in running:
+    for _, gate, _ in running:
         gate.set()
-        stop_engine(engine, serving)
+    with ExitStack() as stopping:
+        for engine, _, serving in reversed(running):
+            stopping.callback(stop_engine, engine, serving)
 
 
 def enqueue(engine, item):

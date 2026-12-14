@@ -484,6 +484,42 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
   - **What breaks if this is wrong.** With no interim answer, the count of ADR-2.2 moves a clean refusal, which
     wrote nothing, to `E-ENGINE-LOST` on a mint that may have been granted, on the machines the count was meant
     for. With an interim answer sent before an attempt's outcome, a hung push keeps every client waiting for ever.
+- **A judgement that derives records is progress too** (decided on 2026-12-14; built on 2026-12-14; AC-587). A
+  request that writes Derived-index records it did not hold receives `102 Processing` each time it has written at
+  least one since the last, at most every 10 s, and each resets the client's wait. A record is an outcome: its key is
+  the content it was derived from, and only the first write of a key counts. A record written again under a key the
+  index holds, as a history walk's is, counts no more (amended on 2026-12-14). A cold judgement grows with the tracked
+  text it reads and
+  parses, and section 2 gives it no budget, so a silence bound alone would have made 90 s a ceiling on a
+  repository's size. Every job of a host is a fresh clone, and a repository's first command after a clone is cold.
+  - **Why it ends.** A repository at one coordinate yields a finite number of distinct records, so no engine keeps a
+    client waiting without end on this signal. A deadlock, an I/O that blocks, or a loop that derives again what it
+    already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record
+    sends none.
+  - **A request waiting behind it receives it too** (amended on 2026-12-14; decided, not built). A request waiting
+    behind such an operation, on the serial queue or for its turn as a read, receives that operation's interim
+    answers, at most every 10 s, as a request behind a Ledger write that retries does. Otherwise a mint queued behind
+    a cold validation fails `E-ENGINE-LOST` while the operation ahead of it progresses.
+  - **What the bound then covers.** Its value and its formula stand. It bounds the longest silence of a judgement
+    that is not hung: the derivation of one record, or a stretch of the judgement that derives none. It also bounds
+    the wait behind it, as above.
+  - **Why not a budget of files or bytes.** A budget computed before the request would turn the work into seconds
+    by a constant. That constant cannot hold:
+    - The cost is not linear in files: a Markdown file goes through the block parser, a Python file is read by
+      lines, and a cited document costs its history again, each version that changes a cited node.
+    - It is not linear in bytes: on this repository, 21.2 MB of tracked text are scanned and 27.1 MB of versions
+      of cited documents are derived.
+    - Measured on one machine, it is wrong on a slower runner, whose time runs 3 to 3.7 times as long. That is
+      the defect the paragraph above removes from the retry budget.
+  - **What it leaves.** One record whose derivation alone outlasts the bound, or a stretch of the judgement that
+    derives none and outlasts it, reads as a hang. Its client fails `E-ENGINE-LOST` while the engine serves it, the
+    false alarm below. A file so large that its derivation alone outlasts the bound is such a case.
+  - **Reviewed when the engine's protocol is frozen.** The exception widens what the bound waits for while that
+    protocol still changes, so the freeze reviews it with the rest of this section.
+  - **What breaks if this is wrong.** If a hung engine could send it, a client would wait for ever: the criterion
+    holds a stalled judgement that writes no record to the bound. Without it, every cold judgement longer than the
+    bound fails `E-ENGINE-LOST`. On `tessr draft stop`, that error comes on a request that grants numbers, so its
+    owner cannot tell whether the validation was served.
 - **What it does not bound.** A side effect behind more than one long operation, or whose own operation holds several
   Ledger writes that each wait out the budget (a group of mints to several registries, a `sync` of several drafts),
   can outlast the bound; its client then fails `E-ENGINE-LOST` while the engine serves it, a false alarm the stop and
@@ -840,3 +876,8 @@ client's build, its own and the package's. `shutdown` is served as before.
 - AC-249 — An engine's attribution workers keep N's floor: capped by the descriptor budget, one pool for every request
 - AC-250 — The attribution pool shares its workers among the requests waiting: a hook-sized request is not queued behind a full build
 - AC-251 — An open-file limit above 1 024 gives the engine a descriptor budget of 1 024
+- AC-563 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
+- AC-564 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
+- AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
+- AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
+- AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound

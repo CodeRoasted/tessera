@@ -20,6 +20,7 @@ from ..documents.rows import DEFAULT_ROW_SYNTAX, HEADING, ID_KEY, TABLE, TEXT_KE
 from ..documents.shapes import Shape, shape_of, skeleton
 from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, operand
 from ..foundation.gitio import Git, Repository, failed, remembered, remote_fault, scope_url_fault
+from ..foundation.runtime import leads_to_file
 from ..foundation.slug import DEFAULT_POLICY
 from ..foundation.wire import REGISTRIES_FILE
 from . import wildmatch
@@ -1673,7 +1674,7 @@ never declared registries, or declared none yet (ADR-37.2.1)."""
 def read_worktree_files(git: Git) -> dict[str, bytes]:
     """The working tree's configuration file, by path."""
     path = Path(git.worktree) / REGISTRIES_FILE
-    return worktree_files(git, path.read_bytes() if path.is_file() else None)
+    return worktree_files(git, path.read_bytes() if leads_to_file(path) else None)
 
 
 def worktree_files(git: Git, data: bytes | None) -> dict[str, bytes]:
@@ -2096,7 +2097,7 @@ def first_landing(git: Git, remote: str, branch: str) -> str | None:
     after the merge that takes a clear the default branch landed (`clear_taken`); None when the working tree holds
     none."""
     path = git.worktree / REGISTRIES_FILE
-    if not path.is_file():
+    if not leads_to_file(path):
         return None
     landing = landing_next(remote, branch, checked_out(git), tessera_to_commit(git),
                            untracked_folders(git, path.read_text("utf-8"), remote, branch), remote_empty(git, remote),

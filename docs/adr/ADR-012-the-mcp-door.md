@@ -16,29 +16,32 @@ must never change shared state, and must be closable at once without stopping th
   Tessera clone 1 or 2 levels below it, every path of its answers written from that folder, and serves none where there
   are several (ADR-37.2.1).
 - **Eight read-only tools**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list` and `kinds` (RUL-113;
-  `hint` by RUL-157, decided, not built), listed in that order, annotated read-only and idempotent; `kinds` lists every
+  `hint` by RUL-157, built on 2026-12-14), listed in that order, annotated read-only and idempotent; `kinds` lists every
   declared Registry and the Address forms it serves, `list` every allocated number of one Registry with its title and
   state, so an agent navigates by Address and never needs a path. A refusal is a tool result with `isError: true`
   carrying the diagnostic in the one message shape. `brief` takes `short`, the short brief (ADR-10). `hint` takes
   `text`, the user's message, and maps to `POST /v1/hint` with `{"text", "tree": "worktree"}`: it answers the Prompt
   hint's JSON (ADR-22.2), pointers with their titles and never a node's text, bounded by the hint's own 5 items, with
   no deadline of the hook's; the endpoint table opens `POST /v1/hint` to the MCP door beside the Prompt hint (AC-321).
-  *Amended* on 2026-12-06 (RUL-198; decided, not built): a ninth tool, `find`, listed after `kinds`. It maps to
-  `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its properties
-  (ADR-36.2.10). The bounds below stay the outer ones. Once it is built, the closing sentence of the
-  three carriers below names it among the tools whose addresses may be cited: "that hint, find, list or brief
-  returned".
-  *Amended* on 2026-12-13 (RUL-212; decided, not built): a tenth tool, `import`, listed after `find`. It
+  *Amended* on 2026-12-14 (decided): the request is `{"text"}` alone, with no `tree`. The engine then reads the tree
+  its source serves: a clone's working tree, as `"tree": "worktree"` did, and an imported knowledge base's one
+  commit, where `worktree` is refused `E-KB-TREE` (ADR-30.2.6). With `"tree": "worktree"`, the door's `hint` would be
+  refused over every knowledge folder it serves.
+  *Amended* on 2026-12-06 (RUL-198; decided, built on 2026-12-14 in a clone): a ninth tool, `find`, listed after
+  `kinds`. It maps to `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its
+  properties (ADR-36.2.10). The bounds below stay the outer ones. The closing sentence of the three carriers below
+  names it among the tools whose addresses may be cited: "that hint, find, list or brief returned".
+  *Amended* on 2026-12-13 (RUL-212; decided, built on 2026-12-14): a tenth tool, `import`, listed after `find`. It
   maps to `POST /v1/kb/import` with `{"path"}` and is refused `E-KB-IN-CLONE` in a clone. Outside a clone the door
   serves a knowledge folder with the same ten tools (ADR-30.2.6, ADR-30.2.7), and `hint` and `find` are built in the
   same stage.
-- **The pointer-first habit** (RUL-157; decided, not built), carried where each client reads it, since none reads
+- **The pointer-first habit** (RUL-157; built on 2026-12-14), carried where each client reads it, since none reads
   every carrier (AC-322):
   - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's
     message as text. It returns the declared addresses and names the message mentions, each with its title and why
     it matched: pointers, never a document's text. Then call brief on the addresses you need, and read them before
-    relying on them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve
-    accepted."
+    relying on them. Never guess an id: cite only an address that hint, find, list or brief returned, or that
+    resolve accepted."
   - **the plugin's skill**, `tessera-lookup`, which `tessr setup agents` writes and which loads in claude.ai chat,
     Cowork and Claude Code alike, where the plugin's hook, language server and stdio server do not all run: with the
     `tessera` tools present, call `hint` with the user's message first, then `brief` the addresses it returns; in a
@@ -46,7 +49,8 @@ must never change shared state, and must be closable at once without stopping th
   - **the server's `instructions`**, at `initialize` and at `server/discover`, a bonus where a client reads them,
     beginning: "Call hint with the user's message first: it returns the declared addresses and names the message
     mentions, with titles, never content. Then call brief on the addresses you need, and read them before relying on
-    them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve accepted." The
+    them. Never guess an id: cite only an address that hint, find, list or brief returned, or that resolve
+    accepted." The
     sentences after it are the door's today, `hint` added to the list of what each tool answers.
     *Amended* (decided on 2026-12-02, built; RUL-189): they end with the sentences on drafting that ADR-34.2.11.8
     fixes, for an agent that also holds a shell.

@@ -679,14 +679,20 @@ def test_ac428_a_transfer_that_pauses_thirty_seconds_fails_as_a_failed_fetch(wor
         pointed(world, scopes, daemon.url(scopes.pub_remote.name, throttle.port))
         started = time.monotonic()
         found = world.tessr(scopes.priv, *verb, "--json")
-        waited = time.monotonic() - started
+        ended = time.monotonic()
     finally:
         throttle.close()
         daemon.close()
     failed = (found.json()["scopes"][0]["error"] if verb[0] == "system"
               else found.json()["scopes"]["pub"]["failed"])
     assert failed == "the remote sent nothing for 30 s", found.out
-    assert 30 <= waited < 40, f"{' '.join(verb)} ended {waited:.1f} s after it started, the pause lasting 40 s"
+    # The fetch must end before the pause does, timed from the pause's own start: the command's start also counts its
+    # engine's start and the transfer before the pause, which the pause's length does not bound.
+    assert len(throttle.paused) == 1, f"the transfer paused {len(throttle.paused)} times"
+    assert ended - started >= 30, f"{' '.join(verb)} ended {ended - started:.1f} s after it started"
+    assert ended - throttle.paused[0] < 40, \
+        (f"{' '.join(verb)} ended {ended - throttle.paused[0]:.1f} s after the pause began, the pause lasting 40 s "
+         f"and beginning {throttle.paused[0] - started:.1f} s after the command started")
     assert stamp_tip(world, scopes.priv) is None, "a failed fetch leaves the store as it was"
 
 

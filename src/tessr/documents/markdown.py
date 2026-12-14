@@ -29,9 +29,12 @@ from __future__ import annotations
 
 import re
 import threading
+from bisect import bisect_left, bisect_right
 from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from html.entities import html5
+from itertools import accumulate
 from typing import Any
 
 from ..foundation.gitio import failed
@@ -890,9 +893,11 @@ _CUT_CANDIDATE = re.compile(r" {0,3}#")
 
 
 class _Segments:
-    """The segments `top_headings` keeps, each segment's headings by its key (`_segment_key`), the least recently
-    read dropped first past `SEGMENT_BUDGET` characters of segment text. A store that outlives a request
-    (ADR-29.2.2): nothing is kept once the request's object reader has failed."""
+    """The segments `top_headings` keeps, each segment's headings by its key: whether it ends at a cut (else it runs to
+    the end of its document) and its text, its lines' texts with the terminators between them as the document writes
+    them (LF for a document read from its list of lines), which names the lines, since no line's text holds a
+    terminator; the least recently read dropped first past `SEGMENT_BUDGET` characters of segment text. A store that
+    outlives a request (ADR-29.2.2): nothing is kept once the request's object reader has failed."""
 
     def __init__(self) -> None:
         self._items: OrderedDict[tuple[bool, str], tuple[tuple[Any, ...], ...]] = OrderedDict()
@@ -931,13 +936,124 @@ class _Segments:
 _SEGMENTS = _Segments()
 
 
+class SourceLines(Sequence[SourceLine]):
+    """A document's lines as `split_lines` splits it, each made when it is asked for: the positions of every line are
+    found by one search for the line terminators, and no line's text is decoded before it is read. Equal, line for
+    line, to `split_lines(data)`."""
+
+    def __init__(self, data: bytes):
+        self.data = data
+        if b"\r" in data:
+            spans = [match.span() for match in _LINE_END.finditer(data)]
+            self.ends = [start for start, _ in spans]
+            self.nexts = [end for _, end in spans]
+        else:
+            self.nexts = list(accumulate(len(piece) + 1 for piece in data.split(b"\n")[:-1]))
+            self.ends = [end - 1 for end in self.nexts]
+        self.starts = [0, *self.nexts]
+        if self.starts[-1] < len(data):
+            self.ends.append(len(data))
+            self.nexts.append(len(data))
+        else:
+            self.starts.pop()
+
+    def __len__(self) -> int:
+        return len(self.starts)
+
+    def __getitem__(self, index: int | slice) -> Any:
+        if isinstance(index, slice):
+            return [self[at] for at in range(*index.indices(len(self)))]
+        at = index + len(self) if index < 0 else index
+        if not 0 <= at < len(self):
+            raise IndexError(f"line {index} of a text of {len(self)} lines")
+        return SourceLine(at + 1, self.text(at), self.starts[at], self.ends[at], self.nexts[at])
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Sequence) or isinstance(other, (str, bytes)):
+            return NotImplemented
+        return len(self) == len(other) and all(mine == theirs for mine, theirs in zip(self, other))
+
+    __hash__ = None
+
+    def text(self, at: int) -> str:
+        """The text of the line at index `at`, decoded as `split_lines` decodes it."""
+        return _decode(self.data[self.starts[at]:self.ends[at]])
+
+    def line_at(self, offset: int) -> int:
+        """The index of the line holding the byte at `offset`."""
+        return bisect_right(self.starts, offset) - 1
+
+
 @dataclass(frozen=True)
 class TopHeadings:
     """A document's source lines as `parse` keeps them, and its top-level heading blocks in order, each as
     `parse(data, tables=True).root.children` holds it (detached: no parent)."""
 
-    source: list[SourceLine]
+    source: Sequence[SourceLine]
     headings: list[Block]
+
+
+_CUT_LINE = re.compile(rb"^ {0,3}#", re.MULTILINE)
+_CUT_LINE_CR = re.compile(rb"(?:^|(?<=\r)) {0,3}#", re.MULTILINE)
+"""Where a line that can open a top-level ATX heading starts (`_CUT_CANDIDATE`), in a document's bytes: a line starts
+at the document's start or after a terminator, CR LF, LF or CR, and the run of spaces and `#` is ASCII, which no
+decoding changes. `^` reads LF alone as a terminator, so a document holding a CR is searched with the slower
+`_CUT_LINE_CR`, which also starts a line after a CR."""
+_OPENING_LINE = re.compile(rb"^<{7}(?: |\r|\n|\Z)", re.MULTILINE)
+_OPENING_LINE_CR = re.compile(rb"(?<=\r)<{7}(?: |\r|\n|\Z)")
+"""A line that can open a merge conflict (`OPENING`), in a document's bytes, searched only in a document holding
+seven `<` in a row: at its start or after an LF, or, in a document holding a CR, after a CR."""
+_FRONT_MATTER_LINE = re.compile(rb"---[ \t]*(?:\r|\n|\Z)")
+"""A first line that can open front matter (`_FRONT_MATTER_OPEN`), in a document's bytes."""
+
+
+class _ListedTexts:
+    """The texts of a document's lines, as a list, front matter blanked: what `_segment` reads of a document parsed
+    from its lines, a run of them joined by LF."""
+
+    def __init__(self, texts: list[str]):
+        self.texts = texts
+
+    def __len__(self) -> int:
+        return len(self.texts)
+
+    def text(self, at: int) -> str:
+        return self.texts[at]
+
+    def candidate(self, begin: int) -> int:
+        return next((at for at in range(begin, len(self.texts)) if _CUT_CANDIDATE.match(self.texts[at])),
+                    len(self.texts))
+
+    def joined(self, begin: int, end: int) -> str:
+        return "\n".join(self.texts[begin:end])
+
+
+class _ByteTexts:
+    """The texts of a document's lines, read from its bytes (`SourceLines`): the lines that can be a cut found by one
+    search (`_CUT_LINE`), and the text of a run of lines decoded as one, terminators included, which is the line texts
+    joined by their terminators, since a terminator is ASCII and so belongs to no undecodable sequence."""
+
+    def __init__(self, lines: SourceLines):
+        self.lines = lines
+        found = (_CUT_LINE_CR if b"\r" in lines.data else _CUT_LINE).finditer(lines.data)
+        self.cuts = [lines.line_at(match.start()) for match in found]
+
+    def __len__(self) -> int:
+        return len(self.lines)
+
+    def text(self, at: int) -> str:
+        return self.lines.text(at)
+
+    def candidate(self, begin: int) -> int:
+        at = bisect_left(self.cuts, begin)
+        return self.cuts[at] if at < len(self.cuts) else len(self.lines)
+
+    def joined(self, begin: int, end: int) -> str:
+        end = min(end, len(self.lines))
+        if begin >= end:
+            return ""
+        lines = self.lines
+        return _decode(lines.data[lines.starts[begin]:lines.ends[end - 1]])
 
 
 def top_headings(data: bytes) -> TopHeadings:
@@ -949,15 +1065,22 @@ def top_headings(data: bytes) -> TopHeadings:
     whatever that line holds: from there on the parser reads every line as it reads the lines of a new document. So
     the document is read in segments, each ending at a cut or at the end, and a segment's headings are a function of
     its lines alone, kept by those in a bounded memo (`SEGMENT_BUDGET`) and shifted to where the segment starts; a
-    segment read afresh runs to the first cut, so each line is read once. Front matter is blanked first, as `parse`
-    does; a document holding a line that can open a merge conflict (`OPENING`) is parsed whole, since `parse` then
-    blanks the conflict's markers from a reading of the whole document."""
-    lines = split_lines(data)
-    front = front_matter_end(lines)
-    texts = ["" if line.number <= front else line.text for line in lines]
-    if any(OPENING.match(text) for text in texts):
+    segment read afresh runs to the first cut, so each line is read once. The lines are read from the bytes, each
+    made only when asked for (`SourceLines`, `_ByteTexts`). A document that opens with a line that can open front
+    matter is split into lines first and its front matter blanked, as `parse` does; a document holding a line that
+    can open a merge conflict (`OPENING`) is parsed whole, since `parse` then blanks the conflict's markers from a
+    reading of the whole document."""
+    if b"<<<<<<<" in data and (_OPENING_LINE.search(data) or b"\r" in data and _OPENING_LINE_CR.search(data)):
         document = parse(data, tables=True)
         return TopHeadings(document.source, [block for block in document.root.children if block.kind == "heading"])
+    texts: _ListedTexts | _ByteTexts
+    if _FRONT_MATTER_LINE.match(data):
+        source: Sequence[SourceLine] = split_lines(data)
+        front = front_matter_end(source)
+        texts = _ListedTexts(["" if line.number <= front else line.text for line in source])
+    else:
+        source = SourceLines(data)
+        texts = _ByteTexts(source)
     headings: list[Block] = []
     begin = 0
     while begin < len(texts):
@@ -966,16 +1089,16 @@ def top_headings(data: bytes) -> TopHeadings:
                               lines=[ContentLine(line + begin, column, text) for line, column, text in content])
                         for start, last, level, setext, content in found)
         begin = end
-    return TopHeadings(lines, headings)
+    return TopHeadings(source, headings)
 
 
-def _segment(texts: list[str], begin: int) -> tuple[tuple[Any, ...], int]:
+def _segment(texts: _ListedTexts | _ByteTexts, begin: int) -> tuple[tuple[Any, ...], int]:
     """The headings of the segment of `texts` starting at index `begin`, each as (start line, end line, level,
     setext, content lines (line, column, text)) numbered from 1 at `begin`, and the index after the segment's last
     line. From the memo when it holds the segment that ends at the next line that can be a cut (`_CUT_CANDIDATE`) and
     is one, or that runs to the end with none; else read, and kept by the lines read."""
-    candidate = next((index for index in range(begin, len(texts)) if _CUT_CANDIDATE.match(texts[index])), len(texts))
-    found = _SEGMENTS.get(_segment_key(candidate < len(texts), texts[begin:candidate + 1]))
+    candidate = texts.candidate(begin)
+    found = _SEGMENTS.get((candidate < len(texts), texts.joined(begin, candidate + 1)))
     if found is not None:
         return found, min(candidate + 1, len(texts))
     parser = _BlockParser([], True)
@@ -983,20 +1106,14 @@ def _segment(texts: list[str], begin: int) -> tuple[tuple[Any, ...], int]:
     cut = False
     while end < len(texts) and not cut:
         number = end - begin + 1
-        parser.incorporate(SourceLine(number, texts[end], 0, 0, 0))
+        parser.incorporate(SourceLine(number, texts.text(end), 0, 0, 0))
         end += 1
         cut = parser.tip.kind == "heading" and parser.tip.parent is parser.doc and parser.tip.start_line == number
     found = tuple((block.start_line, block.end_line, block.level, block.setext,
                    tuple((line.line, line.column, line.text) for line in block.lines))
                   for block in parser.doc.children if block.kind == "heading")
-    _SEGMENTS.keep(_segment_key(cut, texts[begin:end]), found)
+    _SEGMENTS.keep((cut, texts.joined(begin, end)), found)
     return found, end
-
-
-def _segment_key(cut: bool, texts: list[str]) -> tuple[bool, str]:
-    """A segment's memo key: whether it ends at a cut (else it runs to the end of its document) and its lines joined,
-    which name them, since no line holds a line feed."""
-    return cut, "\n".join(texts)
 
 
 # -- inline content --------------------------------------------------------------------------------

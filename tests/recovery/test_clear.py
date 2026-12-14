@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from support.mcp import engine_post
-from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, shell
+from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, raw_commit, shell
 from support.world import write_lf
 from support.terminal import interrupted_at_prompt
 from tessr.foundation.gitio import Git
@@ -270,6 +270,106 @@ def test_ac354_a_reinstall_starts_from_the_witness_and_reopens_no_number(world):
     assert (minted.code, payload(minted).get("id")) == (0, "ADR-7"), minted.out + minted.err
     marks = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
     assert "lexicon" not in marks and marks["adr"]["counter"] == 7, marks
+
+
+def reinstalled_behind(world) -> tuple[Fixture, dict]:
+    """AC-354's fixture, `adr`'s Ledger moved on in `a` after `b` last saw it (ADR-6 and ADR-7), then cleared and
+    reinstalled from `a`, so `b` never fetched the head the witness lists as deleted; `b` pulled the reinstall.
+    Returns the fixture and `b`'s marks before its first fetch since the clear."""
+    fixture = installed(world)
+    a, b = fixture.a, fixture.b
+    seen = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
+    assert seen["adr"]["counter"] == 5, seen
+    for title in ("Six", "Seven"):
+        ok(world.tessr(a, "mint", "adr", title, "--json"), f"mint {title} in a")
+    world.git(a, "push", "-q", "origin", "main")
+    cleared(world, a, fixture.remote)
+    listed = world.git(a, "cat-file", "-p", f"{world.remote_refs(fixture.remote)[CLEARED]}:cleared")
+    gone = [line.split()[1] for line in listed.splitlines() if line.split()[0] == "refs/tessera/alloc/adr"]
+    assert gone and world.git(b, "cat-file", "-t", gone[0], check=False) != "commit", (
+        "b never fetched the cleared head", listed)
+    drafted = world.tessr(a, "init", "--defaults")
+    assert drafted.code == 0, drafted.out + drafted.err
+    shell(world, a, next_line(drafted.out))
+    ok(world.tessr(a, "setup", "converge", "--json"), "the reinstall converges")
+    world.git(b, "pull", "-q", "--ff-only")
+    return fixture, seen
+
+
+def test_ac354_a_mark_older_than_the_cleared_head_this_clone_never_fetched_is_dropped(world):
+    """The witness lists the head the clear deleted, which `b` never fetched, so ancestry cannot place `b`'s mark;
+    the witness's counter for ADR, at or above the mark's, does: the reinstall grants no number at or below it. `b`'s
+    fetch drops the mark, and its mint takes the next number, never asked to join the cleared history."""
+    fixture, _ = reinstalled_behind(world)
+    b = fixture.b
+    ok(world.tessr(b, "system", "fetch", "--json"), "b's fetch after the reinstall")
+    marks = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
+    assert marks.get("adr", {}).get("counter") != 5, ("the fetch drops the mark the witness covers", marks)
+    minted = world.tessr(b, "mint", "adr", "From b", "--json")
+    assert (minted.code, payload(minted).get("id")) == (0, "ADR-8"), minted.out + minted.err
+
+
+@pytest.mark.parametrize("key, counter, dropped", [("adr", 7, True), ("adr", 8, False), ("other", 5, False)])
+def test_ac354_a_mark_this_clone_cannot_place_is_dropped_up_to_the_witness_counter_and_refused_otherwise(
+        world, key, counter, dropped):
+    """The witness records ADR at counter 7. A mark of `adr` at 7 is covered, as at 5, and dropped. A mark above it
+    names numbers the witness does not hold, and a mark of another Registry is no clear the witness lists: the fetch
+    refuses either `E-ALLOC-REGRESSION`, keeping the mark. The mark is written by hand, as a clone that saw a head
+    another history granted would hold it."""
+    fixture, seen = reinstalled_behind(world)
+    b = fixture.b
+    path = b / ".git/tessera/high-water.json"
+    held = {name: mark for name, mark in json.loads(path.read_text("utf-8")).items() if name != "adr"}
+    written_marks = {**held, key: {**seen["adr"], "counter": counter}}
+    write_lf(path, json.dumps(written_marks))
+    fetched = world.tessr(b, "system", "fetch", "--json")
+    marks = json.loads(path.read_text("utf-8"))
+    if dropped:
+        ok(fetched, f"b's fetch, its mark of {key} at {counter}")
+        assert marks.get(key, {}).get("ledger") != seen["adr"]["ledger"], ("the fetch drops the covered mark", marks)
+        return
+    error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
+    assert error["location"] == f"refs/tessera/alloc/{key}", error
+    assert marks == written_marks, ("the refused fetch keeps the mark", marks)
+
+
+@pytest.mark.parametrize("prefixes", [("ADR", "XDR"), ()])
+def test_ac354_a_mark_whose_ledger_records_a_prefix_the_witness_does_not_or_none_is_refused(world, prefixes):
+    """The witness covers a mark it cannot place only for every prefix the mark's Ledger records: one that records
+    XDR beside ADR names numbers under XDR the witness holds no counter for, and one that records no prefix, which
+    only a pre-release build wrote, names none the witness can be read for. The fetch refuses either
+    `E-ALLOC-REGRESSION`, keeping the mark; each Ledger head is written with git's plumbing alone."""
+    fixture, _ = reinstalled_behind(world)
+    b = fixture.b
+    files = {"counter": "5\n", "registry": "adr\n", **({"prefixes": "".join(f"{p}\n" for p in prefixes)} if prefixes
+                                                         else {})}
+    head = raw_commit(world, b, files, "Ledger adr at 5")
+    path = b / ".git/tessera/high-water.json"
+    written_marks = {**json.loads(path.read_text("utf-8")), "adr": {"ledger": head, "counter": 5}}
+    write_lf(path, json.dumps(written_marks))
+    error = refused(world.tessr(b, "system", "fetch", "--json"), "E-ALLOC-REGRESSION",
+                    f"a mark whose Ledger records {list(prefixes)}")
+    assert error["location"] == "refs/tessera/alloc/adr", error
+    assert json.loads(path.read_text("utf-8")) == written_marks, "the refused fetch keeps the mark"
+
+
+def test_ac354_a_mark_the_witness_lists_deleted_and_does_not_cover_is_refused_with_the_resets_plan(world):
+    """ADR-13.2, rule 4: the witness lists the Global registry's Ledger deleted, the reinstall did not declare it
+    again, and `b`'s mark of it names a head the witness neither lists nor covers (it records no counter for TERM). The
+    fetch refuses `E-ALLOC-REGRESSION`, keeping the mark, its `next:` the reset's plan, never the push of the head."""
+    fixture, _ = reinstalled_behind(world)
+    b = fixture.b
+    assert "refs/tessera/alloc/lexicon" not in world.remote_refs(fixture.remote), "the reinstall declared no Global registry"
+    head = raw_commit(world, b, {"counter": "1\n", "registry": "lexicon\n", "prefixes": "TERM\n"}, "Ledger lexicon")
+    path = b / ".git/tessera/high-water.json"
+    written_marks = {**json.loads(path.read_text("utf-8")), "lexicon": {"ledger": head, "counter": 1}}
+    write_lf(path, json.dumps(written_marks))
+    fetched = world.tessr(b, "system", "fetch", "--json")
+    error = refused(fetched, "E-ALLOC-REGRESSION", "a mark the witness lists deleted and does not cover")
+    assert (error["location"], error["next"]) == ("refs/tessera/alloc/lexicon", "tessr ledger reset lexicon --plan"), \
+        error
+    assert "git push" not in fetched.out and "update-ref" not in fetched.out, fetched.out
+    assert json.loads(path.read_text("utf-8")) == written_marks, "the refused fetch keeps the mark"
 
 
 def test_ac354_with_no_horizon_the_witness_holds_no_start_and_the_reinstall_reads_from_the_root(world):

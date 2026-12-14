@@ -18,6 +18,7 @@ from ..config.template import Folded
 from ..documents.markdown import line_texts
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
+from ..foundation.runtime import leads_to_file
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -327,6 +328,10 @@ class WorktreeTree(Tree):
         names (ADR-26.2.8), which every later read of the tree answers from."""
         return self._index()
 
+    def index_listing(self) -> IndexListing:
+        """The index as this tree read it once, its unmerged paths with its stage-0 entries (`_listing`)."""
+        return self._listing()
+
     def _index(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, from its one listing (`_listing`)."""
         return self._listing().entries
@@ -459,7 +464,7 @@ class WorktreeTree(Tree):
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:
             full = Path(self.git.worktree) / path
-            if not full.is_file():
+            if not leads_to_file(full):
                 data = None
             elif path in self.overlay:
                 data = self.overlay[path]
@@ -546,8 +551,7 @@ def head_commit(git: Git) -> str | None:
 def merge_heads(git: Git) -> tuple[str, ...]:
     """The commits `MERGE_HEAD` names while a merge is in progress (one, or several for an octopus merge), read at
     `git rev-parse --git-path MERGE_HEAD`, the linked worktree's own; none when no merge is in progress."""
-    path = Path(git.check("rev-parse", "--git-path", "MERGE_HEAD").text.strip())
-    path = path if path.is_absolute() else Path(git.worktree) / path
+    path = git.git_path("MERGE_HEAD")
     return tuple(path.read_text("ascii").split()) if path.is_file() else ()
 
 
@@ -579,28 +583,23 @@ def open_tree(git: Git, label: str, default_commit: str, overlay: dict[str, byte
     return CommitTree(git, label, commit)
 
 
-def is_shallow(git: Git) -> bool:
-    return git.check("rev-parse", "--is-shallow-repository").text.strip() == "true"
-
-
 def has_grafts(git: Git) -> bool:
     return _git_file(git, "info/grafts").strip() != b""
 
 
 def _git_file(git: Git, name: str) -> bytes:
     """The bytes of `$GIT_DIR/<name>`, empty when it is absent."""
-    path = Path(git.check("rev-parse", "--git-path", name).text.strip())
-    path = path if path.is_absolute() else Path(git.worktree) / path
+    path = git.git_path(name)
     return path.read_bytes() if path.is_file() else b""
 
 
 def history_cut(git: Git, tip: str | None, start: str | None) -> str | None:
     """Why the history from `tip` down to the horizon `start` may stop short (ADR-6.2): `grafts` or `shallow`, None when
     it is whole. With no horizon, or with no tip, it is the clone's whole history that must be whole (`has_grafts`,
-    `is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a graft or
+    `Git.is_shallow`). With one, only the commits of `git rev-list <tip> ^<start>` count (`beyond_horizon`): one a graft or
     a replace ref names, one listed in `.git/shallow`; and the horizon itself must be held. A clone fetched down to the
     horizon is whole."""
-    whole = "grafts" if has_grafts(git) else ("shallow" if is_shallow(git) else None)
+    whole = "grafts" if has_grafts(git) else ("shallow" if git.is_shallow() else None)
     if whole is None or start is None or tip is None or not git.has_commit(start):
         return whole
     walked = beyond_horizon(git, tip, start)
@@ -621,7 +620,7 @@ def shallow_short_of(git: Git, tip: str | None, start: str | None) -> bool:
     """Whether this clone's shallow boundary cuts the history from `tip` down to the horizon `start` (ADR-6.2): any
     shallow clone with no horizon or no tip, or whose horizon it does not hold; else whether a commit `.git/shallow`
     lists is one of `beyond_horizon`. A clone fetched down to the horizon is not short."""
-    if not is_shallow(git):
+    if not git.is_shallow():
         return False
     if start is None or tip is None or not git.has_commit(start):
         return True

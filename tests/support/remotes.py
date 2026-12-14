@@ -40,24 +40,65 @@ request = (service + " " + path.strip("'") + "\\0host=" + host + "\\0"
            + ("\\0" + protocol + "\\0" if protocol else "")).encode()
 connection = socket.create_connection((host, port))
 connection.sendall(b"%04x" % (len(request) + 4) + request)
+state = threading.Lock()
+asked, ended, closed = [False], [False], [False]
+
+
+def close_when_answered():
+    with state:
+        if ended[0] and not asked[0] and not closed[0]:
+            closed[0] = True
+            try:
+                connection.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
 
 
 def up():
     while data := os.read(0, 65536):
+        with state:
+            asked[0] = True
         connection.sendall(data)
-    try:
-        connection.shutdown(socket.SHUT_WR)
-    except OSError:
-        pass
+    with state:
+        ended[0] = True
+    close_when_answered()
 
 
 threading.Thread(target=up, daemon=True).start()
-while data := connection.recv(65536):
+pending = b""
+while True:
+    try:
+        data = connection.recv(65536)
+    except ConnectionResetError:
+        if closed[0]:
+            break
+        raise
+    if not data:
+        break
     os.write(1, data)
+    pending += data
+    while len(pending) >= 4:
+        size = int(pending[:4], 16)
+        if size > 2 and len(pending) < size:
+            break
+        pending = pending[max(size, 4):]
+        if size == 0:
+            with state:
+                asked[0] = False
+            close_when_answered()
 """
 """The test `ssh`: `-p <port> <host> "<service> '<path>'"` as git starts it for an ssh URL, as OpenSSH reads it
 (`GIT_SSH_VARIANT=ssh`); it sends `git daemon`'s request for `<path>`, with `GIT_PROTOCOL`'s version when git asks for
-one, then carries git's standard input up and the connection's bytes down until it ends."""
+one, then carries git's standard input up and the connection's bytes down until it ends.
+
+git closes its standard input as soon as its last request is written, before the answer comes. sshd passes that end to
+`git upload-pack`'s input pipe and still delivers every byte the command writes before it exits. Here the command's
+input and output are one TCP connection to `git daemon`, and on Windows a socket its process still holds when it exits
+is reset, which discards what the connection had not yet delivered (a pack cut at 946 502 of its 1 MiB behind
+`Throttle`, Windows 11, Git 2.55, 2026-12-13). So the bridge carries git's end of input up only once the server has
+answered everything git sent: the stream down is read as pkt-lines, and a flush-pkt after git's last bytes is the end
+of that answer. A reset from the server once that end was carried up is the connection's end, as sshd reports the command's
+exit; one before it fails the bridge, as a connection lost would."""
 
 
 def bridged(world) -> None:
@@ -183,11 +224,13 @@ class Refusing(_Listener):
 class Throttle(_Listener):
     """A proxy in front of `upstream` (a port on 127.0.0.1): what the client sends goes up at once; what the server
     sends comes down `chunk` bytes per `every` seconds, and, with `pause`, falls silent for `pause` seconds once
-    `pause_after` bytes of one connection have come down."""
+    `pause_after` bytes of one connection have come down. `paused` holds the instant (`time.monotonic()`) each pause
+    began, in the order they began."""
 
     def __init__(self, upstream: int, chunk: int, every: float, pause_after: int | None = None, pause: float = 0.0):
         self.upstream, self.chunk, self.every = upstream, chunk, every
         self.pause_after, self.pause = pause_after, pause
+        self.paused: list[float] = []
         super().__init__(self._proxied)
 
     def _proxied(self, conn: socket.socket) -> None:
@@ -232,6 +275,7 @@ class Throttle(_Listener):
         while data := self._received(server, self.chunk):
             if self.pause_after is not None and sent >= self.pause_after and not paused:
                 paused = True
+                self.paused.append(time.monotonic())
                 if self.stopped.wait(self.pause):
                     return
                 due = time.monotonic()

@@ -1,6 +1,6 @@
 # UGD-6 — The MCP door and the Prompt hint
 
-In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its seven tools, how an answer is
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its tools, how an answer is
 bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
 and which words of a prompt the Prompt hint matches.
 
@@ -18,7 +18,9 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
   an answer is written from the folder.
 - `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
   `{"name": "tessera", "version": <tessr version>}`.
-- `instructions` is a fixed text for a build. It says what the seven tools answer, that every answer is stamped with
+- `instructions` is a fixed text for a build. It begins by telling the agent to call `hint` with the user's message
+  first, then `brief` on the addresses it needs, and never to guess an id. It says what the tools answer, that every
+  answer is stamped with
   a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
   `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
   paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
@@ -142,27 +144,31 @@ each `tools/list` and `tools/call` it serves. It is off by default.
 The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
 open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
 
-## 3. The seven tools
+## 3. The tools
 
 A typical path for an agent:
 
-1. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
-2. With nothing to start from, `kinds` lists the registries, then `list` the entries of one.
-3. `resolve` an Address before citing it: an Address that does not resolve is refused.
-4. `check` with `changed: true` verifies the agent's own edits.
-5. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
+1. `hint` the user's message: the declared addresses and names it mentions, with their titles.
+2. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
+3. With nothing to start from, `kinds` lists the registries, then `list` the entries of one, or `find` the passages
+   of one that hold a word.
+4. `resolve` an Address before citing it: an Address that does not resolve is refused.
+5. `check` with `changed: true` verifies the agent's own edits.
+6. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
 
-The plugin's `tessera-lookup` skill tells the agent to brief or resolve an Address or a name before it cites one, and
+`hint`'s description tells the agent to call it first and to brief what it returns. The plugin's `tessera-lookup`
+skill tells the agent the same where the `tessera` tools are present, and to brief or resolve an Address or a name before it cites one, and
 never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists seven tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists the tools in the order below. Each has a fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 
 | Tool | Input | Engine request |
 |---|---|---|
+| `hint` | `text` (string, required, at least one character: the user's message) | `POST /v1/hint` with `{"text"}`, judging the working tree |
 | `resolve` | `address` (string, required); `tree` (`"default"`, `"worktree"`, `"staged"` or a revision; default `"worktree"`) | `POST /v1/resolve` |
 | `cites` | `address` (required); `offset` (integer ≥ 0) | `POST /v1/cites` |
 | `citers` | `address` (required); `offset` | `POST /v1/citers` with `{"address", "units": "utf-32"}` |
@@ -170,6 +176,8 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 | `check` | `tree` (default `"worktree"`); `changed` (boolean, default false); `offset` | `POST /v1/check` |
 | `list` | `registry` (required, a declared key); `tree`; `offset` | `POST /v1/list` |
 | `kinds` | none | `GET /v1/kinds` |
+| `find` | `registry` (a declared key or prefix); `n`, `title`, `heading`, `depth`, `regex` (strings); `section`, `kind`, `where` (arrays of strings); `words` (an array of strings, or one string split as a shell splits words); `any`, `plan`, `list` (booleans); `order` (`"rank"` or `"address"`); `tree`; `offset`; `max_results` (1 to 100) | `POST /v1/find`, the input as its body |
+| `import` | `path` (string, required: a knowledge base file) | `POST /v1/kb/import` |
 
 - `cites` and `citers` judge the working tree, as the language server does.
 - `citers` lists the citations by Address and by name (UGD-12), as `brief` lists its citers. Each item carries
@@ -179,7 +187,13 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
 - `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
   `brief` without `short` lists them, and lists a row's cites with the lines to read (UGD-4.7.1).
-- Every request carries the bounds the admission returned (UG-6.4).
+- `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
+  `bounds` object. It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
+  `partial_reason` and the classes `missing` (section 8.4).
+- `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `plan: true`
+  and no `registry`, it answers what every Registry declares.
+- Every request but `hint`'s and `import`'s carries the bounds the admission returned (UG-6.4).
+- `import` answers only outside a clone (UGD-6.9). In a clone it is refused `E-KB-IN-CLONE`.
 
 ### 3.2. What a call answers
 
@@ -261,6 +275,7 @@ The bounded fields of each endpoint, in their fill order:
 | `check` | `errors` |
 | `list` | `entries` |
 | `kinds` | none (one item per declared Registry) |
+| `find` | `hits`, cut first by the query's own bounds (UGD-4.8.5) |
 | `brief` | `cites`; the citers of `cited_by`, as one list in the brief's order (group by group); `coverage.equal_titles`; `node.text`, by line, except a table row's; `coverage.case_variants` |
 
 ### 4.2. The count
@@ -604,8 +619,8 @@ the answer lacks in class order: `["address", "name", "title", "near", "unresolv
 "near", "unresolved"]` while the title table is built, `["name", "title", "near", "unresolved"]` while the Global
 registry's creation is read, and `[]` when whole.
 
-With no engine running, the hook starts one and waits for it within its deadline of 1,000 ms. At a Tessera clone, when
-no answer comes, it prints one JSON object of one note line and one notice:
+With no engine running, the hook starts one and waits for it within its deadline of 1,000 ms. At a Tessera clone or a
+knowledge folder (section 9), when no answer comes, it prints one JSON object of one note line and one notice:
 
 | Case | `additionalContext` | `systemMessage` |
 |---|---|---|
@@ -613,9 +628,11 @@ no answer comes, it prints one JSON object of one note line and one notice:
 | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
 | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
 | no request could reach an engine: the OS refused its start, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
+| over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
+| over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
-no Tessera clone.
+no Tessera clone and reads no knowledge folder (section 9).
 
 ### 8.5. The session's fetch
 
@@ -649,3 +666,56 @@ never its URL:
 
 The notice above the clone holds at most 96 bytes: the remote's name is cut first, down to `…`, then the clone's. When
 nothing is queued, or the engine has not answered by the deadline, the session prints what it prints without the fetch.
+
+## 9. Over an imported knowledge base
+
+Outside a clone, the door answers from a knowledge folder: the folder `--kb <folder>` names, else the one
+`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `tessr system mcp --kb
+<folder>` inside a clone exits 1, `E-KB-IN-CLONE`.
+
+The folder holds knowledge base files, `<name>.kb.zip`, each beside its signature, `<name>.kb.manifest.json.sig`, and
+one `trust.toml`. The engine reads a file whole, then admits it when a key the trust file pins verifies its signature,
+or when the trust file marks it trusted. A file it refuses is left out, and every answer names it, with its code, in
+`knowledge_base.refused`. The engine never writes the folder: its cache and its `engine.json` stand under the user's
+cache directory, in `tessera/kb/`.
+
+| Tool | Over an import |
+|---|---|
+| `hint`, `resolve`, `cites`, `citers`, `brief`, `list`, `kinds`, `find` | answer from the file, as in a clone at the file's commit |
+| `check` | refused `E-KB-READONLY`: each part was judged when it was exported |
+| `import` | adds the file at `path` under the trust file's rule, until the engine stops, and writes no file |
+
+- Every answer holds `coordinate`, the part's commit, `fetched`, `null`, and `knowledge_base`, which names each part
+  with its scope, its content identity, its commit and date, its publisher and `withholds`.
+- `tree` may be omitted, `"default"`, the part's commit or its content identity. Any other value is refused
+  `E-KB-TREE`, which names the commit.
+- An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
+  never allocated it or the file's view does not show it. `hint` names such an Address as an `unresolved` item whose
+  `why` is that refusal's reason.
+- A Registry the file shows nothing of, named to `list` or `find`, is refused `E-KB-ABSENT` too, with the same words
+  whether its repository never declared it or the view withholds all of it; the `next:` names the registries the
+  file shows. A word that is no path the file shows is no path: `find` refuses it this way, where a clone says that
+  it is a path and names grep.
+- `hint` reads a span in a former prefix, and a padded one under the cite policy `strict`, as the clone reads it, by
+  the prefixes and the cite policy the file declares; when the Address it reads as is not in the file, the span is an
+  `unresolved` item with `E-KB-ABSENT`'s reason, and gets no near item. Any other span shaped as an Address gets the
+  near items a clone gives, drawn from the nodes the file shows, and that reason when none remains: no answer over an
+  import says that no registry has a prefix.
+- A card is an Entry the file names and holds no text of: one a shown text cites, kept under `dangling = "allow"`, or
+  a retired or removed one under a view without history. `resolve` of a card holds `path` `null` and `text_absent`,
+  `its text is not in this knowledge base`; `brief` holds `node.text` `null` and the same `node.text_absent`, and
+  `tessr brief` prints that sentence in place of the text. `citers` of a card lists the citations of it in shown
+  text. No other answer holds `text_absent`, and no answer of a clone does.
+- `hint` names a foreign Address, `<scope>::<Address>`, only when a root the file shows cites it and that Citation was
+  verified when the file was exported.
+- Outside a clone, the hook `tessr system hint --hook claude-code` reads the same folder and the part's commit, and
+  prints what it prints in a clone; when no answer comes, its line names the folder's engine (section 8.4).
+- A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
+  read the text `brief` returns.
+- A `find` hit in a document the file's view cut names its file and no line, as `resolve` names no line range there.
+- With two files or more admitted, the engine serves none of them and names each `E-KB-MERGE`.
+- A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
+- A folder that serves no part, because it holds no file or every file was refused, is refused `E-KB-EMPTY`, which
+  names each refused file with its code. `tessr status` still answers, and lists them.
+- The instructions name each part with its commit and date. Over a file whose view withholds something, they say that
+  the knowledge base is a view.

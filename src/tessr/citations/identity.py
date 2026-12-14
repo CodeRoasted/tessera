@@ -35,7 +35,6 @@ import tomllib
 from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from functools import partial
-from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_registries, readable_at,
@@ -346,8 +345,7 @@ class Shallow:
 
     @staticmethod
     def read(git: Git) -> "Shallow":
-        path = Path(git.check("rev-parse", "--git-path", "shallow").text.strip())
-        path = path if path.is_absolute() else Path(git.worktree) / path
+        path = git.git_path("shallow")
         data = path.read_bytes() if path.is_file() else b""
         return Shallow(frozenset(data.decode("ascii").split()), hashlib.sha256(data).hexdigest())
 
@@ -749,7 +747,7 @@ def adoption_commit(git: Git, index: DerivedIndex, desired: str, key: str, shall
     found = index.get(ADOPTIONS, record)
     if found is not None:
         return found["commit"]
-    commits = git.check("log", "--first-parent", "--format=%H", desired, "--", REGISTRIES_FILE).text.split()
+    commits = git.first_parent_changes(desired, REGISTRIES_FILE)
     read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
     adopted, ended = None, False
     for commit in commits:
@@ -1904,6 +1902,27 @@ class CitationJudge:
                 self._probed[canonical_json(key)] = cached
         self._read(missing)
 
+    def _computed_facts(self, data: bytes | None, entry_id: str, registry: Registry) -> dict[str, Any]:
+        """The `node-facts` value of a document's bytes (None: no such row). A heading row's is kept by the row's
+        bytes as well (`row-facts`): its document id names the file it was read from, so the same row in another
+        version of the file, or in the file once its grants are written, has another id and the same facts. The key
+        holds every input `node_facts` reads: the bytes, the entry, the form and the Row form's root level."""
+        content = None
+        if data is not None and registry.is_file:
+            content = {"row": hashlib.sha256(data).hexdigest(), "entry": entry_id,
+                       "form": form_key(registry.form, registry.slugs, row=True), "root": _root_level(registry)}
+            held = self.index.get("row-facts", content)
+            if held is not None:
+                return held
+        found = node_facts(self.git, data, entry_id, registry) if data is not None else None
+        cached = {"nodes": None if found is None else [[fact.address, fact.slot, fact.title, fact.body, fact.empty,
+                                                        fact.masked, fact.line, fact.unlabelled, fact.rooted_body,
+                                                        fact.rooted_line, fact.rooted_unlabelled]
+                                                       for fact in found]}
+        if content is not None:
+            self.index.put("row-facts", content, cached)
+        return cached
+
     def read_facts(self, blob: str, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
         """The nodes of a document id read under `registry`'s Document form and Row form."""
         slot = (blob, entry_id, form_key(registry.form, registry.slugs, row=registry.is_file),
@@ -1914,13 +1933,7 @@ class CitationJudge:
             if cached is None:
                 cached = self.index.get("node-facts", key)
             if cached is None:
-                data = self._content(blob, registry)
-                found = node_facts(self.git, data, entry_id, registry) if data is not None else None
-                cached = {"nodes": None if found is None else [[fact.address, fact.slot, fact.title, fact.body,
-                                                                fact.empty, fact.masked, fact.line, fact.unlabelled,
-                                                                fact.rooted_body, fact.rooted_line,
-                                                                fact.rooted_unlabelled]
-                                                               for fact in found]}
+                cached = self._computed_facts(self._content(blob, registry), entry_id, registry)
                 self.index.put("node-facts", key, cached)
             nodes = cached["nodes"]
             self._facts[slot] = None if nodes is None else [NodeFacts(*row) for row in nodes]

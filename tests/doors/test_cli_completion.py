@@ -307,13 +307,13 @@ def test_ac358_an_unreadable_configuration_and_a_title_with_a_tab(world: World) 
 STATIC = {
     ("sys",): ["system"],
     ("s",): ["setup", "status", "sync", "system"],
-    ("system", ""): ["mcp", "lsp", "hint", "graph", "engine", "index", "fetch", "pre-commit", "completion",
-                     "complete"],
+    ("system", ""): ["mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
+                     "completion", "complete"],
     ("system", "engine", "s"): ["status", "stop"],
     ("fix", ""): ["renumber", "confirm", "name"],
     ("help", "sys"): ["system"],
-    ("help", ""): ["init", "setup", "mint", "check", "fix", "brief", "status", "explain", "sync", "retire", "adopt",
-                   "relink", "resolve", "draft", "registry", "ledger", "system"],
+    ("help", ""): ["init", "setup", "mint", "check", "fix", "brief", "find", "status", "explain", "sync", "retire",
+                   "adopt", "relink", "resolve", "draft", "registry", "ledger", "kb", "system"],
     ("help", "system", "en"): ["engine"],
     ("-",): ["--help", "--version"],
     ("-", ""): [],
@@ -378,16 +378,18 @@ def test_ac359_an_operand_or_valued_option_with_no_kind_fails_the_build() -> Non
 KINDS = {
     "choice": {"tessr init --preset", "tessr system completion shell", "tessr system mcp action",
                "tessr system hint --hook", "tessr ledger reset --unknown", "tessr brief --list", "--color",
-               "tessr setup declare --candidates"},
+               "tessr setup declare --candidates", "tessr find --kind", "tessr find --order"},
     "code": {"tessr check --code"},
     "files": {"tessr adopt paths", "tessr relink path", "tessr check --propose", "tessr check --path", "tessr mint --in",
               "tessr registry move --path", "tessr setup agents --edit", "tessr setup agents --leave",
               "tessr setup declare --debt", "tessr setup declare --fix", "tessr setup declare --history",
-              "tessr setup declare --exclude", "tessr setup declare --record"},
-    "folders": {"tessr setup declare path"},
+              "tessr setup declare --exclude", "tessr setup declare --record", "tessr kb export --policy",
+              "tessr kb export --out", "tessr kb text file", "tessr kb verify file",
+              "tessr kb verify --trust", "tessr kb import file"},
+    "folders": {"tessr setup declare path", "tessr kb import --kb", "tessr system mcp --kb"},
     "registry": {"tessr status registry", "tessr mint registry", "tessr setup detect registries",
                  "tessr registry move registry", "tessr registry migrate registry", "tessr ledger reset registry",
-                 "tessr setup converge --new-ledger"},
+                 "tessr setup converge --new-ledger", "tessr find registry"},
     "entry": {"tessr retire id", "tessr relink id", "tessr ledger restore id"},
     "address": {"tessr resolve address", "tessr fix confirm addresses"},
     "term": {"tessr brief term", "tessr retire --by"},
@@ -465,7 +467,12 @@ def test_ac360_check_code_completes_the_catalogs_codes_with_no_engine(world: Wor
                and line[2].endswith(".") and ". " not in line[2] for line in found), found
     assert not any("*" in line[0] for line in found), found
     assert candidates(world, tmp_path, "check", "--code=E-CITE-U") == ["--code=E-CITE-UNKNOWN"]
-    assert len(candidates(world, tmp_path, "check", "--code", "")) == len(CATALOG)
+    every = candidates(world, tmp_path, "check", "--code", "")
+    assert len(every) <= 200 and all(any(code.startswith(shown) for shown in every) for code in CATALOG) and \
+        all(any(code.startswith(shown) for code in CATALOG) for shown in every), \
+        f"with no word typed, every code of the catalog continues one of at most 200 candidates: {every}"
+    assert (sorted(every) == sorted(CATALOG)) is (len(CATALOG) <= 200), \
+        f"a catalog of {len(CATALOG)} codes is listed whole up to 200 codes, by its continuations past them: {every}"
 
 
 def test_ac360_more_than_200_codes_answer_their_continuations(monkeypatch) -> None:

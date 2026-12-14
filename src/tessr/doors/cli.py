@@ -11,11 +11,12 @@ import sys
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NoReturn
 
 from .. import Uninstalled, product_version, quantity
 from ..foundation import wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, TesseraError, fail, operand, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, fail, operand, quoted,
                                  rendered)
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.runtime import is_terminal, pid_space
@@ -303,6 +304,15 @@ COMMANDS = _sections((
             Command("name", "rewrite citations of a retired name to its successor", ('Rewrites every refused citation of a retired name, <old>, to its successor,', "<new>. It reads the default branch's configuration; --plan prints the diff and", 'writes nothing.')),
         ), acts=True),
         Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
+        Command("find", "search one registry by words, each hit in its entry",
+                ("Searches one registry and prints each hit inside the entry that holds it, with",
+                 "its address, its state and its successor. A query is narrowed in four stages:",
+                 "the entries by number and title, their parts by section, heading, depth and",
+                 "kind, then by the value of a field the registry declares, its state or its",
+                 "successor, then by the words a passage holds, or one pattern. --plan prints",
+                 "what the registry declares, which is what the filters read, and what each",
+                 "filter leaves; with no registry, it lists every registry. It reads the tree",
+                 "--tree names under the default branch's configuration, and writes nothing.")),
         Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
         Command("explain", "what a word or an error code in tessr's output means",
                 ("Prints what a word or an error code of tessr's output means, read from this",
@@ -332,10 +342,42 @@ COMMANDS = _sections((
             Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
+        Command("kb", "export a knowledge base view; import, verify or print a file", subcommands=(
+            Command("export", "write one view's knowledge base file at a commit, or --plan it",
+                    ("Writes one view of this repository's knowledge base, as the view policy file",
+                     "declares it, into one file read without git or an engine: a zip of its",
+                     "reading instructions, its nodes, its citations and its text, at the commit",
+                     "--tree names, under the clone's ledgers as last fetched. It refuses a commit",
+                     "tessr check refuses, and a citation that leaves a view whose policy is block.",
+                     "--plan writes nothing and lists, per registry, what the view shows and every",
+                     "citation that leaves it.")),
+            Command("import", "add a file to what a knowledge folder's engine serves",
+                    ("Adds one knowledge base file to what the engine of a knowledge folder serves,",
+                     "until that engine stops, under the folder's trust file, as if the file stood in",
+                     "the folder; the folder is not written. The folder is the one --kb names, else",
+                     "the one TESSR_KB_DIR names, else .tessera/kb/ here or above. Inside a clone it",
+                     "is refused: a clone serves its own tree.")),
+            Command("verify", "check a file: its digest, its members and its signature",
+                    ("Checks a knowledge base file as the engine's import checks it, reading the",
+                     "file alone: the zip whole, each member's size before it is inflated, and each",
+                     "member's SHA-256 against its manifest. It prints the file's SHA-256 and its",
+                     "content identity. --expect refuses a file whose SHA-256 is another; --trust",
+                     "verifies its signature under that trust file and prints its publisher.")),
+            Command("text", "print a file as one Markdown text",
+                    ("Prints a knowledge base file as one Markdown text, its reading instructions",
+                     "and index then its text, for an agent that takes pasted text alone. It reads",
+                     "the file alone: no repository, no engine. Past 400 000 bytes it says so on",
+                     "standard error.")),
+        ), prints=False),
         Command("system", "what editors, agents, shells, the commit hook and CI run", subcommands=(
             MCP, LSP,
             Command("hint", "the declared addresses a text names: pointers for an agent", ('Prints the declared addresses a text names, each with its title: pointers an', "agent may read, never answers. With --hook, it reads an agent host's hook event", 'on standard input and never refuses. It reads the working tree under the', "default branch's configuration, and writes nothing.")),
             Command("graph", "one tree's knowledge graph in one read, for an exporter", ("Prints one tree's knowledge graph in one read, as JSON, for an exporter to", 'load: its nodes, its citations and its names. It reads the tree --tree names', "under the default branch's configuration, and writes nothing.")),
+            Command("identity", "the repository's fingerprint, created once",
+                    ("Prints the repository's fingerprint, the name a knowledge base file gives the",
+                     "repository it was exported from. The first run creates it, a commit of random",
+                     "bytes at refs/tessera/identity on the remote, or in this clone in Local mode;",
+                     "every later run, in any clone, prints the same one and writes nothing.")),
             ENGINE,
             Command("index", "rebuild this clone's derived index, a cache",
                     subcommands=(Command("rebuild", "delete the derived index; answers are recomputed", ("Deletes this clone's derived index, a cache of what the engine computed from", 'the repository. No answer changes: the next ones are computed again.')),),
@@ -400,8 +442,8 @@ def _table_help(parser: _Parser, command: Command, paint: _Paint) -> str:
     an `actions:` section listing its subcommands or its actions, then its options, its own before the two every
     command that prints takes, each help wrapped at `HELP_WIDTH`; `-h` is listed neither in the usage nor in the
     options, as in the short help. A word that acts alone and holds subcommands (`tessr fix`), and a command that
-    serves with no action (`tessr system mcp`), have two usage lines: the word alone with its options, then with an
-    action. `paint` colours each heading bold and each action's name cyan, `(none)` left plain: it is no word you type
+    serves with no action (`tessr system mcp`), have two usage lines: the word alone with its options, one it may
+    leave out between brackets, then with an action. `paint` colours each heading bold and each action's name cyan, `(none)` left plain: it is no word you type
     (ADR-26.2.15)."""
     where = parser.location()
     declared = [action for action in parser._actions
@@ -414,7 +456,9 @@ def _table_help(parser: _Parser, command: Command, paint: _Paint) -> str:
         lines.append(f"{where} <action> [<arguments>]")
         usage = "\n".join([f"usage: {lines[0]}", *(f"       {line}" for line in lines[1:])])
     elif command.served is not None:
-        usage = "\n".join([" ".join([f"usage: {where}", *map(_invocation, own)]),
+        usage = "\n".join([" ".join([f"usage: {where}", *(
+            f"[{_invocation(option)}]" if getattr(option, "served_optional", False) else _invocation(option)
+            for option in own)]),
                            " ".join([f"       {where} <action>", *(f"[{_invocation(option)}]" for option in shared)])])
     else:
         action = ["<action>"] if command.actions else []
@@ -964,6 +1008,38 @@ def _parser() -> _Parser:
     brief.add_argument("--list", dest="listed", metavar="block", values=tuple(BRIEF_LIST_WORDS),
                        help="cites, cited-by or outside-policy: that block of the long brief alone, 100 items a page", kind=CHOICE)
     brief.add_argument("--offset", metavar="n", help="with --list: the position of the page's first item", kind=NONE)
+    find = commands["find"]
+    find.add_argument("registry", nargs="?", default=None, kind=REGISTRY,
+                      help="a declared registry, by its key or its prefix; with --plan and none, every registry")
+    find.add_argument("words", nargs="*", metavar="word", kind=NONE,
+                      help="a passage is kept when it holds every word; a quoted phrase is one word")
+    find.add_argument("--n", metavar="ranges", kind=NONE, help="the entries of these numbers: 10..20,35,40..")
+    find.add_argument("--title", metavar="pattern", kind=NONE, help="the entries whose title matches the pattern")
+    find.add_argument("--section", action="append", default=[], metavar="selector", kind=NONE,
+                      help="the part a declared section's title names, or what follows the id in its address, and "
+                           "everything under it (repeatable)")
+    find.add_argument("--heading", metavar="pattern", kind=NONE,
+                      help="the headings whose title matches the pattern, and everything under them")
+    find.add_argument("--depth", metavar="ranges", kind=NONE, help="the parts at these depths, the entry at 0: 1..2")
+    find.add_argument("--kind", action="append", default=[], metavar="kind", values=wire.FIND_KINDS, kind=CHOICE,
+                      help="entry, heading or item: the parts of this kind (repeatable)")
+    find.add_argument("--where", action="append", default=[], metavar="predicate", kind=NONE,
+                      help="'<name> <operator> <value>', '<name>' or '!<name>': a declared field, state or "
+                           "superseded-by (repeatable)")
+    find.add_argument("--regex", metavar="pattern", kind=NONE,
+                      help="the passages one of whose lines matches the pattern, in place of words")
+    find.add_argument("--any", action="store_true", help="keep a passage that holds one of the words")
+    find.add_argument("--plan", action="store_true",
+                      help="print what the registry declares and what each filter leaves; no text")
+    find.add_argument("--list", dest="listed", action="store_true", help="print each hit's line, without its text")
+    find.add_argument("--order", metavar="order", values=wire.FIND_ORDERS, kind=CHOICE,
+                      help="rank (words) or address (everything else): the order of the hits")
+    find.add_argument("--tree", default="worktree", help="default, worktree (default), staged, or a revision", kind=TREE)
+    find.add_argument("--offset", metavar="n", kind=NONE, help="the position of the page's first hit")
+    find.add_argument("--max-results", dest="max_results", metavar="n", kind=NONE,
+                      help="the hits of one answer: 12, or 100 under --list; at most 100")
+    find.add_argument("--max-bytes", dest="max_bytes", metavar="n", kind=NONE,
+                      help="the bytes of the hits' text in one answer: 12000")
     commands["setup converge"].add_argument(
         "--plan", action="store_true", help="print the actions without performing them")
     commands["setup converge"].add_argument(
@@ -1000,6 +1076,10 @@ def _parser() -> _Parser:
     commands["system mcp"].add_argument(
         "--client", metavar="name",
         help="with no action, required: the client name the door is admitted on, from the plugin's declaration", kind=NONE)
+    commands["system mcp"].add_argument(
+        "--kb", metavar="dir",
+        help="with no action, outside a clone: the knowledge folder the door serves in place of a clone",
+        kind=FOLDERS).served_optional = True
     init = commands["init"]
     init.add_argument("--preset", choices=["decisions", "planning", "full"], kind=CHOICE)
     init.add_argument("--plan", action="store_true",
@@ -1096,6 +1176,27 @@ def _parser() -> _Parser:
     purge.add_argument("--plan", action="store_true", help="print what the purge would do and its digest, write nothing")
     purge.add_argument("--confirm", metavar="registry", help="the registry's key, typed", kind=NONE)
     purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
+    exported = commands["kb export"]
+    exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
+    exported.add_argument("--policy", default="views.toml", metavar="file",
+                          help="the view policy file (default: views.toml)", kind=FILES)
+    exported.add_argument("--tree", default="default", kind=TREE,
+                          help="default (default), or a revision; --plan also reads worktree and staged")
+    exported.add_argument("--out", metavar="file", help="the file to write (default: <view>.kb.zip)", kind=FILES)
+    exported.add_argument("--plan", action="store_true",
+                          help="print what the view shows and every citation that leaves it, write nothing")
+    commands["kb text"].add_argument("file", help="the knowledge base file", kind=FILES)
+    imported = commands["kb import"]
+    imported.add_argument("file", help="the knowledge base file", kind=FILES)
+    imported.add_argument("--kb", metavar="dir", help="the knowledge folder whose engine imports it", kind=FOLDERS)
+    verified = commands["kb verify"]
+    verified.add_argument("file", help="the knowledge base file", kind=FILES)
+    verified.add_argument("--expect", metavar="sha256", help="the file's SHA-256 expected: refuse any other",
+                          kind=NONE)
+    verified.add_argument("--trust", metavar="file", help="the trust file to verify its signature under", kind=FILES)
+    verified.add_argument("--max-load-bytes", type=int, metavar="n",
+                          help="the bytes one member may inflate to (default: the trust file's, else 268435456)",
+                          kind=NONE)
     commands["system graph"].add_argument("--tree", default="worktree", kind=TREE,
                                           help="default, worktree (default), staged, or a revision")
     hint = commands["system hint"]
@@ -1169,15 +1270,16 @@ FOLDER_READS = ("brief", "resolve", "status", "check", "system hint")
 itself: every other command that needs a clone is refused there `E-ROOT-WRITE`."""
 
 
-def _located(command: str, typed: list[str]) -> Located:
+def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     """The working tree `command`, typed as `typed` in this process's folder, acts on: the folder's own repository for
-    `init` and `setup`, else the Tessera clone the folder reads (`client.locate`); refused `E-ROOT-WRITE` when that
+    `init` and `setup`, else the Tessera clone the folder reads (`client.locate`), or outside a clone the knowledge
+    folder read in its place, `kb` the command's `--kb` (ADR-30.2.7); refused `E-ROOT-WRITE` when that
     clone lies below the folder and `command` is not one of `FOLDER_READS`."""
     from .client import Located, find_worktree, locate  # here: only a command that reaches the repository locates it
 
     if command.split(" ", 1)[0] in OWN_REPOSITORY:
         return Located(find_worktree(Path.cwd()))
-    located = locate(Path.cwd())
+    located = locate(Path.cwd(), kb)
     if located.clone is not None and command not in FOLDER_READS:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
@@ -1313,8 +1415,15 @@ def _brief_list(args: argparse.Namespace) -> dict[str, Any]:
     return {"list": BRIEF_LIST_WORDS[args.listed], "offset": int(args.offset or 0)}
 
 
+def _names_tree(typed: list[str]) -> bool:
+    """Whether the command as typed names a tree."""
+    return any(word == "--tree" or word.startswith("--tree=") for word in typed)
+
+
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
+    if command == "kb import":
+        return "POST", "/v1/kb/import", {"path": os.path.abspath(args.file)}
     if command == "status":
         if args.registry is None:
             return "GET", "/v1/status", dict(LAZY_FETCH)
@@ -1342,6 +1451,14 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     if command == "brief":
         return "POST", "/v1/brief", {"term": args.term, "tree": args.tree, **({"short": True} if args.short else {}),
                                      **_brief_list(args), **LAZY_FETCH, **({} if args.json else NAMED)}
+    if command == "find":
+        asked = {"registry": args.registry, "words": args.words, "n": args.n, "title": args.title,
+                 "section": args.section, "heading": args.heading, "depth": args.depth, "kind": args.kind,
+                 "where": args.where, "regex": args.regex, "any": args.any, "plan": args.plan, "list": args.listed,
+                 "order": args.order, "offset": args.offset, "max_results": args.max_results,
+                 "max_bytes": args.max_bytes}
+        return "POST", "/v1/find", {"tree": args.tree, **{name: value for name, value in asked.items()
+                                                          if value not in (None, False, [])}}
     if command == "setup hooks":
         return "POST", "/v1/hooks", None
     if command == "draft start":
@@ -1460,6 +1577,8 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
         return "POST", "/v1/confirm", {"addresses": args.addresses, "plan": args.plan}
     if command == "system index rebuild":
         return "POST", "/v1/index", {"rebuild": True}
+    if command == "system identity":
+        return "POST", "/v1/identity", {}
     if command == "ledger reset":
         return "POST", "/v1/reset", _reset_body(args, args.plan, args.confirm, args.digest)
     if command == "ledger purge":
@@ -1473,6 +1592,10 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             raise fail("E-CLI-USAGE", f"tessr system mcp {args.action}", "--client names the client of a served door",
                        f"tessr system mcp {args.action}", f"--client {args.client}",
                        f"drop --client: tessr system mcp {args.action}")
+        if args.kb is not None:
+            raise fail("E-CLI-USAGE", f"tessr system mcp {args.action}", "--kb names the knowledge folder of a served "
+                       "door", f"tessr system mcp {args.action}", f"--kb {args.kb}",
+                       f"drop --kb: tessr system mcp {args.action}")
         if args.action == "status":
             return "GET", "/v1/door", None
         return "POST", "/v1/door", {"door": "mcp", "state": "closed" if args.action == "close" else "open"}
@@ -1782,6 +1905,8 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
     print(_human("ledger purge", payload, colour.out))
+    for line in floor_notices(payload, colour.out):
+        print(line)
     print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "), end="", flush=True)
     typed = _typed_line()
     if typed is None:
@@ -1805,8 +1930,12 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
         return "\n".join(lines)
     where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
     lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
-    item = payload["ledger"]
-    lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+    item, raised = payload["ledger"], payload["raises"]
+    if item is not None:
+        lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+    else:
+        lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
+                     f"{raised['counter']}")
     lines += [f"delete {item['ref']} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
     if payload["granted"] is False:
         lines.append("no number granted: no floor written")
@@ -2543,6 +2672,27 @@ def drafting_lines(drafting: dict[str, Any]) -> list[str]:
     return [f"drafting: on ({where}){state}", f"  {DRAFTING_HELD}"]
 
 
+KNOWLEDGE_MODE = "knowledge-base"
+"""`tessr status`'s `mode` when the engine serves a knowledge folder (ADR-30.2.7)."""
+
+
+def _part_line(part: dict[str, Any]) -> str:
+    """One part of an imported knowledge base: its scope, its commit and the commit's date, its publisher, and
+    whether its view withholds."""
+    view = ", a view that withholds" if part["withholds"] else ""
+    return f"{part['scope']}  commit {part['commit']}, committed {part['committed']}, from {part['publisher']}{view}"
+
+
+def _knowledge_text(payload: dict[str, Any]) -> str:
+    """`tessr status` over a knowledge folder: the mode, the folder, each part and each file the import refused, with
+    its code."""
+    lines = [f"mode: {KNOWLEDGE_MODE}", f"folder: {payload['folder']}", "parts:" if payload["parts"] else "parts: none"]
+    lines += [f"  {part['file']}  {_part_line(part)}" for part in payload["parts"]]
+    if payload["refused"]:
+        lines += ["refused:", *(f"  {item['file']}  {item['code']}" for item in payload["refused"])]
+    return "\n".join(lines)
+
+
 def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
     """`tessr status`: the mode, the configuration line, the registries table, the Global registry's row, the
     undeclared refs, then the notices. The table's columns are separated by two spaces and padded to their
@@ -2674,6 +2824,11 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "system hint":
         from .hint import note_text
         return note_text(payload)
+    if command == "status" and payload.get("mode") == KNOWLEDGE_MODE:
+        return _knowledge_text(payload)
+    if command == "kb import":
+        return "\n".join([*(f"imported {_part_line(part)}" for part in payload["imported"]),
+                          f"lasts: {payload['lasts']}", f"next: {payload['next']}"])
     if command == "status":
         return _registry_text(payload, verbose, paint) if "entries" in payload else _status_text(payload, paint)
     if command == "setup validate":
@@ -2683,6 +2838,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return _check_summary(payload, verbose, debt)
     if command == "brief":
         return brief_text(payload, paint, verbose)
+    if command == "find":
+        from .found import find_text
+        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
     if command == "setup hooks":
         wrote = "would write" if payload.get("plan") else "wrote"
         return "\n".join([*(f"{wrote if hook['changed'] else 'unchanged'} {hook['path']}" for hook in payload["hooks"]),
@@ -3033,6 +3191,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "derived index deleted; answers are recomputed on demand"
     if command == "system graph":
         return _graph_text(payload)
+    if command == "system identity":
+        return payload["identity"]
     if command == "ledger reset":
         return _reset_text(payload, paint)
     if command == "ledger purge":
@@ -3344,6 +3504,8 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
         lines += ["", f"== outline ({quantity(len(node['outline']) - 1, 'section', 'sections')}) =="]
         lines += [f"{'  ' * item['depth']}{item['address']} · {item['title']} · lines {item['lines'][0]}-"
                   f"{item['lines'][1]} · {item['bytes'][1] - item['bytes'][0]} bytes" for item in node["outline"]]
+    elif node.get("text_absent") is not None:
+        lines += ["", node["text_absent"]]
     elif node["text"] is None:
         lines += ["", "last text: needs history this shallow clone lacks (git fetch --unshallow)"]
     elif heading is not None:
@@ -3708,6 +3870,15 @@ def unfinished_notice(error: dict[str, Any], paint: _Paint) -> str:
     head, newline, rest = rendered(error, CHECK_SUGGESTS).partition("\n")
     label = f"error[{error['code']}]: "
     return head.replace(label, f"{paint.notice('unfinished')}: {error['code']}: ", 1) + newline + rest
+
+
+def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
+    (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
+    prefix, and this command wrote none."""
+    return [f"tessr: {paint.notice('floor')}: {item['ref']} holds {item['commit']}, which is no floor commit of "
+            f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
+            for item in payload.get("floor_notices", ())]
 
 
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
@@ -4341,6 +4512,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
+            for line in floor_notices(payload, colour.out):
+                print(line)
         return payload["exit"]
     if as_json:
         print(canonical_json(payload).decode("utf-8"))
@@ -4356,6 +4529,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for item in payload.get("scopes", ()):
                 if not item["fetched"]:
                     print(scope_fetch_notice(item, colour.out))
+        for line in floor_notices(payload, colour.out):
+            print(line)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
     return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK
@@ -4704,6 +4879,34 @@ def _fix_operands(words: list[str]) -> tuple[list[str], list[str]]:
     return kept, paths
 
 
+def _find_operands(words: list[str], parser: _Parser) -> list[str]:
+    """`tessr find`'s command line with its operands, the Registry then the words, moved after its options, behind
+    `--`: argparse reads the operands written before an option and refuses those written after it, and a query is
+    typed with its words wherever they come (`tessr find adr --section 2 ledger`). An option keeps its value, by the
+    parser's own declarations; a word after `--` is an operand as written. Any other command line is returned as it
+    is."""
+    if words[:1] != ["find"]:
+        return words
+    find = parser.commands["find"]
+    kept, operands = ["find"], []
+    at = 1
+    while at < len(words):
+        word = words[at]
+        at += 1
+        if word == "--":
+            operands += words[at:]
+            break
+        if not find.dash_led(word):
+            operands.append(word)
+            continue
+        kept.append(word)
+        known = find.known(word)
+        if known is not None and find.options[known[0]] and not known[1] and at < len(words):
+            kept.append(words[at])
+            at += 1
+    return [*kept, "--", *operands] if operands else kept
+
+
 def _helped(words: list[str]) -> list[str] | None:
     """`tessr help …` as the command line it stands for (ADR-26.2.2): `tessr help <command>…` is `tessr <command>…
     -h`, `tessr help frob` refused as `tessr frob` is; None for any command line that does not start with `help`."""
@@ -4720,6 +4923,19 @@ def main(argv: list[str] | None = None) -> int:
     if not sys.stdout.closed:
         sys.stdout.flush()
     return code
+
+
+def _graph_read(client: Any) -> Callable[[str], dict[str, Any]]:
+    """The graph a tree's `POST /v1/graph` answers, as `tessr system graph` asks it (ADR-30.2.2), for `tessr kb export`;
+    an answer that refuses the read raised as the refusal it carries, printed as every refusal of `tessr` is."""
+    def read(tree: str) -> dict[str, Any]:
+        _, payload = client.request("POST", "/v1/graph", {"tree": tree})
+        if "error" in payload:
+            refused = payload["error"]
+            raise TesseraError([Diagnostic.from_json(item) for item in refused] if isinstance(refused, list)
+                               else Diagnostic.from_json(refused))
+        return payload
+    return read
 
 
 def _run(argv: list[str] | None) -> int:
@@ -4751,7 +4967,7 @@ def _run(argv: list[str] | None) -> int:
     words, paths = _fix_operands(words)
     parser = _parser()
     try:
-        args = parser.parse_args(words)
+        args = parser.parse_args(_find_operands(words, parser))
         args.fix_paths = paths
         args.typed = typed
         _refuse_before_action(parser)
@@ -4778,14 +4994,20 @@ def _run(argv: list[str] | None) -> int:
             return EXIT_OK
         if command == "explain":
             return _explain(parser, args.word)
+        if command == "kb text":
+            from ..kb.text import text
+            return text(args)
+        if command == "kb verify":
+            from ..kb.verify import verify
+            return verify(args)
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
-            return serve_mcp(args.client)
+            return serve_mcp(args.client, args.kb)
         from .client import Client, clone_header  # here: `--version`, `help` and a refusal never reach an engine
 
-        located = _located(command, typed)
+        located = _located(command, typed, args.kb if command == "kb import" else None)
         client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
-                                           **clone_header(located.clone)})
+                                           **clone_header(located.clone)}, located.kb)
         if located.clone is not None and not args.json:
             print(f"clone: {located.clone}, below this folder", flush=True)
         if command == "system engine status":
@@ -4799,6 +5021,9 @@ def _run(argv: list[str] | None) -> int:
             return prompted(client, args, colour)
         if command == "system pre-commit":
             return _pre_commit(client, colour)
+        if command == "kb export":
+            from ..kb.export import export
+            return export(args, _graph_read(client))
         if command == "init" and not (args.json or args.plan or args.defaults) and is_terminal(sys.stdin) \
                 and is_terminal(sys.stdout):
             return _asked_init(client, args, colour)
@@ -4807,6 +5032,8 @@ def _run(argv: list[str] | None) -> int:
         if command == "setup declare" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
             return _asked_declare(client, args, colour)
         method, path, body = _request(args, command, client.worktree)
+        if located.kb is not None and body is not None and not _names_tree(typed):
+            body.pop("tree", None)  # an import holds one tree, its part's commit, which the engine reads by default
         _, payload = client.request(method, path, body)
         if command == "adopt":
             payload = _with_apply(payload, args)
@@ -4819,8 +5046,11 @@ def _run(argv: list[str] | None) -> int:
         return code
     except (TesseraError, Uninstalled) as caught:
         exc = caught if isinstance(caught, TesseraError) else uninstalled(caught)
+        listing = exc.listing
         if _json_refusal(parser):
-            print(canonical_json({"error": exc.to_json(), "exit": exc.exit_code}).decode("utf-8"))
+            print(canonical_json({**(exc.extra if listing else {}), "error": exc.to_json(),
+                                  "exit": exc.exit_code}).decode("utf-8"))
         else:
             print(_colour_of(parser).errors(str(exc)), file=sys.stderr)
+            sys.stderr.write(listing)
         return exc.exit_code

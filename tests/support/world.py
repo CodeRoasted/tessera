@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 import sysconfig
+import textwrap
 import threading
 import time
 import tomllib
@@ -414,6 +415,32 @@ LAZY_FETCH_ENV = "TESSR_TEST_LAZY_FETCH_SECONDS"
 product's `LAZY_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to `WAIT_SECONDS` in every world but one whose test is marked
 `lazy_fetch_deadline`, whose engines keep the product's 5 s. The product reads no such variable: the harness's own
 `sitecustomize` rebinds the constant before the engine imports it."""
+SPAWNS_RECORDED = """import os as _os, subprocess as _subprocess, uuid as _uuid
+
+
+class _Spawned(_subprocess.Popen):
+    def __init__(self, args, *rest, **options):
+        env = _os.environ if options.get("env") is None else options["env"]
+        starts = env.get("TESSR_TEST_ENGINE_STARTS")
+        if not starts or "tessr.engine.engine" not in args:
+            super().__init__(args, *rest, **options)
+            return
+        name = f"{_uuid.uuid4().hex}.spawned"
+        record = _os.path.join(starts, name)
+        _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
+        options["env"] = {**env, "TESSR_TEST_ENGINE_SPAWN": name}
+        try:
+            super().__init__(args, *rest, **options)
+        except BaseException:
+            _os.remove(record)
+            raise
+"""
+"""`subprocess.Popen` recording each engine process it creates under the world its environment names: `<token>.spawned`
+written in `ENGINE_STARTS_ENV`'s directory before the process exists, and named in its environment, which the engine
+deletes once its own record is locked (`ENGINE_STARTS_SHIM`). Any other process it creates as `subprocess.Popen` does.
+A `tessr` process installs it (`ENGINE_STARTS_SHIM`), and so does this process under a world
+(`World.sandbox_this_process`): one source, so an engine a door process starts and one an in-process client starts are
+in flight by the same record."""
 ENGINE_STARTS_SHIM = """import os as _os, sys as _sys
 if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
     if _os.environ.get("TESSR_TEST_LAZY_FETCH_SECONDS"):
@@ -424,57 +451,60 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     _lock.try_lock(_start[0])
     if _os.environ.get("TESSR_TEST_ENGINE_SPAWN"):
         _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], _os.environ["TESSR_TEST_ENGINE_SPAWN"]))
-    _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
-    _git = _os.path.join(_repo, ".git")
-    if _os.path.isfile(_git):
-        with open(_git, encoding="utf-8") as _file:
-            _git = _os.path.join(_repo, _file.read().split("gitdir:", 1)[1].strip())
-    _engine_lock = _os.path.join(_git, "tessera", "engine.lock")
+    if "--kb" in _sys.orig_argv:
+        import pathlib as _pathlib
+        import tessr.kb.kbfolder as _kbfolder
+        _folder = _pathlib.Path(_sys.orig_argv[_sys.orig_argv.index("--kb") + 1])
+        _engine_lock = str(_kbfolder.cache_dir(_folder, dict(_os.environ)) / "engine.lock")
+    else:
+        _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
+        _git = _os.path.join(_repo, ".git")
+        if _os.path.isfile(_git):
+            with open(_git, encoding="utf-8") as _file:
+                _git = _os.path.join(_repo, _file.read().split("gitdir:", 1)[1].strip())
+        _engine_lock = _os.path.join(_git, "tessera", "engine.lock")
     _try_lock = _lock.try_lock
 
     def _taken(fd):
         took = _try_lock(fd)
-        if took and _start and _os.path.samestat(_os.fstat(fd), _os.stat(_engine_lock)):
+        if (took and _start and _os.path.exists(_engine_lock)
+                and _os.path.samestat(_os.fstat(fd), _os.stat(_engine_lock))):
             _os.close(_start.pop())
         return took
 
     _lock.try_lock = _taken
 elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
-    import subprocess as _subprocess, uuid as _uuid
-
-    class _Spawned(_subprocess.Popen):
-        def __init__(self, args, *rest, **options):
-            if "tessr.engine.engine" not in args:
-                super().__init__(args, *rest, **options)
-                return
-            name = f"{_uuid.uuid4().hex}.spawned"
-            record = _os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], name)
-            _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
-            options["env"] = {**options["env"], "TESSR_TEST_ENGINE_SPAWN": name}
-            try:
-                super().__init__(args, *rest, **options)
-            except BaseException:
-                _os.remove(record)
-                raise
-
+""" + textwrap.indent(SPAWNS_RECORDED, "    ") + """
     _subprocess.Popen = _Spawned
 """
 """The head of every `sitecustomize` the tests write (`write_sitecustomize`): an engine process locks a file of its own
-under `ENGINE_STARTS_ENV`'s directory, `<pid>.lock`, before it runs and holds it until it takes its clone's engine lock,
+under `ENGINE_STARTS_ENV`'s directory, `<pid>.lock`, before it runs and holds it until it takes its engine lock, its
+clone's or, for an engine started `--kb`, its knowledge folder's under the user's cache directory (`kbfolder.cache_dir`),
 or exits having given up on it, so `World.stop_all` sees an engine whose start is in flight by the same liveness truth
 as the engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving
 engine holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A `tessr`
 process that starts an engine writes `<token>.spawned` there before it spawns it and names it in the engine's
-environment: the engine's own record comes only once its interpreter has started, and a door that starts an engine
-without waiting for it (a completion's `unanswered`, ADR-31.2.7) can exit, and a stop run after it, before then. The
-engine deletes it once its own record is locked, so an engine's start is in flight from its spawn until it takes its
-clone's engine lock or exits, with no instant uncounted (`starts_in_flight`). A process that is no engine and no
-`tessr`, or that runs outside a world's environment, records nothing.
+environment (`SPAWNS_RECORDED`), as this process does under a world: the engine's own record comes only once its
+interpreter has started, and a door that starts an engine without waiting for it (a completion's `unanswered`,
+ADR-31.2.7) can exit, and a stop run after it, before then. The engine deletes it once its own record is locked, so an
+engine's start is in flight from its spawn until it takes its clone's engine lock or exits, with no instant uncounted
+(`starts_in_flight`). Any other process, or one that runs outside a world's environment, records nothing.
 
 An engine process first takes, as its lazy fetch's deadline, the seconds `LAZY_FETCH_ENV` names, when it names any. The
 product's fixed 5 s is a property AC-287's tests of the deadline prove, with the product's own value; any other test
 needs the fetch to succeed, and its verdict must not depend on how loaded the runner is (hosted Windows, 8 workers:
 AC-314's fetch test, run 40 times beside tests/citations, once answered as a run whose fetch passed its 5 s)."""
+
+
+def _spawns_recorded() -> type[subprocess.Popen]:
+    namespace: dict[str, Any] = {}
+    exec(SPAWNS_RECORDED, namespace)
+    return namespace["_Spawned"]
+
+
+RECORDED_POPEN = _spawns_recorded()
+"""`SPAWNS_RECORDED`'s `subprocess.Popen`, made once over this process's own, which `World.sandbox_this_process` installs
+in this process."""
 
 
 def write_sitecustomize(directory: Path, source: str = "") -> None:
@@ -780,6 +810,13 @@ NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+FLOOR_NOTICE = "tessr: notice[floor]: "
+"""A floor ref holding no floor commit of its prefix (ADR-13.2): printed on standard output after its answer by every
+command that reads the floors and writes nothing under that prefix, `check`, `status` and `setup horizon` among
+them (`FLOOR_NOTICE_COMMANDS`)."""
+FLOOR_NOTICE_COMMANDS = (("check",), ("status",), ("mint",), ("adopt",), ("sync",), ("setup", "horizon"),
+                         ("setup", "converge"), ("ledger", "purge"), ("draft", "stop"))
+"""The commands that print `FLOOR_NOTICE`, each by its command words."""
 SCOPE_NOTICE = "tessr: notice[scope]: "
 """A foreign scope's notice (ADR-33.2.3): its Citations unverified, or its fetch failed. Printed on standard output by
 `check` on any tree and the commit hook, and by `tessr system fetch` and `tessr sync` for a scope they could not
@@ -865,6 +902,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
                 continue
             if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
                 continue
+            if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
+                continue
             if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",)) or _gate(argv)
                                                   or argv[:2] == ("system", "fetch")):
                 continue
@@ -931,14 +970,18 @@ class World:
         `PYTHONPATH`), so `stop_all` waits for it too. Unrecorded, a second engine whose start was in flight, started
         beside the first by a concurrent request or once the start interval passed, takes the lock once
         `stop_all` has stopped the first and serves past the test (measured 2026-12-05: AC-230's buffer-change tests,
-        under 12 busy processes on 8 CPUs, left one in 14 runs of 30). That engine gives a lazy fetch this world's
-        deadline (`LAZY_FETCH_ENV`), or the product's when the world keeps it."""
+        under 12 busy processes on 8 CPUs, left one in 14 runs of 30). Its start is recorded from before its process
+        exists (`RECORDED_POPEN`, installed here), not only once its interpreter runs: in between, as long as the
+        runner's load makes it, `stop_all` saw no start in flight (hosted run 49261275952, AC-230's buffer-change tests
+        again). That engine gives a lazy fetch this world's deadline (`LAZY_FETCH_ENV`), or the product's when the world
+        keeps it."""
         for name in list(os.environ):
             if name.startswith("GIT_") or name == "XDG_CONFIG_HOME":
                 monkeypatch.delenv(name)
         for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
             monkeypatch.setenv(name, self.env[name])
         monkeypatch.setenv(ENGINE_STARTS_ENV, str(self.starts))
+        monkeypatch.setattr(subprocess, "Popen", RECORDED_POPEN)
         if LAZY_FETCH_ENV in self.env:
             monkeypatch.setenv(LAZY_FETCH_ENV, self.env[LAZY_FETCH_ENV])
         else:
@@ -1150,8 +1193,11 @@ def engine_starts(directory: Path) -> list[int]:
 def starts_in_flight(directory: Path) -> list[str]:
     """Every engine start recorded in `directory` that has not settled (`ENGINE_STARTS_SHIM`): each engine process
     still starting, by its pid (`engine_starts`), then each engine spawned that has not locked its own record yet, by
-    its spawn record's name."""
-    return [*map(str, engine_starts(directory)), *sorted(record.name for record in directory.glob("*.spawned"))]
+    its spawn record's name. The spawn records are read first: an engine locks its own record before it deletes its
+    spawn record, so a start that hands one over to the other while this reads is seen in one or both. Read the other
+    way round, a hand-over between the two reads is seen in neither (hosted run 49297747367)."""
+    spawned = sorted(record.name for record in directory.glob("*.spawned"))
+    return [*map(str, engine_starts(directory)), *spawned]
 
 
 def engines_left(root: Path) -> list[Path]:
@@ -1168,6 +1214,33 @@ def engines_left(root: Path) -> list[Path]:
             linked = git_dir / "gitdir"
             found.append(Path(linked.read_text("utf-8").strip()).parent if linked.is_file() else git_dir.parent)
     return sorted(found)
+
+
+def knowledge_engines_left(root: Path) -> list[Path]:
+    """The runtime directory of every knowledge folder's engine under `root` whose engine lock a live process holds, in
+    path order: `tessera/kb/<id>/engine.lock` under a user's cache directory (`kbfolder.cache_dir`, ADR-30.2.7), which
+    lies under `root` for every world's and every replay's home. Such an engine serves no clone, so `engines_left`,
+    which reads clones' git directories, never names it."""
+    found = []
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = sorted(name for name in subdirectories if name != "objects")
+        here = Path(directory)
+        if (here.parent.name == "kb" and here.parent.parent.name == "tessera" and "engine.lock" in files
+                and held(here / "engine.lock")):
+            found.append(here)
+    return sorted(found)
+
+
+def end_knowledge_engine(runtime: Path) -> None:
+    """The knowledge folder's engine whose runtime is `runtime` (`knowledge_engines_left`) ended by its pid, which its
+    `engine.json` names, and waited for until its engine lock is free, within `WAIT_SECONDS`: what serves no clone has
+    no worktree `tessr system engine stop` can be run in, and its folder is not named under its runtime."""
+    pid = json.loads((runtime / "engine.json").read_bytes())["pid"]
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + WAIT_SECONDS
+    while held(runtime / "engine.lock"):
+        assert time.monotonic() < deadline, f"the engine {pid} of {runtime} still held its lock {WAIT_SECONDS} s on"
+        time.sleep(0.01)
 
 
 SPEC_FORM = """

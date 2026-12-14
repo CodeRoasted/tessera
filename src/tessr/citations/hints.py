@@ -218,22 +218,16 @@ def _successor_why(chain: list[dict[str, Any]], named: bool = False) -> str:
     return f"retired; superseded by {last['address']}{' ' + title if title else ''}"
 
 
-def own_entries(graph: Graph) -> frozenset[str]:
+def own_entries(source: Any) -> frozenset[str]:
     """The project's own Entry (ADR-22.2): the Address of each Global entry one of whose names or aliases, declared in
-    the judged tree and bound by its Ledger, has the slug of `project.name` under the project's slug policy; none when
-    the project declares no Global registry, or no name has that slug."""
-    state = graph.state
-    if state.names is None:
-        return frozenset()
-    wanted = slug(state.project, state.slugs)
-    judgement = graph.names
-    bindings = judgement.bindings()
-    return frozenset(judgement.registry.entry_id(bindings[name].number) for name in judgement.declared()
-                     if name in bindings and slug(name, state.slugs) == wanted)
+    the judged tree and bound by its Ledger (`bound_names`), has the slug of `project.name` under the project's slug
+    policy; none when the project declares no Global registry, or no name has that slug."""
+    wanted = slug(source.project, source.slugs)
+    return frozenset(entry_id for name, entry_id in source.bound_names() if slug(name, source.slugs) == wanted)
 
 
 class _Matcher:
-    def __init__(self, graph: Graph, text: str):
+    def __init__(self, graph: Any, text: str):
         self.graph = graph
         self.text = text
         self.own = own_entries(graph)
@@ -241,7 +235,7 @@ class _Matcher:
         self.keys: list[tuple[str, str | None, list[str]]] = []
         """Each name the name class reads (`names`): its Entry's Address, the Entry's primary name and its tokens."""
         self._index: dict[tuple[str, int], list[tuple[str, int, int]]] | None = None
-        self.tokens = words(text, graph.state.slugs)
+        self.tokens = words(text, graph.slugs)
         self.starts: dict[str, list[int]] = {}
         for position, (token, _, _) in enumerate(self.tokens):
             self.starts.setdefault(token, []).append(position)
@@ -257,17 +251,9 @@ class _Matcher:
     def foreign(self) -> list[dict[str, Any]]:
         """Class 1's foreign Addresses (ADR-33.2.9), in prompt order: each `<scope>::<Address>` of a declared scope
         that resolves in its fetched store; an id written after `::` is never read as a local one."""
-        graph = self.graph
         found = []
         for start, end, scope, address in foreign_line(self.text, []):
-            if scope not in graph.state.scopes:
-                continue
-            view = scopes.opened(graph.git, graph.index, scope)
-            if view is None or view.state is None:
-                continue
-            try:
-                scopes.resolved(view, address, False)
-            except TesseraError:
+            if not self.graph.foreign_resolves(scope, address):
                 continue
             self.matched.append((start, end))
             found.append(_item(f"{scope}::{address}", None, ADDRESS, self.text[start:end], None))
@@ -280,50 +266,46 @@ class _Matcher:
         found, misses = self.foreign(), []
         for start, end, written in scan_line(self.text, _SHAPED, []):
             self.matched.append((start, end))
-            token = relaxed_reading(graph.state, written) or written
+            token = graph.read(written)
             prefix = token.split("-", 1)[0]
-            declared = prefix in graph.prefixes or prefix == (graph.state.names.prefix if graph.state.names else None)
+            declared = graph.declares(prefix)
             try:
-                held = graph.entry_of(token) if declared and not graph.is_global(token) else None
-                if held is not None and held[1].state == REMOVED:
-                    self.unresolved[start] = (written, _removed(held[1]))
+                removal = graph.removed(token) if declared and not graph.is_global(token) else None
+                if removal is not None:
+                    self.unresolved[start] = (written, removal_words(removal))
                     continue
-                answer = graph.resolve(token) if declared else None
+                answer = graph.resolve_span(token) if declared else None
             except TesseraError as refusal:
                 code = refusal.diagnostics[0].code if not refusal.is_list else ""
                 if code in suggestions.REFUSALS:
                     misses.append((start, written, code))
-                self.unresolved[start] = (written, _refused(graph, token, refusal))
+                self.unresolved[start] = (written, graph.unresolved_why(token, refusal))
                 continue
             if answer is None:
-                rewritten = _former(graph, token)
+                rewritten = graph.rewrite(token)
                 if rewritten is None:
-                    misses.append((start, written, "E-RESOLVE-ADDRESS"))
-                    self.unresolved[start] = (written, f"{notes.UNDECLARED}{prefix}")
+                    misses.append((start, written, UNDECLARED))
+                    self.unresolved[start] = (written, graph.undeclared_why(prefix))
                     continue
                 try:
                     graph.resolve(rewritten)
                 except TesseraError as refusal:
-                    self.unresolved[start] = (written, _refused(graph, token, refusal))
+                    self.unresolved[start] = (written, graph.unresolved_why(token, refusal))
                     continue
                 misses.append((start, written, FORMER))
                 continue
             if graph.is_global(token):
-                row = global_row(graph.tree, graph.names, int(token.split("-", 1)[1]))
                 retired = answer["state"] == RETIRED
                 chain = answer.get("superseded_by", [])
-                found.append(_item(answer["id"], row["name"] if row is not None else None, ADDRESS, written,
+                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, written,
                                    _successor_why(chain, True) if retired else None, chain))
                 continue
             if answer["state"] == RETIRED:
-                found_entry = graph.entry_of(token)
-                spans = graph.spans(*found_entry) if found_entry is not None and found_entry[1].declares else []
                 chain = answer.get("superseded_by", [])
-                found.append(_item(answer["id"], spans[0].title if spans else None, ADDRESS, written,
+                found.append(_item(answer["id"], graph.title_of(answer["id"]), ADDRESS, written,
                                    _successor_why(chain), chain))
                 continue
-            node = graph.span_of(token)
-            found.append(_item(token, node.title if node is not None else None, ADDRESS, written, None))
+            found.append(_item(token, graph.title_of(token), ADDRESS, written, None))
         return found, misses
 
     def _occurrences(self, wanted: list[str]) -> list[int]:
@@ -349,25 +331,10 @@ class _Matcher:
         together, as their spans are the same. An entry's item is its first taken occurrence. The project's own Entry
         (`own_entries`) is matched as any other, so its occurrence holds its tokens and its span, and gives no item
         (ADR-22.2)."""
-        graph = self.graph
-        state = graph.state
         if not self.tokens:
             return []
-        keys: list[tuple[str, str | None, list[str]]] = []
-        if state.names is not None:
-            judgement = graph.names
-            bindings = judgement.bindings()
-            held = naming.name_set(state, judgement).addresses
-            titles: dict[int, str | None] = {}
-            for name, declared in judgement.declared().items():
-                bound = bindings.get(name)
-                if (name not in held or bound is None or bound.state != ACTIVE
-                        or judgement.entries.get(bound.number) != BOUND):
-                    continue
-                if bound.number not in titles:
-                    row = global_row(graph.tree, judgement, bound.number)
-                    titles[bound.number] = row["name"] if row is not None else None
-                keys.append((held[name], titles[bound.number], slug(name, state.slugs).split("-")))
+        policy = self.graph.slugs
+        keys = [(entry_id, title, slug(name, policy).split("-")) for name, entry_id, title in self.graph.name_keys()]
         self.keys = keys
         at: dict[int, list[tuple[int, str, str | None]]] = {}
         for entry_id, title, key in keys:
@@ -399,17 +366,14 @@ class _Matcher:
         """The near item of a span in a former prefix whose one rewrite resolves (ADR-22.2): that Address, titled, `did
         you mean, for "<span>"`, a retired one marked with its chain."""
         graph = self.graph
-        rewritten = _former(graph, argument)
+        rewritten = graph.rewrite(argument)
         answer = graph.resolve(rewritten)
         why = f'did you mean, for "{_quoted(argument)}"'
         if answer.get("state") == RETIRED:
             chain = answer.get("superseded_by", [])
-            found = graph.entry_of(rewritten)
-            spans = graph.spans(*found) if found is not None and found[1].declares else []
-            return _item(answer["id"], spans[0].title if spans else None, NEAR, argument,
+            return _item(answer["id"], graph.title_of(answer["id"]), NEAR, argument,
                          f"{why}; {_successor_why(chain)}", chain)
-        node = graph.span_of(rewritten)
-        return _item(rewritten, node.title if node is not None else None, NEAR, argument, why)
+        return _item(rewritten, graph.title_of(rewritten), NEAR, argument, why)
 
     def unnamed(self) -> list[dict[str, Any]]:
         """The class `unresolved` (ADR-22.2, RUL-167.9): each address-shaped span no class gave an item, in prompt
@@ -466,7 +430,9 @@ class _Matcher:
             if code == FORMER:
                 out.append(self._read_through(argument))
                 continue
-            for suggestion in suggestions.candidates(self.graph, argument, code, self.own):
+            found = (self.graph.addressed(argument, self.own) if code == UNDECLARED
+                     else self.graph.candidates(argument, code, self.own))
+            for suggestion in found:
                 if suggestion["why"].endswith(UNRESOLVING):
                     continue
                 self.unresolved.pop(start, None)
@@ -586,6 +552,15 @@ FORMER = "former"
 """The class 4 code of a span in a former prefix whose one rewrite resolves: its near item is that rewrite."""
 QUOTED = "quoted"
 """The class 4 code of a quoted or code span: its near items are the names it misspells (ADR-22.2.3)."""
+UNDECLARED = "undeclared"
+"""The class 4 code of an address-shaped span in a prefix no registry declares, read as no former one: its near items
+are `E-RESOLVE-ADDRESS`'s candidates, the declared prefixes near its own (`suggestions.addressed`)."""
+
+
+class Removed(NamedTuple):
+    """A removed Entry, by the commit its Ledger row records, None when it records none (ADR-22.2)."""
+
+    commit: str | None
 
 
 def _former(graph: Graph, token: str) -> str | None:
@@ -598,10 +573,17 @@ def _former(graph: Graph, token: str) -> str | None:
     return owners[0][1] + token[len(prefix):]
 
 
-def _removed(entry: Any) -> str:
+def removal_words(removal: Removed) -> str:
     """What a removed Entry is: removed, by the commit its Ledger row records, never walked for (ADR-22.2)."""
-    commit = entry.row.removed_by
-    return f"removed by {commit[:12]}" if commit is not None else "removed"
+    return f"removed by {removal.commit[:12]}" if removal.commit is not None else "removed"
+
+
+def refusal_words(refusal: TesseraError) -> str:
+    """What an address-shaped span is when the refusal of its resolution says it alone: `released`, or the refusal's
+    own words."""
+    if not refusal.is_list and refusal.diagnostics[0].code == "E-RESOLVE-RELEASED":
+        return "released"
+    return refusal.diagnostics[0].message
 
 
 def _refused(graph: Graph, token: str, refusal: TesseraError) -> str:
@@ -613,7 +595,7 @@ def _refused(graph: Graph, token: str, refusal: TesseraError) -> str:
     if padded is not None:
         held = graph.entry_of(padded)
         if held is not None and held[1].state == REMOVED:
-            return f"reads as {padded}, {_removed(held[1])}"
+            return f"reads as {padded}, {removal_words(Removed(held[1].row.removed_by))}"
         try:
             graph.resolve(padded)
         except TesseraError as reading:
@@ -628,9 +610,113 @@ def _refused(graph: Graph, token: str, refusal: TesseraError) -> str:
         if not graph.state.local_mode and parsed.number > counter:
             return f"above this clone's ledger view at counter {counter}"
         return f"never granted in {registry.key}, counter {counter}"
-    if code == "E-RESOLVE-RELEASED":
-        return "released"
-    return refusal.diagnostics[0].message
+    return refusal_words(refusal)
+
+
+class Clone:
+    """A clone's judged tree, `brief.Graph`, as the hint asks a source of a Judged tree (ADR-30.2.6): what the
+    matcher reads, each question answered from the clone's judgement. An imported Knowledge base answers the same
+    questions from its file (`engine.imported.Imported`); the matcher above them is one."""
+
+    def __init__(self, graph: Graph):
+        self.graph = graph
+        self.slugs = graph.state.slugs
+        self.project = graph.state.project
+
+    def bound_names(self) -> list[tuple[str, str]]:
+        """Each name or alias the judged tree declares that its Ledger binds, with the Address it is bound to."""
+        if self.graph.state.names is None:
+            return []
+        judgement = self.graph.names
+        bindings = judgement.bindings()
+        return [(name, judgement.registry.entry_id(bindings[name].number)) for name in judgement.declared()
+                if name in bindings]
+
+    def name_keys(self) -> list[tuple[str, str, str | None]]:
+        """Each name the name class reads (ADR-22, ADR-23.2.1), in the order the tree declares them: a name or alias
+        of the name set the Ledger binds `active` to a bound Global entry, with that Entry's Address and its primary
+        name."""
+        graph, state = self.graph, self.graph.state
+        if state.names is None:
+            return []
+        judgement = graph.names
+        bindings = judgement.bindings()
+        held = naming.name_set(state, judgement).addresses
+        titles: dict[int, str | None] = {}
+        keys = []
+        for name in judgement.declared():
+            bound = bindings.get(name)
+            if (name not in held or bound is None or bound.state != ACTIVE
+                    or judgement.entries.get(bound.number) != BOUND):
+                continue
+            if bound.number not in titles:
+                row = global_row(graph.tree, judgement, bound.number)
+                titles[bound.number] = row["name"] if row is not None else None
+            keys.append((name, held[name], titles[bound.number]))
+        return keys
+
+    def read(self, written: str) -> str:
+        """`written` as the Address it reads as under the cite policy `relaxed` (ADR-7.2), else as written."""
+        return relaxed_reading(self.graph.state, written) or written
+
+    def declares(self, prefix: str) -> bool:
+        state = self.graph.state
+        return prefix in self.graph.prefixes or prefix == (state.names.prefix if state.names else None)
+
+    def is_global(self, address: str) -> bool:
+        return self.graph.is_global(address)
+
+    def removed(self, address: str) -> Removed | None:
+        held = self.graph.entry_of(address)
+        return Removed(held[1].row.removed_by) if held is not None and held[1].state == REMOVED else None
+
+    def resolve(self, address: str) -> dict[str, Any]:
+        return self.graph.resolve(address)
+
+    def resolve_span(self, token: str) -> dict[str, Any]:
+        """The resolution of an address-shaped span of a prompt, as `brief` resolves its argument: a padded one in a
+        prefix read `strict` is refused `E-RESOLVE-ADDRESS`, read as its Address by "did you mean"."""
+        return self.graph.resolve(token)
+
+    def title_of(self, address: str) -> str | None:
+        """The title an item gives the node at `address`: a Global entry's primary name, else the node's title as the
+        judged tree locates it; None where it locates none."""
+        graph = self.graph
+        if graph.is_global(address):
+            row = global_row(graph.tree, graph.names, grammar.parse(address).number)
+            return row["name"] if row is not None else None
+        node = graph.span_of(address)
+        return node.title if node is not None else None
+
+    def unresolved_why(self, token: str, refusal: TesseraError) -> str:
+        return _refused(self.graph, token, refusal)
+
+    def rewrite(self, token: str) -> str | None:
+        return _former(self.graph, token)
+
+    def undeclared_why(self, prefix: str) -> str:
+        """What an address-shaped span is whose prefix no Registry declares, now or formerly (ADR-22.2)."""
+        return f"{notes.UNDECLARED}{prefix}"
+
+    def foreign_resolves(self, scope: str, address: str) -> bool:
+        """Whether `<scope>::<address>` names a declared scope and resolves in its fetched store (ADR-33.2.9)."""
+        graph = self.graph
+        if scope not in graph.state.scopes:
+            return False
+        view = scopes.opened(graph.git, graph.index, scope)
+        if view is None or view.state is None:
+            return False
+        try:
+            scopes.resolved(view, address, False)
+        except TesseraError:
+            return False
+        return True
+
+    def candidates(self, argument: str, code: str, excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
+        return suggestions.candidates(self.graph, argument, code, excluded)
+
+    def addressed(self, argument: str, excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
+        return suggestions.addressed(self.graph, argument, excluded)
 
 
 def document_blob(data: bytes) -> str:
@@ -691,6 +777,11 @@ class Sets(NamedTuple):
     prose: frozenset[str]
 
 
+def sets_of(data: bytes, policy: str) -> Sets:
+    """A document's two token sets (`Sets`) under the slug policy `policy`, read from its bytes."""
+    return Sets(token_set(data.decode("utf-8", "replace"), policy), token_set(prose(data), policy))
+
+
 class TokenSets:
     """Each document's token sets (ADR-22.2.1, ADR-22.2.2): the derived index's `words` and `prose` records, each keyed
     by the document's blob id and the slug policy, under the build's directory, and in memory the sets of the documents
@@ -728,8 +819,7 @@ class TokenSets:
         for (blob, data), sets in zip(corpus.documents, known):
             if sets is None:
                 between()
-                sets = Sets(token_set(data.decode("utf-8", "replace"), corpus.policy),
-                            token_set(prose(data), corpus.policy))
+                sets = sets_of(data, corpus.policy)
                 if record:
                     key = self.key(corpus.policy, blob)
                     self.index.put(WORDS, key, sorted(sets.words), sets.words)
@@ -833,9 +923,10 @@ def _answer(items: list[dict[str, Any]], not_shown: int, reason: str | None, mis
             "missing": missing}
 
 
-def hint(graph: Graph, text: str, titles: Callable[[], Titles | None], named: bool = True) -> dict[str, Any]:
-    """The items the note shows, in order, how many it leaves out (`not_shown`), and whether the answer is `partial`,
-    with its `partial_reason` and the classes it lacks, `missing` (ADR-22.2.4). `titles` gives the judged tree's title
+def hint(graph: Any, text: str, titles: Callable[[], Titles | None], named: bool = True) -> dict[str, Any]:
+    """The items the note shows over `graph`, a source of a Judged tree (`Clone`, or an imported Knowledge base's
+    `Imported`), in order, how many it leaves out (`not_shown`), and whether the answer is `partial`, with its
+    `partial_reason` and the classes it lacks, `missing` (ADR-22.2.4). `titles` gives the judged tree's title
     table, read only when the prompt holds two adjacent tokens or a word that may misspell a name
     (`_Matcher.may_misspell`, `_Matcher.may_misspell_quoted`), or None while it is incomplete: the answer is then
     `reading`, the address and name classes only, since near reads the spans the title class matched (ADR-22.2.1).

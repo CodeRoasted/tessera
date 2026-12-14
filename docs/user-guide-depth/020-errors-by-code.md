@@ -72,7 +72,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-INIT-EMPTY` | `tessr init` without `--preset` in a repository holding folders of documents, none of which it recognises or you declare, `docs/adr` beside them declined; nothing written (UG-1.2) | 1 |
 | `E-INIT-ASK` | `tessr init` with no `.tessera/registries.toml`, no terminal to ask and neither `--plan` nor `--defaults`, or an input that ended before the last answer, the question it ended at named; nothing written (UG-1.2) | 1 |
 | `E-AGENTS-ASK` | `tessr setup agents` would add its block to a file the project holds, with no terminal to ask and no `--edit` or `--leave` for it, or an input that ended at its question; nothing written (UG-6) | 1 |
-| `E-ALLOC-REGRESSION` | a declared Registry's Ledger is absent or is not a descendant of the last-seen head, its `next:` the plain `git push` that puts that head back when this clone holds it and the remote's head carries no other history, else `tessr ledger reset <key> --plan`; or it holds a commit that is not a Tessera Ledger commit, its `next:` `tessr ledger reset <key> --plan`; or it holds another Registry's Ledger; or a floor ref holds a commit that is not a floor commit (UG-17.5); location = the ref | 1 |
+| `E-ALLOC-REGRESSION` | a declared Registry's Ledger is absent or is not a descendant of the last-seen head, its `next:` the plain `git push` that puts that head back when this clone holds it and the remote's head carries no other history, else `tessr ledger reset <key> --plan`; or it holds a commit that is not a Tessera Ledger commit, its `next:` `tessr ledger reset <key> --plan`; or it holds another Registry's Ledger; or `refs/tessera/floor/<PREFIX>` holds no floor commit of that prefix, refused to every command that would write under the prefix and to a fetch that would refuse a mark, its `next:` the push that restores the prefix's last floor commit, while `check`, `status`, `setup horizon` and the writers of other prefixes print `notice[floor]` after their answer (UG-17.5); location = the ref | 1 |
 | `E-ALLOC-MARK` | a command that writes meets this clone's High-water file that does not read, before any fetch (UG-17.6); `next:` `rebuild it from this clone's ledger view: tessr system fetch --rebuild-marks` | 1 |
 | `E-ALLOC-CONTENTION` | lost races until the retry budget had passed and eight attempts had lost (UG-10.2) | 2 |
 | `E-ALLOC-ABSENT` | a command that would create a missing Ledger finds the history shows a Ledger granted its numbers: a number added after the Registry's declaration, above every counter a record keeps, with no ref of the Registry on the remote, or in Local mode in the clone (UGD-17); nothing written; `tessr setup converge --new-ledger <key>` creates it all the same | 1 |
@@ -293,6 +293,51 @@ A shallow boundary is fixed by fetching the full history, never by a partial dee
 | `E-PURGE-PREFIX` | `ledger purge` names a Ledger that granted numbers and whose head records no prefix, so neither a floor ref nor the freed ids can be named (UG-18.3) | 1 |
 | `E-CLEAR-CONFIRM` | `tessr setup clear` applied without the project's name typed, with another name, or without `--digest` (UG-18.6) | 1 |
 | `E-CLEAR-MOVED` | `tessr setup clear` applied with a digest other than the recomputed plan's (UG-18.6) | 1 |
+
+### 3.12. The knowledge base
+
+The codes of `tessr kb`, which exports one view of the repository's knowledge base at a commit, verifies and prints a
+knowledge base file, and of an engine that serves an imported knowledge base. Nothing is written when an export is
+refused.
+
+| Code | When | Exit |
+|---|---|---|
+| `E-KB-POLICY` | the view policy file cannot be read, is no TOML, declares a key other than `schema` and `views`, or a `schema` other than 1; the view named is not declared; a view key is unknown or of the wrong type; `dangling` is no policy; `foreign_broken` is no policy; `repository` is no `https://` URL with a host and a path and no user information, query or fragment; an `include` or `exclude` string is no declared Registry key, declared name or Address of a declared prefix, selects a Global entry by its number, or includes a section; an `open` scope is not declared, or declared `judged = false`; location = the view and the string or key, or the policy file | 1 |
+| `E-KB-TREE` | `tessr kb export` without `--plan` of a tree that names no commit, `worktree` or `staged`: a file's stamp names a commit; `next:` export `--tree default`, `HEAD` or a commit | 1 |
+| `E-KB-CHECK` | `tessr check` refuses the commit exported, under the same Ledger view and fetched scopes, with a finding other than a foreign Citation it refuses when the view declares `foreign_broken = "mark"`; `found` the number of findings, `next:` `tessr check --tree <commit>` | 1 |
+| `E-KB-IDENTITY` | the repository has no fingerprint, so its file could not name it; `next:` `tessr system identity` | 1 |
+| `E-KB-SCOPE` | a scope the view's `open` names, which the exported tree cites, was never fetched, so its open citations could never bind; `next:` `tessr system fetch`, or take the scope out of `open` | 1 |
+| `E-KB-DANGLING` | a view whose `dangling` is `block` has citations that leave it: each is listed after the refusal, grouped as `--plan` groups them, and under `--json` in `groups`; `next:` the plan, then an `include` of their targets or another policy | 1 |
+| `E-KB-RESIDUE` | what the view withholds stands in shown text where no cut reaches it: a withheld Entry's file name outside every Citation and every withheld section, a title a cut stands in whose words its heading line does not hold, or, under `redact`, a token naming a withheld Entry, section or name that no cut reaches, as in a code span or a code block, in any member; each place is listed after the refusal, its root, file, line and literal (a member other than `text.md` by its name and line), and under `--json` in `residue`; `next:` rewrite those lines, or widen the view | 1 |
+| `E-KB-MEMBER` | `tessr kb verify` or `tessr kb text` of a file that cannot be read, is no zip archive, or is not exactly its five members in order, contiguous from byte 0: bytes before the first member or between members, a member not named, two members of one name, an archive comment, a data descriptor; a member whose declared size passes the load bound, `--max-load-bytes` or the trust file's `max_load_bytes`, 256 MiB by default, checked before it is inflated, naming the member and the bound; a member whose size in the zip differs from the manifest's, inflating stopped at the declared size; a member whose SHA-256 differs from the manifest's, naming it | 1 |
+| `E-KB-FORMAT` | `tessr kb verify` or `tessr kb text` of a file whose first member is not `manifest.json`, naming the member found, or whose manifest states no format this build reads, naming the number read and the number this build reads | 1 |
+| `E-KB-REQUIRES` | the file's manifest `requires` a feature this build does not implement, naming it, or lists no `requires`; a key no required feature covers is read past | 1 |
+| `E-KB-EXPECT` | `tessr kb verify --expect` of a file whose SHA-256 is another, naming both; checked before any member is read | 1 |
+| `E-KB-SIGNATURE` | under a trust file, a part no pinned key verifies, naming the file and why: no signature beside it (`<name>.manifest.json.sig` in place of `.zip`), a signature no pinned key verifies (other bytes, another namespace than `tessera-kb`, a key no team pins or that is not Ed25519), or a key whose `scopes` leave out the part's scope; a file of the knowledge folder that `[files."<name>"]` marks `trusted = true` is read unsigned, its publisher `trusted` | 1 |
+| `E-KB-TRUST` | the knowledge folder holds no trust file, or the trust file cannot be read, is no TOML, states no `schema = 1`, holds a key its schema does not declare at any level, a team with no `key`, a key line that is not Ed25519, a value of the wrong type, a `not_before` that is no `YYYY-MM-DD` date, a `max_load_bytes` that is no positive integer, or an `[mcp]` key or value the configuration's `[mcp]` table does not accept; location = the trust file and the line; nothing is served | 1 |
+| `E-KB-STALE` | the part's commit date, `committed`, is a day before the trust file's `not_before`, naming both dates; the date is compared with the file's, never with a clock | 1 |
+| `E-KB-READONLY` | over an imported knowledge base, a row that writes or reads a working tree, `check` among them: "this engine serves an imported knowledge base, which is read-only, and no repository is here"; `expected` `a clone of the repository`, `found` the knowledge folder, `next:` naming the part's repository from `tessr status`; for `check`, each part was judged at its export | 1 |
+| `E-KB-EMPTY` | over a knowledge folder that serves no part, a row that reads one, `status` and the door's `import` excepted: `this knowledge folder serves no knowledge base file`, its `found` each refused file with its code, or `no *.kb.zip file`; `next:` `tessr kb verify <file> --trust <folder>/trust.toml`, or to place a file and its `.sig` in the folder | 1 |
+| `E-KB-ABSENT` | over an imported knowledge base, an Address, a section or a name the file holds no node or name for: `<argument> is not in this knowledge base: its repository never allocated it, or this file's view does not show it`; `next:` naming `hint`, `find` and `list`. A Registry the file shows nothing of, named to `find` or `list`: `<argument> is no registry of this knowledge base: its repository never declared it, or this file's view shows nothing of it`; `next:` naming the registries the file shows, by key and prefix | 1 |
+| `E-KB-IN-CLONE` | a knowledge folder named by `--kb` inside a clone, or the door's `import` called over a clone; `next:` run outside the clone, or cite the other repository through a scope | 1 |
+| `E-KB-MERGE` | files of the knowledge folder that cannot be served together: two parts of one scope, two parts of one identity the trust file does not mark `same_repository = true`, a scope a foreign Citation writes naming another part than its target, a rename naming no part, or a `home` naming no part's scope; naming the files | 1 |
+
+### 3.13. `find`
+
+| Code | When | Exit |
+|---|---|---|
+| `E-FIND-REGISTRY` | a query names no Registry and is no plan, or names a second one, a key the configuration does not declare, or a path; its `next:` lists the declared registries, and for a path names `grep` (UG-4.5) | 1 |
+| `E-FIND-FIELD` | a predicate reads a name the Registry's Entry shape does not declare; its `next:` lists the declared fields with their kinds (UGD-4.8.3) | 1 |
+| `E-FIND-VALUE` | a predicate compares with a value its name cannot hold: one outside the declared set, no calendar date, an Address of a Registry the field does not cite, or no state | 1 |
+| `E-FIND-OP` | a predicate uses an operator the kind of its name does not take; its `next:` lists those it takes | 1 |
+| `E-FIND-WHERE` | a predicate is none of its three forms | 1 |
+| `E-FIND-SECTION` | a `--section` names a section a closed Entry shape does not declare, or a filter of the Document form is written for a Registry of table rows (UGD-4.8.2) | 1 |
+| `E-FIND-PATTERN` | a pattern is outside the dialect, or its expanded size passes 4,096 (UGD-4.8.4) | 1 |
+| `E-FIND-RANGE` | a range of numbers does not parse, or `--offset`, `--max-results` or `--max-bytes` is outside its bounds | 1 |
+| `E-FIND-KIND` | a `--kind` is none of `entry`, `heading` and `item` | 1 |
+| `E-FIND-ORDER` | an `--order` is neither `rank` nor `address`, or asks for `rank` with no word to rank by | 1 |
+| `E-FIND-QUERY` | a query holds words with `--regex`, `--any` with no word, an empty word, or an input of the wrong type | 1 |
+| `E-FIND-BUDGET` | the query's patterns would read more than the work budget allows; refused before any pattern is matched (UGD-4.8.4) | 1 |
 
 ## 4. The engine's refusals in detail
 

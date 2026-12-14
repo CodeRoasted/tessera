@@ -319,3 +319,46 @@ def test_ac203_no_line_is_printed_where_no_tessera_clone_is(world, monkeypatch):
     world.commit_all(bare)
     for answer in (STARTING, LATE, UNREACHABLE, (422, {"error": {"code": "E-CONFIG-SOURCE"}})):
         assert door_answer(monkeypatch, bare, answer) == b"", answer
+
+
+FOLDER_LINES = [
+    (STARTING, "tessr's engine for this knowledge folder is starting.", "tessr: no hint, engine starting"),
+    (LATE, "tessr's engine did not answer within 1 000 ms.", "tessr: no hint, engine too slow"),
+    (UNREACHABLE, "tessr's engine for this knowledge folder cannot be reached.", "tessr: no hint, engine unreachable"),
+    ((422, {"error": {"code": "E-KB-EMPTY"}}), "tessr refused it with E-KB-EMPTY.", "tessr: no hint, E-KB-EMPTY")]
+"""Each line the hook prints over a knowledge folder when no answer comes (ADR-22.2.4, ADR-30.2.6): a folder's engine
+is named as the folder's, never as a clone's."""
+
+
+@pytest.mark.parametrize("answer, note, notice", FOLDER_LINES, ids=["starting", "late", "unreachable", "refused"])
+def test_ac334_each_no_hint_line_over_a_knowledge_folder_names_the_folder_and_no_clone(
+        monkeypatch, tmp_path, answer, note, notice):
+    """Outside a clone, `TESSR_KB_DIR` naming the folder, the hook says why no hint came in the folder's words."""
+    folder = tmp_path / "kb"
+    folder.mkdir()
+    away = tmp_path / "away"
+    away.mkdir()
+    monkeypatch.setenv("TESSR_KB_DIR", str(folder))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    printed = door_answer(monkeypatch, away, answer)
+    assert json.loads(printed) == absent(note, notice), printed
+    assert b"clone" not in printed, printed
+
+
+def test_ac334_an_unreachable_engine_over_a_knowledge_folder_is_said_as_the_folders(world, tmp_path):
+    """AC-334: outside a clone, `TESSR_KB_DIR` naming the folder, its engine's start refused by the OS (a directory
+    where its engine log goes, under the user's cache directory), the hook prints that the folder's engine cannot be
+    reached, exits 0, writes nothing to standard error, and no line it prints names a clone."""
+    from tessr.kb.kbfolder import cache_dir
+
+    folder = tmp_path / "kb"
+    folder.mkdir()
+    away = tmp_path / "away"
+    away.mkdir()
+    env = {"TESSR_KB_DIR": str(folder), "XDG_CACHE_HOME": str(tmp_path / "cache")}
+    log = cache_dir(folder, env) / "engine.log"
+    log.mkdir(parents=True)
+    proc, _ = hook(world, away, prompt_json(PROMPT), env=env)
+    assert_printed(proc, absent("tessr's engine for this knowledge folder cannot be reached.",
+                                "tessr: no hint, engine unreachable"), "a folder engine's start the OS refuses")
+    assert b"clone" not in proc.stdout, proc.stdout

@@ -68,6 +68,19 @@ def replace(source: Path, target: Path) -> None:
         raise
 
 
+def leads_to_file(path: str | os.PathLike[str]) -> bool:
+    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less one refusal. On
+    Windows a symbolic link made for a file whose target is a directory is refused its stat (`PermissionError
+    [WinError 5]`) instead of answered with the directory's; it leads to a directory, so to no file. Every other
+    refusal is raised, as `Path.is_file()` raises it."""
+    try:
+        return Path(path).is_file()
+    except PermissionError:
+        if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
+            return False
+        raise
+
+
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
     _retried(lambda: path.unlink(missing_ok=True))
@@ -296,6 +309,17 @@ class Runtime:
         self.git_dir = git_dir.resolve().as_posix()
         """The path of `$GIT_DIR`, every link resolved: the directory a client names in `X-Tessera-Git-Dir`, and the one
         whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
+
+    @classmethod
+    def at(cls, directory: Path, served: str) -> "Runtime":
+        """The runtime of an engine that serves no clone (a knowledge folder's, ADR-30.2.7): its files in `directory`,
+        created when missing, and `served`, the resolved path of what it serves, where a clone's runtime names its
+        `$GIT_DIR`."""
+        runtime = cls.__new__(cls)
+        runtime.dir = directory
+        runtime.dir.mkdir(parents=True, exist_ok=True)
+        runtime.git_dir = served
+        return runtime
 
     @property
     def lock_path(self) -> Path:

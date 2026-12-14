@@ -39,8 +39,10 @@ from support.world import (REPO, WAIT_SECONDS, clone_under_test, fetch_origin_le
 from tessr.citations.citations import scan_bytes, token_pattern
 from tessr.documents.markdown import split_lines
 
-DECLARED = {"acceptance": "AC", "adr": "ADR", "cases": "UC", "examples": "EX", "lexicon": "TERM", "rulings": "RUL",
-            "user-guide": "UG", "user-guide-depth": "UGD"}
+DECLARED = {"acceptance": "AC", "adr": "ADR", "cases": "UC", "examples": "EX", "kb-guide": "KBG", "lexicon": "TERM",
+            "rulings": "RUL", "user-guide": "UG", "user-guide-depth": "UGD"}
+"""The public half's registries and the global one. `kb-guide` (ADR-30.2.9) is declared and holds no entry yet, so it
+is in no table below, which judge the entries and ledgers of minted registries."""
 PRIVATE_HALF = ("audit", "baseline", "design-notes", "measurements", "tasks")
 """The private half's registries, declared in this repository until the public half's snapshot leaves them out
 (ADR-33.2.10, AC-422); the private half judges its own documents."""
@@ -77,13 +79,17 @@ def git(*args: str, cwd: Path = REPO) -> str:
 def clone(tmp_path_factory, launcher_environment):
     """A clone of the commit under test (`clone_under_test`) with the origin's ledgers fetched once, over the network as
     the allocator itself reads them, its default branch the one that commit lands as (`landed_default_branch`); its
-    engine is stopped afterwards."""
+    engine is stopped afterwards, and so it is when the setup fails once the clone exists: an engine left running
+    fails, as the session's leak, a test of the same worker that has nothing to do with it."""
     path = tmp_path_factory.mktemp("dogfood") / "tessr"
-    clone_under_test(path)
-    fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
-    landed_default_branch(path, ORIGIN_TIP)
-    yield path
-    tessr(path, "system", "engine", "stop")
+    try:
+        clone_under_test(path)
+        fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
+        landed_default_branch(path, ORIGIN_TIP)
+        yield path
+    finally:
+        if path.exists():
+            tessr(path, "system", "engine", "stop")
 
 
 def tessr(cwd: Path, *argv: str) -> subprocess.CompletedProcess:

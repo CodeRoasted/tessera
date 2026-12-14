@@ -62,8 +62,8 @@ LAZY_SECONDS = 60.0
 system fetch` and `tessr sync` have no total bound."""
 INTERIM_SECONDS = 10.0
 """How often at most a request is sent an interim answer while the engine progresses on it (`Pulse`, ADR-3.4): a scope
-fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving bytes (ADR-33.2.3), or a Ledger write that
-retries (ADR-2.2)."""
+fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving bytes (ADR-33.2.3), a Ledger write that
+retries (ADR-2.2), or a judgement that writes Derived-index records the index did not hold."""
 LOCK_LOOK_SECONDS = 1.0
 """How often a fetch waiting for its scope's lock (`Slot`) looks whether the fetch holding it received bytes."""
 NO_ANSWER = f"the remote did not answer within {ANSWER_SECONDS:g} s"
@@ -75,8 +75,9 @@ read while it runs to see the remote answer and its bytes flow (`Watch`), delete
 _RECEIVED = re.compile(rb"packet:\s+\S+< ")
 LEDGER_PREFIXES = (ledger.REF_PREFIX, ledger.RESET_PREFIX, ledger.FLOOR_PREFIX)
 """The foreign refs fetched whole, under their own names: the Ledgers, the reset refs and the floors (ADR-33.2.3)."""
-HELD = (*LEDGER_PREFIXES, TIP_REF)
-"""Every ref a store holds of its scope: the foreign Ledgers, reset refs and floors, and the tip."""
+HELD = (*LEDGER_PREFIXES, TIP_REF, ledger.IDENTITY_REF)
+"""Every ref a store holds of its scope: the foreign Ledgers, reset refs and floors, the tip, and the foreign
+repository's fingerprint (ADR-30.2.1), fetched whole with the Ledgers."""
 PREVIOUS = "refs/tessera/previous/"
 """Where a fetch that moves a store's refs keeps the ones it moved from (ADR-33.2.3): each ref of `HELD` the store
 held before it, under its own name after this prefix, `refs/` dropped; the generation before is dropped then, so the
@@ -140,27 +141,67 @@ class Fetch:
 
 class Pulse:
     """What a request tells its client while the engine progresses on it (ADR-3.4): `send`, the request's interim
-    answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one (`received`), asked at
-    each look (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was
-    written. Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync`
-    (ADR-33.2.3), and each lost attempt of a Ledger write that goes on, for every request the write serves or that
-    waits behind it on the engine's queue (`Engine.lost`, ADR-2.2). A hung fetch or push makes no progress and sends
-    nothing."""
+    answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one, asked at each look
+    (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was written.
+    Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync`
+    (ADR-33.2.3), each lost attempt of a Ledger write that goes on, for every request the write serves or that waits
+    behind it on the engine's queue (`Engine.lost`, ADR-2.2), and each record the request's judgement writes that the
+    Derived index did not hold (`derived`, `index.deriving`). A record written before the next interim answer is due is
+    told when it falls due (`_due`), so the client's silence is the judgement's own: the derivation of one record, or a
+    stretch that derives none. A hung fetch or push, and a judgement that writes no new record, make no progress and
+    send nothing. Nothing is sent once the request's operation has returned (`close`), so no interim answer is written
+    to a connection whose final answer is being written; the lock keeps two from being written at once."""
 
     def __init__(self, send: Callable[[], None]):
         self.send = send
         self.sent = time.monotonic()
         self.fresh = False
+        self.closed = False
+        self.timer: threading.Timer | None = None
+        self.lock = threading.Lock()
 
     def received(self) -> None:
-        self.fresh = True
+        with self.lock:
+            self.fresh = True
 
     def tick(self) -> None:
-        now = time.monotonic()
-        if self.fresh and now - self.sent >= INTERIM_SECONDS:
+        with self.lock:
+            self._look(timed=False)
+
+    def derived(self) -> None:
+        """A record the request wrote that the Derived index did not hold: sent now when an interim answer is due,
+        else when it falls due."""
+        with self.lock:
+            self.fresh = True
+            self._look(timed=True)
+
+    def close(self) -> None:
+        """The request's operation returned: nothing is sent from now on."""
+        with self.lock:
+            self.closed = True
+            if self.timer is not None:
+                self.timer.cancel()
+                self.timer = None
+
+    def _due(self) -> None:
+        with self.lock:
+            self.timer = None
+            self._look(timed=True)
+
+    def _look(self, timed: bool) -> None:
+        """The interim answer sent when progress was made and it is due; when it is not yet due and `timed`, a timer
+        set to look again at that instant. Called with the lock held."""
+        if self.closed or not self.fresh:
+            return
+        left = self.sent + INTERIM_SECONDS - time.monotonic()
+        if left <= 0:
             self.fresh = False
-            self.sent = now
+            self.sent = time.monotonic()
             self.send()
+        elif timed and self.timer is None:
+            self.timer = threading.Timer(left, self._due)
+            self.timer.daemon = True
+            self.timer.start()
 
 
 class Slot:
@@ -250,7 +291,9 @@ class Failure:
 def fetch(git: Git, scope: str, url: str, until: float | None = None, lazy: bool = False,
           pulse: Pulse | None = None) -> Fetch | None:
     """Fetch `scope` from `url` into its store (ADR-33.2.3), creating the store when it is absent: the foreign Ledgers,
-    reset refs and floors whole, then the foreign default branch's tip at depth 1, each landed under `INCOMING` and
+    reset refs and floors whole and with them the foreign fingerprint (`ledger.IDENTITY_REF`, ADR-30.2.1: asked by a
+    pattern, so a repository that holds none fails no fetch, and a ref the pattern brings under another name is
+    dropped), then the foreign default branch's tip at depth 1, each landed under `INCOMING` and
     moved into place only when the configuration at the new tip states no schema other than this build's; a tip that
     states another keeps the store as it was, recorded beside it (`UNREAD`). A fetch that moved the store's refs, or
     kept a tip out, prunes at once the objects no ref reaches, the previous refs it keeps under `PREVIOUS`
@@ -310,7 +353,8 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
                                   "GIT_TRACE_PACKFILE": str(pack)})
     quiet = ("--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-write-commit-graph")
     repository = scope_repository(url)
-    for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES)),
+    for argv in (("fetch", *quiet, repository, *(f"+{prefix}*:{_incoming(prefix)}*" for prefix in LEDGER_PREFIXES),
+                  f"+{ledger.IDENTITY_REF}*:{_incoming(ledger.IDENTITY_REF)}*"),
                  ("fetch", *quiet, "--depth=1", repository, f"+HEAD:{_incoming(TIP_REF)}")):
         for trace in (packet, pack):
             trace.unlink(missing_ok=True)
@@ -336,7 +380,8 @@ def _fetch(git: Git, scope: str, url: str, until: float | None, held_slot: Slot,
         unread.write_text(f"{tip} {schema}\n", "utf-8")
     else:
         unread.unlink(missing_ok=True)
-        after = {"refs/" + name[len(INCOMING):]: oid for name, oid in incoming.items()}
+        after = {name: oid for name, oid in (("refs/" + name[len(INCOMING):], oid) for name, oid in incoming.items())
+                 if name == ledger.IDENTITY_REF or not name.startswith(ledger.IDENTITY_REF)}
         moves = [f"update {name} {oid}" for name, oid in sorted(after.items()) if before.get(name) != oid]
         moves += [f"delete {name}" for name in sorted(before) if name not in after]
         if moves:
@@ -491,6 +536,9 @@ class Foreign:
     refs: dict[str, str]
     digest: str
     index: DerivedIndex
+    identity: str | None = None
+    """The foreign repository's fingerprint as the scope's last fetch brought it (ADR-30.2.1), None where it brought
+    none."""
     state: DesiredState | None = None
     problem: str | None = None
     clone: Path | None = None
@@ -614,7 +662,9 @@ def opened(git: Git, index: DerivedIndex, scope: str) -> Foreign | None:
         return None
     ledgers = _ledgers(read)
     refs = {name[len(ledger.REF_PREFIX):]: oid for name, oid in ledgers.items()}
-    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index, clone=local_clone(git, scope))
+    found = Foreign(scope, held, tip, refs, ledger_digest(ledgers), index, clone=local_clone(git, scope),
+                    identity=ledger.read_identity(held, ledger.IDENTITY_REF)
+                    if ledger.IDENTITY_REF in read else None)
     spec = f"{tip}:{REGISTRIES_FILE}"
     data = held.read_paths([spec])[spec]
     if data is None:

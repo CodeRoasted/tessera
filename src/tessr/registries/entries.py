@@ -22,6 +22,7 @@ records the new locator."""
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
@@ -46,6 +47,8 @@ BOUND = "bound"
 FOLLOWED = "followed"
 RELINKED = "relinked"
 OTHER_KIND = "other-kind"
+RESOLVING = (BOUND, FOLLOWED, RELINKED, OTHER_KIND)
+"""The states of an Entry that resolves: its file or row is in the judged tree and declares its id."""
 PENDING = "pending"
 UNBOUND = "unbound"
 DRAFT = "draft"
@@ -70,7 +73,7 @@ class EntryState:
 
     @property
     def resolves(self) -> bool:
-        return self.state in (BOUND, FOLLOWED, RELINKED, OTHER_KIND)
+        return self.state in RESOLVING
 
     @property
     def declares(self) -> bool:
@@ -360,8 +363,7 @@ def former_declarations(git: Git, registry: Registry, tree: Tree) -> list[Regist
     if tree.commit is None:
         return []
     out: list[Registry] = []
-    log = git.check("log", "--first-parent", "--format=%H", tree.commit, "--", REGISTRIES_FILE).text
-    commits = log.split()
+    commits = git.first_parent_changes(tree.commit, REGISTRIES_FILE)
     for commit, declared in registries_at_many(git, commits).items():
         former = declared.get(registry.key) if declared is not None else None
         if (former is not None and former.prefix in registry.prefixes and relocated(former, registry)
@@ -376,8 +378,8 @@ def reformed_declarations(git: Git, registry: Registry, tree: Tree) -> list[Regi
     if tree.commit is None:
         return []
     out: list[Registry] = []
-    log = git.check("log", "--first-parent", "--format=%H", tree.commit, "--", REGISTRIES_FILE).text
-    for declared in registries_at_many(git, log.split()).values():
+    commits = git.first_parent_changes(tree.commit, REGISTRIES_FILE)
+    for declared in registries_at_many(git, commits).values():
         former = declared.get(registry.key) if declared is not None else None
         if (former is not None and former.is_file and former.prefix in registry.prefixes
                 and not relocated(former, registry) and former.rows != registry.rows
@@ -669,27 +671,92 @@ def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, ind
 
 
 def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex) -> set[str]:
-    """Every row key the registry's file held on the judged tree's first-parent history (`--root`, so a
-    user's `log.showRoot = false` hides nothing), plus the staged file beneath a working tree."""
-    seen: set[str] = set()
-    if tree.commit is not None:
-        cached = index.row_history(tree.commit, registry.path, registry)
-        if cached is None:
-            out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root",
-                            "--raw", "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tree.commit, "--",
-                            registry.path).stdout
-            blobs = sorted({record.new_blob for record in parse_raw(out)
-                            if record.status in ("A", "M", "T") and record.new_mode.startswith("100")})
-            found = git.read_objects(blobs) if blobs else {}
-            cached = sorted({key for blob in blobs if found.get(blob)
-                             for key in index.rows(found[blob][1], registry).keys()})
-            index.save_row_history(tree.commit, registry.path, registry, cached)
-        seen.update(cached)
+    """Every row key the registry's file held on the judged tree's first-parent history (`keys_seen`), plus the staged
+    file beneath a working tree."""
+    seen: set[str] = set(keys_seen(git, registry, tree.commit, index)) if tree.commit is not None else set()
     if isinstance(tree, WorktreeTree):
         staged = index_beneath(git, tree)
         if registry.path in staged.files(registry.path):
             seen.update(index.rows(staged.read(registry.path), registry).keys())
     return seen
+
+
+def keys_seen(git: Git, registry: Registry, tip: str, index: DerivedIndex) -> list[str]:
+    """Every row key the registry's file held on the first-parent history of `tip` (`--root`, so a user's
+    `log.showRoot = false` hides nothing), sorted: a fold over the chain, `keys_seen(c) = keys(file at c) ∪
+    keys_seen(first parent of c)`, so the record of the nearest commit of the chain that changed the file and has one
+    (`DerivedIndex.row_history`) is that commit's whole answer, and only the versions after it are read; the record is
+    then kept at the newest commit that changed the file, whose answer is `tip`'s, and at `tip`, whose record answers
+    without the walk. A version's keys are those of its row table (`DerivedIndex.rows`), the table the identity of a
+    row's history reads of the same versions. The records are keyed by the clone's shallow and grafts files too
+    (`history_digest`), which cut the history the fold reads."""
+    cut = history_digest(git)
+    held = index.row_history(tip, registry.path, registry, cut)
+    if held is not None:
+        return list(held)
+    out = git.check("--no-replace-objects", "log", "--first-parent", "--diff-merges=first-parent", "--root", "--raw",
+                    "--no-renames", "--no-abbrev", "-z", "--format=%x01%H", tip, "--", registry.path).stdout
+    found = keys_folded(git, registry, changes_by_commit(out, registry.path), cut, index)
+    index.save_row_history(tip, registry.path, registry, cut, found)
+    return found
+
+
+def keys_folded(git: Git, registry: Registry, changes: list[tuple[str, str | None]], cut: str,
+                index: DerivedIndex) -> list[str]:
+    """`keys_seen` over `changes`, the commits of a first-parent chain that changed the registry's file, newest first,
+    each with the blob it left there (`changes_by_commit`), as the clone reads the chain (`cut`)."""
+    if not changes:
+        return []
+    found: set[str] = set()
+    newer = changes
+    for at, (commit, _) in enumerate(changes):
+        held = index.row_history(commit, registry.path, registry, cut)
+        if held is not None:
+            found.update(held)
+            newer = changes[:at]
+            break
+    blobs = sorted({blob for _, blob in newer if blob is not None})
+    read = git.read_objects(blobs) if blobs else {}
+    for blob in blobs:
+        if read.get(blob):
+            found.update(index.rows(read[blob][1], registry).keys())
+    if newer:
+        index.save_row_history(changes[0][0], registry.path, registry, cut, sorted(found))
+    return sorted(found)
+
+
+def changes_by_commit(out: bytes, path: str) -> list[tuple[str, str | None]]:
+    """The commits of a `git log --format=%x01%H --raw -z` of `path`, newest first, each with the blob of the regular
+    file it left at `path` (an add, a change or a type change to one), None where it left none."""
+    changes: list[tuple[str, str | None]] = []
+    tokens = out.split(b"\0")
+    index = 0
+    while index < len(tokens):
+        token = tokens[index].lstrip(b"\n")
+        if token.startswith(b"\x01"):
+            changes.append((token[1:].decode("ascii"), None))
+            index += 1
+            continue
+        if token.startswith(b":") and index + 1 < len(tokens) and changes:
+            _, new_mode, _, new_blob, status = token[1:].decode("ascii").split()[:5]
+            if tokens[index + 1].decode("utf-8", "surrogateescape") == path and status in ("A", "M", "T") \
+                    and new_mode.startswith("100"):
+                changes[-1] = (changes[-1][0], new_blob)
+            index += 2
+            continue
+        index += 1
+    return changes
+
+
+def history_digest(git: Git) -> str:
+    """The SHA-256 of the clone's shallow file and of its grafts file, each empty when absent: what cuts the history a
+    `git log` reads."""
+    digest = hashlib.sha256()
+    for name in ("shallow", "info/grafts"):
+        path = git.git_path(name)
+        data = path.read_bytes() if path.is_file() else b""
+        digest.update(len(data).to_bytes(8, "big") + data)
+    return digest.hexdigest()
 
 
 def places(judgements: dict[str, Judgement]) -> Callable[[str, int], str | None]:

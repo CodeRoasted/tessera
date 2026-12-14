@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
-from .runtime import remove_tree
+from .runtime import remove, remove_tree
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -634,6 +634,39 @@ class Git:
             return self._remotes()
         return list(scope.remembered((self.reader_key, "remotes"), self._remotes))
 
+    def first_parent_changes(self, commit: str, path: str) -> list[str]:
+        """The commits of `commit`'s first-parent history that change `path`, newest first (`git log --first-parent
+        --format=%H <commit> -- <path>`). Named by a full object id (`_FULL_ID`), `commit`'s answer depends only on the
+        objects and this view's options, so a request asks git once (`Scope.remembered`): every Registry judged at one
+        commit reads the history of its configuration, once per judgement. A ref name is asked each time."""
+        def logged() -> list[str]:
+            return self.check("log", "--first-parent", "--format=%H", commit, "--", path).text.split()
+
+        scope = _SCOPE.get()
+        if scope is None or not _FULL_ID.fullmatch(commit):
+            return logged()
+        return list(scope.remembered((self.reader_key, "first-parent-changes", commit, path), logged))
+
+    def git_path(self, name: str) -> Path:
+        """The path of `$GIT_DIR/<name>` as git resolves it (`git rev-parse --git-path`: a linked worktree's own file
+        or the common directory's), absolute. Where a file lives never changes while a request runs, so a request asks
+        git once per name (`Scope.remembered`); asked each time outside one."""
+        def resolved() -> Path:
+            path = Path(self.check("rev-parse", "--git-path", name).text.strip())
+            return path if path.is_absolute() else Path(self.worktree) / path
+
+        scope = _SCOPE.get()
+        return resolved() if scope is None else scope.remembered((self.reader_key, "git-path", name), resolved)
+
+    def is_shallow(self) -> bool:
+        """Whether the clone is shallow (`git rev-parse --is-shallow-repository`), asked once per request
+        (`Scope.remembered`): no request deepens or shallows the clone; asked each time outside one."""
+        def asked() -> bool:
+            return self.check("rev-parse", "--is-shallow-repository").text.strip() == "true"
+
+        scope = _SCOPE.get()
+        return asked() if scope is None else scope.remembered((self.reader_key, "shallow"), asked)
+
     def _remotes(self) -> list[Repository]:
         named = []
         for line in self.check("remote").text.splitlines():
@@ -875,6 +908,8 @@ OBJECT_NAME = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})(?![0-9a-f])(?:\^\{(?:bl
 then optionally `:<path>`. Never a ref name, `HEAD`, an abbreviated id or an index path: its answer depends only on
 the objects the repository holds and on the replace view."""
 _ID_LENGTHS = {40: hashlib.sha1, 64: hashlib.sha256}
+_FULL_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+"""A full object id, the one name of a commit whose history a request may remember (`Git.first_parent_changes`)."""
 READER_EXIT_SECONDS = 5.0
 """How long a reader whose input is closed is given to exit before it is ended and the request fails (ADR-29.2.2)."""
 INLINE_QUESTIONS_BYTES = 512
@@ -1327,7 +1362,9 @@ class _Reader:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
 
     def _said(self) -> str:
-        """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `."""
+        """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
+        deletion waits as `runtime.remove` does: on Windows a git just ended with its tree (`_end_tree`) can hold the
+        file a moment longer (`PermissionError [WinError 32]`, hosted windows-2025, 2026-12-13)."""
         if self._stderr is None:
             return NO_OUTPUT
         path, self._stderr = self._stderr, None
@@ -1335,7 +1372,7 @@ class _Reader:
             with open(path, "rb") as err:
                 data = err.read()
         finally:
-            os.unlink(path)
+            remove(Path(path))
         said = [line.strip() for line in _lines(data) if line.strip()]
         return f"git said: {' | '.join(said)}" if said else NO_OUTPUT
 

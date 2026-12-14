@@ -30,7 +30,7 @@ from ..registries.entries import REMOVED, RETIRED, EntryState, places, removal_a
 from ..registries.ledger import ACTIVE, VACATED
 from ..registries.trees import WORKTREE, Tree
 from . import check, ignore, naming
-from .brief import Cited, Graph, LinkEdge, Span, lead_paragraph, row_meaning
+from .brief import NAMED, Cited, Graph, LinkEdge, Span, lead_paragraph, row_meaning
 from .citations import (Citation, ForeignCitation, ForeignName, NameCitation, cited, other_width, padded_line,
                         padded_pattern, rewrite, scan_line, scope_key, token_pattern)
 from .resolution import global_row
@@ -615,34 +615,39 @@ def citations(graph: Graph, path: str, units: str, reach: check.Reach, definitio
     return served(classification(graph, path, units, reach), definitions)
 
 
-def citers(graph: Graph, address: str, include_declaration: bool, units: str) -> dict[str, Any]:
+def citers(graph: Any, address: str, include_declaration: bool, units: str) -> dict[str, Any]:
     """References: every citation of the address or of an address inside it (the brief's citers, its link
     edges included), by path (UTF-8 bytes), line, column, each with its `kind`, `address`, `name` or `link`, a name's
     with its `span` as written, at its token's range (`Lines.token`); with
     `include_declaration`, the node's own first line first, a global entry's its definition site, its declaring row's
-    line (`opening`)."""
-    lines = Lines(graph.tree)
-    found = sorted(graph.citations_of(address), key=lambda citation: (_by_bytes(citation.path), citation.line,
-                                                                     citation.start))
+    line (`opening`). Composed over either source of a Judged tree (ADR-30.2.6): a citer's token range
+    (`token_range`) and the declaration's site (`declaration_of`) are the source's."""
+    found = sorted(graph.citations_of(address), key=lambda citation: (_by_bytes(citation.path), citation.line or 0,
+                                                                     citation.start or 0))
     out = []
     for citation in found:
         item = {"path": citation.path, "address": citation.address, "kind": citation.kind,
-                "range": lines.token(citation, units)}
-        if isinstance(citation, NameCitation):
+                "range": graph.token_range(citation, units)}
+        if citation.kind == NAMED:
             item["span"] = citation.span
         out.append(item)
-    declaration = None
-    if include_declaration and graph.is_global(address):
+    return {"address": address, "declaration": graph.declaration_of(address) if include_declaration else None,
+            "citers": out}
+
+
+def declaration_of(graph: Graph, address: str) -> dict[str, Any] | None:
+    """Where the node at `address` is declared in a clone's tree: a global entry's definition site, its declaring
+    row's line (`opening`); any other node's own first line; None for a node the tree does not show."""
+    if graph.is_global(address):
         opened = opening(graph, address)
-        if opened is not None:
-            site = opened[1]
-            declaration = {"path": site[0], "address": address, "range": {"line": site[1], "start": 0, "end": 0}}
-    elif include_declaration:
-        span = graph.span_of(address)
-        if span is not None:
-            declaration = {"path": span.path, "address": span.address,
-                           "range": {"line": span.line, "start": 0, "end": 0}}
-    return {"address": address, "declaration": declaration, "citers": out}
+        if opened is None:
+            return None
+        site = opened[1]
+        return {"path": site[0], "address": address, "range": {"line": site[1], "start": 0, "end": 0}}
+    span = graph.span_of(address)
+    if span is None:
+        return None
+    return {"path": span.path, "address": span.address, "range": {"line": span.line, "start": 0, "end": 0}}
 
 
 def _children(spans: list[Span], address: str) -> list[Span]:
