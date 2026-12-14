@@ -752,6 +752,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **A card has an answer.** An Address `allow` keeps as a card answers `resolve` and `brief` with the card's fields and
   the sentence "its text is not in this knowledge base", `list` lists it with its state, and the hint names it by its
   Address and title. A card's Registry is in `registries` only when the view shows a node of it.
+  *Amended* on 2026-12-14 (decided): **where the sentence stands.** A card's `brief` holds `node.text` `null`, never
+  `""`, which would claim an empty body, and `node.text_absent`, the sentence; its `resolve` holds `text_absent` beside
+  its `path` `null`, which the sentence explains. The key is in no other answer, and in no answer of a clone. A
+  retired Entry's card under `history = false` answers the same. `citers` of a card lists the citations of it that
+  stand in shown text, the edges `allow` keeps; "no citers" in the table above means that the file holds none of the
+  withheld Entry's own. The command prints the sentence where a brief prints the text. **What breaks if this is
+  wrong:** with `""` and no sentence, an agent reads a withheld Entry as one its author left empty.
 - **`tessr status` over an import** answers `"mode": "knowledge-base"`, the folder, and each part with its file, scope,
   scope as exported, publisher (the team whose key verified it, or `trusted`), repository, fingerprint, commit, date,
   view, `withholds` and export verdict, then each file the import refused with its code.
