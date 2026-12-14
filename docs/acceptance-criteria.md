@@ -12049,10 +12049,11 @@ Decided, not built: `find` over an imported Knowledge base, which the engine ser
   an export is refused `E-KB-CHECK` where `check` finds anything, and the query is compared at that commit in both;
   a query whose Registry argument names no Registry of the file, a key never declared or a path, answers as the next
   bullets say, and is outside the equality.
-- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache` and `tessr list
-  decisions` over the import are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge
-  base, never declared in its repository or shown by nothing of the file's view, the `next:` naming the file's
-  registries by key and prefix; `tessr find docs/adr` answers as in the clone.
+- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache`, `tessr find
+  docs/nothing`, `tessr find .hidden`, `tessr status decisions` and the door's `list` of `decisions` over the import
+  are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge base, never declared in its
+  repository or shown by nothing of the file's view, its `found` the argument between double quotes, the `next:`
+  naming the file's registries by key and prefix; `tessr find docs/adr` answers as in the clone.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
   - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
   - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes

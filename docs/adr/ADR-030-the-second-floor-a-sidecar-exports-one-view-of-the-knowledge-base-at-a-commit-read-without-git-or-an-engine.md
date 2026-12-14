@@ -718,12 +718,16 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **`find` over an import is the engine's** (ADR-36.2.10), over the roots and fields the file shows, under the one work
   budget ADR-36 states for both sources.
   *Amended* on 2026-12-14 (decided): **what `find` answers of what the file does not show.**
-  - **A Registry the file shows nothing of is answered as what the file does not hold**, in `find` and in `list`,
-    whatever the view: `E-KB-ABSENT`, with the sentence "<argument> is no registry of this knowledge base: its
-    repository never declared it, or this file's view shows nothing of it", its `next:` naming the registries the
-    file shows, by key and prefix. The clone's `E-FIND-REGISTRY`, "no registry <key> is declared", would be false of
-    a withheld Registry, and a code that differed between the two would tell a reader that the file withholds.
-    A query that names no Registry, several, or a path the file shows keeps the clone's `E-FIND-REGISTRY`.
+  - **A Registry the file shows nothing of is answered as what the file does not hold**, in `find`, in `tessr status
+    <registry>` and in the door's `list`, whatever the view: `E-KB-ABSENT`, with the sentence "<argument> is no registry
+    of this knowledge base: its repository never declared it, or this file's view shows nothing of it", its `next:`
+    naming the registries the file shows, by key and prefix. The clone's `E-FIND-REGISTRY`, "no registry <key> is
+    declared", would be false of a withheld Registry, and a code that differed between the two would tell a reader that
+    the file withholds. A query that names no Registry, several, or a path the file shows keeps the clone's
+    `E-FIND-REGISTRY`.
+    *Amended* on 2026-12-14 (decided): the refusal writes its argument in each field as the clone's refusal of the
+    same argument writes it, the message bare and `found` between double quotes as `E-FIND-REGISTRY`'s does, so the
+    two differ by their sentence alone.
   - **A path the file does not show is no path.** The file holds the paths of the nodes it shows and no list of the
     repository's files, which would describe what a view withholds; a word that is no shown path and no shown
     Registry is the absent Registry above, where a clone says that it is a path and names grep, which has nothing
