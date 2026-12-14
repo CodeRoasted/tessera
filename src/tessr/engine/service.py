@@ -1917,7 +1917,7 @@ class Service:
         (ADR-26.2.4 as amended on 2026-12-08, ADR-8.2): its counter the projection's, `"projected": true`; where the
         projection leaves it undecided, its counter null and `next` the one `check` gives its `E-CHECK-LEDGER`, the
         first such Registry's in key order."""
-        state, view, observed = self._observed(refresh)
+        state, view, observed, listed = self._observed(refresh)
         read = ledger.read_heads(self.git, [view[key] for key in state.registries if view.get(key) is not None])
         heads = {key: read[view[key]] if view.get(key) is not None else None for key in state.registries}
         checked_commit, checked_branch = movesfile.head_and_branch(self.git)
@@ -1965,7 +1965,7 @@ class Service:
                             + self._view_notices(state, heads)), **self._moves_waiting(state),
                 "configuration": self._configuration(state),
                 **self._status_next(state, projection, unfetched, "tessr status"),
-                **ledger.floor_notices(self.allocator(state).floor_refs())}
+                **ledger.floor_notices(self.allocator(state).floor_refs(listed))}
 
     def _pending(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> list[str]:
         """The key of the Registry each grant `tessr sync` would make in `tree` falls in, against `heads`, once per
@@ -2003,17 +2003,20 @@ class Service:
             writers.append(state.names)
         return self._refuse_floors(state, writers)
 
-    def _observed(self, refresh: Refresh | None) -> tuple[DesiredState, dict[str, str], bool]:
-        """The desired state `status` reads, its Ledger view as last fetched, and whether the run's own fetch shows the
-        ledgers were fetched (ADR-26.2.4 as amended on 2026-12-08): `refresh`, the CLI door's lazy fetch, run once when
-        nothing else shows it (`checking.fetched`), both read again after a fetch that answered; never from another
+    def _observed(self, refresh: Refresh | None) -> tuple[DesiredState, dict[str, str], bool, dict[str, str]]:
+        """The desired state `status` reads, its Ledger view as last fetched, whether the run's own fetch shows the
+        ledgers were fetched (ADR-26.2.4 as amended on 2026-12-08), and the listing of the view that Ledger view was
+        read from (`Allocator.view_refs`), which holds its floor refs too: `refresh`, the CLI door's lazy fetch, run once
+        when nothing else shows it (`checking.fetched`), all read again after a fetch that answered; never from another
         door."""
         state = self.desired()
-        view = self.allocator(state).local_view()
+        refs = self.allocator(state).view_refs()
+        view = self.allocator(state).local_view(refs)
         if refresh is None or checking.fetched(state, view) or refresh() is None:
-            return state, view, False
+            return state, view, False, refs
         state = self.desired()
-        return state, self.allocator(state).local_view(), True
+        refs = self.allocator(state).view_refs()
+        return state, self.allocator(state).local_view(refs), True, refs
 
     def _status_next(self, state: DesiredState, projection: checking.Projection | None, unfetched: bool,
                      again: str) -> dict[str, str]:
