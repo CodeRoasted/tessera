@@ -76,7 +76,7 @@ from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
-                                head_commit, is_shallow)
+                                head_commit)
 from .connections import capacity
 
 if TYPE_CHECKING:
@@ -2210,9 +2210,18 @@ class Service:
         return {"valid": True, "source": source}
 
     def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
-        return identity.CitationJudge(
-            self.history_git, self.index, state, heads,
-            lambda registry, tree: judge(self.history_git, registry, heads[registry.key], tree, self.index))
+        """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
+        (`checking.run`): the judge asks for a Registry's judgement of a tree (a `HEAD` commit's, the index beneath a
+        judged working tree) once per cited entry it reads there."""
+        judged: dict[tuple[str, Tree], Judgement] = {}
+
+        def judge_tree(registry: Registry, tree: Tree) -> Judgement:
+            slot = (registry.key, tree)
+            if slot not in judged:
+                judged[slot] = judge(self.history_git, registry, heads[registry.key], tree, self.index)
+            return judged[slot]
+
+        return identity.CitationJudge(self.history_git, self.index, state, heads, judge_tree)
 
     def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> identity.Report:
         """The identity of cited sections in `tree`; a citation that cannot be judged (a shallow
@@ -2858,7 +2867,7 @@ class Service:
         outcome = checking.run(self.git, self.index, tree_label, False, self._cache, self._ledgers_read, reach=reach)
         if reach.stop is not None:
             raise TesseraError(outcome.errors)
-        if is_shallow(self.git):
+        if self.git.is_shallow():
             raise TesseraError(checking.shallow_refusal(self.git, tree_label, None).errors)
         tree, state, configuration = self._configured(reach)
         coordinate = outcome.coordinate

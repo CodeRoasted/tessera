@@ -93,7 +93,7 @@ from ..registries.entries import (BOUND, FOLLOWED, PENDING, recorded_at, RELEASE
 from ..registries.index import DerivedIndex
 from ..registries.names import (Creation, NamesJudgement, changed_entries, default_declared, judge_names,
                                 name_errors, name_key, projected_only)
-from ..registries.trees import (DEFAULT, CommitTree, Tree, by_prefix, head_commit, is_shallow, open_tree, parse_raw,
+from ..registries.trees import (DEFAULT, CommitTree, Tree, by_prefix, head_commit, open_tree, parse_raw,
                                 shallow_short_of, WorktreeTree)
 from . import baseline as baselines, identity, ignore, naming, released, rollout, scopes as foreign_scopes, suggestions
 from .citations import (TESSERA_DIR, Citation, CitationTable, Conflict, ForeignCitation, NameCitation, Width, citation_table,
@@ -2393,7 +2393,7 @@ class Reach:
         """Whether the clone's shallow boundary cuts the history from the judged tree's commit down to the Desired
         state's horizon (`shallow_short_of`, ADR-6.2): a shallow clone fetched down to the horizon is judged as a full
         one; with no horizon, or no configuration read, every shallow clone is refused."""
-        if not is_shallow(self.git):
+        if not self.git.is_shallow():
             return False
         tree, state = self.configured[0], self.configured[1]
         tip = tree.commit if tree is not None and tree.commit is not None else (state.coordinate if state else None)

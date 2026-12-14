@@ -324,7 +324,7 @@ def declared_baselines(git: Git, desired: str) -> list[str]:
     """Every value `[identity] baseline` held on the default branch's first-parent history to `desired`, newest
     declaration first, each once: the earlier identity baselines a line credited to another boundary is attributed
     under (ADR-6.2, the merge case)."""
-    commits = git.check("log", "--first-parent", "--format=%H", desired, "--", REGISTRIES_FILE).text.split()
+    commits = git.first_parent_changes(desired, REGISTRIES_FILE)
     found = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
     out: list[str] = []
     for commit in commits:
