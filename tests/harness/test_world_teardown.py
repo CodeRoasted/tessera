@@ -7,6 +7,7 @@ answer past a shortened deadline, which a slower machine only lengthens."""
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -22,7 +23,7 @@ from support.serving import local_clone, serve_in_thread
 from support.world import (SRC, WAIT_SECONDS, World, engines_left, knowledge_engines_left, starts_in_flight, within,
                            write_lf)
 from tessr.doors.client import SHUTDOWN_PATH, Client
-from tessr.foundation.lock import held
+from tessr.foundation.lock import held, open_lock, try_lock
 
 # Takes the clone's engine lock, says so, and holds it until its standard input closes. No endpoint: it answers nothing.
 HOLDER = """
@@ -307,6 +308,40 @@ def test_an_engine_an_in_process_client_spawns_is_in_flight_before_its_interpret
         f"what stop_all read at each creation of the engine's process: {seen}")
     waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
     assert client.engine_running(), "the spawned engine never served its clone"
+
+
+def test_a_start_handed_from_its_spawn_record_to_its_own_between_two_reads_is_still_in_flight(tmp_path, monkeypatch):
+    """Hosted run 49297747367's leak (part 5; EX-38's completion starts an engine it does not wait for): an engine
+    hands its start from its spawn record to its own, locking `<pid>.lock` then deleting `<token>.spawned`
+    (`ENGINE_STARTS_SHIM`). A reading of its own records first, then the spawn records, that falls across the hand-over
+    reads neither, so the stop that follows finds no engine and the engine serves past it. Made rather than waited
+    for: the hand-over is made right after the reading's first look at the folder, whichever records it looks at."""
+    starts = tmp_path / "engine-starts"
+    starts.mkdir()
+    spawned = starts / "token.spawned"
+    spawned.touch()
+    own: list[int] = []
+    glob = Path.glob
+    looks: list[str] = []
+
+    def looked(self, pattern, *rest, **options):
+        found = list(glob(self, pattern, *rest, **options))
+        looks.append(pattern)
+        if len(looks) == 1:
+            own.append(open_lock(starts / "4242.lock"))
+            assert try_lock(own[0])
+            spawned.unlink()
+        return iter(found)
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "glob", looked)
+            read = starts_in_flight(starts)
+        assert len(looks) == 2 and read in (["4242"], ["token.spawned"], ["4242", "token.spawned"]), (
+            f"a start handed over between the reading's looks {looks}: {read}")
+    finally:
+        for fd in own:
+            os.close(fd)
 
 
 def test_every_sitecustomize_the_tests_write_records_engine_starts():
