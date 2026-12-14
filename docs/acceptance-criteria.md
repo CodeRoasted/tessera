@@ -1487,9 +1487,10 @@ exits 0; the legacy `initialize` refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
-The engine's endpoint table declares the MCP door's endpoints as twelve rows, each a read whatever its body:
+The engine's endpoint table declares the MCP door's endpoints as thirteen rows, each a read whatever its body:
 `GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/find`, `POST /v1/validate`, `POST /v1/resolve`,
-`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `GET /v1/door` and `POST /v1/door/admit`. A request carrying
+`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `POST /v1/hint` (AC-321), `GET /v1/door` and
+`POST /v1/door/admit`. A request carrying
 `X-Tessera-Door: mcp` to any other method and path is refused `E-MCP-READONLY`, whatever its body, and queues nothing:
 each other row of the table, and a path the engine does not serve. After those refusals, and after a scripted session
 calling every tool, the working tree, the git index, every ref and the runtime state are byte-unchanged.
@@ -7238,8 +7239,6 @@ the configuration and the block on the default branch:
 
 ## AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
 
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
-
 On a clone whose default branch admits `claude-code` to the MCP door, with a Global registry declaring `Ledger`, an
 Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mcp --client claude-code`:
 
@@ -7257,8 +7256,6 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
   header, `E-MCP-READONLY`.
 
 ## AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id
-
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
 
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never

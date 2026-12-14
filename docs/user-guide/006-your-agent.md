@@ -164,7 +164,8 @@ Try it by hand with `tessr system hint "<a sentence naming something you declare
 
 ## 4. The MCP door
 
-Through the MCP door, `tessr system mcp`, an agent reads what `tessr resolve`, `tessr brief` and `tessr check` answer.
+Through the MCP door, `tessr system mcp`, an agent reads what `tessr system hint`, `tessr resolve`, `tessr brief` and
+`tessr check` answer.
 The door never writes, never fetches and never takes a number. Started in a folder above your clone, it reads the one
 clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
@@ -172,6 +173,7 @@ Its tools, in the order `tools/list` lists them:
 
 | Tool | Answers |
 |---|---|
+| `hint` | the Prompt hint for the user's message: the declared addresses and names it mentions, with their titles, never a document's text; for a host that runs no hook |
 | `resolve` | the file and lines of one Address |
 | `cites` | what an Address cites |
 | `citers` | what cites an Address |

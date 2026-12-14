@@ -16,7 +16,7 @@ must never change shared state, and must be closable at once without stopping th
   Tessera clone 1 or 2 levels below it, every path of its answers written from that folder, and serves none where there
   are several (ADR-37.2.1).
 - **Eight read-only tools**: `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list` and `kinds` (RUL-113;
-  `hint` by RUL-157, decided, not built), listed in that order, annotated read-only and idempotent; `kinds` lists every
+  `hint` by RUL-157, built on 2026-12-14), listed in that order, annotated read-only and idempotent; `kinds` lists every
   declared Registry and the Address forms it serves, `list` every allocated number of one Registry with its title and
   state, so an agent navigates by Address and never needs a path. A refusal is a tool result with `isError: true`
   carrying the diagnostic in the one message shape. `brief` takes `short`, the short brief (ADR-10). `hint` takes
@@ -36,7 +36,7 @@ must never change shared state, and must be closable at once without stopping th
   maps to `POST /v1/kb/import` with `{"path"}` and is refused `E-KB-IN-CLONE` in a clone. Outside a clone the door
   serves a knowledge folder with the same ten tools (ADR-30.2.6, ADR-30.2.7), and `hint` and `find` are built in the
   same stage.
-- **The pointer-first habit** (RUL-157; decided, not built), carried where each client reads it, since none reads
+- **The pointer-first habit** (RUL-157; built on 2026-12-14), carried where each client reads it, since none reads
   every carrier (AC-322):
   - **`hint`'s description**, which every MCP client shows its agent, fixed text: "Call this first, with the user's
     message as text. It returns the declared addresses and names the message mentions, each with its title and why
