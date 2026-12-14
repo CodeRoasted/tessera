@@ -1,4 +1,4 @@
-# EX-draft-a13b48-2 — tessr kb merge
+# EX-48 — tessr kb merge
 
 ## 1. Setup
 

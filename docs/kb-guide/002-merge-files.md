@@ -1,4 +1,4 @@
-# KBG-draft-a13b48-1 — Merge files
+# KBG-2 — Merge files
 
 Each repository exports its own Knowledge base file. To read several repositories as one, put their files in one
 knowledge folder with a trust file, and merge them: `tessr kb merge` writes one file that keeps each repository's file
