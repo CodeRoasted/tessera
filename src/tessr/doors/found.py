@@ -1,5 +1,6 @@
 """The text `tessr find` prints (ADR-36.2.5, ADR-36.2.6): a plan's declarations, the rows of the stages, then each hit
-on a line of its place, Address, kind, depth, state, field values, path and lines, with its text under it."""
+on a line of its place, Address, kind, depth, state, field values, path and lines (the path alone where its source
+names no line), with its text under it."""
 
 from __future__ import annotations
 
@@ -89,7 +90,7 @@ def _hit_lines(hit: dict[str, Any]) -> list[str]:
     for name, field in hit["fields"].items():
         value = "not written" if field["value"] is None else field["value"]
         said.append(f"{name}: {value}" + (" (off shape)" if field["off_shape"] else ""))
-    said.append(f"{hit['path']}:{hit['lines'][0]}-{hit['lines'][1]}")
+    said.append(hit["path"] if hit["lines"] is None else f"{hit['path']}:{hit['lines'][0]}-{hit['lines'][1]}")
     lines = [f"{hit['n']}  " + " · ".join(said)]
     if hit["text"]:
         lines += [f"    {line}" if line else "" for line in hit["text"].split("\n")]

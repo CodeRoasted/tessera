@@ -120,8 +120,9 @@ class Part:
 class Entry:
     """One allocated number of a Registry, as `list` answers it: its number, Address, state in the tree, successor,
     title and path; its parts, the Entry's own first, in the order of their bytes; the first line of each declared
-    field it writes; and its file's bytes and lines. An Entry the tree holds no text of has no part, no field, no
-    path, no bytes and no lines."""
+    field it writes; its file's bytes and lines; and whether those lines are its file's, which a source that serves
+    a text cut from its file cannot state (ADR-30.2.5), its hits then naming no lines. An Entry the tree holds no
+    text of has no part, no field, no path, no bytes and no lines."""
 
     number: int
     address: str
@@ -133,6 +134,7 @@ class Entry:
     fields: dict[str, Field]
     data: bytes | None
     lines: Sequence[SourceLine] | None
+    located: bool = True
 
 
 class Source(Protocol):
@@ -899,11 +901,13 @@ def _hit(query: Query, entry: Entry, at: int, passage: Passage | None, matched: 
     if matched is not None:
         hit["matched"] = list(matched)
     if passage is None:
-        return {**hit, "lines": [part.line, part.line], "text": None if query.listed else "", "cut": False}
-    if query.listed:
-        return {**hit, "lines": [passage.first, passage.last], "text": None, "cut": False}
-    text, lines, cut = _shown(query, entry, passage)
-    return {**hit, "lines": lines, "text": text, "cut": cut}
+        shown: dict[str, Any] = {"lines": [part.line, part.line], "text": None if query.listed else "", "cut": False}
+    elif query.listed:
+        shown = {"lines": [passage.first, passage.last], "text": None, "cut": False}
+    else:
+        text, lines, cut = _shown(query, entry, passage)
+        shown = {"lines": lines, "text": text, "cut": cut}
+    return {**hit, **shown, **({} if entry.located else {"lines": None})}
 
 
 def _ranked(query: Query, found: list[_Found], source: Source) -> tuple[list[_Found], int, int | None]:

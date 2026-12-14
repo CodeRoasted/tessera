@@ -248,6 +248,20 @@ def test_ac332_a_list_and_the_kinds_of_a_view_hold_only_what_it_shows(world):
     assert code_of(withheld) == "E-KB-ABSENT", withheld.value
 
 
+def test_ac332_find_answers_no_hit_of_a_withheld_entry_and_counts_the_shown_entries_alone(world):
+    folder = world.folder("view-find", [world.view], world.trusting())
+    query = ("find", {"registry": "adr", "words": ["secret", "plan"]})
+    listed, found = world.ask(folder, ("list", {"registry": "adr"}), query)
+    _, (in_clone,) = kbimport.session(world.box, world.clone, [query])
+    assert "ADR-2" in [hit["entry"] for hit in in_clone.value["hits"]], "the clone finds the withheld decision"
+    assert not found.refused and found.value["hits"] == [], found.value
+    shown = [entry["state"] for entry in listed.value["entries"]]
+    registry = found.value["stages"][0]
+    assert registry["entries"] == len(shown) == 2 and sum(registry["by_state"].values()) == len(shown), registry
+    assert in_clone.value["stages"][0]["entries"] == 3, in_clone.value["stages"][0]
+    assert all(row["entries"] <= len(shown) for row in found.value["stages"]), found.value["stages"]
+
+
 def test_the_import_tool_adds_a_file_until_the_engine_stops_and_refuses_a_second_part(world):
     folder = world.folder("by-hand", [], world.trusting())
     signature = kbimport.manifest_of(world.whole).with_name(kbimport.manifest_of(world.whole).name + ".sig")

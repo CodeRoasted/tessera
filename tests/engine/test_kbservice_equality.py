@@ -51,6 +51,12 @@ as AC-332 answers it, where the clone names a counter or suggests."""
 CLI_BRIEFS = ("ADR-1", "Ledger", "JOB-2")
 
 
+FINDS = ({"regex": ".", "list": True}, {"words": ["ledger", "vault", "plan", "decision"], "any": True, "list": True},
+         {"words": ["ledger"]})
+"""The `find` queries asked of each Registry, the Global one included: the score of a word query counts the passages
+of every Registry, the names among them."""
+
+
 def calls(commit: str | None) -> list[tuple[str, dict[str, Any]]]:
     """Every call compared, `tree` the commit over the clone and left out over the import, which holds one tree."""
     tree = {} if commit is None else {"tree": commit}
@@ -61,6 +67,7 @@ def calls(commit: str | None) -> list[tuple[str, dict[str, Any]]]:
                 ("citers", {"address": address}), ("brief", {"address": address, **tree}),
                 ("brief", {"address": address, "short": True, **tree})]
     out += [("brief", {"address": name, **tree}) for name in NAMES]
+    out += [("find", {"registry": key, **query, **tree}) for key in REGISTRIES for query in FINDS]
     return out
 
 
@@ -145,7 +152,7 @@ def test_ac333_every_tool_answers_over_the_import_what_it_answers_over_the_clone
                              f"{one}\n  import ({'refused' if imported.refused else 'answered'}): {two}")
     assert not different, (f"{len(different)} of {len(asked)} calls answer differently over the import, outside the "
                            "stated fields:\n" + "\n".join(different))
-    assert len(asked) == 1 + len(REGISTRIES) + 5 * len(ADDRESSES) + len(NAMES)
+    assert len(asked) == 1 + len(REGISTRIES) + 5 * len(ADDRESSES) + len(NAMES) + len(REGISTRIES) * len(FINDS)
 
 
 def test_an_answer_over_the_import_is_stamped_with_its_part_and_the_parts_commit(both):

@@ -230,13 +230,13 @@ class Imported:
         root = self.nodes[self.roots[address]]
         if root.get("text_at") is None:
             return None
-        served = self._served(root)
+        served = self.served(root)
         node = self.nodes[address]
         if node["parent"] is not None:
             served = served[node["within"][0]:node["within"][1]]
         return served.decode("utf-8")
 
-    def _served(self, root: dict[str, Any]) -> bytes:
+    def served(self, root: dict[str, Any]) -> bytes:
         """The bytes of `text.md` the file serves for the root line `root`, which holds a text."""
         return self.part.text[root["text_at"]:root["text_at"] + root["text_bytes"]]
 
@@ -392,7 +392,7 @@ class Imported:
         root = self.nodes[citation.root]
         if root.get("text_at") is None:
             return None
-        text = self._served(root)
+        text = self.served(root)
 
         def column(at: int) -> int:
             start = text.rfind(b"\n", 0, at) + 1
@@ -565,5 +565,5 @@ class Imported:
                      and not self.is_global(node["address"])]
             self._titles = hints.Titles(
                 self.slugs, [(node["address"], node["title"]) for node in roots if node["title"]],
-                [hints.sets_of(self._served(node), self.slugs) for node in roots if node.get("text_at") is not None])
+                [hints.sets_of(self.served(node), self.slugs) for node in roots if node.get("text_at") is not None])
         return self._titles

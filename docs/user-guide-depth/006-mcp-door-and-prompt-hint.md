@@ -679,7 +679,7 @@ cache directory, in `tessera/kb/`.
 
 | Tool | Over an import |
 |---|---|
-| `hint`, `resolve`, `cites`, `citers`, `brief`, `list`, `kinds` | answer from the file, as in a clone at the file's commit |
+| `hint`, `resolve`, `cites`, `citers`, `brief`, `list`, `kinds`, `find` | answer from the file, as in a clone at the file's commit |
 | `check` | refused `E-KB-READONLY`: each part was judged when it was exported |
 | `import` | adds the file at `path` under the trust file's rule, until the engine stops, and writes no file |
 
@@ -692,6 +692,7 @@ cache directory, in `tessera/kb/`.
   `why` is that refusal's reason.
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
+- A `find` hit in a document the file's view cut names its file and no line, as `resolve` names no line range there.
 - With two files or more admitted, the engine serves none of them and names each `E-KB-MERGE`.
 - A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
 - A folder that serves no part, because it holds no file or every file was refused, is refused `E-KB-EMPTY`, which

@@ -37,12 +37,13 @@ from ..kb import container, kbfolder as folders, trust as trusting
 from ..kb.verify import signature_path
 from .connections import capacity
 from .imported import Imported, Part, absent, part as read_part
+from .kbfind import Found
 from .kbtrust import mcp_policy
-from .service import brief_shaped, brief_usage
+from .service import brief_shaped, brief_usage, find_answer
 
 SERVED = frozenset({("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/registry"),
                     ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
-                    ("POST", "/v1/hint"), ("POST", "/v1/session"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"),
+                    ("POST", "/v1/hint"), ("POST", "/v1/find"), ("POST", "/v1/session"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"),
                     ("GET", "/v1/engine"), ("POST", "/v1/kb/import"), ("POST", "/v1/door"), ("POST", "/v1/shutdown")})
 """The rows an engine over a knowledge folder serves (ADR-30.2.6); every other row of the endpoint table is refused
 `E-KB-READONLY`."""
@@ -73,6 +74,7 @@ class Served:
         self.parts = parts
         self.refused = refused
         self.graphs = [Imported(held) for _, _, held in parts]
+        self.sources = [Found(graph) for graph in self.graphs]
 
 
 class KnowledgeService:
@@ -418,6 +420,20 @@ class KnowledgeService:
         graph = self.graph()
         self.tree(graph, tree_label)
         return {**hints.hint(graph, text, graph.titles), **self._at(graph), "fetched": None}
+
+    def find(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST /v1/find` over an import (ADR-36.2.10, ADR-30.2.6): the engine's `find` over the roots and fields the
+        part shows (`kbfind.Found`), the query read against the declarations of the registries the manifest lists,
+        its rows as `kinds` answers them here, stamped as a clone stamps the tree it read, `fetched` null."""
+        graph = self.graph()
+        self.tree(graph, body.get("tree"))
+        source = self.served().sources[0]
+        declarations = [{"registry": row["registry"], "prefix": row["prefix"], "title": row["title"],
+                         "declared": row["declared"]}
+                        for row in graph.part.manifest["registries"]]
+        return find_answer(body, declarations, graph.slugs, source, lambda: self._kind_rows(graph),
+                           lambda: {**self._at(graph), "configuration": graph.stamp["configuration"],
+                                    "ledger_digest": graph.stamp["ledger_digest"], "fetched": None})
 
     def brief(self, argument: str, tree_label: Any, overlay: Any = None, short: bool = False, listed: Any = None,
               refresh: Any = None, offset: int | None = None, named: bool = False) -> dict[str, Any]:

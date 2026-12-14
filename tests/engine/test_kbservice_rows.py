@@ -24,9 +24,10 @@ from tessr.foundation.wire import ENDPOINTS
 
 ADR_30_SERVES = {("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/registry"),
                  ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
-                 ("POST", "/v1/hint"), ("POST", "/v1/session"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"),
-                 ("GET", "/v1/engine"), ("POST", "/v1/kb/import"), ("POST", "/v1/door"), ("POST", "/v1/shutdown")}
-"""ADR-30.2.6's served rows that this branch's endpoint table declares (`find`'s row is declared by its own slice)."""
+                 ("POST", "/v1/hint"), ("POST", "/v1/find"), ("POST", "/v1/session"), ("GET", "/v1/door"),
+                 ("POST", "/v1/door/admit"), ("GET", "/v1/engine"), ("POST", "/v1/kb/import"), ("POST", "/v1/door"),
+                 ("POST", "/v1/shutdown")}
+"""ADR-30.2.6's served rows, `find`'s among them."""
 
 
 @pytest.fixture

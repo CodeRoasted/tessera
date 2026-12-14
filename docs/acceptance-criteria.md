@@ -7568,7 +7568,7 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
   texts equal once the two addresses are swapped;
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
   `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`;
-- `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; (decided, not built) `find` of `adr` with the words `secret plan` answers no
+- `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
 
@@ -7596,7 +7596,7 @@ an Address the graph's nodes do not name, which the import answers as AC-332 doe
 - `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
   among them a name in its plural, a misspelt name in backticks, an Address above a counter and the project's own
   name, gives equal answers, every class included, and no answer over the import holds `"partial": true`;
-- (decided, not built) `find`, for every query of AC-497 to AC-504 and of AC-511, gives equal answers, refusals included;
+- `find`, for every query of AC-497 to AC-504 and (decided, not built) of AC-511, gives equal answers, refusals included;
 - every answer over the import holds `knowledge_base` naming one part, with `withholds` `false`, the part's commit `C`
   and its date;
 - (decided, not built) with `[mcp]` setting `max_results` 1 and `max_bytes` 4 096 in the clone's configuration at a second commit, and in
@@ -7687,7 +7687,7 @@ Built in part on 2026-12-14: the MCP door over an imported Knowledge base; each 
 stdio, against `tessr system mcp` in a clone of the fixture:
 
 - `tools/list` is the same bytes in both, and lists `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`,
-  `kinds`, `find` (decided, not built: `find` over an import) and `import`, each read-only, idempotent, not destructive and not open-world; `brief`'s description
+  `kinds`, `find` and `import`, each read-only, idempotent, not destructive and not open-world; `brief`'s description
   holds the sentence "Over an imported knowledge base, paths and line ranges name files of the repository it was
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
@@ -12004,33 +12004,37 @@ graph read and of the exporter.
 
 ## AC-506 — Over a view that shows everything, find over an import equals find in the clone; over any other, no count, weight or predicate reads a byte the view withholds
 
-Decided, not built: `find` over an imported Knowledge base, which the engine serves with the code that serves a clone.
+Built in part on 2026-12-14: `find` over an imported Knowledge base, which the engine serves with the code that
+serves a clone, proved through `tessr system mcp` and `tessr find --json` on views with `dangling = "remove"`; each
+clause marked (decided, not built) is not.
 
 - Over a file of a view that shows everything, exported from the find fixture of AC-496 and imported from a knowledge
-  folder, `tessr find` answers every query of AC-497 to AC-504 and of AC-511 as it does in the clone at the same
+  folder, `tessr find` answers every query of AC-497 to AC-504 and (decided, not built) of AC-511 as it does in the clone at the same
   commit and Ledger view, refusals included, outside the fields AC-333 lists.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
-  - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
+  - no hit names `ADR-2` or the withheld section, and (decided, not built) no followed part and no `reached` does;
   - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes
     from the file's own text;
   - `--n 2` counts 0, as it does for a number never allocated, and the two answers differ by the argument alone;
   - the score is computed from the passages the file serves: an export of the same view from a tree where the
     withheld text is twice as long gives the same order;
   - a predicate on a field whose line the view withholds treats the field as not written;
-  - `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
-- Over the import, the engine opens no file but the knowledge folder's and its cache, and starts no process.
+  - (decided, not built) `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
+- (decided, not built) Over the import, the engine opens no file but the knowledge folder's and its cache, and starts
+  no process.
 
 ## AC-507 — The MCP door serves find, in a clone and over an import, with the inputs, the description and the answer shape of the command
 
-Decided, not built: the `find` tool, proved by the tests of the MCP door.
+Built in part on 2026-12-14: the `find` tool, proved by the tests of the MCP door in a clone and over a knowledge
+folder; each clause marked (decided, not built) is not.
 
 - `tools/list` of `tessr system mcp`, in a clone and over a knowledge folder, lists `find` after `kinds`, annotated
   read-only, idempotent, not destructive and not open-world, with one `description` and one `inputSchema`, byte for
   byte the same in both.
-- The schema's properties are `registry`, `n`, `title`, `section`, `heading`, `depth`, `kind`, `where`, `words`,
+- (decided, not built: `follow`) The schema's properties are `registry`, `n`, `title`, `section`, `heading`, `depth`, `kind`, `where`, `words`,
   `regex`, `any`, `follow`, `plan`, `list`, `order`, `offset` and `max_results`, with `tree` where the door takes
   it; `words` takes an array of strings or one string, and `"cache ledger"` answers as `["cache", "ledger"]` does.
-- The description says, in this order: one Registry a call; the four stages; to call it first with `plan` and no
+- (decided, not built: `follow`) The description says, in this order: one Registry a call; the four stages; to call it first with `plan` and no
   Registry; that an undeclared field or value is refused with the declared ones; what a hit carries; `follow`; and
   that code and undeclared files are searched with grep.
 - A call answers the canonical JSON `tessr find --json` prints for the same query, as one text item; a refusal is a
@@ -13911,7 +13915,7 @@ On a file AC-327's export wrote:
 - `not_before = "2026-03-02"` in the trust file leaves out a part whose `committed` is `2026-03-01T04:30:00Z`,
   `E-KB-STALE`, naming both dates; (decided, not built) of a merged file with one part older than the date, that part is left out and the
   other served, `knowledge_base.refused` naming the part;
-- (decided, not built) a query of `find` whose selected bytes times its pattern's expanded size pass the declared budget is refused
+- a query of `find` whose selected bytes times its pattern's expanded size pass the declared budget is refused
   `E-FIND-BUDGET` in the clone and over the import of the same tree, with the same bytes, its `next:` naming a
   narrower filter, and the refusal comes before any match, in under 50 ms on the desk that runs the suite.
 
@@ -13948,8 +13952,8 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 
 ## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
 
-Built in part on 2026-12-14: an imported Knowledge base is read-only, proved over a folder holding one file; the row
-of `find` is not served over an import yet. Each clause marked (decided, not built) is not.
+Built in part on 2026-12-14: an imported Knowledge base is read-only, proved over a folder holding one file; each
+clause marked (decided, not built) is not.
 
 Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
