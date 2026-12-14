@@ -7454,7 +7454,8 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
 
-Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; on 2026-12-14 under `allow` and `redact`. Its
+`foreign_broken = "mark"` clauses, and each clause marked (decided, not built), are not.
 
 On the view fixture and `public.toml` (`ADR-2` and `Vault` withheld), comparing `ADR-1`'s served text with its text
 at the commit:
