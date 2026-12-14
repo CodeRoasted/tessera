@@ -12,12 +12,11 @@ from __future__ import annotations
 import base64
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
-from support.world import REPO, write_lf
+from support.world import REPO, run_bounded, write_lf
 from tessr.kb import signature as ed
 from tessr.kb.signature import ed25519_verifies, fingerprint, public_key, verifies
 
@@ -113,7 +112,7 @@ def keygen() -> str:
 def made_key(folder: Path, name: str) -> tuple[Path, str]:
     """An Ed25519 key generated in the test's own folder, no passphrase: its private file and its public line."""
     path = folder / name
-    subprocess.run([keygen(), "-q", "-t", "ed25519", "-N", "", "-C", f"{name}-ci", "-f", str(path)], check=True,
+    run_bounded([keygen(), "-q", "-t", "ed25519", "-N", "", "-C", f"{name}-ci", "-f", str(path)], check=True,
                    capture_output=True)
     return path, (folder / f"{name}.pub").read_text("ascii")
 
@@ -122,7 +121,7 @@ def signed(key: Path, message: Path, namespace: str = "tessera-kb", hash_name: s
     argv = [keygen(), "-Y", "sign", "-n", namespace, "-f", str(key)] + (["-O", f"hashalg={hash_name}"] if hash_name
                                                                        else []) + [str(message)]
     Path(f"{message}.sig").unlink(missing_ok=True)
-    done = subprocess.run(argv, capture_output=True)
+    done = run_bounded(argv, capture_output=True)
     assert done.returncode == 0, done.stderr
     return Path(f"{message}.sig").read_bytes()
 
@@ -133,7 +132,7 @@ def openssh_verifies(folder: Path, line: str, message: bytes, armored: bytes) ->
     write_lf(allowed, f"ci {line}")
     signature = folder / "checked.sig"
     signature.write_bytes(armored)
-    done = subprocess.run([keygen(), "-Y", "verify", "-f", str(allowed), "-I", "ci", "-n", "tessera-kb", "-s",
+    done = run_bounded([keygen(), "-Y", "verify", "-f", str(allowed), "-I", "ci", "-n", "tessera-kb", "-s",
                            str(signature)], input=message, capture_output=True)
     return done.returncode == 0
 
@@ -212,11 +211,11 @@ def test_malformed_armor_is_refused_never_raised(made):
 def test_public_key_reads_an_ed25519_line_and_refuses_any_other(made):
     folder, _, line, _, _, _ = made
     assert len(public_key(line)) == 32
-    printed = subprocess.run([keygen(), "-l", "-E", "sha256", "-f", str(folder / "app-key.pub")], check=True,
+    printed = run_bounded([keygen(), "-l", "-E", "sha256", "-f", str(folder / "app-key.pub")], check=True,
                              capture_output=True, encoding="utf-8").stdout.split()[1]
     assert fingerprint(public_key(line)) == printed
     rsa = folder / "rsa"
-    subprocess.run([keygen(), "-q", "-t", "rsa", "-b", "2048", "-N", "", "-f", str(rsa)], check=True,
+    run_bounded([keygen(), "-q", "-t", "rsa", "-b", "2048", "-N", "", "-f", str(rsa)], check=True,
                    capture_output=True)
     kind, blob, *_ = line.split()
     for bad, said in [((folder / "rsa.pub").read_text("utf-8"), "a key of type ssh-rsa, not ssh-ed25519"),

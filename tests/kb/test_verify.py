@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from support.kb import manifest_with, public, raw_zip
-from support.world import REPO, write_lf
+from support.world import REPO, run_bounded, write_lf
 from tessr.kb.container import MEMBERS
 
 
@@ -44,7 +44,7 @@ def refused(done: subprocess.CompletedProcess, code: str) -> str:
 def test_ac327_verify_prints_the_files_sha256_equal_to_sha256sum_and_its_content_identity(written, tmp_path):
     done = verify(tmp_path, str(written.file))
     assert done.returncode == 0 and done.stderr == b"", done.stderr
-    summed = subprocess.run(["sha256sum", str(written.file)], capture_output=True, encoding="utf-8").stdout.split()[0]
+    summed = run_bounded(["sha256sum", str(written.file)], capture_output=True, encoding="utf-8").stdout.split()[0]
     identity = hashlib.sha256(written.members()["manifest.json"]).hexdigest()
     out = done.stdout.decode()
     assert f"  sha256     {summed}\n" in out and f"  identity   {identity}\n" in out, out
@@ -125,7 +125,7 @@ def test_ac580_the_load_bound_on_the_command_and_in_the_trust_file_refuses_a_mem
 
 def keyed(folder: Path, name: str) -> tuple[Path, str]:
     path = folder / name
-    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(path)], check=True,
+    run_bounded(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(path)], check=True,
                    capture_output=True)
     return path, (folder / f"{name}.pub").read_text("ascii").strip()
 
@@ -135,7 +135,7 @@ def signed_beside(file: Path, key: Path) -> Path:
     manifest = file.with_name(file.name[:-len(".zip")] + ".manifest.json")
     assert manifest.read_bytes() == json.dumps(json.loads(manifest.read_bytes()), sort_keys=True,
                                                separators=(",", ":"), ensure_ascii=False).encode() + b"\n"
-    subprocess.run(["ssh-keygen", "-Y", "sign", "-n", "tessera-kb", "-f", str(key), str(manifest)], check=True,
+    run_bounded(["ssh-keygen", "-Y", "sign", "-n", "tessera-kb", "-f", str(key), str(manifest)], check=True,
                    capture_output=True)
     return Path(f"{manifest}.sig")
 

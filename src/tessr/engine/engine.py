@@ -577,7 +577,7 @@ class Engine:
     def _admitted(self, client: str) -> McpPolicy:
         """Rule 2 of the admission, against the desired state this request reads: the `[mcp]` table
         holds the client name exactly."""
-        if self.service.knowledge:
+        if isinstance(self.service, KnowledgeService):
             return self.service.policy(client)
         state = self.service.desired()
         policy = state.mcp
@@ -664,7 +664,7 @@ class Engine:
         (`request_body` refuses them first for a peer). Nothing of the service is touched until it runs."""
         _served(method, path)
         _fields(method, path, body)
-        if self.service.knowledge:
+        if isinstance(self.service, KnowledgeService):
             self.service.refuse_unserved(method, path)
         job = HANDLERS[(method, path)](self, body, door, client_build)
         if (method, path) == DOOR_SWITCH:

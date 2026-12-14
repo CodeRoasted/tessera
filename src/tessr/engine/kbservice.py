@@ -78,7 +78,6 @@ class Served:
 
 
 class KnowledgeService:
-    knowledge = True
     default_tree = DEFAULT_TREE
 
     def __init__(self, folder: Path, environ: dict[str, str] | None = None):

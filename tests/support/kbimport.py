@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from support.kbrepos import TESSR, Sandbox
+from support.world import run_bounded
 
 NAMESPACE = "tessera-kb"
 CLIENT = "claude-code"
@@ -40,7 +41,7 @@ class Key:
 
     def sign(self, manifest: Path) -> Path:
         """`manifest` signed as its publisher signs it; the signature file `ssh-keygen` writes beside it."""
-        done = subprocess.run(["ssh-keygen", "-Y", "sign", "-f", str(self.private), "-n", NAMESPACE, str(manifest)],
+        done = run_bounded(["ssh-keygen", "-Y", "sign", "-f", str(self.private), "-n", NAMESPACE, str(manifest)],
                               capture_output=True, encoding="utf-8")
         assert done.returncode == 0, f"ssh-keygen -Y sign: exit {done.returncode}\n{done.stderr}"
         return manifest.with_name(manifest.name + ".sig")
@@ -50,7 +51,7 @@ def key(directory: Path, name: str = "publisher") -> Key:
     assert shutil.which("ssh-keygen") is not None, "ssh-keygen is not on PATH: the import's tests sign with it"
     directory.mkdir(parents=True, exist_ok=True)
     private = directory / name
-    done = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(private)],
+    done = run_bounded(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(private)],
                           capture_output=True, encoding="utf-8")
     assert done.returncode == 0, f"ssh-keygen: exit {done.returncode}\n{done.stderr}"
     kind, blob = private.with_name(name + ".pub").read_text("utf-8").split()[:2]

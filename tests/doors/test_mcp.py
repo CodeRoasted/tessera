@@ -94,12 +94,13 @@ def snapshot(world, repo: Path) -> dict:
 
 def test_ac93_the_door_is_a_thin_client():
     """`tessr system mcp` holds no resolution, parsing, citation, bounding or policy logic: importing it loads the CLI's
-    client modules, the doors' log, where a knowledge folder lies (`kb.kbfolder`) and itself, never the engine, the service, the configuration, the bounds or the readers."""
+    client modules (where a knowledge folder lies, `kb.kbfolder`, among them), the doors' log and itself, never the
+    engine, the service, the configuration, the bounds or the readers."""
     probe = "import sys, tessr.doors.mcp; print(' '.join(sorted(m for m in sys.modules if m.split('.')[0] == 'tessr')))"
     proc = subprocess.run([sys.executable, "-c", probe], env={**os.environ, "PYTHONPATH": str(SRC)},
                           capture_output=True, encoding="utf-8", timeout=60)
     assert proc.returncode == 0, proc.stderr
-    allowed = set(DOOR_MODULES) | {"tessr.doors.lsp", "tessr.doors.mcp", "tessr.kb", "tessr.kb.kbfolder"}
+    allowed = set(DOOR_MODULES) | {"tessr.doors.lsp", "tessr.doors.mcp"}
     loaded = set(proc.stdout.split())
     assert "tessr.doors.mcp" in loaded and loaded <= allowed, \
         f"importing tessr.doors.mcp loaded {sorted(loaded - allowed)} beyond the CLI's and the LSP door's {sorted(allowed)}"

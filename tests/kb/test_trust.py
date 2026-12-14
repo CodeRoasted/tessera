@@ -7,11 +7,11 @@ the folder marked so, and refuses anything else `E-KB-SIGNATURE`; `stale` refuse
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from support.world import run_bounded
 from tessr.foundation.errors import TesseraError
 from tessr.kb.signature import public_key
 from tessr.kb.trust import TRUSTED, load, publisher, stale
@@ -22,7 +22,7 @@ MANIFEST = b'{"format":3}\n'
 
 def keyed(folder: Path, name: str) -> tuple[Path, str]:
     path = folder / name
-    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(path)], check=True,
+    run_bounded(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(path)], check=True,
                    capture_output=True)
     return path, (folder / f"{name}.pub").read_text("ascii").strip()
 
@@ -31,7 +31,7 @@ def signature(folder: Path, key: Path, message: bytes = MANIFEST, namespace: str
     signed = folder / "part.kb.manifest.json"
     signed.write_bytes(message)
     Path(f"{signed}.sig").unlink(missing_ok=True)
-    subprocess.run(["ssh-keygen", "-Y", "sign", "-n", namespace, "-f", str(key), str(signed)], check=True,
+    run_bounded(["ssh-keygen", "-Y", "sign", "-n", namespace, "-f", str(key), str(signed)], check=True,
                    capture_output=True)
     return Path(f"{signed}.sig").read_bytes()
 
@@ -112,7 +112,7 @@ max_bytes = 65536
         "no-schema"])
 def test_ac583_a_trust_file_the_schema_does_not_accept_is_refused_naming_the_line(keys, body, line, said):
     folder, _, app_line, _, _ = keys
-    subprocess.run(["ssh-keygen", "-q", "-t", "rsa", "-b", "2048", "-N", "", "-f", str(folder / "rsa")], check=True,
+    run_bounded(["ssh-keygen", "-q", "-t", "rsa", "-b", "2048", "-N", "", "-f", str(folder / "rsa")], check=True,
                    capture_output=True)
     rsa_line = (folder / "rsa.pub").read_text("utf-8").strip()
     error = refused_by(body.replace("{app}", app_line).replace("{rsa}", rsa_line))

@@ -1767,8 +1767,6 @@ class Service:
         self._warm: Warm | None = None
         self._warm_files: tuple[Path, ...] | None = None
 
-    knowledge = False
-    """Whether this service serves an imported Knowledge base (`KnowledgeService`) rather than a clone."""
     default_tree = "worktree"
     """The tree a read names when its request names none."""
 
