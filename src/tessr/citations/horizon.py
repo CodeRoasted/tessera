@@ -313,7 +313,7 @@ def history_start(git: Git, commit: str | None) -> str | None:
     declares a start being the newest, since starts only move forward; None when none was ever declared."""
     if commit is None:
         return None
-    commits = git.check("log", "--first-parent", "--format=%H", commit, "--", REGISTRIES_FILE).text.split()
+    commits = git.first_parent_changes(commit, REGISTRIES_FILE)
     found = git.read_paths([f"{each}:{REGISTRIES_FILE}" for each in commits])
     for each in commits:
         data = found[f"{each}:{REGISTRIES_FILE}"]
@@ -438,7 +438,7 @@ def _folder_numbers(git: Git, folder: str, number_of: Callable[[str], int | None
 def _last_storage(git: Git, coordinate: str, key: str) -> str | None:
     """The storage path of the newest configuration on the default branch's first-parent history that declares the
     Registry `key` as a directory; None when none does."""
-    commits = git.check("log", "--first-parent", "--format=%H", coordinate, "--", REGISTRIES_FILE).text.split()
+    commits = git.first_parent_changes(coordinate, REGISTRIES_FILE)
     read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
     for commit in commits:
         data = read[f"{commit}:{REGISTRIES_FILE}"]

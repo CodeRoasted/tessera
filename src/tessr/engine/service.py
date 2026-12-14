@@ -2172,9 +2172,18 @@ class Service:
         return {"valid": True, "source": source}
 
     def _citation_judge(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None]) -> identity.CitationJudge:
-        return identity.CitationJudge(
-            self.history_git, self.index, state, heads,
-            lambda registry, tree: judge(self.history_git, registry, heads[registry.key], tree, self.index))
+        """The identity judge of `state` at `heads`, each Registry judged once per tree it reads, as `check` judges it
+        (`checking.run`): the judge asks for a Registry's judgement of a tree (a `HEAD` commit's, the index beneath a
+        judged working tree) once per cited entry it reads there."""
+        judged: dict[tuple[str, Tree], Judgement] = {}
+
+        def judge_tree(registry: Registry, tree: Tree) -> Judgement:
+            slot = (registry.key, tree)
+            if slot not in judged:
+                judged[slot] = judge(self.history_git, registry, heads[registry.key], tree, self.index)
+            return judged[slot]
+
+        return identity.CitationJudge(self.history_git, self.index, state, heads, judge_tree)
 
     def _identity(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None], tree: Tree) -> identity.Report:
         """The identity of cited sections in `tree`; a citation that cannot be judged (a shallow

@@ -308,7 +308,7 @@ def last_declaration(git: Git, commit: str, key: str) -> tuple[str | None, Regis
     Registry's or the Global registry's, and the Registry it declares there, read as this build reads a configuration
     (None for the Global registry, or a configuration this build does not read); (None, None) when none does. One
     `git log` and one batch read of those configurations."""
-    commits = git.check("log", "--first-parent", "--format=%H", commit, "--", REGISTRIES_FILE).text.split()
+    commits = git.first_parent_changes(commit, REGISTRIES_FILE)
     read = git.read_paths([f"{found}:{REGISTRIES_FILE}" for found in commits])
     withdrawn: str | None = None
     for found in commits:
