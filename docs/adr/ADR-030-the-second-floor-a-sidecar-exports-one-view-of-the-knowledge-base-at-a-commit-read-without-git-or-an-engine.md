@@ -310,6 +310,15 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     (section 2.1), and each shown root's line of `nodes.jsonl` its `fields`, `within` recomputed in the view's text.
     The exporter cuts from every `cites` list a Registry key the view shows nothing of, and lists no item for a
     field whose bytes the view withholds or rewrites.
+    *Amended* on 2026-12-14 (decided): **what an import needs to answer as the clone does.** A Global entry's line of
+    `nodes.jsonl` holds `names`, its primary name first, then its aliases in the order its row writes them, as the
+    graph's `names` gives them (section 2.1): a name goes with its Entry's line, so a withheld Entry's names are in no
+    line. Each item of `registries` holds `counter` as `kinds` gives it while `withholds` is `false` (section 2.6), and
+    `null` otherwise, and while `withholds` is `false` the items are the graph's `kinds` whole, a declared Registry
+    with no node included; a Registry the view shows nothing of is absent only while `withholds` is `true`. These
+    keys only add, so the format stays 3 and `requires` gains no name. **What breaks without
+    them:** an import refuses `brief <name>` and the hint's names, `find` has no field to filter on, and `kinds`
+    differs from the clone's on a view that withholds nothing.
   - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
   - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
   - *Amended* on 2026-12-13 (decided, not built): **what a reader must understand, the file says.** `manifest.json`
@@ -358,7 +367,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       repository never allocated it, or this file's view does not show it", never that it does not exist; what
       `[withheld]` means (something was withheld here, never what) and what a card means (an Entry known by its
       Address, title and state, whose text is not in this file); what a foreign Citation's verdict means and where each
-      is listed; and, when `withholds` is `true`, the sentence of section 2.6. Then the index: one row per node the file
+      is listed; and, when `withholds` is `true`, the sentence of section 2.6. *Amended* on 2026-12-14 (decided): the
+      paragraphs claim nothing the file does not hold. `text.md` holds the text of each Entry the view shows whole,
+      as the view wrote it at the commit, which under `remove` or `redact` differs from the repository's where a link
+      or a Citation left the view. An Address written in that text that the index does not list is answered as one
+      the index does not list: the view left it out, or the repository never allocated it. What the view left out,
+      an Entry, a section or a Citation, is absent from the index, and its absence says nothing of the repository. A
+      foreign Citation's text is not in the file. An answer holds as of the commit and its date. Then the index: one
+      row per node the file
       holds, `| Address | Title | State | Lines of text.md | Cites |`, a section's lines inside its root's, a card's
       lines empty; then one row per foreign Citation, its root, the Address as written, its verdict and the commit it
       was judged at.
@@ -600,11 +616,17 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **an answer that says what it lacks**: a `null` where the file carries no value.
 - **Over a view that withholds nothing, the answers equal the clone's** (AC-333). For every tool and every Address of
   the file, the answer over the import equals, byte for byte, the answer of a clone at the part's commit with its
-  ledgers as fetched, outside `coordinate`, `fetched`, `knowledge_base`, and a Global entry's `coverage.case_variants`,
-  which is `null`: they are read from every text file of the tree, and the graph carries none (section 2.1). The file
+  ledgers as fetched, outside `coordinate`, `fetched`, `knowledge_base`, and a Global entry's `coverage.case_variants`
+  and `coverage.excluded.mentioning`, each `null`: they are read from every text file of the tree, the files outside
+  the citation scope among them, and the graph carries none (section 2.1; `mentioning` amended on 2026-12-14). The file
   carries every other field an answer holds; a field the equality finds missing is added to the graph, never to this
   list. So, while `withholds` is `false`, the graph's `kinds[].counter` and each node's citers outside every Entry's
   document, as `citers` lists them, are in the file.
+  *Amended* on 2026-12-14 (decided): **one stated difference.** An Address the file holds no node for is answered as
+  the next bullet says whatever the view, in `resolve`, in the item of a brief or of `cites` that names it, and in the
+  hint's `why`, where the clone answers `E-RESOLVE-UNKNOWN` or names its counter. A shown node can cite such an
+  Address only from a history file or through the ignore list. One answer for "not here" means a reader never learns
+  from a code whether a file withholds.
 - **What is not in the file is answered as what the file does not hold** (AC-332). An Address, a section or a name the
   file holds no node or name for, whether its view withholds it or its repository never allocated it, is refused
   `E-KB-ABSENT` with the same bytes but the argument: "<argument> is not in this knowledge base: its repository never

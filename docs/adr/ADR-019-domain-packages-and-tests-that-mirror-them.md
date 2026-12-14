@@ -41,6 +41,13 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   `doors` imports `foundation` only, whatever its position in the table: a door is a fresh process per call
   and must not pay for the engine (ADR-3). `documents` imports `foundation` only, and `foundation` imports no other
   domain.
+  *Amended* on 2026-12-14 (ADR-30.2.8; decided): **`kb`, a tenth domain, between `documents` and `foundation`**, the
+  Knowledge base file read and written as bytes: its members, the view policy, the cut, the README and the archive.
+  It imports `foundation` only. `doors` imports `foundation` and `kb`: `tessr kb text` and `tessr kb verify` run
+  where no clone is, so no engine can serve them, and `tessr kb export` writes the file in the client's process from
+  the graph the engine answers. The engine imports `kb` to serve an import; code that needs a judged tree to serve
+  one lives in `engine`, never in `kb`. **What breaks if this is wrong:** a `kb` placed just below `engine` could
+  import `citations` and `registries`, and every `tessr kb` command would load them in a door's fresh process.
 - **One slug, in `foundation`** (ADR-32.2.7). The slug and case folding over the pinned Unicode
   15.0 tables (UG-8.2) are read by `documents`, `config`, `registries`, `citations`, the engine and, for `tessr
   explain`, the command line, a door. They live in `foundation`, as the edit distance does (`spelling`), so a door

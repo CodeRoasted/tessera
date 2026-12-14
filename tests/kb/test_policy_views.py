@@ -61,11 +61,11 @@ def test_ac328_a_withheld_section_is_one_marker_line_in_its_root_s_text(exporter
 
 
 @pytest.mark.parametrize(("lines", "named"), [
-    (['include = ["ADR-1.2"]'], "include 'ADR-1.2'"),
-    (['include = ["notes"]'], "include 'notes'"),
-    (['include = ["Vaults"]'], "include 'Vaults'"),
+    (['include = ["ADR-1.2"]'], 'include "ADR-1.2"'),
+    (['include = ["notes"]'], 'include "notes"'),
+    (['include = ["Vaults"]'], 'include "Vaults"'),
     (['include = ["adr"]', 'marker = "[gone]"'], "marker"),
-    (['include = ["adr"]', 'open = ["nowhere"]'], "open 'nowhere'"),
+    (['include = ["adr"]', 'open = ["nowhere"]'], 'open "nowhere"'),
     (['include = ["adr"]', 'open = "lib"'], "open"),
 ], ids=["a-section", "no-registry", "no-name", "an-unknown-key", "no-scope", "open-no-list"])
 def test_ac328_a_string_that_names_nothing_is_refused_and_no_file_written(exporter, lines, named):
@@ -76,8 +76,8 @@ def test_ac328_a_string_that_names_nothing_is_refused_and_no_file_written(export
 
 def test_ac328_a_global_entry_s_number_is_refused_naming_its_name(exporter):
     run = exporter.run(policy('include = ["adr"]', 'exclude = ["WORD-2"]'), "v")
-    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and "view v: exclude 'WORD-2'" in run.err, run.err
-    assert "next: write 'Vault' in its place" in run.err, run.err
+    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and 'view v: exclude "WORD-2"' in run.err, run.err
+    assert 'next: write "Vault" in its place' in run.err, run.err
     assert not run.file.exists()
 
 
@@ -87,8 +87,8 @@ def test_ac328_open_is_judged_against_the_declared_scopes_a_scope_judged_false_r
     unjudged = graph("view")
     unjudged["declared_scopes"] = [{"scope": "adrs", "judged": False}]
     run = exporter.run(policy('include = ["adr"]', 'open = ["adrs"]'), "v", answer=unjudged)
-    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and "view v: open 'adrs'" in run.err, run.err
-    assert "the scope is declared judged = false" in run.err, run.err
+    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and 'view v: open "adrs"' in run.err, run.err
+    assert "the scope is declared judged = false, so no citation of it is judged" in run.err, run.err
     assert not run.file.exists()
 
 
@@ -107,13 +107,29 @@ def test_ac328_open_naming_a_declared_scope_no_citation_cites_adds_nothing_to_th
 
 @pytest.mark.parametrize(("line", "dangling", "said"), [
     ('foreign_broken = "mark"', "remove", "this tessr writes no mark view yet"),
-    ('foreign_broken = "warn"', "remove", "'warn' is no foreign_broken policy"),
+    ('foreign_broken = "warn"', "remove", '"warn" is no foreign_broken policy'),
     ("history = false", "allow", "this tessr writes no allow view yet"),
     ("history = false", "redact", "this tessr writes no redact view yet"),
 ])
 def test_a_policy_this_build_does_not_write_is_refused_never_written_as_another(exporter, line, dangling, said):
     run = exporter.run(policy('include = ["adr"]', line, dangling=dangling), "v")
     assert run.code == 1 and "error[E-KB-POLICY]" in run.err and said in run.err, run.err
+    assert not run.file.exists()
+
+
+@pytest.mark.parametrize(("line", "found"), [
+    ("history = 1979-05-27", "found 1979-05-27."),
+    ('history = "yes"', 'found "yes".'),
+    ('include = ["adr", 7, 1979-05-27]', 'found ["adr", 7, 1979-05-27].'),
+    ('foreign_broken = "it\'s café"', 'found "it\'s café".'),
+    ("open = true", "found true."),
+    ("open = { lib = 1979-05-27 }", 'found {"lib": 1979-05-27}.'),
+], ids=["a-toml-date", "a-string", "a-list", "a-quote-and-a-letter-past-ascii", "a-boolean", "a-table"])
+def test_a_policy_value_is_quoted_as_every_message_quotes_a_value_it_read(exporter, line, found):
+    """A refusal's found part writes a value the policy file gave as tessr's other messages do: a string between
+    double quotes, a list and a number as JSON writes them, a TOML date as TOML writes it; never Python's quoting."""
+    run = exporter.run(policy('include = ["adr"]', line) if not line.startswith("include") else policy(line), "v")
+    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and found in run.err, run.err
     assert not run.file.exists()
 
 

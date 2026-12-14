@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .refusal import refused
 from .container import FORMAT, MANIFEST, MEMBERS, README, TEXT
+from ..foundation.errors import sent
 
 NOTICE_BYTES = 400_000
 """Past this size, about 100 000 tokens at about 4 bytes a token, the single-file form is whole only in a large
@@ -28,8 +29,8 @@ def members(path: str) -> dict[str, bytes]:
         data = Path(path).read_bytes()
     except OSError as cause:
         raise refused("E-KB-MEMBER", path, "the file cannot be read", "a knowledge base file",
-                      cause.strerror or type(cause).__name__, "name the knowledge base file tessr kb export wrote") \
-            from None
+                      cause.strerror or type(cause).__name__,
+                      "name a knowledge base file; to write one: tessr kb export <view>") from None
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = archive.namelist()
@@ -43,14 +44,14 @@ def members(path: str) -> dict[str, bytes]:
             read = {name: archive.read(name) for name in names}
     except (zipfile.BadZipFile, EOFError) as cause:
         raise refused("E-KB-MEMBER", path, "the file is no zip archive", "a knowledge base file", str(cause),
-                      "name the knowledge base file tessr kb export wrote") from None
+                      "name a knowledge base file; to write one: tessr kb export <view>") from None
     try:
         stated = json.loads(read[MANIFEST]).get("format")
     except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
         stated = None
     if stated != FORMAT:
         raise refused("E-KB-FORMAT", path, "the file's manifest states no format this tessr reads", f"format {FORMAT}",
-                      repr(stated), "print it with a tessr that reads it, or export it again")
+                      sent(stated), "print it with a tessr that reads it, or export it again")
     return read
 
 

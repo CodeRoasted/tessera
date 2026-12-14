@@ -2355,15 +2355,14 @@ output on one fixture.
 
 ## AC-137 — Domains import downward only
 
-Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones
-included, read by `ast`, names a module of its own domain, the package root, or a domain of the declared
-order below its own: `engine`, `kb`, `recovery`, `migrations`, `citations`, `registries`, `config`, then
-`documents`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports
-`foundation`, and `kb` for the commands its client process runs itself, `tessr kb export`, `text` and `verify`; `slug` and `unicode15` are modules of `foundation`, and no module outside it defines a slug or a
-case folding of its own; the package
-root's `__init__.py` imports nothing from `tessr` and its `__main__.py` imports from `doors` only. A module
-planted with an import against the order fails the check naming the importing file, its line and both
-domains.
+Every `import` and `from ... import` statement of every module below `src/tessr/`, function-local ones included, read by
+`ast`, names a module of its own domain, the package root, or a domain of the declared order below its own: `engine`,
+`recovery`, `migrations`, `citations`, `registries`, `config`, then `documents`, which imports `foundation` only, then
+`kb`, which imports `foundation` only, then `foundation`, which imports no other domain; `doors` imports `foundation`
+and `kb` only (`kb` amended on 2026-12-14); `slug` and `unicode15` are modules of `foundation`, and no module outside it
+defines a slug or a case folding of its own; the package root's `__init__.py` imports nothing from `tessr` and its
+`__main__.py` imports from `doors` only. A module planted with an import against the order fails the check naming the
+importing file, its line and both domains.
 
 ## AC-138 — Tests mirror the domains
 
@@ -6117,34 +6116,38 @@ Two clones holding one tree, one set of Ledger heads and one configuration print
 
 ## AC-283 — tessr help prints the short help, and help --all every command and subcommand
 
+Amended on 2026-12-14: `find`, `kb` (`export`, `text`) and `system identity` join the lists below, decided, not built
+until each command lands; the pull request that lands the last of them removes this paragraph.
+
 In a repository with no engine running, on whichever Python version runs the test:
 - `tessr`, `tessr -h`, `tessr --help` and `tessr help` print identical bytes on standard output, nothing on standard
   error, exit 0, and leave no engine running and no `engine.json` written; those bytes equal
   `tests/fixtures/short-help.txt` byte for byte, each line ending in LF;
 - the first line is `usage: tessr <command> [<arguments>]`; the section headings are, in this order, `Start a
   repository:`, `Every day:` and `Now and then:`; under them, one line per command, in this order: init, setup;
-  mint, check, fix, brief, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, system; each
-  command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after them comes
-  `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no line holds
-  `{` or the words `positional arguments`;
+  mint, check, fix, brief, find, status, explain; sync, retire, adopt, relink, resolve, draft, registry, ledger, kb,
+  system; each command line is two spaces, the name padded to 9 characters, two spaces and one line of text; after
+  them comes `tessr help --all lists every command; tessr <command> -h describes one.`, then AC-459's two lines; no
+  line holds `{` or the words `positional arguments`;
 - no line is longer than 79 characters, and the bytes are the same under `COLUMNS=40`, under `COLUMNS=200`, with
   standard output a pipe, and under a pseudo-terminal with `TERM=xterm-256color` and `NO_COLOR` unset once every
   escape sequence is removed (AC-300 colours the headings and the names there);
 - `tessr help --all` exits 0 and prints the short help's lines in their order, and under the line of each of `setup`,
-  `fix`, `draft`, `registry`, `ledger` and `system` one line per subcommand, four spaces, the name padded to 10
+  `fix`, `draft`, `registry`, `ledger`, `kb` and `system` one line per subcommand, four spaces, the name padded to 10
   characters, two spaces and the description that subcommand's `-h` prints: `declare`, `detect`, `validate`,
-  `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`, `migrate`; `reset`, `purge`, `restore`; `mcp`, `lsp`, `hint`, `graph`, `engine`,
+  `converge`, `hooks`, `agents`, `horizon`, `clear`; `renumber`, `confirm`, `name`; `start`, `stop`; `move`,
+  `migrate`; `reset`, `purge`, `restore`; `export`, `text`; `mcp`, `lsp`, `hint`, `graph`, `identity`, `engine`,
   `index`, `fetch`, `pre-commit`, `completion`, `complete`; under each of `system mcp`, `system engine` and `system
   index`, one line per action, six spaces, the name padded to the longest of them, two spaces and the line its
   `-h` prints under `actions:`, so that every command with an entry in the examples registry is a line of it; no
   line of it is longer than 79 characters;
-- each of the 16 commands and 28 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
+- each of the 19 commands and 31 subcommands listed runs `-h` with exit 0, and the description its `-h` prints is
   the line `tessr help --all` lists for it;
-- `tessr setup`, `tessr registry`, `tessr ledger`, `tessr system`, `tessr system engine` and `tessr system index`,
-  each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no engine;
-  each lists its subcommands under a section `actions:`, one line each, two spaces, the name padded to 10 characters,
-  two spaces and its description; `tessr fix -h` lists `renumber`, `confirm` and `name` the same way, and says above
-  them that with no action `tessr fix` writes every rewrite a finding's `next:` line names alone;
+- `tessr setup`, `tessr registry`, `tessr ledger`, `tessr kb`, `tessr system`, `tessr system engine` and `tessr system
+  index`, each alone, print on standard output the bytes the same words followed by `-h` print, exit 0, and start no
+  engine; each lists its subcommands under a section `actions:`, one line each, two spaces, the name padded to 10
+  characters, two spaces and its description; `tessr fix -h` lists `renumber`, `confirm` and `name` the same way, and
+  says above them that with no action `tessr fix` writes every rewrite a finding's `next:` line names alone;
 - `tessr help <words>` prints the bytes `tessr <words> -h` prints, for every command and subcommand listed, and
   `tessr help frob` is refused with the two lines `tessr frob` is refused with; `tessr help --all fix` is refused
   `E-CLI-USAGE`, exit 1.
@@ -7375,9 +7378,9 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
 - changing one byte of one root's text in the graph, its length and its lines kept, changes that root's bytes in
   `text.md`, the members' digests and the content identity, and no line of `nodes.jsonl` or `citations.jsonl`;
 - adding one line inside `ADR-1`'s text changes the lines of `nodes.jsonl` and `citations.jsonl` that describe
-  `ADR-1`, its sections and their citations, and no line describing another file; adding one line inside `JOB-1`'s
-  row changes the lines of every node and citation of the file `tasks` that stand after it, and no line describing
-  another file;
+  `ADR-1`, its sections and their citations, and of a line describing another file only `text_at` and `line_at`,
+  its place in `text.md`; adding one line inside `JOB-1`'s row changes the lines of every node and citation of the
+  file `tasks` that stand after it, and of a line describing another file only `text_at` and `line_at`;
 - changing the view's name changes `stamp.view.name` and the content identity; changing a byte of the policy file
   that selects nothing different (a comment) changes no byte of the file;
 - `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`,
@@ -7537,8 +7540,8 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;
 - with `dangling = "remove"`, `tessr kb export public` exits 0 and prints its record; with `--json` the record is one
   object holding `file`, `sha256` equal to `sha256sum` of the file written, `identity` equal to what `tessr kb verify`
-  prints (decided, not built: equal to the SHA-256 of `manifest.json`), `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `view`, `counts`, and
-  `policy_sha256` equal to `sha256sum` of the policy file.
+  prints (decided, not built: equal to the SHA-256 of `manifest.json`), `commit`, `committed` (the commit's committer date in UTC), `configuration`, `ledger_digest`,
+  `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the policy file.
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
@@ -7573,8 +7576,10 @@ default branch's commit `C` and placed, signed, in a knowledge folder whose `tru
 the fixture at `C` with its ledgers as fetched. Each call below is sent through `tessr system mcp` twice, once in the
 clone with `tree` `C`, once with `--kb <folder>`, and through `tessr brief`, `tessr find` and `tessr system hint` with
 `--json` in the clone and in the folder. Two answers are **equal** when their canonical JSON bytes are equal outside
-`coordinate`, `fetched` and `knowledge_base`, and, for a Global entry's brief, `coverage.case_variants`, which the
-import answers `null`:
+`coordinate`, `fetched` and `knowledge_base`, and, for a Global entry's brief, `coverage.case_variants` and
+`coverage.excluded.mentioning`, which the import answers `null`; and an Address the graph's nodes do not name, which the
+import answers as AC-332 does, where the clone answers `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14;
+decided, not built):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -11930,8 +11935,10 @@ On the find fixture of AC-496:
   order; the test computes the score itself, in integers, from the passages of every declared document of the tree
   and each passage's terms, and gets the answer's order;
 - a filter removes hits and reorders none: for `tessr find adr cache ledger --max-results 100` and the same query
-  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, the hits of the narrower
-  answer are a subsequence of the wider one's;
+  with `--n 2..9`, with `--section Decision` and with `--where 'Status != superseded'`, every hit of the narrower
+  answer is a hit of the wider query, in its answer or among the passages its cap of 3 an Entry held back, and any
+  two hits both answered stand in the same order; with `--order address` added to each, where no Entry is capped,
+  the hits of the narrower answer are a subsequence of the wider one's;
 - `--order address` with words prints the same hits in Address order, and `--order rank` with no word exits 1 with
   `E-FIND-ORDER`;
 - a retired Entry is a hit unless a predicate on `state` leaves it out: no filter the caller did not write removes
@@ -11944,8 +11951,9 @@ Decided, not built: `tessr find`, proved by the tests of the find read and by th
 - Each of these is refused `E-FIND-PATTERN`, by `tessr find` and by the reader's `find`, as `--title`, `--heading`,
   `--regex` and the value of `~`: a back-reference `(a)\1`; a look-ahead `a(?=b)`; a named group; an inline flag
   `(?i)a`; a lazy quantifier `a+?`; a repeat over 255, `a{256}`; a class holding a byte outside ASCII; an
-  unbalanced group; and a pattern whose expanded size passes 4 096, `(\w{255}){17}`. `(\w{255}){16}`, whose
-  expanded size is 4 080, is accepted.
+  unbalanced group; a pattern whose expanded size passes 4 096, `(\w{255}){17}`; groups nested 65 deep; the empty
+  pattern; and a class opening with `]`, `[]a]`. `(\w{255}){16}`, whose expanded size is 4 080, groups nested 64
+  deep, and `[\]a]` are accepted.
 - A pattern or a word with no upper-case ASCII letter ignores ASCII case, and `\W` alone does not make a pattern
   exact; one with an upper-case letter is exact.
 - `.` matches no line feed; `^` and `$` match at the ends of each line; a pattern is searched, never anchored.

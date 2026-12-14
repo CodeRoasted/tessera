@@ -18,8 +18,9 @@ VIEW_SENTENCE = ("This knowledge base is a view: it answers only what its owner 
 WHAT = """\
 This file is a Tessera knowledge base: one view of the numbered documents of one repository, exported at one commit.
 It holds five members: this page, `manifest.json` (what the file is), `nodes.jsonl` (one line per Entry or section),
-`citations.jsonl` (one line per Citation) and `text.md` (the text of each Entry). This page is enough to answer from
-it: the index below names, for each Address, the lines of `text.md` that hold its text.
+`citations.jsonl` (one line per Citation) and `text.md` (the text of each Entry this file shows whole). With this page
+and `text.md` you can answer from it: the index below names, for each Address, the lines of `text.md` that hold its
+text.
 """
 ADDRESSES = """\
 An Address names an Entry, `<PREFIX>-<n>`, or one of its sections, `<PREFIX>-<n>.<section>`. Written
@@ -27,13 +28,17 @@ An Address names an Entry, `<PREFIX>-<n>`, or one of its sections, `<PREFIX>-<n>
 declares:
 """
 FINDING = """\
-Find the Address in the index, then read the lines of `text.md` its row names: they hold its text as the repository
-held it at the commit above. In `text.md`, each Entry's text follows one line of its own,
+Find the Address in the index, then read the lines of `text.md` its row names: they hold its text at the commit above,
+as this file's view wrote it: where the view withholds something, a link keeps only its words and an Address may be
+plain words or `[withheld]`. In `text.md`, each Entry's text follows one line of its own,
 `<!-- tessera: <Address> · <title> · <state> -->`. A section's lines lie inside its Entry's.
 """
 ANSWERING = f"""\
 Answer from the lines you read, and cite only an Address the index lists. Answer an Address the index does not list
-"{NOT_HERE}", never that it does not exist.
+"{NOT_HERE}", never that it does not exist. An Address written in `text.md` that the index does not list is answered
+the same way. What the view left out, an Entry, a section or a Citation, is not in the index, and its absence says
+nothing of whether the repository holds it. Your answer holds as of the commit and date above; the repository may have
+changed since.
 """
 MARKS = """\
 `[withheld]` stands where the view withheld something: it says that something was withheld there, never what. A card
@@ -42,8 +47,7 @@ is a row of the index with no lines: an Entry known by its Address, title and st
 FOREIGN = """\
 A Citation of another repository's Address is listed after the index with its verdict, judged at the commit of that
 repository named in its row: `verified`, the Address resolved there; `unverified`, it was not judged there, so it may
-or may not resolve; `refused`, it did not resolve there. Its text is in that repository's own knowledge base, never in
-this one.
+or may not resolve; `refused`, it did not resolve there. Its text is not in this file.
 """
 
 

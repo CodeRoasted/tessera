@@ -134,7 +134,7 @@ def test_ac329_open_under_remove_keeps_the_open_ones_and_drops_the_refused_one_s
 
 def test_ac329_from_a_clone_that_never_fetched_the_scope_open_is_refused_and_without_it_the_three_leave(exporter):
     run = exporter.run(SCOPED + 'open = ["lib"]\n', "v", answer=checked("scoped-unfetched"))
-    assert run.code == 1 and "error[E-KB-SCOPE]" in run.err and "open 'lib'" in run.err, run.err
+    assert run.code == 1 and "error[E-KB-SCOPE]" in run.err and 'open "lib"' in run.err, run.err
     assert "next: tessr system fetch\n" in run.err, run.err
     assert not run.file.exists()
     run = exporter.run(SCOPED, "v", answer=checked("scoped-unfetched"))

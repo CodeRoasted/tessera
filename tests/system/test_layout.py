@@ -20,12 +20,11 @@ import pytest
 from support.builds import built_wheel, installed_from
 from support.world import REPO, SRC, package_copy, run_bounded, venv_executable, write_lf
 
-DOMAIN_ORDER = ["engine", "kb", "recovery", "migrations", "citations", "registries", "config", "documents",
+DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "documents", "kb",
                 "foundation"]
 DOORS = "doors"
 DOORS_IMPORT = frozenset({"foundation", "kb"})
-"""What `doors` imports (AC-137): `foundation`, and `kb` for the commands its client process runs itself, `tessr kb
-export`, `text` and `verify`."""
+"""What `doors` imports (AC-137): `foundation` and `kb` only."""
 DOMAINS = frozenset(DOMAIN_ORDER) | {DOORS}
 ROOT = "the package root"
 ROOT_FILES = frozenset({"__init__.py", "__main__.py"})
