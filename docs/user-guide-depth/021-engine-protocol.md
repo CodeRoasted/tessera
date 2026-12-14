@@ -562,7 +562,8 @@ never fetches.
 - A verified Citation carries `cited`: the SHA-256 of the canonical JSON of `{"names", "state", "superseded_by",
   "text"}` for the node it cites, read in the tree of the scope's fetched tip and never in its history. `text` is
   the node's bytes in that tree, `null` where its document is not in it. `superseded_by` holds the `address` and
-  `state` of each successor, and is `null` without one. `names` holds the names bound to a Global entry, and is empty
+  `state` of each successor, and is `null` without one. Every `state` in it is the Ledger's alone: `retired`,
+  `released` or `removed`, and `active` for every other. `names` holds the names bound to a Global entry, and is empty
   for any other node. Every other Citation's `cited` is `null`.
 - `scopes` holds each declared scope such a Citation cites, with its `tip` and `ledgers` as `check --json` gives them,
   `identity`, the fingerprint its last fetch brought, and `committed`, the committer date of its `tip`. All four are

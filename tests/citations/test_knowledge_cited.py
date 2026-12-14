@@ -6,6 +6,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+import pytest
+
 from tessr.citations.knowledge import cited_digest
 
 
@@ -15,8 +17,8 @@ def sha(held: dict) -> str:
 
 
 CHAIN = [{"address": "DEC-2", "state": "retired", "title": "Old rule"},
-         {"address": "DEC-1", "state": "bound", "title": "Shared rule"}]
-HOPS = [{"address": "DEC-2", "state": "retired"}, {"address": "DEC-1", "state": "bound"}]
+         {"address": "DEC-1", "state": "followed", "title": "Shared rule"}]
+HOPS = [{"address": "DEC-2", "state": "retired"}, {"address": "DEC-1", "state": "active"}]
 
 
 def test_a_text_read_from_history_is_out_of_the_digest_and_a_text_in_the_tree_is_in_it():
@@ -37,7 +39,29 @@ def test_a_node_with_no_successor_digests_null_and_a_global_entry_its_names():
     for chain in (None, []):
         node = {"state": "bound", "superseded_by": chain, "text": "| Corner stone |  |\n", "text_from": None}
         assert cited_digest(["Corner stone", "Keystone"], node) == sha(
-            {"names": ["Corner stone", "Keystone"], "state": "bound", "superseded_by": None,
+            {"names": ["Corner stone", "Keystone"], "state": "active", "superseded_by": None,
              "text": "| Corner stone |  |\n"}), chain
     bare = {"state": "bound", "text": "é\n"}
-    assert cited_digest([], bare) == sha({"names": [], "state": "bound", "superseded_by": None, "text": "é\n"})
+    assert cited_digest([], bare) == sha({"names": [], "state": "active", "superseded_by": None, "text": "é\n"})
+
+
+@pytest.mark.parametrize("found", ["bound", "followed", "relinked", "pending", "unbound", "other-kind", "shallow"])
+def test_a_state_that_says_where_the_file_is_found_digests_as_active(found):
+    """A full clone follows a renamed file through history (`followed`) where a store holding the tip alone cannot:
+    the node's own state and a hop's digest alike whichever the clone read."""
+    digests = {cited_digest([], {"state": state, "text": "t\n",
+                                 "superseded_by": [{"address": "DEC-1", "state": state, "title": "T"}]})
+               for state in (found, "bound")}
+    assert digests == {sha({"names": [], "state": "active", "text": "t\n",
+                            "superseded_by": [{"address": "DEC-1", "state": "active"}]})}, found
+
+
+@pytest.mark.parametrize("ended", ["retired", "released", "removed"])
+def test_a_state_the_ledger_records_changes_the_digest_of_the_node_and_of_a_chain_that_holds_it(ended):
+    node = {"state": ended, "text": "t\n", "superseded_by": None}
+    assert cited_digest([], node) == sha({"names": [], "state": ended, "superseded_by": None, "text": "t\n"})
+    chained = {"state": "retired", "text": "t\n", "superseded_by": [{"address": "DEC-1", "state": ended, "title": "T"}]}
+    assert cited_digest([], chained) == sha({"names": [], "state": "retired", "text": "t\n",
+                                             "superseded_by": [{"address": "DEC-1", "state": ended}]})
+    assert cited_digest([], chained) != cited_digest([], {**chained, "superseded_by": [
+        {"address": "DEC-1", "state": "bound", "title": "T"}]}), "an ended successor digests as an active one"
