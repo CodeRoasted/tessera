@@ -13828,7 +13828,9 @@ engine's answer over a knowledge folder holding that file and the same trust fil
 - (amended on 2026-12-14; decided, not built) `inner.kb.zip`, with no signature files, under a trust file that marks it
   `trusted = true` and pins no key, merged with nothing else: exit 0. Each part's `key` is `null`, each
   `manifest.json.sig` member equals the input's, and `tessr kb verify --json --trust` names each part's `publisher`
-  `trusted`; without `--trust`, `publisher` is `null`, and its keys are those ADR-30.2.8 states for a merged file.
+  `trusted`. Without `--trust`, `publisher` is `null`. The record's keys are `file`, `sha256`, `identity`, `format`,
+  `merger_version`, `home` and `parts`, and each part's are `scope`, `exported_as`, `identity`, `commit`,
+  `committed`, `view`, `withholds` and `publisher`.
 
 ## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
