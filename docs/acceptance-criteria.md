@@ -7333,7 +7333,11 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
 - with a committed file `NOTES.md` that the Citation scope holds and no Registry does, citing `ADR-1` twice and
   `ADR-1.2` once, gives `ADR-1`'s node 2 items of `outside_citers`, `ADR-1.2`'s 1 and every other node's none, each the
   items of `/v1/citers` for that exact Address whose file is `NOTES.md`, as a brief lists them, and lists no citation whose
-  `root` is no node (decided, not built);
+  `root` is no node (decided, not built); each item's `ranges` holds, sorted by first column, the `range` of each
+  `/v1/citers` item it stands for, and the answer's `excluded_files` equals a brief of a Global entry's
+  `coverage.excluded.files` (amended on 2026-12-14; decided, not built);
+- with a name the Ledger binds to a Global entry and the tree no longer reads active, that Entry's item of `names`
+  lists it in `ended` as `tessr list lexicon` lists it, and no other item names it (decided, not built);
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
   answers no graph, its `next:` line running the same command inside the clone;
 - run in a clone of the fixture's `origin` that never fetched its ledgers, exits as `tessr check --tree <commit>`
@@ -7383,11 +7387,12 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   file `tasks` that stand after it, and of a line describing another file only `text_at` and `line_at`;
 - changing the view's name changes `stamp.view.name` and the content identity; changing a byte of the policy file
   that selects nothing different (a comment) changes no byte of the file;
-- `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`,
-  `project`, `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its
-  source, and nothing else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13: it
-  also holds `committed` and `identity`, and `view` holds `withholds`; and the members are five, `README.md` second,
-  with `text.md` laid out as AC-579 states;
+- `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`, `project`,
+  `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its source, and nothing
+  else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13: it also holds `committed`
+  and `identity`, and `view` holds `withholds`; *amended* on 2026-12-14: it also holds
+  `excluded_files`, `null` while `view.withholds` is `true`, else the number of tracked files the Citation scope leaves
+  out; and the members are five, `README.md` second, with `text.md` laid out as AC-579 states;
 - from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
   ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
   the second by `scopes.lib.tip` alone gives another content identity.
@@ -7432,7 +7437,8 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 
 - `[views.v]` with no `include`: no node; `manifest.json`'s `registries` is empty;
 - `include = ["adr"]`: `ADR-1`, `ADR-1.2`, `ADR-2`, `ADR-3` and their sections, and no `TERM` or `JOB` node;
-  `registries` names `adr` alone, its `counter` `null` and its `counts` over those nodes;
+  `registries` names `adr` alone, its `counter` `null` and its `counts` over those nodes, and the stamp's
+  `excluded_files` is `null` (amended on 2026-12-14; decided, not built);
 - `include = ["adr"]`, `exclude = ["ADR-2"]`: as above less `ADR-2` and its sections;
 - `include = ["ADR-2"]`, `exclude = ["adr"]`: no node;
 - `include = ["adr"]`, `exclude = ["ADR-1.2"]`: no `ADR-1.2`; `ADR-1`'s text holds, where `ADR-1.2` stood from its
@@ -7578,11 +7584,11 @@ On the view fixture, a view `all` with `include = ["*"]`, `dangling = "allow"`, 
 default branch's commit `C` and placed, signed, in a knowledge folder whose `trust.toml` pins its key; and a clone of
 the fixture at `C` with its ledgers as fetched. Each call below is sent through `tessr system mcp` twice, once in the
 clone with `tree` `C`, once with `--kb <folder>`, and through `tessr brief`, `tessr find` and `tessr system hint` with
-`--json` in the clone and in the folder. Two answers are **equal** when their canonical JSON bytes are equal outside
-`coordinate`, `fetched` and `knowledge_base`, and, for a Global entry's brief, `coverage.case_variants` and
-`coverage.excluded.mentioning`, which the import answers `null`; and an Address the graph's nodes do not name, which the
-import answers as AC-332 does, where the clone answers `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14;
-decided, not built):
+`--json` in the clone and, outside it, with `TESSR_KB_DIR` naming the folder (amended on 2026-12-14). Two answers are
+**equal** when their canonical JSON bytes are equal outside `coordinate`, `fetched` and `knowledge_base`, and, for a
+Global entry's brief, `coverage.case_variants` and `coverage.excluded.mentioning`, which the import answers `null`; and
+an Address the graph's nodes do not name, which the import answers as AC-332 does, where the clone answers
+`E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -7696,7 +7702,9 @@ stdio, against `tessr system mcp` in a clone of the fixture:
 - `tree` given as `"default"`, as the part's commit or as the served base's content identity answers as `tree`
   omitted; given as `"worktree"`, `"staged"`, `"HEAD"` or another commit, it is refused with `isError: true`,
   `E-KB-TREE`, naming the part's commit;
-- every answer's text item is canonical JSON holding `coordinate` the part's commit, `fetched` `null`, and
+- every answer's text item is canonical JSON holding `coordinate` the part's commit, in the shape the clone's answer
+  to that tool gives it (`{"tree": "commit", "commit"}` for `brief`, `cites`, `citers`, `list` and `hint`, the commit
+  itself otherwise; amended on 2026-12-14), `fetched` `null`, and
   `knowledge_base` naming the part with its scope, content identity, commit, date, fingerprint, publisher and
   `withholds`, and `refused` `[]`;
 - (decided, not built) the session's transcript, replayed against the same folder, is the same bytes; the engine opens no file but the
@@ -13987,8 +13995,12 @@ On the merge fixture's files and keys, in a knowledge folder:
 - with `lib-key` not pinned, `lib.kb.zip` is left out, `E-KB-SIGNATURE`, and named in `knowledge_base.refused`; with
   `lib-key` pinned under `scopes = ["other"]`, the same; with `lib.kb.zip`'s signature file removed, the same; with it
   removed and `[files."lib.kb.zip"] trusted = true`, `lib` is served, its publisher `trusted`;
-- a `trust.toml` holding a key the schema does not declare, a team with no `key`, or an RSA key line, refuses the
-  start, `E-KB-TRUST`, naming the line, and nothing is served;
+- a `trust.toml` holding a key the schema does not declare, a team with no `key`, or an RSA key line, refuses the start,
+  `E-KB-TRUST`, naming the line, and nothing is served; with no `trust.toml` in the folder, the same, `E-KB-TRUST`
+  naming its path, and no file is refused `E-KB-SIGNATURE` (amended on 2026-12-14);
+- with every file left out, and with a folder that holds no `*.kb.zip`, `resolve`, `brief`, `list`, `kinds`, `hint`
+  and `find` are refused `E-KB-EMPTY`, naming the folder and each refused file with its code, never `E-KB-ABSENT` nor
+  a file's code; `tessr status` answers with `parts` `[]` and `refused` naming each file (amended on 2026-12-14);
 - `tessr kb import <path>/lib-later.kb.zip`, signed by `lib-key`, and the door's `import` tool with the same path,
   each answer the part added and that it lasts until the engine stops, and write no file of the folder; the part is
   then served as if it stood in the folder, refused as a second part of `lib`'s identity unless (decided, not built) the trust file marks
