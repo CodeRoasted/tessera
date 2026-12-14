@@ -7505,7 +7505,10 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
   `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14 (decided, not built): the graph's
   `verdict.foreign` equals its `findings` there; with a finding of another kind added, a field outside its shape,
-  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`.
+  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`. Under `"mark"`
+  without `open`, `lib::DEC-9` meets `dangling` as `lib::DEC-1` does: under `redact` its bytes are `[withheld]`, under
+  `remove` they stay as words with no line in `citations.jsonl`, under `block` the export lists it; under those three
+  no line holds `verdict` `refused`, and `README.md` names no `lib`.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 

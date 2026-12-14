@@ -527,6 +527,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `code`. `.tessera/ignore.toml` is no route: `check` matches an ignored finding against the tree's local citations
     alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the graph
     holds no foreign node.
+    *Amended* on 2026-12-14 (decided): **`mark` keeps a refused foreign Citation only when `open` names its scope.**
+    `open` is the publisher's consent that the file name a scope; `mark` says that a break does not stop the export.
+    A refused foreign Citation whose scope `open` does not name leaves the view and meets `dangling` as a verified one
+    of that scope does, and `README.md` lists it nowhere. **What breaks if this is wrong:** kept with its `scope`, `to`
+    and `code`, it would name a repository and an Address there that the publisher chose not to name, because the
+    Citation is broken.
   - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
     per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
     scope, in no group.
@@ -913,7 +919,8 @@ import them into the engine of a knowledge folder.
     repositories that cite each other can each stop the other. Under `"mark"`, those findings alone do not refuse:
     each such Citation's bytes stay as written, its line of `citations.jsonl` keeps `verdict` `refused` and its `code`
     whatever `dangling` does to its target, and `README.md` lists it as broken at export. A finding of any other kind
-    refuses under both.
+    refuses under both. *Amended* on 2026-12-14 (decided): "each such Citation" is one whose scope `open` names; one
+    whose scope it does not name leaves the view (section 2.5).
 - `tessr kb merge [<folder>] [--out <file>]` merges the files of a folder under its trust file, by the code the engine's
   import runs (ADR-38); `<folder>` defaults to the knowledge folder section 2.7 finds.
 - `tessr kb verify <file> [--expect <sha256>] [--trust <file>]` prints the file's digest, its content identity and each part's, and refuses
