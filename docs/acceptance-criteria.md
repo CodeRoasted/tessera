@@ -14171,7 +14171,7 @@ Decided, not built: the guide's schema placeholder and the replays' shape of com
 - **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
   with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
 
-## AC-draft-8c72de-1 — A judgement that derives records tells its client, and one that derives none is lost at the bound
+## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
 
 Decided, not built: a request whose judgement writes Derived-index records it did not hold tells its client, and a
 judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown
