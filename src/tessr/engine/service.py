@@ -76,7 +76,7 @@ from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
-                                head_commit, is_shallow)
+                                head_commit)
 from .connections import capacity
 
 if TYPE_CHECKING:
@@ -2818,7 +2818,7 @@ class Service:
         outcome = checking.run(self.git, self.index, tree_label, False, self._cache, self._ledgers_read, reach=reach)
         if reach.stop is not None:
             raise TesseraError(outcome.errors)
-        if is_shallow(self.git):
+        if self.git.is_shallow():
             raise TesseraError(checking.shallow_refusal(self.git, tree_label, None).errors)
         tree, state, configuration = self._configured(reach)
         coordinate = outcome.coordinate
