@@ -7574,7 +7574,9 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
 - with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`,
   texts equal once the two addresses are swapped;
 - no answer over the import, on this file or any other, holds the code `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`,
-  `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`;
+  `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM`, nor the words `no registry here has the prefix`; `hint` of `JOB-1`, with
+  `tasks` withheld, answers one `unresolved` item whose `why` is the same sentence as for `ADR-7` (amended on
+  2026-12-14; decided, not built);
 - `list` of `adr` lists `ADR-1` and `ADR-3`, and no `ADR-2`; `find` of `adr` with the words `secret plan` answers no
   hit, its stages counting the shown entries alone.
 
@@ -7640,7 +7642,10 @@ tool called as AC-332 calls them:
 - on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
   `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
   does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
-  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built).
+  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built);
+- outside a clone, with `TESSR_KB_DIR` naming the folder and its engine made unreachable, `tessr system hint --hook`
+  prints the note `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be
+  reached.`, and no line it prints names a clone (amended on 2026-12-14; decided, not built).
 
 
 ## AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect
