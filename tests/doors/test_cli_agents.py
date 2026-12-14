@@ -815,3 +815,35 @@ def test_ac548_the_lookup_skill_says_a_brief_is_where_to_read(world):
     assert bullets[1].startswith(LOOKUP_READ), bullets[1]
     assert bullets[1].endswith("`tessr brief` in a shell prints the long brief whole, which no bound cuts; there, "
                                "read one list with `--list` and `--offset`."), bullets[1]
+
+
+# -- AC-322: the lookup skill tells the agent to call hint first (ADR-12.2) ------------------------------------------
+
+LOOKUP_HINT = ("With the `tessera` tools present, call `hint` first, with the user's message as `text`: it returns the "
+               "declared addresses and names the message mentions, each with its title, never a document's text. Then "
+               "call `brief` on the addresses it returns. In a shell, `tessr brief` and `tessr resolve` below do the "
+               "same. Never invent an id: cite only an address that `hint`, `list` or `brief` returned, or that "
+               "`resolve` accepted.")
+"""The skill's paragraph before its list, as `tessr setup agents` writes it (AC-322)."""
+
+
+def test_ac322_the_lookup_skill_says_call_hint_first_the_same_in_two_clones(world):
+    """AC-322: the `tessera-lookup` skill `tessr setup agents` writes holds `LOOKUP_HINT` between its heading and its
+    list, keeps the `tessr brief` and `tessr resolve` bullets for a shell and the bullet that says never to invent an
+    id; written in two clones it is the same bytes; the plugin holds no top-level `bin/`. That it passes `claude plugin
+    validate --strict` is AC-87's test (`tests/doors/test_lsp.py`)."""
+    skill = ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md"
+    written = []
+    for name in ("acme", "other"):
+        repo = set_up(world, name)
+        assert world.tessr(repo, "setup", "agents").code == 0
+        assert not (repo / ".claude/plugins/tessera/bin").exists(), "the plugin holds a top-level bin/"
+        written.append((repo / skill).read_bytes())
+    assert written[0] == written[1], "the lookup skill differs between two clones"
+    lookup = written[0].decode("utf-8")
+    assert f"# Tessera: look up an address or a name\n\n{LOOKUP_HINT}\n\n- Ask for the short brief first: " in lookup, \
+        lookup
+    bullets = [line for line in lookup.splitlines() if line.startswith("- ")]
+    assert any("`tessr brief <name or address> --short` in a shell" in bullet for bullet in bullets), bullets
+    assert any(bullet.startswith("- `tessr resolve <address>` prints") for bullet in bullets), bullets
+    assert any(bullet.startswith("- Never invent an id: ") for bullet in bullets), bullets

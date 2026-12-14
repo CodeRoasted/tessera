@@ -164,7 +164,8 @@ Try it by hand with `tessr system hint "<a sentence naming something you declare
 
 ## 4. The MCP door
 
-Through the MCP door, `tessr system mcp`, an agent reads what `tessr resolve`, `tessr brief` and `tessr check` answer.
+Through the MCP door, `tessr system mcp`, an agent reads what `tessr system hint`, `tessr resolve`, `tessr brief` and
+`tessr check` answer.
 The door never writes, never fetches and never takes a number. Started in a folder above your clone, it reads the one
 clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
@@ -172,6 +173,7 @@ Its tools:
 
 | Tool | Answers |
 |---|---|
+| `hint` | the Prompt hint for the user's message: the declared addresses and names it mentions, with their titles, never a document's text; for a host that runs no hook |
 | `brief` | everything declared about an Address or a name, one hop each way; with `short`, as counts, a row's cites as the lines to read |
 | `resolve` | the file and lines of one Address |
 | `cites`, `citers` | what an Address cites, and what cites it |
@@ -193,7 +195,7 @@ $ grep -A1 '^\[mcp\]' .tessera/registries.toml
 clients = ["claude-code"]
 ```
 
-Once the table has landed, run `git fetch` and restart Claude Code. `/mcp` then lists `tessera` as connected, with 7
+Once the table has landed, run `git fetch` and restart Claude Code. `/mcp` then lists `tessera` as connected, with 8
 tools. An agent host other than Claude Code is admitted by adding its name to `clients` and starting the door under
 that name.
 

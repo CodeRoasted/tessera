@@ -9,6 +9,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -25,11 +26,13 @@ from support.lsp import Session as LspSession, citations_of
 from support.serving import stop_served
 from support.mcp import (CAPABILITIES_KEY, CLIENT, CURRENT, LEGACY, MODERN, MODERN_META, Mcp, TIMEOUT, VERSION_KEY,
                          declare_mcp, engine_post)
-from support.world import FIXTURES as FIXTURE_ROOT, FORMS_REGISTRIES, INTERPRETER, INTERPRETER_ENV, SRC, local_repo_with, run_bounded, within, write_lf
+from support.world import (FIXTURES as FIXTURE_ROOT, FORMS_REGISTRIES, INTERPRETER, INTERPRETER_ENV, SRC, WAIT_SECONDS,
+                           index_root, local_repo_with, path_first, run_bounded, within, write_lf, write_sitecustomize)
 from tessr.doors.client import Client
+from tessr.foundation.errors import TesseraError
 from tessr.foundation.wire import ENDPOINTS
 
-TOOL_ENDPOINTS = {"resolve": "/v1/resolve", "cites": "/v1/cites", "citers": "/v1/citers", "brief": "/v1/brief",
+TOOL_ENDPOINTS = {"hint": "/v1/hint", "resolve": "/v1/resolve", "cites": "/v1/cites", "citers": "/v1/citers", "brief": "/v1/brief",
                   "check": "/v1/check", "list": "/v1/list", "kinds": "/v1/kinds"}
 TOOL_METHODS = {"kinds": "GET"}
 SIZES = (4096, 65536, 1048576)
@@ -46,7 +49,8 @@ def engine_body(name: str, arguments: dict, bounds: dict) -> dict:
     """The request the door maps a tool call to, written here independently of the door."""
     tree = arguments.get("tree", "worktree")
     offset = arguments.get("offset", 0)
-    return {"resolve": {"address": arguments.get("address"), "tree": tree, "bounds": bounds},
+    return {"hint": {"text": arguments.get("text"), "tree": "worktree"},
+            "resolve": {"address": arguments.get("address"), "tree": tree, "bounds": bounds},
             "cites": {"address": arguments.get("address"), "bounds": bounds, "offset": offset},
             "citers": {"address": arguments.get("address"), "units": "utf-32", "bounds": bounds, "offset": offset},
             "brief": {"term": arguments.get("address"), "tree": tree, "bounds": bounds,
@@ -102,14 +106,16 @@ def test_ac93_the_door_is_a_thin_client():
 
 
 def assert_the_tools(tools: list) -> None:
-    assert [tool["name"] for tool in tools] == ["resolve", "cites", "citers", "brief", "check", "list", "kinds",
-                                                "import"], tools
-    expected_properties = {"resolve": ["address", "tree"], "cites": ["address", "offset"],
+    """The tools in ADR-12's order, `hint` first (AC-321), `import` last (ADR-30.2.6), each read-only and its schema
+    closed."""
+    assert [tool["name"] for tool in tools] == ["hint", "resolve", "cites", "citers", "brief", "check", "list",
+                                                "kinds", "import"], [tool["name"] for tool in tools]
+    expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
                            "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
                            "import": ["path"]}
-    expected_required = {"resolve": ["address"], "cites": ["address"], "citers": ["address"], "brief": ["address"],
-                         "check": [], "list": ["registry"], "kinds": [], "import": ["path"]}
+    expected_required = {"hint": ["text"], "resolve": ["address"], "cites": ["address"], "citers": ["address"],
+                         "brief": ["address"], "check": [], "list": ["registry"], "kinds": [], "import": ["path"]}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
         assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False,
@@ -120,7 +126,7 @@ def assert_the_tools(tools: list) -> None:
         assert schema["required"] == expected_required[name], (name, schema["required"])
 
 
-def test_ac93_initialize_and_the_seven_tools(world):
+def test_ac93_initialize_and_the_tools(world):
     from tessr import product_version
     from tessr.doors.mcp import INSTRUCTIONS
 
@@ -132,7 +138,7 @@ def test_ac93_initialize_and_the_seven_tools(world):
     assert result["capabilities"] == {"tools": {"listChanged": False}}, result["capabilities"]
     assert result["serverInfo"] == {"name": "tessera", "version": product_version()}, result["serverInfo"]
     assert result["instructions"] == INSTRUCTIONS
-    for needle in ("resolve", "cites", "citers", "brief", "check", "list", "kinds", "coordinate", "bounds.truncated"):
+    for needle in ("hint", "resolve", "cites", "citers", "brief", "check", "list", "kinds", "coordinate", "bounds.truncated"):
         assert needle in INSTRUCTIONS, f"the instructions do not state {needle!r}"
     listed = session.call("tools/list", {})["result"]
     assert sorted(listed) == ["tools"], f"a legacy result carries no resultType and no _meta: {sorted(listed)}"
@@ -151,7 +157,7 @@ def test_ac93_initialize_negotiates_the_handshake_revision(world, asked, answere
     assert session.close() == 0
 
 
-def test_ac93_discover_and_the_seven_tools_in_a_modern_session(world):
+def test_ac93_discover_and_the_tools_in_a_modern_session(world):
     from tessr import product_version
     from tessr.doors.mcp import INSTRUCTIONS, TOOLS
 
@@ -182,7 +188,8 @@ def test_ac93_discover_and_the_seven_tools_in_a_modern_session(world):
 class _Recording:
     """An in-process engine over the real service, recording every request that carries the MCP door's header and,
     when `hold` is set, holding `cites` requests on an event: the shape of a request still running when the kill
-    switch is thrown."""
+    switch is thrown. `late` (seconds) delays each answer to `POST /v1/hint`, and `refusal`, a `TesseraError`, refuses
+    it: an engine slower than the hook's deadline, and one refusing the prompt (AC-321)."""
 
     def __init__(self, world, repo: Path, monkeypatch):
         import tessr.engine.engine as engine_module
@@ -195,6 +202,8 @@ class _Recording:
         self.entered = threading.Event()
         self.release = threading.Event()
         self.hold = False
+        self.late = 0.0
+        self.refusal: TesseraError | None = None
         recorder = self
 
         class Recording(engine_module.Engine):
@@ -203,6 +212,10 @@ class _Recording:
                 return super().gate(method, path, door, client)
 
             def dispatch(self, method, path, body, progress, door, client_build):
+                if path == "/v1/hint" and recorder.refusal is not None:
+                    raise recorder.refusal
+                if path == "/v1/hint":
+                    time.sleep(recorder.late)
                 result = super().dispatch(method, path, body, progress, door, client_build)
                 if recorder.hold and door is not None and path == "/v1/cites":
                     recorder.entered.set()
@@ -244,8 +257,9 @@ def test_ac93_one_engine_request_per_tool_call(world, monkeypatch):
         assert engine.seen == [("POST", "/v1/door/admit")], engine.seen
         session.call("tools/list", {})
         assert engine.seen == [("POST", "/v1/door/admit")], f"tools/list reached the engine: {engine.seen}"
-        calls = [("resolve", {"address": "DEC-2"}), ("cites", {"address": "DEC-2"}), ("citers", {"address": "LEX-3"}),
-                 ("brief", {"address": "Ledger"}), ("check", {})]
+        calls = [("hint", {"text": "DEC-2 and the ledger"}), ("resolve", {"address": "DEC-2"}),
+                 ("cites", {"address": "DEC-2"}), ("citers", {"address": "LEX-3"}), ("brief", {"address": "Ledger"}),
+                 ("check", {})]
         for name, arguments in calls:
             before = len(engine.seen)
             session.data(name, arguments)
@@ -271,8 +285,9 @@ def test_ac93_one_engine_request_per_tool_call_in_a_modern_session(world, monkey
             session.call("tools/list", {})
             assert engine.seen[before:] == [("POST", "/v1/door/admit")], \
                 f"tools/list: the engine received {engine.seen[before:]}, expected one POST /v1/door/admit"
-        calls = [("resolve", {"address": "DEC-2"}), ("cites", {"address": "DEC-2"}), ("citers", {"address": "LEX-3"}),
-                 ("brief", {"address": "Ledger"}), ("check", {})]
+        calls = [("hint", {"text": "DEC-2 and the ledger"}), ("resolve", {"address": "DEC-2"}),
+                 ("cites", {"address": "DEC-2"}), ("citers", {"address": "LEX-3"}), ("brief", {"address": "Ledger"}),
+                 ("check", {})]
         for name, arguments in calls:
             before = len(engine.seen)
             session.data(name, arguments)
@@ -476,7 +491,8 @@ def tool_calls() -> list[tuple[str, dict]]:
     for address in AC78_ADDRESSES:
         calls += [("resolve", {"address": address}), ("cites", {"address": address}),
                   ("citers", {"address": address}), ("brief", {"address": address})]
-    return calls + [("brief", {"address": "Ledger"}), ("check", {}), ("check", {"tree": "default"}),
+    return calls + [("hint", {"text": "what did DEC-2 decide about the ledger?"}), ("brief", {"address": "Ledger"}),
+                    ("check", {}), ("check", {"tree": "default"}),
                     ("resolve", {"address": "DEC-2", "tree": "default"}), ("list", {"registry": "dec"}),
                     ("list", {"registry": "design-notes", "tree": "default"}), ("kinds", {})]
 
@@ -1622,3 +1638,351 @@ def test_ac548_the_door_says_a_brief_is_where_to_read(world):
     brief = next(tool for tool in listed if tool["name"] == "brief")
     assert brief["description"] == BRIEF_DESCRIPTION, brief["description"]
     assert brief["inputSchema"]["properties"]["short"]["description"] == SHORT_DESCRIPTION, brief["inputSchema"]
+
+
+# -- AC-321: the hint tool answers the Prompt hint's JSON (ADR-12.2, ADR-22.2) -----------------------------------------
+
+HINT_REGISTRIES = """\
+schema = 14
+
+[project]
+name = "hint-tool"
+
+[registries.dec]
+prefix = "DEC"
+title = "Decisions"
+counter_start = 1
+
+[registries.dec.storage]
+kind = "directory"
+path = "docs/dec"
+
+[registries.dec.document]
+kind = "markdown"
+
+[[registries.dec.document.labels]]
+on = "heading"
+shape = "number"
+syntax = "{label}. "
+required = false
+
+[global]
+key = "lexicon"
+files = ["docs/lexicon.md"]
+prefix = "LEX"
+title = "Lexicon"
+
+[global.rows]
+on = "table"
+column = "Term"
+"""
+HINT_BODY = "a body no hint may print"
+"""Every line of every node's text holds it, so an answer holding a line of a node's text holds it."""
+HINT_TITLES = {1: "One engine per clone", 2: "Thin doors for every reader", 3: "Ledger heads and their digests",
+               4: "Release cadence", 5: "Quota mirror cursor", 6: "Archive rotation"}
+HINT_TEXTS = (
+    "what does DEC-1 decide?",
+    "read DEC-1.2 before you start",
+    "how is the ledger kept?",
+    "Ledgers, and what holds them",
+    "is there one engine per clone?",
+    "see DEC-99 for the reason",
+    "DEC-1.9 says otherwise",
+    "nothing in this sentence names anything declared",
+    "DEC-2 and DEC-3, then the Ledger",
+    "LEX-1 is the name",
+    'what is a "Ledgr" anyway',
+    "XYZ-4 is no prefix declared here",
+    "quel est le registre de DEC-2 ?",
+    "the fence:\n```\nDEC-4\n```\nand DEC-5 after it",
+    "DEC-1 DEC-2 DEC-3 DEC-4 DEC-5 DEC-6 and the Ledger",
+    "dec-1 written in lower case",
+    "Ledger — DEC-1 ✓ émoji 🚀",
+    "DEC-1.2.3 nested deeper",
+    "the release cadence and the quota mirror cursor",
+    "thin doors for every reader of the archive rotation",
+)
+"""AC-321's 20 texts: addresses, sections, names and a plural, title words, an Address that does not resolve, a
+quoted misspelling, a prefix no Registry declares, French, a code fence, more than 5 items, and non-ASCII text."""
+HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
+                    "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
+                    "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
+                    "only an address that hint, list or brief returned, or that resolve accepted.")
+"""`hint`'s description, byte for byte as ADR-12.2 fixes it (AC-322)."""
+HINT_LEAD = ("Call hint with the user's message first: it returns the declared addresses and names the message mentions, "
+             "with titles, never content. Then call brief on the addresses you need, and read them before relying on "
+             "them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve "
+             "accepted.")
+"""The instructions' first sentences, byte for byte as ADR-12.2 fixes them (AC-322)."""
+HELD_BUILD = """import os as _os, sys as _sys, time as _time
+if "tessr.engine.engine" in _sys.orig_argv:
+    import tessr.engine.service as _service
+    _pause = _service.Service._after_prompts
+
+    def _held(self):
+        until = _time.monotonic() + {seconds!r}
+        while not _os.path.exists({released!r}) and _time.monotonic() < until:
+            _time.sleep(0.01)
+        _pause(self)
+
+    _service.Service._after_prompts = _held
+"""
+"""A `sitecustomize` holding an engine's background build before its first document until the file `released` exists
+(for `seconds` at most), so the hint stays `reading` for as long as a test asks it (ADR-22.2.4)."""
+
+
+def hint_tool_repo(world, extra: dict[str, str] | None = None) -> Path:
+    """AC-321's fixture: DEC-1 to DEC-6 bound, DEC-1 with the sections DEC-1.1 and DEC-1.2, the Global registry
+    declaring `Ledger` (LEX-1), `[mcp]` admitting the plugin's client; `extra` added to the documents."""
+    sections = f"## 1. Context\n\n{HINT_BODY}, its context.\n\n## 2. Decision\n\n{HINT_BODY}, its decision.\n"
+    files = {f"docs/dec/DEC-{number}.md": (f"# DEC-{number} — {title}\n\n{HINT_BODY}, decision {number}.\n\n"
+                                           + (sections if number == 1 else ""))
+             for number, title in HINT_TITLES.items()}
+    files["docs/lexicon.md"] = f"# Lexicon\n\n| Term | Meaning |\n|---|---|\n| Ledger | {HINT_BODY}. |\n"
+    repo = local_repo_with(world, {**files, **(extra or {})}, registries=HINT_REGISTRIES, adopt=("docs/dec",),
+                           name="hint-tool")
+    declare_mcp(world, repo)
+    return repo
+
+
+def cli_hint(world, repo: Path, text: str) -> bytes:
+    """`tessr system hint --json -`, the text on standard input, its output without its final newline."""
+    out = world.tessr(repo, "system", "hint", "--json", "-", stdin=text.encode("utf-8"))
+    assert out.code == 0 and out.out.endswith("\n"), f"tessr system hint --json {text!r}: exit {out.code}\n{out.err}"
+    return out.out[:-1].encode("utf-8")
+
+
+def hook_hint(world, repo: Path, text: str, env: dict[str, str] | None = None) -> bytes:
+    """The hook door's output for `text`, as Claude Code runs it, its deadline lifted (`unhurried_hint`) so that a
+    loaded machine changes how long it takes, never what it prints."""
+    from support.hint import unhurried_hint
+
+    event = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": text}).encode("utf-8")
+    out = world.tessr(repo, "system", "hint", "--hook", "claude-code", stdin=event,
+                      env={**unhurried_hint(world), **(env or {})})
+    assert out.code == 0 and out.err == "", f"the hook on {text!r}: exit {out.code}, stderr {out.err!r}"
+    return out.out.encode("utf-8")
+
+
+def assert_hint_carried(world, repo: Path, session: Mcp, text: str) -> dict:
+    """The tool's answer for `text` is one text item equal, byte for byte, to `tessr system hint --json` of it, with
+    `isError` absent, and what the hook prints for it is the hook's rendering of that very answer: the hook and the
+    tool carry the same answer, framed for their transports. Returns the answer."""
+    from tessr.doors.hint import hook_bytes
+
+    result = session.tool("hint", {"text": text})
+    assert "isError" not in result, f"hint {text!r}: {result}"
+    item = result["content"][0]["text"].encode("utf-8")
+    cli = cli_hint(world, repo, text)
+    assert item == cli, f"hint {text!r}: the tool's item is not tessr system hint --json\ntool: {item!r}\ncli:  {cli!r}"
+    answer = json.loads(item)
+    hooked = hook_hint(world, repo, text)
+    assert hooked == hook_bytes(answer), (f"hint {text!r}: the hook printed what the tool's answer does not carry\n"
+                                          f"hook:     {hooked!r}\nrendered: {hook_bytes(answer)!r}")
+    return answer
+
+
+@pytest.mark.parametrize("era", [LEGACY, MODERN])
+def test_ac321_the_hint_tool_answers_the_prompt_hints_json(world, era):
+    """AC-321: `tools/list` lists `hint` first, its schema requiring `text`, a string of at least one character, and
+    refusing any other property, annotated read-only; for each of the 20 texts the tool answers one text item equal,
+    byte for byte, to `tessr system hint --json` of the text at the same coordinate, with `isError` absent, and the hook
+    prints the rendering of that same answer; no item holds a line of a node's text."""
+    repo = hint_tool_repo(world)
+    session = Mcp(world, repo, era=era)
+    try:
+        tools = session.call("tools/list", {})["result"]["tools"]
+        assert_the_tools(tools)
+        hint = tools[0]
+        assert hint["inputSchema"] == {"type": "object", "properties": {"text": {
+            "type": "string", "minLength": 1, "description": hint["inputSchema"]["properties"]["text"]["description"]}},
+            "required": ["text"], "additionalProperties": False}, hint["inputSchema"]
+        named = set()
+        for text in HINT_TEXTS:
+            answer = assert_hint_carried(world, repo, session, text)
+            assert answer["partial"] is False, f"{text!r}: a fixture this small is answered whole: {answer}"
+            assert HINT_BODY not in json.dumps(answer, ensure_ascii=False), f"{text!r}: an item holds a node's text"
+            named |= {item["class"] for item in answer["items"]}
+        assert named >= {"address", "name", "title", "near"}, f"the 20 texts reach every class but one: {named}"
+    finally:
+        assert session.close() == 0
+
+
+def test_ac321_only_the_first_32768_bytes_are_read_and_a_text_off_the_schema_is_refused(world):
+    """AC-321: a text of 40 000 bytes whose only Address stands after byte 32 768 answers no item; a text that is not
+    valid for the schema is refused `E-CLI-USAGE` at `hint.text`, and a property other than `text` at its own name."""
+    repo = hint_tool_repo(world)
+    session = Mcp(world, repo)
+    try:
+        long = "x " * 16_400 + "see DEC-1 " + "y" * (40_000 - 32_800 - 10)
+        assert len(long.encode("utf-8")) == 40_000 and long.encode("utf-8").index(b"DEC-1") > 32_768
+        assert session.data("hint", {"text": long})["items"] == [], "an Address after byte 32 768 was read"
+        for arguments, location in (({}, "hint.text"), ({"text": ""}, "hint.text"), ({"text": 7}, "hint.text"),
+                                    ({"text": None}, "hint.text"), ({"text": "DEC-1", "tree": "default"}, "hint.tree")):
+            result = session.tool("hint", arguments)
+            assert result.get("isError") is True, f"hint {arguments}: served {result}"
+            assert result["content"][0]["text"].startswith(f"tessr: error[E-CLI-USAGE]: {location}: "), (
+                f"hint {arguments}: expected E-CLI-USAGE at {location}, found {result['content'][0]['text']!r}")
+    finally:
+        assert session.close() == 0
+
+
+def test_ac321_the_hint_tool_is_rate_limited_closed_by_the_switch_and_waits_for_a_slow_engine(world, monkeypatch):
+    """AC-321: the call is counted by the door's rate limit, refused `E-MCP-CLOSED` once the door is closed, and served
+    when the engine answers after 1 000 ms: the tool has none of the hook's deadline."""
+    repo = hint_tool_repo(world)
+    declare_mcp(world, repo, max_calls_per_minute=2)
+    engine = _Recording(world, repo, monkeypatch)
+    try:
+        door = InProcessDoor(world, repo, monkeypatch, MODERN)
+        assert not door.tool("hint", {"text": "DEC-1"}, 0).get("isError")
+        assert not door.tool("resolve", {"address": "DEC-1"}, 1).get("isError")
+        before = len(engine.seen)
+        assert_rate_refused(door.tool("hint", {"text": "DEC-1"}, 2), limit=2, wait_s=58)
+        assert engine.seen[before:] == [("POST", "/v1/door/admit")], f"the refused hint reached {engine.seen[before:]}"
+        assert door.close() == 0
+        declare_mcp(world, repo)
+        engine.late = 1.2
+        session = Mcp(world, repo)
+        began = time.monotonic()
+        answer = session.data("hint", {"text": "what does DEC-1 decide?"})
+        took = time.monotonic() - began
+        assert took >= 1.2 and [item["address"] for item in answer["items"]] == ["DEC-1"], (took, answer)
+        engine.late = 0.0
+        closed = world.tessr(repo, "system", "mcp", "close")
+        assert (closed.code, closed.out) == (0, "closed\n"), closed.err
+        refused = session.tool("hint", {"text": "DEC-1"})
+        assert refused.get("isError") is True and "error[E-MCP-CLOSED]" in refused["content"][0]["text"], refused
+        assert session.proc.wait(timeout=TIMEOUT) == 0, "a session refused E-MCP-CLOSED ends"
+    finally:
+        engine.stop(world, repo)
+
+
+def test_ac321_the_engine_admits_the_hint_to_the_mcp_door_alone_among_new_rows(world):
+    """AC-321: the engine admits `POST /v1/hint` with `X-Tessera-Door: mcp`, answering the hint, and still refuses every
+    side-effecting endpoint to that header `E-MCP-READONLY` (every row is AC-100's test)."""
+    repo = hint_tool_repo(world)
+    assert world.tessr(repo, "status").code == 0
+    status, data = engine_post(world, repo, "POST", "/v1/hint", {"text": "what does DEC-1 decide?", "tree": "worktree"})
+    assert status == 200, data[:300]
+    assert [item["address"] for item in json.loads(data)["items"]] == ["DEC-1"], data[:300]
+    for row in ENDPOINTS:
+        if row.cls != "read":
+            status, data = engine_post(world, repo, row.method, row.path, {})
+            assert (status, json.loads(data)["error"]["code"]) == (422, "E-MCP-READONLY"), (row, data[:300])
+    assert ("POST", "/v1/hint") in MCP_ROWS, "AC-100's rows of the MCP door name the hint (AC-321)"
+
+
+def test_ac321_a_partial_hint_is_stated_as_the_hook_states_it(world, tmp_path):
+    """ADR-22.2.4 through the tool: while the engine's background build is held, so the hint stays `reading`, the tool's
+    answer is `tessr system hint --json`'s, `"partial": true` with the catalogue's reason and the classes missing, and
+    the hook prints that answer's rendering, the note ending with the reason's line; once released, the tool's answer is
+    whole."""
+    filler = "filler " * (300 * 1024 // 7)
+    repo = hint_tool_repo(world, {"docs/dec/DEC-7.md": f"# DEC-7 — Filler\n\n{filler}\n"})
+    assert world.tessr(repo, "system", "engine", "stop").code == 0
+    shutil.rmtree(index_root(repo).parent)
+    released = tmp_path / "released"
+    shim = tmp_path / "held-build"
+    write_sitecustomize(shim, HELD_BUILD.format(seconds=WAIT_SECONDS, released=str(released)))
+    started = world.tessr(repo, "status", env={"PYTHONPATH": path_first(shim, str(SRC))})
+    assert started.code == 0, started.err
+    session = Mcp(world, repo)
+    try:
+        answer = assert_hint_carried(world, repo, session, "DEC-1 and the release cadence")
+        assert (answer["partial"], answer["partial_reason"], answer["missing"]) == (
+            True, "reading", ["title", "near", "unresolved"]), answer
+        assert [item["address"] for item in answer["items"]] == ["DEC-1"], answer
+        context = json.loads(hook_hint(world, repo, "DEC-1 and the release cadence"))["hookSpecificOutput"]
+        assert context["additionalContext"].endswith(
+            "\n- partial: tessr is still reading this tree's documents, so matches by name or title may be missing"), \
+            context
+    finally:
+        released.touch()
+    deadline = time.monotonic() + WAIT_SECONDS
+    whole = session.data("hint", {"text": "DEC-1 and the release cadence"})
+    while whole["partial"] and time.monotonic() < deadline:
+        time.sleep(0.05)
+        whole = session.data("hint", {"text": "DEC-1 and the release cadence"})
+    assert [(item["address"], item["class"]) for item in whole["items"]] == [("DEC-1", "address"), ("DEC-4", "title")], \
+        whole
+    assert session.close() == 0
+
+
+def test_ac321_an_unfetched_clone_is_stated_as_the_hook_states_it(world):
+    """ADR-22.2.4 through the tool: in a fresh clone whose ledgers were never fetched, the tool's answer is
+    `tessr system hint --json`'s, partial `unfetched` with every class missing and no item, and the hook prints its
+    rendering, the note's last line naming the fetch."""
+    files = {"docs/dec/DEC-1.md": f"# DEC-1 — One engine per clone\n\n{HINT_BODY}.\n",
+             "docs/lexicon.md": f"# Lexicon\n\n| Term | Meaning |\n|---|---|\n| Ledger | {HINT_BODY}. |\n"}
+    registries = HINT_REGISTRIES + f'\n[mcp]\nclients = ["{CLIENT}"]\n'
+    remote = world.seeded_remote(registries, files)
+    world.git(remote, "symbolic-ref", "HEAD", "refs/heads/main")
+    first = world.clone(remote, "first")
+    assert world.tessr(first, "setup", "converge", "--json").code == 0
+    assert world.tessr(first, "adopt", "docs/dec", "--json").code == 0
+    assert world.tessr(first, "system", "engine", "stop").code == 0
+    fresh = world.clone(remote, "fresh")
+    session = Mcp(world, fresh)
+    try:
+        answer = assert_hint_carried(world, fresh, session, "DEC-1 and the ledger")
+        assert (answer["items"], answer["partial_reason"], answer["missing"]) == (
+            [], "unfetched", ["address", "name", "title", "near", "unresolved"]), answer
+        context = json.loads(hook_hint(world, fresh, "DEC-1 and the ledger"))["hookSpecificOutput"]
+        assert context["additionalContext"].endswith(
+            "\n- partial: this clone has never fetched its ledgers, so no address is read here: tessr system fetch"), \
+            context
+    finally:
+        assert session.close() == 0
+
+
+def test_ac321_a_refused_hint_names_the_code_the_hook_names(world, monkeypatch):
+    """An absent answer through the tool: the engine refusing the prompt is a tool result with `isError: true`, the
+    diagnostic in the door's one message shape (ADR-12.2), naming the code the hook's line names for the same refusal.
+    The hook's other absent cases, an engine starting or answering after 1 000 ms, are the deadline's, which the tool
+    does not have: it waits, as `test_ac321_the_hint_tool_is_rate_limited_closed_by_the_switch_and_waits_for_a_slow_engine`
+    shows."""
+    from tessr.foundation.errors import fail
+
+    repo = hint_tool_repo(world)
+    engine = _Recording(world, repo, monkeypatch)
+    try:
+        engine.refusal = fail("E-RESOLVE-UNKNOWN", "DEC-1", "the prompt is refused", "a prompt the engine answers",
+                              "a refused one", "ask again: tessr system hint")
+        session = Mcp(world, repo)
+        result = session.tool("hint", {"text": "DEC-1"})
+        assert session.close() == 0
+        hooked = json.loads(hook_hint(world, repo, "DEC-1"))
+    finally:
+        engine.stop(world, repo)
+    assert result.get("isError") is True, result
+    assert result["content"][0]["text"] == rendered(engine.refusal.to_json()), result
+    assert hooked["hookSpecificOutput"]["additionalContext"] == (
+        "tessr system hint: no hint for this prompt: tessr refused it with E-RESOLVE-UNKNOWN."), hooked
+
+
+# -- AC-322: the pointer-first habit, in the door's two carriers (ADR-12.2) -------------------------------------------
+
+@pytest.mark.parametrize("revision", ["2025-11-25", "2025-06-18", "2026-07-28"])
+def test_ac322_the_hint_description_and_the_instructions_say_call_hint_first(world, revision):
+    """AC-322: `tools/list` describes `hint` with ADR-12.2's fixed text; `initialize` in each handshake revision, and
+    `server/discover` at `2026-07-28`, answer instructions that begin with ADR-12.2's sentences and name `hint` among
+    the tools whose answers they describe."""
+    from tessr.doors.mcp import INSTRUCTIONS
+
+    repo = hint_tool_repo(world)
+    era = MODERN if revision == CURRENT else LEGACY
+    session = Mcp(world, repo, era=era, asked=revision)
+    try:
+        if era == LEGACY:
+            assert session.initialized["result"]["protocolVersion"] == revision
+            instructions = session.initialized["result"]["instructions"]
+        else:
+            instructions = session.call("server/discover", {})["result"]["instructions"]
+        tools = session.call("tools/list", {})["result"]["tools"]
+    finally:
+        assert session.close() == 0
+    assert instructions == INSTRUCTIONS and instructions.startswith(HINT_LEAD + " "), instructions
+    assert " hint: " in instructions[len(HINT_LEAD):] and instructions.index(" hint: ") < instructions.index(
+        " resolve: "), f"the instructions do not describe hint's answer among the tools': {instructions}"
+    assert tools[0]["name"] == "hint" and tools[0]["description"] == HINT_DESCRIPTION, tools[0]

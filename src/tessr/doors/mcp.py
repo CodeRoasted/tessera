@@ -80,8 +80,16 @@ NOTICE = ("tessr system mcp: the MCP door an agent starts. It is waiting for an 
 """The first two of the three lines the door writes on standard error when its standard input is a terminal
 (UGD-6); the third names its log."""
 
+POINTER_FIRST = (
+    "Call hint with the user's message first: it returns the declared addresses and names the message mentions, with "
+    "titles, never content. Then call brief on the addresses you need, and read them before relying on them. Never "
+    "guess an id: cite only an address that hint, list or brief returned, or that resolve accepted. ")
+"""The instructions' first sentences, the pointer-first habit (ADR-12.2), fixed text."""
 INSTRUCTIONS = (
-    "Tessera answers questions about this repository's registries of numbered documents. "
+    POINTER_FIRST
+    + "Tessera answers questions about this repository's registries of numbered documents. "
+    "hint: the declared addresses and names a text mentions, at most 5, each with its title and why it matched; "
+    "partial true and its partial_reason say that the answer is not the whole one, and why. "
     "resolve: the file, byte range and line range of one address. "
     "cites: the addresses a node cites. citers: the citations of an address. "
     "brief: everything the repository declares about an address or a declared name, one hop each way. The short brief "
@@ -155,7 +163,15 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
                             "additionalProperties": False}}
 
 
+HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
+                    "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
+                    "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
+                    "only an address that hint, list or brief returned, or that resolve accepted.")
+"""`hint`'s description, which every MCP client shows its agent (ADR-12.2), fixed text."""
+
 TOOLS: list[dict[str, Any]] = [
+    _tool("hint", HINT_DESCRIPTION,
+          {"text": {"type": "string", "minLength": 1, "description": "the user's message, as written"}}, ["text"]),
     _tool("resolve", "Resolve one address: its file, byte range, line range and state.",
           {"address": _ADDRESS, "tree": _TREE}, ["address"]),
     _tool("cites", "The addresses the node at an address cites, in first-occurrence order, in the working tree.",
@@ -278,10 +294,12 @@ def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
 
 
 def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tuple[str, str, dict[str, Any]]:
-    """The one engine request a tool call maps to: its method, path and body, with the
-    admission's bounds. A call that names no `tree` sends none: the engine reads its source's own (the working tree
-    of a clone, the commit of an import)."""
+    """The one engine request a tool call maps to: its method, path and body, with the admission's bounds; `hint`'s,
+    the Prompt hint's own request, bounded by the hint's own items (ADR-12.2). A call that names no `tree` sends none:
+    the engine reads its source's own (the working tree of a clone, the commit of an import)."""
     tree = {"tree": arguments["tree"]} if "tree" in arguments else {}
+    if name == "hint":
+        return "POST", "/v1/hint", {"text": arguments["text"]}
     if name == "kinds":
         return "GET", "/v1/kinds", {"bounds": bounds}
     if name == "import":
