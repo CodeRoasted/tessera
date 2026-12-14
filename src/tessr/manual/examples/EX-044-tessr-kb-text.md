@@ -1,4 +1,4 @@
-# EX-draft-514e5e-2 — tessr kb text
+# EX-44 — tessr kb text
 
 ## 1. Setup
 
