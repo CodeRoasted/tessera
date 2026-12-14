@@ -24,6 +24,7 @@ import os
 import queue
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
@@ -218,9 +219,14 @@ class Door:
         self.writes = 0
         self.closed = False
         self.returned: int | None = None
-        capabilities = {} if encodings is None else {"general": {"positionEncodings": encodings}}
+        self.encodings = encodings
+
+    def initialize(self) -> None:
+        """`initialize` and `initialized`, offering the door's encodings; the server's capabilities kept. Apart from
+        the constructor, so the `doors` fixture holds the door, whose `run` already serves, before it can fail."""
+        capabilities = {} if self.encodings is None else {"general": {"positionEncodings": self.encodings}}
         ident, initialize = self.message("initialize", {
-            "processId": None, "rootUri": repo.as_uri(), "capabilities": capabilities,
+            "processId": None, "rootUri": self.repo.as_uri(), "capabilities": capabilities,
             "workspaceFolders": [{"uri": folder.as_uri(), "name": folder.name} for folder in self.folders]})
         self.send(initialize, {"jsonrpc": "2.0", "method": "initialized", "params": {}})
         assert "result" in self.answer(ident), "initialize failed"
@@ -340,24 +346,29 @@ class Door:
 
 @pytest.fixture
 def doors(world, monkeypatch) -> Iterator[Callable[[Path], Door]]:
-    """Opens in-process doors and closes each at teardown, before the world stops the engines: `run` returns once every
-    thread of its door has ended, so no call of a door reaches an engine after its test. An engine its client may start
-    gets the world's idle bound, as the subprocess door's does, and the tree under test's package as every process
-    the session starts does (`support.world.TREE_UNDER_TEST`); their git reads the world's configuration under `world`
-    itself."""
+    """Opens in-process doors and closes each at teardown, before the world stops the engines: one whose `initialize`
+    failed too, and every one even when another's close fails. `run` returns once every thread of its door has ended,
+    so no call of a door reaches an engine after its test. An engine its client may start gets the world's idle bound,
+    as the subprocess door's does, and the tree under test's package as every process the session starts does
+    (`support.world.TREE_UNDER_TEST`); their git reads the world's configuration under `world` itself."""
     monkeypatch.setenv("TESSR_ENGINE_IDLE_SECONDS", world.env["TESSR_ENGINE_IDLE_SECONDS"])
     opened: list[Door] = []
 
     def open_door(repo: Path, **options) -> Door:
         door = Door(repo, **options)
         opened.append(door)
+        door.initialize()
         return door
+
+    def closed(door: Door) -> None:
+        assert door.close() == 0
 
     yield open_door
     for door in opened:
         door.release_all()
-    for door in opened:
-        assert door.close() == 0
+    with ExitStack() as closing:
+        for door in reversed(opened):
+            closing.callback(closed, door)
 
 
 @pytest.fixture

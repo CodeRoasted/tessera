@@ -281,6 +281,32 @@ def test_an_engine_an_in_process_client_starts_records_its_start_in_the_world(wo
     assert records == [client.endpoint()["pid"]], f"start records {records} under {world.starts}"
 
 
+def test_an_engine_an_in_process_client_spawns_is_in_flight_before_its_interpreter_runs(world, monkeypatch):
+    """Hosted run 49261275952's leak (part 4 of a pull request that touched no door): AC-230's in-process door left an
+    engine serving past the session, every test passed. The engine's own record comes only once its interpreter runs,
+    so an in-process spawn that wrote none before it left a window, as long as the runner's load makes the interpreter's
+    start, in which `stop_all` saw no start in flight and returned. Made rather than waited for: what `stop_all` reads is
+    read at the instant the child is created, before any interpreter of it can run, and names the spawn."""
+    seen: list[list[str]] = []
+    create = subprocess.Popen._execute_child
+
+    def created(self, args, *rest):
+        if "tessr.engine.engine" in args:
+            seen.append(starts_in_flight(world.starts))
+        return create(self, args, *rest)
+
+    clone = world.clone(world.seeded_remote(), "clone")
+    world.clones.append(clone)
+    client = Client(clone)
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess.Popen, "_execute_child", created)
+        client._start()
+    assert len(seen) == 1 and len(seen[0]) == 1 and seen[0][0].endswith(".spawned"), (
+        f"what stop_all reads as the engine's process was created: {seen}")
+    waited_for(lambda: not starts_in_flight(world.starts), "settled engine start")
+    assert client.engine_running(), "the spawned engine never served its clone"
+
+
 def test_every_sitecustomize_the_tests_write_records_engine_starts():
     """A process imports only the first `sitecustomize` on its path, so one written past `write_sitecustomize` would
     hide its engines' starts from `stop_all`: no test file names the module's file but the helper's own, and this one."""
