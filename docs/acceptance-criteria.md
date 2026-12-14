@@ -3945,8 +3945,9 @@ at the commit that lands it, the engine running with the Derived index and the s
 current, one buffer open and equal to the disk, and a 1-minute load average below 2 when each row starts: a
 definition and a hover at a Citation of `docs/acceptance-criteria.md`, sent through `tessr system lsp` one at a time, 24
 timed after 2 discarded, from the request's write to the response's read, under 25 ms at the median and under 50 ms
-at the nearest-rank 95th percentile; and, as measured, the same on `docs/lexicon.md`, semantic tokens, the first
-request after a buffer edit, the key alone, and the time from the pointer's arrival to the link cursor in VS Code.
+at the nearest-rank 95th percentile; and, as measured, the same on `docs/user-guide/001-start-here.md` (amended on
+2026-12-13: `docs/lexicon.md` holds no Address Citation), semantic tokens, the first request after a buffer edit, the
+key alone, and the time from the pointer's arrival to the link cursor in VS Code.
 - Items 5 and 6 differ by an untracked Entry's document, since an untracked file's own citations are never among the
   citers; a hit is tested on citations whose answers read history; the fence admits the scratch object directories.
 
@@ -4359,8 +4360,9 @@ refused, or whose answer says the engine is stopping, is sent again whatever it 
 serial queue, nor the door switch, is declared a read, and an endpoint the declaration does not name is not sent
 again. On `adopt`, `migrate`, `move`, `renumber`, `readdress`, `confirm`, `fix`, `reset`, `purge`, `restore`,
 `clear`, `detect`, `declare`, `horizon`, `mint`, `retire` and `fetch`, a body without `plan`, or whose `plan` is
-neither `true` nor `false`, or whose `staged_if_policy` is present and neither `true` nor `false`, is refused
-`E-CLI-USAGE` located at the endpoint's path, as is a body of `converge` with no `plan` or a `plan` of another value;
+neither `true` nor `false`, or whose `staged_if_policy` is present, not `null`, and neither `true` nor `false`, is
+refused `E-CLI-USAGE` located at the field, `plan` or `staged_if_policy`, its `found` the JSON type sent or `missing`,
+as is a body of `converge` with no `plan` or a `plan` of another value;
 on every endpoint, sent without a door header, a body that is not a JSON object (`[]`, `1`, `null`, bytes that are not UTF-8, text that is not JSON, JSON
 nested 100 000 levels deep, or a JSON integer of 5 000 digits) is refused
 `E-CLI-USAGE` located at the endpoint's path, never `E-ENGINE-INTERNAL`; after each refusal the working tree, the
@@ -9856,7 +9858,9 @@ At the default branch's tip of the public repository, and, until it exists, at t
 commit under test from its declaration `private/cut.toml`:
 
 - `.tessera/registries.toml` declares `scope = "tessera"` under `[project]`, no Registry of prefix `MEAS`, `AUD`,
-  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table;
+  `BASE`, `DNOTE` or `TASK`, and no `[scopes]` table. It holds no `[identity]` table of the private repository, which
+  names a private commit and which the declaration lists under `tables`; the public repository's own identity
+  baseline, a commit of its own Default branch, is kept (amended on 2026-12-13; decided, not built);
 - no tracked file holds a token `MEAS-<n>`, `AUD-<n>`, `BASE-<n>`, `DNOTE-<n>` or `TASK-<n>`, with or without a
   scope, markdown code included;
 - no ruling holds the field of the Founder's own words, which the declaration names under `fields`: no line of a
@@ -13593,6 +13597,56 @@ written as `[scopes.kb] url` in the working tree, then judged by `tessr setup va
 - **It fails on the code before it.** On the build this criterion amends, `http://example.invalid/kb.git` passes
   `tessr setup validate --worktree`.
 
+## AC-563 — A body field of another JSON type is refused E-CLI-USAGE at the field, naming the endpoint and the type sent, before anything runs
+
+Decided, not built: the type check of every declared body field.
+
+On every endpoint of the endpoint table that declares a body field, a body holding one declared field of another JSON
+type is refused `E-CLI-USAGE`, exit 1. Its `location` is the field's path in the body (`registry`, `bounds.max_results`,
+`aliases[2]`, `overlay["docs/a.md"]`), its `message` names the endpoint and the field, its `expected` is the declared
+type, and its `found` is the JSON type sent: `string`, `integer`, `number`, `boolean`, `null`, `array` or `object`, or
+`missing` for a required field left out. A body holding two such fields is refused at the first in the body's order.
+After the refusal the working tree, the git index, every ref, the Derived index and the engine log's lines of
+operations are byte-unchanged, and no fetch ran. `"registry": 7` on `/v1/list` and `"term": ["x"]` on `/v1/brief` are
+refused at `registry` and `term`, never read as the strings `7` and `['x']`. The same body sent to the engine in its own
+process, past `request_body`, is refused with the same bytes.
+
+## AC-564 — No body a peer sends is answered E-ENGINE-INTERNAL: every declared field of every endpoint, sent with every other JSON type, is refused as a caller's mistake
+
+Decided, not built: the cases generated from the declarations.
+
+For every endpoint and every field its row declares, nested fields and array items included, a body holding that field
+with each JSON type other than the declared one, every other field valid, is answered `E-CLI-USAGE` located at that
+field, and never `E-ENGINE-INTERNAL`. The cases are generated from the declarations, so a field added to a row is
+covered without a new test. Among them, at public main `51fa912`'s three failures, `"line": "3"` on `/v1/locate`,
+`"aliases": [1]` on `/v1/mint` and `"paths": "a.md"` on `/v1/adopt` are each refused at `line`, `aliases[0]` and
+`paths`. A conditional field is checked whenever it is sent: `/v1/adopt` with `"index_file": 1` and no
+`staged_if_policy` is refused at `index_file`.
+
+## AC-565 — A field the endpoint does not declare is refused, null is an optional field left out, and an integer is neither a boolean nor a fraction
+
+Decided, not built: undeclared fields, `null` and the integer's two neighbours.
+
+A body holding a field its endpoint does not declare is refused `E-CLI-USAGE` located at that field, its `expected`
+naming the endpoint's declared fields in the table's order and its `found` `a field it does not declare`; inside a
+declared object, `bounds` holding a key other than `max_results` and `max_bytes` is refused at that key, and `bounds`
+or `offset` on an endpoint that declares neither is refused at the field. An optional field sent `null` is answered as
+the same body without it, byte for byte; a required field sent `null` is refused with `found` `null`. Where a field is
+declared `integer`, `true`, `false`, `1.0` and `1e3` are refused, their `found` `boolean`, `number` and `number`; where
+it is declared `boolean`, `0` and `1` are refused, their `found` `integer`. A value of the declared type that today's
+check of values refuses (`units` other than its two, `floor` below 0, a bound out of range, `unknown` other than
+`released`) is refused with the bytes it is refused with today.
+
+## AC-566 — Each endpoint's request line in the engine protocol's chapter agrees with its declared body fields, both ways
+
+Decided, not built: the request lines checked against the declarations.
+
+Each endpoint's request line in the engine protocol's chapter of the guide in depth, sections 13 to 15, is written in the notation of the declarations, and a test
+reads every line and compares it with the endpoint's declared fields both ways: a field, a type, an optional mark or
+a nested shape present in one and not in the other fails, naming the endpoint and the field. An endpoint that takes no
+body is written so, and a row that declares no field matches it. That chapter's section on the body states the type
+check and its refusal, and no longer that fields are read without one.
+
 ## AC-567 — An export is refused wherever a commit would be, reads a commit and never a clock, and stamps the commit's own date
 
 Decided, not built: the contract of the second floor's export and import.
@@ -14088,3 +14142,49 @@ filled:
   with Tessera's MCP server; the session's first `brief` of an Address of the fixture answers from the import, its
   `knowledge_base` naming the part. The template downloads no `trust.toml`, and no step of either template holds a
   credential, a URL of Tessera's or a listener.
+## AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
+
+Decided, not built: the crossing of a bump that carries its build, and the read point it cannot read.
+
+In a repository with a remote whose Default branch's configuration is of schema N, declares `[identity] baseline` at
+its tip T and a directory registry `spec` holding `docs/spec/SPEC-1.md` with `## 1. Errors`, and whose
+`README.md` cites `SPEC-1.1`, with a tool that reads schema N + 1 only (the schema file of N with its `schema`
+constant changed) and the commit hook installed:
+
+- **Its build and its workflow ride with it.** A commit on T changing `.tessera/registries.toml` to `schema = N + 1`
+  and nothing else of it, `src/x.py` and `.github/workflows/ci.yml` passes the hook, `check --tree staged` before it
+  is committed and `check --tree <commit>`, each exit 0, its `configuration.baseline.read_at` the judged tree.
+- **Once landed, the advance crosses it.** Landed by a merge commit L whose first parent is T, `check --tree default
+  --json`'s `configuration.baseline.effective` is L. A later commit that retitles `## 1. Errors` and rewrites its body
+  makes the Citation in `README.md` `E-CITE-IDENTITY`, naming that commit.
+- **A judged path beside it is still refused.** The same commit changing `docs/spec/SPEC-1.md` too, or
+  `.tessera/moves`, is refused `E-CHECK-BUMP` at `.tessera/registries.toml#identity.baseline`, exit 1, before C2.
+- **Outside a bump, the same step is crossed.** On a Default branch of this tool's schema, a commit changing
+  `citations.history` and `src/x.py` moves `effective` past it.
+- **A read point of another schema covers nothing.** With that refused commit landed on the Default branch by a merge
+  that no check judged, `check --tree default` reports the Citation in `README.md` `E-CITE-HISTORY`, and so does a
+  check of a later commit retitling `## 1. Errors` and rewriting its body: it is never resolved, and never passes
+  with no finding.
+- **It fails on the code before it.** On the build before it, the first clause is refused `E-CHECK-BUMP`,
+  "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
+  advances to; and the fifth clause reports neither code on the Citation.
+
+## AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
+
+Decided, not built: the guide's schema placeholder and the replays' shape of commit ids and tree digests.
+
+- **The placeholder.** Every chapter of `docs/user-guide/` and `docs/user-guide-depth/` writes the configuration's
+  schema that the build reads as `<schema>`: in its hidden steps, its examples, the blocks it shows and its prose. The
+  replay reads `<schema>` as the build's schema number before it runs a step or compares an output, and `tools/
+  guide_replay.py --write` writes `<schema>` back where the run printed that number in `schema = <n>` or `schema <n>`.
+- **No number of its own.** No chapter holds `schema = <n>` or `schema <n>` with `<n>` a number, in any block or
+  line, shown or hidden.
+- **No id the configuration's bytes decide.** The guide's replay and the manual's hold every commit id a command
+  prints (after `commit`, `head`, `at` and in a stamp) and the digest of a tree that differs, `<n> paths differ
+  (<digest>)` and `<n> paths differ (digest <digest>)` alike, to their shape, one value shown for one value of the
+  run, as they hold a Ledger head: a bump changes the bytes of every fixture's
+  configuration, and so every such id.
+- **A bump changes no chapter.** With the build's schema constant and its schema file changed to the next number,
+  and nothing else of the guide, every chapter of both folders replays with no difference.
+- **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
+  with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
