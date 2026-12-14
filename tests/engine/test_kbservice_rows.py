@@ -8,13 +8,15 @@ engine is started and no git is run.
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 
 from support import kbimport
-from support.kb import Exporter, public
+from support.kb import Exporter, canonical, manifest_with, public, raw_zip, unzipped
+from tessr.doors import mcp
 from tessr.engine import kbservice
 from tessr.engine.kbservice import SERVED, UNBUILT, KnowledgeService
 from tessr.foundation.errors import TesseraError
@@ -122,3 +124,78 @@ def test_the_import_writes_its_cache_outside_the_folder_which_it_never_writes(fo
     over.kinds()
     assert sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir()) == before
     assert over.runtime.dir.parent == tmp_path / "cache" / "tessera" / "kb", over.runtime.dir
+
+
+def rewritten(folder: Path, **stamp: object) -> None:
+    """The folder's file written again with keys of its manifest's `stamp` changed, or its top-level keys when the
+    name starts with `top_`, its members' digests stated again."""
+    file = next(folder.glob("*.kb.zip"))
+    members = unzipped(file.read_bytes())
+    manifest = json.loads(members["manifest.json"])
+    top = {name[4:]: value for name, value in stamp.items() if name.startswith("top_")}
+    manifest["stamp"].update({name: value for name, value in stamp.items() if not name.startswith("top_")})
+    members["manifest.json"] = canonical(manifest)
+    file.write_bytes(raw_zip(list(manifest_with(members, **top).items())))
+
+
+@pytest.mark.parametrize(("change", "trust", "code"), [
+    ({"top_requires": ["future-feature", "withholds"]}, "", "E-KB-REQUIRES"),
+    ({"top_format": 2}, "", "E-KB-FORMAT"),
+    ({"top_format": 4}, "", "E-KB-FORMAT"),
+    ({"committed": "2026-03-01T04:30:00Z"}, 'not_before = "2026-03-02"', "E-KB-STALE"),
+    ({}, "max_load_bytes = 10", "E-KB-MEMBER"),
+])
+def test_a_file_the_import_cannot_read_or_admit_is_left_out_and_named_with_its_code(folder, tmp_path, change, trust,
+                                                                                    code):
+    """AC-327, AC-570, AC-580, engine side: what `tessr kb verify` refuses, the import leaves out under the same
+    code."""
+    file = next(folder.glob("*.kb.zip"))
+    rewritten(folder, **change)
+    (folder / "trust.toml").write_bytes(kbimport.trust(trusted=(file.name,), extra=trust).encode("utf-8"))
+    over = service(folder, tmp_path / "cache")
+    status = over.status()
+    assert status["parts"] == [] and status["refused"] == [{"file": file.name, "code": code}], status
+    with pytest.raises(TesseraError) as caught:
+        over.kinds()
+    assert caught.value.diagnostics[0].code == code, caught.value
+
+
+def test_a_key_the_reader_does_not_know_is_read_past_and_changes_no_answer(folder, tmp_path):
+    before = service(folder, tmp_path / "one")
+    answers = [before.kinds(), before.brief("ADR-1", "default"), before.resolve("ADR-1.1", "default")]
+    rewritten(folder, x="a key no reader declares")
+    after = service(folder, tmp_path / "two")
+    again = [after.kinds(), after.brief("ADR-1", "default"), after.resolve("ADR-1.1", "default")]
+
+    def less(answer: dict) -> dict:
+        return {key: value for key, value in answer.items() if key != "knowledge_base"}
+
+    assert [less(answer) for answer in again] == [less(answer) for answer in answers]
+    assert again[0]["knowledge_base"]["parts"][0]["identity"] != answers[0]["knowledge_base"]["parts"][0]["identity"]
+
+
+def test_ac570_a_file_of_a_newer_tessera_is_served_and_said_to_be_newer(folder, tmp_path):
+    own = service(folder, tmp_path / "own")
+    assert [part["newer_tessera"] for part in own.kinds()["knowledge_base"]["parts"]] == [False]
+    assert mcp.NEWER not in mcp.imported(own.knowledge_base()["parts"])
+    rewritten(folder, tessera_version="999.0.0")
+    newer = service(folder, tmp_path / "newer")
+    for answer in (newer.kinds(), newer.brief("ADR-1", "default"), newer.resolve("ADR-1", "default")):
+        assert [part["newer_tessera"] for part in answer["knowledge_base"]["parts"]] == [True], answer
+    said = mcp.imported(newer.knowledge_base()["parts"])
+    assert said.endswith("Part of this knowledge base was built by a newer Tessera than this one: an answer may "
+                         "differ from its repository's where Tessera changed since."), said
+
+
+@pytest.mark.parametrize("trust", ['schema = 1\nsurprise = true\n', 'schema = 1\n[teams.app]\nscopes = ["app"]\n',
+                                   'schema = 1\n[teams.app]\nkey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ"\n'])
+def test_ac583_a_trust_file_that_cannot_be_read_as_one_refuses_every_read_and_nothing_is_served(folder, tmp_path,
+                                                                                               trust):
+    (folder / "trust.toml").write_bytes(trust.encode("utf-8"))
+    over = service(folder, tmp_path / "cache")
+    for ask in (over.status, over.kinds, lambda: over.resolve("ADR-1", "default"), lambda: over.brief("ADR-1", "default"),
+                lambda: over.policy("claude-code")):
+        with pytest.raises(TesseraError) as caught:
+            ask()
+        refusal = caught.value.diagnostics[0]
+        assert refusal.code == "E-KB-TRUST" and "trust.toml:" in refusal.location, refusal

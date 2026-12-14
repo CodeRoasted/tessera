@@ -8,15 +8,16 @@ does not carry, `coverage.case_variants` and `coverage.excluded.mentioning`, whi
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from support import kbimport
-from support.kbrepos import Sandbox, view_fixture
+from support.kbrepos import ADR_2, ADR_2_TEXT, Sandbox, view_fixture
 
-ADDRESSES = ("ADR-1", "ADR-1.1", "ADR-1.2", "ADR-2", "ADR-3", "JOB-1", "JOB-2", "WORD-1", "WORD-2")
-NAMES = ("Ledger", "Ledgers book", "Vault", "ledger")
+ADDRESSES = ("ADR-1", "ADR-1.1", "ADR-1.2", "ADR-2", "ADR-2.1", "ADR-3", "ADR-4", "JOB-1", "JOB-2", "WORD-1", "WORD-2")
+NAMES = ("Ledger", "Ledgers book", "Vault", "ledger", "ledgers  BOOK")
 REGISTRIES = ("adr", "tasks", "lexicon", "design-notes")
 
 
@@ -51,6 +52,27 @@ def compared(answer: Any) -> Any:
     return kept
 
 
+NOTES = "# Notes\n\nSee ADR-1 first.\n\nThen ADR-1 again, the Ledger, and ADR-1.2 at last. ADR-1 once more.\n"
+"""A file outside every Entry's document: its Citations are the file's `outside_citers`, two of them on one line."""
+LINKS = ("\nRead [ADR-1 as decided](ADR-001-the-public-decision.md): a link that is no link edge, its text citing its "
+         "target.\nThis [plan](ADR-002-secret-plan.md) links to itself; [the decision](ADR-001-the-public-decision.md) "
+         "is an edge.\n\n## 1. Context\n\nADR-1, ADR-1 and ADR-1 again, then the Vault.\n")
+"""Appended to the second decision: a link whose text cites its target, a link to its own document, a link edge, a
+section, and one Address cited three times on a line."""
+
+
+def widened(box: Sandbox, clone: Path) -> str:
+    """The view fixture with what it lacks for this comparison, committed and pushed; the commit."""
+    box.write(clone / "NOTES.md", NOTES)
+    box.write(clone / ADR_2, ADR_2_TEXT + LINKS)
+    box.tessr(clone, "retire", "--now", "--name", "Ledgers book")
+    box.tessr(clone, "mint", "adr", "Secret plan")  # a fourth decision, its title another's
+    commit = box.commit_all(clone, "citers outside, links and an equal title")
+    box.push(clone)
+    box.tessr(clone, "system", "fetch")
+    return commit
+
+
 @pytest.fixture(scope="module")
 def both(tmp_path_factory: pytest.TempPathFactory):
     """The clone's answers and the import's, each call's pair, with the commit exported."""
@@ -59,7 +81,7 @@ def both(tmp_path_factory: pytest.TempPathFactory):
     folder = None
     try:
         clone = view_fixture(box)
-        commit = box.git(clone, "rev-parse", "HEAD")
+        commit = widened(box, clone)
         file = kbimport.exported(box, clone, root / "out")
         publisher = kbimport.key(root / "keys")
         publisher.sign(kbimport.manifest_of(file))
