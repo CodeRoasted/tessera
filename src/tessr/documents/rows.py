@@ -286,6 +286,13 @@ class _HeadingReads:
         self._items: OrderedDict[tuple[Any, ...], tuple[int | None, str, str, str | None]] = OrderedDict()
         self._lock = threading.Lock()
 
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+
     def get(self, key: tuple[Any, ...]) -> tuple[int | None, str, str, str | None] | None:
         with self._lock:
             found = self._items.get(key)
