@@ -7502,7 +7502,9 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   `foreign_broken = "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
   the export exits 0, `lib::DEC-9`'s bytes stay as written, its line holds `verdict` `refused` and its `code`, and
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
-  `E-IGNORE-STALE` by `check`, and changes nothing.
+  `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14 (decided, not built): the graph's
+  `verdict.foreign` equals its `findings` there; with a finding of another kind added, a field outside its shape,
+  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
@@ -7529,6 +7531,10 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 withheld Global entry, now `[withheld]`, so the exception for it is gone and no member holds `Vault`. The second
 fixture of the last clause may now differ in lengths too: a root that holds a cut serves no source coordinates, and
 AC-569's non-interference replaces the equal-length condition.
+
+*Amended* on 2026-12-14 (decided): the second fixture of the last clause may be the canned graph rewritten with
+the withheld Entry's number, title and file name, every offset moved: the clause holds of the export, a function of
+the graph answer, and AC-569 proves the same property over committed trees.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
@@ -12024,8 +12030,16 @@ serves a clone, proved through `tessr system mcp` and `tessr find --json` on vie
 clause marked (decided, not built) is not.
 
 - Over a file of a view that shows everything, exported from the find fixture of AC-496 and imported from a knowledge
-  folder, `tessr find` answers every query of AC-497 to AC-504 and (decided, not built) of AC-511 as it does in the clone at the same
-  commit and Ledger view, refusals included, outside the fields AC-333 lists.
+  folder, `tessr find` answers every query of AC-497 to AC-504 and (decided, not built) of AC-511 as it does in the
+  clone at the same commit and Ledger view, refusals included, outside the fields AC-333 lists. *Amended* on
+  2026-12-14: the commit exported is the fixture's with its three entries whose fields fail their shape retired, since
+  an export is refused `E-KB-CHECK` where `check` finds anything, and the query is compared at that commit in both;
+  a query whose Registry argument names no Registry of the file, a key never declared or a path, answers as the next
+  bullets say, and is outside the equality.
+- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache` and `tessr list
+  decisions` over the import are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge
+  base, never declared in its repository or shown by nothing of the file's view, the `next:` naming the file's
+  registries by key and prefix; `tessr find docs/adr` answers as in the clone.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
   - no hit names `ADR-2` or the withheld section, and (decided, not built) no followed part and no `reached` does;
   - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes
@@ -12034,7 +12048,12 @@ clause marked (decided, not built) is not.
   - the score is computed from the passages the file serves: an export of the same view from a tree where the
     withheld text is twice as long gives the same order;
   - a predicate on a field whose line the view withholds treats the field as not written;
-  - (decided, not built) `--follow both` walks no Citation of which the view withholds an end, and the `follow` record counts none.
+  - (decided, not built) `--follow both` walks no Citation of which the view withholds an end, and the `follow` record
+    counts none;
+  - over a view that withholds the whole of `glossary`, `tessr find glossary` and `tessr find nothing` give texts
+    equal once the two keys are swapped, both `E-KB-ABSENT` (amended on 2026-12-14; decided, not built);
+  - a hit in `ADR-3`, whose section is cut, holds `lines` `null`, and the command prints its path without a line
+    (amended on 2026-12-14).
 - (decided, not built) Over the import, the engine opens no file but the knowledge folder's and its cache, and starts
   no process.
 
@@ -13620,6 +13639,11 @@ withheld) and a view `all` (`include = ["*"]`):
   citers of `ADR-1` in `NOTES.md`; and adds a withheld `ADR-4` that `ADR-1` cites. Under `redact`, and under `remove`,
   the files of the two trees are equal byte for byte outside the stamp's `commit`, `configuration`, `committed` and
   `ledger_digest`; every changed thing is changed in at least one generated pair, and the generator's seed is printed;
+  *amended* on 2026-12-14 (decided, not built): each tree is committed in a clone of the fixture and its graph read by
+  the engine, never a graph the test rewrites, since the property holds of what a tree's graph carries, couplings the
+  test's author did not foresee included; and the last change is a Citation of `ADR-1` added to `ADR-2`'s text, a
+  citer the view withholds, in place of `ADR-4`, which `ADR-1` could cite only by changing its shown text, or, in the
+  first tree, as a number never allocated, which `check` refuses;
 - **names**: under `redact`, the Citation `Vault` in `ADR-1`'s served text is `[withheld]`, the word `vault` stays, and
   no member holds `Vault`, `WORD-2` or `Vault`'s row text; under `remove`, `Vault` stays as written and no line of
   `citations.jsonl` has `to` `WORD-2`; under `block`, the export exits 1, `E-KB-DANGLING`, listing the Citation
