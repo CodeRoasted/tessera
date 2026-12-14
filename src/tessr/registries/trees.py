@@ -18,6 +18,7 @@ from ..config.template import Folded
 from ..documents.markdown import line_texts
 from ..foundation.errors import fail
 from ..foundation.gitio import Git, Memo, failed
+from ..foundation.runtime import leads_to_file
 
 if TYPE_CHECKING:
     from ..config.config import Registry
@@ -327,6 +328,10 @@ class WorktreeTree(Tree):
         names (ADR-26.2.8), which every later read of the tree answers from."""
         return self._index()
 
+    def index_listing(self) -> IndexListing:
+        """The index as this tree read it once, its unmerged paths with its stage-0 entries (`_listing`)."""
+        return self._listing()
+
     def _index(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, from its one listing (`_listing`)."""
         return self._listing().entries
@@ -459,7 +464,7 @@ class WorktreeTree(Tree):
         once for this, its judgement and its showing alike (`_disk`)."""
         if path not in self._followed:
             full = Path(self.git.worktree) / path
-            if not full.is_file():
+            if not leads_to_file(full):
                 data = None
             elif path in self.overlay:
                 data = self.overlay[path]

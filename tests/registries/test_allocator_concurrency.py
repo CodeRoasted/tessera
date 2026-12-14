@@ -19,6 +19,7 @@ import statistics
 import threading
 import time
 from concurrent.futures import Future
+from contextlib import ExitStack
 
 import pytest
 
@@ -114,7 +115,8 @@ class CountingAllocator(Allocator):
 @pytest.fixture
 def held_engine(world):
     """A maker of engines whose worker is blocked behind a gate, so the test fills the queue before it runs; each
-    engine stopped at teardown, every thread it started ended (`support.serving.stop_engine`)."""
+    engine stopped at teardown, even when another's stop fails, every thread it started ended
+    (`support.serving.stop_engine`)."""
     running = []
 
     def make(clone):
@@ -129,9 +131,11 @@ def held_engine(world):
         return engine, gate, pushes
 
     yield make
-    for engine, gate, serving in running:
+    for _, gate, _ in running:
         gate.set()
-        stop_engine(engine, serving)
+    with ExitStack() as stopping:
+        for engine, _, serving in reversed(running):
+            stopping.callback(stop_engine, engine, serving)
 
 
 def enqueue(engine, item):

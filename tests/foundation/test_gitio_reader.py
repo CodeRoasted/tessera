@@ -244,3 +244,47 @@ def test_a_chain_of_operators_after_a_full_id_is_an_object_name(world, logged):
     calls = logged.calls(os.getpid())
     assert len(batches(logged)) == 1, calls
     assert [call["argv"] for call in calls if "rev-parse" in call["argv"]] == [], calls
+
+
+def test_a_reader_whose_error_file_is_held_a_moment_after_its_end_still_ends_in_place(world, monkeypatch):
+    """The reader's standard-error file, deleted once the reader has ended, can still be held by a process that has
+    just ended: on Windows, `taskkill /T` ends a git's tree and the last handle on the file goes a moment later, so its
+    deletion is refused (`PermissionError [WinError 32]`, hosted windows-2025, the AC-307 hang case of public run
+    49146530437). The deletion waits for it as `runtime.remove` does, and the request is answered. Here the
+    holder is a handle this test opens on the file when the reader creates it, and closes at the deletion's first
+    retry; on POSIX, where an open file can be deleted, the first attempt succeeds."""
+    import tempfile
+
+    from tessr.foundation import runtime
+
+    repo, commit = commit_of(world, {b"a": b"plain\n"})
+    git = Git(repo)
+    held: list = []
+    made: list[str] = []
+    real_mkstemp, real_time = tempfile.mkstemp, runtime.time
+
+    def mkstemp(*args, **kwargs):
+        fd, path = real_mkstemp(*args, **kwargs)
+        if kwargs.get("prefix") == gitio.SCRATCH_PREFIX:
+            made.append(path)
+            held.append(open(path, "rb"))
+        return fd, path
+
+    class Clock:
+        monotonic = staticmethod(real_time.monotonic)
+
+        @staticmethod
+        def sleep(seconds: float) -> None:
+            while held:
+                held.pop().close()
+            real_time.sleep(seconds)
+
+    monkeypatch.setattr(tempfile, "mkstemp", mkstemp)
+    monkeypatch.setattr(runtime, "time", Clock)
+    try:
+        found = gitio.serve(lambda: git.objects([f"{commit}:a"]))
+    finally:
+        while held:
+            held.pop().close()
+    assert found[0][2] == b"plain\n", found
+    assert len(made) == 1 and not os.path.exists(made[0]), f"the reader's error file is left: {made}"

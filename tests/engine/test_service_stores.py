@@ -14,6 +14,7 @@ import ast
 import dataclasses
 import gc
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,7 +27,7 @@ from support.world import SRC
 from tessr.citations import check as checking
 from tessr.citations import hints, identity, rollout
 from tessr.config import config
-from tessr.documents import markdown
+from tessr.documents import markdown, rows
 from tessr.engine.service import Service
 from tessr.foundation import gitio
 from tessr.foundation.gitio import Git
@@ -228,6 +229,7 @@ MODULE_MEMOS: dict[str, Callable[[], Any]] = {
     "tessr.config.config._declared_at": lambda: config._declared_at,
     "tessr.citations.check._TRACKED_NAMES": lambda: checking._TRACKED_NAMES,
     "tessr.documents.markdown._SEGMENTS": lambda: markdown._SEGMENTS,
+    "tessr.documents.rows._HEADING_READS": lambda: rows._HEADING_READS,
 }
 """The engine's module-level memos, each emptied before a mode runs."""
 
@@ -239,8 +241,8 @@ PROBES: dict[str, Probe] = {
         "walks", {"path": "docs/adr", "locators": ["probe"], "slot": "probe"},
         lambda world: world.service.index.save_walk("docs/adr", ["probe"], "probe", "0" * 40, {})),
     "DerivedIndex.save_row_history": record_written(
-        "row-history", {**index_module.DerivedIndex._rows_key(ROWS), "tip": "0" * 40, "path": "probe"},
-        lambda world: world.service.index.save_row_history("0" * 40, "probe", ROWS, ["k"])),
+        "row-history", {**index_module.DerivedIndex._rows_key(ROWS), "commit": "0" * 40, "path": "probe", "cut": "c"},
+        lambda world: world.service.index.save_row_history("0" * 40, "probe", ROWS, "c", ["k"])),
     "RecordCache.put": _cached_read,
     # The hint's token sets and title tables.
     "TokenSets._memory": _token_sets,
@@ -304,6 +306,9 @@ PROBES: dict[str, Probe] = {
                                   lambda world: checking.tracked_names(world.git)),
     "markdown._SEGMENTS": grows(MODULE_MEMOS["tessr.documents.markdown._SEGMENTS"],
                                 lambda world: markdown.top_headings(b"## A\n\ntext\n")),
+    "rows._HEADING_READS": grows(MODULE_MEMOS["tessr.documents.rows._HEADING_READS"],
+                                 lambda world: rows._heading_read("AC-1 — probe", None,
+                                                                  re.compile(r"(?P<id>AC-\d+)"), None, "default")),
 }
 """One probe per store that outlives a request (AC-312's second item), by the store and the write it makes."""
 

@@ -68,6 +68,19 @@ def replace(source: Path, target: Path) -> None:
         raise
 
 
+def leads_to_file(path: str | os.PathLike[str]) -> bool:
+    """Whether opening `path`, symbolic links followed, reaches a regular file: `Path.is_file()`, less one refusal. On
+    Windows a symbolic link made for a file whose target is a directory is refused its stat (`PermissionError
+    [WinError 5]`) instead of answered with the directory's; it leads to a directory, so to no file. Every other
+    refusal is raised, as `Path.is_file()` raises it."""
+    try:
+        return Path(path).is_file()
+    except PermissionError:
+        if os.name == "nt" and os.path.islink(path) and os.path.isdir(os.path.realpath(path)):
+            return False
+        raise
+
+
 def remove(path: Path) -> None:
     """`path` deleted, retried as `_retried` says; an absent file is no failure."""
     _retried(lambda: path.unlink(missing_ok=True))
