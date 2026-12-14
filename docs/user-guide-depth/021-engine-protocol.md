@@ -410,10 +410,11 @@ The request is `{"bounds"?}` or has no body. The answer is `{"registries": [...]
 "counter", "counts": {"active", "retired", "released", "removed"}, "forms", "declared"}`. The counter and the counts
 are read from its Ledger as last fetched, and `counter` is `null` without one.
 
-`declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy"}`.
-`file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row form, as
-the configuration declares it. `headings`, `sections` (`{"label", "title", "required"}`) and `fields` (`{"name",
-"value", "values", "cites", "required"}`) are its shape's, with the defaults where it declares none.
+`declared` holds what the Registry declares: `{"file_name", "rows", "headings", "sections", "fields", "cite_policy",
+"former"}`. `file_name` is its file-name template, `null` for a Registry whose entries are rows; `rows` is then its Row
+form, as the configuration declares it. `headings`, `sections` (`{"label", "title", "required"}`) and `fields`
+(`{"name", "value", "values", "cites", "required"}`) are its shape's, with the defaults where it declares none.
+`former` lists the prefixes the Registry had before its current one, in byte order, `[]` when it never changed.
 
 `forms` names the Address forms (UG-8) the Registry serves: `{"form": "id"}`, then `{"form": "default"}` or one
 `{"form": "label", "on", "shape", "syntax", "at", "scope", "required"}` per declared label rule. A table row serves the
@@ -581,9 +582,11 @@ The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> 
 
 ### 13.12. `POST /v1/hint`
 
-The request is `{"text", "tree": "worktree"}`. The answer is `{"coordinate", "items": [{"address", "title", "class",
-"span", "why", "superseded_by", "cut", "anchor", "global"?}], "not_shown", "partial", "partial_reason", "missing"}`
-(`tessr help system hint`, UGD-6.8.4).
+The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clone then reads the working tree, and an
+engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
+hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
+`{"coordinate", "items": [{"address", "title", "class", "span", "why", "superseded_by", "cut", "anchor", "global"?}],
+"not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
 
 `POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
 the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the

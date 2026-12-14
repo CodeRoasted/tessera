@@ -11,7 +11,9 @@ import hashlib
 import io
 import json
 import re
+import struct
 import zipfile
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +25,8 @@ from support.world import REPO, write_lf
 from tessr.foundation.errors import TesseraError
 
 FIXTURES = REPO / "tests/fixtures/kb"
+MEMBERS_AFTER_MANIFEST = ("README.md", "nodes.jsonl", "citations.jsonl", "text.md")
+"""The members a manifest's `members` names, in order (ADR-30.2.3), written here apart from the exporter's."""
 
 
 def unzipped(data: bytes) -> dict[str, bytes]:
@@ -95,7 +99,7 @@ class Exporter:
         exporter = self
 
         class Answering:
-            def __init__(self, worktree: Path, headers: dict[str, str] | None = None):
+            def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None):
                 self.worktree = worktree
 
             def request(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:
@@ -105,7 +109,7 @@ class Exporter:
                 return 200, exporter.answer
 
         monkeypatch.setattr(client, "Client", Answering)
-        monkeypatch.setattr(cli, "_located", lambda command, typed: client.Located(directory))
+        monkeypatch.setattr(cli, "_located", lambda command, typed, kb=None: client.Located(directory))
         monkeypatch.chdir(directory)
 
     def run(self, policy: str, *argv: str, answer: dict[str, Any] | str | TesseraError = "view",
@@ -131,6 +135,40 @@ def public(dangling: str | None = None, **more: str) -> str:
     lines += [f'dangling = "{dangling}"'] if dangling else []
     lines += [f"{key} = {value}" for key, value in more.items()]
     return "\n".join(lines) + "\n"
+
+
+def raw_zip(entries: list[tuple[str, bytes]], *, gaps: dict[int, bytes] | None = None, before_cd: bytes = b"",
+            comment: bytes = b"", sizes: dict[str, int] | None = None, stored: bool = False,
+            crcs: dict[str, int] | None = None) -> bytes:
+    """A zip of `entries` (name, bytes), written record by record: each local entry, then `gaps[i]` after entry i,
+    then `before_cd`, the central directory, and the end record with `comment`. `sizes` states, for a name, the
+    inflated size both records declare in place of its true one, `crcs` the CRC-32."""
+    gaps, sizes, crcs = gaps or {}, sizes or {}, crcs or {}
+    body, central = b"", b""
+    for index, (name, data) in enumerate(entries):
+        packed = data if stored else zlib.compress(data, 9)[2:-4]
+        method = 0 if stored else 8
+        size = sizes.get(name, len(data))
+        raw_name = name.encode()
+        fields = (method, 0, 0x21, crcs.get(name, zlib.crc32(data)), len(packed), size, len(raw_name))
+        local_at = len(body)
+        body += struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, 0, *fields, 0) + raw_name + packed + gaps.get(index,
+                                                                                                             b"")
+        central += struct.pack("<4sHHHHHHIIIHHHHHII", b"PK\x01\x02", 0x314, 20, 0, *fields, 0, 0, 0, 0,
+                               0o100644 << 16, local_at) + raw_name
+    body += before_cd
+    end = struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, len(entries), len(entries), len(central), len(body),
+                      len(comment))
+    return body + central + end + comment
+
+
+def manifest_with(members: dict[str, bytes], **changes) -> dict[str, bytes]:
+    """`members` with the manifest's top-level keys changed, its members' lengths and digests stated again."""
+    manifest = json.loads(members["manifest.json"])
+    manifest.update(changes)
+    manifest["members"] = [{"name": name, "bytes": len(members[name]),
+                            "sha256": hashlib.sha256(members[name]).hexdigest()} for name in MEMBERS_AFTER_MANIFEST]
+    return {**members, "manifest.json": canonical(manifest)}
 
 
 def rewritten(answer: dict[str, Any], replaced: dict[str, str], appended: dict[str, str] | None = None) -> dict[str, Any]:

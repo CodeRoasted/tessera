@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping, NamedTuple
 
 from ..documents import address as grammar
 from ..foundation.errors import RETIRED_SUGGESTION, STATE_SUGGESTIONS, TesseraError, operand
@@ -99,6 +99,28 @@ def candidates(graph: Graph, argument: str, code: str,
     as `excluded` the Addresses that are no candidate (the project's own Entry, ADR-22.2)."""
     ranked = {"E-RESOLVE-UNKNOWN": _unknown, "E-RESOLVE-SECTION": _section, "E-RESOLVE-ADDRESS": _address,
               "E-BRIEF-TERM": _term}[code](graph, argument)
+    return _kept(graph, argument, ranked, excluded)
+
+
+def addressed(source: Any, argument: str, excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
+    """`E-RESOLVE-ADDRESS`'s candidates for `argument`, an address-shaped span in a prefix no registry declares,
+    nearest first, at most `LIMIT`: the declared prefixes near its own (`_address_candidates`), asked of any source of
+    a Judged tree, a clone's `brief.Graph` or an imported Knowledge base (ADR-30.2.6); the prompt hint's near class
+    reads them."""
+    return _kept(source, argument, _ordered(_address_candidates(source, argument)), excluded)
+
+
+def read_as(source: Any, argument: str, address: str, state: str, title: str | None,
+            excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
+    """`E-RESOLVE-ADDRESS`'s one candidate for a padded `argument` (`_padded`) given by a source that holds the Entry's
+    state and title itself, an imported Knowledge base (ADR-30.2.6): `address`, the Address it reads as, titled
+    `title`, `padded` marked by `state`."""
+    return _kept(source, argument, [(CASE, address, title, "padded" + STATE_SUGGESTIONS.get(state, ""))], excluded)
+
+
+def _kept(graph: Any, argument: str, ranked: list[tuple[Any, str, str | None, str]],
+          excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
+    """The first `LIMIT` of `ranked` that `excluded` does not name, each as a suggestion (`_item`)."""
     kept = [item for item in ranked if item[1] not in excluded]
     return tuple(_item(graph, argument, address, title, why) for _, address, title, why in kept[:LIMIT])
 
@@ -111,6 +133,15 @@ def _item(graph: Graph, argument: str, address: str, title: str | None, why: str
         item["name"] = title
     chain = graph.superseded_by(address) if why.endswith(RETIRED_SUGGESTION) else []
     return {**item, "superseded_by": chain} if chain else item
+
+
+class Suggestable(NamedTuple):
+    """An Entry "did you mean" may name (`_address_candidates`): one that resolves or is retired, whether it is
+    retired, its title (None where it has none to give), and its root then every node, in document order."""
+
+    retired: bool
+    title: str | None
+    nodes: list[Any]
 
 
 def _ordered(found: list[tuple[Any, str, str | None, str]]) -> list[tuple[Any, str, str | None, str]]:
@@ -255,29 +286,30 @@ def _padded(graph: Graph, address: str) -> list[tuple[Any, str, str | None, str]
     return [(CASE, address, node.title, "padded" + marked)] if node is not None else []
 
 
-def _address_candidates(graph: Graph, argument: str) -> list[tuple[Any, str, str | None, str]]:
+def _address_candidates(graph: Any, argument: str) -> list[tuple[Any, str, str | None, str]]:
     """The declared prefixes equal to the argument's under case folding, or at distance 1 once folded, with its
-    number and sections kept, when that address, or a node equal to it under case folding, resolves; unordered."""
+    number and sections kept, when that address, or a node equal to it under case folding, resolves; unordered. Each
+    prefix and Entry is asked of the source (`registry_prefixes`, `suggestable`)."""
     match = _LOOSE_ID.match(argument)
     if match is None:
         return []
     prefix, number, rest = match.group(1), int(match.group(2)), match.group(3)
     folded = casefold(prefix)
     found = []
-    for declared, registry in graph.prefixes.items():
+    for declared in graph.registry_prefixes():
         apart = distance(casefold(declared), folded)
         if apart > 1:
             continue
-        entry = graph.judgements[registry.key].entries.get(number)
-        if entry is None or not (entry.resolves or entry.state == RETIRED):
+        held = graph.suggestable(f"{declared}-{number}")
+        if held is None:
             continue
-        why = ("case" if apart == 0 else "distance 1") + (RETIRED_SUGGESTION if entry.state == RETIRED else "")
+        why = ("case" if apart == 0 else "distance 1") + (RETIRED_SUGGESTION if held.retired else "")
         rank = CASE if apart == 0 else (DISTANCE, apart)
         target = f"{declared}-{number}{rest}"
         if not rest:
-            found.append((rank, target, _title(graph, registry, entry), why))
+            found.append((rank, target, held.title, why))
             continue
-        spans = graph.spans(registry, entry)
+        spans = held.nodes
         node = next((span for span in spans if span.address == target), None) or next(
             (span for span in spans if casefold(span.address) == casefold(target)), None)
         if node is not None:

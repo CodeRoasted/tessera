@@ -1,0 +1,60 @@
+"""The knowledge folder (ADR-30.2.7): where it is, which files of it are imported, and where its engine keeps what it
+writes. The folder itself is never written; it may be a read-only mount.
+
+Outside a clone the engine serves, in this order: the folder `--kb <dir>` names on the command, else the folder
+`TESSR_KB_DIR` names, else the clone found below the working directory (ADR-37.2.3, the caller's), else `.tessera/kb/`
+in the working directory or its nearest ancestor that holds one."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+
+ENV = "TESSR_KB_DIR"
+DEFAULT = ".tessera/kb"
+"""The knowledge folder a directory holds when no option and no variable names one."""
+TRUST_FILE = "trust.toml"
+SUFFIX = ".kb.zip"
+ID_DIGITS = 16
+
+
+def named(option: str | None, environ: dict[str, str]) -> Path | None:
+    """The folder the command's `--kb` names, else the one `TESSR_KB_DIR` names; None when neither does."""
+    chosen = option if option else environ.get(ENV) or None
+    return Path(chosen) if chosen else None
+
+
+def held(cwd: Path) -> Path | None:
+    """`.tessera/kb/` in `cwd` or its nearest ancestor that holds one; None when none does."""
+    for directory in (cwd, *cwd.parents):
+        if (directory / DEFAULT).is_dir():
+            return directory / DEFAULT
+    return None
+
+
+def resolved(folder: Path) -> str:
+    """The folder's path, every link resolved: what names it in its engine's proofs and in its cache's id."""
+    return Path(os.path.realpath(folder)).as_posix()
+
+
+def cache_root(environ: dict[str, str]) -> Path:
+    """The user's cache directory: `%LOCALAPPDATA%` on Windows, else `$XDG_CACHE_HOME`, else `~/.cache`."""
+    if os.name == "nt" and environ.get("LOCALAPPDATA"):
+        return Path(environ["LOCALAPPDATA"])
+    if environ.get("XDG_CACHE_HOME"):
+        return Path(environ["XDG_CACHE_HOME"])
+    return Path(os.path.expanduser("~")) / ".cache"
+
+
+def cache_dir(folder: Path, environ: dict[str, str]) -> Path:
+    """Where the engine of `folder` keeps its `engine.json` and its import cache: `tessera/kb/<id>/` under the user's
+    cache directory, `<id>` the first 16 hexadecimal digits of the SHA-256 of the folder's resolved path."""
+    identity = hashlib.sha256(resolved(folder).encode("utf-8", "surrogateescape")).hexdigest()[:ID_DIGITS]
+    return cache_root(environ) / "tessera" / "kb" / identity
+
+
+def files(folder: Path) -> list[Path]:
+    """Every `*.kb.zip` of the folder, not below it, in the order of their names' bytes."""
+    found = [entry for entry in folder.iterdir() if entry.name.endswith(SUFFIX) and entry.is_file()]
+    return sorted(found, key=lambda entry: entry.name.encode("utf-8", "surrogateescape"))

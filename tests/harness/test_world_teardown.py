@@ -19,7 +19,8 @@ import support.world as support_world
 from support.brief import brief_repo
 from support.lsp import Session
 from support.serving import local_clone, serve_in_thread
-from support.world import SRC, WAIT_SECONDS, World, engines_left, starts_in_flight, within
+from support.world import (SRC, WAIT_SECONDS, World, engines_left, knowledge_engines_left, starts_in_flight, within,
+                           write_lf)
 from tessr.doors.client import SHUTDOWN_PATH, Client
 from tessr.foundation.lock import held
 
@@ -325,3 +326,26 @@ def test_a_door_its_test_left_running_is_ended_at_teardown(world):
     world.stop_all()
     assert session.proc.poll() is not None, "the door outlived its world's teardown"
     assert session.errors.whole() == b"", "a door whose input ends exits with nothing on its standard error"
+
+
+def test_a_knowledge_folders_engine_settles_its_start_and_is_seen_by_the_leak_check(world):
+    """Hosted run 49297747367 part 5 asked whether an engine serving a knowledge folder (ADR-30.2.7) escapes teardown.
+    One started under a world (`Client._start` with `kb`, as `tessr kb import` and every door outside a clone start it)
+    is started `--kb`, not `--repo`, and its engine lock is its folder's runtime's under the user's cache directory, not
+    a clone's: its start settles once it takes that lock, as a clone's does (`ENGINE_STARTS_SHIM`), and while it serves,
+    `knowledge_engines_left` names it where `engines_left`, which reads clones, cannot."""
+    folder = world.root / "kb"
+    folder.mkdir()
+    write_lf(folder / "trust.toml", "schema = 1\n")
+    client = Client(folder, kb=folder)
+    client._start()
+    try:
+        waited_for(lambda: client.engine_running() and client.endpoint() is not None, "engine serving the folder")
+        waited_for(lambda: not starts_in_flight(world.starts), "settled start of the folder's engine")
+        runtime = client.runtime.dir
+        assert knowledge_engines_left(world.root) == [runtime], (runtime, knowledge_engines_left(world.root))
+        assert engines_left(world.root) == [], "a knowledge folder's engine serves no clone"
+    finally:
+        client.request("POST", SHUTDOWN_PATH, None, start=False)
+    waited_for(lambda: not client.engine_running(), "stopped engine of the folder")
+    assert knowledge_engines_left(world.root) == []

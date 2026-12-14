@@ -94,7 +94,8 @@ def snapshot(world, repo: Path) -> dict:
 
 def test_ac93_the_door_is_a_thin_client():
     """`tessr system mcp` holds no resolution, parsing, citation, bounding or policy logic: importing it loads the CLI's
-    client modules, the doors' log and itself, never the engine, the service, the configuration, the bounds or the readers."""
+    client modules (where a knowledge folder lies, `kb.kbfolder`, among them), the doors' log and itself, never the
+    engine, the service, the configuration, the bounds or the readers."""
     probe = "import sys, tessr.doors.mcp; print(' '.join(sorted(m for m in sys.modules if m.split('.')[0] == 'tessr')))"
     proc = subprocess.run([sys.executable, "-c", probe], env={**os.environ, "PYTHONPATH": str(SRC)},
                           capture_output=True, encoding="utf-8", timeout=60)
@@ -106,21 +107,23 @@ def test_ac93_the_door_is_a_thin_client():
 
 
 def assert_the_tools(tools: list) -> None:
-    """The nine tools built, in ADR-12's order: `hint` first (AC-321), `find` after `kinds`; each read-only and its
-    schema closed."""
+    """The ten tools built, in ADR-12's order: `hint` first (AC-321), `find` after `kinds`, `import` after `find`
+    (ADR-30.2.6); each read-only and its schema closed."""
     assert [tool["name"] for tool in tools] == ["hint", "resolve", "cites", "citers", "brief", "check", "list",
-                                                "kinds", "find"], [tool["name"] for tool in tools]
+                                                "kinds", "find", "import"], [tool["name"] for tool in tools]
     expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
                            "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
-                           "find": ["any", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order", "plan",
-                                    "regex", "registry", "section", "title", "tree", "where", "words"]}
+                           "find": ["any", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order",
+                                    "plan", "regex", "registry", "section", "title", "tree", "where", "words"],
+                           "import": ["path"]}
     expected_required = {"hint": ["text"], "resolve": ["address"], "cites": ["address"], "citers": ["address"],
-                         "brief": ["address"], "check": [], "list": ["registry"], "kinds": [], "find": []}
+                         "brief": ["address"], "check": [], "list": ["registry"], "kinds": [], "find": [],
+                         "import": ["path"]}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
-        assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
-                                       "openWorldHint": False}, (name, tool["annotations"])
+        assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False,
+                                       "idempotentHint": True, "openWorldHint": False}, (name, tool["annotations"])
         assert tool["description"], name
         assert schema["type"] == "object" and schema["additionalProperties"] is False, (name, schema)
         assert sorted(schema["properties"]) == expected_properties[name], (name, sorted(schema["properties"]))
@@ -1613,7 +1616,9 @@ BRIEF_DESCRIPTION = ("Everything the repository declares about an address or a d
                      "and citers, and what one hop does not cover. The short brief (short true) is a map, not the "
                      "answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it "
                      "first, then read the lines that hold what you were asked before you answer: the long brief, the "
-                     "default, can be many times the node's text.")
+                     "default, can be many times the node's text. Over an imported knowledge base, paths and line "
+                     "ranges name files of the repository it was exported from, which are not here: read the text "
+                     "brief returns.")
 SHORT_DESCRIPTION = ("the short brief: the node's text as its outline (each addressed heading with its lines and bytes), "
                      "a row's cites listed with their paths, lines and bytes, and the coverage and the other neighbours "
                      "as counts per registry, with the commands that list them; default false")

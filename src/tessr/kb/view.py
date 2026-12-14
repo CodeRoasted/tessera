@@ -182,6 +182,7 @@ ERROR_KEYS = tuple(KEYS["resolve.error"])
 """A refused `resolve`'s keys the file keeps: never `suggestions`, each an Address and a title."""
 CITATION_KEYS = tuple(KEYS["citation"])
 KIND_KEYS = tuple(KEYS["registry"])
+FIELD_KEYS = tuple(KEYS["field"])
 SCOPE_KEYS = tuple(KEYS["stamp.scope"])
 
 
@@ -207,9 +208,20 @@ def resolved(answer: Any, root_cut: bool, withholds: bool, history: bool) -> Any
     return held
 
 
+def declared_in(kind: dict[str, Any], shown_kinds: set[str]) -> dict[str, Any]:
+    """A shown Registry's `declared` under a view that withholds (ADR-30.2.3): the graph's, each field's `cites` cut
+    to the keys of the registries the view shows a node of; nothing for a graph that states none."""
+    if "declared" not in kind:
+        return {}
+    declared = kind["declared"]
+    return {"declared": {**declared, "fields": [{**rule, "cites": [key for key in rule["cites"] if key in shown_kinds]}
+                                                for rule in declared["fields"]]}}
+
+
 def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     view = selection.view
     nodes = graph["nodes"]
+    named_entries = {item["address"]: item for item in graph["names"]}
     by_address = {node["address"]: node for node in nodes}
     carded = {node["address"] for node in nodes if node["parent"] is None and not view.history
               and node["state"] in STATES_CARDED and selection.selects(node)}
@@ -342,6 +354,13 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             line["resolve"]["superseded_by"] = hops(line["resolve"]["superseded_by"])
         if result.withholds and "outside_citers" in line:
             line["outside_citers"] = None
+        if "fields" in line:
+            moved = offsets.get(root)
+            line["fields"] = [] if moved is None else [
+                {**known(item, FIELD_KEYS), "within": moved.range(item["within"])} for item in node["fields"]
+                if item["node"] in shown and not moved.touched(*item["within"])]
+        if address in named_entries:
+            line["names"], line["ended"] = named_entries[address]["names"], named_entries[address]["ended"]
         result.nodes.append(line)
     result.residue = residue(graph, shown, roots_of, carded)
     if view.dangling == "redact":
@@ -360,13 +379,18 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
     result.text = joined(result.nodes, texts)
 
     roots = [node for node in nodes if node["parent"] is None and node["address"] in shown]
+    shown_kinds = {node["registry"] for node in nodes if node["address"] in shown}
     for kind in graph["kinds"]:
+        if not result.withholds:
+            result.registries.append(known(kind, KIND_KEYS))
+            continue
         counted = Counter(node["state"] if node["state"] in COUNTED else "active"
                           for node in roots if node["registry"] == kind["registry"])
-        if any(node["registry"] == kind["registry"] for node in nodes if node["address"] in shown):
+        if kind["registry"] in shown_kinds:
             result.registries.append({**known(kind, KIND_KEYS), "counter": None,
                                       "ledger": None if result.withholds else kind.get("ledger"),
-                                      "counts": {state: counted[state] for state in ("active", *COUNTED)}})
+                                      "counts": {state: counted[state] for state in ("active", *COUNTED)},
+                                      **declared_in(kind, shown_kinds)})
     named = {line["scope"] for line in result.citations if line["scope"] != own}
     result.scopes = {scope: known(coordinate, SCOPE_KEYS) for scope, coordinate in graph["scopes"].items()
                      if scope in named}

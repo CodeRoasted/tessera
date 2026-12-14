@@ -481,10 +481,17 @@ def test_ac323_a_node_lists_its_citers_outside_every_entrys_document(world, fixt
     answer, _ = graph(world, clone, commit)
     nodes = {node["address"]: node for node in answer["nodes"]}
     plain = {"outside_policy": False, "history": False}
-    assert nodes["ADR-1"]["outside_citers"] == [{"path": NOTES, "line": 3, "kind": "address", **plain},
-                                                {"path": NOTES, "line": 5, "kind": "address", **plain}], nodes["ADR-1"]
-    assert nodes["ADR-1.2"]["outside_citers"] == [{"path": NOTES, "line": 5, "kind": "address", **plain}]
-    assert nodes[LEDGER_NAME]["outside_citers"] == [{"path": NOTES, "line": 5, "kind": "name", "span": "Ledger", **plain}]
+
+    def at(line: int, start: int, end: int) -> dict:
+        return {"ranges": [{"line": line, "start": start, "end": end}]}
+
+    assert nodes["ADR-1"]["outside_citers"] == [
+        {"path": NOTES, "line": 3, "kind": "address", **plain, **at(3, 4, 9)},
+        {"path": NOTES, "line": 5, "kind": "address", **plain, **at(5, 5, 10)}], nodes["ADR-1"]
+    assert nodes["ADR-1.2"]["outside_citers"] == [{"path": NOTES, "line": 5, "kind": "address", **plain,
+                                                   **at(5, 34, 41)}], nodes["ADR-1.2"]
+    assert nodes[LEDGER_NAME]["outside_citers"] == [{"path": NOTES, "line": 5, "kind": "name", "span": "Ledger",
+                                                     **plain, **at(5, 22, 28)}], nodes[LEDGER_NAME]
     assert all(node["outside_citers"] == [] for address, node in nodes.items()
                if address not in ("ADR-1", "ADR-1.2", LEDGER_NAME)), "a node lists a citer no file outside holds"
     assert all(citation["root"] in nodes for citation in answer["citations"]), "a citation whose root is no node"
@@ -493,18 +500,20 @@ def test_ac323_a_node_lists_its_citers_outside_every_entrys_document(world, fixt
         outside = [{key: value for key, value in citer.items() if key not in ("address", "title", "registry")}
                    for group in brief["cited_by"] if group["address"] == address
                    for citer in group["citers"] if citer["address"] is None]
-        assert nodes[address]["outside_citers"] == outside, (address, outside)
+        assert [{key: value for key, value in item.items() if key != "ranges"}
+                for item in nodes[address]["outside_citers"]] == outside, (address, outside)
         _, citers = Client(clone).request("POST", "/v1/citers", {"address": address, "units": "utf-32"})
-        listed = {(item["path"], item["range"]["line"]) for item in citers["citers"]
-                  if item["path"] == NOTES and item["address"] == address}
-        assert sorted(listed) == [(item["path"], item["line"]) for item in nodes[address]["outside_citers"]]
+        listed = [(item["path"], item["range"]) for item in citers["citers"]
+                  if item["path"] == NOTES and item["address"] == address]
+        assert listed == [(item["path"], place) for item in nodes[address]["outside_citers"]
+                          for place in item["ranges"]], (address, listed)
     tasks = (clone / "docs/tasks.md").read_text("utf-8")
     write_lf(clone / "docs/tasks.md", tasks.replace("# Tasks\n", "# Tasks\n\nEvery task follows ADR-3.\n", 1))
     commit = world.commit_all(clone, "a citation above the first row, which no node holds")
     answer, _ = graph(world, clone, commit)
     above = next(node for node in answer["nodes"] if node["address"] == "ADR-3")["outside_citers"]
     assert above == [{"path": "docs/tasks.md", "line": 3, "kind": "address", "outside_policy": False,
-                      "history": False}], above
+                      "history": False, "ranges": [{"line": 3, "start": 19, "end": 24}]}], above
     brief = answered(world, clone, "brief", "ADR-3", "--tree", commit)
     assert [(citer["path"], citer["line"]) for group in brief["cited_by"] for citer in group["citers"]
             if citer["address"] is None] == [("docs/tasks.md", 3)], brief["cited_by"]
@@ -595,14 +604,14 @@ def test_the_graph_carries_what_each_registry_declares_and_each_roots_field_valu
         "fields": [{"name": "Status", "value": "enum", "values": ["accepted", "draft"], "cites": [], "required": True},
                    {"name": "Informs", "value": "addresses", "values": [], "cites": ["adr"], "required": False},
                    {"name": "Why", "value": "text", "values": [], "cites": [], "required": False}],
-        "cite_policy": "relaxed"}, declared["adr"]
+        "cite_policy": "relaxed", "former": []}, declared["adr"]
     assert declared["tasks"] == {
         "file_name": None, "rows": {"on": "heading", "level": 2, "syntax": "{id} — {title}", "column": "", "key": "",
                                     "title_column": None},
-        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict"}, declared["tasks"]
+        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict", "former": []}, declared["tasks"]
     assert declared["lexicon"] == {
         "file_name": None, "rows": {"on": "table", "column": "Name", "aliases": "Aliases"}, "headings": "open",
-        "sections": [], "fields": [], "cite_policy": "relaxed"}, declared["lexicon"]
+        "sections": [], "fields": [], "cite_policy": "relaxed", "former": []}, declared["lexicon"]
     assert answer["format"] == 3
     _, kinds = Client(clone).request("GET", "/v1/kinds", None)
     assert {kind["registry"]: kind["declared"] for kind in kinds["registries"]} == declared, kinds
@@ -1016,3 +1025,48 @@ def test_ac323_a_warm_graph_takes_at_most_3_times_a_warm_check(world):
                                 f"check's {check * 1000:.0f} ms (medians of {RUNS}): graph "
                                 f"{[round(run * 1000) for run in graphs]} ms, check {[round(run * 1000) for run in checks]} ms, "
                                 f"load {Path('/proc/loadavg').read_text('utf-8').split()[:3] if Path('/proc/loadavg').exists() else 'unread'}")
+
+
+def test_a_global_entrys_item_of_names_holds_its_ended_names_as_list_answers_them(world, fixture):
+    """ADR-30.2.1: `names[].ended`, every name of the Entry the tree does not read active, each as `tessr status
+    <registry>` lists it, so a file holds what a brief by an ended name and a `list` answer."""
+    clone, _, commit = fixture
+    ok(world.tessr(clone, "retire", "--now", "--name", "Ledgers book"), "retire the alias")
+    answer, _ = graph(world, clone, commit)
+    names = {entry["address"]: entry for entry in answer["names"]}
+    listed = {entry["address"]: entry["names"]
+              for entry in answered(world, clone, "status", "lexicon", "--tree", commit)["entries"]}
+    assert names[LEDGER_NAME]["ended"] == listed[LEDGER_NAME] != [], (names[LEDGER_NAME], listed[LEDGER_NAME])
+    assert [item["name"] for item in names[LEDGER_NAME]["ended"]] == ["Ledgers book"], names[LEDGER_NAME]
+    others = [address for address, entry in names.items() if address != LEDGER_NAME and entry["ended"] != []]
+    assert not others, f"an Entry with no ended name lists one: {others}"
+
+
+def renamed(world, clone: Path, old: str, new: str) -> None:
+    """`tasks`' prefix changed from `old` to `new`, its old tokens rewritten by `tessr fix`, committed, pushed and its
+    Ledger converged, as AC-282 lands a prefix change."""
+    config = (clone / CONFIG).read_text("utf-8")
+    declared = f'[registries.tasks]\nprefix = "{old}"'
+    assert config.count(declared) == 1, config
+    write_lf(clone / CONFIG, config.replace(declared, f'[registries.tasks]\nprefix = "{new}"'))
+    world.git(clone, "add", "-A")
+    ok(world.tessr(clone, "fix"), f"fix after {old} to {new}")
+    world.commit_all(clone, f"tasks' prefix is {new}")
+    world.git(clone, "push", "-q", "origin", "main")
+    ok(world.tessr(clone, "setup", "converge"), f"converge after {old} to {new}")
+
+
+def test_the_graph_and_kinds_name_each_registrys_former_prefixes_in_byte_order(world, fixture):
+    """ADR-30.2.6 as amended on 2026-12-14: each `kinds` row's `declared` holds `former`, the Registry's former prefixes
+    (ADR-1.2) in byte order, so a reader of the file rewrites a span in a former prefix as the clone does. `tasks` is
+    renamed `TASK` to `AXE` to `JOB`: its Ledger records `TASK` then `AXE`, and the byte order is `AXE`, `TASK`."""
+    clone, _, _ = fixture
+    renamed(world, clone, "TASK", "AXE")
+    renamed(world, clone, "AXE", "JOB")
+    ok(world.tessr(clone, "system", "fetch"), "fetch")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    former = {kind["registry"]: kind["declared"]["former"] for kind in answer["kinds"]}
+    assert former == {"adr": [], "design-notes": [], "tasks": ["AXE", "TASK"], "lexicon": []}, former
+    _, kinds = Client(clone).request("GET", "/v1/kinds", None)
+    assert {kind["registry"]: kind["declared"]["former"] for kind in kinds["registries"]} == former, kinds

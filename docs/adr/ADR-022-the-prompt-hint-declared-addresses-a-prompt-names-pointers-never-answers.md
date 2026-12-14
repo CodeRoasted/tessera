@@ -709,7 +709,8 @@ clones per case, the first prompt meets three such answers:
   at that state is not the knowledge the remote holds.
 - **The door waits for an engine it starts, within its deadline.** With no engine running, the door requests a start
   and waits for it until the 1 000 ms deadline, then sends the prompt with what remains. Past the deadline, at a
-  Tessera clone, the hook prints one note line and one notice instead of nothing:
+  Tessera clone, the hook prints one note line and one notice instead of nothing. *Amended* on 2026-12-14: over a
+  knowledge folder too (ADR-30.2.6), its engine named as the folder's:
 
   | Case | Note | Notice |
   |---|---|---|
@@ -717,6 +718,8 @@ clones per case, the first prompt meets three such answers:
   | the engine did not answer by the deadline | `tessr system hint: no hint for this prompt: tessr's engine did not answer within 1 000 ms.` | `tessr: no hint, engine too slow` |
   | the engine refused the prompt | `tessr system hint: no hint for this prompt: tessr refused it with <code>.` | `tessr: no hint, <code>` |
   | no request could reach an engine: its start was refused by the OS, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
+  | over a knowledge folder, no engine served before the deadline | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder is starting.` | `tessr: no hint, engine starting` |
+  | over a knowledge folder, no request could reach an engine | `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be reached.` | `tessr: no hint, engine unreachable` |
 
   The door still exits 0, writes nothing to standard error and never prints a `decision`. It still prints nothing
   for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera

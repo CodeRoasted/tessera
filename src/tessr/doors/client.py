@@ -23,6 +23,7 @@ from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
 from ..foundation.runtime import Runtime, leads_to_file, lock_holder_step, log_holder_step
 from ..foundation.settings import engine_settings
+from ..kb import kbfolder as folders
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
                                NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
                                SEARCHED, STOPPING_MESSAGE, build_digest, client_proof, clone_value, engine_proof,
@@ -357,6 +358,8 @@ class Located:
 
     worktree: Path
     clone: str | None = None
+    kb: Path | None = None
+    """The knowledge folder the door reads in place of a clone (ADR-30.2.7), `worktree` then naming it too."""
 
 
 @dataclass(frozen=True)
@@ -368,24 +371,49 @@ class Below:
     top: Path | None
 
 
-def survey(cwd: Path) -> Located | Below:
+def survey(cwd: Path, kb: str | None = None) -> Located | Below:
     """What a door started in `cwd` finds (ADR-37.2.1): the git working tree `cwd` lies in when its root holds the
     configuration file, or its `HEAD` commit does, so that a deleted file is refused `E-CONFIG-SOURCE` and never
-    looked past; otherwise the one Tessera clone below `cwd` (`clones_below`), or, when there is not one, `Below`."""
+    looked past; otherwise the one Tessera clone below `cwd` (`clones_below`), or, when there is not one, `Below`.
+
+    Outside a clone a knowledge folder is read in its place (ADR-30.2.7), in this order: the folder `kb`, the
+    command's `--kb`, names, else the one `TESSR_KB_DIR` names, else the clone found below `cwd`, else `.tessera/kb/`
+    in `cwd` or its nearest ancestor that holds one. Inside a clone `TESSR_KB_DIR` is not read, and `kb` is refused
+    `E-KB-IN-CLONE`."""
     top = _toplevel(cwd)
     if top is not None and (_declares(top) or _committed(top)):
+        if kb is not None:
+            raise fail("E-KB-IN-CLONE", "--kb", "this folder is a clone of a Tessera repository, whose engine serves "
+                       "its own tree and imports no knowledge base", "a folder that is no clone", str(top),
+                       "run the command outside the clone, or cite the other repository through a scope")
         return Located(top)
+    named = folders.named(kb, dict(os.environ))
+    if named is not None:
+        return _knowledge(cwd / named)
     below = clones_below(cwd)
     if below is not None and len(below) == 1:
         return Located(Path(os.path.realpath(cwd / below[0])), below[0])
+    folder = None if below else folders.held(cwd)
+    if folder is not None:
+        return _knowledge(folder)
     return Below(below, top)
 
 
-def locate(cwd: Path) -> Located:
+def _knowledge(folder: Path) -> Located:
+    """The knowledge folder `folder` as what a door reads, refused when it names no directory."""
+    if not folder.is_dir():
+        raise fail("E-CLI-USAGE", str(folder), "the knowledge folder is no directory", "a directory holding "
+                   "*.kb.zip files and their trust.toml", str(folder),
+                   f"name the knowledge folder with --kb <dir> or {folders.ENV}")
+    resolved = Path(os.path.realpath(folder))
+    return Located(resolved, None, resolved)
+
+
+def locate(cwd: Path, kb: str | None = None) -> Located:
     """The Tessera clone a door started in `cwd` reads (`survey`): refused `E-ROOT-WIDE` past the search's bound and
     `E-ROOT-CLONES` when it finds several; with none, the working tree `cwd` lies in, refused `E-CONFIG-SOURCE` by its
     engine, or `E-GIT` outside any."""
-    return chosen(survey(cwd), cwd)
+    return chosen(survey(cwd, kb), cwd)
 
 
 def chosen(found: Located | Below, cwd: Path) -> Located:
@@ -501,10 +529,14 @@ def _is_clone(directory: Path) -> bool:
 class Client:
     """`headers` are sent on every request: a door's name and its client's, none for the CLI."""
 
-    def __init__(self, worktree: Path, headers: dict[str, str] | None = None):
+    def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None):
+        """`kb`: the knowledge folder whose engine this client reaches in place of a clone's (ADR-30.2.7), its
+        `engine.json` under the user's cache directory (`kbfolder.cache_dir`); `worktree` then names it too."""
         self.worktree = worktree
+        self.kb = kb
         self.headers = dict(headers or {})
-        self.runtime = Runtime(Git(worktree).git_dir())
+        self.runtime = (Runtime(Git(worktree).git_dir()) if kb is None
+                        else Runtime.at(folders.cache_dir(kb, dict(os.environ)), folders.resolved(kb)))
         # The engines this client started (`_start`), and the pid of the engine whose answer it last returned
         # (`request`): what a door's log reads to say which engine serves it (UGD-5, the log's `engine` line).
         self.engines_started = 0
@@ -679,7 +711,8 @@ class Client:
         self._current()
         engine_settings(os.environ)
         env = {key: value for key, value in os.environ.items() if key != INDEX_FILE_ENV}
-        argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine", "--repo", str(self.worktree)]
+        argv = [_engine_interpreter(env), *ENGINE_FLAGS, "-m", "tessr.engine.engine",
+                "--repo" if self.kb is None else "--kb", str(self.worktree)]
         ready: tuple[int, int] | None = None
         try:
             with open(self.runtime.log_path, "ab") as log:

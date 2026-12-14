@@ -31,7 +31,7 @@ must never change shared state, and must be closable at once without stopping th
   `kinds`. It maps to `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its
   properties (ADR-36.2.10). The bounds below stay the outer ones. The closing sentence of the three carriers below
   names it among the tools whose addresses may be cited: "that hint, find, list or brief returned".
-  *Amended* on 2026-12-13 (RUL-212; decided, not built): a tenth tool, `import`, listed after `find`. It
+  *Amended* on 2026-12-13 (RUL-212; decided, built on 2026-12-14): a tenth tool, `import`, listed after `find`. It
   maps to `POST /v1/kb/import` with `{"path"}` and is refused `E-KB-IN-CLONE` in a clone. Outside a clone the door
   serves a knowledge folder with the same ten tools (ADR-30.2.6, ADR-30.2.7), and `hint` and `find` are built in the
   same stage.

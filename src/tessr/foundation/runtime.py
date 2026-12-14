@@ -310,6 +310,17 @@ class Runtime:
         """The path of `$GIT_DIR`, every link resolved: the directory a client names in `X-Tessera-Git-Dir`, and the one
         whose device and inode its engine records at start and judges every request by (ADR-3.2)."""
 
+    @classmethod
+    def at(cls, directory: Path, served: str) -> "Runtime":
+        """The runtime of an engine that serves no clone (a knowledge folder's, ADR-30.2.7): its files in `directory`,
+        created when missing, and `served`, the resolved path of what it serves, where a clone's runtime names its
+        `$GIT_DIR`."""
+        runtime = cls.__new__(cls)
+        runtime.dir = directory
+        runtime.dir.mkdir(parents=True, exist_ok=True)
+        runtime.git_dir = served
+        return runtime
+
     @property
     def lock_path(self) -> Path:
         return self.dir / "engine.lock"

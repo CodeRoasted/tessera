@@ -119,6 +119,31 @@ ABOVE = ("This session's folder is no Tessera clone: this door reads the one bel
 """The paragraph the instructions gain after their first when the door's folder lies above its clone (ADR-37.2.3)."""
 
 
+IMPORTED = ("This door serves an imported knowledge base, not a clone: {parts}. Paths and line ranges name files of "
+            "the repository it was exported from, which are not here: read the text brief returns. It is read-only: "
+            "check and every writing command are refused.")
+"""The paragraph the instructions gain over an import (ADR-30.2.6): it names the parts, each by its scope, its commit
+and the commit's date."""
+A_VIEW = ("This knowledge base is a view: it answers only what its owner chose to show, so a list may be shorter than "
+          "in its repository, and what it does not show is answered as what it does not hold.")
+"""ADR-30.2.6's sentence, when any part's `withholds` is true."""
+NEWER = ("Part of this knowledge base was built by a newer Tessera than this one: an answer may differ from its "
+         "repository's where Tessera changed since.")
+"""ADR-30.2.3's sentence, when any part's `newer_tessera` is true."""
+
+
+def imported(parts: list[dict[str, Any]]) -> str:
+    """The instructions over an import whose `knowledge_base.parts` are `parts`: `INSTRUCTIONS`, then `IMPORTED`
+    naming each part, then `A_VIEW` and `NEWER` where a part calls for them."""
+    named = "; ".join(f"{part['scope']} at commit {part['commit']}, committed {part['committed']}" for part in parts)
+    sentences = [IMPORTED.format(parts=named or "no part is served, tessr status says why")]
+    if any(part["withholds"] for part in parts):
+        sentences.append(A_VIEW)
+    if any(part["newer_tessera"] for part in parts):
+        sentences.append(NEWER)
+    return f"{INSTRUCTIONS}\n\n{' '.join(sentences)}"
+
+
 def instructions(found: Located | Below) -> str:
     """The door's `instructions`: `INSTRUCTIONS`, then `ABOVE` naming the clone when `found` (`client.survey`) is one
     clone below the folder."""
@@ -182,7 +207,9 @@ TOOLS: list[dict[str, Any]] = [
                    "cites and citers, and what one hop does not cover. The short brief (short true) is a map, not the "
                    "answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it "
                    "first, then read the lines that hold what you were asked before you answer: the long brief, the "
-                   "default, can be many times the node's text.",
+                   "default, can be many times the node's text. Over an imported knowledge base, paths and line "
+                   "ranges name files of the repository it was exported from, which are not here: read the text "
+                   "brief returns.",
           {"address": {**_ADDRESS, "description": f"{_ADDRESS['description']}, or a declared name"},
            "tree": _TREE,
            "short": {"type": "boolean", "description": "the short brief: the node's text as its outline (each "
@@ -240,6 +267,11 @@ TOOLS: list[dict[str, Any]] = [
            "tree": _TREE, "offset": _OFFSET,
            "max_results": {"type": "integer", "minimum": 1,
                            "description": "the hits of one answer: 12 by default, 100 with list, at most 100"}}, []),
+    _tool("import", "Add one knowledge base file (a .kb.zip another repository exported) to what this door answers "
+                    "from, until its engine stops; the knowledge folder's trust file decides whether it is admitted. "
+                    "It writes no file. Only outside a clone: a clone answers from its own tree.",
+          {"path": {"type": "string", "minLength": 1, "description": "the path of the knowledge base file"}},
+          ["path"]),
 ]
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
 _TYPES = {"string": lambda value: isinstance(value, str),
@@ -337,21 +369,24 @@ def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
 
 def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tuple[str, str, dict[str, Any]]:
     """The one engine request a tool call maps to: its method, path and body, with the admission's bounds; `hint`'s,
-    the text alone, bounded by the hint's own items (ADR-12.2): the engine reads its source's own tree, a clone's
-    working tree, and an imported knowledge base's only one, which refuses a `tree` (ADR-30.2.6)."""
-    tree = arguments.get("tree", "worktree")
+    the text alone, bounded by the hint's own items (ADR-12.2). A call that names no `tree` sends none: the engine
+    reads its source's own tree, a clone's working tree, and an imported knowledge base's only one, which refuses a
+    `worktree` (ADR-30.2.6)."""
+    tree = {"tree": arguments["tree"]} if "tree" in arguments else {}
     if name == "hint":
         return "POST", "/v1/hint", {"text": arguments["text"]}
     if name == "kinds":
         return "GET", "/v1/kinds", {"bounds": bounds}
+    if name == "import":
+        return "POST", "/v1/kb/import", {"path": arguments["path"]}
     if name == "resolve":
-        return "POST", "/v1/resolve", {"address": arguments["address"], "tree": tree, "bounds": bounds}
+        return "POST", "/v1/resolve", {"address": arguments["address"], **tree, "bounds": bounds}
     if name == "brief":
         short = {"short": True} if arguments.get("short") else {}
         listed = {"list": arguments["list"], "offset": arguments.get("offset", 0)} if "list" in arguments else {}
-        return "POST", "/v1/brief", {"term": arguments["address"], "tree": tree, "bounds": bounds, **short, **listed}
+        return "POST", "/v1/brief", {"term": arguments["address"], **tree, "bounds": bounds, **short, **listed}
     if name == "find":
-        return "POST", "/v1/find", {**arguments, "tree": tree, "bounds": bounds}
+        return "POST", "/v1/find", {**arguments, **tree, "bounds": bounds}
     offset = arguments.get("offset", 0)
     if name == "cites":
         return "POST", "/v1/cites", {"address": arguments["address"], "bounds": bounds, "offset": offset}
@@ -359,9 +394,9 @@ def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tu
         return "POST", "/v1/citers", {"address": arguments["address"], "units": "utf-32", "bounds": bounds,
                                       "offset": offset}
     if name == "list":
-        return "POST", "/v1/list", {"registry": arguments["registry"], "tree": tree, "bounds": bounds,
+        return "POST", "/v1/list", {"registry": arguments["registry"], **tree, "bounds": bounds,
                                     "offset": offset}
-    return "POST", "/v1/check", {"tree": tree, "changed": arguments.get("changed", False), "bounds": bounds,
+    return "POST", "/v1/check", {**tree, "changed": arguments.get("changed", False), "bounds": bounds,
                                  "offset": offset}
 
 
@@ -424,7 +459,8 @@ def _rate_refusal(limit: int, counted: int, wait_s: int) -> TesseraError:
 
 class Server:
     def __init__(self, stdin: BinaryIO, stdout: BinaryIO, cwd: Path, name: str, call_log: int | None = None,
-                 clock: Callable[[], int] = time.monotonic_ns, log: DoorLog | None = None):
+                 clock: Callable[[], int] = time.monotonic_ns, log: DoorLog | None = None,
+                 found: Located | Below | None = None):
         """`name` is the launch name (`launch_name`); `clientInfo` is never read for admission, in either era: it is
         only written to the door's log. `call_log` is the open descriptor of the call log (`open_call_log`), None
         when it is off. `clock` is the monotonic clock, in nanoseconds, that the call log and the rate limit read.
@@ -433,8 +469,11 @@ class Server:
         self.stdin, self.stdout, self.cwd, self.name, self.call_log = stdin, stdout, cwd, name, call_log
         # What the door's folder holds, searched once at its start (ADR-37.2.2): the clone every admission reads, and
         # the instructions, which name it when it lies below the folder.
-        self.found = survey(cwd)
+        # `found`, what the launch already searched (`main`, which names a knowledge folder with `--kb`,
+        # ADR-30.2.7).
+        self.found = found if found is not None else survey(cwd)
         self.instructions = instructions(self.found)
+        self.described = not (isinstance(self.found, Located) and self.found.kb is not None)
         self.clock = clock
         self.log = log if log is not None else DoorLog(MCP_DOOR, None, None, None, False)
         self.session = uuid.uuid4().hex if call_log is not None else None
@@ -585,6 +624,21 @@ class Server:
             reports = f", reports {quoted(info['name'])}" + (f" {quoted(info['version'])}" if "version" in info else "")
         self.log.event(f"client {self.name}: {verdict}, era {era}{reports}")
 
+    def _describe(self, client: Client) -> None:
+        """Over an import, the instructions written for the source (ADR-30.2.6): its parts are read from the engine
+        once, at the first admission, `initialize`'s; an engine that does not answer leaves the instructions as they
+        stand, and the next admission asks again."""
+        if self.described:
+            return
+        try:
+            _, payload = client.request("GET", "/v1/status", {})
+        except TesseraError:
+            return
+        if "error" in payload:
+            return
+        self.instructions = imported(payload["knowledge_base"]["parts"])
+        self.described = True
+
     def _admit(self, era: str, info: Any) -> Admission:
         """The admission on the launch name: one `POST /v1/door/admit`, the session's first one introduced
         in the log (`_introduce`). A refusal raises `Refused`, failed when the engine failed or could not be
@@ -592,8 +646,10 @@ class Server:
         try:
             located = chosen(self.found, self.cwd)
             client = Client(located.worktree, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: self.name,
-                                               **clone_header(located.clone)})
+                                               **clone_header(located.clone)}, located.kb)
             status, payload = client.request("POST", "/v1/door/admit", {"door": MCP_DOOR, "client": self.name})
+            if "error" not in payload:
+                self._describe(client)
         except TesseraError as exc:
             status, payload = 0, {"error": exc.to_json(), "exit": exc.exit_code}
         if "error" in payload:
@@ -777,8 +833,10 @@ def _hashable(value: Any) -> bool:
     return isinstance(value, (str, int)) and not isinstance(value, bool)
 
 
-def main(client: str | None) -> int:
-    """Serve the door (UGD-6): its log opened first, so that a refused launch is logged too; on a terminal, its three
+def main(client: str | None, kb: str | None = None) -> int:
+    """Serve the door (UGD-6), over the clone its folder reads or, outside a clone, over a knowledge folder, the one
+    `kb` names first (ADR-30.2.7; inside a clone `kb` refuses the launch, `E-KB-IN-CLONE`): its log opened first, so
+    that a refused launch is logged too; on a terminal, its three
     lines on standard error before it reads anything. An interrupt ends it with status 130 and no traceback; an
     exception it did not expect is logged with its traceback, also on standard error, and ends it with status 1."""
     interrupt = doorlog.Interrupt()
@@ -790,6 +848,7 @@ def main(client: str | None) -> int:
             log.start(f"clone {clone.as_posix()}")
         try:
             name = launch_name(client)
+            found = survey(Path.cwd(), kb)
             call_log = open_call_log(dict(os.environ))
         except TesseraError as exc:
             log.event(f"error {exc}", error=True)
@@ -798,7 +857,7 @@ def main(client: str | None) -> int:
         if terminal:
             log.notice(NOTICE)
         build_digest()  # the door's build, taken before its first message (a stale client)
-        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log)
+        server = Server(sys.stdin.buffer.raw, sys.stdout.buffer, Path.cwd(), name, call_log, log=log, found=found)
         try:
             status = interrupt.serve(log, server.run)
         finally:

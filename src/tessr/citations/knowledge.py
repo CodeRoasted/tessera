@@ -22,7 +22,10 @@ every node at once, under the one Ledger view and the one stamp the caller read.
   gave it (`scopes.Judged`), `to` the Address it resolves to in that scope when verified, `code` its refusal's when
   refused; a foreign Citation of a scope the configuration does not declare holds `verdict` `null` and the code
   `check` locates at it, `E-CITE-SCOPE`. A local Citation's `verdict` is `null`.
-- **Names**: every global entry, its names as its declaring row writes them and the Ledger binds them to it.
+- **Names**: every global entry, its names as its declaring row writes them and the Ledger binds them to it, and
+  `ended`, its names the tree does not read active, as `list` answers them.
+- **Excluded files**: `excluded_files`, how many tracked files the Citation scope leaves out, a brief's
+  `coverage.excluded.files`.
 - **Scopes**: `scopes` gives each scope a listed Citation cites its coordinate, the fingerprint its last fetch
   brought and its tip's own committer date; `declared_scopes` every scope the configuration declares, cited or not.
   A verified foreign Citation carries `cited`, the digest of the node it was verified against (`cited_digest`), read
@@ -53,8 +56,8 @@ from ..foundation.wire import canonical_json
 from ..registries import drafts
 from ..registries.entries import RETIRED, REMOVED, EntryState, places
 from ..registries.granted import committer_instant
-from ..registries.ledger import RELEASED
-from ..registries.names import NamesJudgement
+from ..registries.ledger import ACTIVE, RELEASED
+from ..registries.names import NamesJudgement, name_state
 from . import brief as briefing, links as linking, resolution, scopes as foreign_scopes, suggestions
 from .check import owner_keys
 from .citations import Citation, ForeignCitation, ForeignName, Link, NameCitation, scan_bytes, token_pattern
@@ -90,12 +93,9 @@ def _column_bytes(raw: bytes, column: int) -> int:
         return len(raw)
 
 
-ACTIVE = "active"
-"""In a `cited` digest, the state of an Entry the Ledger records no end of (ADR-30.2.1)."""
-
-
 def _ledger_state(state: str) -> str:
-    """A node's state as its Ledger alone gives it: an end it records, or `ACTIVE`."""
+    """A node's state as its Ledger alone gives it: an end it records, or the Ledger's `ACTIVE`, the state in a
+    `cited` digest of an Entry the Ledger records no end of (ADR-30.2.1)."""
     return state if state in (RETIRED, RELEASED, REMOVED) else ACTIVE
 
 
@@ -239,7 +239,7 @@ class Knowledge:
             node["outside_citers"] = outside.get(node["address"], [])
         return {"project": self.state.project, "slugs": self.state.slugs, "scope": self.state.scope,
                 "scopes": self._scopes(), "declared_scopes": declared_scopes(self.state), "nodes": nodes,
-                "citations": citations, "names": self._names()}
+                "citations": citations, "names": self._names(), "excluded_files": len(self.graph.table.excluded)}
 
     def _entry(self, registry: Registry, entry: EntryState) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """An Entry of a Directory or File registry: its root, then its sections when the tree shows its text; and
@@ -392,12 +392,19 @@ class Knowledge:
 
     def _names(self) -> list[dict[str, Any]]:
         """Every global entry with its state and its names: those its declaring row writes, primary first, that the
-        Ledger binds to it and has not released; none when no row of the tree declares it."""
+        Ledger binds to it and has not released; none when no row of the tree declares it. And `ended`, every name
+        of it the tree does not read active, as `list` answers them (`names.name_state`), in the order of the
+        Ledger's names record: what `list` and a brief by such a name say of it."""
         if self.state.names is None:
             return []
         judgement = self.graph.names
+        ended: dict[int, list[dict[str, Any]]] = {}
+        for bound in judgement.bindings().values():
+            if bound.state != ACTIVE:
+                ended.setdefault(bound.number, []).append(name_state(judgement, bound))
         return [{"address": self.state.names.entry_id(number), "state": judgement.entries[number],
-                 "names": bound_names(judgement, number)} for number in sorted(judgement.entries)]
+                 "names": bound_names(judgement, number), "ended": ended.get(number, [])}
+                for number in sorted(judgement.entries)]
 
     # -- citations -----------------------------------------------------------------------------------------------
 
@@ -536,7 +543,8 @@ class Knowledge:
         Address that no node holds (`Graph.citer`), so that no root's text holds them and `citations` lists none of
         them, each as a brief lists such a citer, less the citing node it has none of (`brief.citers_of`): its
         `path`, `line`, `kind`, `outside_policy`, `history`, and a name's `span`, one item for a line that cites it
-        several times, in the brief's order. A line no root's span holds is held by no node: every node lies inside
+        several times, in the brief's order; and `ranges`, the token range of each Citation the item stands for, as
+        `/v1/citers` answers it in UTF-32 units, by their first column, so `citers` over the file lists each. A line no root's span holds is held by no node: every node lies inside
         its root, so each file's root spans, read once, answer it for every citation of the file."""
         graph = self.graph
         roots: dict[str, list[tuple[int, int]]] = {}
@@ -559,9 +567,11 @@ class Knowledge:
                         "history": historic}
                 if isinstance(citation, NameCitation):
                     item["span"] = citation.span
-                items[(_by_bytes(citation.path), citation.line, citation.kind, item.get("span", ""))] = item
+                slot = (_by_bytes(citation.path), citation.line, citation.kind, item.get("span", ""))
+                items.setdefault(slot, {**item, "ranges": []})["ranges"].append(_token_range(citation))
             if items:
-                out[address] = [items[slot] for slot in sorted(items)]
+                out[address] = [{**items[slot], "ranges": sorted(items[slot]["ranges"], key=lambda place: place["start"])}
+                                for slot in sorted(items)]
         return out
 
     def _holder(self, root: str, spans: list[briefing.Span], line: int) -> str:
@@ -607,6 +617,17 @@ def _range(line: int, start: int, end_line: int, end: int) -> dict[str, int]:
     if end_line == line:
         return {"line": line, "start": start, "end": end}
     return {"line": line, "start": start, "end_line": end_line, "end": end}
+
+
+def _token_range(citation: briefing.Cited) -> dict[str, int]:
+    """A citer's token range as `/v1/citers` answers it in UTF-32 units (`navigation.Lines.token`): an Address's on
+    its line, a name's to its last code point, a link edge's the link's whole."""
+    if isinstance(citation, briefing.LinkEdge):
+        link = citation.link
+        return _range(link.line, link.start, link.end_line, link.end)
+    if isinstance(citation, NameCitation):
+        return _range(citation.line, citation.start, *citation.last)
+    return _range(citation.line, citation.start, citation.line, citation.end)
 
 
 def answer(graph: briefing.Graph, findings: list[Diagnostic], untracked: list[Link],
