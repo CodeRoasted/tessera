@@ -23,5 +23,5 @@ $ tessr kb merge kb --out kb/merged.kb.zip  # exits 1
 
 ```stderr
 tessr: error[E-CLI-USAGE]: kb/merged.kb.zip: the merged file would be written inside the knowledge folder, where the next merge and the engine would read it as an input; expected a path outside kb, found kb/merged.kb.zip.
-  next: tessr kb merge kb --out <a path outside it>
+  next: write it outside the folder: tessr kb merge kb --out <a path outside it>
 ```

@@ -258,7 +258,7 @@ def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:
             named = by_scope.get(written)
             if named is not None and named not in targets:
                 raise _merge_refused(sorted({part.file, named.file}, key=_by_bytes),
-                                     f"{part.where}: the Citation {citation['span']} in {citation['root']} writes the "
+                                     f"{part.where}: the citation {citation['span']} in {citation['root']} writes the "
                                      f"scope {written}, which names the part of {named.where}, not its target",
                                      f"the part of fingerprint {wanted}", f"{named.where}, fingerprint "
                                      f"{named.fingerprint}", f"rename the part of {named.where} in the trust file, so "
@@ -321,12 +321,12 @@ numbered documents at one commit, under `parts/<scope>/`, and its own `README.md
 its index.
 """
 ACROSS = """\
-`<scope>::<Address>` names a node of the part of that scope. A bare Address in a part's text is that part's own. A bare
-Address in a question, when several parts declare its prefix, is answered with its scoped candidates, one per part, never
+`<scope>::<address>` names a node of the part of that scope. A bare address in a part's text is that part's own. A bare
+address in a question, when several parts declare its prefix, is answered with its scoped candidates, one per part, never
 by choosing one.
 """
 HOME = """\
-This file names a home scope, `{home}`: a bare Address in a question whose prefix that part declares is that part's,
+This file names a home scope, `{home}`: a bare address in a question whose prefix that part declares is that part's,
 and only that part's.
 """
 FOREIGN = """\
@@ -359,12 +359,12 @@ def readme(parts: list[Placed], home: str | None, lines: list[dict[str, Any]], s
         out.append(row(part.scope, stamp["project"], stamp["commit"], stamp["committed"], stamp["view"]["name"],
                        "yes" if stamp["view"]["withholds"] else "no", part.key or "unsigned, trusted",
                        f"parts/{part.scope}/README.md"))
-    out += ["\n## Addresses across parts\n\n", ACROSS]
+    out += ["\n## Reading across parts\n\n", ACROSS]
     if home is not None:
         out += ["\n", HOME.format(home=home)]
-    out += ["\n## Citations of other repositories\n\n", FOREIGN]
+    out += ["\n## Foreign citations\n\n", FOREIGN]
     if lines:
-        out += ["\n", row("Part", "Root", "Address", "Verdict", "Cited at", "Part at"), "|---|---|---|---|---|---|\n"]
+        out += ["\n", row("Part", "Root", "Cites", "Verdict", "Cited at", "Part at"), "|---|---|---|---|---|---|\n"]
         out += [row(line["part"], line["root"], span, line["verdict"] + (f" ({line['reason']})" if line["reason"]
                                                                           else ""),
                     line["cited_commit"], line["target_commit"]) for line, span in zip(lines, spans)]
@@ -454,7 +454,7 @@ def command(args: argparse.Namespace, folder: Path) -> int:
         raise refused("E-CLI-USAGE", str(out), "the merged file would be written inside the knowledge folder, where "
                       "the next merge and the engine would read it as an input", "a path outside "
                       f"{folder.as_posix()}", out.as_posix(),
-                      f"tessr kb merge {folder.as_posix()} --out <a path outside it>")
+                      f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
     trust_path = folder / TRUST_FILE
     try:
         trust_bytes = trust_path.read_bytes()

@@ -36,6 +36,7 @@ from support.kbrepos import LIB, foreign
 from support.world import run_bounded, write_lf
 from tessr.kb.archive import canonical, zipped
 from tessr.kb.cited import cited_digest
+from tessr.kb.merge import ACROSS, FOREIGN, INSIDE
 
 PARTS = ("manifest.json", "README.md", "nodes.jsonl", "citations.jsonl", "text.md")
 SIG = "manifest.json.sig"
@@ -239,7 +240,7 @@ def test_ac571_a_namesake_the_citations_scope_names_is_refused_until_renamed_and
     line = merge(fx, tmp_path / "one", ("app", "twin")).refused("E-KB-MERGE")
     twin = json.loads(parts_of(fx.files["twin"])["manifest.json"])["stamp"]["identity"]["fingerprint"]
     wanted = json.loads(parts_of(fx.files["app"])["manifest.json"])["stamp"]["scopes"][LIB]["identity"]
-    assert f"the Citation {foreign(LIB, 'DEC-1')} in ADR-1 writes the scope lib, which names the part of twin.kb.zip"\
+    assert f"the citation {foreign(LIB, 'DEC-1')} in ADR-1 writes the scope lib, which names the part of twin.kb.zip"\
         in line and f"expected the part of fingerprint {wanted}" in fx_stderr(fx, tmp_path / "one") \
         and twin in fx_stderr(fx, tmp_path / "one"), line
     run = merge(fx, tmp_path / "two", ("app", "twin"), fx.trust('[files."twin.kb.zip"]\nscope = "twin"\n')).ok()
@@ -306,7 +307,7 @@ def test_ac571_amended_no_folder_inside_a_clone_is_refused_e_kb_in_clone_and_tes
     clone = fx.box.root / "scoped"
     done = cli(fx.box, clone, "kb", "merge", "--out", str(tmp_path / "x.kb.zip"), env={"TESSR_KB_DIR": str(folder)})
     assert done.returncode == 1 and done.stderr.startswith("tessr: error[E-KB-IN-CLONE]: "), done.stderr
-    assert "next: tessr kb merge <folder>" in done.stderr, done.stderr
+    assert "next: name the knowledge folder: tessr kb merge <folder>" in done.stderr, done.stderr
     outside = tmp_path / "outside"
     outside.mkdir()
     out = tmp_path / "found.kb.zip"
@@ -579,7 +580,7 @@ def test_ac579_the_merged_readme_lists_each_part_and_each_binding_and_text_print
     later, lib = fx.commits["lib-later"], fx.commits["lib"]
     assert f"| lib | lib-clone | {later} |" in readme and f"| {SCOPE} | {SCOPE} |" in readme, readme
     assert f"| {SCOPE} | ADR-1 | {foreign(LIB, 'DEC-2')} | foreign-changed | {lib} | {later} |" in readme, readme
-    assert "never\nby choosing one" in readme or "never by choosing one" in readme.replace("\n", " "), readme
+    assert ACROSS in readme and FOREIGN in readme and INSIDE in readme, readme
     done = cli(fx.box, tmp_path, "kb", "text", str(run.out))
     members = run.members
     expected = members["README.md"] + b"".join(members[f"parts/{scope}/README.md"] + members[f"parts/{scope}/text.md"]

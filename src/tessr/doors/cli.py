@@ -1309,16 +1309,18 @@ def _merge_folder(named: str | None) -> Path:
         folder = Path(named)
         if not folder.is_dir():
             raise fail("E-CLI-USAGE", named, "the knowledge folder is no directory", "a directory holding *.kb.zip "
-                       "files and their trust.toml", named, "tessr kb merge <folder>")
+                       "files and their trust.toml", named, "name a knowledge folder: tessr kb merge <folder>")
         return folder
     found = survey(Path.cwd())
     if isinstance(found, Located) and found.kb is not None:
         return found.kb
     if isinstance(found, Located):
         raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
-                   "knowledge folder is found here", "a knowledge folder", str(found.worktree), "tessr kb merge <folder>")
+                   "knowledge folder is found here", "a knowledge folder", str(found.worktree),
+                   "name the knowledge folder: tessr kb merge <folder>")
     raise fail("E-CLI-USAGE", str(Path.cwd()), "no knowledge folder is found here", "a folder named by "
-               "TESSR_KB_DIR, or .tessera/kb/ here or above", "none", "tessr kb merge <folder>")
+               "TESSR_KB_DIR, or .tessera/kb/ here or above", "none",
+               "name the knowledge folder: tessr kb merge <folder>")
 
 
 def _refuse_operands(args: argparse.Namespace, command: str, root: _Parser) -> None:
