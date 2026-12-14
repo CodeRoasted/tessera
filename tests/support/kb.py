@@ -6,10 +6,13 @@ a test changed) and records each request: so every refusal is printed as the doo
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import io
 import json
+import re
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -128,3 +131,45 @@ def public(dangling: str | None = None, **more: str) -> str:
     lines += [f'dangling = "{dangling}"'] if dangling else []
     lines += [f"{key} = {value}" for key, value in more.items()]
     return "\n".join(lines) + "\n"
+
+
+def rewritten(answer: dict[str, Any], replaced: dict[str, str], appended: dict[str, str] | None = None) -> dict[str, Any]:
+    """The graph `answer` with each string of `replaced` written in place of its key wherever the graph holds it, in
+    every string of the graph, and with each text of `appended` added at the end of the root it is keyed by, after
+    every section's bytes: every byte offset of a rewritten root (`within`, `destination`) moved by the replacements that end at
+    or before it, as the engine would have read the rewritten tree. A replaced key stands at a word's bounds: `ADR-2`
+    is not replaced inside `ADR-21`."""
+    pattern = re.compile("|".join(rf"(?<![\w-]){re.escape(old)}(?![\w])" for old in sorted(replaced, key=len,
+                                                                                           reverse=True)) or "(?!)")
+
+    def moved(text: str) -> Callable[[int], int]:
+        """Where each byte offset of `text` stands once rewritten."""
+        ends, shifts = [], [0]
+        for hit in pattern.finditer(text):
+            ends.append(len(text[:hit.end()].encode("utf-8")))
+            shifts.append(shifts[-1] + len(replaced[hit.group()].encode("utf-8")) - len(hit.group().encode("utf-8")))
+        return lambda at: at + shifts[bisect.bisect_right(ends, at)]
+
+    roots = {node["address"]: moved(node["text"]) for node in answer["nodes"] if node.get("text") is not None}
+    root_of = {}
+    for node in answer["nodes"]:
+        root_of[node["address"]] = node["address"] if node["parent"] is None else root_of[node["parent"]]
+    for item in [*answer["nodes"], *answer["citations"]]:
+        root = item["root"] if "root" in item else root_of[item["address"]]
+        for key in ("within", "destination"):
+            if item.get(key) is not None and root in roots:
+                item[key] = [roots[root](at) for at in item[key]]
+
+    def rewrite(value: Any) -> Any:
+        if isinstance(value, str):
+            return pattern.sub(lambda hit: replaced[hit.group()], value)
+        if isinstance(value, list):
+            return [rewrite(item) for item in value]
+        if isinstance(value, dict):
+            return {rewrite(key): rewrite(item) for key, item in value.items()}
+        return value
+
+    changed = rewrite(answer)
+    for address, text in (appended or {}).items():
+        next(node for node in changed["nodes"] if node["address"] == address)["text"] += text
+    return changed

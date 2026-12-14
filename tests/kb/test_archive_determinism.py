@@ -15,8 +15,8 @@ from support.kb import FIXTURES, graph, public, sha256, unzipped
 from support.world import REPO, write_lf
 from tessr.foundation.wire import ledger_digest
 
-GOLDEN = FIXTURES / "view-public-remove.manifest.json"
-"""The manifest `public.toml` with `dangling = "remove"` writes from the view fixture's canned graph: equal under every
+GOLDEN = FIXTURES / "view-public-redact.manifest.json"
+"""The manifest `public.toml` with `dangling = "redact"` writes from the view fixture's canned graph: equal under every
 Python release the workflow runs the unit suite on, 3.12 to 3.14."""
 CLOCKS = {"2026-12-13T10:00:00Z": 1_797_156_000, "2027-06-01T23:00:00Z": 1_811_890_800}
 """AC-567's two clocks, in seconds since the epoch."""
@@ -49,11 +49,11 @@ def exported(directory: Path, policy: str, env: dict[str, str], clock: str) -> b
 
 
 def test_ac326_two_directories_locales_hash_seeds_and_clocks_write_the_same_bytes(tmp_path):
-    first = exported(tmp_path / "one", public("remove"), {"LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
+    first = exported(tmp_path / "one", public("redact"), {"LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
                                                           "PYTHONHASHSEED": "0", "TZ": "Pacific/Kiritimati"},
                      "2026-12-13T10:00:00Z")
     (tmp_path / "two").mkdir()
-    second = exported(tmp_path / "two" / "deeper", public("remove"), {"LANG": "fr_FR.UTF-8", "LC_ALL": "fr_FR.UTF-8",
+    second = exported(tmp_path / "two" / "deeper", public("redact"), {"LANG": "fr_FR.UTF-8", "LC_ALL": "fr_FR.UTF-8",
                                                                      "PYTHONHASHSEED": "1", "TZ": "America/Adak"},
                       "2027-06-01T23:00:00Z")
     assert first == second, (sha256(first), sha256(second))
@@ -62,7 +62,7 @@ def test_ac326_two_directories_locales_hash_seeds_and_clocks_write_the_same_byte
 
 
 def test_ac326_the_manifest_is_the_same_bytes_under_every_python_release(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("redact"), "public")
     assert run.code == 0, run.err
     manifest = run.members()["manifest.json"]
     golden = json.loads(GOLDEN.read_bytes())
@@ -72,7 +72,7 @@ def test_ac326_the_manifest_is_the_same_bytes_under_every_python_release(exporte
 
 
 def test_ac326_the_members_are_stored_in_order_deflated_dated_1980_with_nothing_extra(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("redact"), "public")
     with zipfile.ZipFile(run.file) as archive:
         infos = archive.infolist()
         assert archive.comment == b""
@@ -85,12 +85,12 @@ def test_ac326_the_members_are_stored_in_order_deflated_dated_1980_with_nothing_
 
 
 def test_ac326_one_byte_of_a_root_s_text_changes_its_text_the_digests_and_no_line(exporter):
-    before = exporter.run(public("remove"), "public")
+    before = exporter.run(public("redact"), "public")
     changed = graph("view")
     adr_1 = next(node for node in changed["nodes"] if node["address"] == "ADR-1")
     assert "in a sentence" in adr_1["text"]
     adr_1["text"] = adr_1["text"].replace("in a sentence", "in a sentencE")
-    after = exporter.run(public("remove"), "public", answer=changed, out="after.kb.zip")
+    after = exporter.run(public("redact"), "public", answer=changed, out="after.kb.zip")
     old, new = before.members(), after.members()
     assert old["nodes.jsonl"] == new["nodes.jsonl"] and old["citations.jsonl"] == new["citations.jsonl"]
     assert old["text.md"] != new["text.md"] and before.served("ADR-1") != after.served("ADR-1")
@@ -127,14 +127,14 @@ def changed_lines(before, after) -> set[bytes]:
 
 def test_ac326_a_line_added_to_a_file_changes_the_lines_of_that_file_alone(exporter):
     adr_file = "docs/adr/ADR-001-the-public-decision.md"
-    before = exporter.run(public("remove"), "public")
-    after = exporter.run(public("remove"), "public", answer="view-adr-line", out="adr.kb.zip")
+    before = exporter.run(public("redact"), "public")
+    after = exporter.run(public("redact"), "public", answer="view-adr-line", out="adr.kb.zip")
     changed = changed_lines(before, after)
     assert changed and changed <= {*described(before, {adr_file})[0], *described(before, {adr_file})[1],
                                    *described(after, {adr_file})[0], *described(after, {adr_file})[1]}, changed
     assert {json.loads(line)["address"] for line in changed if b'"address"' in line} >= {"ADR-1", "ADR-1.2"}, changed
 
-    tasks = 'schema = 1\n\n[views.t]\ninclude = ["adr", "tasks", "lexicon"]\ndangling = "remove"\n'
+    tasks = 'schema = 1\n\n[views.t]\ninclude = ["adr", "tasks", "lexicon"]\ndangling = "redact"\n'
     before = exporter.run(tasks, "t", out="t.kb.zip")
     after = exporter.run(tasks, "t", answer="view-job-line", out="t-after.kb.zip")
     changed = changed_lines(before, after)
@@ -145,17 +145,17 @@ def test_ac326_a_line_added_to_a_file_changes_the_lines_of_that_file_alone(expor
 
 
 def test_ac326_the_view_s_name_is_in_the_identity_and_a_comment_of_the_policy_is_not(exporter):
-    named = public("remove").replace("[views.public]", "[views.other]")
-    base = exporter.run(public("remove"), "public")
+    named = public("redact").replace("[views.public]", "[views.other]")
+    base = exporter.run(public("redact"), "public")
     other = exporter.run(named, "other", out="other.kb.zip")
     assert other.manifest()["stamp"]["view"]["name"] == "other"
     assert other.members()["manifest.json"] != base.members()["manifest.json"]
-    commented = exporter.run("# a comment that selects nothing\n" + public("remove"), "public", out="c.kb.zip")
+    commented = exporter.run("# a comment that selects nothing\n" + public("redact"), "public", out="c.kb.zip")
     assert commented.file.read_bytes() == base.file.read_bytes()
 
 
 def test_ac326_the_stamp_holds_its_sources_and_nothing_else(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("redact"), "public")
     source = graph("view")
     stamp = run.manifest()["stamp"]
     shown = {kind["registry"]: kind["ledger"] for kind in source["kinds"] if kind["registry"] in ("adr", "lexicon")}
@@ -164,7 +164,7 @@ def test_ac326_the_stamp_holds_its_sources_and_nothing_else(exporter):
                      "tessera_version": source["engine_version"], "exporter_version": source["engine_version"],
                      "scope": source["scope"], "project": source["project"], "slugs": source["slugs"], "scopes": {},
                      "identity": {"repository": None, "fingerprint": source["identity"]},
-                     "view": {"name": "public", "dangling": "remove", "history": False, "open": [],
+                     "view": {"name": "public", "dangling": "redact", "history": False, "open": [],
                               "withholds": True}}, stamp
 
 
@@ -184,8 +184,8 @@ def test_a_mint_in_a_withheld_registry_changes_no_byte_of_the_file(exporter):
     tasks = next(kind for kind in minted["kinds"] if kind["registry"] == "tasks")
     tasks["ledger"] = "e" * 40
     minted["ledger_digest"] = ledger_digest({kind["registry"]: kind["ledger"] for kind in minted["kinds"]})
-    first = exporter.run(public("remove"), "public")
-    second = exporter.run(public("remove"), "public", answer=minted, out="minted.kb.zip")
+    first = exporter.run(public("redact"), "public")
+    second = exporter.run(public("redact"), "public", answer=minted, out="minted.kb.zip")
     assert first.file.read_bytes() == second.file.read_bytes()
 
 

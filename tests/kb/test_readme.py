@@ -30,7 +30,7 @@ def lines(text_md: bytes, span: str) -> bytes:
 
 
 def test_ac579_the_index_holds_one_row_per_node_and_its_lines_hold_the_node_s_text(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("allow"), "public")
     assert run.code == 0, run.err
     members = run.members()
     assert list(members) == ["manifest.json", "README.md", "nodes.jsonl", "citations.jsonl", "text.md"], list(members)
@@ -52,11 +52,19 @@ def test_ac579_the_index_holds_one_row_per_node_and_its_lines_hold_the_node_s_te
 
 
 def test_ac579_a_retired_entry_under_history_unset_is_a_card_row_with_no_lines(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("allow"), "public")
     rows = index(run.members()["README.md"])
     assert rows["ADR-3"]["state"] == "retired" and rows["ADR-3"]["lines"] == "", rows["ADR-3"]
     adr_3 = next(node for node in run.nodes() if node["address"] == "ADR-3")
     assert (adr_3["text_at"], adr_3["line_at"], adr_3["text_bytes"]) == (None, None, 0), adr_3
+
+
+def test_ac579_a_card_allow_keeps_is_a_row_with_its_title_and_state_and_redact_writes_no_row(exporter):
+    allowed = index(exporter.run(public("allow"), "public").members()["README.md"])
+    assert (allowed["ADR-2"]["title"], allowed["ADR-2"]["state"], allowed["ADR-2"]["lines"]) == (
+        "Secret plan", "bound", ""), allowed["ADR-2"]
+    redacted = index(exporter.run(public("redact"), "public", out="r.kb.zip").members()["README.md"])
+    assert "ADR-2" not in redacted and "WORD-2" not in redacted, sorted(redacted)
 
 
 def test_ac579_the_cites_cell_names_the_shown_addresses_a_node_cites(exporter):
@@ -68,7 +76,7 @@ def test_ac579_the_cites_cell_names_the_shown_addresses_a_node_cites(exporter):
 
 
 def test_ac579_the_readme_names_the_project_commit_date_view_and_prefixes_and_the_rules_of_answering(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("allow"), "public")
     readme = run.members()["README.md"].decode("utf-8")
     source = graph("view")
     assert (f"| {source['project']} | {source['scope']} | {source['coordinate']['commit']} | {source['committed']} "

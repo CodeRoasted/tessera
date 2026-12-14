@@ -16,7 +16,7 @@ from support.kb import graph, public, sha256, unzipped
 
 @pytest.fixture
 def written(exporter):
-    run = exporter.run(public("remove"), "public")
+    run = exporter.run(public("redact"), "public")
     assert run.code == 0, run.err
     return run
 
@@ -55,14 +55,14 @@ def test_ac327_every_json_line_is_canonical_and_the_manifest_names_every_member(
 
 
 def test_ac327_the_content_identity_is_the_manifest_s_digest_and_the_record_names_both(exporter):
-    run = exporter.run(public("remove"), "public", "--json")
+    run = exporter.run(public("redact"), "public", "--json")
     data = run.file.read_bytes()
     record = run.json()
     assert (record["sha256"], record["identity"]) == (sha256(data), sha256(unzipped(data)["manifest.json"])), record
 
 
 @pytest.mark.parametrize(("policy", "withholds"), [
-    ('[views.v]\ninclude = ["*"]\nhistory = true\ndangling = "remove"\n', False),
+    ('[views.v]\ninclude = ["*"]\nhistory = true\ndangling = "allow"\n', False),
     ('[views.v]\ninclude = ["*"]\nhistory = true\nexclude = ["ADR-1.2"]\ndangling = "remove"\n', True),
     ('[views.v]\ninclude = ["*"]\nhistory = true\nexclude = ["ADR-2"]\ndangling = "remove"\n', True),
     ('[views.v]\ninclude = ["*"]\ndangling = "remove"\n', True),
