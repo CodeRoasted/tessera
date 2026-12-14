@@ -22,6 +22,7 @@ everything, signed with a key generated here, and imported into a folder that ho
 from __future__ import annotations
 
 import json
+import subprocess
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -77,6 +78,8 @@ WITHHELD_SECTION = f"{ADR}-3.1"
 WITHHOLDS = ('schema = 1\n[views.part]\ninclude = ["*"]\n'
              f'exclude = ["{ADR}-2", "{WITHHELD_SECTION}"]\ndangling = "remove"\nhistory = true\n')
 """A view that withholds `ADR-2` and the section `ADR-3.1`; a link to a withheld node becomes its link text."""
+NO_GLOSSARY = 'schema = 1\n[views.part]\ninclude = ["*"]\nexclude = ["glossary"]\ndangling = "remove"\nhistory = true\n'
+"""A view that withholds the whole of `glossary`."""
 LINKED_FIELD = f"**Informs:** [the key by path](adr/{ADR}-2.md)"
 """`RULE-1`'s field `Informs` at `F`: a link to the document of `ADR-2`, which the view rewrites to its text."""
 
@@ -89,7 +92,7 @@ fields carried as written, and never judged by the shape (C6 judges the resolvin
 
 QUERIES: list[dict[str, Any]] = [
     # AC-496, AC-497: what no declaration holds is refused; what one holds is read
-    {"registry": "adr"}, {"registry": ADR}, {"registry": "adr,rulings"}, {"registry": "decisions"},
+    {"registry": "adr"}, {"registry": ADR}, {"registry": "adr,rulings"},
     {"registry": "docs/adr"}, {"registry": "docs"}, {"plan": True}, {"plan": True, "n": "1"}, {},
     {"registry": "adr", "where": ["Phase = done"]}, {"registry": "adr", "where": ["status = accepted"]},
     {"registry": "notes", "where": ["Status = accepted"]}, {"registry": "adr", "where": ["Status = done"]},
@@ -356,6 +359,7 @@ def served(tmp_path_factory: pytest.TempPathFactory):
         made.folder("part", made.export("part", made.commits["C"], WITHHOLDS, "part"))
         made.folder("part-doubled", made.export("part-doubled", made.commits["D"], WITHHOLDS, "part"))
         made.folder("part-linked", made.export("part-linked", made.commits["F"], WITHHOLDS, "part"))
+        made.folder("no-glossary", made.export("no-glossary", made.commits["C"], NO_GLOSSARY, "part"))
         yield made
     finally:
         if made is not None:
@@ -632,3 +636,63 @@ def test_ac506_find_over_the_import_reads_the_part_s_commit_alone(served):
 
 
 
+
+
+# -- AC-506: a Registry the file shows nothing of ----------------------------------------------------------------
+
+SHOWN = "adr (ADR), glossary (GLO), notes (NOTE), rulings (RULE)"
+
+
+def over(served: Served, folder: str, *argv: str) -> subprocess.CompletedProcess:
+    """`tessr <argv>`, its text printed, outside a clone with `TESSR_KB_DIR` naming the folder `folder`."""
+    kb = served.folders[folder]
+    return kbimport.cli(served.world, kb.parent, *argv, env={"TESSR_KB_DIR": str(kb)})
+
+
+def test_ac506_a_word_that_is_no_registry_and_no_path_the_file_shows_is_refused_e_kb_absent(served):
+    """`tessr status <key>` is the command that lists one Registry's entries, the MCP door's `list`."""
+    for argv in (("find", "src", "cache"), ("find", "decisions"), ("status", "decisions")):
+        imported = over(served, "C", *argv)
+        word = argv[1]
+        said = (f"error[E-KB-ABSENT]: {word}: {word} is no registry of this knowledge base: its repository never "
+                "declared it, or this file's view shows nothing of it;")
+        assert imported.returncode == 1 and said in imported.stderr, f"tessr {' '.join(argv)}: {imported.stderr}"
+        assert f"next: name one registry this knowledge base shows: {SHOWN}\n" in imported.stderr, imported.stderr
+        assert "grep" not in imported.stderr and "E-FIND-REGISTRY" not in imported.stderr, imported.stderr
+    listed, = served.door("C", [("list", {"registry": "decisions"})])
+    assert listed.refused and "error[E-KB-ABSENT]: decisions: decisions is no registry of this knowledge base" in \
+        listed.value and SHOWN in listed.value, listed.value
+    in_clone = kbimport.cli(served.world, served.repo, "find", "src", "cache")
+    assert in_clone.returncode == 1 and "error[E-FIND-REGISTRY]" in in_clone.stderr and "grep" in in_clone.stderr, \
+        f"in the clone, src is a path of the tree: {in_clone.stderr}"
+
+
+def test_ac506_a_path_the_file_shows_is_refused_as_in_the_clone(served):
+    in_clone = served.cli(None, "docs/adr", tree=served.commits["C"])
+    imported = served.cli("C", "docs/adr")
+    assert in_clone.returncode == imported.returncode == 1, (imported.stdout, in_clone.stdout)
+    assert json.loads(imported.stdout)["error"]["code"] == "E-FIND-REGISTRY", imported.stdout
+    assert canonical(compared(json.loads(imported.stdout))) == canonical(compared(json.loads(in_clone.stdout))), \
+        f"outside {', '.join(kbimport.OUTSIDE)}: {imported.stdout} != {in_clone.stdout}"
+
+
+def test_ac506_a_registry_the_view_withholds_whole_is_refused_as_a_key_never_declared(served):
+    withheld, never = (over(served, "no-glossary", "find", key, "cache") for key in ("glossary", "nothing"))
+    assert withheld.returncode == never.returncode == 1, (withheld.stderr, never.stderr)
+    assert "error[E-KB-ABSENT]: glossary:" in withheld.stderr, withheld.stderr
+    assert withheld.stderr.replace("glossary", "nothing") == never.stderr, (withheld.stderr, never.stderr)
+    assert "next: name one registry this knowledge base shows: adr (ADR), notes (NOTE), rulings (RULE)\n" in \
+        never.stderr, never.stderr
+    in_full = over(served, "C", "find", "glossary", "cache")
+    assert in_full.returncode == 0, "the full view shows glossary"
+
+
+def test_ac506_a_registry_argument_that_is_no_one_word_keeps_the_clone_s_refusal(served, tmp_path):
+    """No Registry named, several, or one that is no string: the clone's `E-FIND-REGISTRY`, read in this process as
+    the endpoint reads a body no door shaped."""
+    over_import = KnowledgeService(served.folders["C"], {"XDG_CACHE_HOME": str(tmp_path), "HOME": str(tmp_path)})
+    over_import.load()
+    for registry in ("", ["adr"], "adr,rulings", None):
+        with pytest.raises(TesseraError) as refused:
+            over_import.find({"registry": registry, "words": ["cache"]})
+        assert refused.value.diagnostics[0].code == "E-FIND-REGISTRY", (registry, refused.value.diagnostics[0])

@@ -691,6 +691,10 @@ cache directory, in `tessera/kb/`.
 - An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
   never allocated it or the file's view does not show it. `hint` names such an Address as an `unresolved` item whose
   `why` is that refusal's reason.
+- A Registry the file shows nothing of, named to `list` or `find`, is refused `E-KB-ABSENT` too, with the same words
+  whether its repository never declared it or the view withholds all of it; the `next:` names the registries the
+  file shows. A word that is no path the file shows is no path: `find` refuses it this way, where a clone says that
+  it is a path and names grep.
 - `hint` reads a span in a former prefix, and a padded one under the cite policy `strict`, as the clone reads it, by
   the prefixes and the cite policy the file declares; when the Address it reads as is not in the file, the span is an
   `unresolved` item with `E-KB-ABSENT`'s reason, never a prefix no registry has.

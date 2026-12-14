@@ -36,7 +36,7 @@ from ..foundation.wire import build_digest, canonical_json
 from ..kb import container, kbfolder as folders, trust as trusting
 from ..kb.verify import signature_path
 from .connections import capacity
-from .imported import Imported, Part, absent, part as read_part
+from .imported import Imported, Part, absent_registry, part as read_part
 from .kbfind import Found
 from .kbtrust import mcp_policy
 from .service import brief_shaped, brief_usage, find_answer
@@ -367,7 +367,7 @@ class KnowledgeService:
 
     def _entries(self, graph: Imported, key: str, offset: int) -> dict[str, Any]:
         if key not in graph.registries:
-            raise absent(key)
+            raise absent_registry(key, graph.part.manifest["registries"])
         named = bool(graph.registries[key].get("global"))
         entries = []
         for node in graph.part.nodes:
@@ -424,13 +424,19 @@ class KnowledgeService:
     def find(self, body: dict[str, Any]) -> dict[str, Any]:
         """`POST /v1/find` over an import (ADR-36.2.10, ADR-30.2.6): the engine's `find` over the roots and fields the
         part shows (`kbfind.Found`), the query read against the declarations of the registries the manifest lists,
-        its rows as `kinds` answers them here, stamped as a clone stamps the tree it read, `fetched` null."""
+        its rows as `kinds` answers them here, stamped as a clone stamps the tree it read, `fetched` null. A Registry
+        argument that is one word, no Registry the file shows and no path it shows is refused `E-KB-ABSENT`, as `list`
+        refuses it."""
         graph = self.graph()
         self.tree(graph, body.get("tree"))
         source = self.served().sources[0]
+        shown = graph.part.manifest["registries"]
+        asked = body.get("registry")
+        if isinstance(asked, str) and asked and "," not in asked and not source.holds_path(asked) and not any(
+                asked in (row["registry"], row["prefix"]) for row in shown):
+            raise absent_registry(asked, shown)
         declarations = [{"registry": row["registry"], "prefix": row["prefix"], "title": row["title"],
-                         "declared": row["declared"]}
-                        for row in graph.part.manifest["registries"]]
+                         "declared": row["declared"]} for row in shown]
         return find_answer(body, declarations, graph.slugs, source, lambda: self._kind_rows(graph),
                            lambda: {**self._at(graph), "configuration": graph.stamp["configuration"],
                                     "ledger_digest": graph.stamp["ledger_digest"], "fetched": None})

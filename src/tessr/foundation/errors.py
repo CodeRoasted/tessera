@@ -1222,7 +1222,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-ABSENT": Code(
         EXIT_REFUSED,
-        "What was asked is not in this knowledge base: its repository never allocated it, or this file's view does not show it. Look it up with hint, find or list.",
+        "What was asked is not in this knowledge base: its repository never allocated or declared it, or this file's view does not show it. An address or a name is looked up with hint, find or list; a registry is named among those the file shows.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-IN-CLONE": Code(
         EXIT_REFUSED,

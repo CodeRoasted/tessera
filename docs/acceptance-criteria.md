@@ -7557,7 +7557,9 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
 
 Built in part on 2026-12-14: the engine serving an imported Knowledge base, proved on the file a view with `dangling =
-"remove"` writes, `ADR-99` standing for the Address never allocated; each clause marked (decided, not built) is not.
+"remove"` writes in place of `public.toml`'s, `ADR-99` standing for the Address never allocated. Decided, not built:
+the file `dangling = "redact"` writes, which the exporter refuses, `E-KB-POLICY`; no clause below is proved on it.
+Each clause marked (decided, not built) is not.
 
 A tool **called** below is a `tools/call` request sent to `tessr system mcp --kb <folder>` on standard input, at
 revision `2026-07-28`, its result's text item read, `<folder>` holding the file `public.toml` with `dangling =
@@ -12036,7 +12038,7 @@ clause marked (decided, not built) is not.
   an export is refused `E-KB-CHECK` where `check` finds anything, and the query is compared at that commit in both;
   a query whose Registry argument names no Registry of the file, a key never declared or a path, answers as the next
   bullets say, and is outside the equality.
-- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache` and `tessr list
+- *Amended* on 2026-12-14: `tessr find decisions`, `tessr find src cache` and `tessr list
   decisions` over the import are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge
   base, never declared in its repository or shown by nothing of the file's view, the `next:` naming the file's
   registries by key and prefix; `tessr find docs/adr` answers as in the clone.
@@ -12051,7 +12053,7 @@ clause marked (decided, not built) is not.
   - (decided, not built) `--follow both` walks no Citation of which the view withholds an end, and the `follow` record
     counts none;
   - over a view that withholds the whole of `glossary`, `tessr find glossary` and `tessr find nothing` give texts
-    equal once the two keys are swapped, both `E-KB-ABSENT` (amended on 2026-12-14; decided, not built);
+    equal once the two keys are swapped, both `E-KB-ABSENT` (amended on 2026-12-14);
   - a hit in `ADR-3`, whose section is cut, holds `lines` `null`, and the command prints its path without a line
     (amended on 2026-12-14).
 - (decided, not built) Over the import, the engine opens no file but the knowledge folder's and its cache, and starts

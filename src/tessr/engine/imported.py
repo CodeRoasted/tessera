@@ -45,12 +45,24 @@ ABSENT = "E-KB-ABSENT"
 NOT_HERE = "is not in this knowledge base: its repository never allocated it, or this file's view does not show it"
 """ADR-30.2.6's sentence for what a file does not hold, after the argument."""
 NO_TEXT = "its text is not in this knowledge base"
+NO_REGISTRY = ("is no registry of this knowledge base: its repository never declared it, or this file's view shows "
+               "nothing of it")
+"""ADR-30.2.6's sentence for a Registry the file shows nothing of, after the argument."""
 
 
 def absent(argument: str) -> TesseraError:
     """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332)."""
     return fail(ABSENT, argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
                 argument, "find what it holds with hint, find or list")
+
+
+def absent_registry(argument: str, shown: list[dict[str, Any]]) -> TesseraError:
+    """`E-KB-ABSENT` for a Registry the file shows nothing of, in `find` and in `list` (ADR-30.2.6): the same bytes
+    whether its repository never declared it or the view withholds all of it, the `next:` naming the registries the
+    file shows, `shown`, each by key and prefix."""
+    listed = ", ".join(f"{row['registry']} ({row['prefix']})" for row in shown)
+    return fail(ABSENT, argument, f"{argument} {NO_REGISTRY}", "a registry this knowledge base shows", argument,
+                f"name one registry this knowledge base shows: {listed}")
 
 
 @dataclass(frozen=True)
