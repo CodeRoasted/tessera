@@ -182,10 +182,22 @@ def committed(world, clone: Path, commit: str) -> str:
     return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+ENDED = ("retired", "released", "removed")
+"""The states the Ledger records of an ended Entry; every other state of a node says where its file is found."""
+
+
 def digest(names: list[str], node: dict[str, Any], text: str | None) -> str:
-    """`cited` of a node (ADR-30.2.1), computed here and never by the code under test: the SHA-256 of the canonical
-    JSON of its `names`, its `state`, its successor chain or `null`, and `text`."""
-    held = {"names": names, "state": node["state"], "superseded_by": node.get("superseded_by") or None, "text": text}
+    """`cited` of a node (ADR-30.2.1), computed here and never by the code under test, from the node as the cited
+    repository's own graph answers it: the SHA-256 of the canonical JSON of its `names`; its `state` as the Ledger
+    alone gives it, an ended state or `active`; the `address` and that state of each hop of its successor chain, or
+    `null`; and `text`, the bytes its tree holds: `null` where the graph read them from history (`text_from`)."""
+    def ledger(state: str) -> str:
+        return state if state in ENDED else "active"
+    chain = node.get("superseded_by")
+    held = {"names": names, "state": ledger(node["state"]),
+            "superseded_by": ([{"address": hop["address"], "state": ledger(hop["state"])} for hop in chain]
+                              if chain else None),
+            "text": None if node.get("text_from") is not None else text}
     return hashlib.sha256(json.dumps(held, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                           .encode("utf-8")).hexdigest()
 
@@ -752,29 +764,40 @@ def test_ac323_a_foreign_citation_carries_its_scope_and_the_verdict_check_gives_
 
 
 def test_ac323_cited_is_the_digest_the_cited_repositorys_own_graph_gives_and_scopes_its_fingerprint(world):
-    """The citing clone reads `lib` from a store holding its tip at depth 1; `lib`'s own graph is read in a full clone
-    of it. For a verified Citation of a bound Entry, of a section and of a name, the digest the citing clone answers
-    is the one computed from `lib`'s own graph. For one of a retired Entry it is the digest of what the store's brief
-    gives, its state and its successor."""
+    """The guard of the rule that `cited` reads the tree and the Ledger, never history (ADR-30.2.1). The citing clone
+    reads `lib` from a store holding its tip at depth 1; `lib`'s own graph is read in a full clone of it. The citing
+    clone cites every node and every name `lib`'s own graph holds, and for each one verified, its digest is the one
+    computed from `lib`'s own graph: a bound Entry, a section, a name, a retired Entry whose document the tip holds,
+    one whose document was deleted, whose last text the full clone reads from history, and one whose successor's file
+    was renamed, which the full clone follows through history. A member added to the digest that history decides
+    fails here."""
     clone = scoped_fixture(world)
     lib = world.root / "lib-clone"
     ok(world.tessr(lib, "mint", "dec", "Old rule"), "mint DEC-2")
-    dec_1, dec_2 = sorted((lib / "docs/dec").iterdir())
+    ok(world.tessr(lib, "mint", "dec", "Dropped rule"), "mint DEC-3")
+    ok(world.tessr(lib, "mint", "dec", "Newer rule"), "mint DEC-4")
+    dec_1, dec_2, dec_3, dec_4 = sorted((lib / "docs/dec").iterdir())
     write_lf(dec_1, dec_1.read_text("utf-8") + "\n## Scope\n\nIt binds every part: é.\n")
-    world.commit_all(lib, "DEC-2, and a section of DEC-1")
+    world.commit_all(lib, "DEC-2, DEC-3, DEC-4, and a section of DEC-1")
+    world.git(lib, "mv", f"docs/dec/{dec_4.name}", f"docs/dec/{dec_4.stem}-renamed.md")
+    world.commit_all(lib, "DEC-4's file renamed after its mint")
     world.git(lib, "push", "-q", "origin", "main")
     ok(world.tessr(lib, "system", "fetch"), "fetch in lib")
     section = next(node["address"] for node in graph(world, lib, world.git(lib, "rev-parse", "HEAD"))[0]["nodes"]
                    if node["parent"] == "DEC-1")
     adr_1 = (clone / ADR_1_MOVED).read_text("utf-8")
-    write_lf(clone / ADR_1_MOVED, adr_1 + f"\nIt keeps {foreign(LIB, 'DEC-2')}, {foreign(LIB, section)} and the "
+    write_lf(clone / ADR_1_MOVED, adr_1 + f"\nIt keeps {foreign(LIB, 'DEC-2')}, {foreign(LIB, 'DEC-3')}, {foreign(LIB, section)} and the "
                                           f"{foreign(LIB, SHARED)}.\n")
     world.git(clone, "commit", "-q", "--no-verify", "-am", "cite a section, a name and DEC-2")
     commit = world.git(clone, "rev-parse", "HEAD")
     ok(world.tessr(clone, "system", "fetch"), "fetch lib before its fingerprint")
     before, _ = graph(world, clone, commit)
     assert before["scopes"][LIB]["identity"] is None, before["scopes"]
-    ok(world.tessr(lib, "retire", "--now", "DEC-2", "--by", "DEC-1", "--reason", "the shared rule covers it"), "retire")
+    ok(world.tessr(lib, "retire", "--now", "DEC-3", "--by", "DEC-2", "--reason", "dropped"), "retire DEC-3")
+    ok(world.tessr(lib, "retire", "--now", "DEC-2", "--by", "DEC-4", "--reason", "the newer rule covers it"), "retire")
+    world.git(lib, "rm", "-q", f"docs/dec/{dec_3.name}")
+    world.commit_all(lib, "DEC-3's document deleted")
+    world.git(lib, "push", "-q", "origin", "main")
     fingerprint = ok(world.tessr(lib, "system", "identity"), "lib's fingerprint").out.strip()
     world.git(lib, "push", "-q", "origin", "HEAD:refs/tessera/identity-of-another")
     ok(world.tessr(clone, "system", "fetch"), "fetch lib")
@@ -793,21 +816,39 @@ def test_ac323_cited_is_the_digest_the_cited_repositorys_own_graph_gives_and_sco
     nodes = {node["address"]: node for node in own["nodes"]}
     names = {item["address"]: item["names"] for item in own["names"]}
     assert nodes["DEC-2"]["state"] == "retired" and nodes["DEC-2"]["superseded_by"], nodes["DEC-2"]
+    assert (nodes["DEC-2"]["text_from"], dec_2.read_text("utf-8")) == (None, nodes["DEC-2"]["text"]), nodes["DEC-2"]
+    assert nodes["DEC-3"]["state"] == "retired" and nodes["DEC-3"]["text"] and nodes["DEC-3"]["text_from"], \
+        "the full clone no longer reads DEC-3's last text from history, so the deleted case proves nothing"
+    assert [(hop["address"], hop["state"]) for hop in nodes["DEC-3"]["superseded_by"]] == \
+        [("DEC-2", "retired"), ("DEC-4", "followed")], \
+        "the last successor is no longer one a full clone follows through history, so its hop proves nothing"
+    assert all(hop["title"] for hop in nodes["DEC-3"]["superseded_by"]), "a hop holds no title to leave out"
     assert names["WORD-1"] == [SHARED], names
+    assert "é" in served(nodes["DEC-1"]["text"], nodes[section]["within"]), nodes[section]
+    citable = {**{address: address for address in nodes}, **{item["names"][0]: item["address"] for item in own["names"]}}
+    assert {"DEC-1", "DEC-2", "DEC-3", "DEC-4", section, SHARED} <= set(citable), sorted(citable)
+    write_lf(clone / ADR_1_MOVED, adr_1 + "".join(f"\nIt keeps {foreign(LIB, written)}.\n" for written in citable)
+             + f"\nIt keeps {foreign(LIB, 'DEC-9')}.\n")
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "cite every node and every name lib's own graph holds")
+    answer, _ = graph(world, clone, world.git(clone, "rev-parse", "HEAD"))
     cited = {citation["span"]: citation for citation in answer["citations"] if citation["scope"] == LIB}
-    expected = {"DEC-1": nodes["DEC-1"]["text"], "DEC-2": nodes["DEC-2"]["text"], "WORD-1": nodes["WORD-1"]["text"],
-                section: served(nodes["DEC-1"]["text"], nodes[section]["within"])}
-    assert "é" in expected[section], expected
-    for written, address in ((foreign(LIB, "DEC-1"), "DEC-1"), (foreign(LIB, "DEC-2"), "DEC-2"),
-                             (foreign(LIB, section), section), (foreign(LIB, SHARED), "WORD-1")):
-        citation = cited[written]
-        assert (citation["verdict"], citation["to"]) == ("verified", address), citation
+    verified = {}
+    for written, address in citable.items():
+        citation = cited[foreign(LIB, written)]
+        if citation["verdict"] != "verified":
+            assert citation["cited"] is None, citation
+            continue
         root = nodes[address.split(".")[0]]
-        assert citation["cited"] == digest(names.get(address, []), root, expected[address]), (
-            f"{written}: the citing clone's digest is not the one lib's own graph gives", citation, nodes[address])
+        text = root["text"] if address == root["address"] else served(root["text"], nodes[address]["within"])
+        assert citation["to"] == address, citation
+        assert citation["cited"] == digest(names.get(address, []), root, text), (
+            f"{written}: the citing clone, which holds lib's tip alone, digests another node than lib's own graph "
+            "gives from its whole history: a member of the digest is read from history", citation, nodes[address])
+        verified[address] = citation["cited"]
+    assert {"DEC-1", "DEC-2", "DEC-3", section, "WORD-1"} <= set(verified), (
+        "a case this test names is no longer verified, so it is no longer compared", sorted(verified))
+    assert len(set(verified.values())) == len(verified), verified
     assert cited[foreign(LIB, "DEC-9")]["cited"] is None, cited
-    assert len({cited[foreign(LIB, "DEC-1")]["cited"], cited[foreign(LIB, "DEC-2")]["cited"],
-                cited[foreign(LIB, section)]["cited"], cited[foreign(LIB, SHARED)]["cited"]}) == 4, cited
     assert all(citation["cited"] is None for citation in answer["citations"] if citation["verdict"] != "verified")
     assert answer["declared_scopes"] == [{"scope": LIB, "judged": True}], answer["declared_scopes"]
 

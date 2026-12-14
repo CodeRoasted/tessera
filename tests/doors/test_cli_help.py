@@ -290,10 +290,11 @@ def test_help_all_lists_each_action_under_its_subcommand_so_every_manual_entry_i
                    line.split()[0] in actions}
         assert {action: listed[(command, sub, action)] for action in actions} == \
             {action: printed[action] for action in actions}, (command, sub, under)
-    entries = sorted(tuple(path.stem.split("-")[2:]) for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
-    known = {tuple("-".join(key).split("-")) for key in listed}
-    assert len(entries) > 30 and [entry for entry in entries if entry[1:] and entry[1:] not in known] == [], \
-        [entry for entry in entries if entry[1:] not in known]
+    entries = sorted(tuple(path.read_text("utf-8").split("\n", 1)[0].partition(" — ")[2].split())
+                     for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
+    assert len(entries) > 30 and [entry for entry in entries if entry[:1] != ("tessr",) or
+                                  entry[1:] and entry[1:] not in listed] == [], \
+        [entry for entry in entries if entry[1:] not in listed]
     assert every[-2] == LAST_LINE, every[-3:]
     no_engine(repo)
 
