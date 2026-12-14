@@ -14020,7 +14020,8 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 - merged with `home = "team"`: `brief ADR-1` answers `team`'s, with `across.also` naming `<scope>::ADR-1`; `brief ADR-2`
   is refused `E-KB-ABSENT`, never the view fixture's; `brief JOB-1` answers the view fixture's;
 - (amended on 2026-12-14; decided, not built) merged with `home = "team"` and `team`'s signature changed by one
-  byte: no part is served, and the `knowledge_base.refused` of `kinds` names both files;
+  byte: no part is served; `kinds` is refused `E-KB-EMPTY`, its `found` naming both files, each with its code, and
+  `status`'s `refused` names both;
 - every Address in `cites`, `citers`, `across`, `hint` and `list` answers over the merged file is written
   `<scope>::<Address>`; `brief nowhere::ADR-1` is refused `E-KB-NO-PART`.
 

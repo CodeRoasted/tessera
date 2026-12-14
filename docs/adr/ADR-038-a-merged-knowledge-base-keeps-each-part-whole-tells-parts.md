@@ -52,13 +52,16 @@ folder's trust file, and the engine's import runs it.
   - **The import merges again until a merge holds.** It leaves out the files a refusal names, read from the
     refusal's list of files, and merges the rest again, until a merge succeeds or no file is left. The merge checks
     in one fixed order, so what is served is a function of the folder's bytes and its trust file.
-  - **A part refused alone is left out alone.** A part of a merged file refused for itself, by its signature, by its
-    date under `not_before`, or by a member, is left out and the file's other parts are served. Its item in
+  - **A part refused alone is left out alone.** A part of a merged file refused for itself, by its signature or by
+    its date under `not_before`, is left out and the file's other parts are served. Its item in
     `knowledge_base.refused` is `{"file", "part", "code"}`, `part` the scope it holds in that file; a file refused
-    whole keeps `{"file", "code"}`. `tessr kb merge` still refuses such a folder whole.
+    whole keeps `{"file", "code"}`. A member whose bytes differ from the digest `merge.json` names refuses the whole
+    file, `E-KB-MEMBER`: the container is checked before any part is proved, and a file altered in one part is not
+    trusted in another. `tessr kb merge` still refuses such a folder whole.
   - **A home that names no served part refuses the merge**, so a folder whose home part was left out serves
-    nothing. Served without its home, a bare argument the home part declared would resolve in another part, which is
-    the guess the home scope exists to prevent.
+    nothing, and every row that reads a part is refused `E-KB-EMPTY` (ADR-30.2.7). Served without its home, a bare
+    argument the home part declared would resolve in another part, which is the guess the home scope exists to
+    prevent.
 - **The configuration is the folder's trust file**, `trust.toml`, held by whoever deploys or merges, never by a
   repository (ADR-30.2.7). It pins each team's key; renames a part with `[files."<name>"] scope`, or with
   `[files."<name>".parts.<scope>] scope` for a part of a merged file; keeps two parts of one identity with

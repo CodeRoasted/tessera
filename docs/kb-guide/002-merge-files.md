@@ -90,7 +90,8 @@ ssh-keygen -Y verify -f allowed_signers -I docs -n tessera-kb -s m.json.sig < m.
 `merge.json` names each part: its Scope, the Scope it was exported as, its content identity, its commit and date, its
 repository's fingerprint and URL, its view, whether it withholds, and the fingerprint of the key that verified it,
 `null` for a part read unsigned. The merged file's content identity is the Digest of `merge.json`: the same parts under
-the same trust file give the same bytes, whatever the order of the files or how the merges were grouped.
+the same trust file give the same `merge.json`, so the same content identity, whatever the order of the files or how
+the merges were grouped. As for an export, the zip's own bytes are the same only where the deflate library is.
 
 `README.md` tells an agent with no tool but a file reader how to read the parts and the verdicts; each part's own
 `README.md` stays its index. `tessr kb text merged.kb.zip` prints the merged `README.md`, then each part's `README.md`
