@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from support.drafted import EVERY_COMMAND, cache, moves_lines, second, untouched
+from support.drafted import EVERY_COMMAND, IDENTITY, cache, fingerprint_alone, moves_lines, second, untouched
 from support.mcp import Mcp, declare_mcp, engine_post
 from support.restore import SCHEMA_VERSION, land
 from support.view import ok
@@ -632,13 +632,8 @@ def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
             world.tessr(a, *argv, stdin=b"" if argv[:2] in (("system", "lsp"), ("system", "mcp")) else None)
             after = shared()
             if command == "tessr system identity" and after != before:
-                # amended on 2026-12-14: the fingerprint is no drafted act; created where the remote holds none, it
-                # moves that one ref, and the clone's copy of it, which `tessr system fetch` writes too
-                assert created(before[0], after[0]) == {"refs/tessera/identity"}, (checkout, before[0], after[0])
+                fingerprint_alone(before, after)
                 assert moves_lines(a) == lines, (checkout, lines, moves_lines(a))
-                assert set(after[1].splitlines()) - set(before[1].splitlines()) <= {
-                    f"refs/tessera/fetched-identity/origin {identity_of(after[0])}"}, (checkout, before[1], after[1])
-                assert set(before[1].splitlines()) <= set(after[1].splitlines()), (checkout, before[1], after[1])
             elif after != before:
                 moved.append(command)
             before = after
@@ -646,20 +641,7 @@ def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
         world.git(a, "reset", "-q", "--hard")
         world.git(a, "clean", "-q", "-fd")
         write_lf(a / "docs/decisions/later.md", "# Later\n\nBody.\n")
-    assert "refs/tessera/identity " in refs_of(world, remote), "tessr system identity created no fingerprint"
-
-
-def created(before: str, after: str) -> set[str]:
-    """The refs of `after`, a `for-each-ref` listing, that `before` does not hold; refused when a ref of `before` moved
-    or went."""
-    old = dict(line.split(" ", 1) for line in before.splitlines())
-    new = dict(line.split(" ", 1) for line in after.splitlines())
-    assert all(new.get(ref) == value for ref, value in old.items()), f"a ref moved or went:\n{before}\n{after}"
-    return set(new) - set(old)
-
-
-def identity_of(listing: str) -> str:
-    return dict(line.split(" ", 1) for line in listing.splitlines())["refs/tessera/identity"]
+    assert IDENTITY in refs_of(world, remote), "tessr system identity created no fingerprint"
 
 
 @pytest.mark.parametrize("policy", [True, False])

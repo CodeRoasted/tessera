@@ -200,7 +200,8 @@ def test_a_drafting_tree_creates_the_fingerprint_and_writes_no_ledger_and_no_lin
     ok(world.tessr(clone, "draft", "start"), "draft start")
     lines, ledgers = moves_lines(clone), ledger_refs(world, remote)
     made = ok(world.tessr(clone, "system", "identity"), "created while drafting").out
-    assert HEX_40.fullmatch(made) and remote_identity(world, clone) == made.strip(), (made, remote_identity(world, clone))
+    held = remote_identity(world, clone)
+    assert HEX_40.fullmatch(made) and held == made.strip(), (made, held)
     assert moves_lines(clone) == lines and ledger_refs(world, remote) == ledgers, (lines, moves_lines(clone))
     before = world.remote_refs(remote, "refs/")
     assert ok(world.tessr(clone, "system", "identity"), "read while drafting").out == made
@@ -209,7 +210,7 @@ def test_a_drafting_tree_creates_the_fingerprint_and_writes_no_ledger_and_no_lin
 
 
 @pytest.mark.parametrize("checkout", ["main", "a branch"])
-def test_ac568_under_the_policy_the_fingerprint_is_created_and_no_ledger_or_line_moves(world, checkout):
+def test_under_the_policy_the_fingerprint_is_created_and_no_ledger_or_line_moves(world, checkout):
     """AC-568, amended on 2026-12-14: with `policy.draft = "all"` on the Default branch, `tessr system identity` prints
     a fingerprint, exits 0, and `origin` holds it; the Moves file is unchanged and no Ledger ref of `origin` moves; run
     again, it prints the same and pushes nothing."""
@@ -222,7 +223,8 @@ def test_ac568_under_the_policy_the_fingerprint_is_created_and_no_ledger_or_line
         world.git(clone, "switch", "-q", "-c", "work")
     lines, ledgers = moves_lines(clone), ledger_refs(world, remote)
     made = ok(world.tessr(clone, "system", "identity"), "created under the policy").out
-    assert HEX_40.fullmatch(made) and remote_identity(world, clone) == made.strip(), (made, remote_identity(world, clone))
+    held = remote_identity(world, clone)
+    assert HEX_40.fullmatch(made) and held == made.strip(), (made, held)
     assert moves_lines(clone) == lines and ledger_refs(world, remote) == ledgers, (lines, moves_lines(clone))
     before = world.remote_refs(remote, "refs/")
     assert ok(world.tessr(clone, "system", "identity"), "again").out == made
