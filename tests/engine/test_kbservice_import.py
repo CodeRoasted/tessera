@@ -668,3 +668,32 @@ def test_ac333_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clo
     assert summary(over_import) == summary(over_clone.value)[1:], (over_import, over_clone.value)
     assert outside(over_import) == {**outside(over_clone.value), "items": over_clone.value["items"][1:]}, (
         over_import, over_clone.value)
+
+
+
+def test_ac569_over_a_file_that_withholds_the_brief_counts_its_nodes_alone_and_find_reaches_no_withheld_word(world):
+    """AC-569, over the file `public.toml` writes (`ADR-2` and `Vault` withheld, `tasks` not shown): the brief of `ADR-1`
+    names and counts no node the file does not hold, and `find` of `adr` with the words `secret plan`, which only
+    `ADR-2`'s title and the link the view cut hold together, answers no hit. The same calls in the clone reach `ADR-2`,
+    so the answers over the file prove something."""
+    folder = world.folder("withheld-reads", [world.view], world.trusting())
+    calls = [("brief", {"address": "ADR-1"}), ("find", {"registry": "adr", "words": ["secret", "plan"]})]
+    brief, found = world.ask(folder, *calls)
+    _, (clone_brief, clone_found) = kbimport.session(world.box, world.clone, calls)
+    for answer in (brief, found, clone_brief, clone_found):
+        assert not answer.refused, answer.value
+    held = {json.loads(line)["address"] for line in unzipped(world.view.read_bytes())["nodes.jsonl"].splitlines()}
+    named = [cited["address"] for cited in brief.value["cites"]]
+    named += [item["address"] for group in brief.value["cited_by"] for item in group["citers"]]
+    assert named and set(named) <= held, f"the brief of ADR-1 names {named}; the file holds {sorted(held)}"
+    assert brief.value["coverage"]["beyond"] == {"addresses": 0, "citers": 0}, brief.value["coverage"]
+    assert brief.value["coverage"]["excluded"]["files"] is None, (
+        f"a file that withholds carries no excluded count, so the brief counts none: {brief.value['coverage']}")
+    in_clone = [cited["address"] for cited in clone_brief.value["cites"]]
+    in_clone += [item["address"] for group in clone_brief.value["cited_by"] for item in group["citers"]]
+    assert "ADR-2" in in_clone and not set(in_clone) <= held, (
+        f"the clone's brief of ADR-1 names what the file withholds, so the brief over the file proves something: "
+        f"{in_clone}")
+    assert found.value["hits"] == [] and found.value["total"]["entries"] == 0, found.value
+    assert "ADR-2" in [hit["address"] for hit in clone_found.value["hits"]], (
+        f"in the clone the words reach ADR-2's title: {clone_found.value['hits']}")
