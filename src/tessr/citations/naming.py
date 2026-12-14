@@ -340,16 +340,18 @@ def own_scope_names(path: str, data: bytes, scope: NameScope, heads: list[list],
                     found: list[NameCitation]) -> list[NameCitation]:
     """The local name Citations written after this repository's own scope that the exact scan (`found`) did not match
     (AC-434): `priv::state` cites `priv`'s `State`, its code points compared after case folding as a foreign name's are
-    (RUL-173.3), an exact-case match winning, the longest name matching after `::`."""
+    (RUL-173.3), an exact-case match winning, the longest name matching after `::`. The file is joined and folded
+    only when a head after the own scope is left to read."""
     starts = {(item.line, item.start) for item in found}
+    wanted = [(line, start + len(own) + 2) for line, start, _, head_scope in heads
+              if head_scope == own and (line, start + len(own) + 2) not in starts]
+    if not wanted:
+        return []
     lines = _joined(data, scope, {})
     text = lines.text
     folded = Folded(text)
     out = []
-    for line, start, _, head_scope in heads:
-        at = start + len(own) + 2
-        if head_scope != own or (line, at) in starts:
-            continue
+    for line, at in wanted:
         offset = lines.starts[line - 1] + at
         matches = []
         for name, end_at in folded.matches(offset, _foreign_patterns(names))[0]:

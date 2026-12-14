@@ -8,7 +8,9 @@ import pytest
 
 from tessr.citations.citations import (CitationTable, NameCitation, Sources, _scan_record, markdown_scope,
                                        padded_pattern, token_pattern)
-from tessr.citations.naming import Matcher, NameScope, NameSet, claimed_spans, preview, scan_names
+from tessr.citations import naming
+from tessr.citations.naming import (Matcher, NameScope, NameSet, claimed_spans, own_scope_names, preview,
+                                     scan_names)
 from tessr.foundation.slug import DEFAULT_POLICY
 
 NAMES = ["Ledger", "Acceptance criteria", "QZ", "Registry", "File registry", "ubCode", "Node.js", "Knowledge base",
@@ -78,6 +80,29 @@ def test_the_scope_records_runs_n6_crosses_and_lines_out_of_scope():
     assert [number for number in range(1, 14) if scope.outside(number)] == [1, 2, 3, 9, 11, 12, 13], scope
     assert scope.joined == frozenset({6}) and scope.headings == frozenset({4}), scope
 
+
+def test_a_file_is_folded_for_its_own_scope_only_when_a_head_after_it_is_left_to_read(monkeypatch):
+    """`own_scope_names` folds a file (`Folded`) only when a head after the repository's own scope is left to read:
+    a file whose heads name other scopes, or whose own-scope head the exact scan matched, is not folded, and cites
+    nothing; one with such a head is folded once, and cites the name."""
+    folded: list[str] = []
+    real = naming.Folded
+
+    def counted(text):
+        folded.append(text)
+        return real(text)
+
+    monkeypatch.setattr(naming, "Folded", counted)
+    text = "See priv::state and pub::Other — here.\n".encode("utf-8")
+    scope = NameScope.of(markdown_scope(text))
+    own_head, foreign_head = [1, 4, 15, "priv"], [1, 20, 30, "pub"]
+    exact = NameCitation("docs/a.md", 1, 10, "State", "state", False)
+    for heads, found in (([], []), ([foreign_head], []), ([own_head, foreign_head], [exact])):
+        assert own_scope_names("docs/a.md", text, scope, heads, "priv", ("State",), found) == []
+        assert folded == [], f"heads {heads}, exact matches {found}: the file was folded with no head to read"
+    cited = own_scope_names("docs/a.md", text, scope, [own_head, foreign_head], "priv", ("State",), [])
+    assert [(item.line, item.start, item.name, item.span) for item in cited] == [(1, 10, "State", "state")], cited
+    assert len(folded) == 1, f"the file was folded {len(folded)} times for one head"
 
 def table_of(contents: dict[str, bytes], wanted: list[str], held: list[str]) -> CitationTable:
     """A citation table of `contents` whose name rows are matched with `held` and `wanted`, as the working tree's
