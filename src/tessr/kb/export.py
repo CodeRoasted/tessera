@@ -17,11 +17,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .refusal import Listed, refused
+from .refusal import refused
 from .archive import members, zipped
 from .container import MANIFEST, required
 from .policy import Selection, View, load
 from .view import NO_TARGET, Cut, Leaving, Residue, cut
+from ..foundation.errors import literal
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
 
@@ -171,20 +172,20 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> i
                       "a fingerprint", "none", "tessr system identity")
     for scope in view.open:
         if scope in graph["scopes"] and graph["scopes"][scope]["tip"] is None:
-            raise refused("E-KB-SCOPE", f"view {view.name}: open {scope!r}", "the scope was never fetched, so its "
+            raise refused("E-KB-SCOPE", f"view {view.name}: open {literal(scope)}", "the scope was never fetched, so its "
                           "open citations could never bind", "a fetched tip", "none", "tessr system fetch")
     if view.dangling == "block" and result.leaving:
         listed = groups(result.leaving)
-        raise Listed(refused("E-KB-DANGLING", f"view {view.name}", f"{plural(len(result.leaving), 'citation')} "
-                             "leave the view and its policy is block", "no citation leaving the view",
-                             plural(len(result.leaving), "citation"),
-                             f"tessr kb export {view.name} --plan, then include their targets or choose another "
-                             "dangling policy", {"groups": listed}), grouped_text(listed))
+        raise refused("E-KB-DANGLING", f"view {view.name}", f"{plural(len(result.leaving), 'citation')} leave the "
+                      "view and its policy is block", "no citation leaving the view",
+                      plural(len(result.leaving), "citation"),
+                      "include their targets or choose another dangling policy; to list them: "
+                      f"tessr kb export {view.name} --plan", {"groups": listed}, grouped_text(listed))
     if result.residue:
-        raise Listed(refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in shown text "
-                             "where no cut reaches it", "no residue", plural(len(result.residue), "place"),
-                             "rewrite those lines, or widen the view",
-                             {"residue": [asdict(place) for place in result.residue]}), residue_text(result.residue))
+        raise refused("E-KB-RESIDUE", f"view {view.name}", "what the view withholds stands in shown text where no "
+                      "cut reaches it", "no residue", plural(len(result.residue), "place"),
+                      "rewrite those lines, or widen the view", {"residue": [asdict(place) for place in result.residue]},
+                      residue_text(result.residue))
     the_stamp = stamp(graph, view, result)
     files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
                     result.citations, result.text)

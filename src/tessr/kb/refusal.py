@@ -1,6 +1,6 @@
 """The refusals of `tessr kb`, the second floor's commands (ADR-30.2.8): one view of this repository's Knowledge base
 written at a commit as one file, read without git or an engine, and that file printed as one Markdown text. Every
-refusal is a code of `tessr` (ADR-30.2.9); a refusal that lists what it refuses is `Listed`."""
+refusal is a code of `tessr` (ADR-30.2.9)."""
 
 from __future__ import annotations
 
@@ -10,20 +10,11 @@ from ..foundation.errors import Diagnostic, TesseraError, literal
 
 
 def refused(code: str, location: str, message: str, expected: str, found: str, next: str,
-            extra: dict | None = None) -> TesseraError:
+            extra: dict | None = None, listing: str = "") -> TesseraError:
     """A refusal of `tessr kb`, its one diagnostic written as every code of `tessr` is (UGD-20); `extra`, what its
-    `--json` answer holds beside `error`: the list a `block` or residue refusal prints after its message."""
-    return TesseraError(Diagnostic(code, location, message, expected, found, next), extra)
-
-
-class Listed(TesseraError):
-    """A refusal followed by the list of what it refuses (ADR-30.2.5): the citations a `block` view leaves, the places
-    of a residue. `listing`, those lines as text, printed after the refusal; with `--json` the same list stands beside
-    `error` in the answer, under the key `extra` names."""
-
-    def __init__(self, refusal: TesseraError, listing: str):
-        super().__init__(refusal.diagnostics[0], refusal.extra)
-        self.listing = listing
+    `--json` answer holds beside `error`, and `listing`, the same list as the lines printed after its message: the
+    citations a `block` view leaves, the places of a residue."""
+    return TesseraError(Diagnostic(code, location, message, expected, found, next), extra, listing)
 
 
 def quoted(value: object) -> str:

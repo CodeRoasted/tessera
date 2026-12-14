@@ -1409,12 +1409,15 @@ def _named(item: dict[str, Any]) -> str:
 
 class TesseraError(Exception):
     """A refusal carrying one diagnostic, or a list for validation; `extra`, what the answer holds beside `error`
-    (a history read's report under `history`, ADR-5.2)."""
+    (a history read's report under `history`, ADR-5.2); `listing`, the lines a refusal that lists what it refuses
+    prints after its message, whose `--json` answer holds that list in `extra` (ADR-30.2.5)."""
 
-    def __init__(self, diagnostics: Diagnostic | list[Diagnostic], extra: dict[str, Any] | None = None):
+    def __init__(self, diagnostics: Diagnostic | list[Diagnostic], extra: dict[str, Any] | None = None,
+                 listing: str = ""):
         self.is_list = isinstance(diagnostics, list)
         self.diagnostics = diagnostics if isinstance(diagnostics, list) else [diagnostics]
         self.extra = extra or {}
+        self.listing = listing
         super().__init__("\n".join(diag.render() for diag in self.diagnostics))
 
     @property

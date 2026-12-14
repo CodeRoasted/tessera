@@ -9,6 +9,8 @@ A view is read in two steps. `load` refuses a file or a view whose shape is wron
 
 from __future__ import annotations
 
+import datetime
+import json
 import re
 import tomllib
 from dataclasses import dataclass
@@ -17,7 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .refusal import refused as kb_refused
-from ..foundation.errors import TesseraError
+from ..foundation.errors import TesseraError, literal
 
 SCHEMA = 1
 POLICIES = ("block", "remove")
@@ -51,9 +53,24 @@ def refused(view: str, what: str, message: str, expected: str, found: str, next:
     return kb_refused("E-KB-POLICY", f"view {view}: {what}", message, expected, found, next)
 
 
+def found(value: Any) -> str:
+    """A value the policy file gave, as a refusal's found part writes it (ADR-23): a string between double quotes
+    (`literal`), a TOML date or time as TOML writes it, an array and a table item by item, a boolean and a number as
+    JSON writes them."""
+    if isinstance(value, str):
+        return literal(value)
+    if isinstance(value, (datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, list):
+        return "[" + ", ".join(found(item) for item in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{literal(key)}: {found(item)}" for key, item in value.items()) + "}"
+    return json.dumps(value)
+
+
 def strings(view: str, key: str, value: Any) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise refused(view, key, f"{key} is no list of strings", "a list of strings", repr(value),
+        raise refused(view, key, f"{key} is no list of strings", "a list of strings", found(value),
                       f"write {key} = [\"…\"]")
     return tuple(value)
 
@@ -68,7 +85,7 @@ def repository(view: str, value: Any) -> str | None:
             or parts.username is not None or parts.password is not None or parts.query or parts.fragment \
             or "?" in value or "#" in value:
         raise refused(view, "repository", "repository is no https URL with a host and a path, and no user "
-                      "information, query or fragment", "https://<host>/<path>", repr(value),
+                      "information, query or fragment", "https://<host>/<path>", found(value),
                       'write repository = "https://<host>/<path>", as the publisher wants it read')
     return value
 
@@ -86,7 +103,7 @@ def load(data: bytes, where: str, name: str) -> View:
                          "schema and views", unknown[0], f"remove {unknown[0]} from {where}")
     if document.get("schema") != SCHEMA:
         raise kb_refused("E-KB-POLICY", where, "the policy file's schema is not the one this tessr reads",
-                         f"schema = {SCHEMA}", repr(document.get("schema")), f"write schema = {SCHEMA}")
+                         f"schema = {SCHEMA}", found(document.get("schema")), f"write schema = {SCHEMA}")
     views = document.get("views", {})
     if not isinstance(views, dict) or not isinstance(views.get(name), dict):
         declared = sorted(views) if isinstance(views, dict) else []
@@ -100,22 +117,22 @@ def load(data: bytes, where: str, name: str) -> View:
     dangling = table.get("dangling", "block")
     if dangling in HELD:
         raise refused(name, "dangling", f"this tessr writes no {dangling} view yet: it writes no card and no "
-                      "redaction", " or ".join(POLICIES), repr(dangling), f"write one of {', '.join(POLICIES)}")
+                      "redaction", " or ".join(POLICIES), found(dangling), f"write one of {', '.join(POLICIES)}")
     if dangling not in POLICIES:
-        raise refused(name, "dangling", f"{dangling!r} is no policy", " or ".join((*POLICIES, *HELD)), repr(dangling),
+        raise refused(name, "dangling", f"{literal(dangling)} is no policy", " or ".join((*POLICIES, *HELD)), found(dangling),
                       f"write one of {', '.join(POLICIES)}")
     foreign = table.get("foreign_broken", "block")
     if foreign in FOREIGN_HELD:
         raise refused(name, "foreign_broken", f"this tessr writes no {foreign} view yet: the graph does not tell a "
-                      "foreign finding from another", " or ".join(FOREIGN), repr(foreign),
+                      "foreign finding from another", " or ".join(FOREIGN), found(foreign),
                       f'write foreign_broken = "{FOREIGN[0]}", or leave it out')
     if foreign not in FOREIGN:
-        raise refused(name, "foreign_broken", f"{foreign!r} is no foreign_broken policy",
-                      " or ".join((*FOREIGN, *FOREIGN_HELD)), repr(foreign),
+        raise refused(name, "foreign_broken", f"{literal(foreign)} is no foreign_broken policy",
+                      " or ".join((*FOREIGN, *FOREIGN_HELD)), found(foreign),
                       f'write foreign_broken = "{FOREIGN[0]}", or leave it out')
     history = table.get("history", False)
     if not isinstance(history, bool):
-        raise refused(name, "history", "history is no boolean", "true or false", repr(history),
+        raise refused(name, "history", "history is no boolean", "true or false", found(history),
                       "write history = true or false")
     return View(name, strings(name, "include", table.get("include", [])),
                 strings(name, "exclude", table.get("exclude", [])), dangling, history,
@@ -155,20 +172,20 @@ class Selection:
                 return "address", names[string]
             match = pattern.fullmatch(string)
             if match is None or match["prefix"] not in prefixes:
-                raise refused(view.name, f"{key} {string!r}",
+                raise refused(view.name, f"{key} {literal(string)}",
                               "no declared registry key, declared name or address of a declared prefix",
-                              "a registry key, a declared name or an address", repr(string),
-                              f"correct {key}: tessr status lists the registries, tessr brief <name> a name")
+                              "a registry key, a declared name or an address", found(string),
+                              f"correct {key}; to list the registries: tessr status; to read a name: tessr brief <name>")
             kind = prefixes[match["prefix"]]
             if kind.get("global"):
                 address = f"{match['prefix']}-{match['number']}"
                 said = named_by.get(address)
-                raise refused(view.name, f"{key} {string!r}", "a global entry is selected by its name, never by its "
-                              "number", "a declared name", repr(string),
-                              f"write {said!r} in its place" if said else "write the entry's name")
+                raise refused(view.name, f"{key} {literal(string)}", "a global entry is selected by its name, never by its "
+                              "number", "a declared name", found(string),
+                              f"write {literal(said)} in its place" if said else "write the entry's name")
             if match["section"] and key == "include":
-                raise refused(view.name, f"{key} {string!r}", "a view includes registries, entries and names, never a "
-                              "section", "a registry key, an entry or a name", repr(string),
+                raise refused(view.name, f"{key} {literal(string)}", "a view includes registries, entries and names, never a "
+                              "section", "a registry key, an entry or a name", found(string),
                               f"include {match['prefix']}-{match['number']} and exclude what it withholds")
             return "address", string
 
@@ -177,13 +194,13 @@ class Selection:
         declared = {item["scope"]: item["judged"] for item in graph["declared_scopes"]}
         for scope in view.open:
             if scope not in declared:
-                raise refused(view.name, f"open {scope!r}", "no scope the configuration declares",
+                raise refused(view.name, f"open {literal(scope)}", "no scope the configuration declares",
                               "a declared scope", ", ".join(sorted(declared, key=str.encode)) or "no declared scope",
-                              f"take {scope!r} out of open, or declare the scope")
+                              f"take {literal(scope)} out of open, or declare the scope")
             if not declared[scope]:
-                raise refused(view.name, f"open {scope!r}", "the scope is declared judged = false, so no Citation "
+                raise refused(view.name, f"open {literal(scope)}", "the scope is declared judged = false, so no citation "
                               "of it is judged and open would keep none", "a judged scope", "judged = false",
-                              f"take {scope!r} out of open")
+                              f"take {literal(scope)} out of open")
         everything = any(kind == "everything" for kind, _ in included)
         return Selection(
             view,

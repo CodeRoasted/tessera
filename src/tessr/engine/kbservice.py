@@ -332,7 +332,7 @@ class KnowledgeService:
         return fail("E-KB-READONLY", path, "this engine serves an imported knowledge base, which is read-only, and no "
                     f"repository is here{judged}", "a clone of the repository", self.folder.as_posix(),
                     f"run the command in a clone of {repository}" if repository
-                    else "run the command in a clone of the part's repository: tessr status names each part")
+                    else "run the command in a clone of the part's repository; each part is named by: tessr status")
 
     # -- the rows served -------------------------------------------------------------------------------------------
 
