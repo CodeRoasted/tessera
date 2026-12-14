@@ -143,11 +143,12 @@ class Pulse:
     """What a request tells its client while the engine progresses on it (ADR-3.4): `send`, the request's interim
     answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one, asked at each look
     (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was written.
-    Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync`
-    (ADR-33.2.3), each lost attempt of a Ledger write that goes on, for every request the write serves or that waits
-    behind it on the engine's queue (`Engine.lost`, ADR-2.2), and each record the request's judgement writes that the
-    Derived index did not hold (`derived`, `index.deriving`). A record written before the next interim answer is due is
-    told when it falls due (`_due`), so the client's silence is the judgement's own: the derivation of one record, or a
+    Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync` (ADR-33.2.3),
+    each lost attempt of a Ledger write that goes on, for every request the write serves or that waits behind it on the
+    engine's queue (`Engine.lost`, ADR-2.2), and each record a judgement writes that the Derived index did not hold
+    (`derived`, `index.deriving`), for the request whose judgement wrote it and each request waiting behind its side
+    effect on the engine's queue (`Engine._derived`). A record written before the next interim answer is due is told
+    when it falls due (`_due`), so the client's silence is the judgement's own: the derivation of one record, or a
     stretch that derives none. A hung fetch or push, and a judgement that writes no new record, make no progress and
     send nothing. Nothing is sent once the request's operation has returned (`close`), so no interim answer is written
     to a connection whose final answer is being written; the lock keeps two from being written at once."""

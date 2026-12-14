@@ -1,17 +1,19 @@
-"""AC-587 (ADR-3.4, *A judgement that derives records is progress too*): a request whose judgement writes
-Derived-index records the index did not hold receives `102 Processing` at most every 10 s, and a judgement that writes
-none sends nothing and is lost at the answer bound.
+"""AC-587 (ADR-3.4, *A judgement that derives records is progress too*): a request whose judgement writes Derived-index
+records the index did not hold receives `102 Processing` at most every 10 s, and a judgement that writes none sends
+nothing and is lost at the answer bound.
 
 What is told is read first in the test's process: the index tells a record it did not hold, and nothing else
-(`index.deriving`); the pulse sends at most every `INTERIM_SECONDS`, a record written before then when it falls due,
-and nothing once closed (`scopes.Pulse`); the engine's worker tells the request a side effect serves, and no request
-waiting behind it. Then over the socket, on the criterion's fixture: a bare remote whose `docs/dec` holds 40 Markdown
-entries, each citing the next, adopted, and a fresh clone of it whose Derived index is empty. Its engine is started
-with `TESSR_MINT_RETRY_SECONDS` set to `0`, so the answer bound it names is 30 s (AC-238), and with a `sitecustomize`
-that holds, for a stated time of the wall clock, each write of a record whose file did not stand at its path before
-it: the criterion's own definition, read independently of the engine's. Every request reaches the engine through a
-relaying proxy (`support.interjecting`), which records when each status line came through. Their verdicts read the wall
-clock, so those tests run serially (`slow`)."""
+(`index.deriving`); the pulse sends at most every `INTERIM_SECONDS`, a record written before then when it falls due, and
+nothing once closed (`scopes.Pulse`); the engine's worker tells the request a side effect serves, then each request
+waiting behind it on the queue. Then over the socket, on the criterion's fixture: a bare remote whose `docs/dec` holds
+40 Markdown entries, each citing the next, adopted, and a fresh clone of it whose Derived index is empty. Its engine is
+started with `TESSR_MINT_RETRY_SECONDS` set to `0`, so the answer bound it names is 30 s (AC-238), and with a
+`sitecustomize` that holds, for a stated time of the wall clock, each write of a record whose file did not stand at its
+path before it: the criterion's own definition, read independently of the engine's. It can instead stall once at the
+first rewrite of a `walks` record, after that record is written, so that an engine that counted the rewrite as progress
+would have told it before the stall. Every request reaches the engine through a relaying proxy (`support.interjecting`),
+which records when each status line came through. Their verdicts read the wall clock, so those tests run serially
+(`slow`)."""
 
 from __future__ import annotations
 
@@ -24,7 +26,6 @@ from pathlib import Path
 
 import pytest
 
-import support.world
 from support.interjecting import Interjecting
 from support.serving import local_clone, run_engine, stop_engine
 from support.world import SRC, WAIT_SECONDS, clone_of, path_first, write_sitecustomize
@@ -39,20 +40,15 @@ INTERIM_SECONDS = 10.0
 """At most how often the engine sends a request an interim answer (ADR-3.4)."""
 JITTER = 0.25
 """What the delivery of two status lines through 127.0.0.1 may move their gap by, in seconds."""
-HOLD = 2.0
-"""How long each write of a new record is held in the held cases (the criterion's 2 s)."""
+HOLD = 0.5
+"""How long each write of a new record is held in the held cases (the criterion's 0.5 s): the fixture's check writes
+160 new records, so it lasts past the bound."""
 STALL = 40.0
 """The single hold placed before the first record in the stalled case (the criterion's 40 s): past the bound."""
 LOST_MARGIN = 15.0
 """How long past the bound a client lost at it may take to exit: its start, and the engine's spawn, before the wait."""
 FILES = 40
 """The fixture's Markdown entries, each citing the next (the criterion's 40)."""
-LONG_COMMAND_SECONDS = 900
-"""How long a held command may run before the harness kills it: each of the fixture's new records held 2 s, about 175
-of them on a `draft stop`, is 350 s, past the harness's usual bound (`support.world.COMMAND_SECONDS`)."""
-STACKS_SECONDS = 2 * LONG_COMMAND_SECONDS
-"""When a held test writes every thread's stack (`support.stacks`): its healthy run, one held command and the fixture
-and baseline beside it, is past the suite's usual 600 s on a slow runner."""
 HELD = "TESSR_TEST_RECORD_"
 """The prefix of the variables that tell the engine how to hold its new records."""
 SHIM = f"""
@@ -64,6 +60,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
     _held_write = _held_index._write
     _held_lock = _held_threading.Lock()
     _held_count = [0]
+    _held_rewrites = [0]
 
     def _held(path, data):
         if path.suffix == ".json" and path.parent.is_dir() and not _held_os.path.lexists(path):
@@ -77,6 +74,17 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
             marks = _held_os.environ["{HELD}MARKS"]
             with open(_held_os.path.join(marks, f"record-{{count}}"), "w") as mark:
                 mark.write(repr(_held_time.monotonic()))
+            return _held_write(path, data)
+        if path.parent.name == "walks" and _held_os.path.lexists(path):
+            with _held_lock:
+                _held_rewrites[0] += 1
+                first = _held_rewrites[0] == 1
+            written = _held_write(path, data)
+            if first:
+                with open(_held_os.path.join(_held_os.environ["{HELD}MARKS"], "walks-rewrite"), "w") as mark:
+                    mark.write(repr(_held_time.monotonic()))
+                _held_time.sleep(float(_held_os.environ.get("{HELD}REWRITE_STALL_SECONDS", "0")))
+            return written
         return _held_write(path, data)
 
     _held_index._write = _held
@@ -177,7 +185,7 @@ def queued(world, monkeypatch):
     made.close()
 
 
-def test_ac587_a_side_effect_tells_the_request_it_serves_of_its_new_records_and_no_request_behind_it(queued):
+def test_ac587_a_side_effect_tells_the_request_it_serves_of_its_new_records_and_each_request_behind_it(queued):
     def derives() -> dict:
         queued.service.index.put("nodes", {"bytes": "first"}, {"root": 1})
         queued.service.index.put("nodes", {"bytes": "first"}, {"root": 1})
@@ -189,9 +197,9 @@ def test_ac587_a_side_effect_tells_the_request_it_serves_of_its_new_records_and_
     queued.gate.set()
     write.result(timeout=WAIT_SECONDS)
     behind.result(timeout=WAIT_SECONDS)
-    assert queued.told == ["write", "write"], (
-        f"each new record tells the request whose side effect wrote it, a held one and a request behind it nothing: "
-        f"{queued.told}")
+    assert queued.told == ["write", "behind", "write", "behind"], (
+        f"each new record tells the request whose side effect wrote it, then the request waiting behind it on the "
+        f"queue, and a record the index held tells nobody: {queued.told}")
 
 
 # -- over the socket --------------------------------------------------------------------------------------------------
@@ -215,23 +223,28 @@ def records(clone: Path) -> list[Path]:
     return sorted((clone / ".git/tessera/index").glob("*/*/*.json"))
 
 
-def held(world, clone: Path, name: str, hold: float = 0.0, stall: float = 0.0) -> tuple[dict[str, str], Path]:
+def held(world, clone: Path, name: str, hold: float = 0.0, stall: float = 0.0, rewrite_stall: float = 0.0,
+         warm: bool = False) -> tuple[dict[str, str], Path]:
     """The environment under which `clone`'s engine, started here, serves at a retry budget of 0 s and holds each write
-    of a record its index did not hold `hold` seconds of the wall clock, the first `stall` seconds more; and the
-    directory where each such write leaves a mark `record-<n>`. Started by `tessr status`, which writes no record: the
-    index is empty when it returns."""
+    of a record its index did not hold `hold` seconds of the wall clock, the first `stall` seconds more, and stalls
+    `rewrite_stall` seconds after the first rewrite of a `walks` record; and the directory where each such write leaves
+    a mark, `record-<n>` or `walks-rewrite`. Started by `tessr status`, which writes no record: the index is as it was
+    before, empty unless `warm`."""
     shim = world.root / f"{name}-shim"
     write_sitecustomize(shim, SHIM)
     marks = world.root / f"{name}-marks"
     marks.mkdir()
     environment = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_MINT_RETRY_SECONDS": "0",
-                   f"{HELD}HOLD_SECONDS": str(hold), f"{HELD}STALL_SECONDS": str(stall), f"{HELD}MARKS": str(marks)}
+                   f"{HELD}HOLD_SECONDS": str(hold), f"{HELD}STALL_SECONDS": str(stall),
+                   f"{HELD}REWRITE_STALL_SECONDS": str(rewrite_stall), f"{HELD}MARKS": str(marks)}
+    before = records(clone)
+    assert bool(before) == warm, f"the index before the engine starts: {len(before)} records, warm being {warm}"
     started = world.tessr(clone, "status", env=environment)
     assert started.code == 0, f"the engine did not start: {started.out}{started.err}"
     endpoint = json.loads((clone / ".git/tessera/engine.json").read_text(encoding="utf-8"))
     assert endpoint["answer_seconds"] == BOUND, (
         f"the engine names the bound {endpoint['answer_seconds']} s, not {BOUND:g} s")
-    assert records(clone) == [], f"the index holds records before the request: {records(clone)[:3]}"
+    assert records(clone) == before, f"the engine's start changed the index: {len(records(clone))} records"
     return environment, marks
 
 
@@ -281,9 +294,7 @@ def copied(world, remote: Path, clone: Path, name: str) -> Path:
 
 
 @pytest.mark.slow
-@pytest.mark.thread_stacks_seconds(STACKS_SECONDS)
-def test_ac587_a_cold_check_whose_new_records_are_held_tells_its_client_and_answers_as_with_no_hold(world, monkeypatch):
-    monkeypatch.setattr(support.world, "COMMAND_SECONDS", LONG_COMMAND_SECONDS)
+def test_ac587_a_cold_check_whose_new_records_are_held_tells_its_client_and_answers_as_with_no_hold(world):
     remote = chained(world)
     plain = world.clone(remote, "plain")
     unheld, _ = held(world, plain, "plain")
@@ -316,9 +327,7 @@ def test_ac587_a_cold_check_whose_new_records_are_held_tells_its_client_and_answ
 
 
 @pytest.mark.slow
-@pytest.mark.thread_stacks_seconds(STACKS_SECONDS)
-def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and_grants_as_unheld(world, monkeypatch):
-    monkeypatch.setattr(support.world, "COMMAND_SECONDS", LONG_COMMAND_SECONDS)
+def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and_the_mint_behind_it(world):
     remote = chained(world)
     drafter = world.clone(remote, "drafter")
     world.git(drafter, "switch", "-q", "-c", "work")
@@ -335,14 +344,34 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
     assert baseline.code == 0, f"the draft stop with no hold: exit {baseline.code}\n{baseline.out}{baseline.err}"
     environment, marks = held(world, clone, "held", hold=HOLD)
     proxy = Interjecting(clone)
+    mint: dict = {}
+
+    def minting() -> None:
+        deadline = time.monotonic() + BOUND
+        while not any(code == b"102" for heads in answered(proxy, b"/v1/draft/stop") for code, _ in heads):
+            if time.monotonic() > deadline:
+                return
+            time.sleep(0.05)
+        mint["sent"] = time.monotonic()
+        mint["result"] = world.tessr(clone, "mint", "dec", "Minted behind the validation", "--json", env=environment)
+        mint["took"] = time.monotonic() - mint["sent"]
+
+    behind = threading.Thread(target=minting)
     try:
         sent = time.monotonic()
+        behind.start()
         stopped = world.tessr(clone, "draft", "stop", "--json", env=environment)
         took = time.monotonic() - sent
+        behind.join()
     finally:
         proxy.close()
     assert stopped.code == 0 and "E-ENGINE-LOST" not in stopped.out + stopped.err, (
         f"after {took:.1f} s: exit {stopped.code}\n{stopped.out}{stopped.err}")
+    assert "result" in mint, f"the draft stop sent no interim answer within {BOUND:g} s: no mint was sent behind it"
+    minted = mint["result"]
+    assert minted.code == 0 and "E-ENGINE-LOST" not in minted.out + minted.err, (
+        f"the mint sent {mint['sent'] - sent:.1f} s into the draft stop, after {mint['took']:.1f} s: exit "
+        f"{minted.code}\n{minted.out}{minted.err}")
     count = len(list(marks.iterdir()))
     assert count * HOLD > BOUND, f"{count} new records held {HOLD:g} s each: no longer than the bound, a vacuous case"
     assert took >= count * HOLD > BOUND, f"the draft stop was answered {took:.1f} s after it was sent, within the bound"
@@ -351,8 +380,9 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
     assert [granted["sync"]["mappings"], granted["written"], granted["deleted"]] == [
         unheld_granted["sync"]["mappings"], unheld_granted["written"], unheld_granted["deleted"]], (
         f"the held draft stop granted otherwise than the one with no hold:\n{stopped.out}\n---\n{baseline.out}")
-    assert world.git(clone, "status", "--porcelain") == world.git(plain, "status", "--porcelain"), (
-        "the held draft stop wrote other files than the one with no hold")
+    created = minted.json()["path"]
+    assert world.git(clone, "status", "--porcelain", "-uall").replace(f"?? {created}\n", "") == world.git(
+        plain, "status", "--porcelain", "-uall"), "the held draft stop wrote other files than the one with no hold"
     for path in world.git(plain, "status", "--porcelain", "-uall").splitlines():
         name = path[3:]
         assert (clone / name).exists() == (plain / name).exists() and (
@@ -360,6 +390,38 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
             f"{name} differs between the held draft stop and the one with no hold")
     (heads,) = answered(proxy, b"/v1/draft/stop")
     interims(heads, f"the cold draft stop, {count} records held {HOLD:g} s each")
+    (waited,) = answered(proxy, b"/v1/mint")
+    assert waited[-1][1] >= heads[-1][1] and mint["took"] > BOUND, (
+        f"the mint was answered {waited[-1][1] - heads[-1][1]:+.1f} s from the draft stop's answer, after "
+        f"{mint['took']:.1f} s: it did not wait past the bound behind the validation, a vacuous case")
+    interims(waited, f"the mint sent {mint['sent'] - sent:.1f} s into the draft stop")
+
+
+@pytest.mark.slow
+def test_ac587_a_judgement_stalled_after_rewriting_a_record_it_held_sends_nothing_and_is_lost_at_the_bound(world):
+    remote = chained(world)
+    clone = world.clone(remote, "rewriting")
+    unheld, _ = held(world, clone, "cold")
+    cold = world.tessr(clone, "check", "--json", env=unheld)
+    assert cold.code == 0, f"the cold check: exit {cold.code}\n{cold.out}{cold.err}"
+    world.tessr(clone, "system", "engine", "stop")
+    environment, marks = held(world, clone, "rewriting", rewrite_stall=STALL, warm=True)
+    proxy = Interjecting(clone)
+    try:
+        sent = time.monotonic()
+        lost = world.tessr(clone, "check", "--json", env=environment)
+        took = time.monotonic() - sent
+    finally:
+        proxy.close()
+    assert (lost.code, lost.json()["error"]["code"]) == (2, "E-ENGINE-LOST"), (
+        f"after {took:.1f} s: exit {lost.code}\n{lost.out}{lost.err}")
+    assert BOUND <= took < BOUND + LOST_MARGIN, (
+        f"the client gave up {took:.1f} s after it sent the check, the bound being {BOUND:g} s")
+    assert [mark.name for mark in marks.iterdir()] == ["walks-rewrite"], (
+        f"the check did not stall at a `walks` rewrite alone: {sorted(mark.name for mark in marks.iterdir())}")
+    (heads,) = answered(proxy, b"/v1/check")
+    assert b"102" not in [code for code, _ in heads], (
+        f"a judgement that rewrote a held record sent interim answers: {heads}")
 
 
 @pytest.mark.slow

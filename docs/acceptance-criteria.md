@@ -14202,10 +14202,10 @@ stated time of the wall clock, each write of a record the index did not hold:
   after the final answer;
 - the same hold, in a clone of that fixture holding one draft: `tessr draft stop` grants, writes and answers as it
   does with no hold, and its client receives at least one interim answer;
-- (amended on 2026-12-14; decided, not built) a `tessr mint` sent while that `tessr draft stop` runs, after its first
+- (amended on 2026-12-14) a `tessr mint` sent while that `tessr draft stop` runs, after its first
   interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
   the validation has ended;
-- (amended on 2026-12-14; decided, not built) a write under a key the index already holds is no progress. The same
+- (amended on 2026-12-14) a write under a key the index already holds is no progress. The same
   clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
   `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
   rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
