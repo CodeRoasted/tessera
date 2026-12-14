@@ -5,11 +5,14 @@ read again immediately before the apply's first write; a judgement reused from a
 grant numbers to a tree no judgement saw.
 
 Each input of the coordinate is changed in turn between the plan and the apply, by a change only that input sees: the
-index alone, a working-tree file, the bytes of the Moves file and of the configuration file under git's
-`assume-unchanged` (so git's listing of modified files does not see them), a Ledger head on the remote, a scope's
-tip, `HEAD`, and another ref. Each must make the apply judge again. Each mutant drops one input from the comparison, and
-the apply then reuses a judgement whose coordinate moved: the gate catches each. The apply is stopped once its grants are
-laid out, before it writes anything but the fetch, so one fixture serves every input."""
+index alone, a working-tree file, the Moves file (a working-tree file the judgement reads from the tree's one listing,
+as the coordinate does), the bytes of the configuration file under git's `assume-unchanged` (the judgement opens that
+file whatever git's listing says, and so does the coordinate), a Ledger head on the remote, a scope's tip, `HEAD`, and
+another ref. Each must make the apply judge again. A Moves file rewritten where git's listing does not see it is judged
+from its index blob, by the judgement as by the coordinate: the apply reuses the plan's judgement. Each mutant drops one
+input from the comparison, and the apply then reuses a judgement whose coordinate moved: the gate catches each. The
+apply is stopped once its grants are laid out, before it writes anything but the fetch, so one fixture serves every
+input."""
 
 from __future__ import annotations
 
@@ -29,9 +32,13 @@ HELD_AGAIN = "# held b\n"
 STORE = "tessera/scopes/pub.git"
 BRANCH = "work"
 ADDED = "\nAdded between the plan and the apply.\n"
-INPUTS = ("index", "worktree", "moves", "configuration", "scopes", "head", "refs", "ledgers")
+INPUTS = ("index", "worktree", "configuration", "scopes", "head", "refs", "ledgers")
 """Every input of `checking.Coordinate` the gate changes, `ledgers` last, since the Ledger head it moves on the remote
 stays moved; `build` is the one it cannot change within a request, since a process holds one build."""
+CHANGES = {"index": {"index"}, "worktree": {"worktree"}, "moves": {"worktree"}, "configuration": {"configuration"},
+           "scopes": {"scopes"}, "head": {"head"}, "refs": {"refs"}, "ledgers": {"ledgers"}}
+"""Each change the gate makes, by the inputs of the coordinate it moves: the Moves file is a working-tree file, read as
+the judgement reads it, so its change moves `worktree`."""
 
 
 class Stopped(Exception):
@@ -48,8 +55,9 @@ class Fixture:
 
 def fixture(world) -> Fixture:
     """The scopes fixture's `priv` drafting every act, its scope's store fetched, a Moves file and a configuration
-    each holding a comment line, marked `assume-unchanged`, notes that cite only what `pub` holds, and one drafted Entry committed on a branch of its own, `BRANCH`; `other`, a clone
-    of `priv`'s remote whose own validation moves its Ledger."""
+    each holding a comment line, the configuration marked `assume-unchanged`, notes that cite only what `pub` holds,
+    and one drafted Entry committed on a branch of its own, `BRANCH`; `other`, a clone of `priv`'s remote whose own
+    validation moves its Ledger."""
     scopes = scopes_fixture(world)
     priv = scopes.priv
     configured(world, priv, DRAFT_ALL + HELD, "draft every act")
@@ -63,7 +71,7 @@ def fixture(world) -> Fixture:
     world.git(priv, "switch", "-q", "-c", BRANCH)
     ok(world.tessr(priv, "mint", "adr", "Drafted"), "mint in priv")
     world.commit_all(priv, "a drafted entry")
-    world.git(priv, "update-index", "--assume-unchanged", ".tessera/moves", ".tessera/registries.toml")
+    world.git(priv, "update-index", "--assume-unchanged", ".tessera/registries.toml")
     world.tessr(priv, "system", "engine", "stop")
     return Fixture(priv, scopes.pub, scopes.pub_remote, other)
 
@@ -89,6 +97,9 @@ def changed(world, at: Fixture, kind: str) -> None:
         citing = priv / spelled(CITING)
         citing.write_bytes(citing.read_bytes() + ADDED.encode())
     elif kind == "moves":
+        held_again(priv / ".tessera/moves")
+    elif kind == "unlisted moves":
+        world.git(priv, "update-index", "--assume-unchanged", ".tessera/moves")
         held_again(priv / ".tessera/moves")
     elif kind == "configuration":
         held_again(priv / ".tessera/registries.toml")
@@ -118,9 +129,11 @@ def undone(world, at: Fixture, kind: str, kept: str) -> None:
         world.git(priv, "reset", "-q", "--", spelled(CITING))
     elif kind == "worktree":
         world.git(priv, "checkout", "-q", "--", spelled(CITING))
-    elif kind in ("moves", "configuration"):
-        path = priv / (".tessera/moves" if kind == "moves" else ".tessera/registries.toml")
+    elif kind in ("moves", "unlisted moves", "configuration"):
+        path = priv / (".tessera/registries.toml" if kind == "configuration" else ".tessera/moves")
         path.write_bytes(path.read_bytes().replace(HELD_AGAIN.encode(), HELD.encode()))
+        if kind == "unlisted moves":
+            world.git(priv, "update-index", "--no-assume-unchanged", ".tessera/moves")
     elif kind == "scopes":
         world.git(store, "update-ref", "refs/tessera/tip", kept)
     elif kind == "head":
@@ -199,11 +212,11 @@ def test_the_apply_reuses_the_plans_judgement_while_its_coordinate_stands_and_ju
         f"read differently from the plan's: validation {moved(still['read']['validation'])}, stale rewrites "
         f"{moved(still['read']['stale rewrites'])}")
     tip = world.git(Path(world.git(at.priv, "rev-parse", "--absolute-git-dir")) / STORE, "rev-parse", "refs/tessera/tip")
-    for kind in INPUTS:
+    for kind, inputs in CHANGES.items():
         found = validated(world, at, monkeypatch, kind)
-        assert moved(found["read"]["validation"]) == {kind}, (
+        assert moved(found["read"]["validation"]) == inputs, (
             f"the change of {kind} between the plan and the apply moved the inputs "
-            f"{sorted(moved(found['read']['validation']))} of the coordinate, where it moves {kind} alone")
+            f"{sorted(moved(found['read']['validation']))} of the coordinate, where it moves {sorted(inputs)} alone")
         assert found["counts"]["validation"] == 2, (
             f"{kind} changed between the plan and the apply, and the request judged its tree "
             f"{found['counts']['validation']} time(s): the apply reused the plan's judgement of a coordinate that no "
@@ -212,6 +225,12 @@ def test_the_apply_reuses_the_plans_judgement_while_its_coordinate_stands_and_ju
             f"{kind} changed between the plan and the apply, and the request planned its stale rewrites "
             f"{found['counts']['stale rewrites']} time(s), where the apply plans them again")
         undone(world, at, kind, tip)
+    unlisted = validated(world, at, monkeypatch, "unlisted moves")
+    assert moved(unlisted["read"]["validation"]) == set() and unlisted["counts"] == still["counts"], (
+        f"a Moves file rewritten where git's listing does not see it, which the judgement reads from its index blob, "
+        f"moved the inputs {sorted(moved(unlisted['read']['validation']))} and judged as {unlisted['counts']}, where "
+        f"the coordinate stands, as the judgement's reading does, and the apply reuses the plan's judgement")
+    undone(world, at, "unlisted moves", tip)
 
 
 def test_each_input_dropped_from_the_comparison_lets_the_apply_reuse_a_judgement_the_gate_then_refuses(
