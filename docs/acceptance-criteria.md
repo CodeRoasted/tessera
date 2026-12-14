@@ -7643,10 +7643,16 @@ tool called as AC-332 calls them:
   to `ITEM`, `hint` of `JOB-1` answers `ITEM-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
   of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
   prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
+- *amended* on 2026-12-14 (decided, not built): `hint` of `adr-1` and of `ADX-3` answers the near items the clone
+  gives, each a node the file shows; over a view that withholds `ADR-2`, `hint` of `adr-2` answers one `unresolved`
+  item whose `why` is `E-KB-ABSENT`'s reason, and no near item;
 - on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
   `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
   does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
   its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built);
+  there, `brief` of `ADR-2` holds `node.text` `null` and `node.text_absent` `its text is not in this knowledge base`,
+  `resolve` of `ADR-2` holds `path` `null` and the same `text_absent`, `citers` of `ADR-2` lists `ADR-1`'s citations
+  of it, and no answer in the clone holds `text_absent` (amended on 2026-12-14; decided, not built);
 - outside a clone, with `TESSR_KB_DIR` naming the folder and its engine made unreachable, `tessr system hint --hook`
   prints the note `tessr system hint: no hint for this prompt: tessr's engine for this knowledge folder cannot be
   reached.`, and no line it prints names a clone (amended on 2026-12-14; decided, not built).
@@ -13723,8 +13729,11 @@ withheld) and a view `all` (`include = ["*"]`):
   built); the non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
   shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
   2026-12-14);
-- **`whole`**: under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds `true`; under `all`, every
-  node holds `true`;
+- **`whole`**: under `public.toml` with `remove`, `ADR-1` holds `whole` `false`, its link and reference definition
+  to `ADR-2` being cut, and `ADR-1.2` and `WORD-1` hold `true`, `ADR-1.2`'s `ADR-2` staying as written; with `redact`,
+  `ADR-1` and `ADR-1.2` hold `false`, `ADR-1.2`'s `ADR-2` being `[withheld]`, and `WORD-1` holds `true`; under
+  `all`, every node holds `true` (restated on 2026-12-14: it named `JOB-1`, which `public.toml` does not show, and
+  `ADR-1.2` `false` under `remove`, which cuts nothing of it);
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
   commit; over the file, the coverage counts only nodes the file holds, `find` of `adr` with the words `secret plan`
