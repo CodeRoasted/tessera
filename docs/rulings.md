@@ -2532,7 +2532,7 @@ team's knowledge.
 AC-333; AC-337; AC-576; AC-581; AC-582; AC-583;
 AC-584.
 
-## RUL-draft-cf59a9-1 — Tessera's repository lands a bump of its own schema as one commit of the configuration, its build and its tests, no document beside them, with the validation's pin moved by the same pull request
+## RUL-213 — Tessera's repository lands a bump of its own schema as one commit of the configuration, its build and its tests, no document beside them, with the validation's pin moved by the same pull request
 
 **Date:** 2026-12-13.
 
@@ -2559,7 +2559,7 @@ of its own schema under its own gates.
    a judged path beside its configuration stops the advance: once it lands, the effective identity baseline stays
    on a commit of the schema before it, which this build reads at no configuration. ADR-6.2's refusal of such a bump
    is load-bearing (point 8 says why). Tessera's repository therefore never needs a document in its bump:
-   - **The guide states no schema number** (AC-draft-cf59a9-3). It writes the schema the build reads as
+   - **The guide states no schema number** (AC-586). It writes the schema the build reads as
      `<schema>`, which the replay reads as the build's number. A bump then changes no chapter, and its replayed
      examples pass with the new build unchanged.
    - **A key moved or removed, or a file added or removed, lands as an addition, then a removal.** Before the first
@@ -2590,7 +2590,7 @@ of its own schema under its own gates.
      tests run in full and `verdict` waits only for the required checks and the owner's approval of `.tessera/` and
      `.github/`.
 6. **The order** (point (d)):
-   0. **Before:** once, point 2, AC-draft-cf59a9-3 and AC-422's amendment built on the Default branch, the last so
+   0. **Before:** once, point 2, AC-586 and AC-422's amendment built on the Default branch, the last so
       that step 1's `[identity]` table, the public repository's own, passes the cut's test, which refuses every
       `[identity]` table today since the private repository's names a private commit; and, once per change of shape,
       the addition of point 3 landed and the guide moved to it.
@@ -2628,7 +2628,7 @@ of its own schema under its own gates.
 8. **A read point whose configuration this build cannot read covers nothing** (ADR-6.2, amended; decided, not
    built). When the effective identity baseline C is a commit whose configuration is of another schema and is not
    carried to a read point this build reads, every Citation with segments that C holds is `E-CITE-HISTORY`, as a
-   line older than its readable boundary is, and is never resolved unread. AC-draft-cf59a9-2 states it. Today such
+   line older than its readable boundary is, and is never resolved unread. AC-585 states it. Today such
    a C gives those citations no lineage verdict at all.
 9. **Not chosen:**
    - **Reading C with the bump's configuration**, so that a bump could carry its documents and be judged from C
@@ -2663,9 +2663,9 @@ file renamed, 159 test files rewritten to the new number):
   commit hook and the Action at its merge commit, 0 findings, read at the merge commit itself. The old pin's plan of
   the bump's head refused, `E-DRAFT-FINDINGS` over `E-CONFIG-SCHEMA`. The guide's and the manual's replays then
   failed on the commit ids and tree digests their outputs show, which every bump changes, as the configuration's
-  bytes change: AC-draft-cf59a9-3 holds those to their shape too.
+  bytes change: AC-586 holds those to their shape too.
 - **The suite on the bump's merge commit,** every test not marked slow, 8 workers. Without the shape of
-  AC-draft-cf59a9-3: 55 failed, 6929 passed, 57 skipped, 1 error, 49 of the failures the guide's and the manual's
+  AC-586: 55 failed, 6929 passed, 57 skipped, 1 error, 49 of the failures the guide's and the manual's
   replays. With it prototyped (each commit id the run holds, and the digest in both `<n> paths differ (<digest>)` and
   `(digest <digest>)`), and with three files the rehearsal's bump had missed carrying the new number,
   `tools/measure/perf_corpus.py`, `tools/readme_demo.py` and a test's expected value, each a file point 1 carries:
@@ -2679,5 +2679,5 @@ file renamed, 159 test files rewritten to the new number):
 
 Every point is decided and not built.
 
-**Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-draft-cf59a9-2; AC-draft-cf59a9-3.
+**Informs:** RUL-208; RUL-205; ADR-1.2; ADR-6.2; ADR-8.2; AC-119; AC-422; AC-440; AC-585; AC-586.
 

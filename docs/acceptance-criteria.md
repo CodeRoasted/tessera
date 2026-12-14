@@ -14004,7 +14004,7 @@ filled:
   with Tessera's MCP server; the session's first `brief` of an Address of the fixture answers from the import, its
   `knowledge_base` naming the part. The template downloads no `trust.toml`, and no step of either template holds a
   credential, a URL of Tessera's or a listener.
-## AC-draft-cf59a9-2 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
+## AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
 
 Decided, not built: the crossing of a bump that carries its build, and the read point it cannot read.
 
@@ -14031,7 +14031,7 @@ constant changed) and the commit hook installed:
   "a commit since it changes a judged path", whose `next:` names the identity baseline the Desired state already
   advances to; and the fifth clause reports neither code on the Citation.
 
-## AC-draft-cf59a9-3 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
+## AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
 
 Decided, not built: the guide's schema placeholder and the replays' shape of commit ids and tree digests.
 
