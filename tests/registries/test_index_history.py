@@ -5,14 +5,23 @@ repository's file registries, the memoized reading against a direct one:
 - a version's row table (`rows.read_rows`), read with the memos of heading readings and of heading segments as every
   earlier version left them, equals the table read with both memos empty;
 - the keys a file held over its first-parent history, folded from the record of the previous version that changed it
-  (`entries.keys_folded`), equal the union of every version's keys read directly, and each step reads one version."""
+  (`entries.keys_folded`), equal the union of every version's keys read directly, and each step reads one version;
+- every version's every row's node facts, read through the record kept by the row's bytes (`row-facts`) as every
+  earlier version left it, equal the row's facts read directly (`identity.node_facts`), and a row whose bytes an
+  earlier version held is not read again; the record's key separates every input the facts read besides the bytes:
+  the entry and the Row form's root level."""
 
 from __future__ import annotations
+
+from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from support.world import REPO
 
+from tessr.citations import identity
+from tessr.citations.identity import CitationJudge
 from tessr.config.config import registries_at
 from tessr.documents import markdown, rows
 from tessr.foundation import gitio
@@ -117,3 +126,73 @@ def test_the_keys_folded_over_every_first_parent_version_equal_their_union_read_
                     f"one this commit left, {blob}, and folds the record of the commit before it")
 
     gitio.serve(fold)
+
+
+def facts_value(found) -> dict:
+    """`node_facts`' answer as a `node-facts` or `row-facts` record holds it."""
+    return {"nodes": None if found is None else [[fact.address, fact.slot, fact.title, fact.body, fact.empty,
+                                                  fact.masked, fact.line, fact.unlabelled, fact.rooted_body,
+                                                  fact.rooted_line, fact.rooted_unlabelled] for fact in found]}
+
+
+def test_every_versions_row_facts_read_through_their_record_equal_their_direct_reading(monkeypatch, tmp_path):
+    git = Git(REPO)
+    judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
+    direct_facts = identity.node_facts
+    computed: list[str] = []
+
+    def counted(git, data, entry_id, registry):
+        computed.append(entry_id)
+        return direct_facts(git, data, entry_id, registry)
+
+    monkeypatch.setattr(identity, "node_facts", counted)
+
+    def compare() -> tuple[int, int]:
+        checked = held = 0
+        for registry in file_registries(git):
+            blobs = versions(git, registry.path)
+            read = git.read_objects(blobs)
+            seen: set[tuple[bytes, str]] = set()
+            for blob in blobs:
+                data = read[blob][1]
+                for row in table_of(data, registry).rows:
+                    piece = data[row.start:row.end]
+                    computed.clear()
+                    found = CitationJudge._computed_facts(judge, piece, row.key, registry)
+                    expected = facts_value(direct_facts(git, piece, row.key, registry))
+                    assert found == expected, (
+                        f"{registry.path} at blob {blob}, row {row.key}: the facts read through the row-facts record "
+                        f"differ from the row's direct reading:\n{found}\n!=\n{expected}")
+                    again = (piece, row.key) in seen
+                    assert computed == ([] if again else [row.key]), (
+                        f"{registry.path} at blob {blob}, row {row.key}: read {len(computed)} time(s), where a row an "
+                        f"earlier version held is read from its record and any other row once")
+                    seen.add((piece, row.key))
+                    checked += 1
+                    held += again
+        return checked, held
+
+    checked, held = gitio.serve(compare)
+    assert checked > held > 0, f"{checked} row(s) compared, {held} read from a record: nothing was shared"
+
+
+def test_the_row_facts_record_separates_the_entry_and_the_root_level(tmp_path):
+    """The same bytes read as another entry's row, or under a Row form of another root level, are no record's: each
+    answer equals its direct reading."""
+    git = Git(REPO)
+    registry = next(registry for registry in file_registries(git) if registry.rows.on == "heading")
+    judge = SimpleNamespace(git=git, index=DerivedIndex(tmp_path, build="history-test"))
+    prefix = registry.prefix
+    piece = f"## {prefix}-7 — a row\n\n### A section\n\nbody\n\n#### Deeper\n\ntext\n".encode("utf-8")
+    deeper = replace(registry, rows=replace(registry.rows, level=registry.rows.level + 1))
+    readings = [(f"{prefix}-7", registry), (f"{prefix}-8", registry), (f"{prefix}-7", deeper)]
+
+    def read() -> list[tuple[dict, dict]]:
+        return [(CitationJudge._computed_facts(judge, piece, entry, declared),
+                 facts_value(identity.node_facts(git, piece, entry, declared))) for entry, declared in readings]
+
+    answers = gitio.serve(read)
+    for (entry, declared), (found, expected) in zip(readings, answers):
+        assert found == expected, f"{entry} at root level {declared.rows.level}: {found} != {expected}"
+    assert len({repr(expected) for _, expected in answers}) == len(readings), \
+        f"the readings do not differ, so the test separates nothing: {answers}"
