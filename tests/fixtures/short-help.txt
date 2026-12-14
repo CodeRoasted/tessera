@@ -26,6 +26,7 @@ Now and then:
   draft      draft every act of a branch, shared only once validated
   registry   move a registry's files, or migrate them to a new form
   ledger     reset, purge or restore a ledger, once you type the registry's key
+  kb         export one view of the knowledge base at a commit, or print a file
   system     what editors, agents, shells, the commit hook and CI run
 
 tessr help --all lists every command; tessr <command> -h describes one.

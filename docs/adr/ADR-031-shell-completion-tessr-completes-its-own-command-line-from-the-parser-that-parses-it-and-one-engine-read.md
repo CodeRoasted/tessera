@@ -158,21 +158,22 @@ needs it.
 The operands of the build at this record's base, kind by kind:
 
 - `choice`: `init --preset`, `system completion <shell>`, `system mcp <action>`, `system hint --hook`, `ledger reset
-  --unknown`, `brief --list` (`cites`, `cited-by`, `outside-policy`, ADR-10's order), every
-  `--color`;
+  --unknown`, `brief --list` (`cites`, `cited-by`, `outside-policy`, ADR-10's order), `find --kind` and
+  `find --order` (ADR-36.2.3), every `--color`;
 - `files`: `adopt <path>…`, `relink <id> <path>`'s path, `check --propose`, `check --path` (ADR-32.2.10), `mint
-  --in`, `registry move --path`, `setup agents --edit` and `--leave` (ADR-26.2.24.4);
+  --in`, `registry move --path`, `setup agents --edit` and `--leave` (ADR-26.2.24.4), `kb export --policy` and
+  `--out`, `kb text <file>` (ADR-30.2.8), `kb import <file>` (ADR-30.2.7; amended on 2026-12-14);
 - `code`: `check --code` (ADR-32.2.10);
 - `explained`: `explain <word>` (ADR-32.2.7). It is the one kind that folds case, against section 2.4's byte-for-byte
   rule, because the command it completes compares by slug: `tessr explain stam` proposes `Stamp`, the alias
   `tessr explain stamp` answers by;
-- `folders`: `setup declare <path>`;
+- `folders`: `setup declare <path>`, and `--kb` on `system mcp` and `kb import` (ADR-30.2.7; amended on 2026-12-14);
 - `files`, too: `setup declare --debt`, `--fix`, `--history` and `--exclude` (ADR-26.2.25.3; built on 2026-11-20), each
   naming a folder or a file the declaration brings findings into, or a pattern written from one, so the shell
   completes the path and the user types any `**`; no engine read, since the folders that need an answer are known only
   once the debt is computed;
 - `registry`: `status <registry>`, `mint <registry>`, `setup detect <registry>…`, `registry move|migrate
-  <registry>`, `ledger reset <registry>`, `setup converge --new-ledger` (ADR-2.2);
+  <registry>`, `ledger reset <registry>`, `setup converge --new-ledger` (ADR-2.2), `find <registry>`;
 - `entry`: `retire <id>`, `relink <id>`, `ledger restore <id>`;
 - `address`: `resolve <address>`, `fix confirm <address>…`;
 - `term`: `brief <term>`, `retire --by`;
@@ -180,7 +181,8 @@ The operands of the build at this record's base, kind by kind:
 - `pair`: `fix renumber <from>=<to>…`;
 - `tree`: every `--tree`;
 - `none`: every other operand and value: a title, a reason, a template, a new key, prefix or alias, a number, a
-  digest, a commit of a Ledger, a client name, the text of `system hint`, `system complete`'s words; and every typed
+  digest, a commit of a Ledger, a client name, the text of `system hint`, `system complete`'s words, a view's name
+  (`kb export <view>`); and every typed
   confirmation of a red button, `ledger reset|purge|restore --confirm`, `--digest`, and `ledger purge <registry>`,
   the key of a Registry no longer declared. A typed key exists so that a red button is applied by a person who typed
   what it destroys (ADR-26.2.9); a Tab would type it for them.

@@ -10,7 +10,8 @@ What it removes, each read by the plan and listed:
   deleted, since the block was all it held; a block whose text is not the one this build writes is kept, as is a file
   whose bytes are not, and each is named as kept. Every change to a tracked file is staged;
 - in the clone: each hook whose bytes are the fixed script `tessr setup hooks` writes, every ref under
-  `refs/tessera/` but the witness, which only Local mode holds there, and `$GIT_DIR/tessera/` when it holds more than an engine's own files (the client deletes it once
+  `refs/tessera/` but the witness and the repository's fingerprint (`ledger.IDENTITY_REF`, ADR-30.2.1: it names the
+  repository, not its numbering), which only Local mode holds there, and `$GIT_DIR/tessera/` when it holds more than an engine's own files (the client deletes it once
   the engine has stopped);
 - on the remote, in one atomic push judged by the `ls-remote` read-back: every `refs/tessera/alloc/*`,
   `refs/tessera/reset/*` and `refs/tessera/floor/*` ref, and the witness `refs/tessera/cleared`, created, or advanced
@@ -455,7 +456,8 @@ class Clear:
         else:
             lines = fetchlines.tesseras(self.git)
             runtime = self._runtime()
-            local = {name: oid for name, oid in self.git.refs("refs/tessera/").items() if name != ledger.CLEARED_REF}
+            local = {name: oid for name, oid in self.git.refs("refs/tessera/").items()
+                     if name not in (ledger.CLEARED_REF, ledger.IDENTITY_REF)}
             if state is not None and state.local_mode:
                 local = {name: oid for name, oid in local.items() if not name.startswith(REMOTE_PREFIXES)}
         witness = None

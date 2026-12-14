@@ -50,7 +50,7 @@ from ..documents.anchors import heading_anchors
 from ..documents.destinations import redirect
 from ..documents.markdown import parse as parse_markdown, split_lines
 from ..documents.forms import SAME, DocumentForm, node_table, outline, root_title, supported_pair
-from ..documents.shapes import GRANTED, FieldLine, fields_of, skeleton
+from ..documents.shapes import GRANTED, HEADINGS_OPEN, FieldLine, fields_of, skeleton
 from ..foundation.continuation import continued
 from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnostic, TesseraError, fail, operand,
                                  from_folder, quoted, sent)
@@ -66,7 +66,7 @@ from ..citations import naming
 from ..foundation.wire import coordinate_text, ledger_digest, marked
 from ..registries import (adoption, converge, drafted, drafts, fetchlines, ledger, moves as movesfile,
                           names as naming_rows)
-from ..registries.granted import committer_day
+from ..registries.granted import committer_day, committer_instant
 from ..registries.allocator import (Allocator, ConvergenceRefusal, Fetched, First, Granted, Minted, Pace,
                                     Wanting, nobody_told)
 from ..registries.allocator import advance as allocator_advance, advances as allocator_advances
@@ -76,7 +76,7 @@ from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
-                                head_commit)
+                                head_commit, is_shallow)
 from .connections import capacity
 
 if TYPE_CHECKING:
@@ -1377,6 +1377,32 @@ def _address_forms(registry: Registry) -> list[dict[str, Any]]:
     if registry.form is None:
         return forms + [{"form": "default"}]
     return forms + [{"form": "label", **rule.to_json()} for rule in registry.form.labels]
+
+
+def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
+    """What a Registry declares that a reader of its entries reads (`kinds`' `declared`, ADR-30.2.1, RUL-198): its
+    Registry form, `file_name` its file-name template for a Directory registry and `rows` its Row form for a File
+    registry, each `null` for the other, the Global registry's `rows` the table column of its names and of their
+    aliases; its Entry shape's `headings`, its
+    `sections`, each with its `label`, `title` and `required`, and its `fields`, each with its `name`, `value`,
+    `values`, `cites` and `required`, an undeclared shape reading as the open one with none of either; and
+    `cite_policy`, the one key of its declaration the Citation grammar reads that this build declares (ADR-4.2), as
+    declared or its default."""
+    if isinstance(registry, GlobalRegistry):
+        return {"file_name": None, "rows": {"on": rowform.TABLE, "column": registry.column, "aliases": registry.aliases},
+                "headings": HEADINGS_OPEN, "sections": [], "fields": [], "cite_policy": registry.cite_policy}
+    rows, shape = registry.rows, registry.shape
+    return {"file_name": None if registry.is_file else registry.template.source,
+            "rows": None if rows is None else {"on": rows.on, "level": rows.level, "syntax": rows.syntax,
+                                               "column": rows.column, "key": rows.key,
+                                               "title_column": rows.title_column},
+            "headings": shape.headings if shape is not None else HEADINGS_OPEN,
+            "sections": [{"label": rule.label, "title": rule.title, "required": rule.required}
+                         for rule in (shape.sections if shape is not None else ())],
+            "fields": [{"name": rule.name, "value": rule.value, "values": list(rule.values),
+                        "cites": list(rule.cites), "required": rule.required}
+                       for rule in (shape.fields if shape is not None else ())],
+            "cite_policy": registry.cite_policy}
 
 
 def _proposed_path(propose: Any) -> str:
@@ -2681,7 +2707,7 @@ class Service:
             registries.append({"registry": key, "prefix": registry.prefix, "title": registry.title,
                                "lifetime": registry.lifetime, "storage": registry.kind, "path": registry.path,
                                "counter": head.counter if head is not None else None, "counts": counts,
-                               "forms": _address_forms(registry)})
+                               "forms": _address_forms(registry), "declared": _declared(registry)})
         if state.names is not None:
             names = state.names
             head = heads.get(names.key)
@@ -2690,7 +2716,7 @@ class Service:
             registries.append({"registry": names.key, "prefix": names.prefix, "title": names.title,
                                "lifetime": DURABLE, "storage": "global", "path": ", ".join(names.files),
                                "counter": None if head is None or head.projected else head.counter, "counts": counts,
-                               "forms": [{"form": "id"}], "global": True})
+                               "forms": [{"form": "id"}], "declared": _declared(names), "global": True})
         return registries
 
     def registry_entries(self, key: str, tree_label: str, offset: int, refresh: Refresh | None = None) -> dict[str, Any]:
@@ -2779,11 +2805,21 @@ class Service:
         read once, by one reading (`checking.Reach`): `check` judges that reading first, its findings the citations'
         codes, its foreign verdicts the foreign citations' and its stamp the graph's; the heads it was judged against,
         the `kinds` rows and `ledger_digest` all come from that one view. A tree whose judgement `check` stops before
-        C4 is refused with its findings. It never fetches and writes nothing but the Derived index."""
+        C4 is refused with its findings. It never fetches and writes nothing but the Derived index.
+
+        The answer is a function of the commit and of what the clone fetched, never of the clone's depth or of a
+        clock (ADR-30.2.1, second amendment of 2026-12-13): **every shallow clone is refused** `E-CHECK-SHALLOW`, one
+        cut at the horizon its configuration declares included, which `check` judges as a full one, since an ended
+        Entry's last text lies past the boundary; `committed` is the commit's own committer date, `null` for a tree
+        that is no commit; `verdict` the exit and the count of findings of the one judgement the answer reads;
+        `identity` the repository's fingerprint as the clone holds it (`ledger.identity_ref`), fetched with the
+        ledgers; and each `kinds` row's `ledger` the Ledger head `ledger_digest` was computed from."""
         reach = checking.Reach(self.git, self.index, tree_label, self._cache, self._ledgers_read)
         outcome = checking.run(self.git, self.index, tree_label, False, self._cache, self._ledgers_read, reach=reach)
         if reach.stop is not None:
             raise TesseraError(outcome.errors)
+        if is_shallow(self.git):
+            raise TesseraError(checking.shallow_refusal(self.git, tree_label, None).errors)
         tree, state, configuration = self._configured(reach)
         coordinate = outcome.coordinate
         projection = reach.projection
@@ -2792,10 +2828,15 @@ class Service:
         view = reach.ledgers
         graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
         untracked = [item.link for item in outcome.untracked_links or []]
+        kinds = [{**row, "ledger": view.refs.get(row["registry"])}
+                 for row in self._kind_rows_in(state, projection.heads)]
         return {"format": knowledge.FORMAT, "coordinate": coordinate, "configuration": configuration,
                 "ledger_digest": ledger_digest({key: view.refs.get(key) for key in state.ledger_keys()}),
-                "fetched": None, "kinds": self._kind_rows_in(state, projection.heads),
-                **knowledge.answer(graph, outcome.errors, untracked, outcome.foreign)}
+                "fetched": None,
+                "committed": committer_instant(self.git, tree.commit) if tree.kind == "commit" else None,
+                "verdict": {"exit": outcome.exit, "findings": len(outcome.errors)},
+                "identity": ledger.read_identity(self.git, ledger.identity_ref(state.remote)),
+                "kinds": kinds, **knowledge.answer(graph, outcome.errors, untracked, outcome.foreign)}
 
     # -- the LSP door's reads (UGD-21) ---------------------------------------------------------
 
@@ -3859,6 +3900,64 @@ class Service:
         moved = self._fetch_all(located, "tessr system fetch", repair=True)
         state, configuration, _ = self._fetched_configuration()
         return {**rebuilt, **moved.answer(state.ledger_keys()), "configuration": configuration}
+
+    def identity(self) -> dict[str, Any]:
+        """`tessr system identity` (`POST /v1/identity`, ADR-30.2.1): the repository's fingerprint, created once and
+        answered ever after. With a remote, the fingerprint is the remote's: one `git fetch` of its ref into this
+        clone's view (`ledger.identity_refspec`), which a remote that holds none answers with nothing; where it holds
+        none, a commit of 32 bytes of the system's randomness (`ledger.build_identity`) is pushed create-only, leased
+        to no ref, and a push another clone's creation beat is answered with the one the remote holds, read by a
+        second fetch. In Local mode the ref is the clone's own, created by one `git update-ref` that fails where it
+        exists. `created` says whether this run made it. It is a write: it reads the Desired state first, so while a
+        schema bump is in flight it is refused with the bump's `next:` as every writer is (RUL-208), and in a tree
+        that drafts every act the creation is refused `E-DRAFT-SHARED` before anything is written
+        (`moves.guard_shared`); a fingerprint that exists is answered there too, since reading it shares nothing. It
+        never moves or deletes the ref: a remote whose ref names no fingerprint commit (`ledger.read_identity`) is
+        refused, and left as it is."""
+        state = self.desired()
+        ref = ledger.identity_ref(state.remote)
+        again = "tessr system identity"
+        held = self._identity_read(state, again)
+        if held is not None:
+            return {"identity": held, "created": False}
+        if self.git.refs(ref).get(ref) is not None:
+            raise self._identity_unreadable(state, ref)
+        movesfile.guard_shared(self.git, again, state)
+        built = ledger.build_identity(self.git, os.urandom(32))
+        built.write(self.git)
+        if state.local_mode:
+            made = self.git.run("update-ref", "--stdin",
+                                input_bytes=f"create {ledger.IDENTITY_REF} {built.commit}\n".encode("ascii"))
+        else:
+            made = self.git.run("push", "--porcelain", f"--force-with-lease={ledger.IDENTITY_REF}:", state.remote,
+                                f"{built.commit}:{ledger.IDENTITY_REF}")
+        held = self._identity_read(state, again)
+        if held is not None:
+            return {"identity": held, "created": made.returncode == 0 and held == built.commit}
+        if self.git.refs(ref).get(ref) is not None:
+            raise self._identity_unreadable(state, ref)
+        refusal = gitio.push_refusal(made, None if state.local_mode else state.remote)
+        raise fail(refusal.code, ledger.IDENTITY_REF, "the fingerprint could not be written; the repository holds none",
+                   f"{ledger.IDENTITY_REF} created", refusal.words, refusal.next)
+
+    def _identity_read(self, state: DesiredState, again: str) -> str | None:
+        """The fingerprint where it lives, read now: with a remote, fetched into this clone's view, pruning the view
+        of one the remote no longer holds; in Local mode, the clone's own ref. None where there is none."""
+        if not state.local_mode:
+            fetched = self.git.run("fetch", "--prune", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
+                                   state.remote, ledger.identity_refspec(state.remote))
+            if fetched.returncode != 0:
+                raise _unreached(state.remote, "fetching the repository's fingerprint failed", fetched, again)
+        return ledger.read_identity(self.git, ledger.identity_ref(state.remote))
+
+    def _identity_unreadable(self, state: DesiredState, ref: str) -> TesseraError:
+        where = "this clone" if state.local_mode else f"the remote {state.remote}"
+        return fail("E-ALLOC-REMOTE", ledger.IDENTITY_REF,
+                    f"{ledger.IDENTITY_REF} of {where} names no fingerprint commit, and no command of Tessera's "
+                    "wrote it so", "a commit with no parent whose tree holds one file of 64 hexadecimal digits",
+                    f"{self.git.refs(ref)[ref]}",
+                    f"see what it names, and delete it by hand if it names nothing you keep: git cat-file -p "
+                    f"{self.git.refs(ref)[ref]}; then run it again: tessr system identity")
 
     def _fetched_configuration(self) -> tuple[DesiredState, dict[str, Any], bool]:
         """The configuration a fetch reads once it has fetched (RUL-208, point 2): the Desired state, its configuration

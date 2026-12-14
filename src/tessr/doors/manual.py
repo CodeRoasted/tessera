@@ -38,7 +38,8 @@ SUGGESTED = 5
 NEAR_EDITS = 2
 UNKNOWN_NEXT = "list every word and code tessr explains: tessr explain"
 _CODE_SPAN = re.compile(r"(`+)(.+?)\1")
-_HEADING = re.compile(r"^# ([A-Z][A-Z0-9]*-[0-9]+) — (.+)$")
+_HEADING = re.compile(r"^# ([A-Z][A-Z0-9]*-(?:draft-[0-9a-f]{6}-[1-9][0-9]*|[0-9]+)) — (.+)$")
+"""An entry's heading, its id final or the Provisional id a drafted mint printed (ADR-34.2.9)."""
 SECTION = re.compile(r"^## ([0-9]+)\. (.*)$")
 EXITS = re.compile(r"^(.*?) {2}# exits ([0-9]+)$")
 SETUP = "Setup"

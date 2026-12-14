@@ -1,7 +1,7 @@
 ---
 name: tessera
 license: MIT-0
-description: "Create, cite and check this repository's numbered documents (Acceptance criteria, Architecture decision records, User cases, Command examples, Rulings, User guide, User guide in depth, Names) through tessr. Use whenever a new entry is needed, before citing an id, and when a tessr command refuses."
+description: "Create, cite and check this repository's numbered documents (Acceptance criteria, Architecture decision records, User cases, Command examples, Knowledge base guide, Rulings, User guide, User guide in depth, Names) through tessr. Use whenever a new entry is needed, before citing an id, and when a tessr command refuses."
 ---
 
 # Tessera: create, cite and check
@@ -40,6 +40,7 @@ description: "Create, cite and check this repository's numbered documents (Accep
 | `adr` | `ADR` | Architecture decision records | `docs/adr` |
 | `cases` | `UC` | User cases | `src/tessr/manual/cases` |
 | `examples` | `EX` | Command examples | `src/tessr/manual/examples` |
+| `kb-guide` | `KBG` | Knowledge base guide | `docs/kb-guide` |
 | `rulings` | `RUL` | Rulings | `docs/rulings.md` |
 | `user-guide` | `UG` | User guide | `docs/user-guide` |
 | `user-guide-depth` | `UGD` | User guide in depth | `docs/user-guide-depth` |
