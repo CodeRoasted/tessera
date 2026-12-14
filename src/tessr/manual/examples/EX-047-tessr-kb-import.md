@@ -1,4 +1,4 @@
-# EX-draft-c6971f-2 — tessr kb import
+# EX-47 — tessr kb import
 
 ## 1. Setup
 

@@ -1,4 +1,4 @@
-# EX-draft-c6971f-1 — tessr kb verify
+# EX-46 — tessr kb verify
 
 ## 1. Setup
 
