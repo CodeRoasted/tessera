@@ -6,13 +6,12 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
 from support.kb import FIXTURES, graph, public, sha256, unzipped
-from support.world import REPO, write_lf
+from support.world import REPO, run_bounded, write_lf
 from tessr.foundation.wire import ledger_digest
 
 GOLDEN = FIXTURES / "view-public-redact.manifest.json"
@@ -41,7 +40,7 @@ def exported(directory: Path, policy: str, env: dict[str, str], clock: str) -> b
     directory.mkdir()
     write_lf(directory / "views.toml", policy)
     program = CLOCK.format(seconds=CLOCKS[clock])
-    done = subprocess.run([sys.executable, "-c", program, str(FIXTURES / "view.graph.json")],
+    done = run_bounded([sys.executable, "-c", program, str(FIXTURES / "view.graph.json")],
                           cwd=directory, capture_output=True, encoding="utf-8",
                           env={**os.environ, **env, "PYTHONPATH": str(REPO / "src")})
     assert done.returncode == 0, done.stderr

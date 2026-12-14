@@ -7,11 +7,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 
 import pytest
 
 from support.kb import graph, public, sha256, unzipped
+from support.world import run_bounded
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def test_ac327_unzip_alone_prints_the_text_and_each_root_stands_after_its_header
     alone = tmp_path / "path"
     alone.mkdir()
     (alone / "unzip").symlink_to(shutil.which("unzip"))
-    done = subprocess.run(["unzip", "-p", str(written.file), "text.md"], capture_output=True,
+    done = run_bounded(["unzip", "-p", str(written.file), "text.md"], capture_output=True,
                           env={**os.environ, "PATH": str(alone)})
     assert done.returncode == 0 and shutil.which("git", path=str(alone)) is None, done.stderr
     assert done.stdout == written.members()["text.md"]
