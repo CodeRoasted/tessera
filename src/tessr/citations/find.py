@@ -574,7 +574,7 @@ def parsed(body: dict[str, Any], rows: list[dict[str, Any]], slugs: str, source:
                                "no registry, with a filter")
         return Query(None, plan=True)
     key = row["registry"]
-    table = bool(row.get("global")) or (row["declared"]["rows"] or {}).get("on") == TABLE_ROWS
+    table = (row["declared"]["rows"] or {}).get("on") == TABLE_ROWS
     numbers_text = _string(filters["n"], "n") or ""
     numbers = _ranges(numbers_text, "--n") if numbers_text else None
     title = _string(filters["title"], "title")
