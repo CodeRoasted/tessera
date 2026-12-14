@@ -20,7 +20,10 @@ The file is a zip of five members, in this order:
 Beside the file, the export writes its `manifest.json` again, as `<name>.manifest.json`, for you to sign or publish
 apart.
 
-Two exports of the same commit with the same policy file give the same bytes. No member holds the time of the export.
+Two exports of the same commit with the same policy file give the same members, byte for byte, so the same content
+identity on every machine. The zip's own bytes, and so the file's SHA-256, are the same where the deflate library is
+the same: a Python built on zlib-ng may compress them differently. To check a file built elsewhere, compare its
+content identity, which `tessr kb verify` prints. No member holds the time of the export.
 While the view withholds nothing, each shown Entry also lists its citers outside every Entry's document, by path and
 line; while it withholds anything, it lists none.
 
