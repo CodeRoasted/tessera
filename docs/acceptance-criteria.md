@@ -13818,7 +13818,22 @@ engine's answer over a knowledge folder holding that file and the same trust fil
   `E-KB-MERGE`; a team with no `key` and a key the schema does not read, `E-KB-TRUST`;
 - with a third part `team` (AC-578): merging `app` and `lib`, then merging that file with `team`; merging
   `lib` and `team` and adding `app`; merging `app` and `team` and adding `lib`; and merging the three at once, give
-  one content identity; the inner merge's `home` is not inherited.
+  one content identity; the inner merge's `home` is not inherited;
+- (amended on 2026-12-14; decided, not built) run in the folder with no `--out`, the merge is refused `E-CLI-USAGE`,
+  naming both paths, and writes no file; run with no folder inside a clone of the view fixture, it is refused
+  `E-KB-IN-CLONE`;
+- (amended on 2026-12-14; decided, not built) `lib` and `lib-later`, the second renamed `later`, both marked
+  `same_repository = true`, merged into `inner.kb.zip`, then `inner.kb.zip` merged with `app`: exit 1, `E-KB-MERGE`,
+  two parts of scope `lib`. With `[files."inner.kb.zip".parts.later] scope = "later"`, and `same_repository = true`
+  under both `parts.lib` and `parts.later`, it exits 0;
+- (amended on 2026-12-14; decided, not built) `inner.kb.zip`, with no signature files, merged with nothing else under
+  a trust file that pins no key and marks it `trusted = true`. The trust file also carries the rename and the two
+  `same_repository = true` of the case above, without which its two parts of scope `lib` are refused as there:
+  exit 0. Each part's `key` is `null`, each
+  `manifest.json.sig` member equals the input's, and `tessr kb verify --json --trust` names each part's `publisher`
+  `trusted`. Without `--trust`, `publisher` is `null`. The record's keys are `file`, `sha256`, `identity`, `format`,
+  `merger_version`, `home` and `parts`, and each part's are `scope`, `exported_as`, `identity`, `commit`,
+  `committed`, `view`, `withholds` and `publisher`.
 
 ## AC-572 — A foreign citation resolves at the cited commit, or at another commit whose cited text and state are byte-equal, and is otherwise marked changed with both commits
 
@@ -13826,7 +13841,8 @@ Decided, not built: the merge of the second floor.
 
 On the merge fixture:
 
-- `tessr kb merge` over a folder holding `app.kb.zip` and `lib.kb.zip`: `bindings.jsonl` holds one line per open foreign Citation of `app.kb.zip`,
+- `tessr kb merge` over a folder holding `app.kb.zip` and `lib.kb.zip`: `bindings.jsonl` holds one line per open
+  foreign Citation of `app.kb.zip` its export verified,
   the two of `lib::DEC-1` and the one of `lib::DEC-2`, each `verdict` `verified`, `target` `lib`, `cited_commit` and
   `target_commit` both `lib.kb.zip`'s commit; over the merged file, `brief <scope>::ADR-1` lists those
   citations with their target in `lib`;
