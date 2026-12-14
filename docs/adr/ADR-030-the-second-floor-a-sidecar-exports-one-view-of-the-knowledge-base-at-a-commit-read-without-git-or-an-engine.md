@@ -658,6 +658,32 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   computed by the engine's code from the roots the file shows, so the title, near and unresolved classes are served,
   and over a view that withholds nothing the answer equals the clone's. A withheld node or name is never an item, and
   no table reads a byte the view does not serve.
+  *Amended* on 2026-12-14 (decided): **how the hint reads a span over an import.**
+  - **A written form is read first and looked up last.** A padded span and a span in a former prefix are rewritten by
+    the grammar the file carries, as in the clone; only the Address the rewrite gives meets the file. When the file
+    holds its node, the item is the clone's, the padded and the former-prefix `did you mean` included; when it does
+    not, the span's `unresolved` item gives `E-KB-ABSENT`'s reason. So each item of `kinds` gains, in `declared`,
+    `former`: the Registry's former prefixes (ADR-1.2) in byte order, a field added, so the format stays. Without
+    it, an import says "no registry here has the prefix DN" of a prefix its Registry had, which is false.
+  - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
+    the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
+    are the stated difference. The items of every other span stay inside the equality.
+  - **A foreign Address**, `<scope>::<Address>`, is an item of class `address` when a served part of that scope holds
+    its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
+    resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item,
+    as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
+    A clone that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and
+    that is a second stated difference.
+  - **A card** joins the title table by its title and is matched by its Address and its title; it holds no text, so
+    it adds no token set and counts in no document frequency, and it holds no name, so no name matches it.
+  - **The hook reads the folder too.** Outside a clone, `tessr system hint --hook` finds the knowledge folder as
+    every command does and asks for the part's tree, `default`, never `worktree`, which an import refuses
+    `E-KB-TREE`. The Deploy template sets `TESSR_KB_DIR` for the agent (section 2.7), so the plugin's hook reads the
+    folder the door serves.
+  - **What breaks if this is wrong.** A former prefix or a padding read as unknown tells an agent that an Address it
+    remembers correctly does not exist. A near item for an Address the file does not hold would make two "not here"
+    answers differ by their argument. A hook that asks for `worktree` prints nothing in the one environment of
+    AC-576 that runs the plugin.
 - **`find` over an import is the engine's** (ADR-36.2.10), over the roots and fields the file shows, under the one work
   budget ADR-36 states for both sources.
 - **A card has an answer.** An Address `allow` keeps as a card answers `resolve` and `brief` with the card's fields and
@@ -790,6 +816,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     storage's own credentials, which Tessera never reads; places a `trust.toml` the deployment holds, never one
     downloaded beside the files, since whoever writes the storage would then choose the keys; installs `tessr`; and
     starts the agent with Tessera's MCP server, `tessr system mcp --kb <folder>`, and for Claude Code its plugin.
+    *Amended* on 2026-12-14 (decided): the agent starts with `TESSR_KB_DIR` naming the folder, so the plugin's hook
+    and any `tessr` the agent runs read the folder the door serves.
 - **What breaks if this is wrong.** A trust file downloaded with the files trusts whatever the storage holds. A cache
   keyed by file names serves yesterday's knowledge under today's file. An import that stops at its first refused file
   takes every team's knowledge down for one team's expired key; one that drops it without a word answers as if the
