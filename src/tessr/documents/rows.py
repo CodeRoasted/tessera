@@ -16,10 +16,15 @@ the ledger locator `#<key>`; refusals are `E-FORM-ROWS`, located at `<path>:<lin
 
 from __future__ import annotations
 
+import hashlib
 import re
+import threading
 from bisect import bisect_right
+from collections import OrderedDict
 from dataclasses import dataclass
+from typing import Any
 
+from ..foundation.gitio import failed
 from ..foundation.slug import slug
 from .forms import FormError
 from .markdown import (Block, SourceLine, TopHeadings, cells_under, parse, plain_text, split_lines, table_rows,
@@ -234,18 +239,16 @@ def _last_line(source: list[SourceLine], first: int, end: int) -> int:
     return end
 
 
-def _heading_rows(document: TopHeadings, data: bytes, form: RowForm, prefixes: tuple[str, ...],
-                  others: re.Pattern[str] | None, slugs: str) -> RowTable:
-    """Heading rows; a row's key and title are read within its own bytes (ruled after items 1-2), so
-    a link reference definition outside the row does not apply inside it. Those definitions are read, by a parse of
-    the row's bytes, only for a heading holding a `[`: a heading with none opens no link, so no definition applies."""
-    pattern = _syntax_pattern(form.syntax, prefixes)
-    headings = document.headings
+def _opened_rows(document: TopHeadings, form: RowForm) -> tuple[list[tuple[Block, str, int, int]], list[int],
+                                                                   list[FormError]]:
+    """The headings of `document` that open a heading row of `form`, each with its raw text and where it is written;
+    every line a row ends before (an opening, or a heading of a lower level after the first row); and the refusal of
+    each such lower heading."""
     errors: list[FormError] = []
     opened: list[tuple[Block, str, int, int]] = []
     boundaries: list[int] = []
     started = False
-    for block in headings:
+    for block in document.headings:
         line, column, raw = _heading_position(block)
         if block.level == form.level:
             started = True
@@ -257,25 +260,93 @@ def _heading_rows(document: TopHeadings, data: bytes, form: RowForm, prefixes: t
                                       "without opening one", f"after the first row, headings of level {form.level} "
                                       "or deeper", f"a level-{block.level} heading",
                                       f"make it a level-{form.level} row heading, or a deeper heading inside a row"))
+    return opened, boundaries, errors
+
+
+def _row_span(document: TopHeadings, boundaries: list[int], block: Block) -> tuple[int, int, int]:
+    """The last line of the row `block` opens, its blank lines at the end aside, and the byte offsets of its start and
+    of its end (`boundaries`, `_opened_rows`)."""
+    later = bisect_right(boundaries, block.start_line)
+    end = boundaries[later] - 1 if later < len(boundaries) else len(document.source)
+    last = _last_line(document.source, block.start_line, end)
+    return last, document.source[block.start_line - 1].start, document.source[last - 1].end_with_newline
+
+
+HEADING_READS = 65536
+"""How many heading readings the engine keeps (`_heading_read`), the least recently read dropped first."""
+
+
+class _HeadingReads:
+    """What each row heading reads as (`_heading_read`), by its raw text, the bytes of its row where the text holds
+    a `[`, and the declaration that reads it; the least recently read dropped first past `HEADING_READS`. A function
+    of its key alone, so it is kept across requests, as `markdown.top_headings`' segments are; nothing is kept once
+    the request's object reader has failed (ADR-29.2.2)."""
+
+    def __init__(self) -> None:
+        self._items: OrderedDict[tuple[Any, ...], tuple[int | None, str, str, str | None]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple[Any, ...]) -> tuple[int | None, str, str, str | None] | None:
+        with self._lock:
+            found = self._items.get(key)
+            if found is not None:
+                self._items.move_to_end(key)
+            return found
+
+    def keep(self, key: tuple[Any, ...], found: tuple[int | None, str, str, str | None]) -> None:
+        if failed():
+            return
+        with self._lock:
+            self._items[key] = found
+            while len(self._items) > HEADING_READS:
+                self._items.popitem(last=False)
+
+
+_HEADING_READS = _HeadingReads()
+
+
+def _heading_read(raw: str, row: bytes | None, pattern: re.Pattern[str], others: re.Pattern[str] | None,
+                  slugs: str) -> tuple[int | None, str, str, str | None]:
+    """What a row heading of raw text `raw` reads as: its number (None for an unnumbered row), its title, its key, and
+    the other registry's id it starts with (the row is then refused, and the rest is empty), else None. Its plain
+    text is read within its row's bytes (`row`), so a link reference definition outside the row does not apply inside
+    it; `row` is given only for a heading holding a `[`, since a heading with none opens no link and no definition
+    applies to it: its reading is then a function of `raw` and of the declaration alone. Kept by those
+    (`_HEADING_READS`), the row's bytes by their SHA-256 where it is given."""
+    key = (raw, None if row is None else hashlib.sha256(row).digest(), pattern.pattern,
+           None if others is None else others.pattern, slugs)
+    found = _HEADING_READS.get(key)
+    if found is not None:
+        return found
+    text = plain_text(raw, parse(row).refmap if row is not None else {})
+    match = pattern.match(text)
+    if match is not None:
+        found = (int(match.group("id").rsplit("-", 1)[1]), match.group("title") if "title" in pattern.groupindex
+                 else "", match.group("id"), None)
+    elif others is not None and (foreign := others.match(text)) is not None:
+        found = (None, "", "", foreign.group(0))
+    else:
+        found = (None, text, slug(text, slugs), None)
+    _HEADING_READS.keep(key, found)
+    return found
+
+
+def _heading_rows(document: TopHeadings, data: bytes, form: RowForm, prefixes: tuple[str, ...],
+                  others: re.Pattern[str] | None, slugs: str) -> RowTable:
+    """Heading rows; a row's key and title are read within its own bytes (ruled after items 1-2), so
+    a link reference definition outside the row does not apply inside it (`_heading_read`)."""
+    pattern = _syntax_pattern(form.syntax, prefixes)
+    opened, boundaries, errors = _opened_rows(document, form)
     rows: list[FileRow] = []
     for block, raw, line, column in opened:
-        later = bisect_right(boundaries, block.start_line)
-        end = boundaries[later] - 1 if later < len(boundaries) else len(document.source)
-        last = _last_line(document.source, block.start_line, end)
-        start, stop = document.source[block.start_line - 1].start, document.source[last - 1].end_with_newline
-        text = plain_text(raw, parse(data[start:stop]).refmap if "[" in raw else {})
-        match = pattern.match(text)
-        if match is not None:
-            number = int(match.group("id").rsplit("-", 1)[1])
-            title = match.group("title") if "title" in pattern.groupindex else ""
-            key = match.group("id")
-        elif others is not None and others.match(text):
+        last, start, stop = _row_span(document, boundaries, block)
+        number, title, key, foreign = _heading_read(raw, data[start:stop] if "[" in raw else None, pattern, others,
+                                                    slugs)
+        if foreign is not None:
             errors.append(_rows_error(line, column, "a row heading starts with another registry's id",
-                                      f"a row of registry prefix {prefixes[0]}", others.match(text).group(0),
+                                      f"a row of registry prefix {prefixes[0]}", foreign,
                                       "move the row to its own registry, or reword the heading"))
             continue
-        else:
-            number, title, key = None, text, slug(text, slugs)
         rows.append(FileRow(key, number, title, block.start_line, last, start, stop, line, column, HEADING))
     return RowTable(tuple(rows), (), tuple(errors))
 
