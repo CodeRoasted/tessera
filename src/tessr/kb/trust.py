@@ -17,8 +17,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from .refusal import quoted, refused
-from .signature import public_key, verifies
+from .container import Piece
+from .signature import fingerprint, public_key, verifies
 from ..foundation.errors import TesseraError
+from ..foundation.scope import SCOPE_NAME
 
 SCHEMA = 1
 TOP = ("schema", "home", "not_before", "max_load_bytes", "teams", "files", "mcp")
@@ -142,13 +144,22 @@ def _file(reading: _Reading, name: str, value: Any) -> File:
     parts = {}
     for scope, part in reading.table(path + ("parts",), table.get("parts", {}), tuple(table.get("parts", {}))).items():
         held = reading.table(path + ("parts", scope), part, PART)
-        parts[scope] = Part(reading.typed(path + ("parts", scope, "scope"), held.get("scope"), str, "a string"),
+        parts[scope] = Part(_scope(reading, path + ("parts", scope, "scope"), held.get("scope")),
                             bool(reading.typed(path + ("parts", scope, "same_repository"), held.get("same_repository"),
                                                bool, "true or false")))
     return File(bool(reading.typed(path + ("trusted",), table.get("trusted"), bool, "true or false")),
-                reading.typed(path + ("scope",), table.get("scope"), str, "a string"),
+                _scope(reading, path + ("scope",), table.get("scope")),
                 bool(reading.typed(path + ("same_repository",), table.get("same_repository"), bool, "true or false")),
                 parts)
+
+
+def _scope(reading: _Reading, path: tuple[str, ...], value: Any) -> str | None:
+    """A part's new scope, refused unless it is a scope (ADR-33.2.1): a merged file names each part by it."""
+    scope = reading.typed(path, value, str, "a string")
+    if scope is not None and SCOPE_NAME.match(scope) is None:
+        raise reading.refuse(path, "the rename is no scope", "lowercase letters and digits, with inner -, 1 to 64 "
+                             "characters", quoted(scope), f"write {'.'.join(path)} as a scope")
+    return scope
 
 
 def _mcp(reading: _Reading, value: Any) -> dict[str, Any]:
@@ -252,11 +263,12 @@ def _date(text: str) -> bool:
 
 
 def publisher(trust: Trust, manifest_bytes: bytes, signature: bytes | None, scope: str | None,
-              file_name: str | None) -> str:
+              file_name: str | None, where: str | None = None) -> str:
     """Who the part whose `manifest.json` is `manifest_bytes` comes from (ADR-30.2.7, ADR-38.2.2): the first team, in
     the trust file's order, whose pinned key verifies `signature` and whose `scopes`, when given, hold `scope`, the
     part's scope as exported; else `trusted`, when `file_name` names a file of the folder that `[files."<name>"]`
-    marks `trusted = true`; else refused `E-KB-SIGNATURE`, naming the file or the part and why."""
+    marks `trusted = true`; else refused `E-KB-SIGNATURE`, naming why and `where` the part stands, else the file, else
+    the part by its scope."""
     verified = [name for name, team in trust.teams.items()
                 if signature is not None and verifies(team.key, manifest_bytes, signature)]
     for name in verified:
@@ -265,7 +277,8 @@ def publisher(trust: Trust, manifest_bytes: bytes, signature: bytes | None, scop
             return name
     if file_name is not None and file_name in trust.files and trust.files[file_name].trusted:
         return TRUSTED
-    where = file_name if file_name is not None else f"the part of scope {scope}"
+    if where is None:
+        where = file_name if file_name is not None else f"the part of scope {scope}"
     if signature is None:
         raise refused("E-KB-SIGNATURE", where, "the part carries no signature, and the trust file does not mark its "
                       "file trusted", "a signature by a key the trust file pins", "no signature",
@@ -292,3 +305,21 @@ def stale(trust: Trust, committed: str, name: str) -> TesseraError | None:
     return refused("E-KB-STALE", name, "the part's commit is older than the trust file's not_before",
                    f"committed on or after {trust.not_before}", committed if matched else f"no commit date: "
                    f"{quoted(committed)}", "download a newer file of that part, or move not_before back")
+
+
+def vouched(trust: Trust, piece: Piece, file_name: str | None, merged: bool, where: str) -> tuple[str, str | None]:
+    """Who the part `piece` comes from and the fingerprint of the key that verified it, None for a part read unsigned
+    (ADR-38.2.2), then held to `not_before`. `file_name` names its file when it stands in the trust file's folder,
+    where `trusted = true` vouches for the file: for every part of a merged file, signed or not; for one repository's
+    file, when no pinned key verifies it. Refused `E-KB-SIGNATURE` or `E-KB-STALE`, naming `where`."""
+    rules = trust.files.get(file_name) if file_name is not None else None
+    if merged and rules is not None and rules.trusted:
+        team, key = TRUSTED, None
+    else:
+        team = publisher(trust, piece.manifest_bytes, piece.signature, piece.manifest["stamp"]["scope"], file_name,
+                         where)
+        key = None if team == TRUSTED else fingerprint(trust.teams[team].key)
+    old = stale(trust, piece.manifest["stamp"]["committed"], where)
+    if old is not None:
+        raise old
+    return team, key

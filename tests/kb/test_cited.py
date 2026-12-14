@@ -1,5 +1,5 @@
 """A foreign Citation's `cited` digest reads the tree, never history (ADR-30.2.1, amended on 2026-12-14): the rule
-`knowledge.cited_digest` applies to a node as a brief gives it, whichever clone, shallow or full, gave the brief."""
+`kb.cited.cited_digest` applies to a node as a brief gives it, whichever clone, shallow or full, gave the brief."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from tessr.citations.knowledge import cited_digest
+from tessr.kb.cited import cited_digest
 
 
 def sha(held: dict) -> str:
@@ -65,3 +65,13 @@ def test_a_state_the_ledger_records_changes_the_digest_of_the_node_and_of_a_chai
                                              "superseded_by": [{"address": "DEC-1", "state": ended}]})
     assert cited_digest([], chained) != cited_digest([], {**chained, "superseded_by": [
         {"address": "DEC-1", "state": "bound", "title": "T"}]}), "an ended successor digests as an active one"
+
+
+def test_the_ledger_ends_the_digest_reads_are_the_ledgers_own_words():
+    """The knowledge base's domain reads no Registry (ADR-19.2), so the digest spells the Ledger's states itself:
+    each must be the Ledger's own, or a retired node would digest as an active one."""
+    from tessr.kb import cited
+    from tessr.registries.entries import REMOVED, RETIRED
+    from tessr.registries.ledger import ACTIVE, RELEASED
+
+    assert (cited.RETIRED, cited.RELEASED, cited.REMOVED, cited.ACTIVE) == (RETIRED, RELEASED, REMOVED, ACTIVE)

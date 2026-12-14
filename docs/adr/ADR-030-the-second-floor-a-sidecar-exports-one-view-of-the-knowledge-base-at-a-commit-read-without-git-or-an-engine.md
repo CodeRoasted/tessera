@@ -965,7 +965,11 @@ import them into the engine of a knowledge folder.
   import runs (ADR-38); `<folder>` defaults to the knowledge folder section 2.7 finds.
 - `tessr kb verify <file> [--expect <sha256>] [--trust <file>]` prints the file's digest, its content identity and each part's, and refuses
   as the import does, and with `--expect` refuses a file whose digest differs, `E-KB-EXPECT`, naming both; with `--trust`, it also verifies each part's signature under that trust file and names its
-  publisher.
+  publisher. *Amended* on 2026-12-14: of a merged file, `--json` prints `{"file", "sha256",
+  "identity", "format", "merger_version", "home", "parts"}`. `parts` holds one item per part in member order, `{"scope",
+  "exported_as", "identity", "commit", "committed", "view", "withholds", "publisher"}`, with `scope` the scope the part
+  holds in the file and `publisher` `null` without `--trust`. The keys of a single file's record are kept where they
+  apply.
 - `tessr kb text <file>` prints the single-file form (section 2.3).
 - `tessr kb import <file>` is section 2.7's, sent to the engine of the knowledge folder.
 

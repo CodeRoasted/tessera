@@ -25,8 +25,11 @@ another commit than the one it was verified at. A merge could answer silently di
 
 ## 2. Decision
 
-Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the merge is a command of
-`tessr`, its configuration the knowledge folder's trust file, and the engine's import runs it.
+Built in part on 2026-12-14: `tessr kb merge`, its file and its refusals (sections 2.1 to 2.3), and `tessr kb verify`
+and `tessr kb text` of a merged file (section 2.7). The engine's import of a merged file and the answers over it
+(section 2.1's import, sections 2.4 to 2.6, 2.8 and 2.9) are not: this build's import refuses a merged file
+`E-KB-MERGE`. Amended on 2026-12-13 (RUL-212): the merge is a command of `tessr`, its configuration the knowledge
+folder's trust file, and the engine's import runs it.
 
 ### 2.1. The command and the file
 
@@ -35,6 +38,12 @@ Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the mer
   `merged.kb.zip`. It reads files alone: no repository, no `git` and no network. It prints its record, in text and with
   `--json` as one object: `{"file", "sha256", "identity", "parts", "bindings"}`, `parts` each part's scope, content
   identity, commit and date, and `bindings` the count of foreign citations per verdict (section 2.3).
+  *Amended* on 2026-12-14:
+  - **No output inside the folder.** An `--out` that resolves inside `<folder>`, the default included, is refused
+    `E-CLI-USAGE`, naming both paths, with `next:` an `--out` outside it. The next merge or import of that folder
+    would otherwise read the merged file beside its own parts.
+  - **No default folder inside a clone.** With no `<folder>` inside a clone, where ADR-30.2.7's search serves the
+    clone, the merge is refused `E-KB-IN-CLONE`, with `next:` `tessr kb merge <folder>`.
 - **The engine's import is the same merge.** The engine of a knowledge folder merges its files when it starts, by the
   code `tessr kb merge` runs, and serves the result from memory (ADR-30.2.6). A folder of one file is a merge of one
   part. On a refused input the command writes nothing; the import leaves out every file the refusal names, and names
@@ -43,7 +52,10 @@ Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the mer
   repository (ADR-30.2.7). It pins each team's key; renames a part with `[files."<name>"] scope`, or with
   `[files."<name>".parts.<scope>] scope` for a part of a merged file; keeps two parts of one identity with
   `same_repository = true` on both; and names the `home` scope of section 2.4. A file's signature stands beside it,
-  named with `.manifest.json.sig` in place of `.zip`; a merged file holds each part's inside it.
+  named with `.manifest.json.sig` in place of `.zip`; a merged file holds each part's inside it. *Amended* on
+  2026-12-14: in `[files."<name>".parts.<scope>]`, `<scope>` is the scope the part holds in that
+  file, its `parts/<scope>/` directory, which is unique there. Its scope in the new merge still starts from its
+  `exported_as`, so two parts an inner merge kept apart by a rename are told apart again by this key.
 - **A merge of merged files is the merge of their parts.** A part of a merged file in the folder is that part's
   members and signature, unchanged; the inner merge's `home` and scopes are not inherited. Parts are ordered by
   scope, so the order of the files and the grouping of the merges change no byte: the four ways of merging three
@@ -83,7 +95,11 @@ Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the mer
   refuses the part, `E-KB-SIGNATURE`, naming it: no signature, a signature by a key no team pins, a key whose `scopes`
   leave out the part's scope, a signature of other bytes, another namespace, a key that is not Ed25519. A file of the
   folder whose trust file marks it `trusted = true` is read unsigned, its publisher `trusted`; there is no other way
-  to read a part unverified. Tessera verifies with the standard library alone: the SSH signature format, and Ed25519
+  to read a part unverified. *Amended* on 2026-12-14: a merged file so marked has every part it
+  holds read unsigned, its signed parts included, since `trusted` vouches for a file, never for a part of it. Such a
+  part's `key` in `merge.json` is `null`, and its `manifest.json.sig` member is the one its input carried, unchanged,
+  or absent when it carried none.
+  Tessera verifies with the standard library alone: the SSH signature format, and Ed25519
   as RFC 8032 states it, which the suite holds to RFC 8032's test vectors and to `ssh-keygen -Y verify`.
   The fingerprint (ADR-30.2.1) then routes a foreign Citation to its part; the signature proves that the part, its
   fingerprint and its commit come from the publisher the merge trusts. No transparency log is read or written.
@@ -136,7 +152,12 @@ it keeps its export's verdict.
   | `absent` | the target part's file holds no node of that Address | "not in this knowledge base: its part's view does not show it, or its repository does not hold it at the part's commit"; no target |
 
   - `cited_commit` is the tip the citing part's stamp names; `target_commit` the target part's commit, `null` with no
-    target. A Citation refused at its export never reaches a merge: it leaves the view (ADR-30.2.5).
+    target.
+  - **Only a line its export verified is bound** (amended on 2026-12-14). Since
+    `foreign_broken = "mark"` (ADR-30.2.5), a Citation refused at its export reaches the file. A line its export marked
+    `refused`, or left `unverified` with no `cited` to compare, keeps its export's verdict, as a line of a scope the
+    view does not open does, and gets no line in `bindings.jsonl`. Section 2.2's scope check still covers every open
+    line, whatever its verdict, since an agent sends back the Address it reads either way.
   - At the exact commit, the commit binds: a commit id names its tree and its whole history. A commit id in a stamp
     is still a claim its writer makes, so the digest is compared there too whenever the node is `whole`, and a
     difference refuses the merge, `E-KB-MERGE`, naming the two files that disagree about one commit.

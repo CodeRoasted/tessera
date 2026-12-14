@@ -497,9 +497,12 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
     already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record
     sends none.
   - **A request waiting behind it receives it too** (amended on 2026-12-14). A request waiting
-    behind such an operation, on the serial queue or for its turn as a read, receives that operation's interim
-    answers, at most every 10 s, as a request behind a Ledger write that retries does. Otherwise a mint queued behind
-    a cold validation fails `E-ENGINE-LOST` while the operation ahead of it progresses.
+    behind such an operation on the serial queue receives that operation's interim answers, at most every 10 s, as a
+    request behind a Ledger write that retries does. Otherwise a mint queued behind a cold validation fails
+    `E-ENGINE-LOST` while the operation ahead of it progresses. A read waits behind no operation: it runs on its own
+    thread and derives its own records. Its one wait is for a worker of the attribution pool, which serves the
+    batches waiting in turn (AC-250), so that wait lasts at most one blame task, not one operation (amended again on
+    2026-12-14).
   - **What the bound then covers.** Its value and its formula stand. It bounds the longest silence of a judgement
     that is not hung: the derivation of one record, or a stretch of the judgement that derives none. It also bounds
     the wait behind it, as above.

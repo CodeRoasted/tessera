@@ -42,6 +42,7 @@ from ..documents.markdown import (Block, Document, SourceLine, WrittenLink, conf
 from ..documents.rows import ID_KEY, LOCATOR_MARK, TABLE as ROW_TABLE
 from ..foundation.errors import Rewrite
 from ..foundation.gitio import Git
+from ..foundation.scope import SCOPE
 from ..foundation.slug import DEFAULT_POLICY, slug_character
 from . import directives as directing
 from .directives import CITATION, LINK, Directive, Unread
@@ -167,8 +168,6 @@ def padded_pattern(prefixes: Collection[str]) -> re.Pattern[str]:
     return re.compile(rf"(?<![A-Za-z0-9_-])(?<!::)(?:{_alternatives(prefixes) or '(?!)'})-0+[1-9][0-9]*")
 
 
-SCOPE = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
-"""A scope's grammar (ADR-33.2.1): lowercase letters and digits with inner `-`, 1 to 64 characters."""
 FOREIGN = re.compile(rf"(?<![A-Za-z0-9_-])({SCOPE})::([A-Z][A-Z0-9]{{0,7}}-0*[1-9][0-9]*)")
 """A foreign Citation's head (ADR-33.2.2): a scope, `::`, any prefix of the configuration's grammar and a number, its
 leading zeros read under the foreign Registry's cite policy (ADR-7.2, `scopes.verdict`); its segments follow as a local

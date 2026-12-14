@@ -263,10 +263,9 @@ def stated_members(manifest: dict[str, Any], name: str) -> list[tuple[str, int, 
     return [(item["name"], item["bytes"], item["sha256"]) for item in stated]
 
 
-def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -> Held:
-    """The knowledge base file whose bytes are `data`, read from `name`, checked whole (the module's docstring).
-    Refused `E-KB-MEMBER` for its container and members, `E-KB-FORMAT` for a first member or a format this tessr does
-    not read, `E-KB-REQUIRES` for a feature it does not know; a key no required feature covers is read past."""
+def _listed(data: bytes, name: str, max_load_bytes: int) -> list[Entry]:
+    """The zip's members (`entries`), each name once and each declared size within the load bound, so no member is
+    inflated past it."""
     listed = entries(data, name)
     seen: set[str] = set()
     for entry in listed:
@@ -274,6 +273,56 @@ def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -
             raise member_refused(name, "the zip holds two members of one name", "each member once",
                                  f"two members named {entry.name}")
         seen.add(entry.name)
+    for entry in listed:
+        if entry.size > max_load_bytes:
+            raise member_refused(name, f"the member {entry.name} declares more bytes than the load bound, so it is "
+                                 "not inflated", f"at most {plural(max_load_bytes, 'byte')}",
+                                 plural(entry.size, "byte"), "raise the bound with --max-load-bytes, or max_load_bytes "
+                                 "in the trust file, if the file is trusted to be that large")
+    return listed
+
+
+def _manifest(manifest_bytes: bytes, name: str, at: str = "") -> tuple[dict[str, Any], list[tuple[str, int, str]]]:
+    """A part's manifest, parsed, and its `members` stated (`stated_members`): refused `E-KB-FORMAT` for a format this
+    tessr does not read, `E-KB-REQUIRES` for a feature it does not know. `at` is where the part stands in a merged
+    file, `parts/<scope>/`, empty for one repository's file."""
+    manifest_name, part = ("file's manifest", "file") if not at else (f"{at}{MANIFEST}", f"part {at}")
+    try:
+        manifest = json.loads(manifest_bytes)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        manifest = None
+    stated = manifest.get("format") if isinstance(manifest, dict) else None
+    if not isinstance(manifest, dict) or type(stated) is not int or stated != FORMAT:
+        raise refused("E-KB-FORMAT", name, f"the {manifest_name} states no format this tessr reads", f"format {FORMAT}",
+                      f"format {quoted(stated)}" if isinstance(manifest, dict) else "no JSON object",
+                      "read it with a tessr that reads it, or export it again")
+    requires = manifest.get("requires")
+    if not isinstance(requires, list) or not all(isinstance(feature, str) for feature in requires):
+        raise refused("E-KB-REQUIRES", name, f"the {manifest_name} lists no features it requires",
+                      "requires, a list of feature names", quoted(requires), "export the file again")
+    unknown = [feature for feature in requires if feature not in FEATURES]
+    if unknown:
+        raise refused("E-KB-REQUIRES", name, f"the {part} requires a feature this tessr does not "
+                      "implement, so it would misread it", "features among " + ", ".join(FEATURES), ", ".join(unknown),
+                      "read it with a tessr that implements it")
+    return manifest, stated_members(manifest, name)
+
+
+def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -> Held:
+    """One repository's knowledge base file whose bytes are `data`, read from `name`, checked whole (the module's
+    docstring). Refused `E-KB-MEMBER` for its container and members, `E-KB-FORMAT` for a first member or a format this
+    tessr does not read, `E-KB-REQUIRES` for a feature it does not know; a key no required feature covers is read
+    past. A merged file (`merged`) is refused `E-KB-MERGE` here: what reads one repository's file, the engine's import
+    among them, does not read it as one."""
+    listed = _listed(data, name, max_load_bytes)
+    if listed and listed[0].name == MERGE:
+        raise refused("E-KB-MERGE", name, "the file is a merged file, and this reads one repository's file",
+                      f"a file whose first member is {MANIFEST}", f"first member {MERGE}",
+                      "serve each part's own file, as its repository exported it")
+    return _single(data, name, listed)
+
+
+def _single(data: bytes, name: str, listed: list[Entry]) -> Held:
     if not listed or listed[0].name != MANIFEST:
         raise refused("E-KB-FORMAT", name, "the file's first member is not a manifest this tessr reads", MANIFEST,
                       listed[0].name if listed else "no member", "read it with a tessr that reads it, or export it "
@@ -281,32 +330,8 @@ def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -
     if [entry.name for entry in listed] != list(MEMBERS):
         raise member_refused(name, "the file's members are not a knowledge base file's, in order", ", ".join(MEMBERS),
                              ", ".join(entry.name for entry in listed))
-    for entry in listed:
-        if entry.size > max_load_bytes:
-            raise member_refused(name, f"the member {entry.name} declares more bytes than the load bound, so it is "
-                                 "not inflated", f"at most {plural(max_load_bytes, 'byte')}",
-                                 plural(entry.size, "byte"), "raise the bound with --max-load-bytes, or max_load_bytes "
-                                 "in the trust file, if the file is trusted to be that large")
     manifest_bytes = inflated(data, listed[0], listed[0].size, name)
-    try:
-        manifest = json.loads(manifest_bytes)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        manifest = None
-    stated = manifest.get("format") if isinstance(manifest, dict) else None
-    if not isinstance(manifest, dict) or type(stated) is not int or stated != FORMAT:
-        raise refused("E-KB-FORMAT", name, "the file's manifest states no format this tessr reads", f"format {FORMAT}",
-                      f"format {quoted(stated)}" if isinstance(manifest, dict) else "no JSON object",
-                      "read it with a tessr that reads it, or export it again")
-    requires = manifest.get("requires")
-    if not isinstance(requires, list) or not all(isinstance(feature, str) for feature in requires):
-        raise refused("E-KB-REQUIRES", name, "the file's manifest lists no features it requires",
-                      "requires, a list of feature names", quoted(requires), "export the file again")
-    unknown = [feature for feature in requires if feature not in FEATURES]
-    if unknown:
-        raise refused("E-KB-REQUIRES", name, "the file requires a feature this tessr does not implement, so it would "
-                      "misread it", "features among " + ", ".join(FEATURES), ", ".join(unknown),
-                      "read it with a tessr that implements it")
-    stated = stated_members(manifest, name)
+    manifest, stated = _manifest(manifest_bytes, name)
     for entry, (member, declared, _) in zip(listed[1:], stated):
         if declared != entry.size:
             raise member_refused(name, f"the member {member}'s size in the zip differs from the manifest's",
@@ -320,3 +345,156 @@ def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -
         members[member] = held
     return Held(manifest, manifest_bytes, members, hashlib.sha256(data).hexdigest(),
                 hashlib.sha256(manifest_bytes).hexdigest())
+
+
+MERGE = "merge.json"
+BINDINGS = "bindings.jsonl"
+SIGNATURE = "manifest.json.sig"
+PARTS = "parts/"
+MERGED_HEAD = (MERGE, README, BINDINGS)
+"""A merged file's first members, in order (ADR-38.2.1); each part's follow, `parts/<scope>/`."""
+MERGE_PART = ("scope", "exported_as", "identity", "key", "commit", "committed", "repository", "fingerprint", "view",
+              "withholds")
+"""The keys of each item of `merge.json`'s `merge.parts` (ADR-38.2.1)."""
+
+
+@dataclass(frozen=True)
+class Piece:
+    """One part's members, proved against its own manifest: what a merge reads of every part, from one repository's
+    file or from a merged file. `scope` is the scope the part holds in a merged file, its `parts/<scope>/` directory,
+    None in one repository's file; `signature` the bytes of its `manifest.json.sig`, None when it carries none."""
+
+    scope: str | None
+    manifest: dict[str, Any]
+    manifest_bytes: bytes
+    members: dict[str, bytes]
+    identity: str
+    signature: bytes | None
+
+
+@dataclass(frozen=True)
+class Merged:
+    """A merged file read whole and proved (ADR-38.2.1): `merge.json`'s `merge`, as stored, every member by name in
+    its order, its parts in member order, the SHA-256 of the zip's bytes and its content identity, the SHA-256 of
+    `merge.json`."""
+
+    merge: dict[str, Any]
+    merge_bytes: bytes
+    members: dict[str, bytes]
+    parts: list[Piece]
+    sha256: str
+    identity: str
+
+
+def part_names(scope: str, signed: bool) -> list[str]:
+    """The members of the part of `scope` in a merged file, in order: its five, then its signature when it has one."""
+    return [f"{PARTS}{scope}/{member}" for member in MEMBERS] + ([f"{PARTS}{scope}/{SIGNATURE}"] if signed else [])
+
+
+def _merge_record(merge_bytes: bytes, name: str) -> tuple[dict[str, Any], list[tuple[str, int, str]]]:
+    """`merge.json`'s `merge` and its `members` stated: refused `E-KB-FORMAT` for a format this tessr does not read,
+    `E-KB-MEMBER` for a record that does not describe its parts."""
+    try:
+        record = json.loads(merge_bytes)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        record = None
+    stated = record.get("format") if isinstance(record, dict) else None
+    if not isinstance(record, dict) or type(stated) is not int or stated != FORMAT:
+        raise refused("E-KB-FORMAT", name, f"the file's {MERGE} states no format this tessr reads", f"format {FORMAT}",
+                      f"format {quoted(stated)}" if isinstance(record, dict) else "no JSON object",
+                      "read it with a tessr that reads it, or merge the files again")
+    merge = record.get("merge")
+    shaped = isinstance(merge, dict) and isinstance(merge.get("merger_version"), str) and \
+        (merge.get("home") is None or isinstance(merge.get("home"), str)) and isinstance(merge.get("parts"), list) \
+        and merge["parts"] and all(isinstance(part, dict) and sorted(part) == sorted(MERGE_PART)
+                                   and isinstance(part["scope"], str) and part["scope"]
+                                   and "/" not in part["scope"] and isinstance(part["identity"], str)
+                                   for part in merge["parts"])
+    if not shaped:
+        raise member_refused(name, f"the file's {MERGE} does not describe its parts", "merge: merger_version, home and "
+                             "parts, each part " + ", ".join(MERGE_PART), json.dumps(merge, sort_keys=True)[:200],
+                             "merge the files again")
+    listed = record.get("members")
+    if not isinstance(listed, list) or not all(
+            isinstance(item, dict) and isinstance(item.get("name"), str) and type(item.get("bytes")) is int
+            and item["bytes"] >= 0 and isinstance(item.get("sha256"), str) and len(item["sha256"]) == 64
+            and all(char in "0123456789abcdef" for char in item["sha256"]) for item in listed):
+        raise member_refused(name, f"the file's {MERGE} names no length and SHA-256 for each other member",
+                             "members, each with its name, bytes and sha256", json.dumps(listed, sort_keys=True)[:200],
+                             "merge the files again")
+    return merge, [(item["name"], item["bytes"], item["sha256"]) for item in listed]
+
+
+def _proved(at: str, members: dict[str, bytes], name: str) -> tuple[dict[str, Any], bytes]:
+    """The part at `at` of a merged file proved against its own manifest, as one repository's file is (`read`): each
+    other member's length and SHA-256 the ones its manifest states."""
+    manifest_bytes = members[f"{at}{MANIFEST}"]
+    manifest, stated = _manifest(manifest_bytes, name, at)
+    for member, declared, digest in stated:
+        held = members[f"{at}{member}"]
+        if len(held) != declared or hashlib.sha256(held).hexdigest() != digest:
+            found = hashlib.sha256(held).hexdigest()
+            raise member_refused(name, f"the member {at}{member} differs from its part's manifest",
+                                 f"{plural(declared, 'byte')}, SHA-256 {digest}",
+                                 f"{plural(len(held), 'byte')}, SHA-256 {found}")
+    return manifest, manifest_bytes
+
+
+def read_merged(data: bytes, name: str, listed: list[Entry]) -> Merged:
+    """The merged file whose bytes are `data`, its members `listed`, checked whole: `merge.json` first, then
+    `README.md` and `bindings.jsonl`, then each part's members in the order `merge.parts` names them, every other
+    member's length and SHA-256 the ones `merge.json` states, each part proved against its own manifest, its content
+    identity and its scope as exported the ones `merge.parts` states, and the parts in the order of their scopes'
+    bytes. Refused `E-KB-MEMBER` naming what differs."""
+    merge_bytes = inflated(data, listed[0], listed[0].size, name)
+    merge, stated = _merge_record(merge_bytes, name)
+    names = [entry.name for entry in listed]
+    scopes = [part["scope"] for part in merge["parts"]]
+    expected = list(MERGED_HEAD)
+    for scope in scopes:
+        expected += part_names(scope, f"{PARTS}{scope}/{SIGNATURE}" in names)
+    if names != expected:
+        raise member_refused(name, "the file's members are not a merged file's, in order", ", ".join(expected),
+                             ", ".join(names))
+    if [member for member, _, _ in stated] != names[1:]:
+        raise member_refused(name, f"{MERGE} names other members than the file holds", ", ".join(names[1:]),
+                             ", ".join(member for member, _, _ in stated))
+    if scopes != sorted(scopes, key=lambda scope: scope.encode("utf-8")) or len(set(scopes)) != len(scopes):
+        raise member_refused(name, "the file's parts are not each once in the order of their scopes' bytes",
+                             ", ".join(sorted(set(scopes), key=lambda scope: scope.encode("utf-8"))),
+                             ", ".join(scopes))
+    members = {MERGE: merge_bytes}
+    for entry, (member, declared, digest) in zip(listed[1:], stated):
+        if declared != entry.size:
+            raise member_refused(name, f"the member {member}'s size in the zip differs from {MERGE}'s",
+                                 f"{plural(declared, 'byte')}, as {MERGE} states", plural(entry.size, "byte"))
+    for entry, (member, declared, digest) in zip(listed[1:], stated):
+        held = inflated(data, entry, declared, name)
+        if hashlib.sha256(held).hexdigest() != digest:
+            raise member_refused(name, f"the member {member}'s SHA-256 differs from {MERGE}'s", digest,
+                                 hashlib.sha256(held).hexdigest())
+        members[member] = held
+    parts = []
+    for item in merge["parts"]:
+        at = f"{PARTS}{item['scope']}/"
+        manifest, manifest_bytes = _proved(at, members, name)
+        identity = hashlib.sha256(manifest_bytes).hexdigest()
+        exported = (manifest.get("stamp") or {}).get("scope") if isinstance(manifest.get("stamp"), dict) else None
+        if identity != item["identity"] or exported != item["exported_as"]:
+            raise member_refused(name, f"the part {at} is not the one {MERGE} describes",
+                                 f"identity {item['identity']}, exported as {item['exported_as']}",
+                                 f"identity {identity}, exported as {exported}")
+        parts.append(Piece(item["scope"], manifest, manifest_bytes,
+                           {member: members[f"{at}{member}"] for member in MEMBERS}, identity,
+                           members.get(f"{at}{SIGNATURE}")))
+    return Merged(merge, merge_bytes, members, parts, hashlib.sha256(data).hexdigest(),
+                  hashlib.sha256(merge_bytes).hexdigest())
+
+
+def read_any(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -> Held | Merged:
+    """A knowledge base file of either kind, by its first member (ADR-30.2.3): one repository's file (`read`), or a
+    merged file (`read_merged`)."""
+    listed = _listed(data, name, max_load_bytes)
+    if listed and listed[0].name == MERGE:
+        return read_merged(data, name, listed)
+    return _single(data, name, listed)
