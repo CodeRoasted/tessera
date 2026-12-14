@@ -703,6 +703,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
     the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
     are the stated difference. The items of every other span stay inside the equality.
+    *Amended* on 2026-12-14 (decided): **which spans that is.** It is a span whose reading, case folded, padding and
+    former prefix rewritten, names an Address of a Registry the file shows, and that Address has no node in the file.
+    Any other address-shaped span keeps the clone's near items, computed from the nodes the file shows, and gets
+    `E-KB-ABSENT`'s reason only when no candidate remains: `dec-1` reads as `DEC-1`, and `DEX-3`, a prefix no shown
+    Registry has, is offered `DEC-3`. A candidate list drawn from shown nodes says nothing of what is withheld, and
+    for a prefix the file does not know it is the same whether that prefix is withheld or was never declared. The
+    exception covers the one case where it would not be: a list for an absent number would make two "not here"
+    answers differ by their argument.
   - **A foreign Address**, `<scope>::<Address>`, is an item of class `address` when a served part of that scope holds
     its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
     resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item,
@@ -744,6 +752,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **A card has an answer.** An Address `allow` keeps as a card answers `resolve` and `brief` with the card's fields and
   the sentence "its text is not in this knowledge base", `list` lists it with its state, and the hint names it by its
   Address and title. A card's Registry is in `registries` only when the view shows a node of it.
+  *Amended* on 2026-12-14 (decided): **where the sentence stands.** A card's `brief` holds `node.text` `null`, never
+  `""`, which would claim an empty body, and `node.text_absent`, the sentence; its `resolve` holds `text_absent` beside
+  its `path` `null`, which the sentence explains. The key is in no other answer, and in no answer of a clone. A
+  retired Entry's card under `history = false` answers the same. `citers` of a card lists the citations of it that
+  stand in shown text, the edges `allow` keeps; "no citers" in the table above means that the file holds none of the
+  withheld Entry's own. The command prints the sentence where a brief prints the text. **What breaks if this is
+  wrong:** with `""` and no sentence, an agent reads a withheld Entry as one its author left empty.
 - **`tessr status` over an import** answers `"mode": "knowledge-base"`, the folder, and each part with its file, scope,
   scope as exported, publisher (the team whose key verified it, or `trusted`), repository, fingerprint, commit, date,
   view, `withholds` and export verdict, then each file the import refused with its code.

@@ -45,6 +45,7 @@ ABSENT = "E-KB-ABSENT"
 NOT_HERE = "is not in this knowledge base: its repository never allocated it, or this file's view does not show it"
 """ADR-30.2.6's sentence for what a file does not hold, after the argument."""
 NO_TEXT = "its text is not in this knowledge base"
+"""ADR-30.2.6's sentence for a card, in `text_absent` of its `resolve` and of its brief's node."""
 NO_REGISTRY = ("is no registry of this knowledge base: its repository never declared it, or this file's view shows "
                "nothing of it")
 """ADR-30.2.6's sentence for a Registry the file shows nothing of, after the argument."""
@@ -229,7 +230,14 @@ class Imported:
         stored = stored_resolve(self.node(address))
         if "error" in stored:
             raise TesseraError(Diagnostic.from_json(stored["error"]))
-        return dict(stored)
+        return {**stored, "text_absent": NO_TEXT} if self.is_card(address) else dict(stored)
+
+    def is_card(self, address: str) -> bool:
+        """Whether the node at `address` is a card (ADR-30.2.5): an Entry the file names and holds no text of, kept by
+        `allow`, its line holding no `resolve`, or retired or removed under a view without history."""
+        line = self.nodes[address]
+        return line["parent"] is None and (line["resolve"] is None or (
+            not self.part.manifest["stamp"]["view"]["history"] and line["state"] in (RETIRED, REMOVED)))
 
     def briefs(self, address: str) -> bool:
         """Whether a brief answers the node at `address`: its `resolve` answers, or its line holds the fields a brief
@@ -303,6 +311,8 @@ class Imported:
                 node[key] = root[key]
         if root.get("text_at") is None and "text" in root:
             node["text"] = root["text"]
+        if self.is_card(self.roots[address]):
+            node["text"], node["text_absent"] = None, NO_TEXT
         registry = None if row.get("global") else line["registry"]
         return node, registry, address if text is not None else None
 

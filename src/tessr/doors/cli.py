@@ -3498,6 +3498,8 @@ def brief_text(payload: dict[str, Any], paint: _Paint, verbose: bool) -> str:
         lines += ["", f"== outline ({quantity(len(node['outline']) - 1, 'section', 'sections')}) =="]
         lines += [f"{'  ' * item['depth']}{item['address']} · {item['title']} · lines {item['lines'][0]}-"
                   f"{item['lines'][1]} · {item['bytes'][1] - item['bytes'][0]} bytes" for item in node["outline"]]
+    elif node.get("text_absent") is not None:
+        lines += ["", node["text_absent"]]
     elif node["text"] is None:
         lines += ["", "last text: needs history this shallow clone lacks (git fetch --unshallow)"]
     elif heading is not None:

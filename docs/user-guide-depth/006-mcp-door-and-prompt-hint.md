@@ -698,8 +698,14 @@ cache directory, in `tessera/kb/`.
   it is a path and names grep.
 - `hint` reads a span in a former prefix, and a padded one under the cite policy `strict`, as the clone reads it, by
   the prefixes and the cite policy the file declares; when the Address it reads as is not in the file, the span is an
-  `unresolved` item with `E-KB-ABSENT`'s reason. A span whose prefix the file knows neither as declared nor as former
-  gets that reason too: no answer over an import says that no registry has a prefix.
+  `unresolved` item with `E-KB-ABSENT`'s reason, and gets no near item. Any other span shaped as an Address gets the
+  near items a clone gives, drawn from the nodes the file shows, and that reason when none remains: no answer over an
+  import says that no registry has a prefix.
+- A card is an Entry the file names and holds no text of: one a shown text cites, kept under `dangling = "allow"`, or
+  a retired or removed one under a view without history. `resolve` of a card holds `path` `null` and `text_absent`,
+  `its text is not in this knowledge base`; `brief` holds `node.text` `null` and the same `node.text_absent`, and
+  `tessr brief` prints that sentence in place of the text. `citers` of a card lists the citations of it in shown
+  text. No other answer holds `text_absent`, and no answer of a clone does.
 - `hint` names a foreign Address, `<scope>::<Address>`, only when a root the file shows cites it and that Citation was
   verified when the file was exported.
 - Outside a clone, the hook `tessr system hint --hook claude-code` reads the same folder and the part's commit, and

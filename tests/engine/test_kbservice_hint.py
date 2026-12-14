@@ -74,7 +74,9 @@ def part(registries: list[dict[str, Any]] | None = None) -> Part:
     ]
     manifest = {"registries": registries or [_registry("dec", "DEC", ("OLD",)),
                                              _registry("names", "NAME", storage="global", **{"global": True})],
-                "stamp": {"scope": "app", "slugs": "ascii", "project": "app", "commit": "c" * 40}}
+                "stamp": {"scope": "app", "slugs": "ascii", "project": "app", "commit": "c" * 40,
+                          "view": {"name": "v", "dangling": "allow", "history": True, "open": [],
+                                   "withholds": True}}}
     return Part(manifest, nodes, CITATIONS, TEXT, "identity", "sha256")
 
 

@@ -27,7 +27,7 @@ from support import kbimport
 from support.kb import raw_zip, unzipped
 from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, Sandbox, cites_dec1, foreign, scoped_fixture,
                              view_fixture)
-from tessr.engine.imported import NOT_HERE
+from tessr.engine.imported import NO_TEXT, NOT_HERE
 
 VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n'
         'dangling = "remove"\n')
@@ -572,6 +572,34 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
         assert outside(answer) == outside(clone_answer.value), (answer, clone_answer.value)
 
 
+def test_a_retired_entrys_card_under_a_view_without_history_says_its_text_is_absent(world):
+    """ADR-30.2.6: `ADR-3`, retired, is a card of the view, which keeps no history; `ADR-1`, shown, is none."""
+    folder = world.folder("view-card", [world.view], world.trusting())
+    resolved, brief, shown = world.ask(folder, ("resolve", {"address": "ADR-3"}), ("brief", {"address": "ADR-3"}),
+                                       ("brief", {"address": "ADR-1"}))
+    assert resolved.value["path"] is None and resolved.value["text_absent"] == NO_TEXT, resolved.value
+    assert (brief.value["node"]["text"], brief.value["node"]["text_absent"]) == (None, NO_TEXT), brief.value["node"]
+    assert shown.value["node"]["text"] and "text_absent" not in shown.value["node"], shown.value["node"]
+    whole = world.folder("whole-card", [world.whole], world.trusting())
+    kept, = world.ask(whole, ("brief", {"address": "ADR-3"}))
+    assert "text_absent" not in kept.value["node"], f"a file that keeps the history holds no card: {kept.value['node']}"
+
+
+def test_ac334_a_span_of_no_shown_prefix_or_case_gets_the_clones_near_items_and_an_absent_number_none(world):
+    """ADR-30.2.6: a near item is drawn from the nodes the file shows; a span that reads as an Address of a shown
+    Registry with no node in the file gets `E-KB-ABSENT`'s reason and no near item."""
+    asked = [("hint", {"text": "adr-1"}), ("hint", {"text": "ADX-3"})]
+    over_import = hinted(world.ask(world.folder("near", [world.whole], world.trusting()), *asked))
+    _, over_clone = kbimport.session(world.box, world.clone, asked)
+    held = {json.loads(line)["address"] for line in unzipped(world.whole.read_bytes())["nodes.jsonl"].splitlines()}
+    for call, answer, clone_answer in zip(asked, over_import, over_clone):
+        assert outside(answer) == outside(clone_answer.value), (call, answer, clone_answer.value)
+        assert answer["items"] and all(item["class"] == "near" and item["address"] in held
+                                       for item in answer["items"]), (call, answer)
+    absent, = hinted(world.ask(world.folder("near-view", [world.view], world.trusting()), ("hint", {"text": "adr-2"})))
+    assert classed(absent) == [("adr-2", "unresolved", NOT_HERE)], absent
+
+
 ALLOWED = OPEN_LIB.replace('include = ["*"]', 'include = ["*"]\nexclude = ["ADR-2"]').replace('"remove"', '"allow"')
 """`OPEN_LIB` withholding `ADR-2` under `dangling = "allow"`: the file keeps a card of it, its Address and its title."""
 
@@ -587,11 +615,24 @@ def test_ac334_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, s
     assert (card["title"], card["path"], card["text_bytes"]) == ("Secret plan", None, 0), f"ADR-2 is no card: {card}"
     assert b"It builds on" not in unzipped(allowed.read_bytes())["text.md"], "the file holds the withheld text"
     folder = world.folder("allowed", [allowed], world.trusting())
-    resolved, brief, cites, citing, listed = world.ask(
-        folder, ("resolve", {"address": "ADR-2"}), ("brief", {"address": "ADR-2"}), ("cites", {"address": "ADR-2"}),
-        ("cites", {"address": "ADR-1"}), ("list", {"registry": "adr"}))
-    for answer in (resolved, brief, cites, citing, listed):
+    calls = [("resolve", {"address": "ADR-2"}), ("brief", {"address": "ADR-2"}), ("cites", {"address": "ADR-2"}),
+             ("cites", {"address": "ADR-1"}), ("list", {"registry": "adr"}), ("citers", {"address": "ADR-2"}),
+             ("brief", {"address": "ADR-1"}), ("resolve", {"address": "ADR-1"})]
+    resolved, brief, cites, citing, listed, citers, shown_brief, shown_resolved = world.ask(folder, *calls)
+    for answer in (resolved, brief, cites, citing, listed, citers, shown_brief, shown_resolved):
         assert not answer.refused, f"a card the exporter wrote breaks an answer: {answer.value}"
+    assert resolved.value["path"] is None and resolved.value["text_absent"] == NO_TEXT, resolved.value
+    assert citers.value["citers"] and {row["path"] for row in citers.value["citers"]} == {
+        "docs/adr/ADR-001-the-public-decision.md"}, f"citers of the card lists the edges allow keeps: {citers.value}"
+    for answer in (cites, citing, listed, citers, shown_brief, shown_resolved):
+        assert "text_absent" not in json.dumps(answer.value), f"text_absent is a card's alone: {answer.value}"
+    _, in_clone = kbimport.session(world.box, clone, [(tool, {**arguments, "tree": commit}) for tool, arguments in
+                                                      calls])
+    for answer in in_clone:
+        assert "text_absent" not in json.dumps(answer.value), f"no answer of a clone holds text_absent: {answer.value}"
+    printed = kbimport.cli(world.box, folder.parent, "brief", "ADR-2", env={"TESSR_KB_DIR": str(folder)})
+    assert printed.returncode == 0 and f"\n\n{NO_TEXT}\n" in printed.stdout and "== text" not in printed.stdout, \
+        f"the command prints the sentence where a brief prints the text: {printed.stdout}{printed.stderr}"
     assert {key: resolved.value.get(key) for key in ("address", "id", "registry", "state", "path", "lines")} == {
         "address": "ADR-2", "id": "ADR-2", "registry": "adr", "state": "bound", "path": None, "lines": None}, \
         resolved.value
@@ -601,7 +642,8 @@ def test_ac334_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, s
     assert row in citing.value["cites"], citing.value
     assert brief.value["node"] == {"address": "ADR-2", "lines": None, "path": None, "registry": "adr",
                                    "registry_title": brief.value["node"]["registry_title"], "state": "bound",
-                                   "table_header": None, "text": "", "title": "Secret plan"}, brief.value["node"]
+                                   "table_header": None, "text": None, "text_absent": NO_TEXT,
+                                   "title": "Secret plan"}, brief.value["node"]
     assert {"address": "ADR-2", "line": None, "path": None, "state": "bound", "title": "Secret plan"} in \
         listed.value["entries"], listed.value
     assert "It builds on" not in json.dumps([answer.value for answer in (resolved, brief, cites, citing, listed)])
