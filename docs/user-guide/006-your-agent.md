@@ -168,7 +168,7 @@ Through the MCP door, `tessr system mcp`, an agent reads what `tessr resolve`, `
 The door never writes, never fetches and never takes a number. Started in a folder above your clone, it reads the one
 clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
-It has seven tools:
+It has eight tools:
 
 | Tool | Answers |
 |---|---|
@@ -178,6 +178,7 @@ It has seven tools:
 | `check` | the verdict on a tree; with `changed`, on the agent's own edits |
 | `list` | every number of one Registry, with its title and state |
 | `kinds` | the declared registries |
+| `import` | outside a clone, adds one knowledge base file to what the door answers from (UGD-6.9) |
 
 Every answer is bounded, by default at 100 items and 48,000 bytes. An answer that was cut says so and gives the offset
 at which to go on.

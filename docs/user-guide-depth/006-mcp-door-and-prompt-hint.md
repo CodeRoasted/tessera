@@ -1,6 +1,6 @@
 # UGD-6 — The MCP door and the Prompt hint
 
-In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its seven tools, how an answer is
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its eight tools, how an answer is
 bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
 and which words of a prompt the Prompt hint matches.
 
@@ -18,7 +18,7 @@ handshake revisions `2025-11-25` and `2025-06-18` beside it (section 6).
   an answer is written from the folder.
 - `initialize` advertises `tools` only: no resources, prompts, sampling, logging or completion. `serverInfo` is
   `{"name": "tessera", "version": <tessr version>}`.
-- `instructions` is a fixed text for a build. It says what the seven tools answer, that every answer is stamped with
+- `instructions` is a fixed text for a build. It says what the tools answer, that every answer is stamped with
   a coordinate, that a non-empty `bounds.truncated` means the answer is incomplete, and that a refusal's
   `did you mean:` suggestion is never an answer (UGD-4). Started in a folder above its clone, it gains a second
   paragraph naming the clone: `This session's folder is no Tessera clone: this door reads the one below it, widget,
@@ -142,7 +142,7 @@ each `tools/list` and `tools/call` it serves. It is off by default.
 The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
 open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
 
-## 3. The seven tools
+## 3. The eight tools
 
 A typical path for an agent:
 
@@ -157,7 +157,7 @@ never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists seven tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists eight tools in the order below. Each has a fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 
@@ -170,6 +170,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 | `check` | `tree` (default `"worktree"`); `changed` (boolean, default false); `offset` | `POST /v1/check` |
 | `list` | `registry` (required, a declared key); `tree`; `offset` | `POST /v1/list` |
 | `kinds` | none | `GET /v1/kinds` |
+| `import` | `path` (string, required: a knowledge base file) | `POST /v1/kb/import` |
 
 - `cites` and `citers` judge the working tree, as the language server does.
 - `citers` lists the citations by Address and by name (UGD-12), as `brief` lists its citers. Each item carries
@@ -179,7 +180,8 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - A `cites` item stays one cited Entry, deduplicated by Address, as `brief`'s cites are, with no `kind`.
 - `brief` with `short: true` answers exactly as `brief --short --json`: it counts the neighbours per Registry, where
   `brief` without `short` lists them, and lists a row's cites with the lines to read (UGD-4.7.1).
-- Every request carries the bounds the admission returned (UG-6.4).
+- Every request but `import`'s carries the bounds the admission returned (UG-6.4).
+- `import` answers only outside a clone (UGD-6.9). In a clone it is refused `E-KB-IN-CLONE`.
 
 ### 3.2. What a call answers
 
@@ -649,3 +651,33 @@ never its URL:
 
 The notice above the clone holds at most 96 bytes: the remote's name is cut first, down to `…`, then the clone's. When
 nothing is queued, or the engine has not answered by the deadline, the session prints what it prints without the fetch.
+
+## 9. Over an imported knowledge base
+
+Outside a clone, the door answers from a knowledge folder: the folder `--kb <folder>` names, else the one
+`TESSR_KB_DIR` names, else `.tessera/kb/` in the session's folder or a folder above it. `tessr system mcp --kb
+<folder>` inside a clone exits 1, `E-KB-IN-CLONE`.
+
+The folder holds knowledge base files, `<name>.kb.zip`, each beside its signature, `<name>.kb.manifest.json.sig`, and
+one `trust.toml`. The engine reads a file whole, then admits it when a key the trust file pins verifies its signature,
+or when the trust file marks it trusted. A file it refuses is left out, and every answer names it, with its code, in
+`knowledge_base.refused`. The engine never writes the folder: its cache and its `engine.json` stand under the user's
+cache directory, in `tessera/kb/`.
+
+| Tool | Over an import |
+|---|---|
+| `resolve`, `cites`, `citers`, `brief`, `list`, `kinds` | answer from the file, as in a clone at the file's commit |
+| `check` | refused `E-KB-READONLY`: each part was judged when it was exported |
+| `import` | adds the file at `path` under the trust file's rule, until the engine stops, and writes no file |
+
+- Every answer holds `coordinate`, the part's commit, `fetched`, `null`, and `knowledge_base`, which names each part
+  with its scope, its content identity, its commit and date, its publisher and `withholds`.
+- `tree` may be omitted, `"default"`, the part's commit or its content identity. Any other value is refused
+  `E-KB-TREE`, which names the commit.
+- An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
+  never allocated it or the file's view does not show it.
+- A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
+  read the text `brief` returns.
+- With two files or more admitted, the engine serves none of them and names each `E-KB-MERGE`.
+- The instructions name each part with its commit and date. Over a file whose view withholds something, they say that
+  the knowledge base is a view.
