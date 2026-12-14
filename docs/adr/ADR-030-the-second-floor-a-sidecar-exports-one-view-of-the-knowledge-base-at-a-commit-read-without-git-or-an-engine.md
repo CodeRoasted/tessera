@@ -234,10 +234,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       *Amended* on 2026-12-14 (decided): **the digest reads the tree at the commit, never its history.** `text` is
       the node's bytes in that tree, `null` when its document is not in it, as for a retired node whose file was
       deleted; in a file, that is a node whose `text_from` is not `null`. Each hop of `superseded_by` is its
-      `address` and `state`, with no title. The citing repository holds the scope's tip at depth 1 and its ledgers
-      whole, where the cited repository's export reads its full history: a field read from history would differ
-      between the two ends at one commit, and the merge would refuse, `E-KB-MERGE`, a Citation nothing changed. A
-      document still in the tree keeps its text in the digest, retired or not.
+      `address` and its `state`, with no title. Every `state` in the digest, the node's and each hop's, is the
+      Ledger's alone: `retired`, `released` or `removed`, and `active` for every other, since `bound`, `followed`,
+      `relinked`, `pending` and `unbound` say where the file is found, and `followed` and `pending` are read from
+      history; a merge maps a file's states the same way. The citing repository holds the scope's tip at depth 1 and
+      its ledgers whole, where the cited repository's export reads its full history: a field read from history would
+      differ between the two ends at one commit, and the merge would refuse, `E-KB-MERGE`, a Citation nothing
+      changed. A document still in the tree keeps its text in the digest, retired or not; a retirement, a release or
+      a removal still changes the digest.
     - **In a shallow clone the read is refused**, `E-CHECK-SHALLOW`, its `next:` `git fetch --unshallow; in CI, check
       out with fetch-depth 0`, whether the clone was cut at a depth or at the horizon its configuration declares. Past
       a shallow boundary, an ended Entry's last text is unknown, where a full clone holds it: two clones of one commit
