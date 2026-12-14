@@ -525,11 +525,15 @@ class DerivedIndex:
             self.put("rows", key, value, table)
         return table
 
-    def row_history(self, tip: str, path: str, registry) -> list[str] | None:
-        return self.get("row-history", {**self._rows_key(registry), "tip": tip, "path": path})
+    def row_history(self, commit: str, path: str, registry, cut: str) -> list[str] | None:
+        """Every row key the file at `path` held on the first-parent history of `commit`, `commit` itself included,
+        as this clone reads that history (`cut`, the digest of its shallow and grafts files): a fold over the chain,
+        so the record of a commit is a function of the commit, and of the cut."""
+        return self.get("row-history", {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut})
 
-    def save_row_history(self, tip: str, path: str, registry, keys: list[str]) -> None:
-        self.put("row-history", {**self._rows_key(registry), "tip": tip, "path": path}, sorted(keys))
+    def save_row_history(self, commit: str, path: str, registry, cut: str, keys: list[str]) -> None:
+        self.put("row-history", {**self._rows_key(registry), "commit": commit, "path": path, "cut": cut},
+                 sorted(keys))
 
 
 RECENT_DIGESTS = 16

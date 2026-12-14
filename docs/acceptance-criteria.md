@@ -1487,9 +1487,10 @@ exits 0; the legacy `initialize` refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
-The engine's endpoint table declares the MCP door's endpoints as twelve rows, each a read whatever its body:
+The engine's endpoint table declares the MCP door's endpoints as thirteen rows, each a read whatever its body:
 `GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/find`, `POST /v1/validate`, `POST /v1/resolve`,
-`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `GET /v1/door` and `POST /v1/door/admit`. A request carrying
+`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `POST /v1/hint` (AC-321), `GET /v1/door` and
+`POST /v1/door/admit`. A request carrying
 `X-Tessera-Door: mcp` to any other method and path is refused `E-MCP-READONLY`, whatever its body, and queues nothing:
 each other row of the table, and a path the engine does not serve. After those refusals, and after a scripted session
 calling every tool, the working tree, the git index, every ref and the runtime state are byte-unchanged.
@@ -7238,8 +7239,6 @@ the configuration and the block on the default branch:
 
 ## AC-321 — The MCP door's hint tool answers the Prompt hint's JSON for the text it is given, and never a node's text
 
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
-
 On a clone whose default branch admits `claude-code` to the MCP door, with a Global registry declaring `Ledger`, an
 Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mcp --client claude-code`:
 
@@ -7257,8 +7256,6 @@ Entry `ADR-1` with a section `ADR-1.2`, and the door started as `tessr system mc
   header, `E-MCP-READONLY`.
 
 ## AC-322 — The MCP door's hint description, its instructions and the plugin's skill each tell the agent to call hint with the user's message first, to brief what it returns, and never to guess an id
-
-Decided, not built: the MCP door's `hint` tool and the pointer-first habit it carries.
 
 - The door's `tools/list` gives `hint` a `description` that says, in this order, to call it first with the user's
   message, that it returns pointers and never a document's text, to call `brief` on the addresses returned, and never
@@ -13730,7 +13727,9 @@ withheld) and a view `all` (`include = ["*"]`):
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
   commit; (decided, not built) over the file, the coverage counts only nodes the file holds, `find` of `adr` with the
-  words `secret plan` answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
+  words `secret plan` answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0,
+  its item for `ADR-2` being the `unresolved` item AC-332 gives an Address the file does not hold, whose `why` is
+  the sentence `hint` gives `ADR-7` (amended on 2026-12-14);
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
@@ -14171,7 +14170,7 @@ Decided, not built: the guide's schema placeholder and the replays' shape of com
 - **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
   with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
 
-## AC-draft-8c72de-1 — A judgement that derives records tells its client, and one that derives none is lost at the bound
+## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
 
 A request whose judgement writes Derived-index records it did not hold tells its client, and a
 judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown

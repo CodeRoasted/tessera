@@ -62,7 +62,7 @@ from ..config.config import (CANDIDATES_ALL, DIRECTORY, DURABLE, GLOBAL_KEY, GLO
                              REGISTRIES_FILE, SCHEMA_VERSION, UNREGISTERED,
                              DesiredAbsent, DesiredElsewhere, DesiredRefused, DesiredState, Registry, describe, head_pointers,
                              cleared_on, first_committed, half_move, head_ref, recorded_head, bump_in_flight, format_context,
-                             in_hook, load_desired,
+                             in_hook, load_desired, locate_coordinate,
                              worktree_files,
                              readable_at, registries_at, rewrite_prefix, state_from, unreadable, untracked_links,
                              validate_documents, validate_worktree, worktree_pointers)
@@ -75,7 +75,7 @@ from ..documents.shapes import DRAFT_ADOPTED, DRAFT_FILLED, EntryFacts, Shape, j
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Diagnostic, Rewrite,
                                  TesseraError, operand, quoted)
 from ..foundation.gitio import Git, failed, kept_property
-from ..foundation.wire import FETCH_NEXT, above_view as above_view_words, retired_move, wrapped_finding
+from ..foundation.wire import FETCH_NEXT, build_digest, above_view as above_view_words, retired_move, wrapped_finding
 from ..registries import history, ledger
 from . import horizon
 from ..registries.adoption import (name_notice, numbered_off_template, off_template, off_template_error, portability_error, renamed,
@@ -538,6 +538,73 @@ def untracked_read(state: DesiredState | None, untracked: Iterable[str]) -> set[
     storage = [registry.path for registry in state.registries.values()] if state is not None else []
     return {path for under in by_prefix([TESSERA_DIR, *storage], ((path, None) for path in untracked)).values()
             for path in under}
+
+
+TESSERA_REFS = "refs/tessera/"
+"""Where a clone holds every ref Tessera writes or fetches: the Ledgers, their reset refs and floors, its own and its
+view of the remote's."""
+
+
+@dataclass(frozen=True)
+class Coordinate:
+    """Everything one judgement of the working tree reads (ADR-34.2.11.1: the validation judges its tree once), each by
+    its full id or the SHA-256 of its bytes, never a shortened form: two equal coordinates judge alike, so a request
+    that judged one reuses that judgement while the coordinate stands (`judged_coordinate`).
+
+    `build`, the build judging; `head`, `HEAD`'s commit and the ref it names, empty when detached; `index`, the index
+    listing the tree read; `worktree`, the paths that differ from `HEAD` with the blob of the bytes the tree reads
+    (`worktree_differ`), the Moves file's among them, read as the judgement reads it, from the tree's one listing;
+    `configuration`, the bytes the judgement reads at the configuration file's path (`WorktreeTree.followed`, which
+    opens the file whatever git's listing says, so a rewrite git does not list changes it), where the Desired state is
+    located (`locate_coordinate`) and the remotes it reads;
+    `ledgers`, every ref under `TESSERA_REFS`, and `refs` every other, as the request reads them (a plan's read of the
+    remote overlaid, `gitio.overlaid`); `scopes`, each declared scope's store by every ref it holds, its tip and its
+    Ledger heads."""
+
+    build: str
+    head: tuple[str | None, str]
+    index: str
+    worktree: str
+    configuration: tuple[str | None, tuple[str, str, str, str], tuple[str, ...]]
+    ledgers: tuple[tuple[str, str], ...]
+    refs: tuple[tuple[str, str], ...]
+    scopes: tuple[tuple[str, tuple[tuple[str, str], ...]], ...]
+
+
+def judged_coordinate(git: Git, tree: WorktreeTree, state: DesiredState) -> Coordinate:
+    """The coordinate (`Coordinate`) of `tree` judged by `state`: its index, its changed paths and its configuration
+    file as `tree` read them, once, so the judgement of `tree` reads the bytes this coordinate names, from the same
+    listing, never a second one; everything else read afresh."""
+    named = git.run("symbolic-ref", "--quiet", "HEAD")
+    listing = tree.index_listing()
+    indexed = "".join(f"{path}\t{mode}\t{oid}\n" for path, (mode, oid) in sorted(listing.entries.items())) + "".join(
+        f"{path}\tunmerged\n" for path in sorted(listing.unmerged))
+    differ = worktree_differ(git, tree, state)
+    changed = "".join(f"{path}\t{differ[path]}\n" for path in sorted(differ))
+    refs = sorted(git.refs("refs/").items())
+    stores = []
+    for scope in sorted(state.scopes):
+        path = foreign_scopes.store(git, scope)
+        if (path / "HEAD").is_file():
+            stores.append((scope, tuple(sorted(foreign_scopes.store_git(path).refs(*foreign_scopes.HELD).items()))))
+    return Coordinate(
+        build=build_digest(),
+        head=(tree.commit, named.text.strip() if named.returncode == 0 else ""),
+        index=_sha256(indexed.encode("utf-8", "surrogateescape")),
+        worktree=_sha256(changed.encode("utf-8", "surrogateescape")),
+        configuration=(_sha256_of(tree.followed(REGISTRIES_FILE)), locate_coordinate(git), tuple(git.remotes())),
+        ledgers=tuple((name, oid) for name, oid in refs if name.startswith(TESSERA_REFS)),
+        refs=tuple((name, oid) for name, oid in refs if not name.startswith(TESSERA_REFS)),
+        scopes=tuple(stores))
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _sha256_of(data: bytes | None) -> str | None:
+    """The SHA-256 of `data`, None for no file."""
+    return None if data is None else _sha256(data)
 
 
 def buffer_blobs(git: Git, tree: Tree) -> dict[str, tuple[str, str | None]]:

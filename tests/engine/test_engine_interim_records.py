@@ -1,4 +1,4 @@
-"""AC-draft-8c72de-1 (ADR-3.4, *A judgement that derives records is progress too*): a request whose judgement writes
+"""AC-587 (ADR-3.4, *A judgement that derives records is progress too*): a request whose judgement writes
 Derived-index records the index did not hold receives `102 Processing` at most every 10 s, and a judgement that writes
 none sends nothing and is lost at the answer bound.
 
@@ -86,7 +86,7 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
 # -- what is told, in the test's process -------------------------------------------------------------------------------
 
 
-def test_the_index_tells_a_record_it_did_not_hold_and_nothing_else(tmp_path):
+def test_ac587_the_index_tells_a_record_it_did_not_hold_and_nothing_else(tmp_path):
     index = DerivedIndex(tmp_path, cache_bytes=1 << 20)
     told: list[str] = []
     with deriving(lambda: told.append("record")):
@@ -103,7 +103,7 @@ def test_the_index_tells_a_record_it_did_not_hold_and_nothing_else(tmp_path):
     assert told == ["record"] * 2, f"a record written outside a request tells nobody: {told}"
 
 
-def test_the_pulse_sends_a_record_when_it_falls_due_never_sooner_and_nothing_once_closed(monkeypatch):
+def test_ac587_the_pulse_sends_a_record_when_it_falls_due_never_sooner_and_nothing_once_closed(monkeypatch):
     interval = 0.5
     monkeypatch.setattr(scopes, "INTERIM_SECONDS", interval)
     sent: list[float] = []
@@ -136,7 +136,7 @@ def test_the_pulse_sends_a_record_when_it_falls_due_never_sooner_and_nothing_onc
     assert len(sent) == 3, "a closed pulse sent an interim answer"
 
 
-def test_the_pulse_sends_a_record_at_once_when_the_interim_answer_is_due(monkeypatch):
+def test_ac587_the_pulse_sends_a_record_at_once_when_the_interim_answer_is_due(monkeypatch):
     monkeypatch.setattr(scopes, "INTERIM_SECONDS", 0.0)
     sent: list[str] = []
     pulse = scopes.Pulse(lambda: sent.append("interim"))
@@ -177,7 +177,7 @@ def queued(world, monkeypatch):
     made.close()
 
 
-def test_a_side_effect_tells_the_request_it_serves_of_its_new_records_and_no_request_behind_it(queued):
+def test_ac587_a_side_effect_tells_the_request_it_serves_of_its_new_records_and_no_request_behind_it(queued):
     def derives() -> dict:
         queued.service.index.put("nodes", {"bytes": "first"}, {"root": 1})
         queued.service.index.put("nodes", {"bytes": "first"}, {"root": 1})
@@ -282,7 +282,7 @@ def copied(world, remote: Path, clone: Path, name: str) -> Path:
 
 @pytest.mark.slow
 @pytest.mark.thread_stacks_seconds(STACKS_SECONDS)
-def test_a_cold_check_whose_new_records_are_held_tells_its_client_and_answers_as_with_no_hold(world, monkeypatch):
+def test_ac587_a_cold_check_whose_new_records_are_held_tells_its_client_and_answers_as_with_no_hold(world, monkeypatch):
     monkeypatch.setattr(support.world, "COMMAND_SECONDS", LONG_COMMAND_SECONDS)
     remote = chained(world)
     plain = world.clone(remote, "plain")
@@ -317,7 +317,7 @@ def test_a_cold_check_whose_new_records_are_held_tells_its_client_and_answers_as
 
 @pytest.mark.slow
 @pytest.mark.thread_stacks_seconds(STACKS_SECONDS)
-def test_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and_grants_as_with_no_hold(world, monkeypatch):
+def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and_grants_as_unheld(world, monkeypatch):
     monkeypatch.setattr(support.world, "COMMAND_SECONDS", LONG_COMMAND_SECONDS)
     remote = chained(world)
     drafter = world.clone(remote, "drafter")
@@ -363,7 +363,7 @@ def test_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and_grant
 
 
 @pytest.mark.slow
-def test_a_judgement_stalled_before_its_first_record_sends_nothing_and_is_lost_at_the_bound(world):
+def test_ac587_a_judgement_stalled_before_its_first_record_sends_nothing_and_is_lost_at_the_bound(world):
     remote = chained(world)
     clone = world.clone(remote, "stalled")
     environment, marks = held(world, clone, "stalled", stall=STALL)

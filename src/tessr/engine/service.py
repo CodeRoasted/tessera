@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple, TypeVar
 
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released
@@ -56,7 +56,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, NOWHERE, Diagnosti
                                  from_folder, quoted, sent)
 from ..foundation import gitio, wire
 from ..foundation.gitio import Git, Memo, failed
-from ..foundation.runtime import BINARY, Runtime, write_atomic
+from ..foundation.runtime import BINARY, Runtime, leads_to_file, write_atomic
 from ..foundation.slug import DEFAULT_POLICY, casefold
 from ..foundation.spelling import distance
 from ..foundation.wire import (AGENTS_NEXT, BRIEF_LISTS, FETCH_NEXT, NEIGHBOUR_LISTS, UNANSWERED, agents_ask_refusal, answered_yes,
@@ -76,7 +76,7 @@ from ..registries.history import first_parent_of
 from ..registries.index import DerivedIndex
 from ..foundation.settings import DEFAULT_RETRY_SECONDS, RECORD_CACHE_BYTES
 from ..registries.trees import (DEFAULT, MODIFIED, STAGED, WORKTREE, CommitTree, IndexTree, Tree, WorktreeTree,
-                                head_commit)
+                                head_commit, open_tree)
 from .connections import capacity
 
 if TYPE_CHECKING:
@@ -85,6 +85,8 @@ if TYPE_CHECKING:
     from ..migrations import move as moving
     from ..recovery import purge as purging
     from ..recovery import reset as resetting
+
+T = TypeVar("T")
 
 PRESETS = ("decisions", "planning", "full")
 """The presets `init --preset` takes, each the `[registries.<key>]` tables of `config/presets/<name>/registries.toml`."""
@@ -720,6 +722,21 @@ class _Answers:
 ADDED, MOVED, OWNED, TAKEN = "added", "moved", "owned", "taken"
 """How a folder `init` asked about enters the draft (ADR-26.2.23): a table of its own appended; a preset's table
 moved there; a preset's table that already names it; or none, its recognised key held, as `reason` says."""
+
+
+JUDGED_ONCE = ("judged once",)
+"""The key under which a request remembers each judgement of a working tree it made (`Service._judged_once`)."""
+
+
+@dataclass(frozen=True)
+class _Judged:
+    """One judgement a request made of a working tree: what was judged (`kind`), the coordinate it read
+    (`checking.Coordinate`), the other inputs it was given, and its answer."""
+
+    kind: str
+    coordinate: checking.Coordinate
+    inputs: tuple[Any, ...]
+    answer: Any
 
 
 @dataclass(frozen=True)
@@ -1597,7 +1614,7 @@ def _followed_item(full: str) -> tuple[bytes, bytes]:
     """The key's item for the file C1 opens, a symbolic link followed, as `WorktreeTree.followed` reads it: the bytes
     of the regular file the path leads to, or its absence where it leads to none (nothing there, a dangling link, a
     directory)."""
-    if not Path(full).is_file():
+    if not leads_to_file(full):
         return b"absent", b""
     with open(full, "rb") as handle:
         return b"followed", handle.read()
@@ -3508,6 +3525,35 @@ class Service:
 
     def _stale_rewrites(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
                         tree: WorktreeTree) -> tuple[list[tuple[Citation, str]], set[str]]:
+        """The stale rewrites of `tree` (`_stale_planned`), planned once per coordinate within the request
+        (`_judged_once`), `state` and `heads` compared whole: a validation plans them for its plan, then for its grants,
+        then for its rewrites, and the tree its grants wrote is another coordinate."""
+        reasons = tuple(sorted((key, head.drafted_reasons) for key, head in heads.items() if head is not None))
+        kept, follows = self._judged_once("stale rewrites", self.git, tree, state, (state, heads, reasons),
+                                          lambda: self._stale_planned(state, heads, tree))
+        return list(kept), set(follows)
+
+    def _judged_once(self, kind: str, git: Git, tree: WorktreeTree, state: DesiredState, inputs: tuple[Any, ...],
+                     judge: Callable[[], T]) -> T:
+        """What `judge` answers of `tree` judged by `state`, asked once per coordinate within the request
+        (ADR-34.2.11.1): the answer of an earlier judgement of the same `kind` whose coordinate
+        (`checking.judged_coordinate`) and `inputs` equal this one's, read now, immediately before it is used; else
+        `judge` asked, and its answer kept only where the coordinate read again after it is the one read before, so
+        no answer is kept that a write made while it ran could have reached. Kept in the request's memory alone
+        (`gitio.remembered`), never across requests or processes: a validation applied by its digest in a request
+        of its own judges again."""
+        held: list[_Judged] = gitio.remembered(JUDGED_ONCE, list)
+        coordinate = checking.judged_coordinate(git, tree, state)
+        for judged in held:
+            if judged.kind == kind and judged.coordinate == coordinate and judged.inputs == inputs:
+                return judged.answer
+        answer = judge()
+        if checking.judged_coordinate(git, tree, state) == coordinate:
+            held.append(_Judged(kind, coordinate, inputs, answer))
+        return answer
+
+    def _stale_planned(self, state: DesiredState, heads: dict[str, ledger.LedgerHead | None],
+                       tree: WorktreeTree) -> tuple[list[tuple[Citation, str]], set[str]]:
         """Renumber's planner with no pair: every Citation of the working tree, outside a recorded path, that
         `check --tree worktree` refuses `E-CITE-STALE` with exactly one rewrite, with the Address it is rewritten to, in
         location order: a section its lineage moved (UGD-8.3), a Provisional id the ledger's map records, to its final
@@ -5535,10 +5581,19 @@ class Service:
         unfinished ones included, less what the validation itself clears: the drafts it grants, read as a drafting
         branch reads them wherever the tree stands (`checking.run`'s `validating`), and the line `drafting` it deletes.
         A validation grants nothing to a tree its own commit would be refused in; nothing is read from the remote and
-        nothing is written."""
-        judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
-                              _buffers(None), None, False, validating=True)
-        left = [error for error in [*judged.errors, *judged.unfinished] if error.code != "E-MOVES-DRAFTING"]
+        nothing is written. Judged once per coordinate within the request (`_judged_once`): the apply of a validation
+        reuses its plan's judgement while nothing the judgement reads moved."""
+        tree = open_tree(self.history_git, WORKTREE, "")
+        reach = checking.Reach(self.history_git, self.index, WORKTREE, self._cache, self._ledgers_read, opened=tree)
+
+        def findings() -> list[Diagnostic]:
+            judged = checking.run(self.history_git, self.index, WORKTREE, False, self._cache, self._ledgers_read,
+                                  reach=reach, validating=True)
+            return [error for error in [*judged.errors, *judged.unfinished] if error.code != "E-MOVES-DRAFTING"]
+
+        state = reach.configured[1]
+        left = findings() if state is None else self._judged_once("validation", self.history_git, tree, state, (),
+                                                                   findings)
         if left:
             counted = quantity(len(left), "finding", "findings")
             raise fail("E-DRAFT-FINDINGS", location, f"this tree holds {counted} a commit refuses, and a validation "
@@ -6636,8 +6691,8 @@ class Service:
         added and never fetched hides no Local-mode landing. A remote the clone records no ref of, and no `HEAD` record,
         cloned empty (`_cloned_empty`), is a default branch with no commit yet. A remote whose default branch cannot be
         located refuses (`_unlocated`), a `HEAD` record naming a branch the clone no longer holds among them."""
-        named = None if (self.worktree / REGISTRIES_FILE).is_file() else head_pointers(self.git)
-        if (self.worktree / REGISTRIES_FILE).is_file() or named is not None:
+        named = None if leads_to_file(self.worktree / REGISTRIES_FILE) else head_pointers(self.git)
+        if leads_to_file(self.worktree / REGISTRIES_FILE) or named is not None:
             try:
                 ref, commit, branch, remote = locate_coordinate(self.git, named)
             except DesiredAbsent:
@@ -8161,7 +8216,7 @@ class Service:
         if preset is not None and preset not in PRESETS:
             raise fail("E-CLI-USAGE", "--preset", "unknown preset", "one of " + ", ".join(PRESETS),
                        f'"{preset}"', "pass --preset decisions, planning or full")
-        if (self.worktree / REGISTRIES_FILE).is_file():
+        if leads_to_file(self.worktree / REGISTRIES_FILE):
             if preset is not None:
                 raise fail("E-INIT-EXISTS", REGISTRIES_FILE, "init never overwrites a configuration",
                            f"no {REGISTRIES_FILE} with --preset", f"{REGISTRIES_FILE} present",
@@ -9368,7 +9423,7 @@ class Service:
         else:
             include = ()
         path = path or ROOT
-        present = (self.worktree / REGISTRIES_FILE).is_file()
+        present = leads_to_file(self.worktree / REGISTRIES_FILE)
         horizon = None
         if present:
             state = validate_worktree(self.git)
@@ -9554,7 +9609,7 @@ class Service:
                        "a file of the working tree, neither under .git nor .tessera, or a path to create one at",
                        path or ".", "name the declaring file: tessr setup declare docs/lexicon.md --global")
         data = full.read_bytes() if full.is_file() else None
-        present = (self.worktree / REGISTRIES_FILE).is_file()
+        present = leads_to_file(self.worktree / REGISTRIES_FILE)
         if present:
             state = validate_worktree(self.git)
             _, commit, branch, remote = locate_coordinate(self.git)
@@ -10123,8 +10178,8 @@ class Service:
 
         identity.check_git_version(self.git, clearing.GIT_NEEDS)
         state, removed = None, None
-        pointers = None if (self.worktree / REGISTRIES_FILE).is_file() else clearing.declaring(self.git)
-        if pointers is not None or (self.worktree / REGISTRIES_FILE).is_file():
+        pointers = None if leads_to_file(self.worktree / REGISTRIES_FILE) else clearing.declaring(self.git)
+        if pointers is not None or leads_to_file(self.worktree / REGISTRIES_FILE):
             try:
                 state = self.desired(pointers)
             except DesiredAbsent:

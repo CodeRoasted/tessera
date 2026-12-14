@@ -21,7 +21,7 @@ from .. import API_VERSION, product_version, quantity
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.gitio import INDEX_FILE_ENV, Git
 from ..foundation.lock import held
-from ..foundation.runtime import Runtime, lock_holder_step, log_holder_step
+from ..foundation.runtime import Runtime, leads_to_file, lock_holder_step, log_holder_step
 from ..foundation.settings import engine_settings
 from ..foundation.wire import (BUILD_HEADER, CLONE_HEADER, GIT_DIR_HEADER, KEY_BYTES, NAMED_CLONES, NONCE_BYTES,
                                NONCE_HEADER, PACKAGE, PROOF_HEADER, PROOF_SCHEME, REGISTRIES_FILE, SEARCH_ENTRIES,
@@ -425,7 +425,7 @@ def _no_repository(cwd: Path) -> TesseraError:
 
 def _declares(worktree: Path) -> bool:
     """Whether `worktree`'s root holds the configuration file."""
-    return (worktree / REGISTRIES_FILE).is_file()
+    return leads_to_file(worktree / REGISTRIES_FILE)
 
 
 def _committed(worktree: Path) -> bool:

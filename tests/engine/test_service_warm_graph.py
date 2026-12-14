@@ -28,7 +28,7 @@ import sysconfig
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import pytest
@@ -177,16 +177,18 @@ class Door:
 
     def stop(self) -> None:
         """`/v1/shutdown`, as `tessr system engine stop` sends it; every thread the engine started has ended when this returns
-        (`support.serving.stop_engine`)."""
+        (`support.serving.stop_engine`), the shutdown answered or not."""
         if self.open:
             self.open = False
-            assert self.post(SHUTDOWN_PATH, {}).startswith(b"200 ")
-            stop_engine(self.engine, self.serving)
+            try:
+                assert self.post(SHUTDOWN_PATH, {}).startswith(b"200 ")
+            finally:
+                stop_engine(self.engine, self.serving)
 
 
 @pytest.fixture
 def doors(world: World) -> Iterator[Callable[[Path], Door]]:
-    """Opens doors, and stops every one at teardown. Their git runs in this process's environment, which `world` makes
+    """Opens doors, and stops every one at teardown, even when another's stop fails. Their git runs in this process's environment, which `world` makes
     the world's (`World.sandbox_this_process`), as the git of an engine the world spawns."""
     opened: list[Door] = []
 
@@ -196,8 +198,9 @@ def doors(world: World) -> Iterator[Callable[[Path], Door]]:
         return door
 
     yield open_door
-    for door in opened:
-        door.stop()
+    with ExitStack() as stopping:
+        for door in reversed(opened):
+            stopping.callback(door.stop)
 
 
 def fresh(doors: Callable[[Path], Door], clone: Path, batch: list[tuple[str, dict]]) -> list[bytes]:

@@ -13,7 +13,7 @@ import random
 import pytest
 
 from tessr.documents import markdown
-from tessr.documents.markdown import parse, top_headings
+from tessr.documents.markdown import SourceLines, parse, split_lines, top_headings
 
 LINES = ("", "## AC-1 — one", "## AC-2 — two", "# Top", "### deeper", "#no space", "#", "  ## two spaces",
          "   # three", "\t## tab", "    ## code", "```", "~~~", "```python", "# comment in code?", "<div>", "</div>",
@@ -85,6 +85,31 @@ def test_a_cut_is_a_top_level_heading_alone():
         assert headings(top_headings(data).headings) == parsed(data), data
 
 
+
+def test_source_lines_are_split_lines_line_for_line():
+    """The lines `top_headings` reads from a document's bytes (`SourceLines`) are `split_lines`' lines: each line,
+    asked for by index, from the end or by a slice, and the line past the last an `IndexError`, on documents mixing
+    every line ending with NUL, invalid UTF-8 and multibyte text split around a CR."""
+    rng = random.Random(20261214)
+    pieces = (b"\r", b"\n", b"\r\n", b"\n\r", b"\0", b"\xff", b"\xe2\x80", b"\xe2\x80\x94", b"# a", b"   #", b"text", b"")
+    differing = []
+    for number in range(4000):
+        data = b"".join(rng.choice(pieces) for _ in range(rng.randint(0, 20)))
+        expected = split_lines(data)
+        lines = SourceLines(data)
+        read = [lines[at] for at in range(len(lines))]
+        ends = [lines[-at] for at in range(1, len(lines) + 1)]
+        start, stop = sorted(rng.randint(-len(expected) - 1, len(expected) + 1) for _ in range(2))
+        if (read != expected or ends != expected[::-1] or lines[start:stop] != expected[start:stop]
+                or lines != expected or len(lines) != len(expected)):
+            differing.append((number, data, read, expected))
+        with pytest.raises(IndexError):
+            lines[len(expected)]
+        with pytest.raises(IndexError):
+            lines[-len(expected) - 1]
+    assert differing == [], "documents whose lines differ from split_lines' (number, bytes, read, expected):\n" + \
+        "\n".join(repr(case) for case in differing[:5])
+
 ROW_SHAPES = ("## AC-{n} — row {n}\n\ntext {n}\n\n",
               " ## AC-{n} — indented one space\n\ntext {n}\n\n",
               "   ## AC-{n} — indented three spaces\n\ntext {n}\n\n",
@@ -94,14 +119,18 @@ ROW_SHAPES = ("## AC-{n} — row {n}\n\ntext {n}\n\n",
 row's heading line and at no other line."""
 
 
-def test_a_version_with_one_row_changed_reads_that_row_alone(segments, lines_read):
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"], ids=["LF", "CRLF", "CR"])
+def test_a_version_with_one_row_changed_reads_that_row_alone(segments, lines_read, ending):
+    def written(rows: list[str]) -> bytes:
+        return "".join(rows).replace("\n", ending).encode("utf-8")
+
     rows = [ROW_SHAPES[number % len(ROW_SHAPES)].format(n=number) for number in range(1, 201)]
-    top_headings("".join(rows).encode("utf-8"))
+    top_headings(written(rows))
     first = len(lines_read)
-    top_headings("".join(rows).encode("utf-8"))
+    top_headings(written(rows))
     assert len(lines_read) == first, f"the same document read again read {len(lines_read) - first} lines"
     rows[99] = "## AC-100 — row 100\n\ntext changed\n\n"
-    changed = "".join(rows).encode("utf-8")
+    changed = written(rows)
     del lines_read[:]
     found = top_headings(changed)
     assert lines_read == ["", "text changed", "", rows[100].split("\n")[0]], lines_read

@@ -22,7 +22,7 @@ are indicative only, taken under load; the budget below is judged by its own mea
 - **`tessr system hint`, a thin door** (ADR-3): it sends the prompt's text to one engine read, `POST /v1/hint`, and
   prints the answer. The Claude Code plugin (UG-6.2) declares it as a `UserPromptSubmit` hook, `tessr system hint
   --hook claude-code`, reading the hook's JSON on standard input. It is built now, with no gate (RUL-142).
-- **The same read, as a tool** (RUL-157; decided, not built): the MCP door's `hint` tool sends `POST /v1/hint` and
+- **The same read, as a tool** (RUL-157; built on 2026-12-14): the MCP door's `hint` tool sends `POST /v1/hint` and
   returns its JSON answer as the door returns every answer (ADR-12.2), for a client that runs no hook. The answer is
   the one this section defines, a function of the same inputs; the tool has no deadline, since an agent called it and
   waits for it, and it prints no notice, since the agent reads the items itself.

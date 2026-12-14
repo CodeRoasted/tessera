@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 import sysconfig
+import textwrap
 import threading
 import time
 import tomllib
@@ -414,6 +415,32 @@ LAZY_FETCH_ENV = "TESSR_TEST_LAZY_FETCH_SECONDS"
 product's `LAZY_FETCH_SECONDS` (`ENGINE_STARTS_SHIM`): set to `WAIT_SECONDS` in every world but one whose test is marked
 `lazy_fetch_deadline`, whose engines keep the product's 5 s. The product reads no such variable: the harness's own
 `sitecustomize` rebinds the constant before the engine imports it."""
+SPAWNS_RECORDED = """import os as _os, subprocess as _subprocess, uuid as _uuid
+
+
+class _Spawned(_subprocess.Popen):
+    def __init__(self, args, *rest, **options):
+        env = _os.environ if options.get("env") is None else options["env"]
+        starts = env.get("TESSR_TEST_ENGINE_STARTS")
+        if not starts or "tessr.engine.engine" not in args:
+            super().__init__(args, *rest, **options)
+            return
+        name = f"{_uuid.uuid4().hex}.spawned"
+        record = _os.path.join(starts, name)
+        _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
+        options["env"] = {**env, "TESSR_TEST_ENGINE_SPAWN": name}
+        try:
+            super().__init__(args, *rest, **options)
+        except BaseException:
+            _os.remove(record)
+            raise
+"""
+"""`subprocess.Popen` recording each engine process it creates under the world its environment names: `<token>.spawned`
+written in `ENGINE_STARTS_ENV`'s directory before the process exists, and named in its environment, which the engine
+deletes once its own record is locked (`ENGINE_STARTS_SHIM`). Any other process it creates as `subprocess.Popen` does.
+A `tessr` process installs it (`ENGINE_STARTS_SHIM`), and so does this process under a world
+(`World.sandbox_this_process`): one source, so an engine a door process starts and one an in-process client starts are
+in flight by the same record."""
 ENGINE_STARTS_SHIM = """import os as _os, sys as _sys
 if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
     if _os.environ.get("TESSR_TEST_LAZY_FETCH_SECONDS"):
@@ -440,23 +467,7 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
 
     _lock.try_lock = _taken
 elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGINE_STARTS"):
-    import subprocess as _subprocess, uuid as _uuid
-
-    class _Spawned(_subprocess.Popen):
-        def __init__(self, args, *rest, **options):
-            if "tessr.engine.engine" not in args:
-                super().__init__(args, *rest, **options)
-                return
-            name = f"{_uuid.uuid4().hex}.spawned"
-            record = _os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], name)
-            _os.close(_os.open(record, _os.O_WRONLY | _os.O_CREAT, 0o600))
-            options["env"] = {**options["env"], "TESSR_TEST_ENGINE_SPAWN": name}
-            try:
-                super().__init__(args, *rest, **options)
-            except BaseException:
-                _os.remove(record)
-                raise
-
+""" + textwrap.indent(SPAWNS_RECORDED, "    ") + """
     _subprocess.Popen = _Spawned
 """
 """The head of every `sitecustomize` the tests write (`write_sitecustomize`): an engine process locks a file of its own
@@ -465,16 +476,27 @@ or exits having given up on it, so `World.stop_all` sees an engine whose start i
 as the engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving
 engine holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A `tessr`
 process that starts an engine writes `<token>.spawned` there before it spawns it and names it in the engine's
-environment: the engine's own record comes only once its interpreter has started, and a door that starts an engine
-without waiting for it (a completion's `unanswered`, ADR-31.2.7) can exit, and a stop run after it, before then. The
-engine deletes it once its own record is locked, so an engine's start is in flight from its spawn until it takes its
-clone's engine lock or exits, with no instant uncounted (`starts_in_flight`). A process that is no engine and no
-`tessr`, or that runs outside a world's environment, records nothing.
+environment (`SPAWNS_RECORDED`), as this process does under a world: the engine's own record comes only once its
+interpreter has started, and a door that starts an engine without waiting for it (a completion's `unanswered`,
+ADR-31.2.7) can exit, and a stop run after it, before then. The engine deletes it once its own record is locked, so an
+engine's start is in flight from its spawn until it takes its clone's engine lock or exits, with no instant uncounted
+(`starts_in_flight`). Any other process, or one that runs outside a world's environment, records nothing.
 
 An engine process first takes, as its lazy fetch's deadline, the seconds `LAZY_FETCH_ENV` names, when it names any. The
 product's fixed 5 s is a property AC-287's tests of the deadline prove, with the product's own value; any other test
 needs the fetch to succeed, and its verdict must not depend on how loaded the runner is (hosted Windows, 8 workers:
 AC-314's fetch test, run 40 times beside tests/citations, once answered as a run whose fetch passed its 5 s)."""
+
+
+def _spawns_recorded() -> type[subprocess.Popen]:
+    namespace: dict[str, Any] = {}
+    exec(SPAWNS_RECORDED, namespace)
+    return namespace["_Spawned"]
+
+
+RECORDED_POPEN = _spawns_recorded()
+"""`SPAWNS_RECORDED`'s `subprocess.Popen`, made once over this process's own, which `World.sandbox_this_process` installs
+in this process."""
 
 
 def write_sitecustomize(directory: Path, source: str = "") -> None:
@@ -940,14 +962,18 @@ class World:
         `PYTHONPATH`), so `stop_all` waits for it too. Unrecorded, a second engine whose start was in flight, started
         beside the first by a concurrent request or once the start interval passed, takes the lock once
         `stop_all` has stopped the first and serves past the test (measured 2026-12-05: AC-230's buffer-change tests,
-        under 12 busy processes on 8 CPUs, left one in 14 runs of 30). That engine gives a lazy fetch this world's
-        deadline (`LAZY_FETCH_ENV`), or the product's when the world keeps it."""
+        under 12 busy processes on 8 CPUs, left one in 14 runs of 30). Its start is recorded from before its process
+        exists (`RECORDED_POPEN`, installed here), not only once its interpreter runs: in between, as long as the
+        runner's load makes it, `stop_all` saw no start in flight (hosted run 49261275952, AC-230's buffer-change tests
+        again). That engine gives a lazy fetch this world's deadline (`LAZY_FETCH_ENV`), or the product's when the world
+        keeps it."""
         for name in list(os.environ):
             if name.startswith("GIT_") or name == "XDG_CONFIG_HOME":
                 monkeypatch.delenv(name)
         for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
             monkeypatch.setenv(name, self.env[name])
         monkeypatch.setenv(ENGINE_STARTS_ENV, str(self.starts))
+        monkeypatch.setattr(subprocess, "Popen", RECORDED_POPEN)
         if LAZY_FETCH_ENV in self.env:
             monkeypatch.setenv(LAZY_FETCH_ENV, self.env[LAZY_FETCH_ENV])
         else:
