@@ -13825,8 +13825,10 @@ engine's answer over a knowledge folder holding that file and the same trust fil
   `same_repository = true`, merged into `inner.kb.zip`, then `inner.kb.zip` merged with `app`: exit 1, `E-KB-MERGE`,
   two parts of scope `lib`. With `[files."inner.kb.zip".parts.later] scope = "later"`, and `same_repository = true`
   under both `parts.lib` and `parts.later`, it exits 0;
-- (amended on 2026-12-14; decided, not built) `inner.kb.zip`, with no signature files, under a trust file that marks it
-  `trusted = true` and pins no key, merged with nothing else: exit 0. Each part's `key` is `null`, each
+- (amended on 2026-12-14; decided, not built) `inner.kb.zip`, with no signature files, merged with nothing else under
+  a trust file that pins no key and marks it `trusted = true`. The trust file also carries the rename and the two
+  `same_repository = true` of the case above, without which its two parts of scope `lib` are refused as there:
+  exit 0. Each part's `key` is `null`, each
   `manifest.json.sig` member equals the input's, and `tessr kb verify --json --trust` names each part's `publisher`
   `trusted`. Without `--trust`, `publisher` is `null`. The record's keys are `file`, `sha256`, `identity`, `format`,
   `merger_version`, `home` and `parts`, and each part's are `scope`, `exported_as`, `identity`, `commit`,
