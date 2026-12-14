@@ -527,6 +527,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     `code`. `.tessera/ignore.toml` is no route: `check` matches an ignored finding against the tree's local citations
     alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the graph
     holds no foreign node.
+    *Amended* on 2026-12-14 (decided): **`mark` keeps a refused foreign Citation only when `open` names its scope.**
+    `open` is the publisher's consent that the file name a scope; `mark` says that a break does not stop the export.
+    A refused foreign Citation whose scope `open` does not name leaves the view and meets `dangling` as a verified one
+    of that scope does, and `README.md` lists it nowhere. **What breaks if this is wrong:** kept with its `scope`, `to`
+    and `code`, it would name a repository and an Address there that the publisher chose not to name, because the
+    Citation is broken.
   - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
     per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
     scope, in no group.
@@ -718,12 +724,16 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **`find` over an import is the engine's** (ADR-36.2.10), over the roots and fields the file shows, under the one work
   budget ADR-36 states for both sources.
   *Amended* on 2026-12-14 (decided): **what `find` answers of what the file does not show.**
-  - **A Registry the file shows nothing of is answered as what the file does not hold**, in `find` and in `list`,
-    whatever the view: `E-KB-ABSENT`, with the sentence "<argument> is no registry of this knowledge base: its
-    repository never declared it, or this file's view shows nothing of it", its `next:` naming the registries the
-    file shows, by key and prefix. The clone's `E-FIND-REGISTRY`, "no registry <key> is declared", would be false of
-    a withheld Registry, and a code that differed between the two would tell a reader that the file withholds.
-    A query that names no Registry, several, or a path the file shows keeps the clone's `E-FIND-REGISTRY`.
+  - **A Registry the file shows nothing of is answered as what the file does not hold**, in `find`, in `tessr status
+    <registry>` and in the door's `list`, whatever the view: `E-KB-ABSENT`, with the sentence "<argument> is no registry
+    of this knowledge base: its repository never declared it, or this file's view shows nothing of it", its `next:`
+    naming the registries the file shows, by key and prefix. The clone's `E-FIND-REGISTRY`, "no registry <key> is
+    declared", would be false of a withheld Registry, and a code that differed between the two would tell a reader that
+    the file withholds. A query that names no Registry, several, or a path the file shows keeps the clone's
+    `E-FIND-REGISTRY`.
+    *Amended* on 2026-12-14 (decided): the refusal writes its argument in each field as the clone's refusal of the
+    same argument writes it, the message bare and `found` between double quotes as `E-FIND-REGISTRY`'s does, so the
+    two differ by their sentence alone.
   - **A path the file does not show is no path.** The file holds the paths of the nodes it shows and no list of the
     repository's files, which would describe what a view withholds; a word that is no shown path and no shown
     Registry is the absent Registry above, where a clone says that it is a path and names grep, which has nothing
@@ -909,7 +919,8 @@ import them into the engine of a knowledge folder.
     repositories that cite each other can each stop the other. Under `"mark"`, those findings alone do not refuse:
     each such Citation's bytes stay as written, its line of `citations.jsonl` keeps `verdict` `refused` and its `code`
     whatever `dangling` does to its target, and `README.md` lists it as broken at export. A finding of any other kind
-    refuses under both.
+    refuses under both. *Amended* on 2026-12-14 (decided): "each such Citation" is one whose scope `open` names; one
+    whose scope it does not name leaves the view (section 2.5).
 - `tessr kb merge [<folder>] [--out <file>]` merges the files of a folder under its trust file, by the code the engine's
   import runs (ADR-38); `<folder>` defaults to the knowledge folder section 2.7 finds.
 - `tessr kb verify <file> [--expect <sha256>] [--trust <file>]` prints the file's digest, its content identity and each part's, and refuses

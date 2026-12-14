@@ -230,6 +230,9 @@ ABSENT = ("ADR-2", "ADR-2.1", NEVER, "JOB-1", "NOPE-1", "Vault", "nothing of tha
 DENIED = ("E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM", "no registry here has the prefix")
 """What no answer over an import holds (AC-332): a clone's refusal codes, and the words that a prefix is no Registry's,
 which over a file would tell a withheld Registry from one never declared."""
+NAMES = ("Vault", "nothing of that name")
+"""The arguments of `ABSENT` that are no Address by their shape: one name the view withholds, one never declared. A
+refusal's `found` writes them between double quotes and an Address bare, as the clone's refusals do."""
 
 
 def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_with_the_same_bytes(world):
@@ -238,13 +241,21 @@ def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_wi
     assert not shown.refused and shown.value["knowledge_base"]["parts"][0]["withholds"] is True, shown.value
     for tool in ("resolve", "brief", "cites", "citers"):
         answers = world.ask(folder, *[(tool, {"address": argument}) for argument in ABSENT])
-        texts = []
+        texts: dict[bool, set[str]] = {True: set(), False: set()}
         for argument, answer in zip(ABSENT, answers):
             assert code_of(answer) == "E-KB-ABSENT", f"{tool} {argument}: {answer.value}"
             assert not any(code in answer.value for code in DENIED), answer.value
             assert "did you mean" not in answer.value and "Secret plan" not in answer.value, answer.value
-            texts.append(answer.value.replace(argument, "<argument>"))
-        assert len(set(texts)) == 1, f"{tool} tells a withheld node from one never allocated:\n" + "\n".join(texts)
+            written = f'"{argument}"' if argument in NAMES else argument
+            assert f"found {written}.\n" in answer.value, f"{tool} {argument}: {answer.value}"
+            texts[argument in NAMES].add(answer.value.replace(argument, "<argument>"))
+        for named, said in texts.items():
+            assert len(said) == 1, (f"{tool} tells a withheld {'name' if named else 'node'} from one never "
+                                    "allocated:\n" + "\n".join(sorted(said)))
+        address, = texts[False]
+        name, = texts[True]
+        assert name == address.replace("found <argument>.", 'found "<argument>".'), \
+            f"{tool} says more of a name than of an address:\n{name}\n{address}"
 
 
 def test_ac332_a_list_and_the_kinds_of_a_view_hold_only_what_it_shows(world):

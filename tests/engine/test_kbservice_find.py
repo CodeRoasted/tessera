@@ -651,17 +651,20 @@ def over(served: Served, folder: str, *argv: str) -> subprocess.CompletedProcess
 
 def test_ac506_a_word_that_is_no_registry_and_no_path_the_file_shows_is_refused_e_kb_absent(served):
     """`tessr status <key>` is the command that lists one Registry's entries, the MCP door's `list`."""
-    for argv in (("find", "src", "cache"), ("find", "decisions"), ("status", "decisions")):
+    for argv in (("find", "src", "cache"), ("find", "decisions"), ("find", "docs/nothing"), ("find", ".hidden"),
+                 ("status", "decisions")):
         imported = over(served, "C", *argv)
         word = argv[1]
         said = (f"error[E-KB-ABSENT]: {word}: {word} is no registry of this knowledge base: its repository never "
                 "declared it, or this file's view shows nothing of it;")
         assert imported.returncode == 1 and said in imported.stderr, f"tessr {' '.join(argv)}: {imported.stderr}"
+        assert f'expected a registry this knowledge base shows, found "{word}".\n' in imported.stderr, \
+            f"tessr {' '.join(argv)}: found is the argument between double quotes: {imported.stderr}"
         assert f"next: name one registry this knowledge base shows: {SHOWN}\n" in imported.stderr, imported.stderr
         assert "grep" not in imported.stderr and "E-FIND-REGISTRY" not in imported.stderr, imported.stderr
     listed, = served.door("C", [("list", {"registry": "decisions"})])
     assert listed.refused and "error[E-KB-ABSENT]: decisions: decisions is no registry of this knowledge base" in \
-        listed.value and SHOWN in listed.value, listed.value
+        listed.value and SHOWN in listed.value and 'found "decisions".' in listed.value, listed.value
     in_clone = kbimport.cli(served.world, served.repo, "find", "src", "cache")
     assert in_clone.returncode == 1 and "error[E-FIND-REGISTRY]" in in_clone.stderr and "grep" in in_clone.stderr, \
         f"in the clone, src is a path of the tree: {in_clone.stderr}"

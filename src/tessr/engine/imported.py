@@ -27,7 +27,7 @@ from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
 from ..citations.navigation import to_units
 from ..citations.resolution import padded_error
 from ..documents import address as grammar
-from ..foundation.errors import Diagnostic, TesseraError, fail
+from ..foundation.errors import Diagnostic, TesseraError, fail, sent
 from ..foundation.slug import slug
 from ..kb.container import MANIFEST, TEXT, Held
 from ..registries.entries import BOUND, RESOLVING
@@ -51,17 +51,23 @@ NO_REGISTRY = ("is no registry of this knowledge base: its repository never decl
 
 
 def absent(argument: str) -> TesseraError:
-    """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332)."""
+    """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332). `found`
+    writes it as the clone's refusal of the same argument does, by its shape alone, which tells nothing of what the
+    file holds: an Address bare, as `E-RESOLVE-UNKNOWN` writes it; any other text between double quotes, as
+    `E-BRIEF-TERM` writes a name."""
     return fail(ABSENT, argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
-                argument, "find what it holds with hint, find or list")
+                argument if grammar.parse(argument) is not None else sent(argument),
+                "find what it holds with hint, find or list")
 
 
 def absent_registry(argument: str, shown: list[dict[str, Any]]) -> TesseraError:
     """`E-KB-ABSENT` for a Registry the file shows nothing of, in `find` and in `list` (ADR-30.2.6): the same bytes
     whether its repository never declared it or the view withholds all of it, the `next:` naming the registries the
-    file shows, `shown`, each by key and prefix."""
+    file shows, `shown`, each by key and prefix, and `found` the argument between double quotes, as the clone's
+    `E-FIND-REGISTRY` writes it."""
     listed = ", ".join(f"{row['registry']} ({row['prefix']})" for row in shown)
-    return fail(ABSENT, argument, f"{argument} {NO_REGISTRY}", "a registry this knowledge base shows", argument,
+    return fail(ABSENT, argument, f"{argument} {NO_REGISTRY}", "a registry this knowledge base shows",
+                sent(argument),
                 f"name one registry this knowledge base shows: {listed}")
 
 
