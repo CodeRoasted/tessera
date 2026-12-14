@@ -36,8 +36,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from support.world import (ENGINE_STARTS_ENV, SRC, WINDOWS_ENVIRONMENT, path_first, run_bounded, starts_in_flight,
-                           write_lf, write_sitecustomize)
+from support.world import (ENGINE_STARTS_ENV, SRC, WINDOWS_ENVIRONMENT, engines_left, path_first, run_bounded,
+                           starts_in_flight, write_lf, write_sitecustomize)
 from tessr import product_version
 from tessr.doors.client import START_TIMEOUT_SECONDS
 from tessr.doors.manual import EXITS, SECTION, SETUP, Entry
@@ -367,7 +367,8 @@ def replay(entry: Entry, root: Path) -> Replayed:
     completion's `unanswered`, ADR-31.2.7) leaves a process that takes the engine lock only once its interpreter has
     started, so a stop sent before then finds no engine and returns, and a second engine in flight beside the first
     takes the lock the stop released. So the starts in flight are read, then the stop runs, until a stop follows a
-    reading that found none, within `START_TIMEOUT_SECONDS`."""
+    reading that found none, within `START_TIMEOUT_SECONDS`; then no engine serves a clone under `root`, or the replay
+    fails naming each and what its last stop said, rather than leaving one to fail a later test of the session."""
     env = environment(root)
     work = root / PROJECT
     work.mkdir()
@@ -398,13 +399,17 @@ def replay(entry: Entry, root: Path) -> Replayed:
         deadline = time.monotonic() + START_TIMEOUT_SECONDS
         while True:
             starting = starts_in_flight(root / ENGINE_STARTS)  # read before the stop: one locking during it is next
-            run("tessr system engine stop", strict=False)
+            stopped = run("tessr system engine stop", strict=False)
             if not starting:
                 break
             assert time.monotonic() < deadline, (
                 f"engine starts {starting} still in flight {START_TIMEOUT_SECONDS:g} s after the replay's stop began, "
                 "holding no engine lock")
             time.sleep(0.01)
+        left = engines_left(root)
+        assert not left, (
+            f"engines still serving {[str(clone) for clone in left]} once the replay's stop returned: its last stop "
+            f"exited {stopped.returncode}: {stopped.stderr.decode('utf-8', 'replace')}")
     return Replayed(entry, tuple(ran), "", tuple(unbound))
 
 
