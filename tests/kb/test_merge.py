@@ -227,6 +227,9 @@ def test_ac571_two_parts_of_one_scope_and_identity_are_refused_until_renamed_and
     renamed = fx.trust('[files."lib-later.kb.zip"]\nscope = "later"\n')
     line = merge(fx, tmp_path / "two", ("app", "lib", "lib-later"), renamed).refused("E-KB-MERGE")
     assert "two parts are of one identity, the repository " + LIB_URL in line, line
+    one_side = fx.trust('[files."lib-later.kb.zip"]\nscope = "later"\nsame_repository = true\n')
+    line = merge(fx, tmp_path / "one-side", ("app", "lib", "lib-later"), one_side).refused("E-KB-MERGE")
+    assert "two parts are of one identity" in line, line
     kept = fx.trust('[files."lib-later.kb.zip"]\nscope = "later"\nsame_repository = true\n'
                     '[files."lib.kb.zip"]\nsame_repository = true\n')
     merge(fx, tmp_path / "three", ("app", "lib", "lib-later"), kept).ok()
@@ -362,6 +365,13 @@ def test_ac571_amended_a_trusted_merged_file_reads_every_part_unsigned_keeping_e
     assert [part["publisher"] for part in trusted["parts"]] == ["trusted", "trusted"], trusted
     assert [part["publisher"] for part in bare["parts"]] == [None, None], bare
     assert [(part["scope"], part["exported_as"]) for part in bare["parts"]] == [("later", "lib"), ("lib", "lib")]
+    write_lf(folder / "trust.toml", fx.trust(
+        '[files."inner.kb.zip"]\ntrusted = true\n[files."inner.kb.zip".parts.later]\nscope = "later"\n'
+        'same_repository = true\n[files."inner.kb.zip".parts.lib]\nsame_repository = true\n'))
+    out.unlink()
+    pinned = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).ok()
+    assert [part["key"] for part in pinned.merge["parts"]] == [None, None], \
+        f"a trusted merged file's parts were read signed though lib's key is pinned: {pinned.merge['parts']}"
 
 
 def test_ac571_a_single_file_marked_trusted_merges_unsigned_with_no_key_and_no_signature_member(fx, tmp_path):
@@ -502,6 +512,15 @@ def test_contract_215_point_8_a_refused_line_binds_nothing_and_its_scope_still_n
     line = merge(fx, tmp_path / "twin", ("app-broken", "twin")).refused("E-KB-MERGE")
     assert "writes the scope lib, which names the part of twin.kb.zip" in line, line
 
+    def unverified(line: dict[str, Any]) -> None:
+        if line["verdict"] == "verified":
+            line["verdict"], line["cited"] = "unverified", None
+    rewritten(fx, "app-broken", "app-unjudged", "citations.jsonl", line_edit("scope", LIB, unverified), "app")
+    run = merge(fx, tmp_path / "unjudged", ("app-unjudged", "lib")).ok()
+    assert run.bindings == [], run.bindings
+    line = merge(fx, tmp_path / "unjudged-twin", ("app-unjudged", "twin")).refused("E-KB-MERGE")
+    assert "writes the scope lib, which names the part of twin.kb.zip" in line, line
+
 
 # -- AC-575, AC-580 ----------------------------------------------------------------------------------------------
 
@@ -588,3 +607,33 @@ def test_the_engines_import_leaves_a_merged_file_out_e_kb_merge_and_serves_the_f
     served = service.knowledge_base()
     assert served["refused"] == [{"file": "merged.kb.zip", "code": "E-KB-MERGE"}], served
     assert [part["scope"] for part in served["parts"]] == ["team"], served
+
+
+def test_ac572_a_sections_digest_reads_its_bytes_inside_its_roots_text_and_a_global_nodes_its_names():
+    """The target side of the cited digest, `merge.Lines`, on a part built by hand: a section's served text is its
+    `within` slice of its root's text in `text.md`, its state its own and its successor its root's; a node of a
+    Global registry adds its names, any other none."""
+    from tessr.kb.container import Piece
+    from tessr.kb.merge import Lines
+
+    text = b"<!-- head -->\n# DEC-1 \xe2\x80\x94 Rule\n\n## 1. Scope\n\nThe section.\n"
+    start = text.index(b"# DEC-1")
+    root_text = text[start:]
+    within = [root_text.index(b"## 1."), len(root_text)]
+    successor = [{"address": "DEC-2", "title": "New", "state": "bound"}]
+    lines = [{"address": "DEC-1", "parent": None, "registry": "dec", "state": "retired", "whole": True,
+              "text_at": start, "text_bytes": len(root_text), "superseded_by": successor},
+             {"address": "DEC-1.1", "parent": "DEC-1", "registry": "dec", "state": "active", "whole": True,
+              "within": within},
+             {"address": "NAME-1", "parent": None, "registry": "names", "state": "active", "whole": True,
+              "text_at": None, "names": ["Ledger", "Book"]}]
+    manifest = {"registries": [{"registry": "dec"}, {"registry": "names", "global": True}]}
+    piece = Piece(None, manifest, b"", {"nodes.jsonl": b"".join(canonical(line) for line in lines),
+                                        "text.md": text}, "0" * 64, None)
+    read = Lines(piece)
+    section = root_text[within[0]:within[1]].decode("utf-8")
+    assert read.digest("DEC-1.1") == cited_digest([], {"state": "active", "text": section,
+                                                       "superseded_by": successor}), section
+    assert read.digest("DEC-1") == cited_digest([], {"state": "retired", "text": root_text.decode("utf-8"),
+                                                     "superseded_by": successor})
+    assert read.digest("NAME-1") == cited_digest(["Ledger", "Book"], {"state": "active", "text": ""})

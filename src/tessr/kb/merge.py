@@ -233,9 +233,9 @@ def _citations(piece: Piece) -> list[dict[str, Any]]:
 
 
 def _open(part: Placed, citation: dict[str, Any]) -> bool:
-    """Whether a citation line is an open foreign Citation of its part: of another scope than the part's own, and of a
-    scope its view opens (ADR-30.2.5)."""
-    return citation["kind"] != LINKED and citation.get("scope") not in (None, part.exported_as) \
+    """Whether a citation line is an open foreign Citation of its part: of a scope its view opens (ADR-30.2.5), which
+    is a foreign scope the configuration declares, never the part's own (`policy.check`)."""
+    return citation["kind"] != LINKED and citation.get("scope") is not None \
         and citation["scope"] in part.stamp["view"]["open"]
 
 
@@ -293,20 +293,22 @@ def _judged(part: Placed, citation: dict[str, Any], target: Placed, lines: Lines
     node = lines.nodes.get(citation["to"])
     if node is None:
         return {**answer, "verdict": ABSENT}
-    whole = bool(node.get("whole"))
-    equal = whole and lines.digest(citation["to"]) == citation["cited"]
+    bound = {**answer, "target": target.scope, "to": citation["to"]}
+    if not node.get("whole"):
+        if commit == cited_commit:
+            return {**bound, "verdict": VERIFIED}
+        return {**answer, "verdict": UNVERIFIED, "reason": NOT_COMPARABLE}
+    digest = lines.digest(citation["to"])
     if commit == cited_commit:
-        if whole and not equal:
+        if digest != citation["cited"]:
             raise _merge_refused(sorted({part.file, target.file}, key=_by_bytes),
                                  f"{part.where} and {target.where} disagree about the commit {commit}: the digest of "
                                  f"{citation['to']} {part.where} cites differs from the one {target.where} serves",
-                                 f"the digest {citation['cited']}", f"the digest {lines.digest(citation['to'])}",
+                                 f"the digest {citation['cited']}", f"the digest {digest}",
                                  "export both files again from their repositories, and merge them again")
-        return {**answer, "verdict": VERIFIED, "target": target.scope, "to": citation["to"]}
-    if not whole:
-        return {**answer, "verdict": UNVERIFIED, "reason": NOT_COMPARABLE}
-    if equal:
-        return {**answer, "verdict": IDENTICAL, "target": target.scope, "to": citation["to"]}
+        return {**bound, "verdict": VERIFIED}
+    if digest == citation["cited"]:
+        return {**bound, "verdict": IDENTICAL}
     return {**answer, "verdict": CHANGED}
 
 
