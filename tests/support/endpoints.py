@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-MCP_ROWS = (("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/validate"),
+MCP_ROWS = (("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/find"),
+            ("POST", "/v1/validate"),
             ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
             ("POST", "/v1/check"), ("POST", "/v1/hint"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"),
             ("POST", "/v1/kb/import"))

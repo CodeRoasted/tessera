@@ -322,6 +322,23 @@ refused.
 | `E-KB-IN-CLONE` | a knowledge folder named by `--kb` inside a clone, or the door's `import` called over a clone; `next:` run outside the clone, or cite the other repository through a scope | 1 |
 | `E-KB-MERGE` | files of the knowledge folder that cannot be served together: two parts of one scope, two parts of one identity the trust file does not mark `same_repository = true`, a scope a foreign Citation writes naming another part than its target, a rename naming no part, or a `home` naming no part's scope; naming the files | 1 |
 
+### 3.13. `find`
+
+| Code | When | Exit |
+|---|---|---|
+| `E-FIND-REGISTRY` | a query names no Registry and is no plan, or names a second one, a key the configuration does not declare, or a path; its `next:` lists the declared registries, and for a path names `grep` (UG-4.5) | 1 |
+| `E-FIND-FIELD` | a predicate reads a name the Registry's Entry shape does not declare; its `next:` lists the declared fields with their kinds (UGD-4.8.3) | 1 |
+| `E-FIND-VALUE` | a predicate compares with a value its name cannot hold: one outside the declared set, no calendar date, an Address of a Registry the field does not cite, or no state | 1 |
+| `E-FIND-OP` | a predicate uses an operator the kind of its name does not take; its `next:` lists those it takes | 1 |
+| `E-FIND-WHERE` | a predicate is none of its three forms | 1 |
+| `E-FIND-SECTION` | a `--section` names a section a closed Entry shape does not declare, or a filter of the Document form is written for a Registry of table rows (UGD-4.8.2) | 1 |
+| `E-FIND-PATTERN` | a pattern is outside the dialect, or its expanded size passes 4,096 (UGD-4.8.4) | 1 |
+| `E-FIND-RANGE` | a range of numbers does not parse, or `--offset`, `--max-results` or `--max-bytes` is outside its bounds | 1 |
+| `E-FIND-KIND` | a `--kind` is none of `entry`, `heading` and `item` | 1 |
+| `E-FIND-ORDER` | an `--order` is neither `rank` nor `address`, or asks for `rank` with no word to rank by | 1 |
+| `E-FIND-QUERY` | a query holds words with `--regex`, `--any` with no word, an empty word, or an input of the wrong type | 1 |
+| `E-FIND-BUDGET` | the query's patterns would read more than the work budget allows; refused before any pattern is matched (UGD-4.8.4) | 1 |
+
 ## 4. The engine's refusals in detail
 
 The Windows rows below are what a native Windows run prints. Inside WSL, `tessr` runs as on Linux, and prints the

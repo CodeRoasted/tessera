@@ -44,6 +44,9 @@ FIELDS: dict[str, tuple[str, ...]] = {
 }
 WITH_OFFSET = ("/v1/cites", "/v1/citers", "/v1/check", "/v1/list", "/v1/registry")
 OFFSET_ALONE = ("/v1/list", "/v1/registry")
+OWN = ("/v1/find",)
+"""The endpoints that bound their own answer (ADR-36.2.7): `offset` and the limits are fields of the query, which the
+operation applies, and a door's `bounds`, checked here, are the outer ones it applies too."""
 BOUND_KEYS = ("max_results", "max_bytes")
 
 
@@ -74,6 +77,10 @@ def _integer(value: Any) -> bool:
 def requested(path: str, body: dict[str, Any]) -> Bounds | None:
     """The request's bounds, None when it carries neither `bounds` nor `offset`; a field the endpoint does not
     take, or a value outside its range, is `E-CLI-USAGE` before the operation runs."""
+    if path in OWN:
+        if "bounds" in body:
+            _limits(body["bounds"])
+        return None
     if "bounds" not in body and "offset" not in body:
         return None
     if path not in FIELDS:
@@ -94,7 +101,15 @@ def requested(path: str, body: dict[str, Any]) -> Bounds | None:
     if "bounds" not in body:
         raise _usage("offset", "an offset without bounds", "an offset together with bounds", "an offset alone",
                      'add "bounds": {"max_results": R, "max_bytes": B}, or remove offset')
-    limits = body["bounds"]
+    limits = _limits(body["bounds"])
+    offset = body.get("offset", 0)
+    _position(offset)
+    return Bounds(limits["max_results"], limits["max_bytes"], offset,
+                  body.get("list") if path == "/v1/brief" else None)
+
+
+def _limits(limits: Any) -> dict[str, int]:
+    """A request's `bounds`, refused `E-CLI-USAGE` unless it names exactly the two bounds, each within its range."""
     if not isinstance(limits, dict) or sorted(limits) != sorted(BOUND_KEYS):
         found = sorted(limits) if isinstance(limits, dict) else type(limits).__name__
         raise _usage("bounds", "bounds must name exactly max_results and max_bytes",
@@ -104,10 +119,7 @@ def requested(path: str, body: dict[str, Any]) -> Bounds | None:
         if not _integer(value) or not low <= value <= high:
             raise _usage(f"bounds.{key}", f"{key} is out of range", f"an integer from {low} to {high}",
                          sent(value), f"send {key} within {low}..{high}")
-    offset = body.get("offset", 0)
-    _position(offset)
-    return Bounds(limits["max_results"], limits["max_bytes"], offset,
-                  body.get("list") if path == "/v1/brief" else None)
+    return limits
 
 
 def _position(offset: Any) -> None:

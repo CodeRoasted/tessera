@@ -150,7 +150,8 @@ A typical path for an agent:
 
 1. `hint` the user's message: the declared addresses and names it mentions, with their titles.
 2. `brief` the name or Address the prompt gives: its text, what it cites and what cites it, in one call.
-3. With nothing to start from, `kinds` lists the registries, then `list` the entries of one.
+3. With nothing to start from, `kinds` lists the registries, then `list` the entries of one, or `find` the passages
+   of one that hold a word.
 4. `resolve` an Address before citing it: an Address that does not resolve is refused.
 5. `check` with `changed: true` verifies the agent's own edits.
 6. To create an Entry, the agent runs `tessr mint` in its shell, since the door is read-only (UG-6.1).
@@ -175,6 +176,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 | `check` | `tree` (default `"worktree"`); `changed` (boolean, default false); `offset` | `POST /v1/check` |
 | `list` | `registry` (required, a declared key); `tree`; `offset` | `POST /v1/list` |
 | `kinds` | none | `GET /v1/kinds` |
+| `find` | `registry` (a declared key or prefix); `n`, `title`, `heading`, `depth`, `regex` (strings); `section`, `kind`, `where` (arrays of strings); `words` (an array of strings, or one string split as a shell splits words); `any`, `plan`, `list` (booleans); `order` (`"rank"` or `"address"`); `tree`; `offset`; `max_results` (1 to 100) | `POST /v1/find`, the input as its body |
 | `import` | `path` (string, required: a knowledge base file) | `POST /v1/kb/import` |
 
 - `cites` and `citers` judge the working tree, as the language server does.
@@ -188,6 +190,8 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 - `hint` answers exactly as `tessr system hint --json` (section 8): at most 5 items, which bound it, with no
   `bounds` object. It has no deadline and prints no notice. A partial answer carries `"partial": true`, its
   `partial_reason` and the classes `missing` (section 8.4).
+- `find` takes what `tessr find` takes and answers the bytes `tessr find --json` prints (UGD-4.8). With `plan: true`
+  and no `registry`, it answers what every Registry declares.
 - Every request but `hint`'s and `import`'s carries the bounds the admission returned (UG-6.4).
 - `import` answers only outside a clone (UGD-6.9). In a clone it is refused `E-KB-IN-CLONE`.
 
@@ -271,6 +275,7 @@ The bounded fields of each endpoint, in their fill order:
 | `check` | `errors` |
 | `list` | `entries` |
 | `kinds` | none (one item per declared Registry) |
+| `find` | `hits`, cut first by the query's own bounds (UGD-4.8.5) |
 | `brief` | `cites`; the citers of `cited_by`, as one list in the brief's order (group by group); `coverage.equal_titles`; `node.text`, by line, except a table row's; `coverage.case_variants` |
 
 ### 4.2. The count

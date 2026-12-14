@@ -106,16 +106,19 @@ def test_ac93_the_door_is_a_thin_client():
 
 
 def assert_the_tools(tools: list) -> None:
-    """The tools in ADR-12's order, `hint` first (AC-321), `import` last (ADR-30.2.6), each read-only and its schema
-    closed."""
+    """The tools in ADR-12's order, `hint` first (AC-321), then `find` (ADR-36), `import` last (ADR-30.2.6), each
+    read-only and its schema closed."""
     assert [tool["name"] for tool in tools] == ["hint", "resolve", "cites", "citers", "brief", "check", "list",
-                                                "kinds", "import"], [tool["name"] for tool in tools]
+                                                "kinds", "find", "import"], [tool["name"] for tool in tools]
     expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
                            "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
+                           "find": ["any", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order",
+                                    "plan", "regex", "registry", "section", "title", "tree", "where", "words"],
                            "import": ["path"]}
     expected_required = {"hint": ["text"], "resolve": ["address"], "cites": ["address"], "citers": ["address"],
-                         "brief": ["address"], "check": [], "list": ["registry"], "kinds": [], "import": ["path"]}
+                         "brief": ["address"], "check": [], "list": ["registry"], "kinds": [], "find": [],
+                         "import": ["path"]}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
         assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False,
