@@ -500,6 +500,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   Address of the Global registry's prefix, its `next:` naming the name in its place, and any string that is no
   declared key, no declared name, no Address of a declared prefix and not `"*"`, are refused before anything is read
   further, `E-KB-POLICY`, naming the view and the string.
+  *Amended* on 2026-12-14 (decided): an Address written with leading zeros, `AUD-003`, is refused there too, its
+  `next:` the Address unpadded, `AUD-3`. A view's strings follow the Citation grammar, where a padded id is a finding
+  (ADR-2.2, `E-CITE-PADDED`), and a folder's name is no Address.
 - **The default is deny.** A node is shown when an `include` covers it and no `exclude` covers it: a Registry covers
   its entries and their sections, an Entry its sections, a section its subsections. A view with no `include` shows
   nothing. `"*"` is the one way to show what is minted after the policy was written, and it is written on purpose.
@@ -603,6 +606,15 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   the text or widens the view: the exporter never rewrites prose (RUL-147.1). A title written as words is not read for:
   a title is often a common phrase, and a gate that refused it would make an owner delete true sentences; section 2.9
   names it.
+  *Amended* on 2026-12-14 (decided): **the literal is a path, matched where the gate reads.** Each place the gate
+  reads, a link destination `links.untracked` leaves unjudged and a raw HTML `href` or `src`, is resolved as a link
+  is: its fragment and query dropped, its percent-escapes decoded, a relative destination joined to the shown file's
+  folder, a trailing `/` dropped. It is a hit when it equals a withheld root's file path, or that file's folder where
+  the file is the folder's `README.md`, which a host shows for the folder; an `http` or `https` URL is a hit when its
+  path ends, after a `/`, with either. Nothing else of the shown text is read for a path. A file's last name was read
+  before, anywhere in the text, so withholding one Entry of a Registry whose entries are each a folder's `README.md`
+  refused every `README.md` the shown text wrote, a link to a shown Entry's included, 27 to 62 places in the private
+  repository, and the owner could only widen the view.
 - **What the redaction claims, worded to what is proved:** no judged Citation, link, title, path or count of a
   withheld node survives, nor any token of the grammar naming one; a withheld Entry described in the author's own
   words does.
@@ -853,6 +865,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - `[files."<name>"]` renames the file's part with `scope`, and `[files."<name>".parts.<scope>]` a part of a merged
     file, keyed by the scope it was exported as; `same_repository = true` keeps two parts of one identity, as the
     merge's record states. `home` is that record's home scope.
+    *Amended* on 2026-12-14 (decided): `<name>` is a file's whole name, ending `.kb.zip`. A key that does not end so
+    is refused `E-KB-TRUST`, naming the line, its `next:` the name of the folder's file it begins, if one does: a
+    key that matched nothing was ignored, and the file it meant was refused later for a reason the key had answered.
+    A key of the right form that names no file of the folder does nothing, so a file left out by taking it from the
+    folder needs no edit of the trust file (ADR-38.2.6).
   - `[mcp]` sets the door's bounds as `.tessera/registries.toml`'s table of that name does for a clone (UGD-6), with
     the same keys and ranges; without it the door's defaults hold.
   - `max_load_bytes`, optional, bounds what one member may inflate to, as `--max-load-bytes` does on the commands

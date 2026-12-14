@@ -7451,6 +7451,8 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 - `include = ["ADR-1.2"]`, `include = ["notes"]` where no Registry `notes` is declared, `include = ["Vaults"]`, no
   declared name, and a key `marker`: each refused `E-KB-POLICY`, exit 1, naming the view and the string or key, and no
   file written; `exclude = ["WORD-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place;
+  (amended on 2026-12-14; decided, not built) `include = ["ADR-001"]` is refused `E-KB-POLICY` the same way, its
+  `next:` naming `ADR-1`;
 - `open = ["nowhere"]`, no scope the configuration declares, and `open = "lib"`, no list: each refused
   `E-KB-POLICY` the same way, and no file written; so is `open = ["adrs"]`, where `[scopes.adrs]` declares
   `judged = false`;
@@ -13747,7 +13749,13 @@ withheld) and a view `all` (`include = ["*"]`):
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
-  the words `secret plan` written in a sentence of `ADR-1` export, and stay.
+  the words `secret plan` written in a sentence of `ADR-1` export, and stay;
+- (amended on 2026-12-14; decided, not built) on a copy of the fixture whose Registry `adr` holds each Entry as the
+  `README.md` of its folder, `ADR-2`'s folder `docs/adr/ADR-2-secret`, and `ADR-1` linking the shown `ADR-3`'s
+  `README.md` by path: the words `README.md` in a sentence of `ADR-1`, and that link, export; a link
+  `[x](ADR-2-secret/)`, a link `[x](ADR-2-secret/README.md#y)` and a link to
+  `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md`, each unjudged, each refuse the export
+  `E-KB-RESIDUE`, and `[x](OLD-ADR-2-secret/)` does not.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
@@ -14141,6 +14149,9 @@ On the merge fixture's files and keys, in a knowledge folder:
 - a `trust.toml` holding a key the schema does not declare, a team with no `key`, or an RSA key line, refuses the start,
   `E-KB-TRUST`, naming the line, and nothing is served; with no `trust.toml` in the folder, the same, `E-KB-TRUST`
   naming its path, and no file is refused `E-KB-SIGNATURE` (amended on 2026-12-14);
+- (amended on 2026-12-14; decided, not built) `[files."lib"] trusted = true`, with `lib.kb.zip`'s signature file
+  removed, refuses the start `E-KB-TRUST`, naming the line, its `next:` naming `lib.kb.zip`; `[files."gone.kb.zip"]
+  trusted = true`, naming no file of the folder, changes no answer;
 - with every file left out, and with a folder that holds no `*.kb.zip`, `resolve`, `brief`, `list`, `kinds`, `hint`
   and `find` are refused `E-KB-EMPTY`, naming the folder and each refused file with its code, never `E-KB-ABSENT` nor
   a file's code; `tessr status` answers with `parts` `[]` and `refused` naming each file (amended on 2026-12-14);
