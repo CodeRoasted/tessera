@@ -25,8 +25,11 @@ another commit than the one it was verified at. A merge could answer silently di
 
 ## 2. Decision
 
-Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the merge is a command of
-`tessr`, its configuration the knowledge folder's trust file, and the engine's import runs it.
+Built in part on 2026-12-14: `tessr kb merge`, its file and its refusals (sections 2.1 to 2.3), and `tessr kb verify`
+and `tessr kb text` of a merged file (section 2.7). The engine's import of a merged file and the answers over it
+(section 2.1's import, sections 2.4 to 2.6, 2.8 and 2.9) are not: this build's import refuses a merged file
+`E-KB-MERGE`. Amended on 2026-12-13 (RUL-212): the merge is a command of `tessr`, its configuration the knowledge
+folder's trust file, and the engine's import runs it.
 
 ### 2.1. The command and the file
 
@@ -35,7 +38,7 @@ Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the mer
   `merged.kb.zip`. It reads files alone: no repository, no `git` and no network. It prints its record, in text and with
   `--json` as one object: `{"file", "sha256", "identity", "parts", "bindings"}`, `parts` each part's scope, content
   identity, commit and date, and `bindings` the count of foreign citations per verdict (section 2.3).
-  *Amended* on 2026-12-14 (decided, not built):
+  *Amended* on 2026-12-14:
   - **No output inside the folder.** An `--out` that resolves inside `<folder>`, the default included, is refused
     `E-CLI-USAGE`, naming both paths, with `next:` an `--out` outside it. The next merge or import of that folder
     would otherwise read the merged file beside its own parts.
@@ -50,7 +53,7 @@ Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the mer
   `[files."<name>".parts.<scope>] scope` for a part of a merged file; keeps two parts of one identity with
   `same_repository = true` on both; and names the `home` scope of section 2.4. A file's signature stands beside it,
   named with `.manifest.json.sig` in place of `.zip`; a merged file holds each part's inside it. *Amended* on
-  2026-12-14 (decided, not built): in `[files."<name>".parts.<scope>]`, `<scope>` is the scope the part holds in that
+  2026-12-14: in `[files."<name>".parts.<scope>]`, `<scope>` is the scope the part holds in that
   file, its `parts/<scope>/` directory, which is unique there. Its scope in the new merge still starts from its
   `exported_as`, so two parts an inner merge kept apart by a rename are told apart again by this key.
 - **A merge of merged files is the merge of their parts.** A part of a merged file in the folder is that part's
@@ -92,7 +95,7 @@ Decided, not built. Amended on 2026-12-13 (RUL-212; decided, not built): the mer
   refuses the part, `E-KB-SIGNATURE`, naming it: no signature, a signature by a key no team pins, a key whose `scopes`
   leave out the part's scope, a signature of other bytes, another namespace, a key that is not Ed25519. A file of the
   folder whose trust file marks it `trusted = true` is read unsigned, its publisher `trusted`; there is no other way
-  to read a part unverified. *Amended* on 2026-12-14 (decided, not built): a merged file so marked has every part it
+  to read a part unverified. *Amended* on 2026-12-14: a merged file so marked has every part it
   holds read unsigned, its signed parts included, since `trusted` vouches for a file, never for a part of it. Such a
   part's `key` in `merge.json` is `null`, and its `manifest.json.sig` member is the one its input carried, unchanged,
   or absent when it carried none.
@@ -150,7 +153,7 @@ it keeps its export's verdict.
 
   - `cited_commit` is the tip the citing part's stamp names; `target_commit` the target part's commit, `null` with no
     target.
-  - **Only a line its export verified is bound** (amended on 2026-12-14; decided, not built). Since
+  - **Only a line its export verified is bound** (amended on 2026-12-14). Since
     `foreign_broken = "mark"` (ADR-30.2.5), a Citation refused at its export reaches the file. A line its export marked
     `refused`, or left `unverified` with no `cited` to compare, keeps its export's verdict, as a line of a scope the
     view does not open does, and gets no line in `bindings.jsonl`. Section 2.2's scope check still covers every open

@@ -43,7 +43,7 @@ SECTIONS = (
 COMMANDS = tuple(name for _, names in SECTIONS for name in names)
 SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "agents", "horizon", "clear"), "fix": ("renumber", "confirm", "name"),
                "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
-               "kb": ("export", "merge", "import", "verify", "text"),
+               "kb": ("export", "merge", "verify", "text", "import"),
                "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
                           "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""

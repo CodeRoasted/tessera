@@ -29,6 +29,7 @@ from typing import Any, Callable
 
 import pytest
 
+from support.kb import raw_zip
 from support.kbimport import cli, key, manifest_of
 from support.kbmerge import LIB_URL, MergeFixture, merge_fixture
 from support.kbrepos import LIB, foreign
@@ -524,22 +525,26 @@ def test_ac575_a_part_member_changed_inside_a_merged_file_is_refused_by_verify_a
 
 
 @pytest.mark.parametrize(("build", "said"), [
-    (lambda data: b"\0" * 16 + data, "bytes stand before the zip's first member"),
-    (lambda data: zipped({**parts_of_bytes(data), "extra.txt": b"x\n"}), "the file's members are not a knowledge base "
-                                                                          "file's, in order"),
-    (lambda data: data[:-2] + b"\x02\x00hi", "the zip carries an archive comment"),
-], ids=["bytes-before", "a-sixth-member", "a-comment"])
-def test_ac580_a_container_that_is_not_exactly_its_members_refuses_the_merge(fx, tmp_path, build, said):
-    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
-    (folder / "lib.kb.zip").write_bytes(build(fx.files["lib"].read_bytes()))
+    (lambda m, last: b"\0" * 16 + raw_zip(list(m.items())), "bytes stand before the zip's first member"),
+    (lambda m, last: raw_zip([*m.items(), ("extra.txt", b"more\n")]), "the file's members are not "),
+    (lambda m, last: raw_zip([*m.items(), (last, m[last])]), "the zip holds two members of one name"),
+    (lambda m, last: raw_zip(list(m.items()), comment=b"hello"), "the zip carries an archive comment"),
+], ids=["16-bytes-before", "a-sixth-member", "a-member-twice", "an-archive-comment"])
+@pytest.mark.parametrize("form", ["single", "merged"])
+def test_ac580_a_container_that_is_not_exactly_its_members_refuses_the_merge(fx, tmp_path, build, said, form):
+    """AC-580's containers, built by hand from one repository's file and from a merged file, each its last member
+    doubled for the case of two members of one name."""
+    folder = fx.folder(tmp_path / "kb", ("app", "lib") if form == "single" else ("app",))
+    if form == "merged":
+        members = merge(fx, tmp_path / "made", ("lib", "team")).ok().members
+        target = folder / "inner.kb.zip"
+    else:
+        members = parts_of(fx.files["lib"])
+        target = folder / "lib.kb.zip"
+    target.write_bytes(build(members, list(members)[-1]))
     out = tmp_path / "merged.kb.zip"
     line = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).refused("E-KB-MEMBER")
-    assert line.startswith(f"tessr: error[E-KB-MEMBER]: lib.kb.zip: {said}"), line
-
-
-def parts_of_bytes(data: bytes) -> dict[str, bytes]:
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        return {info.filename: archive.read(info) for info in archive.infolist()}
+    assert line.startswith(f"tessr: error[E-KB-MEMBER]: {target.name}: {said}"), line
 
 
 def test_ac580_a_part_older_than_not_before_refuses_the_merge_naming_it(fx, tmp_path):
