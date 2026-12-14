@@ -282,7 +282,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
   any floor, drops that mark instead of refusing `E-ALLOC-REGRESSION`, whatever heads the mark and the line name and
   whether or not the clone holds them (*A stale mark is judged by its counter*, below). The allocator fetches
   `refs/tessera/floor/*` beside the ledgers.
-- **A stale mark is judged by its counter** (decided on 2026-12-13, not built). A clone's high-water mark of a
+- **A stale mark is judged by its counter** (decided and built on 2026-12-13). A clone's high-water mark of a
   Registry R names a head S and records the counter C that S holds. When R's Ledger ref is absent, or holds a commit
   that does not descend from S, the fetch drops the mark when a floor or the clear's witness covers it, and refuses
   it otherwise:
@@ -337,7 +337,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     than the one already citing them. Kept on ancestry, the refusal blocks every fetch of the clone and offers a
     push that recreates a Ledger its owner purged with a red button.
   - **The test that proves it.** AC-130.
-- **A purge raises a floor its Registry's mark outruns** (decided on 2026-12-13, not built). `tessr ledger purge
+- **A purge raises a floor its Registry's mark outruns** (decided and built on 2026-12-13). `tessr ledger purge
   <registry>`, where no Ledger of the Registry is held, a floor carries a `purged` line of it, and this clone's
   high-water mark of it records a counter C above every such line's counter, plans the rise of each floor that
   carries a line of the Registry: a child of that floor commit, without force, its counter the greater of its own
@@ -394,7 +394,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     whose prefixes are wider, stops every purge of every Registry, and this build has no command that removes
     it but `setup clear`. Ignored, a floor pushed by hand under a misspelt name guards nothing, and nothing says
     so: the guide's rule that no ref under `refs/tessera/` is written by hand is what covers it.
-- **A floor ref holding no floor commit** (decided on 2026-12-13, not built). A ref `refs/tessera/floor/<PREFIX>`,
+- **A floor ref holding no floor commit** (decided and built on 2026-12-13). A ref `refs/tessera/floor/<PREFIX>`,
   its name a prefix, holds no floor commit of that prefix when its commit is no floor commit (`ledger.read_floor`
   finds no `prefix` or no decimal `counter`) or its `prefix` file names another prefix. The refusal follows the
   claim, prefix by prefix:

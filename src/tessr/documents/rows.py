@@ -17,6 +17,7 @@ the ledger locator `#<key>`; refusals are `E-FORM-ROWS`, located at `<path>:<lin
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass
 
 from ..foundation.slug import slug
@@ -258,8 +259,8 @@ def _heading_rows(document: TopHeadings, data: bytes, form: RowForm, prefixes: t
                                       f"make it a level-{form.level} row heading, or a deeper heading inside a row"))
     rows: list[FileRow] = []
     for block, raw, line, column in opened:
-        later = [start for start in boundaries if start > block.start_line]
-        end = later[0] - 1 if later else len(document.source)
+        later = bisect_right(boundaries, block.start_line)
+        end = boundaries[later] - 1 if later < len(boundaries) else len(document.source)
         last = _last_line(document.source, block.start_line, end)
         start, stop = document.source[block.start_line - 1].start, document.source[last - 1].end_with_newline
         text = plain_text(raw, parse(data[start:stop]).refmap if "[" in raw else {})

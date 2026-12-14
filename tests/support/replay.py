@@ -60,8 +60,9 @@ on a verbose one's own line), in a JSON answer, in a JSON answer written as a JS
 carries it in its `text` (`\"ledger_digest\":\"<digest>`), and last on the first line of a completion answer (`words
 <coordinate> <ledger digest>`)."""
 PLAN_DIGEST = re.compile(r"(?:\bdigest |\bfound |\"digest\": ?\")([0-9a-f]{16})(?![0-9A-Za-z])")
-"""The digest of a reset, purge or clear plan, which hashes the Ledger commits the plan reads: on its `digest` line,
-in a refusal's `found`, and in a JSON answer."""
+"""The digest of a plan, that of a reset, a purge, a clear, a restore, a sync or a draft stop, which hashes what the
+plan reads, drawn afresh on each run: on its `digest` line, in a `next:` line that types it after `--digest`, in a
+refusal's `found`, and in a JSON answer (AC-400)."""
 PROVISIONAL = re.compile(r"(?<![A-Za-z0-9_-])[A-Z][A-Z0-9]{0,7}-draft-([0-9a-f]{6})-[1-9][0-9]*(?![0-9])")
 """A Provisional id, `<PREFIX>-draft-<clone6>-<k>`: its group, the first 6 hex digits of the clone id."""
 STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"

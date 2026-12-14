@@ -105,4 +105,8 @@ def citing(world, clone: Path, text: str) -> None:
 
 
 def refs(world, clone: Path, prefix: str) -> str:
+    """Every ref of `clone` under `prefix`, one `<name> <object>` line each. An empty prefix is refused: git reads an
+    empty pattern of `for-each-ref` as matching every ref in one version and none in another (Git for Windows 2.55.0:
+    every ref; git 2.56.1 on Linux: none), so a comparison of two such listings could hold with nothing listed."""
+    assert prefix, "name the refs to list: refs/ for every ref"
     return world.git(clone, "for-each-ref", "--format=%(refname) %(objectname)", prefix)

@@ -780,6 +780,13 @@ NAME_NOTICE = "tessr: notice[name]: "
 """A file of a `"named"` storage whose name starts with a number its template does not name (ADR-5.2): printed on
 standard output by `check` on any tree and by the commit hook, never a finding; `tessr status` prints it without its
 `tessr: `."""
+FLOOR_NOTICE = "tessr: notice[floor]: "
+"""A floor ref holding no floor commit of its prefix (ADR-13.2): printed on standard output after its answer by every
+command that reads the floors and writes nothing under that prefix, `check`, `status` and `setup horizon` among
+them (`FLOOR_NOTICE_COMMANDS`)."""
+FLOOR_NOTICE_COMMANDS = (("check",), ("status",), ("mint",), ("adopt",), ("sync",), ("setup", "horizon"),
+                         ("setup", "converge"), ("ledger", "purge"), ("draft", "stop"))
+"""The commands that print `FLOOR_NOTICE`, each by its command words."""
 SCOPE_NOTICE = "tessr: notice[scope]: "
 """A foreign scope's notice (ADR-33.2.3): its Citations unverified, or its fetch failed. Printed on standard output by
 `check` on any tree and the commit hook, and by `tessr system fetch` and `tessr sync` for a scope they could not
@@ -864,6 +871,8 @@ def check_only_errors(result: Result, argv: tuple[str, ...]) -> None:
             if line.startswith(LEDGER_NOTICE) and argv[:2] == ("setup", "converge") and "--new-ledger" in argv:
                 continue
             if line.startswith(NAME_NOTICE) and (argv[:1] == ("check",) or _gate(argv)):
+                continue
+            if line.startswith(FLOOR_NOTICE) and any(argv[:len(words)] == words for words in FLOOR_NOTICE_COMMANDS):
                 continue
             if line.startswith(SCOPE_NOTICE) and (argv[:1] in (("check",), ("sync",)) or _gate(argv)
                                                   or argv[:2] == ("system", "fetch")):

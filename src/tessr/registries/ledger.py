@@ -1204,6 +1204,65 @@ def read_floor(git: Git, commit: str) -> Floor | None:
 
 
 @dataclass(frozen=True)
+class Floors:
+    """The floor refs of one listing, read (ADR-13.2): `held`, each floor by its prefix; `unread`, the commit of each
+    ref whose name is a prefix and which holds no floor commit of that prefix, by prefix. A ref whose name is no prefix
+    is in neither."""
+
+    held: dict[str, Floor]
+    unread: dict[str, str]
+
+    def refusal(self, prefixes: Iterable[str]) -> TesseraError | None:
+        """The refusal of a command that writes under `prefixes` (ADR-13.2, *A floor ref holding no floor commit*):
+        `E-ALLOC-REGRESSION` at the first ref, in ref order, of a prefix among them that `unread` holds; None when
+        none is."""
+        blocked = sorted({prefix for prefix in prefixes if prefix in self.unread}, key=lambda name: name.encode("utf-8"))
+        return unread_floor_refusal(blocked[0], self.unread[blocked[0]]) if blocked else None
+
+    def notices(self, written: Iterable[str] = ()) -> list[dict[str, str]]:
+        """The floor notice of each ref of `unread` whose prefix is not among `written`, in ref order (ADR-13.2): what
+        a command that writes nothing under that prefix prints after its answer."""
+        skipped = set(written)
+        return [{"ref": floor_ref(prefix), "prefix": prefix, "commit": commit}
+                for prefix, commit in sorted(self.unread.items(), key=lambda item: item[0].encode("utf-8"))
+                if prefix not in skipped]
+
+
+def read_floors(git: Git, listed: dict[str, str], base: str) -> Floors:
+    """Every ref of `listed` under `base` whose name is a prefix (`declare.PREFIX`), read as a floor: held when its
+    commit is a floor commit (`read_floor`) whose `prefix` file names that prefix, else unread (ADR-13.2). The one
+    reading of the floor refs, by every command that reads them."""
+    held: dict[str, Floor] = {}
+    unread: dict[str, str] = {}
+    for name, oid in sorted(listed.items()):
+        named = name[len(base):]
+        if not name.startswith(base) or not _PREFIX.fullmatch(named):
+            continue
+        floor = read_floor(git, oid)
+        if floor is not None and floor.prefix == named:
+            held[named] = floor
+        else:
+            unread[named] = oid
+    return Floors(held, unread)
+
+
+def floor_notices(floors: Floors, written: Iterable[str] = ()) -> dict[str, list[dict[str, str]]]:
+    """The `floor_notices` field of an answer (ADR-13.2): `Floors.notices`, absent when there is none, so that an
+    answer read with no such ref is the one read without it."""
+    notices = floors.notices(written)
+    return {"floor_notices": notices} if notices else {}
+
+
+def unread_floor_refusal(prefix: str, commit: str) -> TesseraError:
+    """`E-ALLOC-REGRESSION` at `refs/tessera/floor/<prefix>`, which holds `commit`, no floor commit of `prefix`
+    (ADR-13.2): the refusal of every command that writes under `prefix`."""
+    ref = floor_ref(prefix)
+    return fail("E-ALLOC-REGRESSION", ref, "the floor ref does not hold a floor commit",
+                f"a floor commit whose `prefix` file names {prefix}", commit,
+                f"restore {ref} to the last floor commit of its prefix, by a push")
+
+
+@dataclass(frozen=True)
 class Cleared:
     """The witness of the clears (ADR-13): every ref a clear deleted, with its head, carried by every later witness
     commit, the horizon in force at the last clear, None when none was declared, and for each prefix a cleared Ledger

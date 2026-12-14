@@ -544,8 +544,9 @@ never fetches.
 
 - `committed` is the committer date of the commit read, in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. It is `null` for
   `worktree` and `staged`. No clock of the machine that answers enters the answer.
-- `verdict` is `{"exit", "findings"}`: the exit status `tessr check --tree <tree>` gives that tree under the same
-  Ledger view, and the number of its findings.
+- `verdict` is `{"exit", "findings", "foreign"}`: the exit status `tessr check --tree <tree>` gives that tree under
+  the same Ledger view, the number of its findings, and how many of those are foreign Citations it refuses, each a
+  Citation whose `verdict` is `refused`.
 - `identity` is the repository's fingerprint as this clone last fetched it (section 15.10), `null` without one.
 - Each item of `kinds` is the item `kinds` answers (section 13.2), with `ledger`, the commit id of its Ledger's head
   in the answer's Ledger view.
