@@ -1125,3 +1125,70 @@ def test_ac130_the_fetch_refuses_at_a_junk_floor_in_place_of_a_mark(world, kind)
     write_lf(b / ".git/tessera/high-water.json", json.dumps(held))
     fetched = world.tessr(b, "system", "fetch")
     assert (fetched.code, fetched.err) == (0, ""), shown("the fetch with no mark it refuses", fetched)
+
+
+def junk_names_fixture(world, kind: str, prefix: str) -> tuple[Path, str]:
+    """The names fixture in Local mode, its `refs/tessera/floor/<prefix>` holding a junk commit (`junk_commit`), the
+    engine started by a status that prints its notice."""
+    repo = names_fixture(world)
+    junk = junk_commit(world, repo, kind)
+    world.git(repo, "update-ref", f"refs/tessera/floor/{prefix}", junk)
+    status = world.tessr(repo, "status")
+    assert status.code == 0 and status.out.endswith(notice_of(junk, prefix) + "\n"), shown("status", status)
+    return repo, junk
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_refuses_the_commit_hooks_adoption_into_its_prefix(world, kind):
+    """ADR-13.2: under `policy.adopt_on_commit = true`, the commit hook's adoption of a staged file of `dec` (prefix
+    DEC), with `refs/tessera/floor/DEC` holding no floor commit of DEC, is refused `E-ALLOC-REGRESSION` at that ref:
+    `tessr system pre-commit` exits 1, so git makes no commit, and nothing is written."""
+    repo = names_fixture(world)
+    config = repo / ".tessera/registries.toml"
+    write_lf(config, config.read_text("utf-8") + "\n[policy]\nadopt_on_commit = true\n")
+    world.commit_all(repo, "adopt on commit")
+    junk = junk_commit(world, repo, kind)
+    world.git(repo, "update-ref", "refs/tessera/floor/DEC", junk)
+    ok(world.tessr(repo, "status"), "the engine started")
+    write_lf(repo / "docs/dec/new.md", "# New\n\nBody.\n")
+    world.git(repo, "add", "docs/dec/new.md")
+    refused_at_junk(world, repo, None, junk, ("system", "pre-commit"), "DEC")
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_refuses_the_adoption_of_a_name_under_its_prefix(world, kind):
+    """ADR-13.2: with `refs/tessera/floor/GLOBAL` holding no floor commit of GLOBAL, `tessr adopt docs/names.md#Fresh`,
+    a declaring row no Ledger binds, is refused `E-ALLOC-REGRESSION` at that ref with and without `--plan`, and writes
+    nothing."""
+    repo, junk = junk_names_fixture(world, kind, "GLOBAL")
+    names = repo / "docs/names.md"
+    write_lf(names, names.read_text("utf-8") + "| Fresh | | A name no Ledger binds |\n")
+    for plan in ((), ("--plan",)):
+        refused_at_junk(world, repo, None, junk, ("adopt", "docs/names.md#Fresh", *plan), "GLOBAL")
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_a_junk_floor_refuses_the_sync_of_a_drafted_name_under_its_prefix(world, kind):
+    """ADR-13.2: with a name drafted by `tessr mint global "Fresh" --provisional` and `refs/tessera/floor/GLOBAL`
+    holding no floor commit of GLOBAL, `tessr sync`, which would grant it, is refused `E-ALLOC-REGRESSION` at that ref
+    with and without `--plan`, and writes nothing."""
+    repo, junk = junk_names_fixture(world, kind, "GLOBAL")
+    drafted = world.tessr(repo, "mint", "global", "Fresh", "--provisional", "--json")
+    assert drafted.code == 0 and "-draft-" in payload(drafted)["id"], shown("the drafted name", drafted)
+    for plan in ((), ("--plan",)):
+        refused_at_junk(world, repo, None, junk, ("sync", *plan), "GLOBAL")
+
+
+@pytest.mark.parametrize("kind", JUNK_KINDS)
+def test_ac130_draft_stop_plan_prints_the_notice_of_a_junk_floor_it_grants_nothing_under(world, kind):
+    """ADR-13.2: on a branch that drafts, with `refs/tessera/floor/GLOBAL` holding no floor commit of GLOBAL and nothing
+    drafted under it, `tessr draft stop --plan` answers its plan, `floor_notices` at the top of its JSON answer and the
+    notice as the last line of its text."""
+    repo, junk = junk_names_fixture(world, kind, "GLOBAL")
+    world.git(repo, "switch", "-q", "-c", "drafting")
+    ok(world.tessr(repo, "draft", "start"), "draft start")
+    planned_json = ok(world.tessr(repo, "draft", "stop", "--plan", "--json"), "draft stop --plan --json")
+    assert planned_json.get("floor_notices") == [{"ref": "refs/tessera/floor/GLOBAL", "prefix": "GLOBAL",
+                                                  "commit": junk}], planned_json
+    text = world.tessr(repo, "draft", "stop", "--plan")
+    assert text.code == 0 and text.out.endswith(notice_of(junk, "GLOBAL") + "\n"), shown("draft stop --plan", text)
