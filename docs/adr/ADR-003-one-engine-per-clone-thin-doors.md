@@ -484,12 +484,13 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
   - **What breaks if this is wrong.** With no interim answer, the count of ADR-2.2 moves a clean refusal, which
     wrote nothing, to `E-ENGINE-LOST` on a mint that may have been granted, on the machines the count was meant
     for. With an interim answer sent before an attempt's outcome, a hung push keeps every client waiting for ever.
-- **A judgement that derives records is progress too** (decided on 2026-12-14; not built; AC-draft-8c72de-1). A
-  request that writes Derived-index records it did not hold receives `102 Processing` each time it has written at
-  least one since the last, at most every 10 s, and each resets the client's wait. A record is an outcome: its key is
-  the content it was derived from, and it is written once. A cold judgement grows with the tracked text it reads and
-  parses, and section 2 gives it no budget, so a silence bound alone would have made 90 s a ceiling on a
-  repository's size. Every job of a host is a fresh clone, and a repository's first command after a clone is cold.
+- **A judgement that derives records is progress too** (decided on 2026-12-14; built on 2026-12-14;
+  AC-draft-8c72de-1). A request that writes Derived-index records it did not hold receives `102 Processing` each time
+  it has written at least one since the last, at most every 10 s, and each resets the client's wait. A record is an
+  outcome: its key is the content it was derived from, and it is written once. A cold judgement grows with the tracked
+  text it reads and parses, and section 2 gives it no budget, so a silence bound alone would have made 90 s a ceiling
+  on a repository's size. Every job of a host is a fresh clone, and a repository's first command after a clone is
+  cold.
   - **Why it ends.** A repository at one coordinate yields a finite number of distinct records, so no engine keeps a
     client waiting without end on this signal. A deadlock, an I/O that blocks, or a loop that derives again what it
     already holds writes no new record and sends nothing, so the bound fires as before. A view that writes no record

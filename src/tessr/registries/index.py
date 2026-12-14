@@ -49,10 +49,16 @@ evicted first, shared by the request threads under one lock. A key names everyth
 entry is ever stale; a cached value is immutable (`FrozenDict`, `FrozenList`, a frozen `RowTable`), so nothing a
 request does to an answer reaches a later request. A file registry's row table is cached as its objects. `clear` empties the cache with the directory, and
 so does the first request after the directory was deleted or replaced under the engine (`begin_request`), so a
-deleted index reads as cold, as it does with no engine running."""
+deleted index reads as cold, as it does with no engine running.
+
+Progress (ADR-3.4, *A judgement that derives records is progress too*): each record a request writes that the index
+did not hold, no file standing at its path before the write, is told to what `deriving` set for the request, on every
+thread its context is copied to. A put that finds its record held, a value a request only memoises, and a view that
+writes nothing tell nothing."""
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import json
@@ -65,7 +71,7 @@ import threading
 import time
 from collections import Counter, OrderedDict
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from ..documents.forms import DocumentForm, FormError, form_key, node_table
 from ..documents.rows import FileRow, RowTable, read_rows
@@ -109,6 +115,22 @@ def freeze(value: Any) -> Any:
     if isinstance(value, list):
         return FrozenList(freeze(item) for item in value)
     return value
+
+
+_DERIVED: contextvars.ContextVar[Callable[[], None] | None] = contextvars.ContextVar("tessr_record_derived",
+                                                                                   default=None)
+"""What a record the request writes and the index did not hold is told to (`deriving`)."""
+
+
+@contextlib.contextmanager
+def deriving(told: Callable[[], None]) -> Iterator[None]:
+    """Within it, each record this context writes that the index did not hold is told to `told` (ADR-3.4), on every
+    thread the context is copied to."""
+    token = _DERIVED.set(told)
+    try:
+        yield
+    finally:
+        _DERIVED.reset(token)
 
 
 _REQUESTS = itertools.count(1)
@@ -288,18 +310,22 @@ class DerivedIndex:
 
     def put(self, kind: str, key: dict[str, Any], value: Any, decoded: Any = None) -> None:
         """Write the record, and cache `decoded` (an immutable object of `value`), or `value` frozen; neither once the
-        request's reader has failed (ADR-29.2.2), so no later request reads a record a failed one computed."""
+        request's reader has failed (ADR-29.2.2), so no later request reads a record a failed one computed. A record
+        the index did not hold is then told to what `deriving` set (ADR-3.4)."""
         if not self.persist or failed():
             return
         encoded = canonical_json(key)
         path = self._file(kind, encoded)
         data = canonical_json({"key": key, "value": value}) + b"\n"
+        held = os.path.lexists(path)
         try:
             _write(path, data)
         except FileNotFoundError:
             self._kind_directory(path.parent)
             _write(path, data)
         self.cache.put((kind, encoded), freeze(value) if decoded is None else decoded, len(data))
+        if not held and (told := _DERIVED.get()) is not None:
+            told()
 
     def _kind_directory(self, directory: Path) -> None:
         """A record kind's directory, created on its first record, with the build's directory when it was deleted
