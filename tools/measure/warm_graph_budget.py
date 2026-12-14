@@ -36,10 +36,11 @@ usage:
                                              `/v1/locate` at its citation, all on one warm graph; and the SHA-256 of
                                              the tokens' answer and of the spans' answer, to compare two trees
 
-Each document's position is the first citation of it that opens in the tree measured, read at run time from that
-tree's semantic tokens (the first token with no modifier: no declaration, no retired entry, no refusal), and printed
-with the tree before its rows; a document holding none stops the instrument before any row is timed, naming the
-document and the tree.
+Each document's position is its first Address citation that opens in the tree measured, read at run time from that
+tree's semantic tokens (the first token with no modifier: no declaration, no retired entry, no refusal) and from the
+document's bytes (the token starts a prefix, a hyphen and a number: a declared name, also a token, starts none), and
+printed with the tree before its rows; a document holding none, or a tree holding no such file, stops the instrument
+before any row is timed, naming the document and the tree.
 
 REPO is a throwaway copy of the repository at the coordinate measured (`cp -a`, then one `git status` so that the
 index's stat data is current, then the source clone's engine files removed), clean. Each row waits until the 1-minute
@@ -69,8 +70,9 @@ from typing import Callable
 
 DISCARD, TIMED = 2, 24
 LOAD_BOUND, LOAD_WAIT_SECONDS = 2.0, 900
-# The documents measured, each at its first citation that opens in the tree measured (`cited_at`).
-DOCUMENTS = ("docs/acceptance-criteria.md", "docs/lexicon.md")
+# The documents measured, each at its first Address citation that opens in the tree measured (`first_address`): the
+# criteria, the largest file of Tessera's repository, and the User guide's first chapter, a small one.
+DOCUMENTS = ("docs/acceptance-criteria.md", "docs/user-guide/001-start-here.md")
 HOVERED = "docs/acceptance-criteria.md"
 # The start of a citation's token: a registry prefix, a hyphen, a number.
 TOKEN = re.compile(r"[A-Z][A-Z0-9]*-[1-9]")
@@ -108,34 +110,47 @@ def measured_tree(repo: Path) -> str:
     return f"{repo} at {head}" + (", its working tree differing from it" if status else ", clean")
 
 
-def first_opening(data: list[int]) -> tuple[int, int] | None:
-    """The zero-based line and character of the first semantic token of `data` with no modifier: a citation that
-    opens (no declaration, no retired entry, no refusal); None when the document holds none."""
+def document_text(repo: Path, path: str) -> str:
+    """`path`'s text in the tree measured. The instrument stops, naming the document and the tree, when the tree holds
+    no such file: each document of `DOCUMENTS` is a file of Tessera's own repository, so on another tree the instrument
+    names what it needs rather than failing on a read."""
+    full = repo / path
+    if not full.is_file():
+        raise SystemExit(f"{path} is no file of the tree measured, {measured_tree(repo)}: no row of it is timed")
+    return full.read_text("utf-8")
+
+
+def addressed(text: str, line: int, character: int) -> bool:
+    """Whether `text` starts an Address's token (`TOKEN`: a prefix, a hyphen, a number) at the zero-based `line` and
+    UTF-16 `character`: a declared name, whose token the LSP door also marks, starts none."""
+    lines = text.split("\n")
+    rest = lines[line].encode("utf-16-le")[2 * character:].decode("utf-16-le") if line < len(lines) else ""
+    return TOKEN.match(rest) is not None
+
+
+def first_address(data: list[int], text: str) -> tuple[int, int] | None:
+    """The zero-based line and UTF-16 character of the first Address citation of `text` that opens, read from its
+    semantic tokens `data`: the first token with no modifier (no declaration, no retired entry, no refusal) whose
+    bytes in `text` start an Address (`addressed`); None when the document holds none. A declared name is cited by a
+    token too, so the first token alone is not the rule: the first Address is, whatever names a document gains."""
     line = start = 0
     for index in range(0, len(data), 5):
         delta_line, delta_start, _, _, modifiers = data[index:index + 5]
         line += delta_line
         start = delta_start if delta_line else start + delta_start
-        if modifiers == 0:
+        if modifiers == 0 and addressed(text, line, start):
             return line, start
     return None
 
 
 def cited_at(repo: Path, path: str, found: tuple[int, int] | None) -> tuple[int, int]:
-    """`found`, the position of `path`'s first citation that opens, printed with the tree measured. The instrument
-    stops, naming the tree, when the document holds none, and when the document's bytes in the tree do not start a
-    citation's token (`TOKEN`) at the position, naming the position: a second reading of the position, from the file
-    rather than from the engine's tokens, so no row times a position that holds no citation."""
+    """`found`, the position of `path`'s first Address citation that opens (`first_address`), printed with the tree
+    measured. The instrument stops, naming the document and the tree, when the document holds none."""
     tree = measured_tree(repo)
     if found is None:
-        raise SystemExit(f"{path} holds no citation that opens in the tree measured, {tree}: no row of it is timed")
-    line, character = found
-    lines = (repo / path).read_text("utf-8").split("\n")
-    rest = lines[line].encode("utf-16-le")[2 * character:].decode("utf-16-le") if line < len(lines) else ""
-    if not TOKEN.match(rest):
-        raise SystemExit(f"{path}, zero-based line {line}, character {character} (UTF-16), holds no citation in the "
-                         f"tree measured, {tree}: it reads {rest[:24]!r}; no row of it is timed")
-    print(f"{path}: timed at its first citation that opens, zero-based line {found[0]}, character {found[1]} "
+        raise SystemExit(f"{path} holds no Address citation that opens in the tree measured, {tree}: no row of it is "
+                         "timed")
+    print(f"{path}: timed at its first Address citation that opens, zero-based line {found[0]}, character {found[1]} "
           f"(UTF-16), in {tree}", flush=True)
     return found
 
@@ -246,7 +261,7 @@ class Session:
             _, answered = self.answer(self.request("textDocument/semanticTokens/full",
                                                    {"textDocument": {"uri": self.uri(path)}}), "tokens")
             data = answered["data"]
-        return cited_at(self.repo, path, first_opening(data))
+        return cited_at(self.repo, path, first_address(data, document_text(self.repo, path)))
 
     def open(self, path: str, text: str) -> None:
         self.send({"method": "textDocument/didOpen", "params": {"textDocument": {
@@ -261,7 +276,7 @@ class Session:
 def through_lsp(repo: Path, python: str) -> None:
     session = Session(repo, python)
     for path in DOCUMENTS:
-        text = (repo / path).read_text("utf-8")
+        text = document_text(repo, path)
         session.open(path, text)
         line, character = session.citation(path)
         at = {"textDocument": {"uri": session.uri(path)}, "position": {"line": line, "character": character}}
@@ -318,7 +333,7 @@ def terminal(repo: Path, python: str) -> None:
     """AC-226's rows, `HOVERED` open and equal to the disk: the terminal lines alone, the hover alone, the hover during
     a sweep with VS Code's cancellations, then, reported, the sweep without them and the long line."""
     session = Session(repo, python)
-    session.open(HOVERED, (repo / HOVERED).read_text("utf-8"))
+    session.open(HOVERED, document_text(repo, HOVERED))
     line, character = session.citation(HOVERED)
     hover = {"textDocument": {"uri": session.uri(HOVERED)}, "position": {"line": line, "character": character}}
     session.roundtrip("textDocument/hover", hover)
@@ -407,7 +422,7 @@ def preview(repo: Path, python: str) -> None:
     terminal_line = {"text": LINES[1], "cwd": cwd}
     for path in DOCUMENTS:
         other = next(each for each in DOCUMENTS if each != path)
-        text = (repo / path).read_text("utf-8")
+        text = document_text(repo, path)
         document = {"textDocument": {"uri": session.uri(path)}}
         gated = " gated" if path == HOVERED else ""
         version = [1]
@@ -490,7 +505,7 @@ def preview(repo: Path, python: str) -> None:
                 "uri": session.uri(path), "languageId": "markdown", "version": version[0], "text": text}}})
             return spans()
 
-        session.open(other, (repo / other).read_text("utf-8"))
+        session.open(other, document_text(repo, other))
         measured("first spans after open", opened)
         session.send({"method": "textDocument/didClose", "params": {"textDocument": {"uri": session.uri(other)}}})
 
@@ -524,7 +539,7 @@ def key_alone(repo: Path) -> None:
     service = Service(repo)
     load = calm()
     for path in DOCUMENTS:
-        buffers = {path: (repo / path).read_bytes()}
+        buffers = {path: document_text(repo, path).encode("utf-8")}
         times = []
         for _ in range(DISCARD + TIMED):
             start = time.perf_counter()
@@ -558,7 +573,7 @@ def checked(repo: Path) -> None:
     subprocess.Popen.__init__ = counted
     try:
         for path in DOCUMENTS:
-            text = (repo / path).read_text(encoding="utf-8")
+            text = document_text(repo, path)
             load = calm()
             before = (stored(), scratch())
             times, processes = [], []
@@ -626,11 +641,12 @@ def shown_reads(repo: Path) -> None:
     try:
         for path in DOCUMENTS:
             service = Service(repo)
-            overlay = {path: (repo / path).read_text("utf-8")}
-            body = {"path": path, "overlay": overlay}
+            text = document_text(repo, path)
+            body = {"path": path, "overlay": {path: text}}
             tokens = measured("first citations", path, lambda: service.citations(body))
             opening = next(((token["line"] - 1, token["start"]) for token in tokens["ranges"]
-                            if not any(token.get(flag) for flag in ("declaration", "retired", "refused"))), None)
+                            if not any(token.get(flag) for flag in ("declaration", "retired", "refused"))
+                            and addressed(text, token["line"] - 1, token["start"])), None)
             line, character = cited_at(repo, path, opening)
             measured("second citations", path, lambda: service.citations(body))
             spans = measured("spans", path, lambda: service.citations({**body, "definitions": True}))

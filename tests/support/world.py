@@ -668,6 +668,11 @@ def path_first(directory: Path, path: str) -> str:
     return f"{directory}{os.pathsep}{path}"
 
 
+CACHE_ENV = "XDG_CACHE_HOME"
+"""The user's cache directory a world names, `<home>/.cache` (`kbfolder.cache_root`): a knowledge folder's engine keeps
+its runtime there, under the world's root, where `knowledge_engines_left` reads it. No world passes `%LOCALAPPDATA%`,
+which Windows reads first, and a Windows process given no `USERPROFILE` would read `~` as a relative path, each process
+then under its own working directory (hosted Windows run 49344081604: every door outside a clone found no engine)."""
 WINDOWS_ENVIRONMENT = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "PATHEXT", "COMSPEC")
 """What a Windows process needs from its parent (AC-189): without SYSTEMROOT Winsock does not load and an engine dies at
 start (`OSError [WinError 10106]`, Windows 11, CPython 3.12.10, surveyed 2026-10-28); the others locate the
@@ -948,7 +953,7 @@ class World:
             "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": path_first(root / "engine-starts-shim", str(SRC)),
             ENGINE_STARTS_ENV: str(root / "engine-starts"), "TESSR_ENGINE_IDLE_SECONDS": "60",
             **({} if lazy_fetch_seconds is None else {LAZY_FETCH_ENV: str(float(lazy_fetch_seconds))}),
-            "LANG": "C.UTF-8", "PYTHONUTF8": "1",
+            "LANG": "C.UTF-8", "PYTHONUTF8": "1", CACHE_ENV: str(home / ".cache"),
             **{name: os.environ[name] for name in WINDOWS_ENVIRONMENT if name in os.environ},
         }
         self.clones: list[Path] = []
@@ -963,7 +968,8 @@ class World:
         """This process's environment, as git reads it, made this world's until the test ends (`monkeypatch`): for a
         `Git` or an engine served in this process, whose git inherits it. Git's configuration comes from the world's
         `HOME` and global file alone, as for a process this world spawns; no `GIT_` variable and no `XDG_CONFIG_HOME`
-        of the developer's reaches it.
+        of the developer's reaches it. A knowledge folder's engine keeps its runtime under the world's cache directory
+        (`CACHE_ENV`), never the developer's `%LOCALAPPDATA%`, which Windows would otherwise name first.
 
         An engine an in-process client starts (`Client._start`, which gives it this process's environment) records its
         start in this world's `engine-starts`, as an engine this world spawns does (`ENGINE_STARTS_SHIM`, first on
@@ -976,9 +982,9 @@ class World:
         again). That engine gives a lazy fetch this world's deadline (`LAZY_FETCH_ENV`), or the product's when the world
         keeps it."""
         for name in list(os.environ):
-            if name.startswith("GIT_") or name == "XDG_CONFIG_HOME":
+            if name.startswith("GIT_") or name in ("XDG_CONFIG_HOME", "LOCALAPPDATA"):
                 monkeypatch.delenv(name)
-        for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"):
+        for name in ("HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", CACHE_ENV):
             monkeypatch.setenv(name, self.env[name])
         monkeypatch.setenv(ENGINE_STARTS_ENV, str(self.starts))
         monkeypatch.setattr(subprocess, "Popen", RECORDED_POPEN)

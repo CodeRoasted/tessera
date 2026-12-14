@@ -26,7 +26,7 @@ if __package__ in (None, ""):
     # package `support` the imports below name.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from support.world import TESSR_SHIM, command_shim
+from support.world import CACHE_ENV, TESSR_SHIM, command_shim
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kb"
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -159,7 +159,7 @@ class Sandbox:
         self.env = {**kept, "PATH": os.pathsep.join([str(shim), os.environ["PATH"]]), "HOME": str(home),
                     "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8",
                     "PYTHONUTF8": "1", "GIT_AUTHOR_DATE": DATE, "GIT_COMMITTER_DATE": DATE,
-                    "TESSR_ENGINE_IDLE_SECONDS": "60", "PYTHONPATH": str(SRC)}
+                    "TESSR_ENGINE_IDLE_SECONDS": "60", "PYTHONPATH": str(SRC), CACHE_ENV: str(home / ".cache")}
 
     def run(self, cwd: Path, argv: list[str], check: bool = True) -> subprocess.CompletedProcess:
         done = subprocess.run(argv, cwd=cwd, env=self.env, capture_output=True, encoding="utf-8", timeout=SECONDS)

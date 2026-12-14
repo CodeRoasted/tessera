@@ -44,7 +44,9 @@ def refused(done: subprocess.CompletedProcess, code: str) -> str:
 def test_ac327_verify_prints_the_files_sha256_equal_to_sha256sum_and_its_content_identity(written, tmp_path):
     done = verify(tmp_path, str(written.file))
     assert done.returncode == 0 and done.stderr == b"", done.stderr
-    summed = run_bounded(["sha256sum", str(written.file)], capture_output=True, encoding="utf-8").stdout.split()[0]
+    # Read on standard input: of a path holding a backslash, as Windows writes one, GNU sha256sum prints the digest
+    # behind an escaping `\`.
+    summed = run_bounded(["sha256sum"], input=written.file.read_bytes(), capture_output=True).stdout.split()[0].decode()
     identity = hashlib.sha256(written.members()["manifest.json"]).hexdigest()
     out = done.stdout.decode()
     assert f"  sha256     {summed}\n" in out and f"  identity   {identity}\n" in out, out

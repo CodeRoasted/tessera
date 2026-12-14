@@ -1,0 +1,479 @@
+"""`tessr kb merge [<folder>] [--out <file>]` (ADR-38): the files of a knowledge folder merged, under its trust file, into
+one file that keeps every part's members unchanged and signed, tells parts apart by scope, and binds each verified
+foreign Citation by identity and commit, never by a guess. It reads files alone: no repository, no git, no network.
+
+- **Parts.** Every `*.kb.zip` of the folder, in the order of their names' bytes, is read whole (`container.read_any`):
+  one repository's file is one part, its signature beside it; a merged file is its parts, each with the signature it
+  holds, its inner merge's `home` and scopes not inherited (ADR-38.2.1). Each part is verified by a key the trust file
+  pins, or read unsigned when the trust file marks its file `trusted = true`, then held to `not_before`.
+- **Scopes.** A part's scope is the one it was exported as, or the trust file's rename: `[files."<name>"] scope` for one
+  repository's file, `[files."<name>".parts.<scope>] scope` for a part of a merged file, keyed by the scope it holds
+  there. Two parts of one scope, two parts of one identity not both marked `same_repository = true`, a rename naming
+  no part, a `home` naming no part's scope, and a scope an open foreign Citation writes that names another part than its
+  target are refused `E-KB-MERGE` (ADR-38.2.2).
+- **Bindings.** Each foreign Citation a part's export verified binds to the part whose fingerprint its stamp names for
+  the Citation's scope, and gets one verdict of a closed set (`verdict`, ADR-38.2.3), the cited node's digest computed
+  from the target's served lines by the one rule (`cited.cited_digest`).
+- **The file.** `merge.json`, `README.md`, `bindings.jsonl`, then each part's five members and its signature under
+  `parts/<scope>/`, the parts in the order of their scopes' bytes, every byte a function of the parts' members and
+  signatures, the trust file's renames, keys and `home`, and the merger's version (ADR-38.2.1). On any refusal nothing
+  is written; the engine's import, which runs this same merge, leaves out the files a refusal's location names.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from .archive import canonical, lines, zipped
+from .cited import cited_digest
+from .container import (BINDINGS, DEFAULT_MAX_LOAD_BYTES, FORMAT, MEMBERS, MERGE, README, SIGNATURE, Held, Merged,
+                        Piece, opened, part_names, read_any)
+from .kbfolder import TRUST_FILE, files as folder_files
+from .readme import row
+from .export import write
+from .refusal import refused
+from .trust import Trust, load, vouched
+from .verify import signature_path
+from .. import product_version
+from ..foundation.errors import TesseraError
+
+OUT = "merged.kb.zip"
+LINKED = "link"
+VERIFIED, IDENTICAL, CHANGED, UNVERIFIED, ABSENT = (
+    "verified", "verified-identical", "foreign-changed", "unverified", "absent")
+VERDICTS = (VERIFIED, IDENTICAL, CHANGED, UNVERIFIED, ABSENT)
+"""A foreign Citation's verdicts at a merge (ADR-38.2.3), in the record's order."""
+NOT_COMPARABLE, NO_PART, AMBIGUOUS = "not-comparable", "no-part", "ambiguous"
+
+
+@dataclass(frozen=True)
+class Placed:
+    """One part as the merge places it: where it was read (`where`, its file, and for a part of a merged file the
+    scope it held there), its proved members, the scope it was exported as and the one it holds in the merged file,
+    its publisher and the pinned key's fingerprint (None for a part read unsigned), and `same_repository`."""
+
+    file: str
+    where: str
+    piece: Piece
+    exported_as: str
+    scope: str
+    publisher: str
+    key: str | None
+    same_repository: bool
+
+    @property
+    def stamp(self) -> dict[str, Any]:
+        return self.piece.manifest["stamp"]
+
+    @property
+    def fingerprint(self) -> str | None:
+        return self.stamp["identity"]["fingerprint"]
+
+    @property
+    def repository(self) -> str | None:
+        return self.stamp["identity"]["repository"]
+
+
+@dataclass(frozen=True)
+class Built:
+    """A merged file's members in order, its bytes, and the record `tessr kb merge` prints."""
+
+    members: dict[str, bytes]
+    data: bytes
+    parts: list[Placed]
+    bindings: list[dict[str, Any]]
+
+    @property
+    def identity(self) -> str:
+        return hashlib.sha256(self.members[MERGE]).hexdigest()
+
+
+def _merge_refused(files: list[str], message: str, expected: str, found: str, next: str) -> TesseraError:
+    """`E-KB-MERGE`, its location the files it names: what the engine's import would leave out (ADR-38.2.1)."""
+    return refused("E-KB-MERGE", ", ".join(files), message, expected, found, next)
+
+
+# -- the parts -----------------------------------------------------------------------------------------------------
+
+
+def _pieces(trust: Trust, name: str, held: Held | Merged, signature: bytes | None) -> list[tuple[Piece, str | None,
+                                                                                                   bool, str]]:
+    """The parts of the file `name`: each proved piece with its rename, its `same_repository` and where it stands.
+    A rename keyed to a part the file does not hold, and a single part's settings written on a merged file, are
+    refused `E-KB-MERGE`."""
+    rules = trust.files.get(name)
+    if isinstance(held, Held):
+        piece = Piece(None, held.manifest, held.manifest_bytes, held.members, held.identity, signature)
+        if rules is not None and rules.parts:
+            exported = held.manifest["stamp"]["scope"]
+            raise _merge_refused([name], "the trust file renames parts of a file that holds one repository's part",
+                                 f"[files.\"{name}\"] scope, to rename its part {exported}",
+                                 "[files.\"" + name + "\".parts." + ", ".join(sorted(rules.parts)) + "]",
+                                 f"rename its part with [files.\"{name}\"] scope")
+        return [(piece, rules.scope if rules else None, bool(rules and rules.same_repository), name)]
+    held_scopes = [piece.scope for piece in held.parts]
+    if rules is not None and (rules.scope is not None or rules.same_repository):
+        raise _merge_refused([name], "the trust file sets one part's scope or same_repository on a merged file",
+                             f"[files.\"{name}\".parts.<scope>], one of {', '.join(held_scopes)}",
+                             f"[files.\"{name}\"] " + ("scope" if rules.scope is not None else "same_repository"),
+                             f"set it under [files.\"{name}\".parts.<scope>] for the part it is meant for")
+    unknown = sorted(set(rules.parts) - set(held_scopes)) if rules is not None else []
+    if unknown:
+        raise _merge_refused([name], "the trust file renames a part the merged file does not hold",
+                             "a part among " + ", ".join(held_scopes), "parts." + ", parts.".join(unknown),
+                             f"name a part {name} holds, by the scope it holds there")
+    out = []
+    for piece in held.parts:
+        rule = rules.parts.get(piece.scope) if rules is not None else None
+        out.append((piece, rule.scope if rule else None, bool(rule and rule.same_repository),
+                    f"{name}, part {piece.scope}"))
+    return out
+
+
+def placed(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]], bound: int) -> list[Placed]:
+    """Every part of `inputs`, each a file's name, its bytes and the signature beside it, read whole, verified, held to
+    `not_before` and given its scope; refused, naming the file, at the first part that is not."""
+    out: list[Placed] = []
+    for name, data, signature in inputs:
+        held = read_any(data, name, bound)
+        for piece, rename, same, where in _pieces(trust, name, held, signature):
+            team, key = vouched(trust, piece, name, isinstance(held, Merged), where)
+            out.append(Placed(name, where, piece, piece.manifest["stamp"]["scope"],
+                              rename or piece.manifest["stamp"]["scope"], team, key, same))
+    return out
+
+
+def _by_bytes(text: str) -> bytes:
+    return text.encode("utf-8")
+
+
+def rename_key(part: Placed) -> str:
+    """The trust file's table that renames `part` (ADR-38.2.2): its file's, or its file's part by the scope it holds
+    there."""
+    if part.piece.scope is None:
+        return f'[files."{part.file}"]'
+    return f'[files."{part.file}".parts.{part.piece.scope}]'
+
+
+def checked(trust: Trust, parts: list[Placed]) -> list[Placed]:
+    """`parts` in the order of their scopes' bytes, refused `E-KB-MERGE` for two parts of one scope, two parts of one
+    identity not both marked `same_repository = true`, and a `home` naming no part's scope (ADR-38.2.2)."""
+    for at, one in enumerate(parts):
+        for two in parts[at + 1:]:
+            same_url = one.repository is not None and one.repository == two.repository
+            same = one.fingerprint == two.fingerprint or same_url
+            if one.scope == two.scope:
+                raise _merge_refused(sorted({one.file, two.file}, key=_by_bytes),
+                                     f"two parts hold the scope {one.scope}" + (", and are of one identity" if same
+                                                                                 else ""),
+                                     "each scope once", f"{one.where} and {two.where}",
+                                     f"rename one in the trust file: {rename_key(two)} scope")
+            if same and not (one.same_repository and two.same_repository):
+                why = f"the repository {one.repository}" if same_url else f"the fingerprint {one.fingerprint}"
+                raise _merge_refused(sorted({one.file, two.file}, key=_by_bytes),
+                                     f"two parts are of one identity, {why}: two views of one repository, or two "
+                                     "exports of it", "parts of distinct identities, or both marked same_repository",
+                                     f"{one.where} and {two.where}", "keep both on purpose with same_repository = true "
+                                     "on each in the trust file, or merge one of them")
+    ordered = sorted(parts, key=lambda part: _by_bytes(part.scope))
+    if trust.home is not None and trust.home not in {part.scope for part in parts}:
+        raise _merge_refused(sorted({part.file for part in parts}, key=_by_bytes), "the trust file's home names no "
+                             "part's scope", "a scope among " + ", ".join(part.scope for part in ordered),
+                             f"home {trust.home}", "set home to a part's scope, or remove it")
+    return ordered
+
+
+# -- the bindings --------------------------------------------------------------------------------------------------
+
+
+class Lines:
+    """A part's node lines by Address, and the node a brief of each gives (`node_of` in the engine's import): what the
+    cited digest reads of the target side."""
+
+    def __init__(self, piece: Piece):
+        self.piece = piece
+        self.nodes: dict[str, dict[str, Any]] = {}
+        self.roots: dict[str, str] = {}
+        for raw in piece.members["nodes.jsonl"].splitlines():
+            if raw:
+                line = json.loads(raw)
+                self.nodes[line["address"]] = line
+                self.roots[line["address"]] = line["address"] if line["parent"] is None \
+                    else self.roots[line["parent"]]
+        self.global_keys = {row["registry"] for row in piece.manifest["registries"] if row.get("global")}
+
+    def digest(self, address: str) -> str:
+        """The cited digest of the node at `address` as this part serves it: its state, its root's successor chain and
+        `text_from`, its served text (a section's inside its root's) and, for a Global entry, its names."""
+        line = self.nodes[address]
+        root = self.nodes[self.roots[address]]
+        text = None
+        if root.get("text_at") is not None:
+            served = self.piece.members["text.md"][root["text_at"]:root["text_at"] + root["text_bytes"]]
+            if line["parent"] is not None:
+                served = served[line["within"][0]:line["within"][1]]
+            text = served.decode("utf-8")
+        node = {"state": line["state"], "text": text if text is not None else ""}
+        for key in ("superseded_by", "text_from"):
+            if key in root:
+                node[key] = root[key]
+        names = list(line.get("names") or []) if line["registry"] in self.global_keys else []
+        return cited_digest(names, node)
+
+
+def _citations(piece: Piece) -> list[dict[str, Any]]:
+    return [json.loads(raw) for raw in piece.members["citations.jsonl"].splitlines() if raw]
+
+
+def _open(part: Placed, citation: dict[str, Any]) -> bool:
+    """Whether a citation line is an open foreign Citation of its part: of a scope its view opens (ADR-30.2.5), which
+    is a foreign scope the configuration declares, never the part's own (`policy.check`)."""
+    return citation["kind"] != LINKED and citation.get("scope") is not None \
+        and citation["scope"] in part.stamp["view"]["open"]
+
+
+def bindings(parts: list[Placed]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Each verified foreign Citation's line of `bindings.jsonl`, with the Address its text writes (for `README.md`),
+    in part order then citation order; refused `E-KB-MERGE` for a scope an open foreign Citation writes naming another
+    part than its target, and for two files that disagree about one commit (ADR-38.2.2, 2.3)."""
+    by_scope = {part.scope: part for part in parts}
+    read = {part.scope: Lines(part.piece) for part in parts}
+    out, spans = [], []
+    for part in parts:
+        for citation in _citations(part.piece):
+            if not _open(part, citation):
+                continue
+            written = citation["scope"]
+            coordinate = part.stamp["scopes"][written]
+            wanted = coordinate["identity"]
+            targets = [other for other in parts if other is not part and wanted is not None
+                       and other.fingerprint == wanted]
+            named = by_scope.get(written)
+            if named is not None and named not in targets:
+                raise _merge_refused(sorted({part.file, named.file}, key=_by_bytes),
+                                     f"{part.where}: the citation {citation['span']} in {citation['root']} writes the "
+                                     f"scope {written}, which names the part of {named.where}, not its target",
+                                     f"the part of fingerprint {wanted}", f"{named.where}, fingerprint "
+                                     f"{named.fingerprint}", f"rename the part of {named.where} in the trust file, so "
+                                     f"{written} names no other part than {written}'s target")
+            if citation["verdict"] != VERIFIED:
+                continue
+            cited_commit = coordinate["tip"]
+            if len(targets) > 1:
+                at_commit = [other for other in targets if other.stamp["commit"] == cited_commit]
+                targets = at_commit if len(at_commit) == 1 else targets
+            line = {"part": part.scope, "root": citation["root"], "within": citation["within"], "scope": written,
+                    "verdict": UNVERIFIED, "reason": None, "target": None, "to": None, "cited_commit": cited_commit,
+                    "target_commit": None}
+            if not targets:
+                line["reason"] = NO_PART
+            elif len(targets) > 1:
+                line["reason"] = AMBIGUOUS
+            else:
+                line.update(_judged(part, citation, targets[0], read[targets[0].scope], cited_commit))
+            out.append(line)
+            spans.append(citation["span"])
+    return out, spans
+
+
+def _judged(part: Placed, citation: dict[str, Any], target: Placed, lines: Lines, cited_commit: str
+            ) -> dict[str, Any]:
+    """The verdict of a verified foreign Citation bound to `target` (ADR-38.2.3): at the cited commit the commit binds
+    and the digest is compared whenever the node is whole, a difference refusing the merge; at another commit two equal
+    digests of a whole node bind, two different ones say it changed, and a node not whole proves nothing."""
+    commit = target.stamp["commit"]
+    answer: dict[str, Any] = {"target_commit": commit}
+    node = lines.nodes.get(citation["to"])
+    if node is None:
+        return {**answer, "verdict": ABSENT}
+    bound = {**answer, "target": target.scope, "to": citation["to"]}
+    if not node.get("whole"):
+        if commit == cited_commit:
+            return {**bound, "verdict": VERIFIED}
+        return {**answer, "verdict": UNVERIFIED, "reason": NOT_COMPARABLE}
+    digest = lines.digest(citation["to"])
+    if commit == cited_commit:
+        if digest != citation["cited"]:
+            raise _merge_refused(sorted({part.file, target.file}, key=_by_bytes),
+                                 f"{part.where} and {target.where} disagree about the commit {commit}: the digest of "
+                                 f"{citation['to']} {part.where} cites differs from the one {target.where} serves",
+                                 f"the digest {citation['cited']}", f"the digest {digest}",
+                                 "export both files again from their repositories, and merge them again")
+        return {**bound, "verdict": VERIFIED}
+    if digest == citation["cited"]:
+        return {**bound, "verdict": IDENTICAL}
+    return {**answer, "verdict": CHANGED}
+
+
+# -- the merged file -----------------------------------------------------------------------------------------------
+
+WHAT = """\
+This file is a merged Tessera knowledge base: the knowledge base files of several repositories, each kept whole as its
+own part, its bytes unchanged and its publisher's signature beside them. Each part is one view of one repository's
+numbered documents at one commit, under `parts/<scope>/`, and its own `README.md` there is its reading instructions and
+its index.
+"""
+ACROSS = """\
+`<scope>::<address>` names a node of the part of that scope. A bare address in a part's text is that part's own. A bare
+address in a question, when several parts declare its prefix, is answered with its scoped candidates, one per part, never
+by choosing one.
+"""
+HOME = """\
+This file names a home scope, `{home}`: a bare address in a question whose prefix that part declares is that part's,
+and only that part's.
+"""
+FOREIGN = """\
+Each part's citations of another repository that its export verified are judged again here, against the part of that
+repository, which is told apart by its identity, never by its scope's name. Each has one verdict:
+
+- `verified`: the part holds the cited node at the commit it was cited at. Answer with its target.
+- `verified-identical`: the part is of another commit and holds the cited node with the same text, state, successor and
+  names. Answer with its target, naming both commits.
+- `foreign-changed`: the part is of another commit, and what was cited changed since. Say so, naming both commits; it
+  has no target.
+- `unverified`: not judged. `not-comparable`, the part's view cut or rewrote the cited node; `no-part`, no part is of
+  that repository; `ambiguous`, several parts are, and not one alone is at the cited commit. It has no target.
+- `absent`: not in this knowledge base: its part's view does not show it, or its repository does not hold it at the
+  part's commit. It has no target.
+"""
+INSIDE = """\
+Inside each part, the rules of its own `README.md` hold.
+"""
+
+
+def readme(parts: list[Placed], home: str | None, lines: list[dict[str, Any]], spans: list[str]) -> bytes:
+    """The merged file's `README.md` (ADR-38.2.7): its parts, how an Address reads across them, its bindings, then the
+    rule that each part's own instructions hold inside it."""
+    out = ["# A merged Tessera knowledge base\n\n", WHAT, "\n",
+           row("Scope", "Project", "Commit", "Date", "View", "Withholds", "Key", "Index"),
+           "|---|---|---|---|---|---|---|---|\n"]
+    for part in parts:
+        stamp = part.stamp
+        out.append(row(part.scope, stamp["project"], stamp["commit"], stamp["committed"], stamp["view"]["name"],
+                       "yes" if stamp["view"]["withholds"] else "no", part.key or "unsigned, trusted",
+                       f"parts/{part.scope}/README.md"))
+    out += ["\n## Reading across parts\n\n", ACROSS]
+    if home is not None:
+        out += ["\n", HOME.format(home=home)]
+    out += ["\n## Foreign citations\n\n", FOREIGN]
+    if lines:
+        out += ["\n", row("Part", "Root", "Cites", "Verdict", "Cited at", "Part at"), "|---|---|---|---|---|---|\n"]
+        out += [row(line["part"], line["root"], span, line["verdict"] + (f" ({line['reason']})" if line["reason"]
+                                                                          else ""),
+                    line["cited_commit"], line["target_commit"]) for line, span in zip(lines, spans)]
+    out += ["\n## Inside a part\n\n", INSIDE]
+    return "".join(out).encode("utf-8")
+
+
+def built(trust: Trust, parts: list[Placed]) -> Built:
+    """The merged file of `parts`, ordered and checked (`checked`), its bindings judged."""
+    lines_, spans = bindings(parts)
+    held: dict[str, bytes] = {README: readme(parts, trust.home, lines_, spans), BINDINGS: lines(lines_)}
+    for part in parts:
+        names = part_names(part.scope, part.piece.signature is not None)
+        for name, member in zip(names, (*MEMBERS, SIGNATURE)):
+            held[name] = part.piece.members[member] if member != SIGNATURE else part.piece.signature
+    record = {"format": FORMAT, "merge": {
+        "merger_version": product_version(), "home": trust.home,
+        "parts": [{"scope": part.scope, "exported_as": part.exported_as, "identity": part.piece.identity,
+                   "key": part.key, "commit": part.stamp["commit"], "committed": part.stamp["committed"],
+                   "repository": part.repository, "fingerprint": part.fingerprint,
+                   "view": part.stamp["view"]["name"], "withholds": part.stamp["view"]["withholds"]}
+                  for part in parts]},
+        "members": [{"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                    for name, data in held.items()]}
+    members = {MERGE: canonical(record), **held}
+    return Built(members, zipped(members), parts, lines_)
+
+
+def merge(trust: Trust, inputs: list[tuple[str, bytes, bytes | None]]) -> Built:
+    """The merge of `inputs`, each a file's name, its bytes and the signature beside it, under `trust`: the one code
+    `tessr kb merge` and the engine's import run (ADR-38.2.1). Refused at the first input, part or Citation that
+    cannot be merged, its location naming the files it refuses."""
+    bound = trust.max_load_bytes if trust.max_load_bytes is not None else DEFAULT_MAX_LOAD_BYTES
+    return built(trust, checked(trust, placed(trust, inputs, bound)))
+
+
+# -- the command ---------------------------------------------------------------------------------------------------
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    resolved, root = os.path.realpath(path), os.path.realpath(folder)
+    return os.path.commonpath([resolved, root]) == root
+
+
+def record_of(out: str, done: Built) -> dict[str, Any]:
+    counts = {verdict: 0 for verdict in VERDICTS}
+    for line in done.bindings:
+        counts[line["verdict"]] += 1
+    return {"file": out, "sha256": hashlib.sha256(done.data).hexdigest(), "identity": done.identity,
+            "parts": [{"scope": part.scope, "identity": part.piece.identity, "commit": part.stamp["commit"],
+                       "committed": part.stamp["committed"]} for part in done.parts],
+            "bindings": counts}
+
+
+def record_text(record: dict[str, Any]) -> str:
+    text = [f"merged {record['file']}\n", f"  sha256     {record['sha256']}\n",
+            f"  identity   {record['identity']}\n"]
+    for part in record["parts"]:
+        text.append(f"  part       {part['scope']}: commit {part['commit']}, committed {part['committed']}\n")
+    counted = ", ".join(f"{count} {verdict}" for verdict, count in record["bindings"].items() if count)
+    text.append(f"  bindings   {counted or 'none'}\n")
+    return "".join(text)
+
+
+def inputs_of(folder: Path) -> list[tuple[str, bytes, bytes | None]]:
+    """Every `*.kb.zip` of `folder` in the order of their names' bytes, each with its bytes and the signature beside
+    it, None when there is none."""
+    out = []
+    for entry in folder_files(folder):
+        try:
+            signature = signature_path(entry).read_bytes()
+        except FileNotFoundError:
+            signature = None
+        except OSError as cause:
+            raise refused("E-KB-SIGNATURE", str(signature_path(entry)), "the part's signature cannot be read",
+                          "a readable signature file", cause.strerror or type(cause).__name__,
+                          "make the signature file readable") from None
+        out.append((entry.name, opened(str(entry)), signature))
+    return out
+
+
+def command(args: argparse.Namespace, folder: Path) -> int:
+    """`tessr kb merge`, the folder found or named (`folder`); its exit status. Refused in this order: an `--out` inside
+    the folder, a trust file that cannot be read or is refused, then the merge's refusals; on any, nothing is written."""
+    out = Path(args.out or OUT)
+    if _inside(out, folder):
+        raise refused("E-CLI-USAGE", str(out), "the merged file would be written inside the knowledge folder, where "
+                      "the next merge and the engine would read it as an input", "a path outside "
+                      f"{folder.as_posix()}", out.as_posix(),
+                      f"write it outside the folder: tessr kb merge {folder.as_posix()} --out <a path outside it>")
+    trust_path = folder / TRUST_FILE
+    try:
+        trust_bytes = trust_path.read_bytes()
+    except FileNotFoundError:
+        raise refused("E-KB-TRUST", trust_path.as_posix(), "the knowledge folder holds no trust file, so no key is "
+                      "pinned and no file is trusted", "a trust.toml", "no file",
+                      "place the deployment's trust file there") from None
+    except OSError as cause:
+        raise refused("E-KB-TRUST", trust_path.as_posix(), "the trust file cannot be read", "a readable trust.toml",
+                      cause.strerror or type(cause).__name__, "make the trust file readable") from None
+    trust = load(trust_bytes, trust_path.as_posix())
+    inputs = inputs_of(folder)
+    if not inputs:
+        raise refused("E-KB-EMPTY", folder.as_posix(), "the knowledge folder holds no knowledge base file to merge",
+                      "one *.kb.zip file or more", "no *.kb.zip file", "place the files and their .sig in the folder")
+    done = merge(trust, inputs)
+    write(out, done.data)
+    record = record_of(str(out), done)
+    sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
+                     else record_text(record))
+    return 0
+

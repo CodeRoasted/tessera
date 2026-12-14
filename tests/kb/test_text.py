@@ -81,10 +81,13 @@ def test_ac579_a_form_past_400_000_bytes_prints_a_notice_naming_its_size(exporte
     (lambda members: zipped({**members, "extra.md": b"more\n"}), "E-KB-MEMBER",
      "the file's members are not a knowledge base file's, in order"),
     (lambda members: zipped({"merge.json": b"{}\n", **members}), "E-KB-FORMAT",
+     "the file's merge.json states no format this tessr reads"),
+    (lambda members: zipped({"other.json": b"{}\n", **members}), "E-KB-FORMAT",
      "the file's first member is not a manifest this tessr reads"),
     (lambda members: zipped({**members, "manifest.json": b'{"format":4}\n'}), "E-KB-FORMAT",
      "the file's manifest states no format this tessr reads"),
-], ids=["absent", "no-zip", "a-member-missing", "a-member-more", "a-merge", "another-format"])
+], ids=["absent", "no-zip", "a-member-missing", "a-member-more", "a-merge-of-no-format", "another-first-member",
+                                   "another-format"])
 def test_a_file_that_is_no_knowledge_base_file_of_this_format_is_refused(written, tmp_path, make, code, said):
     made = make(written.members())
     target = tmp_path / "made.kb.zip"

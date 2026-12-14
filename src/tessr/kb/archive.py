@@ -14,7 +14,7 @@ import json
 import zipfile
 from typing import Any
 
-from .container import FORMAT, MANIFEST, MEMBERS, README, TEXT
+from .container import FORMAT, MANIFEST, README, TEXT
 from .readme import readme
 
 DATE = (1980, 1, 1, 0, 0, 0)
@@ -44,11 +44,11 @@ def members(stamp: dict[str, Any], requires: list[str], registries: list[dict[st
 
 
 def zipped(files: dict[str, bytes]) -> bytes:
-    """The zip of `files`, stored in `MEMBERS`' order."""
+    """The zip of `files`, each stored in the order `files` holds it: a file's `MEMBERS`, or a merged file's members
+    (ADR-38.2.1)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        for name in MEMBERS:
-            data = files[name]
+        for name, data in files.items():
             info = zipfile.ZipInfo(name, DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = UNIX

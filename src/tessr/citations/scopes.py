@@ -31,7 +31,8 @@ from ..registries.trees import CommitTree
 from . import naming
 from .resolution import SKIPPED, skipped, unknown_expected
 from .directives import NAME
-from .citations import (BINARY_PROBE, SCOPE, UNMATCHED, CitationTable, ForeignCitation, ForeignName,
+from ..foundation.scope import SCOPE
+from .citations import (BINARY_PROBE, UNMATCHED, CitationTable, ForeignCitation, ForeignName,
                         NameCitation, markdown_scope, scope_key)
 
 TIP_REF = "refs/tessera/tip"
