@@ -20,8 +20,11 @@ import pytest
 from support.builds import built_wheel, installed_from
 from support.world import REPO, SRC, package_copy, run_bounded, venv_executable, write_lf
 
-DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "documents", "foundation"]
+DOMAIN_ORDER = ["engine", "recovery", "migrations", "citations", "registries", "config", "documents", "kb",
+                "foundation"]
 DOORS = "doors"
+DOORS_IMPORT = frozenset({"foundation", "kb"})
+"""What `doors` imports (AC-137): `foundation` and `kb` only."""
 DOMAINS = frozenset(DOMAIN_ORDER) | {DOORS}
 ROOT = "the package root"
 ROOT_FILES = frozenset({"__init__.py", "__main__.py"})
@@ -78,7 +81,7 @@ def allowed(source: str, target: str) -> bool:
     if target in (source, ROOT):
         return True
     if source == DOORS:
-        return target == "foundation"
+        return target in DOORS_IMPORT
     if target not in DOMAIN_ORDER:
         return False
     return DOMAIN_ORDER.index(target) > DOMAIN_ORDER.index(source)

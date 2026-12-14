@@ -1,0 +1,130 @@
+"""The knowledge base exporter's unit tests' helpers (ADR-30.2.2), written apart from the exporter's own code.
+
+`Exporter` runs `tessr kb export` through the command line's own dispatch, in this process, with the engine client
+replaced by one that answers `POST /v1/graph` with a canned graph (`tests/fixtures/kb/<name>.graph.json`, or a graph
+a test changed) and records each request: so every refusal is printed as the door prints it, and no engine starts."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from support.world import REPO, write_lf
+from tessr.foundation.errors import TesseraError
+
+FIXTURES = REPO / "tests/fixtures/kb"
+
+
+def unzipped(data: bytes) -> dict[str, bytes]:
+    """A zip's members by name, in the order it stores them."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {name: archive.read(name) for name in archive.namelist()}
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def canonical(value: Any) -> bytes:
+    """Canonical JSON as ADR-30.2.3 writes it, written here apart from the exporter's."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+def graph(name: str) -> dict[str, Any]:
+    """A canned graph, parsed: a fresh copy a test may change."""
+    return json.loads((FIXTURES / f"{name}.graph.json").read_bytes())
+
+
+def checked(answer: dict[str, Any]) -> dict[str, Any]:
+    """The graph with a verdict `check` passes: the scoped fixture's tree holds a refused foreign Citation, which no
+    ignore entry accepts, and a test of what the file holds of it reads it past the check."""
+    return {**answer, "verdict": {"exit": 0, "findings": 0}}
+
+
+@dataclass
+class Run:
+    code: int
+    out: str
+    err: str
+    file: Path
+
+    def json(self) -> Any:
+        return json.loads(self.out)
+
+    def members(self) -> dict[str, bytes]:
+        return unzipped(self.file.read_bytes())
+
+    def nodes(self) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in self.members()["nodes.jsonl"].splitlines()]
+
+    def citations(self) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in self.members()["citations.jsonl"].splitlines()]
+
+    def manifest(self) -> dict[str, Any]:
+        return json.loads(self.members()["manifest.json"])
+
+    def served(self, address: str) -> bytes:
+        """The shown root's text as `text.md` holds it, sliced by its line's `text_at` and `text_bytes`."""
+        for node in self.nodes():
+            if node["address"] == address:
+                return self.members()["text.md"][node["text_at"]:node["text_at"] + node["text_bytes"]]
+        raise AssertionError(f"{address} has no line in nodes.jsonl: {[node['address'] for node in self.nodes()]}")
+
+
+class Exporter:
+    """`tessr kb export <argv>` run in this process, in `directory`, its engine client answering `answer`; `calls`,
+    the body of each request it sent."""
+
+    def __init__(self, directory: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
+        from tessr.doors import cli, client
+
+        self.directory = directory
+        self.capsys = capsys
+        self.calls: list[tuple[str, str, Any]] = []
+        self.answer: dict[str, Any] | TesseraError = {}
+        exporter = self
+
+        class Answering:
+            def __init__(self, worktree: Path, headers: dict[str, str] | None = None):
+                self.worktree = worktree
+
+            def request(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:
+                exporter.calls.append((method, path, body))
+                if isinstance(exporter.answer, TesseraError):
+                    return 200, {"error": exporter.answer.to_json(), "exit": exporter.answer.exit_code}
+                return 200, exporter.answer
+
+        monkeypatch.setattr(client, "Client", Answering)
+        monkeypatch.setattr(cli, "_located", lambda command, typed: client.Located(directory))
+        monkeypatch.chdir(directory)
+
+    def run(self, policy: str, *argv: str, answer: dict[str, Any] | str | TesseraError = "view",
+            out: str = "out.kb.zip", policy_file: str = "views.toml") -> Run:
+        """`tessr kb export <argv>` with `policy` as the policy file, the client answering the canned graph named
+        `answer`, the graph `answer` itself, or the engine's answer that refuses the read with it; the file it writes is `out` unless `--out` is in
+        `argv`."""
+        from tessr.doors.cli import _run
+
+        self.answer = graph(answer) if isinstance(answer, str) else answer
+        write_lf(self.directory / policy_file, policy)
+        args = ["kb", "export", *argv] + ([] if "--out" in argv or "--plan" in argv else ["--out", out])
+        self.capsys.readouterr()
+        code = _run(args)
+        captured = self.capsys.readouterr()
+        named = argv[argv.index("--out") + 1] if "--out" in argv else out
+        return Run(code, captured.out, captured.err, self.directory / named)
+
+
+def public(dangling: str | None = None, **more: str) -> str:
+    """AC-323's policy `public.toml`: `adr` and `lexicon` included, `ADR-2` and the Global entry `Vault` excluded."""
+    lines = ["schema = 1", "", "[views.public]", 'include = ["adr", "lexicon"]', 'exclude = ["ADR-2", "Vault"]']
+    lines += [f'dangling = "{dangling}"'] if dangling else []
+    lines += [f"{key} = {value}" for key, value in more.items()]
+    return "\n".join(lines) + "\n"

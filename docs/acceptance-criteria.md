@@ -7380,9 +7380,10 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
 
 ## AC-326 — Equal inputs give a Knowledge base file of equal content identity, and of equal bytes on one deflate implementation
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
-From the view fixture's canned graph and `public.toml` with `dangling = "redact"`:
+From the view fixture's canned graph and `public.toml` with `dangling = "redact"` (decided, not built: built with
+`dangling = "remove"`):
 
 - `tessr kb export public` run twice, in two directories, under two locales (`C.UTF-8`, `fr_FR.UTF-8`), with
   `PYTHONHASHSEED` 0 and 1, and at two clock times, writes two files of the same bytes;
@@ -7399,19 +7400,20 @@ From the view fixture's canned graph and `public.toml` with `dangling = "redact"
   that selects nothing different (a comment) changes no byte of the file;
 - `stamp` holds `commit`, `configuration`, `ledger_digest`, `tessera_version`, `exporter_version`, `scope`, `project`,
   `slugs`, `scopes`, and `view` with its `name`, `dangling`, `history` and `open`, each equal to its source, and nothing
-  else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13 (decided, not built): it also holds `committed`
-  and `identity`, and `view` holds `withholds`; *amended* on 2026-12-14 (decided, not built): it also holds
-  `excluded_files`, `null` while `view.withholds` is `true`, else the number of tracked files the Citation scope leaves
-  out; and the members are five, `README.md` second, with `text.md` laid out as AC-579 states;
+  else; `scopes` is `{}` and `open` `[]` here; *amended* on 2026-12-13: it also holds `committed` and `identity`, and
+  `view` holds `withholds`; *amended* on 2026-12-14 (decided, not built): it also holds `excluded_files`, `null` while
+  `view.withholds` is `true`, else the number of tracked files the Citation scope leaves out; and the members are five,
+  `README.md` second, with `text.md` laid out as AC-579 states;
 - from a second canned graph, that of the scoped fixture with `lib::DEC-9` taken out of `ADR-1`, and `open =
   ["lib"]` added to the view: `stamp.scopes` equals the graph's `scopes`, and a third canned graph that differs from
   the second by `scopes.lib.tip` alone gives another content identity.
 
 ## AC-327 — A Knowledge base file is read with unzip and a JSON parser alone, and verify proves its digest and every member
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
-On a file `tessr kb export public` wrote from the view fixture with `dangling = "redact"`, in an environment whose
+On a file `tessr kb export public` wrote from the view fixture with `dangling = "redact"` (decided, not built: built
+with `dangling = "remove"`), in an environment whose
 `PATH` holds no `git` and no `tessr`:
 
 - `unzip -p <file> text.md` prints every shown root's text, and the bytes from offset `s` of length `text_bytes`,
@@ -7420,25 +7422,25 @@ On a file `tessr kb export public` wrote from the view fixture with `dangling = 
   space between tokens;
 - `manifest.json` holds `"format": 3` and one `members` item per other member with its byte length and SHA-256,
   which `sha256sum` of the unzipped member equals;
-- `tessr kb verify <file>` exits 0 and prints the file's SHA-256, equal to `sha256sum <file>`, and the content
+- (decided, not built) `tessr kb verify <file>` exits 0 and prints the file's SHA-256, equal to `sha256sum <file>`, and the content
   identity, the SHA-256 of `manifest.json`; with `--expect` the file's SHA-256 it exits 0, with any other value 1,
   `E-KB-EXPECT`, naming both;
-- with one byte of `text.md` changed and the zip rebuilt, `tessr kb verify` exits 1, `E-KB-MEMBER`, naming `text.md`,
+- (decided, not built) with one byte of `text.md` changed and the zip rebuilt, `tessr kb verify` exits 1, `E-KB-MEMBER`, naming `text.md`,
   and an engine over a folder holding it leaves it out, `knowledge_base.refused` naming it with the same code;
-- a file whose `format` is 2, and one whose `format` is 4, are refused by `tessr kb verify` and the import, `E-KB-FORMAT`,
+- (decided, not built) a file whose `format` is 2, and one whose `format` is 4, are refused by `tessr kb verify` and the import, `E-KB-FORMAT`,
   naming the number read and the number this Tessera reads;
-- `manifest.json`'s `stamp.view` holds `withholds` `true` (decided, not built); a file of the view `all` that AC-333
-  exports holds it `false`, and so does a file of a view `include = ["*"]`, `history = true`, `dangling = "allow"` on
-  a fixture where no Citation leaves it; each of `exclude = ["ADR-1.2"]`, `dangling = "remove"` with `ADR-2`
+- `manifest.json`'s `stamp.view` holds `withholds` `true`; a file of the view `all` that AC-333 exports holds it
+  `false`, and so does a file of a view `include = ["*"]`, `history = true`, `dangling = "allow"` (decided, not built:
+  built with `dangling = "remove"`) on a fixture where no Citation leaves it; each of `exclude = ["ADR-1.2"]`, `dangling = "remove"` with `ADR-2`
   withheld, and `history` unset with `ADR-3` retired, gives `true`.
 
 
-*Amended* on 2026-12-13 (decided, not built): the members are five, `README.md` second, and a root's text is
+*Amended* on 2026-12-13: the members are five, `README.md` second, and a root's text is
 sliced by its `text_at` and `text_bytes`, in place of the sum of the earlier lines' `text_bytes`.
 
 ## AC-328 — A view shows only what it selects: deny by default, an exclusion over an inclusion, a withheld section replaced by one marker line
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture, each policy below exported with `dangling = "remove"` unless said, the shown nodes being the
 `address` of each line of `nodes.jsonl`:
@@ -7454,18 +7456,17 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
   body;
 - `include = ["ADR-1.2"]`, `include = ["notes"]` where no Registry `notes` is declared, `include = ["Vaults"]`, no
   declared name, and a key `marker`: each refused `E-KB-POLICY`, exit 1, naming the view and the string or key, and no
-  file written; `exclude = ["WORD-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place
-  (decided, not built);
+  file written; `exclude = ["WORD-2"]` is refused `E-KB-POLICY` the same way, its `next:` naming `Vault` in its place;
 - `open = ["nowhere"]`, no scope the configuration declares, and `open = "lib"`, no list: each refused
   `E-KB-POLICY` the same way, and no file written; so is `open = ["adrs"]`, where `[scopes.adrs]` declares
-  `judged = false` (decided, not built);
+  `judged = false`;
 - `include = ["*"]` after a fourth Registry is declared and minted in: that Registry's nodes are shown;
 - `ADR-3`, retired and removed: with `history` unset, its line holds its title, `state`, `reason` and `superseded_by`,
   `text_bytes` 0; with `history = true`, its text is the brief's `node.text`.
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture and `public.toml` (`ADR-2` and `Vault` withheld), comparing `ADR-1`'s served text with its text
 at the commit:
@@ -7478,15 +7479,15 @@ at the commit:
   reference definition's line is gone with its line ending, and its use is `[plan][plan]`; no line of
   `citations.jsonl` has `to` `ADR-2`; `ADR-3`'s `superseded_by` is cut before `ADR-2`; the word `Vault` stays and its
   citation is gone;
-- **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `WORD-2`, and
+- (decided, not built) **`allow`**: `ADR-1`'s text equals the commit's; `citations.jsonl` keeps every citation to `ADR-2` and `WORD-2`, and
   `nodes.jsonl` holds a card for each, with `address`, `title`, `registry`, `state`, and `path`, `lines`, `bytes` and
   `text_bytes` null or 0, and no section of either;
-- **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`; the inline link is `the plan`; the reference
+- (decided, not built) **`redact`**: each `ADR-2` and `JOB-2` Citation token is `[withheld]`; the inline link is `the plan`; the reference
   definition is cut as under `remove`; the word `Vault` stays; no line of `citations.jsonl` has `to` `ADR-2` or
   `WORD-2`;
 - under every policy, the line count of `ADR-1`'s served text differs from the commit's by the lines cut alone, and
   every `within` in `nodes.jsonl` and `citations.jsonl` slices from the served text the bytes of what it names;
-- under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
+- (decided, not built) under every policy, `citers` of `ADR-1`, called over the import, lists no citation from `ADR-2`.
 
 On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
 
@@ -7494,23 +7495,23 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   foreign citations in one group named `lib`;
 - with `open = ["lib"]` and no `dangling`: it exits 1 and lists the Citation of `lib::DEC-9` alone, the one refused;
   `--plan` prints that group, and counts 2 open citations into `lib`;
-- with `open = ["lib"]` and `dangling = "redact"`: it exits 0; both `lib::DEC-1` tokens stay as written, each with one
+- (decided, not built) with `open = ["lib"]` and `dangling = "redact"`: it exits 0; both `lib::DEC-1` tokens stay as written, each with one
   line of `citations.jsonl` holding `scope` `lib`, `to` `DEC-1` and `verdict` `verified`; the `lib::DEC-9` token is
   `[withheld]` and has no line; `stamp.scopes` equals the graph's `scopes`, and `stamp.view.open` is `["lib"]`; no
   line of `nodes.jsonl` has the `address` `DEC-1`;
-- with no `open` and `dangling = "allow"`: the three tokens stay as written, each with its line and its `scope`, and
+- (decided, not built) with no `open` and `dangling = "allow"`: the three tokens stay as written, each with its line and its `scope`, and
   `nodes.jsonl` holds no card for `DEC-1` or `DEC-9`;
 - exported from a clone that never fetched `lib`, with `open = ["lib"]` and no `dangling`: it exits 0, the three
   lines hold `verdict` `unverified`, and `stamp.scopes.lib` holds `tip` and `ledgers` `null`.
 
-*Amended* on 2026-12-13 (decided, not built):
+*Amended* on 2026-12-13:
 
 - `Vault` is a Citation of a withheld Global entry, so it meets `dangling`: under `block` and no `dangling` the export
-  lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]`; under `remove` it stays as a
+  lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]` (decided, not built); under `remove` it stays as a
   word and its citation is gone, as above.
 - The scoped fixture's `lib::DEC-9` makes `tessr check` refuse its tree, so every export above that reaches it is
-  refused `E-KB-CHECK` first, under the default `foreign_broken = "block"`. Its clauses run under `foreign_broken =
-  "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
+  refused `E-KB-CHECK` first, under the default `foreign_broken = "block"`. (decided, not built) Its clauses run under
+  `foreign_broken = "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
   the export exits 0, `lib::DEC-9`'s bytes stay as written, its line holds `verdict` `refused` and its `code`, and
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
   `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14 (decided, not built): the graph's
@@ -7552,7 +7553,7 @@ the graph answer, and AC-569 proves the same property over committed trees.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
 On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no `exclude`:
 
@@ -7565,7 +7566,7 @@ On the view fixture, with `public.toml` changed to `include = ["ADR-1"]` and no 
 - the same view without `--plan` exits 1, `E-KB-DANGLING`, and lists the same groups in the same order;
 - with `dangling = "remove"`, `tessr kb export public` exits 0 and prints its record; with `--json` the record is one
   object holding `file`, `sha256` equal to `sha256sum` of the file written, `identity` equal to what `tessr kb verify`
-  prints, `commit`, `committed` (the commit's committer date in UTC), `configuration`, `ledger_digest`,
+  prints (decided, not built: equal to the SHA-256 of `manifest.json`), `commit`, `committed` (the commit's committer date in UTC), `configuration`, `ledger_digest`,
   `tessera_version`, `view`, `counts`, and `policy_sha256` equal to `sha256sum` of the policy file.
 
 ## AC-332 — Over an import, an Address its view withholds is answered with the same bytes as an Address never allocated
@@ -14000,10 +14001,10 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 
 ## AC-579 — A file carries its own reading instructions and index, so an agent with no tool but a file reader answers from it as the engine does
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; each clause marked (decided, not built) is not.
 
-On the view fixture's file under `public.toml` with `dangling = "allow"`, and on the merge fixture's merged file
-(AC-571):
+On the view fixture's file under `public.toml` with `dangling = "allow"` (decided, not built: built with `dangling =
+"remove"`), and on the merge fixture's merged file (AC-571; decided, not built):
 
 - the file's members are, in order, `manifest.json`, `README.md`, `nodes.jsonl`, `citations.jsonl`, `text.md`;
 - in `text.md`, every root's text stands after one line `<!-- tessera: <Address> · <title> · <state> -->` and before a
@@ -14014,14 +14015,14 @@ On the view fixture's file under `public.toml` with `dangling = "allow"`, and on
   the "not in this knowledge base" sentence; the meaning of `[withheld]` and of a card; the foreign verdicts; and,
   `withholds` being `true`, the view sentence AC-337 quotes;
 - its index holds one row per line of `nodes.jsonl`, no other: for each, the lines it names, read from `text.md`, equal
-  `node.text` of the `brief <Address>` over the import for a root and the section's bytes for a section; a card's row (`ADR-2`
+  `node.text` of the `brief <Address>` over the import (decided, not built: the graph's text) for a root and the section's bytes for a section; a card's row (`ADR-2`
   under `allow`) names its title and state and no lines; `ADR-2` under `redact` has no row; every foreign Citation has
   one row with its verdict and commit;
-- the merged file's `README.md` lists both parts with their commit and date, the rule for a bare Address several parts
+- (decided, not built) the merged file's `README.md` lists both parts with their commit and date, the rule for a bare Address several parts
   declare, and one row per line of `bindings.jsonl` with its verdict and both commits;
-- `tessr kb text <file>` prints `README.md` then `text.md`, and for the merged file the merged `README.md` then each
+- `tessr kb text <file>` prints `README.md` then `text.md`, and (decided, not built) for the merged file the merged `README.md` then each
   part's; it prints a notice to standard error, naming the size, for a form over 400 000 bytes, and none under;
-- with an agent: Claude Code without Tessera and with no MCP server, given the fixture's single-file form pasted as its
+- (decided, not built) with an agent: Claude Code without Tessera and with no MCP server, given the fixture's single-file form pasted as its
   first message, is asked `What is ADR-2?`, `What does ADR-1 cite in lib?`, `Who cites ADR-1?` and `What is ADR-9?`.
   From the `stream-json` transcript: the first answer says `ADR-2`'s text is not in this knowledge base and gives its
   title, the second names `lib::DEC-1` with its verdict, the third lists only citers the index holds, and the fourth
