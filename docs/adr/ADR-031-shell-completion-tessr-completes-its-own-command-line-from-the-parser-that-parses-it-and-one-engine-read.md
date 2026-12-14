@@ -162,12 +162,12 @@ The operands of the build at this record's base, kind by kind:
   `find --order` (ADR-36.2.3), every `--color`;
 - `files`: `adopt <path>…`, `relink <id> <path>`'s path, `check --propose`, `check --path` (ADR-32.2.10), `mint
   --in`, `registry move --path`, `setup agents --edit` and `--leave` (ADR-26.2.24.4), `kb export --policy` and
-  `--out`, `kb text <file>` (ADR-30.2.8);
+  `--out`, `kb text <file>` (ADR-30.2.8), `kb import <file>` (ADR-30.2.7; amended on 2026-12-14);
 - `code`: `check --code` (ADR-32.2.10);
 - `explained`: `explain <word>` (ADR-32.2.7). It is the one kind that folds case, against section 2.4's byte-for-byte
   rule, because the command it completes compares by slug: `tessr explain stam` proposes `Stamp`, the alias
   `tessr explain stamp` answers by;
-- `folders`: `setup declare <path>`;
+- `folders`: `setup declare <path>`, and `--kb` on `system mcp` and `kb import` (ADR-30.2.7; amended on 2026-12-14);
 - `files`, too: `setup declare --debt`, `--fix`, `--history` and `--exclude` (ADR-26.2.25.3; built on 2026-11-20), each
   naming a folder or a file the declaration brings findings into, or a pattern written from one, so the shell
   completes the path and the user types any `**`; no engine read, since the folders that need an answer are known only

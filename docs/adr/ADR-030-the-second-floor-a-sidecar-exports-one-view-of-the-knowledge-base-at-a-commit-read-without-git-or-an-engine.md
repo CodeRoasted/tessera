@@ -244,6 +244,16 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       One a shallow checkout changes binds nothing exported from CI. A digest of text alone closes, as resolving, a
       Citation of a node retired since. One read from a clock makes two exports of one commit two files, which no
       single signature covers.
+  - *Amended* on 2026-12-14 (decided): **three fields the equality of section 2.6 found missing.** Each is added, so
+    the format number stays.
+    - Each item of `names` gains `ended`: every name of the Entry the tree does not read active, as `list` answers
+      them, in the order of the Ledger's names record. A brief by such a name, and `list`, read it.
+    - The answer gains `excluded_files`: how many tracked files the Citation scope leaves out, a Global entry's
+      brief's `coverage.excluded.files`.
+    - Each item of `outside_citers` gains `ranges`: the token range of each Citation the item stands for, as
+      `/v1/citers` answers it, in Unicode code points, sorted by their first column.
+    - **What breaks without them.** Over an import, a brief by an ended name is refused where the clone answers it,
+      a Global entry's brief carries no count of excluded files, and `citers` lists an outside citer with no range.
   - Order: nodes by Registry key in bytes, then number, a root before its sections; citations by root in node
     order, then `within`. Canonical JSON (UG-19.3).
   - A read (UG-21.1): it writes no file of the tree, no index, no Ledger and no ref, and never fetches, as the MCP
@@ -312,13 +322,14 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     field whose bytes the view withholds or rewrites.
     *Amended* on 2026-12-14 (decided): **what an import needs to answer as the clone does.** A Global entry's line of
     `nodes.jsonl` holds `names`, its primary name first, then its aliases in the order its row writes them, as the
-    graph's `names` gives them (section 2.1): a name goes with its Entry's line, so a withheld Entry's names are in no
-    line. Each item of `registries` holds `counter` as `kinds` gives it while `withholds` is `false` (section 2.6), and
-    `null` otherwise, and while `withholds` is `false` the items are the graph's `kinds` whole, a declared Registry
-    with no node included; a Registry the view shows nothing of is absent only while `withholds` is `true`. These
-    keys only add, so the format stays 3 and `requires` gains no name. **What breaks without
-    them:** an import refuses `brief <name>` and the hint's names, `find` has no field to filter on, and `kinds`
-    differs from the clone's on a view that withholds nothing.
+    graph's `names` gives them (section 2.1), and `ended`, as the graph gives it: a name goes with its Entry's line,
+    ended or not, so a withheld Entry's names are in no line. Each item of `registries` holds `counter` as `kinds` gives
+    it while `withholds` is `false` (section 2.6), and `null` otherwise, and the stamp holds `excluded_files` under the
+    same rule, since both count what the repository holds and not what the view shows, and while `withholds` is `false`
+    the items are the graph's `kinds` whole, a declared Registry with no node included; a Registry the view shows
+    nothing of is absent only while `withholds` is `true`. These keys only add, so the format stays 3 and `requires`
+    gains no name. **What breaks without them:** an import refuses `brief <name>` and the hint's names, `find` has no
+    field to filter on, and `kinds` differs from the clone's on a view that withholds nothing.
   - `members`: `[{"name", "bytes", "sha256"}]` for the three other members.
   - Every JSON byte is canonical: keys sorted, no space, UTF-8 unescaped, one LF after each line.
   - *Amended* on 2026-12-13 (decided, not built): **what a reader must understand, the file says.** `manifest.json`
@@ -607,6 +618,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   commit's date, its fingerprint, its publisher and its `withholds`. A folder of one file is served as a merge of one
   part, so the shape is one. `coordinate` is the commit of the part the answer is about. No answer states an age: an
   age is a difference with a clock, and the agent compares the date with its own.
+  *Amended* on 2026-12-14 (decided): **`coordinate` takes the shape the clone's answer to the same row gives it**
+  (UGD-21.12): the commit itself where a clone states the Default branch's commit, as `resolve`, `kinds` and `status`
+  do; the Coordinate stamp `{"tree": "commit", "commit"}` where a clone stamps the tree it read, as `brief`, `cites`,
+  `citers`, `list` and `hint` do. An import holds no working tree, so its stamp is always of a commit. **What breaks
+  if this is wrong:** one shape for every row of an import would make a client's parser of `brief` fail on one source
+  of the two, and the equality of AC-333, which sets `coordinate`'s value aside, never its type, would hide it.
 - **The engine never answers over an import what the exporting repository denies.** Asked at the part's commit and
   Ledger view, that repository's engine gives each call an answer. Over the import, the answer to the same call is one
   of three:
@@ -620,8 +637,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   and `coverage.excluded.mentioning`, each `null`: they are read from every text file of the tree, the files outside
   the citation scope among them, and the graph carries none (section 2.1; `mentioning` amended on 2026-12-14). The file
   carries every other field an answer holds; a field the equality finds missing is added to the graph, never to this
-  list. So, while `withholds` is `false`, the graph's `kinds[].counter` and each node's citers outside every Entry's
-  document, as `citers` lists them, are in the file.
+  list. So, while `withholds` is `false`, the graph's `kinds[].counter`, its `excluded_files` and each node's citers
+  outside every Entry's document, as `citers` lists them with their `ranges`, are in the file (`excluded_files` and
+  `ranges` amended on 2026-12-14). *Amended* on 2026-12-14 (decided): a `citers` request whose `units` asks for
+  another unit than code points answers each range of a citer in a shown root from that root's text, and `null` for
+  the range of a citer outside every Entry's document, whose line the file does not hold: the third answer above,
+  never a refusal the repository would not give.
   *Amended* on 2026-12-14 (decided): **one stated difference.** An Address the file holds no node for is answered as
   the next bullet says whatever the view, in `resolve`, in the item of a brief or of `cites` that names it, and in the
   hint's `why`, where the clone answers `E-RESOLVE-UNKNOWN` or names its counter. A shown node can cite such an
@@ -637,8 +658,48 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   computed by the engine's code from the roots the file shows, so the title, near and unresolved classes are served,
   and over a view that withholds nothing the answer equals the clone's. A withheld node or name is never an item, and
   no table reads a byte the view does not serve.
+  *Amended* on 2026-12-14 (decided): **how the hint reads a span over an import.**
+  - **A written form is read first and looked up last.** A padded span and a span in a former prefix are rewritten by
+    the grammar the file carries, as in the clone; only the Address the rewrite gives meets the file. When the file
+    holds its node, the item is the clone's, the padded and the former-prefix `did you mean` included; when it does
+    not, the span's `unresolved` item gives `E-KB-ABSENT`'s reason. So each item of `kinds` gains, in `declared`,
+    `former`: the Registry's former prefixes (ADR-1.2) in byte order, a field added, so the format stays. Without
+    it, an import says "no registry here has the prefix DN" of a prefix its Registry had, which is false.
+  - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
+    the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
+    are the stated difference. The items of every other span stay inside the equality.
+  - **A foreign Address**, `<scope>::<Address>`, is an item of class `address` when a served part of that scope holds
+    its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
+    resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item,
+    as in a clone that never fetched the scope. The `cited` digest gives no item: it is a hash, and holds no title.
+    A clone that fetched the scope can name a foreign Address no shown root cites; the file does not hold it, and
+    that is a second stated difference.
+  - **A card** joins the title table by its title and is matched by its Address and its title; it holds no text, so
+    it adds no token set and counts in no document frequency, and it holds no name, so no name matches it.
+  - **The hook reads the folder too.** Outside a clone, `tessr system hint --hook` finds the knowledge folder as
+    every command does and asks for the part's tree, `default`, never `worktree`, which an import refuses
+    `E-KB-TREE`. The Deploy template sets `TESSR_KB_DIR` for the agent (section 2.7), so the plugin's hook reads the
+    folder the door serves.
+  - **What breaks if this is wrong.** A former prefix or a padding read as unknown tells an agent that an Address it
+    remembers correctly does not exist. A near item for an Address the file does not hold would make two "not here"
+    answers differ by their argument. A hook that asks for `worktree` prints nothing in the one environment of
+    AC-576 that runs the plugin.
 - **`find` over an import is the engine's** (ADR-36.2.10), over the roots and fields the file shows, under the one work
   budget ADR-36 states for both sources.
+  *Amended* on 2026-12-14 (decided): **what `find` answers of what the file does not show.**
+  - **A Registry the file shows nothing of is answered as what the file does not hold**, in `find` and in `list`,
+    whatever the view: `E-KB-ABSENT`, with the sentence "<argument> is no registry of this knowledge base: its
+    repository never declared it, or this file's view shows nothing of it", its `next:` naming the registries the
+    file shows, by key and prefix. The clone's `E-FIND-REGISTRY`, "no registry <key> is declared", would be false of
+    a withheld Registry, and a code that differed between the two would tell a reader that the file withholds.
+    A query that names no Registry, several, or a path the file shows keeps the clone's `E-FIND-REGISTRY`.
+  - **A path the file does not show is no path.** The file holds the paths of the nodes it shows and no list of the
+    repository's files, which would describe what a view withholds; a word that is no shown path and no shown
+    Registry is the absent Registry above, where a clone says that it is a path and names grep, which has nothing
+    to search over an import.
+  - **A hit in a root that holds a cut** has `lines` `null`, as that root's `resolve` has (section 2.5): beside the
+    served text, the source's line numbers give each cut's length. The command prints its path alone.
+  - Each of the first two is a stated difference, set aside by the equality of AC-506.
 - **A card has an answer.** An Address `allow` keeps as a card answers `resolve` and `brief` with the card's fields and
   the sentence "its text is not in this knowledge base", `list` lists it with its state, and the hint names it by its
   Address and title. A card's Registry is in `registries` only when the view shows a node of it.
@@ -663,12 +724,16 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   credential. A team's CI exports, signs and publishes its file wherever its company stores artifacts, under that
   storage's access control, and an agent's deployment downloads the files it may read into its knowledge folder.
 - **Where the engine finds its source.** Inside a clone it serves the clone, as today, and a knowledge folder named by
-  `--kb` there is refused `E-KB-IN-CLONE`, its `next:` to run outside the clone or to cite the other repository
-  through a scope (ADR-33). Outside a clone it serves, in this order: the folder `--kb <dir>` names on the command,
-  `tessr system mcp` included, so an MCP client's configuration names it; else the folder `TESSR_KB_DIR` names; else
-  the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the working directory or its nearest
-  ancestor that holds one. With none of them, a command is refused as it is today, its `next:` naming the knowledge
-  folder too. Inside a clone `TESSR_KB_DIR` is not read, and `tessr status` there names it in a notice when it is set.
+  `--kb` there is refused `E-KB-IN-CLONE`, its `next:` to run outside the clone or to cite the other repository through
+  a scope (ADR-33). Outside a clone it serves, in this order: the folder `--kb <dir>` names on the command; else the
+  folder `TESSR_KB_DIR` names; else the clone ADR-37.2.3 finds below the working directory; else `.tessera/kb/` in the
+  working directory or its nearest ancestor that holds one. With none of them, a command is refused as it is today, its
+  `next:` naming the knowledge folder too. Inside a clone `TESSR_KB_DIR` is not read, and `tessr status` there names it
+  in a notice when it is set.
+  *Amended* on 2026-12-14 (decided): **`--kb` is an option of two commands**, `tessr system mcp` serving, so an MCP
+  client's configuration names its folder on the line it starts, and `tessr kb import`, which names the engine it
+  sends a file to. Every other command reads `TESSR_KB_DIR` or the folder found: an option on each read would add a
+  line to the help and a row to ADR-31.2.5 for each command, for what one variable already says.
 - **The folder is never written.** It may be a read-only mount. The engine of a knowledge folder keeps its
   `engine.json` and its import cache under the user's cache directory (`$XDG_CACHE_HOME`, else `~/.cache`;
   `%LOCALAPPDATA%` on Windows), in `tessera/kb/<id>/`, `<id>` the first 16 hex digits of the SHA-256 of the folder's
@@ -715,6 +780,17 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     proves who built a file, not that it is the newest; the date is compared with the file's, never with a clock.
   - A key the schema does not declare, a team with no key, and a key line that is not Ed25519 are refused
     `E-KB-TRUST`, naming the line, and nothing is served.
+  - *Amended* on 2026-12-14 (decided): **a folder that holds no `trust.toml` is refused `E-KB-TRUST`**, its location
+    the trust file's path, its `next:` to place the deployment's trust file there, and nothing is served. Without
+    it no key is pinned and no file is trusted, so no file could ever be served; refusing each file
+    `E-KB-SIGNATURE` would send the deployer to N signatures for the one file missing.
+  - *Amended* on 2026-12-14 (decided): **a folder that serves no part is refused `E-KB-EMPTY`**, at every row that
+    reads a part, `status` and the door's `import` excepted: its location the folder, its `found` each refused file
+    with its code in name order, or `no *.kb.zip file` when it holds none, its `next:` `tessr kb verify <file>
+    --trust <folder>/trust.toml` for a refused file, else to place a file and its `.sig` in the folder. `status`
+    answers, its `parts` `[]` and its `refused` the files. A code says one thing: `E-KB-ABSENT` says that a file
+    does not hold an argument, which is false when no file is served, and a refused file's own code would make the
+    code of the folder depend on which name sorts first.
 - **The engine imports its folder when it starts**, for any MCP client: every `*.kb.zip` there, not below, in the order
   of their names' bytes, each part checked whole (section 2.3), verified as above, and merged by the merge's own code
   (ADR-38). A file's signature stands beside it, named with `.manifest.json.sig` in place of `.zip`, or, for
@@ -754,6 +830,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     storage's own credentials, which Tessera never reads; places a `trust.toml` the deployment holds, never one
     downloaded beside the files, since whoever writes the storage would then choose the keys; installs `tessr`; and
     starts the agent with Tessera's MCP server, `tessr system mcp --kb <folder>`, and for Claude Code its plugin.
+    *Amended* on 2026-12-14 (decided): the agent starts with `TESSR_KB_DIR` naming the folder, so the plugin's hook
+    and any `tessr` the agent runs read the folder the door serves.
 - **What breaks if this is wrong.** A trust file downloaded with the files trusts whatever the storage holds. A cache
   keyed by file names serves yesterday's knowledge under today's file. An import that stops at its first refused file
   takes every team's knowledge down for one team's expired key; one that drops it without a word answers as if the
