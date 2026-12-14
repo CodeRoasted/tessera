@@ -179,6 +179,15 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       `outside_policy`, `history`, and `span` for a name), in the brief's order. `citations` lists none of them
       (above), since their text is in no root; these items are how a brief over the file lists them as the clone's
       brief does (section 2.6).
+      *Amended* on 2026-12-14 (decided): the items are every citation and link of the Address that `/v1/citers`
+      lists and that no node's text holds: in a file that is no Entry's document, and in a Registry file outside
+      every row, such as above its first. The test is the brief's: a citer the clone's brief lists and no root holds
+      is an item, so the brief over the file lists it too.
+    - *Amended* on 2026-12-14 (decided): the keys of `declared` are the configuration's own, so a reader maps them
+      to `.tessera/registries.toml` without a table: `file_name` or `rows` for the Registry form, `headings`,
+      `sections` and `fields` for the shape, `cite_policy`. A key is written once the declaration it reads is built
+      (a field's `inherit` and `default`, `id_width`, `id_separator`, `cite_separator`), and an added key keeps the
+      format.
     - Each item of `kinds` gains, in `declared`, the keys of its declaration that the Citation grammar reads:
       `cite_policy`, and `id_width`, `id_separator` and `cite_separator` once each is built (ADR-4.2), each as the
       configuration declares it or its default. The reader reads an Address written in a prompt or an argument by
@@ -222,6 +231,17 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       Citation's `cited` is `null`. A merge computes the same digest from the cited repository's file and compares
       the two (ADR-38). Text alone would not do: a retirement, a successor, or a name released and
       bound again changes what a Citation of the node means and no byte of its text.
+      *Amended* on 2026-12-14 (decided): **the digest reads the tree at the commit, never its history.** `text` is
+      the node's bytes in that tree, `null` when its document is not in it, as for a retired node whose file was
+      deleted; in a file, that is a node whose `text_from` is not `null`. Each hop of `superseded_by` is its
+      `address` and its `state`, with no title. Every `state` in the digest, the node's and each hop's, is the
+      Ledger's alone: `retired`, `released` or `removed`, and `active` for every other, since `bound`, `followed`,
+      `relinked`, `pending` and `unbound` say where the file is found, and `followed` and `pending` are read from
+      history; a merge maps a file's states the same way. The citing repository holds the scope's tip at depth 1 and
+      its ledgers whole, where the cited repository's export reads its full history: a field read from history would
+      differ between the two ends at one commit, and the merge would refuse, `E-KB-MERGE`, a Citation nothing
+      changed. A document still in the tree keeps its text in the digest, retired or not; a retirement, a release or
+      a removal still changes the digest.
     - **In a shallow clone the read is refused**, `E-CHECK-SHALLOW`, its `next:` `git fetch --unshallow; in CI, check
       out with fetch-depth 0`, whether the clone was cut at a depth or at the horizon its configuration declares. Past
       a shallow boundary, an ended Entry's last text is unknown, where a full clone holds it: two clones of one commit
@@ -234,6 +254,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
       writes, moves or deletes the ref, and a Ledger reset, purge or clear keeps it, since it names the repository,
       not its numbering. `tessr system fetch` fetches it whole with the ledgers, and a scope's fetch brings the
       foreign one with the foreign ledgers (ADR-33.2.3).
+      *Amended* on 2026-12-14 (decided): no line of the clone's git configuration fetches it, so a plain `git fetch`
+      does not bring it; `tessr system fetch`, `sync` and `system identity` do. The fingerprint never moves once
+      made and only the export reads it, which is refused `E-KB-IDENTITY` without it, its `next:` `tessr system
+      identity`, which prints the one the remote holds. A fifth fetch line would change every clone's configuration
+      for one ref one command reads.
     - **Why this fingerprint.** A namesake must not share it, and both ends of a merge must read it: the repository
       exported, and a repository that cites it, which holds the foreign tip at depth 1 and the foreign ledgers whole.
       - The root commit fails both. A shallow checkout reports its boundary commit as a root, a citing repository

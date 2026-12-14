@@ -7353,8 +7353,9 @@ fixture's configuration declares `[scopes.lib]` with that repository's URL. `ADR
 
 On the scoped fixture, `tessr system graph --tree <the default branch's commit> --json`:
 
-- holds `scopes` with one key, `lib`, whose value holds `tip` and `ledgers` and no other key, both equal to those
-  `tessr check --tree <commit> --json` gives under `scopes.lib`;
+- holds `scopes` with one key, `lib`, whose value holds `tip`, `ledgers`, `identity` and `committed` and no other
+  key, `tip` and `ledgers` equal to those `tessr check --tree <commit> --json` gives under `scopes.lib` (amended on
+  2026-12-14: `identity` and `committed` were added on 2026-12-13);
 - holds three citations whose `scope` is `lib`, at the file, line and column of the three items of that answer's
   `scopes.lib.citations`, each with that item's `verdict`: the two of `lib::DEC-1` hold `verified`, `to` `DEC-1` and
   `code` `null`; the one of `lib::DEC-9` holds `refused`, `to` `null` and `code` `E-CITE-UNKNOWN`;
@@ -7368,6 +7369,13 @@ On the scoped fixture, `tessr system graph --tree <the default branch's commit> 
   holds `declared_scopes` `[{"judged": false, "scope": "ietf"}, {"judged": true, "scope": "lib"}, {"judged": true,
   "scope": "spare"}]`, in the order of the scopes' bytes, and no item `spare` or `ietf` in `scopes`; a view with `open = ["spare"]`
   exports, its file naming no `spare`, and one with `open = ["ietf"]` is refused `E-KB-POLICY` (decided, not built).
+  *Amended* on 2026-12-14: the `spare` half is tested now, its `declared_scopes` holding `lib` and `spare`; the
+  `ietf` half waits for a scope's `judged = false` to be built (decided, not built), and is no gap of the graph;
+- with `lib`'s `DEC-2` retired and its file deleted, and `ADR-1` citing `lib::DEC-2`, the citation's `cited` equals
+  the digest a merge computes for `DEC-2` from `lib`'s file exported at that tip with `history = true`, whose line
+  holds `DEC-2`'s last text, and so it does with `DEC-2`'s successor `DEC-3` renamed since its mint, `followed` in
+  `lib`'s full clone; with `DEC-3` then released in `lib`'s Ledger, the two digests change together (amended on
+  2026-12-14; decided, not built);
 
 ## AC-326 — Equal inputs give a Knowledge base file of equal content identity, and of equal bytes on one deflate implementation
 
