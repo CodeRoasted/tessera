@@ -80,12 +80,14 @@ class Residue:
 @dataclass
 class Cut:
     """The view of one graph: `nodes` and `citations`, the lines of the file in the graph's order; `text`, `text.md`:
-    every shown root's served text after its header line (`joined`); `leaving`, every Citation that leaves the view in the graph's order; `open`, the
-    count of open citations per foreign scope; `withholds`, whether anything of the graph is not in the file as the
-    graph gives it; `registries` and `scopes`, the manifest's and the stamp's; `shown`, the entries and sections shown
-    per Registry key; `ledger_digest`, the stamp's: the graph's when the file withholds nothing, else the digest of
-    the shown registries' Ledger heads alone, so a mint in a withheld Registry changes no byte; `tokens`, under
-    `redact`, the pattern of every token naming a withheld node (`withheld_tokens`), which no member may hold."""
+    every shown root's served text after its header line (`joined`); `leaving`, every Citation that leaves the view in
+    the graph's order; `open`, the count of open citations per foreign scope; `withholds`, whether anything of the graph
+    is not in the file as the graph gives it; `registries` and `scopes`, the manifest's and the stamp's, each Registry
+    holding its Ledger head `ledger` while the file withholds nothing and `null` while it withholds, since a head moves
+    with a Ledger act on a withheld Entry; `shown`, the entries and sections shown per Registry key; `ledger_digest`,
+    the stamp's: the graph's when the file withholds nothing, else the digest of the shown registries' Ledger heads
+    alone, so a mint in a withheld Registry changes no byte; `tokens`, under `redact`, the pattern of every token naming
+    a withheld node (`withheld_tokens`), which no member may hold."""
 
     nodes: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
@@ -357,6 +359,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                           for node in roots if node["registry"] == kind["registry"])
         if any(node["registry"] == kind["registry"] for node in nodes if node["address"] in shown):
             result.registries.append({**known(kind, KIND_KEYS), "counter": None,
+                                      "ledger": None if result.withholds else kind.get("ledger"),
                                       "counts": {state: counted[state] for state in ("active", *COUNTED)}})
     named = {line["scope"] for line in result.citations if line["scope"] != own}
     result.scopes = {scope: known(coordinate, SCOPE_KEYS) for scope, coordinate in graph["scopes"].items()

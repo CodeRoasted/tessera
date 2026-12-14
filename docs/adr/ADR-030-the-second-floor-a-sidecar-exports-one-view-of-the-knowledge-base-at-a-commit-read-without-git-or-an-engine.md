@@ -546,10 +546,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **Citers from outside the view are never shown, under every policy.** A brief or a `citers` answer lists only
   citations that stand in shown text. A Citation from a withheld node, or from a file outside every Registry, would
   name a path, an Address and a title the view withholds.
-- **Non-interference: what a view withholds changes no byte of its file** (decided on 2026-12-13, not built). Two trees
-  whose shown part is equal give files of equal bytes, outside the stamp's `commit`, `configuration`, `committed` and
-  `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served text and fields, and
-  the citations that stand in it. To hold this, beyond the cut of the text:
+- **Non-interference: what a view withholds changes no byte of its file** (decided on 2026-12-13; built on 2026-12-14).
+  Two trees whose shown part is equal give files of equal bytes, outside the stamp's `commit`, `configuration`,
+  `committed` and `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served text
+  and fields, and the citations that stand in it. To hold this, beyond the cut of the text:
   - of a withheld node, the file holds no text, title, name, alias, path or citer, except the card `allow` shows;
   - a card's `reason` is left out unless the view's `history` is `true`; a node's refused `resolve` keeps its code
     and message and loses its suggestions, each an Address and a title;
