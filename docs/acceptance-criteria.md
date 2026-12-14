@@ -11055,8 +11055,10 @@ drafted adoption, a drafted name of the Global registry, a drafted retirement, a
   is granted until the draft is validated`;
 - a table of the test holds one command line for each command `tessr help --all` lists, its `--now` where it takes
   one and its apply where it has a plan; run on `cache`, each line moves no ref of the remote and no ref of the clone
-  under `refs/tessera/` but the copies and marks `tessr system fetch` writes, and a command `tessr help --all` lists
-  that the table does not is a failure of the test;
+  under `refs/tessera/` but the copies and marks `tessr system fetch` writes (amended on 2026-12-15: `tessr system
+  identity` excepted, which creates `refs/tessera/identity` on the remote where it holds none, and the clone's fetched
+  copy of it, and leaves the Moves file as it was), and a command `tessr help --all` lists that the table does not
+  is a failure of the test;
 - the engine's writers of a Ledger and of a remote ref, called on `cache` around every command, refuse
   `E-DRAFT-SHARED` and move no ref;
 - `tessr draft stop` on `cache` grants the drafted number and the drafted adoption, binds the drafted name, binds
