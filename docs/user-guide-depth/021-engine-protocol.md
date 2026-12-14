@@ -121,11 +121,13 @@ The engine sends a request an interim answer, `102 Processing`, while it makes p
 
 - while the foreign Scope fetch of a `tessr system fetch` or a `tessr sync` receives bytes, to that request;
 - while a Ledger write retries, after each attempt that lost, to every request the write serves and every request
-  waiting behind it on the engine's queue.
+  waiting behind it on the engine's queue;
+- while a judgement writes records the Derived index did not hold, to the request it serves.
 
-Either way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
-sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs or a
-write that wins its first attempt. An interim answer commits no final status.
+Each way the engine sends one at most every 10 s, only when progress was made since the last one, and the first no
+sooner than 10 s after the go-ahead. A fetch that receives nothing sends none, and neither does a push that hangs, a
+write that wins its first attempt, or a judgement that writes no record the Derived index did not hold. An interim
+answer commits no final status.
 
 Every client reads and skips an interim answer other than the go-ahead, whatever the request and wherever it comes,
 before the go-ahead or before the final status. It first checks the interim answer's `X-Tessera-Proof` as it checks a

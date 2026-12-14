@@ -63,8 +63,8 @@ LAZY_SECONDS = 60.0
 system fetch` and `tessr sync` have no total bound."""
 INTERIM_SECONDS = 10.0
 """How often at most a request is sent an interim answer while the engine progresses on it (`Pulse`, ADR-3.4): a scope
-fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving bytes (ADR-33.2.3), or a Ledger write that
-retries (ADR-2.2)."""
+fetch with no total bound, `tessr system fetch` and `tessr sync`, receiving bytes (ADR-33.2.3), a Ledger write that
+retries (ADR-2.2), or a judgement that writes Derived-index records the index did not hold."""
 LOCK_LOOK_SECONDS = 1.0
 """How often a fetch waiting for its scope's lock (`Slot`) looks whether the fetch holding it received bytes."""
 NO_ANSWER = f"the remote did not answer within {ANSWER_SECONDS:g} s"
@@ -142,27 +142,67 @@ class Fetch:
 
 class Pulse:
     """What a request tells its client while the engine progresses on it (ADR-3.4): `send`, the request's interim
-    answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one (`received`), asked at
-    each look (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was
-    written. Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync`
-    (ADR-33.2.3), and each lost attempt of a Ledger write that goes on, for every request the write serves or that
-    waits behind it on the engine's queue (`Engine.lost`, ADR-2.2). A hung fetch or push makes no progress and sends
-    nothing."""
+    answer, at most every `INTERIM_SECONDS` and only once progress was made since the last one, asked at each look
+    (`tick`). The first is due `INTERIM_SECONDS` after the pulse is made, when the request's go-ahead was written.
+    Progress is the bytes a scope fetch with no total bound receives, `tessr system fetch` or `tessr sync`
+    (ADR-33.2.3), each lost attempt of a Ledger write that goes on, for every request the write serves or that waits
+    behind it on the engine's queue (`Engine.lost`, ADR-2.2), and each record the request's judgement writes that the
+    Derived index did not hold (`derived`, `index.deriving`). A record written before the next interim answer is due is
+    told when it falls due (`_due`), so the client's silence is the judgement's own: the derivation of one record, or a
+    stretch that derives none. A hung fetch or push, and a judgement that writes no new record, make no progress and
+    send nothing. Nothing is sent once the request's operation has returned (`close`), so no interim answer is written
+    to a connection whose final answer is being written; the lock keeps two from being written at once."""
 
     def __init__(self, send: Callable[[], None]):
         self.send = send
         self.sent = time.monotonic()
         self.fresh = False
+        self.closed = False
+        self.timer: threading.Timer | None = None
+        self.lock = threading.Lock()
 
     def received(self) -> None:
-        self.fresh = True
+        with self.lock:
+            self.fresh = True
 
     def tick(self) -> None:
-        now = time.monotonic()
-        if self.fresh and now - self.sent >= INTERIM_SECONDS:
+        with self.lock:
+            self._look(timed=False)
+
+    def derived(self) -> None:
+        """A record the request wrote that the Derived index did not hold: sent now when an interim answer is due,
+        else when it falls due."""
+        with self.lock:
+            self.fresh = True
+            self._look(timed=True)
+
+    def close(self) -> None:
+        """The request's operation returned: nothing is sent from now on."""
+        with self.lock:
+            self.closed = True
+            if self.timer is not None:
+                self.timer.cancel()
+                self.timer = None
+
+    def _due(self) -> None:
+        with self.lock:
+            self.timer = None
+            self._look(timed=True)
+
+    def _look(self, timed: bool) -> None:
+        """The interim answer sent when progress was made and it is due; when it is not yet due and `timed`, a timer
+        set to look again at that instant. Called with the lock held."""
+        if self.closed or not self.fresh:
+            return
+        left = self.sent + INTERIM_SECONDS - time.monotonic()
+        if left <= 0:
             self.fresh = False
-            self.sent = now
+            self.sent = time.monotonic()
             self.send()
+        elif timed and self.timer is None:
+            self.timer = threading.Timer(left, self._due)
+            self.timer.daemon = True
+            self.timer.start()
 
 
 class Slot:

@@ -484,7 +484,7 @@ of the mint retry budget the engine was started with and 15 s, 90 s at the defau
   - **What breaks if this is wrong.** With no interim answer, the count of ADR-2.2 moves a clean refusal, which
     wrote nothing, to `E-ENGINE-LOST` on a mint that may have been granted, on the machines the count was meant
     for. With an interim answer sent before an attempt's outcome, a hung push keeps every client waiting for ever.
-- **A judgement that derives records is progress too** (decided on 2026-12-14; not built; AC-587). A
+- **A judgement that derives records is progress too** (decided on 2026-12-14; built on 2026-12-14; AC-587). A
   request that writes Derived-index records it did not hold receives `102 Processing` each time it has written at
   least one since the last, at most every 10 s, and each resets the client's wait. A record is an outcome: its key is
   the content it was derived from, and it is written once. A cold judgement grows with the tracked text it reads and

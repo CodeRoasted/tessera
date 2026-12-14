@@ -1487,10 +1487,11 @@ exits 0; the legacy `initialize` refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
-The engine's endpoint table declares the MCP door's endpoints as thirteen rows, each a read whatever its body:
+The engine's endpoint table declares the MCP door's endpoints as fourteen rows, each a read whatever its body:
 `GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/find`, `POST /v1/validate`, `POST /v1/resolve`,
-`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `POST /v1/hint` (AC-321), `GET /v1/door` and
-`POST /v1/door/admit`. A request carrying
+`POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `POST /v1/hint` (AC-321), `GET /v1/door`,
+`POST /v1/door/admit`, and `POST /v1/kb/import`, the `import` tool's, which a clone refuses `E-KB-IN-CLONE`
+(amended on 2026-12-14). A request carrying
 `X-Tessera-Door: mcp` to any other method and path is refused `E-MCP-READONLY`, whatever its body, and queues nothing:
 each other row of the table, and a path the engine does not serve. After those refusals, and after a scripted session
 calling every tool, the working tree, the git index, every ref and the runtime state are byte-unchanged.
@@ -14188,7 +14189,7 @@ Decided, not built: the guide's schema placeholder and the replays' shape of com
 
 ## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
 
-Decided, not built: a request whose judgement writes Derived-index records it did not hold tells its client, and a
+A request whose judgement writes Derived-index records it did not hold tells its client, and a
 judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown
 files, each citing the next, with an empty Derived index. Its engine is started with `TESSR_MINT_RETRY_SECONDS` set
 to `0`, so the answer bound it names is 30 s (AC-238), and it serves requests over its socket. The test holds, for a
