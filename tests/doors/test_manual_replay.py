@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+import support.replay as replay_module
 from support.replay import Replayed, Shown, differences, marked, replay, shape, written
 from support.world import REPO, SRC, engines_left, run_bounded, write_lf
 from tessr.doors.manual import Entry, entries, read_entry
@@ -112,6 +113,18 @@ def test_ac400_a_replay_stops_the_engine_of_every_clone_its_page_made(tmp_path: 
     run in the project folder alone. Every clone under the replay's root whose engine serves is stopped."""
     replay(read_entry("EX-012-tessr-status.md", SECOND_CLONE), tmp_path)
     assert engines_left(tmp_path) == [], engines_left(tmp_path)
+
+
+def test_ac400_a_replay_that_fails_a_step_and_leaves_an_engine_names_both(tmp_path: Path, monkeypatch) -> None:
+    """Hosted run 49344081604: EX-47's Setup failed a step before the one that stops its `source` clone's engine, and
+    the replay named the engine alone, the step's failure hidden behind it. Neither hides the other."""
+    monkeypatch.setattr(replay_module, "engines_left", lambda root: [root / "other"])
+    page = SECOND_CLONE.replace("tessr status > /dev/null)\n", "tessr status > /dev/null)\nfalse\n", 1)
+    assert page != SECOND_CLONE
+    with pytest.raises(AssertionError) as raised:
+        replay(read_entry("EX-012-tessr-status.md", page), tmp_path)
+    said = str(raised.value)
+    assert str(tmp_path / "other") in said and "the step 'false' exited 1" in said, said
 
 
 def test_ac400_one_character_changed_fails_naming_the_example(tmp_path: Path) -> None:
