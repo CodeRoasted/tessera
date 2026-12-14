@@ -33,7 +33,7 @@ from support.kb import raw_zip
 from support.kbimport import cli, key, manifest_of
 from support.kbmerge import LIB_URL, MergeFixture, merge_fixture
 from support.kbrepos import LIB, foreign
-from support.world import run_bounded
+from support.world import run_bounded, write_lf
 from tessr.kb.archive import canonical, zipped
 from tessr.kb.cited import cited_digest
 
@@ -158,7 +158,7 @@ def test_ac571_a_merge_keeps_every_part_member_and_its_signature_byte_for_byte_a
                                                                          f"{name}.kb.zip's {member}"
         assert run.members[f"parts/{scope}/{SIG}"] == signature_of(fx.files[name]), f"{scope}'s signature changed"
         allowed = tmp_path / f"{scope}.allowed"
-        allowed.write_text(f"{name}@kb {fx.keys['lib' if name == 'lib' else 'app'].line}\n", encoding="utf-8")
+        write_lf(allowed, f"{name}@kb {fx.keys['lib' if name == 'lib' else 'app'].line}\n")
         signature = tmp_path / f"{scope}.sig"
         signature.write_bytes(run.members[f"parts/{scope}/{SIG}"])
         done = run_bounded(["ssh-keygen", "-Y", "verify", "-f", str(allowed), "-I", f"{name}@kb", "-n", "tessera-kb",
@@ -327,13 +327,12 @@ def test_ac571_amended_a_merged_files_part_is_renamed_by_the_scope_it_holds_ther
     out = tmp_path / "merged.kb.zip"
     line = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).refused("E-KB-MERGE")
     assert "two parts hold the scope lib, and are of one identity" in line, line
-    (folder / "trust.toml").write_text(fx.trust(
+    write_lf(folder / "trust.toml", fx.trust(
         '[files."inner.kb.zip".parts.later]\nscope = "later"\nsame_repository = true\n'
-        '[files."inner.kb.zip".parts.lib]\nsame_repository = true\n'), encoding="utf-8")
+        '[files."inner.kb.zip".parts.lib]\nsame_repository = true\n'))
     run = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).ok()
     assert [part["scope"] for part in run.merge["parts"]] == ["later", "lib", SCOPE], run.merge["parts"]
-    (folder / "trust.toml").write_text(fx.trust('[files."inner.kb.zip".parts.lib-later]\nscope = "x"\n'),
-                                       encoding="utf-8")
+    write_lf(folder / "trust.toml", fx.trust('[files."inner.kb.zip".parts.lib-later]\nscope = "x"\n'))
     out.unlink()
     line = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).refused("E-KB-MERGE")
     assert "the trust file renames a part the merged file does not hold" in line, line
@@ -344,9 +343,9 @@ def test_ac571_amended_a_trusted_merged_file_reads_every_part_unsigned_keeping_e
     folder = tmp_path / "kb"
     folder.mkdir()
     shutil.copy(inner, folder / inner.name)
-    (folder / "trust.toml").write_text(
+    write_lf(folder / "trust.toml",
         'schema = 1\n[files."inner.kb.zip"]\ntrusted = true\n[files."inner.kb.zip".parts.later]\nscope = "later"\n'
-        'same_repository = true\n[files."inner.kb.zip".parts.lib]\nsame_repository = true\n', encoding="utf-8")
+        'same_repository = true\n[files."inner.kb.zip".parts.lib]\nsame_repository = true\n')
     out = tmp_path / "merged.kb.zip"
     run = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).ok()
     held = parts_of(inner)
@@ -369,7 +368,7 @@ def test_ac571_a_single_file_marked_trusted_merges_unsigned_with_no_key_and_no_s
     folder = tmp_path / "kb"
     folder.mkdir()
     shutil.copy(fx.files["team"], folder / "team.kb.zip")
-    (folder / "trust.toml").write_text('schema = 1\n[files."team.kb.zip"]\ntrusted = true\n', encoding="utf-8")
+    write_lf(folder / "trust.toml", 'schema = 1\n[files."team.kb.zip"]\ntrusted = true\n')
     out = tmp_path / "merged.kb.zip"
     run = Run(cli(fx.box, tmp_path, "kb", "merge", str(folder), "--out", str(out)), out).ok()
     assert run.merge["parts"][0]["key"] is None and f"parts/team/{SIG}" not in run.names, run.names
