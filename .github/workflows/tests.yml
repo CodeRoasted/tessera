@@ -209,11 +209,17 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
       # fish and zsh run AC-365's completion in those shells (tests/doors/test_cli_completion.py), from the runner's
       # Ubuntu archive, whose signed index apt verifies; the versions installed are printed with the suite's header.
+      # apt reads that archive's sources file alone: the image also lists third-party repositories (Microsoft's,
+      # among others) these packages do not need, and a plain `apt-get update` fails the job when one of them refuses
+      # its index (packages.microsoft.com answered 403 on 2026-12-11 and twice on 2026-12-13).
       - name: install fish and zsh
         shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends fish zsh
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$sources" || { echo "::error::$sources is missing or empty on this runner image"; exit 1; }
+          ubuntu_only=(-o "Dir::Etc::SourceList=$sources" -o "Dir::Etc::SourceParts=-")
+          sudo apt-get "${ubuntu_only[@]}" update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get "${ubuntu_only[@]}" install -y -qq --no-install-recommends fish zsh
       # AC-269 runs `tessr system engine status` in a pid namespace of its own (`unshare --user --pid`), which Ubuntu
       # 24.04's AppArmor refuses an unprivileged user by default; this throwaway runner allows it.
       - name: allow unprivileged user namespaces

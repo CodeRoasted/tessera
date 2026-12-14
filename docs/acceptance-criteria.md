@@ -1487,7 +1487,7 @@ exits 0; the legacy `initialize` refusal keeps exit 1.
 
 ## AC-100 — Read-only
 
-The engine's endpoint table declares the MCP door's endpoints as twelve rows, each a read whatever its body:
+The engine's endpoint table declares the MCP door's endpoints as thirteen rows, each a read whatever its body:
 `GET /v1/status`, `GET /v1/kinds`, `POST /v1/list`, `POST /v1/find`, `POST /v1/validate`, `POST /v1/resolve`,
 `POST /v1/cites`, `POST /v1/citers`, `POST /v1/brief`, `POST /v1/check`, `POST /v1/hint` (AC-321), `GET /v1/door` and
 `POST /v1/door/admit`. A request carrying

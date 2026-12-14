@@ -212,7 +212,7 @@ names. `tessr system fetch` and `tessr sync` wait for the lock.
 
 ### 6.3. What a door may call
 
-A door calls only read rows, those its column names: the MCP door's twelve endpoints (UG-6.4), and the Prompt hint's
+A door calls only read rows, those its column names: the MCP door's thirteen endpoints (UG-6.4), and the Prompt hint's
 `POST /v1/hint` and `POST /v1/session`.
 
 A request carrying a door's header to any other method and path is refused before it is queued, `E-MCP-READONLY` or

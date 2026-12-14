@@ -49,7 +49,7 @@ def engine_body(name: str, arguments: dict, bounds: dict) -> dict:
     """The request the door maps a tool call to, written here independently of the door."""
     tree = arguments.get("tree", "worktree")
     offset = arguments.get("offset", 0)
-    return {"hint": {"text": arguments.get("text"), "tree": "worktree"},
+    return {"hint": {"text": arguments.get("text")},
             "resolve": {"address": arguments.get("address"), "tree": tree, "bounds": bounds},
             "cites": {"address": arguments.get("address"), "bounds": bounds, "offset": offset},
             "citers": {"address": arguments.get("address"), "units": "utf-32", "bounds": bounds, "offset": offset},
@@ -107,8 +107,8 @@ def test_ac93_the_door_is_a_thin_client():
 
 
 def assert_the_tools(tools: list) -> None:
-    """The tools in ADR-12's order, `hint` first (AC-321), then `find` (ADR-36), `import` last (ADR-30.2.6), each
-    read-only and its schema closed."""
+    """The ten tools built, in ADR-12's order: `hint` first (AC-321), `find` after `kinds`, `import` after `find`
+    (ADR-30.2.6); each read-only and its schema closed."""
     assert [tool["name"] for tool in tools] == ["hint", "resolve", "cites", "citers", "brief", "check", "list",
                                                 "kinds", "find", "import"], [tool["name"] for tool in tools]
     expected_properties = {"hint": ["text"], "resolve": ["address", "tree"], "cites": ["address", "offset"],
@@ -1711,11 +1711,11 @@ quoted misspelling, a prefix no Registry declares, French, a code fence, more th
 HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
                     "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
                     "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
-                    "only an address that hint, list or brief returned, or that resolve accepted.")
+                    "only an address that hint, find, list or brief returned, or that resolve accepted.")
 """`hint`'s description, byte for byte as ADR-12.2 fixes it (AC-322)."""
 HINT_LEAD = ("Call hint with the user's message first: it returns the declared addresses and names the message mentions, "
              "with titles, never content. Then call brief on the addresses you need, and read them before relying on "
-             "them. Never guess an id: cite only an address that hint, list or brief returned, or that resolve "
+             "them. Never guess an id: cite only an address that hint, find, list or brief returned, or that resolve "
              "accepted.")
 """The instructions' first sentences, byte for byte as ADR-12.2 fixes them (AC-322)."""
 HELD_BUILD = """import os as _os, sys as _sys, time as _time

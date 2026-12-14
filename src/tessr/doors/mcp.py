@@ -84,7 +84,7 @@ NOTICE = ("tessr system mcp: the MCP door an agent starts. It is waiting for an 
 POINTER_FIRST = (
     "Call hint with the user's message first: it returns the declared addresses and names the message mentions, with "
     "titles, never content. Then call brief on the addresses you need, and read them before relying on them. Never "
-    "guess an id: cite only an address that hint, list or brief returned, or that resolve accepted. ")
+    "guess an id: cite only an address that hint, find, list or brief returned, or that resolve accepted. ")
 """The instructions' first sentences, the pointer-first habit (ADR-12.2), fixed text."""
 INSTRUCTIONS = (
     POINTER_FIRST
@@ -190,7 +190,7 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
 HINT_DESCRIPTION = ("Call this first, with the user's message as text. It returns the declared addresses and names the "
                     "message mentions, each with its title and why it matched: pointers, never a document's text. Then "
                     "call brief on the addresses you need, and read them before relying on them. Never guess an id: cite "
-                    "only an address that hint, list or brief returned, or that resolve accepted.")
+                    "only an address that hint, find, list or brief returned, or that resolve accepted.")
 """`hint`'s description, which every MCP client shows its agent (ADR-12.2), fixed text."""
 
 TOOLS: list[dict[str, Any]] = [
@@ -369,8 +369,9 @@ def _brief_failure(arguments: dict[str, Any]) -> TesseraError | None:
 
 def _request(name: str, arguments: dict[str, Any], bounds: dict[str, int]) -> tuple[str, str, dict[str, Any]]:
     """The one engine request a tool call maps to: its method, path and body, with the admission's bounds; `hint`'s,
-    the Prompt hint's own request, bounded by the hint's own items (ADR-12.2). A call that names no `tree` sends none:
-    the engine reads its source's own (the working tree of a clone, the commit of an import)."""
+    the text alone, bounded by the hint's own items (ADR-12.2). A call that names no `tree` sends none: the engine
+    reads its source's own tree, a clone's working tree, and an imported knowledge base's only one, which refuses a
+    `worktree` (ADR-30.2.6)."""
     tree = {"tree": arguments["tree"]} if "tree" in arguments else {}
     if name == "hint":
         return "POST", "/v1/hint", {"text": arguments["text"]}

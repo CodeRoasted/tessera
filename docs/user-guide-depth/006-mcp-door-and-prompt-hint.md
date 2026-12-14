@@ -168,7 +168,7 @@ which refuses unknown properties. Each carries the annotations `readOnlyHint: tr
 
 | Tool | Input | Engine request |
 |---|---|---|
-| `hint` | `text` (string, required, at least one character: the user's message) | `POST /v1/hint` with `{"text", "tree": "worktree"}` |
+| `hint` | `text` (string, required, at least one character: the user's message) | `POST /v1/hint` with `{"text"}`, judging the working tree |
 | `resolve` | `address` (string, required); `tree` (`"default"`, `"worktree"`, `"staged"` or a revision; default `"worktree"`) | `POST /v1/resolve` |
 | `cites` | `address` (required); `offset` (integer ≥ 0) | `POST /v1/cites` |
 | `citers` | `address` (required); `offset` | `POST /v1/citers` with `{"address", "units": "utf-32"}` |
