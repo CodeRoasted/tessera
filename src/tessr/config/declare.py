@@ -12,6 +12,7 @@ from importlib import resources
 
 from .. import quantity
 from ..foundation.errors import operand
+from ..foundation.scope import SCOPE_NAME
 from . import wildmatch
 from .config import RESERVED_FOLDERS, SCHEMA_FILE
 from .detect import stated_number
@@ -332,8 +333,6 @@ def choice(value: str) -> str | None:
     return None if value.lower() in CHOICES else f"{value} is none of {', '.join(CHOICES)}"
 
 
-SCOPE_NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\Z")
-"""A scope (ADR-33.2.1): lowercase letters and digits, with inner `-`, 1 to 64 characters."""
 _SCOPE_RUN = re.compile(r"[^a-z0-9]+")
 
 

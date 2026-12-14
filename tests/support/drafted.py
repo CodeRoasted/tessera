@@ -122,6 +122,7 @@ EVERY_COMMAND = {
                              "0123456789abcdef"),
     "tessr kb export": ("kb", "export", "public", "--plan"),
     "tessr kb text": ("kb", "text", "public.kb.zip"),
+    "tessr kb merge": ("kb", "merge"),
     "tessr kb verify": ("kb", "verify", "public.kb.zip"),
     "tessr kb import": ("kb", "import", "public.kb.zip"),
     "tessr system mcp": ("system", "mcp", "--client", "tests"),

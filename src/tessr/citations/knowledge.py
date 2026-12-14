@@ -41,7 +41,6 @@ from __future__ import annotations
 
 import bisect
 import codecs
-import hashlib
 from typing import Any
 
 from ..config.config import Registry
@@ -52,7 +51,7 @@ from ..documents.markdown import SourceLine, split_lines
 from ..documents.rows import TABLE
 from ..foundation.errors import Diagnostic, TesseraError
 from ..foundation.slug import slug
-from ..foundation.wire import canonical_json
+from ..kb.cited import cited_digest
 from ..registries import drafts
 from ..registries.entries import RETIRED, REMOVED, EntryState, places
 from ..registries.granted import committer_instant
@@ -91,33 +90,6 @@ def _column_bytes(raw: bytes, column: int) -> int:
                 return offset
             decoded += len(decoder.decode(raw[offset:offset + 1]))
         return len(raw)
-
-
-def _ledger_state(state: str) -> str:
-    """A node's state as its Ledger alone gives it: an end it records, or the Ledger's `ACTIVE`, the state in a
-    `cited` digest of an Entry the Ledger records no end of (ADR-30.2.1)."""
-    return state if state in (RETIRED, RELEASED, REMOVED) else ACTIVE
-
-
-def cited_digest(names: list[str], node: dict[str, Any]) -> str:
-    """A foreign Citation's `cited` (ADR-30.2.1): the SHA-256 of the canonical JSON of `{"names", "state",
-    "superseded_by", "text"}` for the node it cites, `node` as its brief gives it (`brief.node_of`) and `names` the
-    names bound to it when it is a Global entry, else none. It reads the tree at the commit, never its history:
-    - `text` is the node's bytes in that tree, a section's when it is a section, and `null` when its document is not
-      in it: a text the brief read from history (`text_from`), or could not read past a shallow boundary;
-    - `superseded_by` is each hop of the brief's chain as its `address` and its `state`, `null` without a chain;
-    - every `state`, the node's and each hop's, is the Ledger's alone (`_ledger_state`): `retired`, `released` or
-      `removed`, and `active` for every other, which says where the Entry's file is found, `followed` and `pending`
-      by reading history.
-    The citing repository holds the scope's tip at depth 1 and the cited repository's export reads its whole history,
-    so a member read from history would differ between the two at one commit. A document still in the tree keeps its
-    text in the digest, retired or not. One function, so no second writer of the rule exists."""
-    chain = node.get("superseded_by")
-    return hashlib.sha256(canonical_json({
-        "names": names, "state": _ledger_state(node["state"]),
-        "superseded_by": ([{"address": hop["address"], "state": _ledger_state(hop["state"])} for hop in chain]
-                          if chain else None),
-        "text": None if node.get("text_from") is not None else node["text"]})).hexdigest()
 
 
 def bound_names(judgement: NamesJudgement, number: int) -> list[str]:

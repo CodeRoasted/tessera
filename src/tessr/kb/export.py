@@ -125,8 +125,14 @@ def record_text(record: dict[str, Any], manifest: Path) -> str:
 
 
 def write(path: Path, data: bytes) -> None:
-    """`data` written whole at `path`, by a rename of a file beside it: no reader ever sees half a file."""
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    """`data` written whole at `path`, by a rename of a file beside it: no reader ever sees half a file. Refused
+    `E-CLI-USAGE`, naming the path and why, when no file can be made there."""
+    try:
+        descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    except OSError as cause:
+        raise refused("E-CLI-USAGE", str(path), "the file cannot be written there", "a path in a folder that exists "
+                      "and may be written", cause.strerror or type(cause).__name__, "name another path with --out") \
+            from None
     try:
         with os.fdopen(descriptor, "wb") as file:
             file.write(data)
