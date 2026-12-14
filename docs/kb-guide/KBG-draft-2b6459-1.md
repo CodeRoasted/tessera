@@ -1,0 +1,154 @@
+# KBG-draft-2b6459-1 — Export a view
+
+A Knowledge base file is one view of your repository's numbered documents, written at one commit into one file that
+anyone can read without git, without Tessera's engine and without access to the repository. You decide what the view
+shows in a view policy file; `tessr kb export` writes the file, or with `--plan` shows what it would write.
+
+## 1. What the file holds
+
+The file is a zip of five members, in this order:
+
+- `manifest.json`: the stamp (the commit, its date, the configuration commit, a Digest of the Ledger heads, the
+  repository's fingerprint, the view's name and policy), the registries the view shows, and each member's size and
+  Digest;
+- `README.md`: how to read the file, written for an agent that has never heard of Tessera, then an index of every
+  node the view shows;
+- `nodes.jsonl`: one line per Entry and section shown, with its Address, title, state and where its text stands;
+- `citations.jsonl`: one line per Citation kept, with where it stands and what it names;
+- `text.md`: the served text of every shown Entry, one after the other.
+
+Beside the file, the export writes its `manifest.json` again, as `<name>.manifest.json`, for you to sign or publish
+apart.
+
+Two exports of the same commit with the same policy file give the same bytes. No member holds the time of the export.
+While the view withholds nothing, each shown Entry also lists its citers outside every Entry's document, by path and
+line; while it withholds anything, it lists none.
+
+`tessr kb text <file>` prints the file as one Markdown text, its README and index first, for an agent that only takes
+pasted text. It reads the file alone. Past 400 000 bytes it says so on standard error: read the members by the
+README's index instead.
+
+## 2. The view policy file
+
+The policy file is TOML, `views.toml` at the repository's root unless `--policy` names another. It declares one table
+per view:
+
+```toml
+schema = 1
+
+[views.public]
+include = ["adr", "lexicon"]
+exclude = ["ADR-2", "Vault"]
+dangling = "remove"
+```
+
+A view shows nothing it does not name. A Registry declared after the policy was written stays out of a view until a
+line names it, so a new private Registry is never published by accident, unless the view includes `"*"`, which takes
+in every Registry, a later one included.
+
+- `include`: what the view shows. A Registry key shows every Entry of that Registry; `"*"` shows every Registry; an
+  Address (`ADR-7`) shows that Entry; a declared name shows its Global entry. A section is never included alone:
+  include its Entry and exclude what it withholds.
+- `exclude`: what the view withholds among what `include` shows: a Registry key, an Address, an Address with a
+  section (`ADR-7.2`), or a declared name. A Global entry is named by its name, never by its number.
+- `dangling`: what happens to a Citation in shown text whose target the view withholds (section 4): `block`, the
+  default, or `remove`.
+- `history`: `false`, the default, shows a retired or removed Entry as a card, with no text and no reason; `true`
+  shows its text and its reason.
+- `open`: the foreign scopes whose citations stay in the file as written (section 5). Each must be a Scope the
+  configuration declares, and judges.
+- `repository`: the `https://` URL the file names your repository by, with a host and a path. Without it, the file
+  names it by its fingerprint alone, never by your clone's remote.
+- `foreign_broken`: `block`, the default: a foreign Citation that `tessr check` refuses refuses the export
+  (section 6.3).
+
+A key the exporter does not know, a value it does not take or of the wrong type, or a string that names nothing this
+repository declares is refused `E-KB-POLICY` (section 6.1).
+
+## 3. Plan first
+
+```
+tessr kb export public --plan
+```
+
+The plan lists, per Registry, the entries and sections the view shows, then every Citation that leaves the view,
+grouped by the Registry or Scope of its target, each with the Entry, file and line that holds it, then the open
+citations per Scope, and any residue (section 6.7). It reads any tree, the working tree and the staged one included,
+and writes nothing. Run it before the first export of a view, and after you change its policy. `--json` prints the
+same plan as one JSON object.
+
+The export itself reads a commit, `--tree default` unless you name another, under your clone's Ledgers as last
+fetched, and writes `<view>.kb.zip` unless `--out` names another file. It prints what it wrote: the file and its
+SHA-256, the commit, the view's policies and the counts of nodes, citations and bytes of text.
+
+## 4. A Citation that leaves the view
+
+A Citation leaves the view when its target is withheld: an Entry or section the view does not show, or a Global entry
+it excludes. A shown Entry whose successor the view withholds has a Citation that leaves it too, and its successors
+are listed up to the first withheld one. `dangling` decides what the file does with each:
+
+- `block`: nothing is written. The export is refused `E-KB-DANGLING` and lists every such Citation.
+- `remove`: an Address or a declared name stays as written, as plain words; a link keeps its text and loses its
+  destination; a reference definition is cut with its line. No line of `citations.jsonl` names the target.
+
+A withheld section is cut from its Entry's text, its heading included, and replaced by one `[withheld]` line, under
+either policy.
+
+## 5. Citations of other repositories
+
+A Citation of another repository's Address (`lib::DEC-1`) has the verdict `tessr check` gives it: `verified`,
+`unverified` when its Scope was never fetched, or `refused`.
+
+When `open` names its Scope and its verdict is `verified` or `unverified`, it stays as written and keeps its line,
+whatever `dangling` says; `README.md` lists it with its verdict and the commit of that repository it was judged at. A
+Scope `open` names that the exported commit cites and that was never fetched is refused `E-KB-SCOPE`: run
+`tessr system fetch`. Every other foreign Citation leaves the view and meets `dangling`: `open` is your consent that
+the file name that repository.
+
+A foreign Citation `tessr check` refuses makes the commit fail `check`, so the export is refused `E-KB-CHECK`.
+
+## 6. Refusals
+
+Each refusal writes no file, exits 1, and ends with a `next:` line. They are tried in this order: the policy, then,
+past `--plan`, the tree, `check`, the fingerprint, the open scopes, the citations leaving a `block` view, and the
+residue.
+
+### 6.1. `E-KB-POLICY`
+
+The policy file cannot be read or is no TOML, the view named is not declared, or one of its keys is unknown, of the
+wrong type or names nothing this repository declares. The message names the view and the key. Fix the line it names.
+
+### 6.2. `E-KB-TREE`
+
+An export without `--plan` of the working tree or the staged tree: a file names a commit. Commit first, or export
+`--tree default`, `HEAD` or a commit.
+
+### 6.3. `E-KB-CHECK`
+
+`tessr check` refuses the commit exported, under the same Ledgers and fetched scopes. Run `tessr check --tree <commit>`
+and fix what it lists.
+
+### 6.4. `E-KB-IDENTITY`
+
+The repository has no fingerprint, so its file could not name it. Run `tessr system identity` once, then export again.
+
+### 6.5. `E-KB-SCOPE`
+
+A Scope that `open` names and that the exported commit cites was never fetched, so its citations could never be
+judged. Run `tessr system fetch`, or take the Scope out of `open`.
+
+### 6.6. `E-KB-DANGLING`
+
+Under `dangling = "block"`, citations leave the view. Each is listed, grouped as `--plan` groups them. Include their
+targets, or choose `remove`.
+
+### 6.7. `E-KB-RESIDUE`
+
+What the view withholds still stands in shown text where no cut reaches it: a withheld Entry's file name outside every
+Citation and every withheld section, such as a raw HTML `href`, or a title a cut stands in whose words its heading line
+does not hold. Each place is listed with its Entry, file and line. Rewrite those lines, or widen the view.
+
+### 6.8. `E-KB-MEMBER` and `E-KB-FORMAT`
+
+`tessr kb text` of a file that is not a Knowledge base file: unreadable, no zip, members out of order, or a format this
+build does not read.
