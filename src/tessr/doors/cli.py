@@ -304,6 +304,15 @@ COMMANDS = _sections((
             Command("name", "rewrite citations of a retired name to its successor", ('Rewrites every refused citation of a retired name, <old>, to its successor,', "<new>. It reads the default branch's configuration; --plan prints the diff and", 'writes nothing.')),
         ), acts=True),
         Command("brief", "everything the repository declares about an address or a name", ('Prints everything the repository declares about an address or a declared name:', 'its node, its text, what it cites, what cites it, and how much lies beyond. It', "reads the tree --tree names under the default branch's configuration, and", "writes nothing. For a word of tessr's own output, ask tessr explain.")),
+        Command("find", "search one registry by words, each hit in its entry",
+                ("Searches one registry and prints each hit inside the entry that holds it, with",
+                 "its address, its state and its successor. A query is narrowed in four stages:",
+                 "the entries by number and title, their parts by section, heading, depth and",
+                 "kind, then by the value of a field the registry declares, its state or its",
+                 "successor, then by the words a passage holds, or one pattern. --plan prints",
+                 "what the registry declares, which is what the filters read, and what each",
+                 "filter leaves; with no registry, it lists every registry. It reads the tree",
+                 "--tree names under the default branch's configuration, and writes nothing.")),
         Command("status", "the registries and their counters, or one registry's entries", ("Lists each registry the default branch's configuration declares, with its key,", 'prefix, counter, pending drafts and epoch, then the global registry and every', "ledger no longer declared. With a registry's key, it lists that registry's", 'entries, each with its number, state and file, in the tree --tree names. It', 'writes nothing.')),
         Command("explain", "what a word or an error code in tessr's output means",
                 ("Prints what a word or an error code of tessr's output means, read from this",
@@ -985,6 +994,38 @@ def _parser() -> _Parser:
     brief.add_argument("--list", dest="listed", metavar="block", values=tuple(BRIEF_LIST_WORDS),
                        help="cites, cited-by or outside-policy: that block of the long brief alone, 100 items a page", kind=CHOICE)
     brief.add_argument("--offset", metavar="n", help="with --list: the position of the page's first item", kind=NONE)
+    find = commands["find"]
+    find.add_argument("registry", nargs="?", default=None, kind=REGISTRY,
+                      help="a declared registry, by its key or its prefix; with --plan and none, every registry")
+    find.add_argument("words", nargs="*", metavar="word", kind=NONE,
+                      help="a passage is kept when it holds every word; a quoted phrase is one word")
+    find.add_argument("--n", metavar="ranges", kind=NONE, help="the entries of these numbers: 10..20,35,40..")
+    find.add_argument("--title", metavar="pattern", kind=NONE, help="the entries whose title matches the pattern")
+    find.add_argument("--section", action="append", default=[], metavar="selector", kind=NONE,
+                      help="the part a declared section's title names, or what follows the id in its address, and "
+                           "everything under it (repeatable)")
+    find.add_argument("--heading", metavar="pattern", kind=NONE,
+                      help="the headings whose title matches the pattern, and everything under them")
+    find.add_argument("--depth", metavar="ranges", kind=NONE, help="the parts at these depths, the entry at 0: 1..2")
+    find.add_argument("--kind", action="append", default=[], metavar="kind", values=wire.FIND_KINDS, kind=CHOICE,
+                      help="entry, heading or item: the parts of this kind (repeatable)")
+    find.add_argument("--where", action="append", default=[], metavar="predicate", kind=NONE,
+                      help="'<name> <operator> <value>', '<name>' or '!<name>': a declared field, state or "
+                           "superseded-by (repeatable)")
+    find.add_argument("--regex", metavar="pattern", kind=NONE,
+                      help="the passages one of whose lines matches the pattern, in place of words")
+    find.add_argument("--any", action="store_true", help="keep a passage that holds one of the words")
+    find.add_argument("--plan", action="store_true",
+                      help="print what the registry declares and what each filter leaves; no text")
+    find.add_argument("--list", dest="listed", action="store_true", help="print each hit's line, without its text")
+    find.add_argument("--order", metavar="order", values=wire.FIND_ORDERS, kind=CHOICE,
+                      help="rank (words) or address (everything else): the order of the hits")
+    find.add_argument("--tree", default="worktree", help="default, worktree (default), staged, or a revision", kind=TREE)
+    find.add_argument("--offset", metavar="n", kind=NONE, help="the position of the page's first hit")
+    find.add_argument("--max-results", dest="max_results", metavar="n", kind=NONE,
+                      help="the hits of one answer: 12, or 100 under --list; at most 100")
+    find.add_argument("--max-bytes", dest="max_bytes", metavar="n", kind=NONE,
+                      help="the bytes of the hits' text in one answer: 12000")
     commands["setup converge"].add_argument(
         "--plan", action="store_true", help="print the actions without performing them")
     commands["setup converge"].add_argument(
@@ -1373,6 +1414,14 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
     if command == "brief":
         return "POST", "/v1/brief", {"term": args.term, "tree": args.tree, **({"short": True} if args.short else {}),
                                      **_brief_list(args), **LAZY_FETCH, **({} if args.json else NAMED)}
+    if command == "find":
+        asked = {"registry": args.registry, "words": args.words, "n": args.n, "title": args.title,
+                 "section": args.section, "heading": args.heading, "depth": args.depth, "kind": args.kind,
+                 "where": args.where, "regex": args.regex, "any": args.any, "plan": args.plan, "list": args.listed,
+                 "order": args.order, "offset": args.offset, "max_results": args.max_results,
+                 "max_bytes": args.max_bytes}
+        return "POST", "/v1/find", {"tree": args.tree, **{name: value for name, value in asked.items()
+                                                          if value not in (None, False, [])}}
     if command == "setup hooks":
         return "POST", "/v1/hooks", None
     if command == "draft start":
@@ -1815,6 +1864,8 @@ def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -
     if "error" in payload:
         return _print(payload, "ledger purge", False, colour)
     print(_human("ledger purge", payload, colour.out))
+    for line in floor_notices(payload, colour.out):
+        print(line)
     print(colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "), end="", flush=True)
     typed = _typed_line()
     if typed is None:
@@ -1838,8 +1889,12 @@ def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
         return "\n".join(lines)
     where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
     lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
-    item = payload["ledger"]
-    lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+    item, raised = payload["ledger"], payload["raises"]
+    if item is not None:
+        lines.append(f"delete {item['ref']} at {item['head']} (counter {item['counter']})")
+    else:
+        lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
+                     f"{raised['counter']}")
     lines += [f"delete {item['ref']} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
     if payload["granted"] is False:
         lines.append("no number granted: no floor written")
@@ -2716,6 +2771,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return _check_summary(payload, verbose, debt)
     if command == "brief":
         return brief_text(payload, paint, verbose)
+    if command == "find":
+        from .found import find_text
+        return find_text(payload, paint.next, stamp_line(payload["coordinate"], payload, _ledgers_part(payload)))
     if command == "setup hooks":
         wrote = "would write" if payload.get("plan") else "wrote"
         return "\n".join([*(f"{wrote if hook['changed'] else 'unchanged'} {hook['path']}" for hook in payload["hooks"]),
@@ -3745,6 +3803,15 @@ def unfinished_notice(error: dict[str, Any], paint: _Paint) -> str:
     return head.replace(label, f"{paint.notice('unfinished')}: {error['code']}: ", 1) + newline + rest
 
 
+def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
+    """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
+    (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
+    prefix, and this command wrote none."""
+    return [f"tessr: {paint.notice('floor')}: {item['ref']} holds {item['commit']}, which is no floor commit of "
+            f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
+            for item in payload.get("floor_notices", ())]
+
+
 def horizon_notice(item: dict[str, Any], paint: _Paint) -> str:
     """One `notice[horizon]` (ADR-6.2): what a move of the horizon frees, printed by `tessr setup horizon`, and by
     `check` and the commit hook on the tree that moves it."""
@@ -4376,6 +4443,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
                 print(notice)
             how = None if command != "check" or changed or "debt" not in payload else LISTED if debt else COUNTED
             print(_human("check", payload, colour.out, verbose or command == "fix", how))
+            for line in floor_notices(payload, colour.out):
+                print(line)
         return payload["exit"]
     if as_json:
         print(canonical_json(payload).decode("utf-8"))
@@ -4391,6 +4460,8 @@ def _print(payload: dict[str, Any], command: str, as_json: bool, colour: _Colour
             for item in payload.get("scopes", ()):
                 if not item["fetched"]:
                     print(scope_fetch_notice(item, colour.out))
+        for line in floor_notices(payload, colour.out):
+            print(line)
         if "refusal" in payload:
             print(colour.errors(rendered(payload["refusal"], f"tessr {command}")), file=sys.stderr)
     return payload.get("exit", EXIT_OK) if "error" in payload or "refusal" in payload else EXIT_OK
@@ -4739,6 +4810,34 @@ def _fix_operands(words: list[str]) -> tuple[list[str], list[str]]:
     return kept, paths
 
 
+def _find_operands(words: list[str], parser: _Parser) -> list[str]:
+    """`tessr find`'s command line with its operands, the Registry then the words, moved after its options, behind
+    `--`: argparse reads the operands written before an option and refuses those written after it, and a query is
+    typed with its words wherever they come (`tessr find adr --section 2 ledger`). An option keeps its value, by the
+    parser's own declarations; a word after `--` is an operand as written. Any other command line is returned as it
+    is."""
+    if words[:1] != ["find"]:
+        return words
+    find = parser.commands["find"]
+    kept, operands = ["find"], []
+    at = 1
+    while at < len(words):
+        word = words[at]
+        at += 1
+        if word == "--":
+            operands += words[at:]
+            break
+        if not find.dash_led(word):
+            operands.append(word)
+            continue
+        kept.append(word)
+        known = find.known(word)
+        if known is not None and find.options[known[0]] and not known[1] and at < len(words):
+            kept.append(words[at])
+            at += 1
+    return [*kept, "--", *operands] if operands else kept
+
+
 def _helped(words: list[str]) -> list[str] | None:
     """`tessr help …` as the command line it stands for (ADR-26.2.2): `tessr help <command>…` is `tessr <command>…
     -h`, `tessr help frob` refused as `tessr frob` is; None for any command line that does not start with `help`."""
@@ -4799,7 +4898,7 @@ def _run(argv: list[str] | None) -> int:
     words, paths = _fix_operands(words)
     parser = _parser()
     try:
-        args = parser.parse_args(words)
+        args = parser.parse_args(_find_operands(words, parser))
         args.fix_paths = paths
         args.typed = typed
         _refuse_before_action(parser)

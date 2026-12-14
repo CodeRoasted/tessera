@@ -72,7 +72,7 @@ The codes of the configuration, of convergence and allocation, of the command li
 | `E-INIT-EMPTY` | `tessr init` without `--preset` in a repository holding folders of documents, none of which it recognises or you declare, `docs/adr` beside them declined; nothing written (UG-1.2) | 1 |
 | `E-INIT-ASK` | `tessr init` with no `.tessera/registries.toml`, no terminal to ask and neither `--plan` nor `--defaults`, or an input that ended before the last answer, the question it ended at named; nothing written (UG-1.2) | 1 |
 | `E-AGENTS-ASK` | `tessr setup agents` would add its block to a file the project holds, with no terminal to ask and no `--edit` or `--leave` for it, or an input that ended at its question; nothing written (UG-6) | 1 |
-| `E-ALLOC-REGRESSION` | a declared Registry's Ledger is absent or is not a descendant of the last-seen head, its `next:` the plain `git push` that puts that head back when this clone holds it and the remote's head carries no other history, else `tessr ledger reset <key> --plan`; or it holds a commit that is not a Tessera Ledger commit, its `next:` `tessr ledger reset <key> --plan`; or it holds another Registry's Ledger; or a floor ref holds a commit that is not a floor commit (UG-17.5); location = the ref | 1 |
+| `E-ALLOC-REGRESSION` | a declared Registry's Ledger is absent or is not a descendant of the last-seen head, its `next:` the plain `git push` that puts that head back when this clone holds it and the remote's head carries no other history, else `tessr ledger reset <key> --plan`; or it holds a commit that is not a Tessera Ledger commit, its `next:` `tessr ledger reset <key> --plan`; or it holds another Registry's Ledger; or `refs/tessera/floor/<PREFIX>` holds no floor commit of that prefix, refused to every command that would write under the prefix and to a fetch that would refuse a mark, its `next:` the push that restores the prefix's last floor commit, while `check`, `status`, `setup horizon` and the writers of other prefixes print `notice[floor]` after their answer (UG-17.5); location = the ref | 1 |
 | `E-ALLOC-MARK` | a command that writes meets this clone's High-water file that does not read, before any fetch (UG-17.6); `next:` `rebuild it from this clone's ledger view: tessr system fetch --rebuild-marks` | 1 |
 | `E-ALLOC-CONTENTION` | lost races until the retry budget had passed and eight attempts had lost (UG-10.2) | 2 |
 | `E-ALLOC-ABSENT` | a command that would create a missing Ledger finds the history shows a Ledger granted its numbers: a number added after the Registry's declaration, above every counter a record keeps, with no ref of the Registry on the remote, or in Local mode in the clone (UGD-17); nothing written; `tessr setup converge --new-ledger <key>` creates it all the same | 1 |
@@ -301,15 +301,32 @@ base file. Nothing is written when an export is refused.
 
 | Code | When | Exit |
 |---|---|---|
-| `E-KB-POLICY` | the view policy file cannot be read, is no TOML, declares a key other than `schema` and `views`, or a `schema` other than 1; the view named is not declared; a view key is unknown or of the wrong type; `dangling` is `allow` or `redact`, which this build does not write, or no policy; `foreign_broken` is `mark`, which this build does not write, or no policy; `repository` is no `https://` URL with a host and a path and no user information, query or fragment; an `include` or `exclude` string is no declared Registry key, declared name or Address of a declared prefix, selects a Global entry by its number, or includes a section; an `open` scope is not declared, or declared `judged = false`; location = the view and the string or key, or the policy file | 1 |
+| `E-KB-POLICY` | the view policy file cannot be read, is no TOML, declares a key other than `schema` and `views`, or a `schema` other than 1; the view named is not declared; a view key is unknown or of the wrong type; `dangling` is no policy; `foreign_broken` is no policy; `repository` is no `https://` URL with a host and a path and no user information, query or fragment; an `include` or `exclude` string is no declared Registry key, declared name or Address of a declared prefix, selects a Global entry by its number, or includes a section; an `open` scope is not declared, or declared `judged = false`; location = the view and the string or key, or the policy file | 1 |
 | `E-KB-TREE` | `tessr kb export` without `--plan` of a tree that names no commit, `worktree` or `staged`: a file's stamp names a commit; `next:` export `--tree default`, `HEAD` or a commit | 1 |
-| `E-KB-CHECK` | `tessr check` refuses the commit exported, under the same Ledger view and fetched scopes; `found` the number of findings, `next:` `tessr check --tree <commit>` | 1 |
+| `E-KB-CHECK` | `tessr check` refuses the commit exported, under the same Ledger view and fetched scopes, with a finding other than a foreign Citation it refuses when the view declares `foreign_broken = "mark"`; `found` the number of findings, `next:` `tessr check --tree <commit>` | 1 |
 | `E-KB-IDENTITY` | the repository has no fingerprint, so its file could not name it; `next:` `tessr system identity` | 1 |
 | `E-KB-SCOPE` | a scope the view's `open` names, which the exported tree cites, was never fetched, so its open citations could never bind; `next:` `tessr system fetch`, or take the scope out of `open` | 1 |
 | `E-KB-DANGLING` | a view whose `dangling` is `block` has citations that leave it: each is listed after the refusal, grouped as `--plan` groups them, and under `--json` in `groups`; `next:` the plan, then an `include` of their targets or another policy | 1 |
-| `E-KB-RESIDUE` | what the view withholds stands in shown text where no cut reaches it: a withheld Entry's file name outside every Citation and every withheld section, or a title a cut stands in whose words its heading line does not hold; each place is listed after the refusal, its root, file, line and literal, and under `--json` in `residue`; `next:` rewrite those lines, or widen the view | 1 |
+| `E-KB-RESIDUE` | what the view withholds stands in shown text where no cut reaches it: a withheld Entry's file name outside every Citation and every withheld section, a title a cut stands in whose words its heading line does not hold, or, under `redact`, a token naming a withheld Entry, section or name that no cut reaches, as in a code span or a code block, in any member; each place is listed after the refusal, its root, file, line and literal (a member other than `text.md` by its name and line), and under `--json` in `residue`; `next:` rewrite those lines, or widen the view | 1 |
 | `E-KB-MEMBER` | `tessr kb text` of a file that cannot be read, is no zip archive, or whose members are not a knowledge base file's five in order | 1 |
 | `E-KB-FORMAT` | `tessr kb text` of a file whose first member is not `manifest.json`, or whose manifest states no format this build reads | 1 |
+
+### 3.13. `find`
+
+| Code | When | Exit |
+|---|---|---|
+| `E-FIND-REGISTRY` | a query names no Registry and is no plan, or names a second one, a key the configuration does not declare, or a path; its `next:` lists the declared registries, and for a path names `grep` (UG-4.5) | 1 |
+| `E-FIND-FIELD` | a predicate reads a name the Registry's Entry shape does not declare; its `next:` lists the declared fields with their kinds (UGD-4.8.3) | 1 |
+| `E-FIND-VALUE` | a predicate compares with a value its name cannot hold: one outside the declared set, no calendar date, an Address of a Registry the field does not cite, or no state | 1 |
+| `E-FIND-OP` | a predicate uses an operator the kind of its name does not take; its `next:` lists those it takes | 1 |
+| `E-FIND-WHERE` | a predicate is none of its three forms | 1 |
+| `E-FIND-SECTION` | a `--section` names a section a closed Entry shape does not declare, or a filter of the Document form is written for a Registry of table rows (UGD-4.8.2) | 1 |
+| `E-FIND-PATTERN` | a pattern is outside the dialect, or its expanded size passes 4,096 (UGD-4.8.4) | 1 |
+| `E-FIND-RANGE` | a range of numbers does not parse, or `--offset`, `--max-results` or `--max-bytes` is outside its bounds | 1 |
+| `E-FIND-KIND` | a `--kind` is none of `entry`, `heading` and `item` | 1 |
+| `E-FIND-ORDER` | an `--order` is neither `rank` nor `address`, or asks for `rank` with no word to rank by | 1 |
+| `E-FIND-QUERY` | a query holds words with `--regex`, `--any` with no word, an empty word, or an input of the wrong type | 1 |
+| `E-FIND-BUDGET` | the query's patterns would read more than the work budget allows; refused before any pattern is matched (UGD-4.8.4) | 1 |
 
 ## 4. The engine's refusals in detail
 

@@ -22,15 +22,12 @@ from .refusal import refused as kb_refused
 from ..foundation.errors import TesseraError, literal
 
 SCHEMA = 1
-POLICIES = ("block", "remove")
-"""The `dangling` policies this exporter writes (ADR-30.2.5), `block` the default. `allow` and `redact` are decided
-there too, and wait for the card and the redaction gate this build does not write: a view that declares either is
-refused, never written as another policy."""
-HELD = ("allow", "redact")
-FOREIGN = ("block",)
-"""The `foreign_broken` policies this exporter writes (ADR-30.2.8), `block` the default: a foreign Citation `check`
-refuses refuses the export. `mark` waits for the graph to tell a foreign finding from every other one."""
-FOREIGN_HELD = ("mark",)
+POLICIES = ("block", "remove", "allow", "redact")
+"""The `dangling` policies (ADR-30.2.5), `block` the default."""
+FOREIGN = ("block", "mark")
+"""The `foreign_broken` policies (ADR-30.2.8), `block` the default: a foreign Citation `check` refuses refuses the
+export; under `mark` it does not, when every finding of the graph's verdict is such a Citation (`verdict.foreign`), and
+the file keeps it as written and lists it as broken at export when `open` names its scope; else it leaves the view."""
 KEYS = {"include", "exclude", "dangling", "history", "open", "repository", "foreign_broken"}
 EVERYTHING = "*"
 STATES_CARDED = ("retired", "removed")
@@ -47,6 +44,8 @@ class View:
     open: tuple[str, ...]
     repository: str | None = None
     """The URL the file names its repository by (ADR-30.2.4), declared, never read from the clone's remote."""
+    foreign_broken: str = "block"
+    """What a foreign Citation `check` refuses meets (`FOREIGN`)."""
 
 
 def refused(view: str, what: str, message: str, expected: str, found: str, next: str) -> TesseraError:
@@ -115,28 +114,20 @@ def load(data: bytes, where: str, name: str) -> View:
         raise refused(name, unknown[0], f"no view key is named {unknown[0]}", ", ".join(sorted(KEYS)), unknown[0],
                       f"write one of {', '.join(sorted(KEYS))}")
     dangling = table.get("dangling", "block")
-    if dangling in HELD:
-        raise refused(name, "dangling", f"this tessr writes no {dangling} view yet: it writes no card and no "
-                      "redaction", " or ".join(POLICIES), found(dangling), f"write one of {', '.join(POLICIES)}")
     if dangling not in POLICIES:
-        raise refused(name, "dangling", f"{literal(dangling)} is no policy", " or ".join((*POLICIES, *HELD)), found(dangling),
+        raise refused(name, "dangling", f"{found(dangling)} is no policy", " or ".join(POLICIES), found(dangling),
                       f"write one of {', '.join(POLICIES)}")
     foreign = table.get("foreign_broken", "block")
-    if foreign in FOREIGN_HELD:
-        raise refused(name, "foreign_broken", f"this tessr writes no {foreign} view yet: the graph does not tell a "
-                      "foreign finding from another", " or ".join(FOREIGN), found(foreign),
-                      f'write foreign_broken = "{FOREIGN[0]}", or leave it out')
     if foreign not in FOREIGN:
-        raise refused(name, "foreign_broken", f"{literal(foreign)} is no foreign_broken policy",
-                      " or ".join((*FOREIGN, *FOREIGN_HELD)), found(foreign),
-                      f'write foreign_broken = "{FOREIGN[0]}", or leave it out')
+        raise refused(name, "foreign_broken", f"{found(foreign)} is no foreign_broken policy", " or ".join(FOREIGN),
+                      found(foreign), f"write one of {', '.join(FOREIGN)}, or leave it out")
     history = table.get("history", False)
     if not isinstance(history, bool):
         raise refused(name, "history", "history is no boolean", "true or false", found(history),
                       "write history = true or false")
     return View(name, strings(name, "include", table.get("include", [])),
                 strings(name, "exclude", table.get("exclude", [])), dangling, history,
-                strings(name, "open", table.get("open", [])), repository(name, table.get("repository")))
+                strings(name, "open", table.get("open", [])), repository(name, table.get("repository")), foreign)
 
 
 @dataclass(frozen=True)

@@ -865,7 +865,8 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
     remote for its default branch, unless `confirm` is false: a mint's probe of the clone (ADR-2.2, *When a mint
     pushes first*) reads no network, and takes any action planned as a reason to fetch first. `create_global` computes
     the global ledger's creation on the default branch's commit from the prefix's floor (ADR-23.2.6); None when the
-    configuration declares no global registry."""
+    configuration declares no global registry. A Registry a floor ref holding no floor commit of its prefix, or of a
+    prefix its Ledger records, refuses (ADR-13.2) is refused the same way, every other one converging."""
     _check_undeclared(git, state, heads)
     witness = ledger.cleared_start(git, state.remote)
     if witness is not None and witness != state.horizon and (state.horizon is None
@@ -876,13 +877,25 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                    f"the witness of the last clear records the horizon {witness[:12]}, and the default branch's "
                    "configuration declares an older one, or none: a horizon never moves back",
                    f"[horizon] start at {witness[:12]} or a commit that descends from it", found, "tessr fix")
-    held = allocator.floors()
+    floor_refs = allocator.floor_refs()
+    held = allocator.floors(read=floor_refs)
     floors = {prefix: floor.counter for prefix, floor in held.items()}
     local_ledgers = allocator.local_ledgers() if not state.local_mode else {}
     committed = CommitTree(git, DEFAULT, state.coordinate)
     actions: list[Action] = []
     refused: dict[str, TesseraError] = {}
+
+    def blocked(key: str, prefix: str) -> bool:
+        """Whether a floor ref holding no floor commit refuses the Registry `key` (`Allocator.floor_refusal`,
+        ADR-13.2), its refusal recorded in `refused`, as for a ref holding no ledger head of it."""
+        refusal = allocator.floor_refusal(key, prefix, heads, local_ledgers, read=floor_refs)
+        if refusal is not None:
+            refused[key] = refusal
+        return refusal is not None
+
     for key, registry in state.registries.items():
+        if blocked(key, registry.prefix):
+            continue
         with converging(key):
             directory = Path(git.worktree) / registry.path
             if registry.is_file:
@@ -945,7 +958,7 @@ def plan(git: Git, index: DerivedIndex, state: DesiredState, allocator: Allocato
                           **({"counter": raised} if raised is not None else {})}
                 actions.append(Action("record-prefix", key, detail))
             _start_stamp(git, actions, key, head, state.horizon)
-    if state.names is not None:
+    if state.names is not None and not blocked(state.names.key, state.names.prefix):
         names = state.names
         with converging(names.key):
             def created() -> Action:

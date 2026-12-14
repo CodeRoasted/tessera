@@ -35,7 +35,7 @@ ESCAPE = re.compile(rb"\x1b\[[0-9;]*m")
 removed."""
 SECTIONS = (
     ("Start a repository:", ("init", "setup")),
-    ("Every day:", ("mint", "check", "fix", "brief", "status", "explain")),
+    ("Every day:", ("mint", "check", "fix", "brief", "find", "status", "explain")),
     ("Now and then:", ("sync", "retire", "adopt", "relink", "resolve", "draft", "registry", "ledger", "kb",
                        "system")),
 )
@@ -48,7 +48,7 @@ SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "
                           "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
-"""The 18 commands and 31 subcommands AC-283 and AC-413 list, each as the words that run it."""
+"""The 19 commands and 31 subcommands AC-283 and AC-413 list, each as the words that run it."""
 GROUPS = (("setup",), ("draft",), ("registry",), ("ledger",), ("kb",), ("system",), ("system", "engine"),
           ("system", "index"))
 """The words that hold subcommands and, given alone, print their help (AC-283); `fix` alone acts (ADR-26.2.5)."""
@@ -203,7 +203,7 @@ def test_ac283_the_short_help_is_its_fixed_text(world, repo):
     assert out == GOLDEN, f"Python {sys.version.split()[0]}: tessr printed:\n{out.decode()}"
 
 
-def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_headings_in_order(world, repo):
+def test_ac283_the_short_help_lists_the_19_commands_once_under_the_three_headings_in_order(world, repo):
     text = root_help(world, repo)
     assert text.endswith("\n"), repr(text[-80:])
     lines = text[:-1].split("\n")
@@ -219,7 +219,7 @@ def test_ac283_the_short_help_lists_the_16_commands_once_under_the_three_heading
     for name, line in zip(COMMANDS, rows):
         assert line[:13] == f"  {name:<9}  " and line[13:14] not in ("", " "), \
             f"two spaces, {name} padded to 9 characters, two spaces, then its text: {line!r}"
-    assert len(set(COMMANDS)) == 18, COMMANDS
+    assert len(set(COMMANDS)) == 19, COMMANDS
     assert [line for line in lines if len(line) > 79] == [], text
 
 

@@ -314,8 +314,8 @@ Desired state is the configuration as the Default branch commits it (UG-15.1).
 - An operation that read none, such as an `init` before any configuration, is stamped with the coordinate located when
   it is answered, `null` when none is. So is a refusal.
 - `GET /v1/engine`, answered from the engine's memory, carries `null`.
-- `check`, `brief`, `cites`, `hint`, `fix`, `list`, `registry` and, through the MCP door, `citers` carry the Coordinate
-  stamp of the tree they read instead, an object that names the tree (UGD-7.2).
+- `check`, `brief`, `cites`, `hint`, `fix`, `list`, `find`, `registry` and, through the MCP door, `citers` carry the
+  Coordinate stamp of the tree they read instead, an object that names the tree (UGD-7.2).
 
 An error is `{"error": {"code", "location", "message", "expected", "found", "next"}}` (UG-20.1).
 
@@ -326,6 +326,7 @@ Sections 13 to 15 give each endpoint's request and answer.
 | `GET /v1/status` | read | MCP | `tessr status` |
 | `GET /v1/kinds` | read | MCP | the MCP door's `kinds` |
 | `POST /v1/list` | read | MCP | the MCP door's `list` |
+| `POST /v1/find` | read | MCP | `tessr find`, the MCP door's `find` |
 | `POST /v1/registry` | read | | `tessr status <registry> [--tree …] [--offset n] [--verbose]` |
 | `POST /v1/validate` | read | MCP | `tessr setup validate [--worktree]` |
 | `POST /v1/resolve` | read | MCP | `tessr resolve` |
@@ -543,8 +544,9 @@ never fetches.
 
 - `committed` is the committer date of the commit read, in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. It is `null` for
   `worktree` and `staged`. No clock of the machine that answers enters the answer.
-- `verdict` is `{"exit", "findings"}`: the exit status `tessr check --tree <tree>` gives that tree under the same
-  Ledger view, and the number of its findings.
+- `verdict` is `{"exit", "findings", "foreign"}`: the exit status `tessr check --tree <tree>` gives that tree under
+  the same Ledger view, the number of its findings, and how many of those are foreign Citations it refuses, each a
+  Citation whose `verdict` is `refused`.
 - `identity` is the repository's fingerprint as this clone last fetched it (section 15.10), `null` without one.
 - Each item of `kinds` is the item `kinds` answers (section 13.2), with `ledger`, the commit id of its Ledger's head
   in the answer's Ledger view.
@@ -654,6 +656,19 @@ The request has no body, and no door may call it. The answer comes from the engi
 - `started` is in the time format of the log's lines (UG-21.3).
 - `up_seconds` is in whole seconds.
 - `idle_seconds` is the idle period the engine read at start.
+
+### 13.20. `POST /v1/find`
+
+The request is `{"registry"?, "n"?, "title"?, "section"?, "heading"?, "depth"?, "kind"?, "where"?, "words"?, "regex"?,
+"any"?, "plan"?, "list"?, "order"?, "tree"?, "offset"?, "max_results"?, "max_bytes"?, "bounds"?}`: what `tessr find`
+takes, each option under its name (UGD-4.8). `section`, `kind` and `where` are arrays of strings, and `words` an array
+of strings or one string, split as a shell splits words.
+
+The answer is UGD-4.8.7's. `bounds`, a door's, hold over the query's own: no more hits than its `max_results`, and the
+last hits left out until the answer fits its `max_bytes`. An answer that still passes them is `E-MCP-BOUND`.
+
+The query is read against the configuration before any Ledger or document is, so a refusal reads nothing else. It
+never fetches.
 
 ## 14. The plan endpoints
 

@@ -214,7 +214,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - `verdict`: `{"exit", "findings"}`, the exit status of `tessr check --tree <tree>` at that tree, under the same
       Ledger view and the same fetched scopes, debt files excepted as `check` excepts them, and the number of findings
       it prints, judged in the same request, so the two never describe two Ledger views.
-      *Amended* on 2026-12-14 (decided, not built): it gains `foreign`, how many of those findings are foreign
+      *Amended* (decided on 2026-12-14; built on 2026-12-14): it gains `foreign`, how many of those findings are foreign
       Citations `check` refuses, so that `foreign_broken = "mark"` (section 2.8) exports exactly when `findings`
       equals `foreign`. Counting the refused foreign lines of `citations` would not do: a finding of another kind
       can stand beside them with no line, and a count matched by coincidence would publish it. A field added, so the
@@ -523,8 +523,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   CI checkout's remote URL can carry a token, and an SSH clone and an HTTPS clone of one repository name it apart, so
   two exports of one commit would differ. A view of a private repository leaves it out, and its file names its
   repository by the fingerprint alone.
-- **`foreign_broken`**, `"block"` by default, or `"mark"` (decided on 2026-12-13, not built): whether a foreign
-  Citation `check` refuses stops the export, or is kept and marked (section 2.8).
+- **`foreign_broken`**, `"block"` by default, or `"mark"` (decided on 2026-12-13; built on 2026-12-14): whether a
+  foreign Citation `check` refuses stops the export, or is kept and marked (section 2.8).
 - **The marker is fixed**: `[withheld]`, the same bytes at every place it is written, never numbered and never
   derived from what it replaces. An Address has a few thousand possible values, so a hash of one is read back by
   trying them all.
@@ -545,19 +545,19 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **Open.** When the view's `open` names its scope and its verdict is `verified` or `unverified`, its bytes stay
     as written, its line in `citations.jsonl` keeps its `scope`, `to` and `verdict`, and no policy applies to it. A
     merge closes it against the other repository's file, or leaves it unverified where that file is absent.
-  - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view
-    and meets `dangling` as any other does. *Amended* on 2026-12-13 (decided, not built): a refused one reaches an
+  - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view and
+    meets `dangling` as any other does. *Amended* (decided on 2026-12-13; built on 2026-12-14): a refused one reaches an
     export only under `foreign_broken = "mark"`, since `check` refuses it otherwise (section 2.8). There it does not
     leave the view: its bytes stay as written whatever `dangling` says, and its line keeps `verdict` `refused` and its
     `code`. `.tessera/ignore.toml` is no route: `check` matches an ignored finding against the tree's local citations
-    alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the graph
-    holds no foreign node.
-    *Amended* on 2026-12-14 (decided): **`mark` keeps a refused foreign Citation only when `open` names its scope.**
-    `open` is the publisher's consent that the file name a scope; `mark` says that a break does not stop the export.
-    A refused foreign Citation whose scope `open` does not name leaves the view and meets `dangling` as a verified one
-    of that scope does, and `README.md` lists it nowhere. **What breaks if this is wrong:** kept with its `scope`, `to`
-    and `code`, it would name a repository and an Address there that the publisher chose not to name, because the
-    Citation is broken.
+    alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the
+    graph holds no foreign node.
+    *Amended* (decided on 2026-12-14; built on 2026-12-14): **`mark` keeps a refused foreign Citation only when `open`
+    names its scope.** `open` is the publisher's consent that the file name a scope; `mark` says that a break does not
+    stop the export. A refused foreign Citation whose scope `open` does not name leaves the view and meets `dangling` as
+    a verified one of that scope does, and `README.md` lists it nowhere. **What breaks if this is wrong:** kept with its
+    `scope`, `to` and `code`, it would name a repository and an Address there that the publisher chose not to name,
+    because the Citation is broken.
   - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
     per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
     scope, in no group.
@@ -567,8 +567,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     audience publishes the name of each repository it cites and the numbers cited there.
 - **A `name` Citation never blocks and is never redacted.** A declared name is a word of the shown text, so its
   bytes stay. When its Global entry is withheld, the edge goes, except under `allow`, which keeps it.
-  *Amended* on 2026-12-13 (decided, not built): **a `name` Citation whose Global entry the view withholds meets
-  `dangling` as an `address` Citation does.** `block` lists it, grouped under the Global registry's key; `remove`
+  *Amended* (decided on 2026-12-13; built on 2026-12-14): **a `name` Citation whose Global entry the view withholds
+  meets `dangling` as an `address` Citation does.** `block` lists it, grouped under the Global registry's key; `remove`
   keeps its bytes as plain words and drops the edge; `allow` keeps it and shows the Global entry as a card; `redact`
   replaces its bytes with `[withheld]`. A word that is no Citation stays, such as a name written in another case or a
   title written as words: the exporter judges citations, never prose (section 2.9). **What breaks if this is wrong:**
@@ -577,10 +577,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **Citers from outside the view are never shown, under every policy.** A brief or a `citers` answer lists only
   citations that stand in shown text. A Citation from a withheld node, or from a file outside every Registry, would
   name a path, an Address and a title the view withholds.
-- **Non-interference: what a view withholds changes no byte of its file** (decided on 2026-12-13, not built). Two trees
-  whose shown part is equal give files of equal bytes, outside the stamp's `commit`, `configuration`, `committed` and
-  `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served text and fields, and
-  the citations that stand in it. To hold this, beyond the cut of the text:
+- **Non-interference: what a view withholds changes no byte of its file** (decided on 2026-12-13; built on 2026-12-14).
+  Two trees whose shown part is equal give files of equal bytes, outside the stamp's `commit`, `configuration`,
+  `committed` and `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served text
+  and fields, and the citations that stand in it. To hold this, beyond the cut of the text:
   - of a withheld node, the file holds no text, title, name, alias, path or citer, except the card `allow` shows;
   - a card's `reason` is left out unless the view's `history` is `true`; a node's refused `resolve` keeps its code
     and message and loses its suggestions, each an Address and a title;
@@ -595,13 +595,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     roots alone;
   - each node line holds `whole`, `true` when its served bytes are the graph's, with no cut, rewrite or card inside;
     a merge compares a cited node's digest only when its part serves it whole (ADR-38).
-- **A residue gate that refuses, never rewrites** (decided on 2026-12-13, not built). After the cut, under `redact`,
-  the exporter reads every member for a token of the Citation grammar that names a withheld node, in code spans and
-  code blocks too, which cite nothing and so are never cut; under every policy, it reads the shown text for a withheld
-  node's path as a literal, in a link `links.untracked` leaves unjudged or a raw HTML `href` or `src`. A hit refuses
-  the export, `E-KB-RESIDUE`, naming its place, as `block` refuses, and `--plan` lists each. The owner rewrites the
-  text or widens the view: the exporter never rewrites prose (RUL-147.1). A title written as words is not read for: a
-  title is often a common phrase, and a gate that refused it would make an owner delete true sentences; section 2.9
+- **A residue gate that refuses, never rewrites** (decided on 2026-12-13; built on 2026-12-14). After the cut, under
+  `redact`, the exporter reads every member for a token of the Citation grammar that names a withheld node, in code
+  spans and code blocks too, which cite nothing and so are never cut; under every policy, it reads the shown text for a
+  withheld node's path as a literal, in a link `links.untracked` leaves unjudged or a raw HTML `href` or `src`. A hit
+  refuses the export, `E-KB-RESIDUE`, naming its place, as `block` refuses, and `--plan` lists each. The owner rewrites
+  the text or widens the view: the exporter never rewrites prose (RUL-147.1). A title written as words is not read for:
+  a title is often a common phrase, and a gate that refused it would make an owner delete true sentences; section 2.9
   names it.
 - **What the redaction claims, worded to what is proved:** no judged Citation, link, title, path or count of a
   withheld node survives, nor any token of the grammar naming one; a withheld Entry described in the author's own

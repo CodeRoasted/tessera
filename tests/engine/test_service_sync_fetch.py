@@ -23,7 +23,7 @@ named (ADR-26.2.21)."""
 
 
 def every_ref(world, clone) -> str:
-    return refs(world, clone, "")
+    return refs(world, clone, "refs/")
 
 
 def snapshot(world, clone) -> tuple[str, bytes, str]:

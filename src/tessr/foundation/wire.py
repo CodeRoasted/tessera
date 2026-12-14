@@ -160,10 +160,18 @@ def _table(rows: tuple[Endpoint, ...]) -> tuple[Endpoint, ...]:
 
 _MCP = frozenset({MCP_DOOR})
 _HINT = frozenset({HINT_DOOR})
+FIND_KINDS = ("entry", "heading", "item")
+"""The kinds of part `tessr find --kind` takes (ADR-36.2.2): the Entry's own, a heading's and a list item's."""
+FIND_ORDERS = ("rank", "address")
+"""The orders `tessr find --order` takes (ADR-36.2.7)."""
+FIND_LEDGER_NAMES = ("state", "superseded-by")
+"""The two names a predicate of `tessr find` reads from the Ledger, in every Registry (ADR-36.2.3)."""
+
 ENDPOINTS = _table((
     Endpoint("GET", "/v1/status", READ, _MCP),
     Endpoint("GET", "/v1/kinds", READ, _MCP),
     Endpoint("POST", "/v1/list", READ, _MCP),
+    Endpoint("POST", "/v1/find", READ, _MCP),
     Endpoint("POST", "/v1/registry", READ),
     Endpoint("POST", "/v1/validate", READ, _MCP),
     Endpoint("POST", "/v1/resolve", READ, _MCP),
