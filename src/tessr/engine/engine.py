@@ -38,6 +38,7 @@ from ..foundation.logstamp import stamp
 from ..foundation.runtime import pid_space, remove, write_private
 from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
+from ..registries.index import deriving
 from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEY_BYTES, MCP_DOOR, NONCE_BYTES, NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
@@ -334,7 +335,8 @@ class Engine:
                 continue
             self.serving = [progress]
             try:
-                future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
+                with deriving(_derived(self.serving)):
+                    future.set_result(_side_effect(lambda: self._run_side_effect(job, progress), progress))
             except BaseException as exc:
                 future.set_exception(exc)
             finally:
@@ -344,8 +346,9 @@ class Engine:
         """Once an attempt of a Ledger write has lost and the write goes on (ADR-2.2, *The bound*): each request the
         write serves and each request waiting behind it on the queue told that it progresses, and sent its interim
         answer when one is due, at most every `scopes.INTERIM_SECONDS` (`scopes.Pulse`, ADR-3.4). Run on the worker's
-        thread, which alone answers a queued request's future, so no interim answer is written to a connection whose
-        final answer is being written; a request with no client to answer has no pulse."""
+        thread, which alone answers a queued request's future; a request whose operation has returned has closed its
+        pulse, so no interim answer is written to a connection whose final answer is being written; a request with no
+        client to answer has no pulse."""
         for progress in self.serving + self.queue.waiting():
             if progress.pulse is not None:
                 progress.pulse.received()
@@ -369,7 +372,8 @@ class Engine:
 
         self.serving = [progress for _, _, progress in group]
         try:
-            outcomes, coordinate = _side_effect(minted, group[0][2])
+            with deriving(_derived(self.serving)):
+                outcomes, coordinate = _side_effect(minted, group[0][2])
         except BaseException as exc:
             for _, future, _ in group:
                 future.set_exception(exc)
@@ -984,14 +988,27 @@ class Progress:
     """How far a request got (amended): before its operation began, a read, a side effect while it runs on
     the queue, or a side effect that completed; a failure names the phase so that a non-idempotent request is never
     retried blind. `pulse`: what sends the request's interim answers while a foreign scope fetch it runs receives
-    bytes (`Then`, ADR-33.2.3), or while a Ledger write it is served by or waits behind retries (`Engine.lost`). `memory`: what the request remembers on every thread that serves it
-    (`gitio.remembering`), so a remote it asks is asked once (ADR-26.2.3)."""
+    bytes (`Then`, ADR-33.2.3), while a Ledger write it is served by or waits behind retries (`Engine.lost`), or
+    while its judgement writes Derived-index records the index did not hold (`_derived`, ADR-3.4). `memory`: what the
+    request remembers on every thread that serves it (`gitio.remembering`), so a remote it asks is asked once
+    (ADR-26.2.3)."""
 
     def __init__(self, verb: str, pulse: scopes.Pulse | None = None):
         self.verb = verb
         self.phase = BEFORE
         self.pulse = pulse
         self.memory = gitio.Memory()
+
+
+def _derived(serving: list[Progress]) -> Callable[[], None]:
+    """What a side effect tells of each record it writes that the Derived index did not hold (`index.deriving`,
+    ADR-3.4): every request it serves, a group of mints each of its requests; a request with no client to answer has no
+    pulse."""
+    def told() -> None:
+        for progress in serving:
+            if progress.pulse is not None:
+                progress.pulse.derived()
+    return told
 
 
 def _stamped(result: Any, coordinate: Callable[[], str | None]) -> Any:
@@ -1327,12 +1344,18 @@ def make_handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
 
         def _answer(self, method: str, raw: bytes) -> tuple[int, dict[str, Any]]:
             """One status and one complete payload, whatever the dispatch or the payload building raised;
-            a failure while building an error payload is itself answered E-ENGINE-INTERNAL."""
-            progress = Progress(self.path.rsplit("/", 1)[-1], scopes.Pulse(self._processing))
+            a failure while building an error payload is itself answered E-ENGINE-INTERNAL. Each record its judgement
+            writes on this thread that the Derived index did not hold is told to its pulse (ADR-3.4), which sends
+            nothing once the operation has returned."""
+            pulse = scopes.Pulse(self._processing)
+            progress = Progress(self.path.rsplit("/", 1)[-1], pulse)
             try:
-                status, payload = self._outcome(method, raw, progress)
+                with deriving(pulse.derived):
+                    status, payload = self._outcome(method, raw, progress)
             except Exception as exc:
                 status, payload = _failed_payload(exc, progress)
+            finally:
+                pulse.close()
             payload.setdefault("coordinate", None)
             payload["engine_version"] = product_version()
             return status, payload
