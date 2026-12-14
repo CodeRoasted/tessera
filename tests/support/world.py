@@ -1041,9 +1041,12 @@ class World:
         return path
 
     def repo(self, name: str) -> Path:
+        """A new repository, one of this world's clones (`stop_all`) from its creation: an in-process client may start
+        its engine though no `tessr` this world runs ever names it."""
         path = self.root / name
         path.mkdir(parents=True)
         self.git(path, "init", "-q")
+        self.clones.append(path)
         return path
 
     def write_config(self, repo: Path, registries: str = EXAMPLE_REGISTRIES, remote: str | None = "origin") -> None:
@@ -1080,8 +1083,10 @@ class World:
         self.git(repo, "remote", "set-head", name, "--auto")
 
     def clone(self, remote: Path, name: str) -> Path:
+        """A clone of `remote`, one of this world's clones (`stop_all`) from its creation, as `repo`'s is."""
         path = self.root / name
         self.git(self.root, "clone", "-q", str(remote), str(path))
+        self.clones.append(path)
         return path
 
     def remote_refs(self, remote: Path, prefix: str = "refs/tessera/") -> dict[str, str]:
