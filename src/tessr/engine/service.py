@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, NamedTuple
 from .. import product_version, quantity
 from ..citations import check as checking, identity, released
 from ..citations import brief as briefing, hints, navigation, rollout, suggestions as suggesting
-from ..citations import knowledge, links as linking
+from ..citations import find as finder, knowledge, links as linking, parts as finder_parts
 from ..citations.citations import (Citation, CitationTable, NameCitation, Parsed, citation_table, evidence_of,
                                    other_width, read_parse, rewrite, rewrite_spans, scan_bytes, token_pattern,
                                    untracked_citations)
@@ -1403,6 +1403,18 @@ def _declared(registry: Registry | GlobalRegistry) -> dict[str, Any]:
                         "cites": list(rule.cites), "required": rule.required}
                        for rule in (shape.fields if shape is not None else ())],
             "cite_policy": registry.cite_policy}
+
+
+def _declarations(state: DesiredState) -> list[dict[str, Any]]:
+    """Each Registry `state` declares, the Global registry last, with what a query of `find` is read against: its
+    key, prefix, title and declarations, as `kinds` lists them, and no counter, so that reading them reads no
+    Ledger."""
+    rows = [{"registry": key, "prefix": registry.prefix, "title": registry.title, "declared": _declared(registry)}
+            for key, registry in sorted(state.registries.items())]
+    if state.names is not None:
+        rows.append({"registry": state.names.key, "prefix": state.names.prefix, "title": state.names.title,
+                     "declared": _declared(state.names), "global": True})
+    return rows
 
 
 def _proposed_path(propose: Any) -> str:
@@ -2787,6 +2799,42 @@ class Service:
                             "path": entry.path if root else None, "line": root[0].line if root else None})
         return {"registry": key, "coordinate": checking.stamp(self.git, tree, state), "entries": entries[offset:],
                 "configuration": configuration}
+
+    # -- find (ADR-36) -------------------------------------------------------------------------------------------
+
+    def find(self, body: dict[str, Any]) -> dict[str, Any]:
+        """`POST /v1/find` (`tessr find`, the MCP door's `find`, ADR-36): one Registry of the Judged tree narrowed in
+        four stages by what its configuration declares, each hit in its node. The query is read against the
+        declarations before any Ledger or document is (`find.parsed`): a Registry, a field, a value or a section they
+        do not declare is refused with the tree's configuration alone read. The tree is then judged as `list` judges
+        it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
+        its `max_results`, and the last hits left out until the answer fits its `max_bytes`. Reads only: it writes no
+        file, no Ledger and no ref, and never fetches."""
+        tree, state, configuration = self.judged(str(body.get("tree", "worktree")))
+        source = finder_parts.Cloned(state, tree, lambda: briefing.Graph(
+            self.git, self.index, state, tree, self._judged_view(state, tree)))
+        query = finder.parsed(body, _declarations(state), state.slugs, source)
+        outer = body.get("bounds")
+        if outer is not None:
+            query = replace(query, max_results=min(query.max_results, outer["max_results"]))
+        rows = self._kind_rows_in(state, source.graph.heads)
+        stamp = {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
+                 **self._ledger_digest(state)}
+        if query.row is None:
+            answer = {**finder.plan_of_all(rows, source), **stamp}
+        else:
+            row = next(row for row in rows if row["registry"] == query.key)
+            answer = {**finder.find(replace(query, row=row), source), **stamp}
+        if outer is None:
+            return answer
+        fitting = finder.fitted(answer, outer["max_bytes"], lambda payload: len(canonical_json(
+            {**payload, "engine_version": product_version()})))
+        if fitting is None:
+            raise fail("E-MCP-BOUND", "bounds.max_bytes",
+                       "the response exceeds the byte bound with every hit but its first left out",
+                       f"at most {quantity(outer['max_bytes'], 'byte', 'bytes')}", "a larger answer",
+                       "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
+        return fitting
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 

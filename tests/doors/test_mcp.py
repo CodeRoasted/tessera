@@ -101,13 +101,16 @@ def test_ac93_the_door_is_a_thin_client():
         f"importing tessr.doors.mcp loaded {sorted(loaded - allowed)} beyond the CLI's and the LSP door's {sorted(allowed)}"
 
 
-def assert_the_seven_tools(tools: list) -> None:
-    assert [tool["name"] for tool in tools] == ["resolve", "cites", "citers", "brief", "check", "list", "kinds"], tools
+def assert_the_eight_tools(tools: list) -> None:
+    assert [tool["name"] for tool in tools] == ["resolve", "cites", "citers", "brief", "check", "list", "kinds",
+                                                "find"], tools
     expected_properties = {"resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
-                           "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": []}
+                           "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
+                           "find": ["any", "depth", "heading", "kind", "list", "max_results", "n", "offset", "order", "plan",
+                                    "regex", "registry", "section", "title", "tree", "where", "words"]}
     expected_required = {"resolve": ["address"], "cites": ["address"], "citers": ["address"], "brief": ["address"],
-                         "check": [], "list": ["registry"], "kinds": []}
+                         "check": [], "list": ["registry"], "kinds": [], "find": []}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
         assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
@@ -118,7 +121,7 @@ def assert_the_seven_tools(tools: list) -> None:
         assert schema["required"] == expected_required[name], (name, schema["required"])
 
 
-def test_ac93_initialize_and_the_seven_tools(world):
+def test_ac93_initialize_and_the_eight_tools(world):
     from tessr import product_version
     from tessr.doors.mcp import INSTRUCTIONS
 
@@ -134,7 +137,7 @@ def test_ac93_initialize_and_the_seven_tools(world):
         assert needle in INSTRUCTIONS, f"the instructions do not state {needle!r}"
     listed = session.call("tools/list", {})["result"]
     assert sorted(listed) == ["tools"], f"a legacy result carries no resultType and no _meta: {sorted(listed)}"
-    assert_the_seven_tools(listed["tools"])
+    assert_the_eight_tools(listed["tools"])
     assert session.close() == 0
 
 
@@ -149,7 +152,7 @@ def test_ac93_initialize_negotiates_the_handshake_revision(world, asked, answere
     assert session.close() == 0
 
 
-def test_ac93_discover_and_the_seven_tools_in_a_modern_session(world):
+def test_ac93_discover_and_the_eight_tools_in_a_modern_session(world):
     from tessr import product_version
     from tessr.doors.mcp import INSTRUCTIONS, TOOLS
 
@@ -168,7 +171,7 @@ def test_ac93_discover_and_the_seven_tools_in_a_modern_session(world):
         f"expected resultType complete, ttlMs 3600000, cacheScope private (UGD-6, item 6); found {listed}"
     assert listed["_meta"] == server and listed["tools"] == TOOLS, listed
     assert session.call("tools/list", {})["result"] == listed, "the cache fields are constant for a build"
-    assert_the_seven_tools(listed["tools"])
+    assert_the_eight_tools(listed["tools"])
     result = session.tool("resolve", {"address": "DEC-2"})
     assert result["resultType"] == "complete" and result["_meta"] == server, result
     assert json.loads(result["content"][0]["text"])["address"] == "DEC-2"

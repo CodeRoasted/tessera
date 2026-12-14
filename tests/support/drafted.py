@@ -105,6 +105,7 @@ EVERY_COMMAND = {
     "tessr relink": ("relink", "DEC-5", "docs/decisions/later.md", "--now"),
     "tessr check": ("check",),
     "tessr brief": ("brief", "DEC-1"),
+    "tessr find": ("find", "decisions", "body"),
     "tessr resolve": ("resolve", "DEC-1"),
     "tessr explain": ("explain", "drafting"),
     "tessr fix": ("fix",),

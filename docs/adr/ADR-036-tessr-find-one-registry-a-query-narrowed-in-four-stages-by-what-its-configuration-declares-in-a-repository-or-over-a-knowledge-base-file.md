@@ -31,7 +31,9 @@ prototype of the read below. What they support is in section 2.1, and it is less
 
 ## 2. Decision
 
-Decided (RUL-198); not built.
+Decided (RUL-198). Built in a clone: the read of sections 2.2 to 2.8, at the command line and through the MCP door.
+Not built: `find` over an imported Knowledge base (section 2.10), `--follow`, and the shape keys `inherit` and
+`default`.
 
 ### 2.1. What `find` is, and what it claims
 
