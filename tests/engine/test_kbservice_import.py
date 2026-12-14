@@ -573,6 +573,48 @@ def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is
         assert outside(answer) == outside(clone_answer.value), (answer, clone_answer.value)
 
 
+ALLOWED = OPEN_LIB.replace('include = ["*"]', 'include = ["*"]\nexclude = ["ADR-2"]').replace('"remove"', '"allow"')
+"""`OPEN_LIB` withholding `ADR-2` under `dangling = "allow"`: the file keeps a card of it, its Address and its title."""
+
+
+def test_ac334_a_card_kept_under_allow_is_a_title_item_and_no_name_item(world, scoped):
+    """The card is the exporter's own, read from the file it wrote: `ADR-2` with its title and no text."""
+    clone, _, file, _ = scoped
+    commit = json.loads(unzipped(file.read_bytes())["manifest.json"])["stamp"]["commit"]
+    allowed = kbimport.exported(world.box, clone, world.root / "out-allowed", "public", ALLOWED, tree=commit)
+    world.publisher.sign(kbimport.manifest_of(allowed))
+    nodes = [json.loads(line) for line in unzipped(allowed.read_bytes())["nodes.jsonl"].splitlines()]
+    card, = (node for node in nodes if node["address"] == "ADR-2")
+    assert (card["title"], card["path"], card["text_bytes"]) == ("Secret plan", None, 0), f"ADR-2 is no card: {card}"
+    assert b"It builds on" not in unzipped(allowed.read_bytes())["text.md"], "the file holds the withheld text"
+    folder = world.folder("allowed", [allowed], world.trusting())
+    resolved, brief, cites, citing, listed = world.ask(
+        folder, ("resolve", {"address": "ADR-2"}), ("brief", {"address": "ADR-2"}), ("cites", {"address": "ADR-2"}),
+        ("cites", {"address": "ADR-1"}), ("list", {"registry": "adr"}))
+    for answer in (resolved, brief, cites, citing, listed):
+        assert not answer.refused, f"a card the exporter wrote breaks an answer: {answer.value}"
+    assert {key: resolved.value.get(key) for key in ("address", "id", "registry", "state", "path", "lines")} == {
+        "address": "ADR-2", "id": "ADR-2", "registry": "adr", "state": "bound", "path": None, "lines": None}, \
+        resolved.value
+    assert cites.value["cites"] == [], cites.value
+    row = {"address": "ADR-2", "code": None, "line": None, "path": None, "registry": "adr", "state": "bound",
+           "title": "Secret plan"}
+    assert row in citing.value["cites"], citing.value
+    assert brief.value["node"] == {"address": "ADR-2", "lines": None, "path": None, "registry": "adr",
+                                   "registry_title": brief.value["node"]["registry_title"], "state": "bound",
+                                   "table_header": None, "text": "", "title": "Secret plan"}, brief.value["node"]
+    assert {"address": "ADR-2", "line": None, "path": None, "state": "bound", "title": "Secret plan"} in \
+        listed.value["entries"], listed.value
+    assert "It builds on" not in json.dumps([answer.value for answer in (resolved, brief, cites, citing, listed)])
+    titled, addressed = hinted(world.ask(folder, ("hint", {"text": "where is the secret plan kept?"}),
+                                         ("hint", {"text": "see ADR-2"})))
+    assert [(item["address"], item["class"], item["title"]) for item in titled["items"]] == [
+        ("ADR-2", "title", "Secret plan")], titled
+    assert not [item for item in titled["items"] + addressed["items"] if item["class"] == "name"], (titled, addressed)
+    assert [(item["address"], item["class"]) for item in addressed["items"]] == [("ADR-2", "address")], addressed
+    assert "It builds on" not in json.dumps([titled, addressed]), (titled, addressed)
+
+
 def test_ac333_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clone_resolves_it(world, scoped):
     """AC-333's one foreign difference: `lib`'s `DEC-1` resolves in the clone's fetched store of `lib`, and the file that
     withholds both roots citing it vouches for it nowhere, so the import gives it no item; the rest of the answer is

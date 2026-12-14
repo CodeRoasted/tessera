@@ -211,6 +211,18 @@ class Sandbox:
 
 def view_fixture(box: Sandbox, name: str = "view") -> Path:
     """AC-323's view fixture: a clone whose working tree is clean at the default branch's commit, its ledgers fetched."""
+    clone = view_entries(box, name)
+    view_history(box, clone)
+    return clone
+
+
+REASON = "superseded by the plan"
+"""`ADR-3`'s retirement reason in the view fixture."""
+
+
+def view_entries(box: Sandbox, name: str) -> Path:
+    """The view fixture up to its entries, written and pushed, its fingerprint drawn: what every tree of AC-569's pairs
+    shares, before `view_history` writes what each may change."""
     remote = box.bare(f"{name}.git")
     clone = box.clone(remote, name)
     box.write(clone / "README.md", "# Project\n")
@@ -240,7 +252,13 @@ def view_fixture(box: Sandbox, name: str = "view") -> Path:
                                                                                "out ADR-1.\n"))
     box.commit_all(clone, "entries")
     box.push(clone)
-    box.tessr(clone, "retire", "--now", "ADR-3", "--by", "ADR-2", "--reason", "superseded by the plan")
+    return clone
+
+
+def view_history(box: Sandbox, clone: Path, reason: str = REASON) -> None:
+    """The view fixture's history over its entries: `ADR-3` retired with `reason` and its file removed, `ADR-1`
+    renamed, `JOB-3` minted on a branch never merged, and the ledgers fetched."""
+    box.tessr(clone, "retire", "--now", "ADR-3", "--by", "ADR-2", "--reason", reason)
     box.git(clone, "rm", "-q", ADR_3)
     box.git(clone, "commit", "-q", "-m", "ADR-3 retired")
     box.git(clone, "mv", ADR_1, ADR_1_MOVED)
@@ -252,7 +270,84 @@ def view_fixture(box: Sandbox, name: str = "view") -> Path:
     box.git(clone, "checkout", "-q", "main")
     box.tessr(clone, "system", "fetch")
     assert box.git(clone, "status", "--porcelain") == "", "the view fixture's working tree is not clean"
+
+
+WITHHELD_CHANGES = ("adr-2 title", "adr-2 text", "adr-2 successor", "vault row and alias", "adr-3 reason",
+                    "notes citers", "adr-2 cites adr-1")
+"""AC-569's changes to what `public.toml` withholds, each made in a committed tree."""
+OUTSIDE = "NOTES.md"
+"""AC-569's committed file that the Citation scope holds and no Registry does."""
+
+
+def withheld_base(box: Sandbox) -> Path:
+    """AC-569's first tree up to its history: the view fixture's entries, `ADR-1` writing the word `vault` in a
+    sentence, and `NOTES.md` citing `ADR-1` on two lines; every tree of a pair is a copy of it (`withheld_tree`)."""
+    clone = view_entries(box, "view")
+    adr_1 = (clone / ADR_1).read_text("utf-8")
+    box.write(clone / ADR_1, adr_1.replace("The inner part cites ADR-2 again.\n",
+                                           "The inner part cites ADR-2 again.\nIts vault is a word.\n"))
+    box.write(clone / OUTSIDE, "# Notes\n\nADR-1 says it.\nADR-1 says it twice.\n")
+    box.commit_all(clone, "AC-569's first tree")
+    box.push(clone)
     return clone
+
+
+def copied(base: Sandbox, root: Path) -> tuple[Sandbox, Path]:
+    """A sandbox at `root` holding a copy of `base`'s fixture (`withheld_base`), its clone's remote the copy's."""
+    box = Sandbox(root)
+    for name in ("view.git", "view"):
+        shutil.copytree(base.root / name, root / name, symlinks=True)
+    clone = root / "view"
+    box.git(clone, "remote", "set-url", "origin", str(root / "view.git"))
+    return box, clone
+
+
+def minted_graphs(base: Sandbox, root: Path) -> tuple[str, str]:
+    """AC-569's first tree's graph at its commit, then at the same commit after a mint in `tasks`, which writes the
+    Ledger and no committed byte."""
+    box, clone = copied(base, root)
+    try:
+        view_history(box, clone)
+        commit = box.git(clone, "rev-parse", "HEAD")
+        before = box.graph(clone, commit)
+        box.tessr(clone, "mint", "tasks", "Fourth task")
+        return before, box.graph(clone, commit)
+    finally:
+        box.stop()
+
+
+def withheld_tree(base: Sandbox, root: Path, changes: tuple[str, ...]) -> str:
+    """The graph of a tree committed in a copy of `base`'s fixture (`withheld_base`) with `changes`, each one of
+    `WITHHELD_CHANGES`, made before the fixture's history (`view_history`) is written over it."""
+    box, clone = copied(base, root)
+    try:
+        edited = {path: (clone / path).read_text("utf-8") for path in (ADR_2, OUTSIDE, "docs/lexicon.md")}
+        for change in changes:
+            if change == "adr-2 title":
+                edited[ADR_2] = edited[ADR_2].replace("# ADR-2 — Secret plan", "# ADR-2 — Hidden scheme of another length")
+            elif change == "adr-2 text":
+                edited[ADR_2] += "\nOne more secret line, of some length.\n"
+            elif change == "adr-2 cites adr-1":
+                edited[ADR_2] += "\nIt answers ADR-1 once more.\n"
+            elif change == "notes citers":
+                edited[OUTSIDE] += "ADR-1 says it a third time.\n"
+            elif change == "vault row and alias":
+                edited["docs/lexicon.md"] = edited["docs/lexicon.md"].replace("| Vault |  |", "| Vault | Strongroom |")
+            elif change not in ("adr-2 successor", "adr-3 reason"):
+                raise AssertionError(f"no such withheld change: {change}")
+        for path, text in edited.items():
+            box.write(clone / path, text)
+        if "vault row and alias" in changes:
+            box.tessr(clone, "adopt", "docs/lexicon.md#Strongroom")
+        if box.git(clone, "status", "--porcelain"):
+            box.commit_all(clone, "withheld changes")
+            box.push(clone)
+        view_history(box, clone, "a reason that names the plan" if "adr-3 reason" in changes else REASON)
+        if "adr-2 successor" in changes:
+            box.tessr(clone, "retire", "--now", "ADR-2", "--by", "JOB-2", "--reason", "carried by a task")
+        return box.graph(clone, box.git(clone, "rev-parse", "HEAD"))
+    finally:
+        box.stop()
 
 
 def variant(box: Sandbox, clone: Path, branch: str, edits: dict[str, tuple[str, str]], message: str,

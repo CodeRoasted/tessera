@@ -542,8 +542,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     audience publishes the name of each repository it cites and the numbers cited there.
 - **A `name` Citation never blocks and is never redacted.** A declared name is a word of the shown text, so its
   bytes stay. When its Global entry is withheld, the edge goes, except under `allow`, which keeps it.
-  *Amended* on 2026-12-13 (decided, not built): **a `name` Citation whose Global entry the view withholds meets
-  `dangling` as an `address` Citation does.** `block` lists it, grouped under the Global registry's key; `remove`
+  *Amended* (decided on 2026-12-13; built on 2026-12-14): **a `name` Citation whose Global entry the view withholds
+  meets `dangling` as an `address` Citation does.** `block` lists it, grouped under the Global registry's key; `remove`
   keeps its bytes as plain words and drops the edge; `allow` keeps it and shows the Global entry as a card; `redact`
   replaces its bytes with `[withheld]`. A word that is no Citation stays, such as a name written in another case or a
   title written as words: the exporter judges citations, never prose (section 2.9). **What breaks if this is wrong:**
@@ -552,10 +552,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
 - **Citers from outside the view are never shown, under every policy.** A brief or a `citers` answer lists only
   citations that stand in shown text. A Citation from a withheld node, or from a file outside every Registry, would
   name a path, an Address and a title the view withholds.
-- **Non-interference: what a view withholds changes no byte of its file** (decided on 2026-12-13, not built). Two trees
-  whose shown part is equal give files of equal bytes, outside the stamp's `commit`, `configuration`, `committed` and
-  `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served text and fields, and
-  the citations that stand in it. To hold this, beyond the cut of the text:
+- **Non-interference: what a view withholds changes no byte of its file** (decided on 2026-12-13; built on 2026-12-14).
+  Two trees whose shown part is equal give files of equal bytes, outside the stamp's `commit`, `configuration`,
+  `committed` and `ledger_digest`, and section 2.9's list. "Shown part" is what the view serves: its nodes' served text
+  and fields, and the citations that stand in it. To hold this, beyond the cut of the text:
   - of a withheld node, the file holds no text, title, name, alias, path or citer, except the card `allow` shows;
   - a card's `reason` is left out unless the view's `history` is `true`; a node's refused `resolve` keeps its code
     and message and loses its suggestions, each an Address and a title;
@@ -570,13 +570,13 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     roots alone;
   - each node line holds `whole`, `true` when its served bytes are the graph's, with no cut, rewrite or card inside;
     a merge compares a cited node's digest only when its part serves it whole (ADR-38).
-- **A residue gate that refuses, never rewrites** (decided on 2026-12-13, not built). After the cut, under `redact`,
-  the exporter reads every member for a token of the Citation grammar that names a withheld node, in code spans and
-  code blocks too, which cite nothing and so are never cut; under every policy, it reads the shown text for a withheld
-  node's path as a literal, in a link `links.untracked` leaves unjudged or a raw HTML `href` or `src`. A hit refuses
-  the export, `E-KB-RESIDUE`, naming its place, as `block` refuses, and `--plan` lists each. The owner rewrites the
-  text or widens the view: the exporter never rewrites prose (RUL-147.1). A title written as words is not read for: a
-  title is often a common phrase, and a gate that refused it would make an owner delete true sentences; section 2.9
+- **A residue gate that refuses, never rewrites** (decided on 2026-12-13; built on 2026-12-14). After the cut, under
+  `redact`, the exporter reads every member for a token of the Citation grammar that names a withheld node, in code
+  spans and code blocks too, which cite nothing and so are never cut; under every policy, it reads the shown text for a
+  withheld node's path as a literal, in a link `links.untracked` leaves unjudged or a raw HTML `href` or `src`. A hit
+  refuses the export, `E-KB-RESIDUE`, naming its place, as `block` refuses, and `--plan` lists each. The owner rewrites
+  the text or widens the view: the exporter never rewrites prose (RUL-147.1). A title written as words is not read for:
+  a title is often a common phrase, and a gate that refused it would make an owner delete true sentences; section 2.9
   names it.
 - **What the redaction claims, worded to what is proved:** no judged Citation, link, title, path or count of a
   withheld node survives, nor any token of the grammar naming one; a withheld Entry described in the author's own

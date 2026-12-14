@@ -50,6 +50,17 @@ NO_REGISTRY = ("is no registry of this knowledge base: its repository never decl
 """ADR-30.2.6's sentence for a Registry the file shows nothing of, after the argument."""
 
 
+def stored_resolve(node: dict[str, Any]) -> dict[str, Any]:
+    """The `resolve` record of a node's line. A card `allow` keeps holds none (ADR-30.2.5): its record is the card's
+    own fields, its Address, Registry and state, and no path, as the record of an Entry whose text the file does not
+    hold."""
+    held = node["resolve"]
+    if held is not None:
+        return held
+    return {"address": node["address"], "id": node["address"], "registry": node["registry"], "state": node["state"],
+            "path": None}
+
+
 def absent(argument: str) -> TesseraError:
     """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332). `found`
     writes it as the clone's refusal of the same argument does, by its shape alone, which tells nothing of what the
@@ -215,7 +226,7 @@ class Imported:
         """`resolve`'s stored answer for `argument`, its Address put back; the refusal the file stores for it, raised;
         `E-KB-ABSENT` for an Address the file holds no node for."""
         address = self.read(argument)
-        stored = self.node(address)["resolve"]
+        stored = stored_resolve(self.node(address))
         if "error" in stored:
             raise TesseraError(Diagnostic.from_json(stored["error"]))
         return dict(stored)
@@ -224,7 +235,7 @@ class Imported:
         """Whether a brief answers the node at `address`: its `resolve` answers, or its line holds the fields a brief
         gives a removed Entry, which `resolve` refuses (`knowledge.Knowledge._briefs`)."""
         node = self.nodes[address]
-        return "error" not in node["resolve"] or "equal_titles" in node
+        return "error" not in stored_resolve(node) or "equal_titles" in node
 
     def resolution(self, argument: str) -> dict[str, Any]:
         """What a brief's argument names (`brief._resolution`): an Address the file holds a node for, then a declared
@@ -232,7 +243,7 @@ class Imported:
         address = self.read(argument)
         node = self.nodes.get(address)
         if node is not None:
-            stored = node["resolve"]
+            stored = stored_resolve(node)
             if "error" in stored and not self.briefs(address):
                 raise TesseraError(Diagnostic.from_json(stored["error"]))
             return {"argument": argument, "by": ADDRESSED, "address": stored.get("address", address),
@@ -278,7 +289,7 @@ class Imported:
         line = self.nodes[address]
         root = self.nodes[self.roots[address]]
         row = self.registries[line["registry"]]
-        stored = line["resolve"]
+        stored = stored_resolve(line)
         ended = line["state"] in (RETIRED, REMOVED)
         shown = "error" not in stored and not ended
         text = self.text_of(address)
@@ -306,7 +317,7 @@ class Imported:
             found = None
             if node is not None and not self.is_global(address) and node.get("line") is not None \
                     and self.nodes[self.roots[address]].get("text_at") is not None:
-                stored = node["resolve"]
+                stored = stored_resolve(node)
                 lines = stored.get("lines") or [node["line"], None]
                 extent = stored.get("bytes") or [None, None]
                 found = Span(address, node["title"], node["path"], lines[0], lines[1], extent[0], extent[1], lines[0],
@@ -450,7 +461,7 @@ class Imported:
         if node is None:
             return {"address": address, "code": ABSENT, "title": None, "registry": None, "path": None,
                     "line": None, "state": None}
-        stored = node["resolve"]
+        stored = stored_resolve(node)
         if "error" in stored:
             if to is not None:
                 return {"address": address, "code": None, "title": None, "registry": node["registry"], "path": None,

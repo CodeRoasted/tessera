@@ -7,11 +7,18 @@ view's `dangling` policy; a foreign one stays open when `open` names its scope a
 `unverified`. A root's cuts are applied from its last byte to its first, and every `within` of its sections and kept
 citations is recomputed from the cut list. A root that holds a cut serves no source coordinate, `lines`, `bytes` or
 `range`, since beside the served offsets they give each cut's length (ADR-30.2.5, amended on 2026-12-13); every other
-node keeps the source file's."""
+node keeps the source file's.
+
+The four policies (ADR-30.2.5): `block` writes nothing; `remove` keeps an Address or a name as written, a link its
+text, and drops every edge; `allow` keeps the text and every edge, and shows each withheld Entry a kept Citation names
+as a card; `redact` writes the marker in place of each Address, name and foreign Citation, keeps a link's text, and
+drops every edge. Under `redact`, a token of the Citation grammar naming a withheld node that no cut reaches, in a
+code span or a code block, is a residue the export refuses."""
 
 from __future__ import annotations
 
 import bisect
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
@@ -59,8 +66,10 @@ class Leaving:
 @dataclass(frozen=True)
 class Residue:
     """What a view withholds standing in shown text where no cut reaches it (ADR-30.2.5's residue gate): a withheld
-    node's file name as a literal no Citation covers, or a title a cut stands in whose words its heading line does not
-    hold, so that it cannot be cut; the shown root, its file, the line in that file, and the literal."""
+    node's file name as a literal no Citation covers, a title a cut stands in whose words its heading line does not
+    hold, so that it cannot be cut, or under `redact` a token naming a withheld node; the shown root, its file, the line
+    in that file, and the literal. A token in a member other than `text.md` names the member in place of the root, and
+    no file."""
 
     root: str
     path: str | None
@@ -71,16 +80,20 @@ class Residue:
 @dataclass
 class Cut:
     """The view of one graph: `nodes` and `citations`, the lines of the file in the graph's order; `text`, `text.md`:
-    every shown root's served text after its header line (`joined`); `leaving`, every Citation that leaves the view in the graph's order; `open`, the
-    count of open citations per foreign scope; `withholds`, whether anything of the graph is not in the file as the
-    graph gives it; `registries` and `scopes`, the manifest's and the stamp's; `shown`, the entries and sections shown
-    per Registry key; `ledger_digest`, the stamp's: the graph's when the file withholds nothing, else the digest of
-    the shown registries' Ledger heads alone, so a mint in a withheld Registry changes no byte."""
+    every shown root's served text after its header line (`joined`); `leaving`, every Citation that leaves the view in
+    the graph's order; `open`, the count of open citations per foreign scope; `withholds`, whether anything of the graph
+    is not in the file as the graph gives it; `registries` and `scopes`, the manifest's and the stamp's, each Registry
+    holding its Ledger head `ledger` while the file withholds nothing and `null` while it withholds, since a head moves
+    with a Ledger act on a withheld Entry; `shown`, the entries and sections shown per Registry key; `ledger_digest`,
+    the stamp's: the graph's when the file withholds nothing, else the digest of the shown registries' Ledger heads
+    alone, so a mint in a withheld Registry changes no byte; `tokens`, under `redact`, the pattern of every token naming
+    a withheld node (`withheld_tokens`), which no member may hold."""
 
     nodes: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
     text: bytes = b""
     leaving: list[Leaving] = field(default_factory=list)
+    tokens: re.Pattern[str] | None = None
     open: Counter = field(default_factory=Counter)
     withholds: bool = False
     registries: list[dict[str, Any]] = field(default_factory=list)
@@ -152,6 +165,12 @@ class Offsets:
         return [self.at(within[0]), self.at(within[1])]
 
 
+CARD_KEYS = ("address", "registry", "kind", "parent", "title", "state")
+"""What a card `allow` keeps tells of a withheld Entry (ADR-30.2.5): its Address, Registry, kind and state, and its title,
+which a Citation of it shows."""
+CARD = {"path": None, "line": None, "resolve": None, "text_bytes": 0, "whole": False}
+"""What a card holds of the rest: no path, line, `resolve` or text; its place in `text.md`, `text_at` and `line_at`,
+null as every root's with no text there (`joined`)."""
 COMPUTED = ("text_bytes", "text_at", "line_at", "whole")
 """A node line's keys the exporter computes; every other declared key it copies from the graph's node."""
 NODE_KEYS = tuple(key for key in KEYS["node"] if key not in COMPUTED)
@@ -225,6 +244,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
 
     kept_citations: dict[int, dict[str, Any]] = {}
     edits: dict[str, list[Edit]] = {}
+    cards: set[str] = set()
     for index, citation in enumerate(graph["citations"]):
         if citation["node"] not in shown or citation["root"] in carded:
             continue
@@ -239,14 +259,20 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             kept_citations[index] = citation
             continue
         leaving(citation["kind"], citation, holder, target, citation["span"])
-        if citation["kind"] == "link":
+        if view.dangling == "allow":
+            kept_citations[index] = citation
+            if citation["scope"] == own and target in by_address:
+                cards.add(roots_of[target])
+        elif citation["kind"] == "link":
             root_text = by_address[citation["root"]]["text"].encode("utf-8")
             edits.setdefault(citation["root"], []).extend(link_edits(root_text, citation["within"],
                                                                      citation["destination"]))
+        elif view.dangling == "redact":
+            edits.setdefault(citation["root"], []).append(Edit(*citation["within"], MARKER))
 
     def hops(field_value: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-        """A successor list cut before its first withheld hop."""
-        if not field_value:
+        """A successor list cut before its first withheld hop; whole under `allow`, each withheld hop a card."""
+        if not field_value or view.dangling == "allow":
             return field_value
         for at, hop in enumerate(field_value):
             if hop["address"] not in shown:
@@ -259,6 +285,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         for hop in node.get("superseded_by") or []:
             if hop["address"] not in shown:
                 leaving("superseded_by", None, node, hop["address"], hop["address"])
+                if view.dangling == "allow" and hop["address"] in by_address:
+                    cards.add(roots_of[hop["address"]])
+    cards -= shown
 
     for node in nodes:
         if node["parent"] is not None and node["address"] not in shown and node["parent"] in shown:
@@ -292,6 +321,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                         or len(result.citations) != len(graph["citations"]))
     for node in nodes:
         address = node["address"]
+        if address in cards:
+            result.nodes.append({**known(node, CARD_KEYS), **CARD})
+            continue
         if address not in shown:
             continue
         root = roots_of[address]
@@ -325,6 +357,10 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
             line["names"], line["ended"] = named_entries[address]["names"], named_entries[address]["ended"]
         result.nodes.append(line)
     result.residue = residue(graph, shown, roots_of, carded)
+    if view.dangling == "redact":
+        result.tokens = withheld_tokens(graph, shown)
+        for root, moved in offsets.items():
+            result.residue += served_residue(by_address[root], moved, result.tokens)
     for line in result.nodes:
         root = roots_of[line["address"]]
         if root in offsets:
@@ -346,6 +382,7 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
                           for node in roots if node["registry"] == kind["registry"])
         if kind["registry"] in shown_kinds:
             result.registries.append({**known(kind, KIND_KEYS), "counter": None,
+                                      "ledger": None if result.withholds else kind.get("ledger"),
                                       "counts": {state: counted[state] for state in ("active", *COUNTED)},
                                       **declared_in(kind, shown_kinds)})
     named = {line["scope"] for line in result.citations if line["scope"] != own}
@@ -448,6 +485,50 @@ def residue(graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], ca
                                           name))
                 at = text.find(literal, at + 1)
     return places
+
+
+def withheld_tokens(graph: dict[str, Any], shown: set[str]) -> re.Pattern[str] | None:
+    """The pattern of every token of the Citation grammar naming a node the view withholds (ADR-30.2.5's residue gate):
+    each withheld Entry's Address, its number written with or without padding, at an Address's bounds, so `ADR-21` and
+    `ADR-1` are no token of a withheld `ADR-2`, while `ADR-2.1` is; each withheld section's; and each
+    name of a withheld Global entry, in its declared case, at a word's bounds. None when the view withholds no node."""
+    numbers: dict[str, list[str]] = {}
+    forms = []
+    for node in graph["nodes"]:
+        if node["address"] in shown:
+            continue
+        entry, dot, section = node["address"].partition(".")
+        prefix, number = entry.rsplit("-", 1)
+        if dot:
+            forms.append(rf"{re.escape(prefix)}-0*{number}{re.escape(dot + section)}")
+        else:
+            numbers.setdefault(prefix, []).append(number)
+    forms += [rf"{re.escape(prefix)}-0*(?:{'|'.join(found)})" for prefix, found in numbers.items()]
+    addresses = [rf"(?<![\w-])(?:{'|'.join(forms)})(?!\w)"] if forms else []
+    names = [re.escape(name) for item in graph["names"] if item["address"] not in shown for name in item["names"]]
+    words = [rf"(?<!\w)(?:{'|'.join(sorted(names, key=len, reverse=True))})(?!\w)"] if names else []
+    return re.compile("|".join(addresses + words)) if addresses or words else None
+
+
+def named(text: bytes, tokens: re.Pattern[str] | None) -> list[tuple[int, int, str]]:
+    """Each token of `tokens` in `text`, UTF-8: its byte span and the token."""
+    if tokens is None:
+        return []
+    decoded = text.decode("utf-8")
+    found = []
+    for hit in tokens.finditer(decoded):
+        start = len(decoded[:hit.start()].encode("utf-8"))
+        found.append((start, start + len(hit.group().encode("utf-8")), hit.group()))
+    return found
+
+
+def served_residue(root: dict[str, Any], moved: Offsets, tokens: re.Pattern[str] | None) -> list[Residue]:
+    """Each token of `tokens` standing in a shown root's text outside every edit kept on it, so in what the view
+    serves, with the line of the root's file it stands on: a code span or a code block cites nothing, and no cut
+    reaches what it holds."""
+    text = root["text"].encode("utf-8")
+    return [Residue(root["address"], root["path"], (root["line"] or 1) + text[:start].count(b"\n"), token)
+            for start, end, token in named(text, tokens) if not moved.touched(start, end)]
 
 
 def node_bytes(by_address: dict[str, dict[str, Any]], roots_of: dict[str, str], node: dict[str, Any]) -> bytes:

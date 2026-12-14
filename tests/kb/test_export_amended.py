@@ -6,14 +6,17 @@ engine's new fields (tests/contract/repos.py computes them from the repository u
 from __future__ import annotations
 
 import copy
+import difflib
 import json
 import os
 import random
 import re
+import shutil
 
 import pytest
 
 from support.kb import graph, public
+from support.kbrepos import WITHHELD_CHANGES, Sandbox, content, minted_graphs, withheld_base, withheld_tree
 from tessr.kb.container import FEATURES, KEYS
 
 ALL = 'schema = 1\n\n[views.all]\ninclude = ["*"]\nhistory = true\n'
@@ -106,29 +109,6 @@ def test_a_serving_key_is_no_view_key(exporter, key):
 
 # AC-569: what a view withholds changes no byte
 
-def withheld_change(held: dict, change: str) -> None:
-    """One change to what `public.toml` withholds, made in a graph."""
-    adr_2, adr_3, term_2, adr_1 = (node(held, address) for address in ("ADR-2", "ADR-3", "WORD-2", "ADR-1"))
-    if change == "adr-2 title":
-        adr_2["title"] = "Hidden scheme of another length"
-        for hop in [*adr_3["superseded_by"], *adr_3["resolve"]["superseded_by"]]:
-            hop["title"] = adr_2["title"]
-    elif change == "adr-2 text":
-        adr_2["text"] += "One more secret line, of some length.\n"
-    elif change == "adr-2 successor":
-        adr_2["superseded_by"] = [{"address": "JOB-2", "state": "bound", "title": "Second task"}]
-    elif change == "vault row and alias":
-        term_2["text"] = "| Vault | Strongroom |\n"
-        next(item for item in held["names"] if item["address"] == "WORD-2")["names"].append("Strongroom")
-    elif change == "adr-3 reason":
-        adr_3["resolve"]["reason"] = "a reason that names the plan"
-    elif change == "outside citers":
-        adr_1["outside_citers"] = 3
-    else:
-        raise AssertionError(change)
-
-
-CHANGES = ("adr-2 title", "adr-2 text", "adr-2 successor", "vault row and alias", "adr-3 reason", "outside citers")
 COORDINATES = ("commit", "configuration", "committed", "ledger_digest")
 
 
@@ -145,30 +125,67 @@ def outside_coordinates(run) -> dict[str, bytes]:
     return {**members, "manifest.json": json.dumps(manifest, sort_keys=True).encode(), "README.md": readme}
 
 
-def test_non_interference_trees_that_change_withheld_things_alone_give_equal_files(exporter):
+def differing(first, second) -> str:
+    """Each member the two files hold apart, as a diff of its lines less the stamp's coordinates."""
+    one, other = outside_coordinates(first), outside_coordinates(second)
+    return "\n".join(line for name in sorted({*one, *other}) if one.get(name) != other.get(name)
+                     for line in difflib.unified_diff(one.get(name, b"").decode().replace(", ", ",\n").splitlines(),
+                                                      other.get(name, b"").decode().replace(", ", ",\n").splitlines(),
+                                                      name, name, lineterm="", n=1))
+
+
+@pytest.fixture(scope="module")
+def withheld_pairs(tmp_path_factory: pytest.TempPathFactory):
+    """AC-569's trees, each committed in a copy of the first tree's clone and its graph read by the engine: the first
+    tree, then one tree for each withheld change alone and trees of changes drawn together, by a seed printed; and the
+    first tree's graph before and after a mint in `tasks`, at one commit."""
+    root = tmp_path_factory.mktemp("withheld")
+    base = Sandbox(root / "base")
     seed = random.SystemRandom().randrange(2**32)
     chooser = random.Random(seed)
-    base = graph("view")
-    node(base, "ADR-1")["outside_citers"] = 2
-    first = exporter.run(public("remove"), "public", answer=base)
+    print(f"AC-569 non-interference seed: {seed}")
+    try:
+        withheld_base(base)
+        base.stop()
+        drawn = [tuple(chooser.sample(WITHHELD_CHANGES, chooser.randrange(2, len(WITHHELD_CHANGES) + 1)))
+                 for _ in range(3)]
+        trees = [(), *((change,) for change in WITHHELD_CHANGES), *drawn]
+        graphs = {changes: json.loads(withheld_tree(base, root / f"tree-{at}", changes))
+                  for at, changes in enumerate(trees)}
+        before, after = minted_graphs(base, root / "minted")
+        yield seed, graphs, (json.loads(before), json.loads(after))
+    finally:
+        base.stop()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.mark.parametrize("dangling", ["redact", "remove"])
+def test_ac569_non_interference_committed_trees_that_change_withheld_things_alone_give_equal_files(exporter,
+                                                                                                     withheld_pairs,
+                                                                                                     dangling):
+    seed, graphs, _ = withheld_pairs
+    first = exporter.run(public(dangling), "public", answer=graphs[()], out="first.kb.zip")
     assert first.code == 0, first.err
-    pairs = [[change] for change in CHANGES] + [chooser.sample(CHANGES, chooser.randrange(2, len(CHANGES) + 1))
-                                                for _ in range(12)]
-    for at, changes in enumerate(pairs):
-        changed = copy.deepcopy(base)
-        changed["coordinate"]["commit"] = f"{at:040x}"
-        changed["configuration"] = f"{at:040x}"
-        changed["committed"] = "2027-01-01T00:00:00Z"
-        for change in changes:
-            withheld_change(changed, change)
-        second = exporter.run(public("remove"), "public", answer=changed, out=f"pair-{at}.kb.zip")
-        assert second.code == 0, second.err
-        assert outside_coordinates(second) == outside_coordinates(first), (f"seed {seed}", changes)
+    for at, (changes, answer) in enumerate(graphs.items()):
+        second = exporter.run(public(dangling), "public", answer=answer, out=f"pair-{at}.kb.zip")
+        assert second.code == 0, (f"seed {seed}", changes, second.err)
+        assert outside_coordinates(second) == outside_coordinates(first), (f"seed {seed}", changes,
+                                                                           differing(first, second))
 
 
-def test_copies_outside_the_text_are_cut_while_the_file_withholds_and_kept_when_it_does_not(exporter):
-    planted = graph("view")
-    node(planted, "ADR-1")["outside_citers"] = 2
+def test_ac569_each_withheld_change_reaches_the_graph_the_engine_reads(withheld_pairs):
+    """No pair is vacuous: every change of AC-569 changes what its tree's graph holds."""
+    seed, graphs, _ = withheld_pairs
+    for changes, answer in graphs.items():
+        if changes:
+            assert content(json.dumps(answer)) != content(json.dumps(graphs[()])), (f"seed {seed}", changes)
+
+
+def test_ac569_copies_outside_the_text_are_cut_while_the_file_withholds_and_kept_when_it_does_not(exporter,
+                                                                                                    withheld_pairs):
+    planted = copy.deepcopy(withheld_pairs[1][()])
+    assert [(item["path"], item["line"]) for item in node(planted, "ADR-1")["outside_citers"]] == \
+        [("NOTES.md", 3), ("NOTES.md", 4)], node(planted, "ADR-1")["outside_citers"]
     node(planted, "JOB-3")["resolve"]["error"]["suggestions"] = [{"address": "ADR-2", "title": "Secret plan"}]
     run = exporter.run(public("remove"), "public", answer=planted)
     nodes = {item["address"]: item for item in run.nodes()}
@@ -177,17 +194,60 @@ def test_copies_outside_the_text_are_cut_while_the_file_withholds_and_kept_when_
     for address in ("ADR-1", "ADR-1.1", "ADR-1.2"):
         assert (nodes[address]["resolve"]["lines"], nodes[address]["resolve"]["bytes"]) == (None, None), nodes[address]
     assert all(line["range"] is None for line in run.citations() if line["root"] == "ADR-1"), run.citations()
+    assert None not in (nodes["WORD-1"]["resolve"]["lines"], nodes["WORD-1"]["resolve"]["bytes"]), nodes["WORD-1"]
     assert (nodes["ADR-1"]["whole"], nodes["ADR-1.1"]["whole"], nodes["ADR-1.2"]["whole"]) == (False, False, True)
+    registries = run.manifest()["registries"]
+    assert registries and [item["ledger"] for item in registries] == [None] * len(registries), registries
     run = exporter.run(ALL, "all", answer=planted)
+    heads = {kind["registry"]: kind["ledger"] for kind in planted["kinds"]}
+    assert all(heads.values()) and {item["registry"]: item["ledger"] for item in run.manifest()["registries"]} == \
+        {item["registry"]: heads[item["registry"]] for item in run.manifest()["registries"]}, run.manifest()["registries"]
     nodes = {item["address"]: item for item in run.nodes()}
     assert run.manifest()["stamp"]["view"]["withholds"] is False, run.manifest()["stamp"]
-    assert nodes["ADR-1"]["outside_citers"] == 2 and "followed_from" in nodes["ADR-1"]["resolve"], nodes["ADR-1"]
+    assert nodes["ADR-1"]["outside_citers"] == node(planted, "ADR-1")["outside_citers"] and \
+        len(nodes["ADR-1"]["outside_citers"]) == 2 and "followed_from" in nodes["ADR-1"]["resolve"], nodes["ADR-1"]
     assert "suggestions" not in nodes["JOB-3"]["resolve"]["error"], nodes["JOB-3"]
+    assert nodes["ADR-3"]["resolve"]["reason"] == "superseded by the plan", nodes["ADR-3"]
     assert all(item["whole"] for item in run.nodes()), run.nodes()
     assert "outside_citers" in run.manifest()["requires"], run.manifest()
 
 
-def test_each_registry_counts_its_roots_in_the_file(exporter):
+def test_ac569_names_a_withheld_global_entry_s_citation_meets_dangling_and_the_word_stays(exporter, withheld_pairs):
+    first = withheld_pairs[1][()]
+    run = exporter.run(public("redact"), "public", answer=first)
+    assert run.code == 0, run.err
+    served = run.served("ADR-1")
+    assert b"the Ledger keeps the [withheld]." in served and b"Its vault is a word." in served, served
+    held = {name: [word for word in (b"Vault", b"WORD-2", b"| Vault |") if word in data]
+            for name, data in run.members().items()}
+    assert not any(held.values()), held
+    run = exporter.run(public("remove"), "public", answer=first)
+    assert run.code == 0 and b"the Ledger keeps the Vault." in run.served("ADR-1"), run.err
+    assert not [line for line in run.citations() if line["to"] == "WORD-2"], run.citations()
+    run = exporter.run(public("block"), "public", answer=first)
+    assert run.code == 1 and "error[E-KB-DANGLING]" in run.err, run.err
+    assert "lexicon (registry): 1 citation from 1 shown entry\n  WORD-2  1\n" in run.err, run.err
+    assert "  ADR-1.1  docs/adr/ADR-001-the-public-decision.md:5  name Vault\n" in run.err, run.err
+    run = exporter.run(public("allow"), "public", answer=first)
+    assert run.code == 0 and [line["kind"] for line in run.citations() if line["to"] == "WORD-2"] == ["name"], \
+        run.citations()
+    assert [item["address"] for item in run.nodes() if item["address"] == "WORD-2"] == ["WORD-2"], run.nodes()
+
+
+def test_ac569_a_mint_in_a_withheld_registry_changes_no_byte_of_the_file_at_the_same_commit(exporter, withheld_pairs):
+    before, after = withheld_pairs[2]
+    assert before["coordinate"]["commit"] == after["coordinate"]["commit"], (before["coordinate"], after["coordinate"])
+    heads = {kind["registry"]: kind["ledger"] for kind in before["kinds"]}
+    moved = {kind["registry"] for kind in after["kinds"] if kind["ledger"] != heads[kind["registry"]]}
+    assert moved == {"tasks"} and before["ledger_digest"] != after["ledger_digest"], moved
+    adr = 'schema = 1\n\n[views.v]\ninclude = ["adr"]\ndangling = "remove"\n'
+    first = exporter.run(adr, "v", answer=before, out="before.kb.zip")
+    second = exporter.run(adr, "v", answer=after, out="after.kb.zip")
+    assert first.code == second.code == 0, (first.err, second.err)
+    assert second.members() == first.members(), differing(first, second)
+
+
+def test_ac569_each_registry_counts_its_roots_in_the_file(exporter):
     run = exporter.run(public("remove"), "public")
     roots = [item for item in run.nodes() if item["parent"] is None]
     for registry in run.manifest()["registries"]:
@@ -254,19 +314,25 @@ def test_a_title_a_cut_stands_in_whose_words_its_heading_line_does_not_hold_is_a
     assert not run.file.exists()
 
 
+@pytest.mark.parametrize("dangling", ["remove", "allow", "redact"])
 @pytest.mark.parametrize("written", ["[notes](ADR-002-secret-plan.md#x)", '<a href="ADR-002-secret-plan.md">'])
-def test_a_withheld_file_s_name_no_citation_covers_refuses_the_export_and_the_plan_lists_it(exporter, written):
+def test_ac569_a_withheld_file_s_name_no_citation_covers_refuses_the_export_and_the_plan_lists_it(exporter, written,
+                                                                                                  dangling):
     held = graph("view")
     root = node(held, "ADR-1")
     end = len(root["text"].encode("utf-8"))
     inserted(held, "ADR-1", end, f"See {written}.\nIt is no secret plan.\n")
     node(held, "ADR-1.2")["within"][1] = len(root["text"].encode("utf-8"))
-    run = exporter.run(public("remove"), "public", answer=held)
+    run = exporter.run(public(dangling), "public", answer=held)
     assert run.code == 1 and "error[E-KB-RESIDUE]" in run.err, run.err
     assert "ADR-1  docs/adr/ADR-001-the-public-decision.md:13  ADR-002-secret-plan.md\n" in run.err, run.err
+    # under redact, the number in the file name is also a token of the withheld Entry, a second place
     assert not run.file.exists()
-    plan = exporter.run(public("remove"), "public", "--plan", answer=held)
-    assert "residue: 1 place where what the view withholds stands in shown text\n" in plan.out, plan.out
+    for policy in (dangling, "block"):
+        plan = exporter.run(public(policy), "public", "--plan", answer=held)
+        places = "2 places" if policy == "redact" else "1 place"
+        assert f"residue: {places} where what the view withholds stands in shown text\n" in plan.out and \
+            "ADR-1  docs/adr/ADR-001-the-public-decision.md:13  ADR-002-secret-plan.md\n" in plan.out, (policy, plan.out)
 
 
 def test_a_file_that_holds_a_shown_entry_too_is_no_residue(exporter):
@@ -279,7 +345,7 @@ def test_a_file_that_holds_a_shown_entry_too_is_no_residue(exporter):
     assert run.code == 0 and b'<a href="tasks.md">' in run.served("ADR-1"), run.err
 
 
-def test_the_words_of_a_withheld_title_written_in_a_sentence_export_and_stay(exporter):
+def test_ac569_the_words_of_a_withheld_title_written_in_a_sentence_export_and_stay(exporter):
     held = graph("view")
     root = node(held, "ADR-1")
     end = len(root["text"].encode("utf-8"))

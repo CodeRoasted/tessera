@@ -42,7 +42,7 @@ from ..documents import markdown
 from ..documents.markdown import SourceLine, split_lines
 from ..documents.passages import Passage, Weights, passages, terms
 from ..documents.shapes import TEXT
-from .imported import Imported
+from .imported import Imported, stored_resolve
 
 ENDINGS = (b"\n", b"\r")
 ITEM_BLOCK = "item"
@@ -124,7 +124,7 @@ class Found:
         if root.get("line") is None or root.get("text_at") is None:
             return find.Entry(number, address, root["state"], successor, None, None, (), {}, None, None)
         data = self.graph.served(root)
-        stored = root["resolve"]
+        stored = stored_resolve(root)
         source = stored.get("lines") if "error" not in stored else None
         first = source[0] if source else root["line"]
         lines = Numbered([replace(line, number=line.number + first - 1) for line in split_lines(data)], first)
@@ -191,7 +191,7 @@ def _kinds(nodes: list[dict[str, Any]], data: bytes, first: int, lines: list[int
     """The kind of each part: `entry` for the root, and for a section the kind `resolve` answers for it. A retired
     Entry's `resolve` answers no kind, so a section of one is a list item where an item block of the root's text, as
     the engine's markdown reader parses it, opens on its first line, and a heading otherwise."""
-    kinds = [find.ENTRY, *(node["resolve"].get("kind") for node in nodes[1:])]
+    kinds = [find.ENTRY, *(stored_resolve(node).get("kind") for node in nodes[1:])]
     if None not in kinds:
         return kinds
     items: set[int] = set()

@@ -19,9 +19,9 @@ from typing import Any
 
 from .refusal import refused
 from .archive import members, zipped
-from .container import MANIFEST, required
+from .container import MANIFEST, TEXT, required
 from .policy import Selection, View, load
-from .view import NO_TARGET, Cut, Leaving, Residue, cut
+from .view import NO_TARGET, Cut, Leaving, Residue, cut, named
 from ..foundation.errors import literal
 
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -33,7 +33,7 @@ def stamp(graph: dict[str, Any], view: View, result: Cut) -> dict[str, Any]:
     tracked files the Citation scope leaves out while the view withholds nothing (`None` otherwise, as a counter is), and the view's name
     and policies. Never the view's `include` or `exclude`, nor a digest of the policy file: either names what the view
     withholds; and no time of the export. The exporter is this build of `tessr`, so its version is the engine's."""
-    return {"commit": graph["coordinate"]["commit"], "committed": graph["committed"],
+    return {"commit": graph["coordinate"].get("commit"), "committed": graph["committed"],
             "configuration": graph["configuration"], "ledger_digest": result.ledger_digest,
             "tessera_version": graph["engine_version"], "exporter_version": graph["engine_version"],
             "scope": graph["scope"], "project": graph["project"], "slugs": graph["slugs"], "scopes": result.scopes,
@@ -71,7 +71,9 @@ def plan(view: View, graph: dict[str, Any], result: Cut) -> dict[str, Any]:
 
 
 def residue_text(places: list[Residue]) -> str:
-    return "".join(f"  {place.root}  {place.path}:{place.line}  {place.literal}\n" for place in places)
+    """Each place, its root (or member) and where it stands: the file and line, or the member's line."""
+    return "".join(f"  {place.root}  {place.path + ':' if place.path else 'line '}{place.line}  {place.literal}\n"
+                   for place in places)
 
 
 def plural(count: int, word: str, words: str | None = None) -> str:
@@ -156,6 +158,11 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> i
     graph = read(args.tree)
     commit = graph["coordinate"].get("commit")
     result = cut(graph, Selection.of(view, graph))
+    the_stamp = stamp(graph, view, result)
+    files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
+                    result.citations, result.text)
+    result.residue += [Residue(name, None, data[:start].count(b"\n") + 1, token)
+                       for name, data in files.items() if name != TEXT for start, _, token in named(data, result.tokens)]
     if args.plan:
         answer = plan(view, graph, result)
         sys.stdout.write(json.dumps(answer, sort_keys=True, ensure_ascii=False) + "\n" if args.json
@@ -187,9 +194,6 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> i
                       "cut reaches it", "no residue", plural(len(result.residue), "place"),
                       "rewrite those lines, or widen the view", {"residue": [asdict(place) for place in result.residue]},
                       residue_text(result.residue))
-    the_stamp = stamp(graph, view, result)
-    files = members(the_stamp, required(result.nodes, result.citations), result.registries, result.nodes,
-                    result.citations, result.text)
     data = zipped(files)
     out = Path(args.out or f"{view.name}.kb.zip")
     write(out, data)

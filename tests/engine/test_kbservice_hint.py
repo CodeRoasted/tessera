@@ -40,7 +40,7 @@ refused and its `DEC-3` not verified."""
 def _root(address: str, registry: str, state: str, title: str | None, **more: Any) -> dict[str, Any]:
     resolved = {"address": address, "id": address, "registry": registry, "state": state, "path": None}
     return {"address": address, "parent": None, "registry": registry, "state": state, "title": title, "kind": "root",
-            "line": None, "path": None, "resolve": more.pop("resolve", resolved), **more}
+            "line": None, "path": None, "resolve": resolved, **more}
 
 
 def part(registries: list[dict[str, Any]] | None = None) -> Part:
@@ -54,7 +54,7 @@ def part(registries: list[dict[str, Any]] | None = None) -> Part:
               text_bytes=len(TEXT), resolve={"address": "DEC-1", "id": "DEC-1", "registry": "dec", "state": "bound",
                                              "path": "docs/dec/DEC-001.md", "lines": [1, 3], "bytes": [0, len(TEXT)],
                                              "kind": "root"}),
-        _root("DEC-2", "dec", "bound", "Kept card", text=SECRET),
+        _root("DEC-2", "dec", "bound", "Kept card", text=SECRET, resolve=None),
         _root("DEC-3", "dec", "retired", None, superseded_by=[{"address": "DEC-1", "state": "bound",
                                                                "title": "Shared rule"}],
               resolve={"address": "DEC-3", "id": "DEC-3", "registry": "dec", "state": "retired", "path": None,

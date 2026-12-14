@@ -32,7 +32,8 @@ def test_ac328_a_registry_covers_its_entries_and_sections_and_registries_counts_
     assert shown(run) == ADR, shown(run)
     registries = run.manifest()["registries"]
     kind = next(kind for kind in graph("view")["kinds"] if kind["registry"] == "adr")
-    assert registries == [{**kind, "counter": None,
+    assert run.manifest()["stamp"]["view"]["withholds"] is True, run.manifest()["stamp"]
+    assert registries == [{**kind, "counter": None, "ledger": None,
                            "counts": {"active": 2, "released": 0, "removed": 0, "retired": 1}}], registries
 
 
@@ -107,8 +108,8 @@ def test_ac328_open_naming_a_declared_scope_no_citation_cites_adds_nothing_to_th
 @pytest.mark.parametrize(("line", "dangling", "said"), [
     ('foreign_broken = "mark"', "remove", "this tessr writes no mark view yet"),
     ('foreign_broken = "warn"', "remove", '"warn" is no foreign_broken policy'),
-    ("history = false", "allow", "this tessr writes no allow view yet"),
-    ("history = false", "redact", "this tessr writes no redact view yet"),
+    ("history = false", "hide", '"hide" is no policy'),
+    ("foreign_broken = 7", "remove", "7 is no foreign_broken policy"),
 ])
 def test_a_policy_this_build_does_not_write_is_refused_never_written_as_another(exporter, line, dangling, said):
     run = exporter.run(policy('include = ["adr"]', line, dangling=dangling), "v")
@@ -129,6 +130,12 @@ def test_a_policy_value_is_quoted_as_every_message_quotes_a_value_it_read(export
     double quotes, a list and a number as JSON writes them, a TOML date as TOML writes it; never Python's quoting."""
     run = exporter.run(policy('include = ["adr"]', line) if not line.startswith("include") else policy(line), "v")
     assert run.code == 1 and "error[E-KB-POLICY]" in run.err and found in run.err, run.err
+    assert not run.file.exists()
+
+
+def test_a_dangling_that_is_no_string_is_refused_naming_its_value(exporter):
+    run = exporter.run('schema = 1\n\n[views.v]\ninclude = ["adr"]\ndangling = 7\n', "v")
+    assert run.code == 1 and "error[E-KB-POLICY]" in run.err and "7 is no policy" in run.err, run.err
     assert not run.file.exists()
 
 

@@ -120,6 +120,8 @@ EVERY_COMMAND = {
     "tessr ledger purge": ("ledger", "purge", "decisions", "--confirm", "decisions", "--digest", "0123456789abcdef"),
     "tessr ledger restore": ("ledger", "restore", "DEC-2", "--now", "--confirm", "decisions", "--digest",
                              "0123456789abcdef"),
+    "tessr kb export": ("kb", "export", "public", "--plan"),
+    "tessr kb text": ("kb", "text", "public.kb.zip"),
     "tessr system mcp": ("system", "mcp", "--client", "tests"),
     "tessr system lsp": ("system", "lsp", "-h"),
     "tessr system hint": ("system", "hint", "how does the ledger work"),
