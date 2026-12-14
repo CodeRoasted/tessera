@@ -168,7 +168,7 @@ def checked(name: str) -> dict:
     The canned graph holds the verdict today's engine gives, which cannot ignore a foreign finding: its ignore list
     keys an addressed finding by the local citations' tokens alone."""
     held = graph(name)
-    held["verdict"] = {"exit": 0, "findings": 0}
+    held["verdict"] = {"exit": 0, "findings": 0, "foreign": 0}
     return held
 
 
@@ -227,6 +227,69 @@ def test_ac329_open_under_redact_keeps_the_open_ones_and_marks_the_refused_one(e
     assert run.manifest()["stamp"]["scopes"] == graph("scoped")["scopes"], run.manifest()["stamp"]
     assert run.manifest()["stamp"]["view"]["open"] == ["lib"]
     assert not [node for node in run.nodes() if node["address"] == "DEC-1"]
+
+
+MARK = 'foreign_broken = "mark"\n'
+
+
+@pytest.mark.parametrize("dangling", ["block", "remove", "allow", "redact"])
+def test_ac329_under_mark_the_refused_foreign_citation_stays_as_written_and_readme_lists_it_broken(exporter, dangling):
+    assert graph("scoped")["verdict"] == {"exit": 1, "findings": 1, "foreign": 1}, graph("scoped")["verdict"]
+    run = exporter.run(SCOPED + f'open = ["lib"]\ndangling = "{dangling}"\n' + MARK, "v", answer="scoped")
+    assert run.code == 0, run.err
+    served = run.served("ADR-1")
+    assert f"It follows {DEC_1}, not {DEC_9}.".encode() in served, served
+    foreign = [line for line in run.citations() if line["scope"] == "lib"]
+    assert [(line["span"], line["to"], line["verdict"], line["code"]) for line in foreign] == [
+        (DEC_1, "DEC-1", "verified", None), (DEC_9, None, "refused", "E-CITE-UNKNOWN"),
+        (DEC_1, "DEC-1", "verified", None)], foreign
+    readme = run.members()["README.md"].decode("utf-8")
+    broken = readme[readme.index("\n## Broken at export\n"):]
+    assert f"| ADR-1 | {DEC_9} | E-CITE-UNKNOWN |" in broken and DEC_1 not in broken, readme
+    assert not [node for node in run.nodes() if node["address"] in ("DEC-1", "DEC-9")]
+
+
+@pytest.mark.parametrize("dangling", ["block", "remove", "allow", "redact"])
+def test_ac329_under_mark_without_open_the_refused_foreign_citation_meets_dangling_as_a_verified_one(exporter, dangling):
+    run = exporter.run(SCOPED + f'dangling = "{dangling}"\n' + MARK, "v", answer="scoped")
+    if dangling == "block":
+        assert run.code == 1 and "lib (scope): 3 citations from 2 shown entries" in run.err, run.err
+        assert f"address {DEC_9}" in run.err and f"address {DEC_1}" in run.err, run.err
+        return
+    assert run.code == 0, run.err
+    served = run.served("ADR-1")
+    written = {"remove": f"It follows {DEC_1}, not {DEC_9}.", "allow": f"It follows {DEC_1}, not {DEC_9}.",
+               "redact": "It follows [withheld], not [withheld]."}[dangling]
+    assert written.encode() in served, served
+    foreign = [(line["span"], line["verdict"]) for line in run.citations() if line["scope"] == "lib"]
+    assert foreign == ([(DEC_1, "verified"), (DEC_9, "refused"), (DEC_1, "verified")] if dangling == "allow" else []), \
+        foreign
+    readme = run.members()["README.md"].decode("utf-8")
+    assert "## Broken at export" not in readme, readme
+    assert not [node for node in run.nodes() if node["address"] in ("DEC-1", "DEC-9")]
+
+
+def test_ac329_under_mark_an_unverified_foreign_citation_no_open_names_still_leaves_the_view(exporter):
+    run = exporter.run(SCOPED + MARK, "v", answer="scoped-unfetched")
+    assert run.code == 1 and "lib (scope): 3 citations from 2 shown entries" in run.err, run.err
+
+
+@pytest.mark.parametrize(("verdict", "said"), [
+    ({"exit": 1, "findings": 2, "foreign": 1}, "2 findings"),
+    ({"exit": 1, "findings": 1, "foreign": 0}, "1 finding"),
+    ({"exit": 2, "findings": 0, "foreign": 0}, "0 findings"),
+])
+def test_ac329_under_mark_a_finding_of_another_kind_beside_the_foreign_one_refuses_the_export(exporter, verdict, said):
+    answer = graph("scoped")
+    answer["verdict"] = verdict
+    run = exporter.run(SCOPED + 'open = ["lib"]\n' + MARK, "v", answer=answer)
+    assert run.code == 1 and "error[E-KB-CHECK]" in run.err and said in run.err, run.err
+    assert not run.file.exists()
+
+
+def test_ac329_under_block_the_foreign_finding_alone_refuses_the_export(exporter):
+    run = exporter.run(SCOPED + 'open = ["lib"]\nforeign_broken = "block"\n', "v", answer="scoped")
+    assert run.code == 1 and "error[E-KB-CHECK]" in run.err and "1 finding" in run.err, run.err
 
 
 def test_ac329_allow_keeps_every_foreign_citation_as_written_with_no_card(exporter):

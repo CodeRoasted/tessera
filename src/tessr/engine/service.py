@@ -2891,13 +2891,14 @@ class Service:
         the `kinds` rows and `ledger_digest` all come from that one view. A tree whose judgement `check` stops before
         C4 is refused with its findings. It never fetches and writes nothing but the Derived index.
 
-        The answer is a function of the commit and of what the clone fetched, never of the clone's depth or of a
-        clock (ADR-30.2.1, second amendment of 2026-12-13): **every shallow clone is refused** `E-CHECK-SHALLOW`, one
-        cut at the horizon its configuration declares included, which `check` judges as a full one, since an ended
-        Entry's last text lies past the boundary; `committed` is the commit's own committer date, `null` for a tree
-        that is no commit; `verdict` the exit and the count of findings of the one judgement the answer reads;
-        `identity` the repository's fingerprint as the clone holds it (`ledger.identity_ref`), fetched with the
-        ledgers; and each `kinds` row's `ledger` the Ledger head `ledger_digest` was computed from."""
+        The answer is a function of the commit and of what the clone fetched, never of the clone's depth or of a clock
+        (ADR-30.2.1, second amendment of 2026-12-13): **every shallow clone is refused** `E-CHECK-SHALLOW`, one cut at
+        the horizon its configuration declares included, which `check` judges as a full one, since an ended Entry's last
+        text lies past the boundary; `committed` is the commit's own committer date, `null` for a tree that is no
+        commit; `verdict` the exit and the count of findings of the one judgement the answer reads, and `foreign`, how
+        many of them are foreign Citations `check` refuses at a scope it declares (`scopes.judged`); `identity` the
+        repository's fingerprint as the clone holds it (`ledger.identity_ref`), fetched with the ledgers; and each
+        `kinds` row's `ledger` the Ledger head `ledger_digest` was computed from."""
         reach = checking.Reach(self.git, self.index, tree_label, self._cache, self._ledgers_read)
         outcome = checking.run(self.git, self.index, tree_label, False, self._cache, self._ledgers_read, reach=reach)
         if reach.stop is not None:
@@ -2910,6 +2911,7 @@ class Service:
         if projection.shallow is not None:
             raise TesseraError(projection.shallow)
         view = reach.ledgers
+        refused = outcome.foreign.findings if outcome.foreign is not None else []
         graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
         untracked = [item.link for item in outcome.untracked_links or []]
         kinds = [{**row, "ledger": view.refs.get(row["registry"])}
@@ -2918,7 +2920,8 @@ class Service:
                 "ledger_digest": ledger_digest({key: view.refs.get(key) for key in state.ledger_keys()}),
                 "fetched": None,
                 "committed": committer_instant(self.git, tree.commit) if tree.kind == "commit" else None,
-                "verdict": {"exit": outcome.exit, "findings": len(outcome.errors)},
+                "verdict": {"exit": outcome.exit, "findings": len(outcome.errors),
+                            "foreign": sum(error in refused for error in outcome.errors)},
                 "identity": ledger.read_identity(self.git, ledger.identity_ref(state.remote)),
                 "kinds": kinds, **knowledge.answer(graph, outcome.errors, untracked, outcome.foreign)}
 

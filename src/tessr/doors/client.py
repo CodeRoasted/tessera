@@ -913,7 +913,7 @@ class Client:
                     continue
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return LATE
+                    return absent  # the deadline passed before the request was sent: no answer is late
                 try:
                     status, payload = self._send(endpoint, method, path, body, timeout=remaining, deadline=deadline)
                 except Unproven:

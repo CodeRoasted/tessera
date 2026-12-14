@@ -61,7 +61,7 @@ def test_every_command_records_exactly_the_options_argparse_renders():
     leaving out `-h` and `--help`; the root's, rendered from the table, lists commands and no option, while `tessr`
     takes `-h` and `--help` alone."""
     root = _parser()
-    assert len(root.commands) == 18 and "fix" in root.commands, sorted(root.commands)
+    assert len(root.commands) == 19 and "fix" in root.commands, sorted(root.commands)
     assert (root.options, advertised(root.format_help())) == ({"-h": False, "--help": False}, {}), root.format_help()
     tabled = set()
     for parser in every_parser(root):

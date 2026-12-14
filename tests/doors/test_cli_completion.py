@@ -468,8 +468,11 @@ def test_ac360_check_code_completes_the_catalogs_codes_with_no_engine(world: Wor
     assert not any("*" in line[0] for line in found), found
     assert candidates(world, tmp_path, "check", "--code=E-CITE-U") == ["--code=E-CITE-UNKNOWN"]
     every = candidates(world, tmp_path, "check", "--code", "")
-    assert len(CATALOG) > 200 and len(every) <= 200, (len(CATALOG), every)
-    assert all(any(code.startswith(stem) for stem in every) for code in CATALOG), every
+    assert len(every) <= 200 and all(any(code.startswith(shown) for shown in every) for code in CATALOG) and \
+        all(any(code.startswith(shown) for code in CATALOG) for shown in every), \
+        f"with no word typed, every code of the catalog continues one of at most 200 candidates: {every}"
+    assert (sorted(every) == sorted(CATALOG)) is (len(CATALOG) <= 200), \
+        f"a catalog of {len(CATALOG)} codes is listed whole up to 200 codes, by its continuations past them: {every}"
 
 
 def test_ac360_more_than_200_codes_answer_their_continuations(monkeypatch) -> None:

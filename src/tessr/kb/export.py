@@ -171,8 +171,8 @@ def export(args: argparse.Namespace, read: Callable[[str], dict[str, Any]]) -> i
     if graph["coordinate"].get("tree") != "commit" or not isinstance(commit, str) or not COMMIT.fullmatch(commit):
         raise refused("E-KB-TREE", args.tree, "a knowledge base file is exported at a commit", "a tree that names a "
                       "commit", graph["coordinate"].get("tree") or "no tree", "export --tree default, HEAD or a commit")
-    findings = graph["verdict"]["findings"]
-    if graph["verdict"]["exit"] != 0:
+    findings, foreign = graph["verdict"]["findings"], graph["verdict"]["foreign"]
+    if graph["verdict"]["exit"] != 0 and not (view.foreign_broken == "mark" and findings == foreign > 0):
         raise refused("E-KB-CHECK", commit, f"tessr check refuses this commit with {plural(findings, 'finding')}, so "
                       "no file is written", "no finding", plural(findings, "finding"), f"tessr check --tree {commit}")
     if graph["identity"] is None:

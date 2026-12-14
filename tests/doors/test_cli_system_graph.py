@@ -432,8 +432,8 @@ def test_ac323_verdict_is_the_exit_and_the_findings_of_check_at_that_tree(world,
     clone, _, commit = fixture
     answer, _ = graph(world, clone, commit)
     passed = world.tessr(clone, "check", "--tree", commit, "--json")
-    assert answer["verdict"] == {"exit": passed.code, "findings": len(passed.json()["errors"])} == \
-        {"exit": 0, "findings": 0}, (answer["verdict"], passed)
+    assert answer["verdict"] == {"exit": passed.code, "findings": len(passed.json()["errors"]), "foreign": 0} == \
+        {"exit": 0, "findings": 0, "foreign": 0}, (answer["verdict"], passed)
     adr_1 = (clone / ADR_1_MOVED).read_text("utf-8")
     write_lf(clone / ADR_1_MOVED, adr_1 + f"\nIt also names ADR-{99} and ADR-{98}.\n")
     world.git(clone, "commit", "-q", "--no-verify", "-am", "two unknown addresses")
@@ -441,7 +441,7 @@ def test_ac323_verdict_is_the_exit_and_the_findings_of_check_at_that_tree(world,
     refused = world.tessr(clone, "check", "--tree", broken, "--json")
     answer, _ = graph(world, clone, broken)
     assert refused.code == 1 and len(refused.json()["errors"]) == 2, refused
-    assert answer["verdict"] == {"exit": 1, "findings": 2}, answer["verdict"]
+    assert answer["verdict"] == {"exit": 1, "findings": 2, "foreign": 0}, answer["verdict"]
 
 
 def test_ac323_each_kind_names_its_ledger_head_and_the_heads_give_the_ledger_digest(world, fixture):
@@ -903,6 +903,40 @@ def test_ac323_an_undeclared_scope_and_a_foreign_name(world):
     line = named[0]["range"]["line"]
     assert named[0]["range"] == {"line": line, "start": len("It cites ") + len(foreign("nowhere", "DEC-1")) + len(", the "),
                                  "end_line": line + 1, "end": len(SHARED.split()[1])}, named[0]
+
+
+def test_ac329_verdict_foreign_counts_the_foreign_citations_check_refuses_and_no_other_finding(world):
+    clone = scoped_fixture(world)
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    refused = world.tessr(clone, "check", "--tree", commit, "--json")
+    assert [error["code"] for error in refused.json()["errors"]] == ["E-CITE-UNKNOWN"], refused
+    assert answer["verdict"] == {"exit": 1, "findings": 1, "foreign": 1}, answer["verdict"]
+    write_lf(clone / "docs/adr/stray.md", "# Stray\n")
+    world.git(clone, "add", "docs/adr/stray.md")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", "a file no ledger row resolves to")
+    stray = world.git(clone, "rev-parse", "HEAD")
+    both = world.tessr(clone, "check", "--tree", stray, "--json")
+    assert sorted(error["code"] for error in both.json()["errors"]) == ["E-CITE-UNKNOWN", "E-ENTRY-UNREGISTERED"], both
+    answer, _ = graph(world, clone, stray)
+    assert answer["verdict"] == {"exit": 1, "findings": 2, "foreign": 1}, answer["verdict"]
+
+
+def test_ac329_an_ignore_entry_naming_a_refused_foreign_citation_is_stale_and_changes_nothing(world):
+    clone = scoped_fixture(world)
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib")
+    write_lf(clone / ".tessera/ignore.toml", f'schema = 1\n\n[[ignore]]\ncode = "E-CITE-UNKNOWN"\npath = "{ADR_1_MOVED}"\n'
+                                             f'address = "{foreign(LIB, "DEC-9")}"\nreason = "a renamed decision"\n')
+    world.git(clone, "add", ".tessera/ignore.toml")
+    world.git(clone, "commit", "-q", "--no-verify", "-m", "ignore lib's DEC-9")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    refused = world.tessr(clone, "check", "--tree", commit, "--json")
+    assert sorted(error["code"] for error in refused.json()["errors"]) == ["E-CITE-UNKNOWN", "E-IGNORE-STALE"], refused
+    answer, _ = graph(world, clone, commit)
+    assert answer["verdict"] == {"exit": 1, "findings": 2, "foreign": 1}, answer["verdict"]
+    assert [item[2:] for item in scoped(answer, LIB) if item[1] == foreign(LIB, "DEC-9")] == \
+        [("refused", None, "E-CITE-UNKNOWN")], scoped(answer, LIB)
 
 
 def test_ac323_a_foreign_citation_in_history_holds_no_verdict(world):

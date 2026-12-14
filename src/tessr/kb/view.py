@@ -4,7 +4,8 @@ the citations it keeps, and every Citation that leaves it.
 A node is shown when the view selects it. A withheld section is cut from its root's text, its heading included, and
 replaced by one line, `[withheld]`. A Citation in shown text whose target is not shown leaves the view and meets the
 view's `dangling` policy; a foreign one stays open when `open` names its scope and its verdict is `verified` or
-`unverified`. A root's cuts are applied from its last byte to its first, and every `within` of its sections and kept
+`unverified`, or when `open` names its scope and the view declares `foreign_broken = "mark"` for one `check` refuses,
+whatever `dangling` says. A root's cuts are applied from its last byte to its first, and every `within` of its sections and kept
 citations is recomputed from the cut list. A root that holds a cut serves no source coordinate, `lines`, `bytes` or
 `range`, since beside the served offsets they give each cut's length (ADR-30.2.5, amended on 2026-12-13); every other
 node keeps the source file's.
@@ -30,6 +31,8 @@ from .policy import STATES_CARDED, Selection
 MARKER = b"[withheld]"
 """The one marker (ADR-30.2.4): the same bytes at every place it stands, never numbered, never derived from what it
 replaces, holding no line ending."""
+REFUSED = "refused"
+"""The verdict `check` gives a foreign Citation it refuses (ADR-33.2.4)."""
 NO_TARGET = "targets that are no Entry"
 """The group of a local Citation that names no node (ADR-30.2.8, amended on 2026-12-13): a link to a file that is no
 Entry's document, or an Address `check` refuses."""
@@ -253,6 +256,9 @@ def cut(graph: dict[str, Any], selection: Selection) -> Cut:
         if citation["scope"] != own:
             if citation["scope"] in view.open and citation["verdict"] in ("verified", "unverified"):
                 result.open[citation["scope"]] += 1
+                kept_citations[index] = citation
+                continue
+            if citation["scope"] in view.open and view.foreign_broken == "mark" and citation["verdict"] == REFUSED:
                 kept_citations[index] = citation
                 continue
         elif target is not None and target in shown:
