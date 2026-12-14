@@ -10,14 +10,17 @@ waiting behind it on the queue. Then over the socket, on the criterion's fixture
 started with `TESSR_MINT_RETRY_SECONDS` set to `0`, so the answer bound it names is 30 s (AC-238), and with a
 `sitecustomize` that holds, for a stated time of the wall clock, each write of a record whose file did not stand at its
 path before it: the criterion's own definition, read independently of the engine's. It can instead stall once at the
-first rewrite of a `walks` record, after that record is written, so that an engine that counted the rewrite as progress
-would have told it before the stall. Every request reaches the engine through a relaying proxy (`support.interjecting`),
-which records when each status line came through. Their verdicts read the wall clock, so those tests run serially
-(`slow`)."""
+first rewrite of a `walks` record, once the index's `put` of it has returned, so that an engine that counted the rewrite
+as progress would have told it before the stall. That case's remote holds one more commit, made before the clone, that
+moves `docs/dec/DEC-1.md` to `docs/dec/DEC-1-moved.md`: a check follows that row by a history walk, which a tree whose
+files all stand at their locators never takes. Every request reaches the engine through a relaying proxy
+(`support.interjecting`), which records when each status line came through. Their verdicts read the wall clock, so those
+tests run serially (`slow`)."""
 
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import threading
 import time
@@ -75,19 +78,24 @@ if "tessr.engine.engine" in _held_sys.orig_argv and _held_os.environ.get("{HELD}
             with open(_held_os.path.join(marks, f"record-{{count}}"), "w") as mark:
                 mark.write(repr(_held_time.monotonic()))
             return _held_write(path, data)
-        if path.parent.name == "walks" and _held_os.path.lexists(path):
+        return _held_write(path, data)
+
+    _held_index._write = _held
+    _held_put = _held_index.DerivedIndex.put
+
+    def _held_rewrite(self, kind, key, value, decoded=None):
+        rewrite = kind == "walks" and _held_os.path.lexists(self._file(kind, _held_index.canonical_json(key)))
+        _held_put(self, kind, key, value, decoded)
+        if rewrite:
             with _held_lock:
                 _held_rewrites[0] += 1
                 first = _held_rewrites[0] == 1
-            written = _held_write(path, data)
             if first:
                 with open(_held_os.path.join(_held_os.environ["{HELD}MARKS"], "walks-rewrite"), "w") as mark:
                     mark.write(repr(_held_time.monotonic()))
                 _held_time.sleep(float(_held_os.environ.get("{HELD}REWRITE_STALL_SECONDS", "0")))
-            return written
-        return _held_write(path, data)
 
-    _held_index._write = _held
+    _held_index.DerivedIndex.put = _held_rewrite
 """
 
 
@@ -380,9 +388,12 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
     assert [granted["sync"]["mappings"], granted["written"], granted["deleted"]] == [
         unheld_granted["sync"]["mappings"], unheld_granted["written"], unheld_granted["deleted"]], (
         f"the held draft stop granted otherwise than the one with no hold:\n{stopped.out}\n---\n{baseline.out}")
-    created = minted.json()["path"]
-    assert world.git(clone, "status", "--porcelain", "-uall").replace(f"?? {created}\n", "") == world.git(
-        plain, "status", "--porcelain", "-uall"), "the held draft stop wrote other files than the one with no hold"
+    created = f"?? {minted.json()['path']}"
+    changed = world.git(clone, "status", "--porcelain", "-uall").splitlines()
+    assert created in changed and [line for line in changed if line != created] == world.git(
+        plain, "status", "--porcelain", "-uall").splitlines(), (
+        f"the held draft stop and the mint behind it wrote other files than the draft stop with no hold and the "
+        f"mint's entry, {created}: {changed}")
     for path in world.git(plain, "status", "--porcelain", "-uall").splitlines():
         name = path[3:]
         assert (clone / name).exists() == (plain / name).exists() and (
@@ -390,6 +401,12 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
             f"{name} differs between the held draft stop and the one with no hold")
     (heads,) = answered(proxy, b"/v1/draft/stop")
     interims(heads, f"the cold draft stop, {count} records held {HOLD:g} s each")
+    assert re.fullmatch(r"DEC-draft-[0-9a-f]+-[0-9]+", minted.json()["id"]), (
+        f"the mint, judged when its turn came in a tree whose line `drafting` is committed, wrote no Provisional id: "
+        f"{minted.out}")
+    again = world.tessr(clone, "draft", "stop", "--json", env=environment)
+    assert again.code == 0 and [mapping["provisional"] for mapping in again.json()["sync"]["mappings"]] == [
+        minted.json()["id"]], f"the draft stop run again did not grant the mint's id alone: {again.out}{again.err}"
     (waited,) = answered(proxy, b"/v1/mint")
     assert waited[-1][1] >= heads[-1][1] and mint["took"] > BOUND, (
         f"the mint was answered {waited[-1][1] - heads[-1][1]:+.1f} s from the draft stop's answer, after "
@@ -400,11 +417,16 @@ def test_ac587_a_cold_draft_stop_whose_new_records_are_held_tells_its_client_and
 @pytest.mark.slow
 def test_ac587_a_judgement_stalled_after_rewriting_a_record_it_held_sends_nothing_and_is_lost_at_the_bound(world):
     remote = chained(world)
+    seed = world.root / "seed"
+    world.git(seed, "mv", "docs/dec/DEC-1.md", "docs/dec/DEC-1-moved.md")
+    world.commit_all(seed, "Move DEC-1, so that a check follows its row by a history walk")
+    world.git(seed, "push", "-q", "origin", "HEAD")
     clone = world.clone(remote, "rewriting")
     unheld, _ = held(world, clone, "cold")
     cold = world.tessr(clone, "check", "--json", env=unheld)
     assert cold.code == 0, f"the cold check: exit {cold.code}\n{cold.out}{cold.err}"
-    world.tessr(clone, "system", "engine", "stop")
+    stopped = world.tessr(clone, "system", "engine", "stop")
+    assert stopped.code == 0, f"the cold engine's stop: exit {stopped.code}\n{stopped.out}{stopped.err}"
     environment, marks = held(world, clone, "rewriting", rewrite_stall=STALL, warm=True)
     proxy = Interjecting(clone)
     try:
@@ -413,12 +435,13 @@ def test_ac587_a_judgement_stalled_after_rewriting_a_record_it_held_sends_nothin
         took = time.monotonic() - sent
     finally:
         proxy.close()
-    assert (lost.code, lost.json()["error"]["code"]) == (2, "E-ENGINE-LOST"), (
-        f"after {took:.1f} s: exit {lost.code}\n{lost.out}{lost.err}")
+    left = sorted(mark.name for mark in marks.iterdir())
+    assert lost.code == 2 and lost.json()["error"]["code"] == "E-ENGINE-LOST", (
+        f"after {took:.1f} s, the writes held being {left}: exit {lost.code}\n{lost.out[:2000]}{lost.err}")
     assert BOUND <= took < BOUND + LOST_MARGIN, (
         f"the client gave up {took:.1f} s after it sent the check, the bound being {BOUND:g} s")
-    assert [mark.name for mark in marks.iterdir()] == ["walks-rewrite"], (
-        f"the check did not stall at a `walks` rewrite alone: {sorted(mark.name for mark in marks.iterdir())}")
+    assert left == ["walks-rewrite"], (
+        f"the check did not stall at a `walks` rewrite alone: {left}")
     (heads,) = answered(proxy, b"/v1/check")
     assert b"102" not in [code for code, _ in heads], (
         f"a judgement that rewrote a held record sent interim answers: {heads}")
