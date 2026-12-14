@@ -637,3 +637,15 @@ def test_ac572_a_sections_digest_reads_its_bytes_inside_its_roots_text_and_a_glo
     assert read.digest("DEC-1") == cited_digest([], {"state": "retired", "text": root_text.decode("utf-8"),
                                                      "superseded_by": successor})
     assert read.digest("NAME-1") == cited_digest(["Ledger", "Book"], {"state": "active", "text": ""})
+
+
+def test_adr38_2_3_at_the_cited_commit_the_commit_binds_a_node_not_whole_with_no_digest_compared(fx, tmp_path):
+    """At the exact commit a node the target's view cut still binds `verified`: the commit names its tree, and the
+    digest, compared only for a whole node, has nothing to compare."""
+    def cut(line: dict[str, Any]) -> None:
+        line["whole"] = False
+    rewritten(fx, "lib", "lib-cut-exact", "nodes.jsonl", line_edit("address", "DEC-1", cut), "lib")
+    run = merge(fx, tmp_path, ("app", "lib-cut-exact")).ok()
+    assert [(line["to"], line["verdict"], line["target_commit"]) for line in run.bindings] == [
+        ("DEC-1", "verified", fx.commits["lib"]), ("DEC-2", "verified", fx.commits["lib"]),
+        ("DEC-1", "verified", fx.commits["lib"])], run.bindings
