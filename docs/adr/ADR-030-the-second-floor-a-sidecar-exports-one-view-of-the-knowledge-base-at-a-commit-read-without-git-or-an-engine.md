@@ -200,6 +200,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - `verdict`: `{"exit", "findings"}`, the exit status of `tessr check --tree <tree>` at that tree, under the same
       Ledger view and the same fetched scopes, debt files excepted as `check` excepts them, and the number of findings
       it prints, judged in the same request, so the two never describe two Ledger views.
+      *Amended* on 2026-12-14 (decided, not built): it gains `foreign`, how many of those findings are foreign
+      Citations `check` refuses, so that `foreign_broken = "mark"` (section 2.8) exports exactly when `findings`
+      equals `foreign`. Counting the refused foreign lines of `citations` would not do: a finding of another kind
+      can stand beside them with no line, and a count matched by coincidence would publish it. A field added, so the
+      format stays.
     - Each item of `kinds` gains `ledger`, the commit id of its Registry's Ledger head in the answer's Ledger view, so
       a digest of the heads of some registries alone can be computed from the answer.
     - `identity`: the repository's fingerprint (below), or `null` where it has none. Each item of `scopes` gains
@@ -565,6 +570,12 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   | `allow` | unchanged, links included | the edge is kept; its target becomes a card: Address, title, Registry, state, no text, path, lines, cites or citers | its Address and title, where the text cites it |
   | `redact` | an Address Citation's bytes are replaced by `[withheld]`; a link becomes its link text with the citations inside it redacted, an image its alternative text; a reference definition is cut | the edge is dropped | that something was cited |
 
+- *Amended* on 2026-12-14 (decided): **a card is an Entry's.** A Citation of a section whose Entry the view
+  withholds keeps its edge and cards that Entry, under its Entry's Address. A Citation of a withheld section of a
+  shown Entry keeps its edge and cards nothing: the Entry keeps its line, and the section's heading is part of the
+  cut, which a card would publish again. Over an import, a section the file holds no line for is answered
+  `E-KB-ABSENT` whether or not its Entry is a card; the card answers by its Entry's Address. `allow` keeps a foreign
+  Citation's edge with no card already: an edge with no node at its end is not new.
 - **The default is `block`.** It is the one policy that neither leaks a byte nor changes one without the owner's
   word. It is Tessera's one mechanism on this floor: a declared policy, a gate that refuses (RUL-147.1).
 - **The path from red to green is `export --plan`, the documented first step** (AC-331). It writes nothing, and

@@ -7503,7 +7503,9 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
   the export exits 0, `lib::DEC-9`'s bytes stay as written, its line holds `verdict` `refused` and its `code`, and
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
-  `E-IGNORE-STALE` by `check`, and changes nothing.
+  `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14 (decided, not built): the graph's
+  `verdict.foreign` equals its `findings` there; with a finding of another kind added, a field outside its shape,
+  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
@@ -7530,6 +7532,10 @@ detail" cited from `ADR-1` as `ADR-2.1`:
 withheld Global entry, now `[withheld]`, so the exception for it is gone and no member holds `Vault`. The second
 fixture of the last clause may now differ in lengths too: a root that holds a cut serves no source coordinates, and
 AC-569's non-interference replaces the equal-length condition.
+
+*Amended* on 2026-12-14 (decided): the second fixture of the last clause may be the canned graph rewritten with
+the withheld Entry's number, title and file name, every offset moved: the clause holds of the export, a function of
+the graph answer, and AC-569 proves the same property over committed trees.
 
 ## AC-331 — export --plan lists every Citation that leaves a view, grouped by the Registry of its target, and an export prints its record
 
@@ -13638,6 +13644,11 @@ withheld) and a view `all` (`include = ["*"]`):
   citers of `ADR-1` in `NOTES.md`; and adds a withheld `ADR-4` that `ADR-1` cites. Under `redact`, and under `remove`,
   the files of the two trees are equal byte for byte outside the stamp's `commit`, `configuration`, `committed` and
   `ledger_digest`; every changed thing is changed in at least one generated pair, and the generator's seed is printed;
+  *amended* on 2026-12-14 (decided, not built): each tree is committed in a clone of the fixture and its graph read by
+  the engine, never a graph the test rewrites, since the property holds of what a tree's graph carries, couplings the
+  test's author did not foresee included; and the last change is a Citation of `ADR-1` added to `ADR-2`'s text, a
+  citer the view withholds, in place of `ADR-4`, which `ADR-1` could cite only by changing its shown text, or, in the
+  first tree, as a number never allocated, which `check` refuses;
 - **names**: under `redact`, the Citation `Vault` in `ADR-1`'s served text is `[withheld]`, the word `vault` stays, and
   no member holds `Vault`, `WORD-2` or `Vault`'s row text; under `remove`, `Vault` stays as written and no line of
   `citations.jsonl` has `to` `WORD-2`; under `block`, the export exits 1, `E-KB-DANGLING`, listing the Citation
