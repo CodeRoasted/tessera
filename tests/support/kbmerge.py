@@ -49,10 +49,11 @@ CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {f
 @dataclass
 class MergeFixture:
     """The merge fixture's sandbox, its keys, its signed files by name (`merge_fixture`), each a `<name>.kb.zip` in `out`
-    beside its signature, and the commit each was exported at."""
+    beside its signature, the commit each was exported at, and `view`, the clone of the view fixture `app` exports."""
 
     box: Sandbox
     out: Path
+    view: Path
     keys: dict[str, Key] = field(default_factory=dict)
     files: dict[str, Path] = field(default_factory=dict)
     commits: dict[str, str] = field(default_factory=dict)
@@ -100,10 +101,10 @@ def merge_fixture(root: Path) -> MergeFixture:
       declares `Ledger`, as the view fixture's does, and declares no `JOB`, signed by `app-key`; `team-withheld`, the
       same commit under a view excluding `ADR-1`."""
     box = Sandbox(root / "sandbox")
-    made = MergeFixture(box, root / "files")
+    clone = view_fixture(box, "scoped")
+    made = MergeFixture(box, root / "files", clone)
     made.out.mkdir(parents=True)
     made.keys = {"app": key(root / "keys", "app-key"), "lib": key(root / "keys", "lib-key")}
-    clone = view_fixture(box, "scoped")
     remote = lib_repository(box)
     lib = box.root / "lib-clone"
     for title in ("Other rule", "Old rule", "New rule"):

@@ -186,6 +186,14 @@ def _declares_find(graph: Imported, key: str) -> bool:
     return key in graph.registries or key in graph.by_prefix
 
 
+def _elsewhere(served: Served, serving: Serving, item: dict[str, Any]) -> bool:
+    """Whether `item` is a part's unresolved Address of a prefix it does not declare and another part does: that part
+    answers the span, and the one that does not declare it has nothing to say of it."""
+    shaped = _SHAPED.match(item["span"])
+    return item["class"] == notes.UNRESOLVED and shaped is not None and not serving.graph.declares(shaped.group(1)) \
+        and any(other.graph.declares(shaped.group(1)) for other in served.parts if other is not serving)
+
+
 def scoped(value: Any, serving: Serving) -> Any:
     """`value`, an answer about `serving`'s part, with every Address of that part under `ADDRESS_KEYS` written
     `<scope>::<Address>` (ADR-38.2.4); an Address already scoped, a foreign one as its part wrote it, is kept."""
@@ -335,11 +343,10 @@ class KnowledgeService:
         served = self.served()
         if not served.parts:
             codes = ", ".join(f"{item['file']} ({item['code']})" for item in served.refused)
-            trust = operand((self.folder / folders.TRUST_FILE).as_posix())
-            first = operand((self.folder / served.refused[0]["file"]).as_posix()) if codes else ""
+            out = operand((self.folder.parent / merging.OUT).as_posix())
             raise fail("E-KB-EMPTY", self.folder.as_posix(), "this knowledge folder serves no knowledge base file",
                        "one knowledge base file its trust file admits", codes or "no *.kb.zip file",
-                       f"tessr kb verify {first} --trust {trust}" if codes
+                       f"tessr kb merge {operand(self.folder.as_posix())} --out {out}" if codes
                        else "place a knowledge base file and its .sig in the folder")
         return served
 
@@ -424,10 +431,10 @@ class KnowledgeService:
 
     @staticmethod
     def _unfoldered(trust: trusting.Trust, name: str) -> trusting.Trust:
-        """`trust` with no rule for `name`: a file imported by hand does not stand in the folder, so `trusted` never
-        vouches for it (ADR-30.2.7)."""
+        """`trust` whose rule for `name` is not `trusted`: a file imported by hand does not stand in the folder, so
+        `trusted` never vouches for it (ADR-30.2.7); its rename and `same_repository` stand."""
         return trust if name not in trust.files else replace(trust, files={
-            key: rules for key, rules in trust.files.items() if key != name})
+            key: replace(rules, trusted=False) if key == name else rules for key, rules in trust.files.items()})
 
     # -- stamps ----------------------------------------------------------------------------------------------------
 
@@ -721,7 +728,7 @@ class KnowledgeService:
         home = served.by_scope.get(served.home) if served.home is not None else None
         drawn = [(serving, item) for serving in served.parts
                  for item in hints.hint(serving.graph, judged, serving.graph.titles)["items"]
-                 if "::" not in item["span"]]
+                 if "::" not in item["span"] and not _elsewhere(served, serving, item)]
         named: dict[str, list[Serving]] = {}
         for serving, item in drawn:
             if item["class"] == notes.NAME and serving not in named.setdefault(item["span"], []):
@@ -821,7 +828,7 @@ class KnowledgeService:
         names = next((row for row in graph.registries.values() if row.get("global")), None)
         if named and names is not None:
             answer = {**answer, "global": {"key": names["registry"], "prefixes": [names["prefix"]]}}
-        if self.served().several and "resolved" in answer:
+        if "resolved" in answer:
             answer["resolved"] = {**answer["resolved"], "argument": argument}
         address = answer["node"]["address"] if isinstance(answer.get("node"), dict) else None
         return self._local(serving, answer, self._across(serving, address, also, True, True))

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -145,8 +146,11 @@ def test_a_file_of_a_team_the_folder_does_not_trust_is_refused(world, case):
     folder = world.folder(f"untrusted-{case}", [world.whole], trust)
     answer, = world.ask(folder, RESOLVE)
     assert code_of(answer) == "E-KB-EMPTY" and "all.kb.zip (E-KB-SIGNATURE)" in answer.value, answer.value
-    assert (f"tessr kb verify {folder.as_posix()}/all.kb.zip --trust {folder.as_posix()}/trust.toml" in answer.value), (
-        answer.value)
+    shown = f"tessr kb merge {folder.as_posix()} --out {folder.parent.as_posix()}/merged.kb.zip"
+    assert f"\n  next: {shown}" in answer.value, answer.value
+    again = kbimport.cli(world.box, folder.parent, *shlex.split(shown)[1:])
+    assert again.returncode == 1 and "error[E-KB-SIGNATURE]" in again.stderr, (again.returncode, again.stderr)
+    assert not (folder.parent / "merged.kb.zip").exists(), "the next line's merge wrote a file"
     status = world.status(folder)
     assert status["mode"] == "knowledge-base" and status["parts"] == [], status
     assert status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-SIGNATURE"}], status

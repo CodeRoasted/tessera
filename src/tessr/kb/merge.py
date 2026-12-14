@@ -17,7 +17,10 @@ foreign Citation by identity and commit, never by a guess. It reads files alone:
 - **The file.** `merge.json`, `README.md`, `bindings.jsonl`, then each part's five members and its signature under
   `parts/<scope>/`, the parts in the order of their scopes' bytes, every byte a function of the parts' members and
   signatures, the trust file's renames, keys and `home`, and the merger's version (ADR-38.2.1). On any refusal nothing
-  is written; the engine's import, which runs this same merge, leaves out the files a refusal's location names.
+  is written.
+- **Serving.** The engine's import runs this same merge, `served`, and writes no file: it leaves out what the merge
+  refuses, a whole file or a part refused alone by its signature or `not_before`, merges the rest again, and serves
+  what holds (ADR-38.2.4).
 """
 
 from __future__ import annotations

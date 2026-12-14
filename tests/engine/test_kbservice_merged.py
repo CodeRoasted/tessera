@@ -28,6 +28,7 @@ from support.kbmerge import MergeFixture, merge_fixture
 from support.kbrepos import LIB
 from tessr.engine.kbservice import KnowledgeService
 from tessr.foundation.errors import TesseraError
+from tessr.kb import kbfolder
 from tessr.kb.archive import canonical, zipped
 
 SCOPE = "scoped"
@@ -187,6 +188,7 @@ def test_ac578_a_bare_address_both_parts_declare_is_refused_with_its_scoped_cand
     assert "title" not in json.dumps(one).lower().replace("no title", ""), one
     assert but_argument(one, "ADR-1") == but_argument(two, "ADR-2"), (one, two)
     withheld = Served(fx, tmp_path / "team-withheld", ("app", "team-withheld"))
+    assert withheld.kinds()["knowledge_base"]["refused"] == [], withheld.kinds()["knowledge_base"]
     assert refusal(lambda: withheld.brief("ADR-1")) == one
 
 
@@ -442,6 +444,41 @@ def test_ac574_a_bound_of_one_cuts_each_across_list_on_its_own_with_its_own_reco
                                                                 {"DEC"})
 
 
+def _bytes_under(root: Path, outside: Path) -> dict[str, bytes | None]:
+    """Every path under `root`, `.git` included, with its bytes (`None` for a directory), but those under `outside`."""
+    return {entry.relative_to(root).as_posix(): None if entry.is_dir() else entry.read_bytes()
+            for entry in sorted(root.rglob("*")) if outside not in (entry, *entry.parents)}
+
+
+def test_ac575_a_merge_and_a_session_calling_every_tool_write_nothing_but_the_merged_file_and_the_engines_cache(
+        fx, tmp_path):
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    clone, home = fx.view, Path(fx.box.env["HOME"])
+    engine = kbfolder.cache_dir(folder, fx.box.env)
+    calls = {"kinds": {}, "list": {"registry": f"{LIB}::dec"}, "resolve": {"address": f"{LIB}::DEC-1"},
+             "cites": {"address": f"{SCOPE}::ADR-1"}, "citers": {"address": f"{LIB}::DEC-1"},
+             "brief": {"address": f"{LIB}::DEC-1"}, "hint": {"text": "see DEC-1 and ADR-1"},
+             "find": {"registry": f"{LIB}::dec", "words": ["rule"]}, "check": {},
+             "import": {"path": str(fx.files["team"])}}
+    fx.box.stop()
+    before = [_bytes_under(where, engine) for where in (clone, folder, home)]
+    refs = fx.box.git(clone, "for-each-ref")
+    beside = sorted(entry.name for entry in clone.parent.iterdir())
+    try:
+        fx.box.tessr(clone, "kb", "merge", str(folder), "--out", "../merged.kb.zip")
+        listed = sorted(tool["name"] for tool in kbimport.tools(fx.box, tmp_path, "--kb", str(folder)))
+        answers = kbimport.session(fx.box, tmp_path, list(calls.items()), "--kb", str(folder))[1]
+    finally:
+        kbimport.stop(fx.box, folder)
+    assert listed == sorted(calls), f"the door lists {listed}, and this test calls {sorted(calls)}"
+    refused = {tool: answer.value for tool, answer in zip(calls, answers) if answer.refused}
+    assert list(refused) == ["check"] and "E-KB-READONLY" in refused["check"], refused
+    assert [_bytes_under(where, engine) for where in (clone, folder, home)] == before, "a path was written"
+    assert fx.box.git(clone, "status", "--porcelain") == "" and fx.box.git(clone, "for-each-ref") == refs
+    after = sorted(entry.name for entry in clone.parent.iterdir())
+    assert sorted(set(after) - set(beside)) == ["merged.kb.zip"] and set(beside) <= set(after), (beside, after)
+
+
 def test_ac575_over_a_folder_of_two_parts_every_writing_command_is_refused_read_only(fx, tmp_path):
     folder = fx.folder(tmp_path / "kb", ("app", "lib"))
     before = sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir())
@@ -474,3 +511,24 @@ def test_ac575_an_engine_restarted_after_the_merged_file_is_replaced_answers_wit
         answers = [service.kinds(), service.brief(f"{LIB}::DEC-1", None), service.hint("DEC-1", None)]
         identities.append({answer["knowledge_base"]["identity"] for answer in answers})
     assert len(identities[0]) == len(identities[1]) == 1 and identities[0] != identities[1], identities
+
+
+def test_ac583_a_file_imported_by_hand_keeps_its_rename_and_same_repository_and_binds_no_citation_of_lib(
+        fx, tmp_path):
+    later = "later"
+    rules = (f'[files."{fx.files["lib"].name}"]\nsame_repository = true\n'
+             f'[files."{fx.files["lib-later"].name}"]\nsame_repository = true\nscope = "{later}"\n')
+    served = Served(fx, tmp_path, ("app", "lib"), fx.trust(rules))
+    added = served.service.kb_import(str(fx.files["lib-later"]))
+    assert [part["scope"] for part in added["imported"]] == [later], added
+    kinds = served.kinds()
+    assert [part["scope"] for part in kinds["knowledge_base"]["parts"]] == [later, LIB, SCOPE], kinds["knowledge_base"]
+    assert kinds["knowledge_base"]["refused"] == [], kinds["knowledge_base"]
+    assert served.brief(f"{later}::DEC-1")["node"]["address"] == f"{later}::DEC-1"
+    citers = served.brief(f"{LIB}::DEC-1")["across"]["citers"]
+    assert citers and {item["verdict"] for item in citers} == {"verified"}, citers
+    assert served.brief(f"{later}::DEC-1")["across"]["citers"] == []
+    bindings = served.brief(f"{SCOPE}::ADR-1")["across"]["bindings"]
+    assert bindings and all(item["target"] is not None and item["target"].startswith(f"{LIB}::")
+                            for item in bindings), bindings
+    assert (tmp_path / "kb" / fx.files["lib-later"].name).exists() is False, "the folder was written"

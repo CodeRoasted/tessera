@@ -94,8 +94,9 @@ registries, each with its Scope.
 The hint reads the text in each part and scopes each item by its part. A bare Address whose prefix several parts
 declare, or a name several parts hold, gives one item of class `ambiguous`: its `span` and its `candidates`, with no
 address and no title, unless the home part declares it. The answer stays whole: no later call resolves an ambiguity.
-A title or a near match stays one item per part. A span `<scope>::<address>` is read in its part, and one whose Scope
-no part has is named unresolved.
+A part that does not declare an Address's prefix says nothing of it when another part does. A title or a near match
+stays one item per part. A span `<scope>::<address>` is read in its part, and one whose Scope no part has is named
+unresolved.
 
 ## 6. Read-only
 
