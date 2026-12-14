@@ -46,6 +46,8 @@ BOUND = "bound"
 FOLLOWED = "followed"
 RELINKED = "relinked"
 OTHER_KIND = "other-kind"
+RESOLVING = (BOUND, FOLLOWED, RELINKED, OTHER_KIND)
+"""The states of an Entry that resolves: its file or row is in the judged tree and declares its id."""
 PENDING = "pending"
 UNBOUND = "unbound"
 DRAFT = "draft"
@@ -70,7 +72,7 @@ class EntryState:
 
     @property
     def resolves(self) -> bool:
-        return self.state in (BOUND, FOLLOWED, RELINKED, OTHER_KIND)
+        return self.state in RESOLVING
 
     @property
     def declares(self) -> bool:

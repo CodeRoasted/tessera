@@ -25,11 +25,14 @@ import pytest
 
 from support import kbimport
 from support.kb import raw_zip, unzipped
-from support.kbrepos import Sandbox, view_fixture
+from support.kbrepos import ADR_1_TEXT, ADR_2_TEXT, Sandbox, view_fixture
+from tessr.engine.imported import NOT_HERE
 
 VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n'
         'dangling = "remove"\n')
 """A view that withholds: `ADR-2` and the Global entry `Vault` are not shown, nor the Registry `tasks`."""
+NO_ADR_1 = 'schema = 1\n[views.public]\ninclude = ["*"]\nexclude = ["ADR-1"]\ndangling = "remove"\n'
+"""A view that withholds `ADR-1` alone (AC-334)."""
 
 
 @dataclass
@@ -40,6 +43,7 @@ class World:
     commit: str
     whole: Path
     view: Path
+    withheld: Path
     publisher: kbimport.Key
     stranger: kbimport.Key
     folders: list[Path]
@@ -65,14 +69,15 @@ class World:
 def world(tmp_path_factory: pytest.TempPathFactory):
     root = tmp_path_factory.mktemp("import")
     box = Sandbox(root / "box")
-    made = World(box, root, root, "", root, root, kbimport.key(root / "keys", "publisher"),
+    made = World(box, root, root, "", root, root, root, kbimport.key(root / "keys", "publisher"),
                  kbimport.key(root / "keys", "stranger"), [])
     try:
         made.clone = view_fixture(box)
         made.commit = box.git(made.clone, "rev-parse", "HEAD")
         made.whole = kbimport.exported(box, made.clone, root / "out-all")
         made.view = kbimport.exported(box, made.clone, root / "out-view", "public", VIEW)
-        for file in (made.whole, made.view):
+        made.withheld = kbimport.exported(box, made.clone, root / "out-withheld", "public", NO_ADR_1)
+        for file in (made.whole, made.view, made.withheld):
             made.publisher.sign(kbimport.manifest_of(file))
         yield made
     finally:
@@ -337,3 +342,78 @@ def test_ac337_the_doors_instructions_name_the_parts_and_say_a_view_is_one(world
     tools = [{tool["name"] for tool in kbimport.tools(world.box, cwd, *launch)}
              for cwd, launch in ((world.clone, ()), (whole.parent, ("--kb", str(whole))))]
     assert tools[0] == tools[1] and "import" in tools[0], tools
+
+
+def hinted(answers: list[kbimport.Answer]) -> list[dict[str, Any]]:
+    for answer in answers:
+        assert not answer.refused, answer.value
+        assert answer.value["partial"] is False and answer.value["fetched"] is None, answer.value
+        assert not any(code in json.dumps(answer.value) for code in DENIED), answer.value
+    return [answer.value for answer in answers]
+
+
+def summary(answer: dict[str, Any]) -> list[tuple[str, str, str]]:
+    return [(item["address"], item["class"], item["span"]) for item in answer["items"]]
+
+
+def test_ac334_the_hint_answers_addresses_names_and_titles_as_the_clone_never_a_nodes_text(world):
+    folder = world.folder("hint", [world.whole], world.trusting())
+    texts = ("Is the Ledger in ADR-1.2 or in adr-1?", "the Ledgers book", "the ledgers", "/Ledger",
+             "what does the public decision say?")
+    asked = [("hint", {"text": text}) for text in texts]
+    first, alias, plural, path, title = hinted(world.ask(folder, *asked))
+    assert summary(first)[:2] == [("ADR-1.2", "address", "ADR-1.2"), ("WORD-1", "name", "Ledger")], first
+    _, over_clone = kbimport.session(world.box, world.clone, asked[:1])
+    held = {key: value for key, value in first.items() if key not in kbimport.OUTSIDE}
+    assert held == {key: value for key, value in over_clone[0].value.items() if key not in kbimport.OUTSIDE}, (
+        first, over_clone[0].value)
+    assert summary(alias) == [("WORD-1", "name", "Ledgers book")], alias
+    assert summary(plural) == [("WORD-1", "name", "ledgers")], plural
+    assert path["items"] == [], path
+    assert [(item["address"], item["class"]) for item in title["items"]] == [("ADR-1", "title")], title
+    lines = [line for text in (ADR_1_TEXT, ADR_2_TEXT) for line in text.splitlines() if len(line) > 20]
+    for answer in (first, alias, plural, title):
+        for item in answer["items"]:
+            assert {"address", "title", "class", "span", "why"} <= set(item), item
+            assert not any(line in json.dumps(item, ensure_ascii=False) for line in lines), item
+
+
+def test_ac334_the_hint_bounds_its_items_and_reads_the_first_32768_bytes_over_an_import(world):
+    folder = world.folder("hint-bounds", [world.whole], world.trusting())
+    seven = "ADR-1, ADR-2, ADR-3, JOB-1, JOB-2, WORD-1 and WORD-2"
+    late = "x " * 16400 + "ADR-1 "
+    late += "y" * (40000 - len(late))
+    assert len(late.encode("utf-8")) == 40000 and late.encode("utf-8").index(b"ADR-1") > 32768
+    bounded, cut = hinted(world.ask(folder, ("hint", {"text": seven}), ("hint", {"text": late})))
+    assert len(bounded["items"]) == 5 and bounded["not_shown"] == 2, bounded
+    assert cut["items"] == [] and cut["not_shown"] == 0, cut
+
+
+def test_ac334_a_withheld_node_is_no_hint_item_by_its_address_its_title_or_a_near_match(world):
+    folder = world.folder("hint-withheld", [world.withheld], world.trusting())
+    texts = ("ADR-1 and ADR-1.2", "the public decision", "adr-1", "Adr-1.1 and ADR-001", "ADR-2 public decision")
+    answers = hinted(world.ask(folder, *[("hint", {"text": text}) for text in texts]))
+    for text, answer in zip(texts, answers):
+        named = [item for item in answer["items"] if item["address"].upper().startswith("ADR-1")
+                 and item["class"] != "unresolved"]
+        assert not named, f"hint {json.dumps(text)} names the withheld ADR-1: {named}"
+        assert "Public decision" not in json.dumps(answer), answer
+    assert summary(answers[4]) == [("ADR-2", "address", "ADR-2")], answers[4]
+
+
+def test_ac334_the_tools_listed_over_a_knowledge_folder_hold_no_lookup(world):
+    folder = world.folder("hint-tools", [world.whole], world.trusting())
+    names = [tool["name"] for tool in kbimport.tools(world.box, folder.parent, "--kb", str(folder))]
+    assert "hint" in names and "lookup" not in names, names
+
+
+def test_ac332_the_hint_answers_a_withheld_address_as_one_never_allocated(world):
+    folder = world.folder("hint-view", [world.view], world.trusting())
+    never = "ADR-" + "7"
+    withheld, allocated = hinted(world.ask(folder, ("hint", {"text": "about Vault and ADR-2"}),
+                                           ("hint", {"text": f"about Nothing and {never}"})))
+    assert [(item["address"], item["class"], item["why"]) for item in withheld["items"]] == [
+        ("ADR-2", "unresolved", NOT_HERE)], withheld
+    assert not any(character.isdigit() for character in NOT_HERE)
+    swapped = json.dumps(withheld, sort_keys=True).replace("ADR-2", never).replace("Vault", "Nothing")
+    assert swapped == json.dumps(allocated, sort_keys=True), (withheld, allocated)

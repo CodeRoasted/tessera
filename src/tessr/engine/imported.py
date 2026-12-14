@@ -22,12 +22,15 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from ..citations import hints, suggestions
 from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
 from ..citations.navigation import to_units
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, TesseraError, fail
 from ..foundation.slug import slug
 from ..kb.container import MANIFEST, TEXT, Held
+from ..registries.entries import BOUND, RESOLVING
+from ..registries.names import shape_refusal
 
 NODES, CITATIONS = "nodes.jsonl", "citations.jsonl"
 RELAXED = "relaxed"
@@ -36,6 +39,7 @@ TABLE = "table"
 UTF32 = "utf-32"
 NAME_NUMBER = "E-CITE-NAME-NUMBER"
 _PADDED = re.compile(r"([A-Z][A-Z0-9]{0,7})-0+([1-9][0-9]*)((?:\..*)?)\Z", re.DOTALL)
+ABSENT = "E-KB-ABSENT"
 NOT_HERE = "is not in this knowledge base: its repository never allocated it, or this file's view does not show it"
 """ADR-30.2.6's sentence for what a file does not hold, after the argument."""
 NO_TEXT = "its text is not in this knowledge base"
@@ -43,7 +47,7 @@ NO_TEXT = "its text is not in this knowledge base"
 
 def absent(argument: str) -> TesseraError:
     """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332)."""
-    return fail("E-KB-ABSENT", argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
+    return fail(ABSENT, argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
                 argument, "find what it holds with hint, find or list")
 
 
@@ -100,6 +104,9 @@ class Imported:
     def __init__(self, held: Part):
         self.part = held
         self.stamp = held.stamp
+        self.slugs = held.stamp["slugs"]
+        self.project = held.stamp["project"]
+        self._titles: hints.Titles | None = None
         self.registries: dict[str, dict[str, Any]] = {row["registry"]: row for row in held.manifest["registries"]}
         self.by_prefix = {row["prefix"]: row for row in self.registries.values()}
         self.nodes: dict[str, dict[str, Any]] = {}
@@ -223,11 +230,15 @@ class Imported:
         root = self.nodes[self.roots[address]]
         if root.get("text_at") is None:
             return None
-        served = self.part.text[root["text_at"]:root["text_at"] + root["text_bytes"]]
+        served = self._served(root)
         node = self.nodes[address]
         if node["parent"] is not None:
             served = served[node["within"][0]:node["within"][1]]
         return served.decode("utf-8")
+
+    def _served(self, root: dict[str, Any]) -> bytes:
+        """The bytes of `text.md` the file serves for the root line `root`, which holds a text."""
+        return self.part.text[root["text_at"]:root["text_at"] + root["text_bytes"]]
 
     def node_of(self, address: str) -> tuple[dict[str, Any], str | None, str | None]:
         """A brief's node of `address` (`brief.node_of`) from its line and its root's: its registry, None for a
@@ -381,7 +392,7 @@ class Imported:
         root = self.nodes[citation.root]
         if root.get("text_at") is None:
             return None
-        text = self.part.text[root["text_at"]:root["text_at"] + root["text_bytes"]]
+        text = self._served(root)
 
         def column(at: int) -> int:
             start = text.rfind(b"\n", 0, at) + 1
@@ -405,7 +416,7 @@ class Imported:
         for an Address the file holds no node for."""
         node = self.nodes.get(to if to is not None else address)
         if node is None:
-            return {"address": address, "code": "E-KB-ABSENT", "title": None, "registry": None, "path": None,
+            return {"address": address, "code": ABSENT, "title": None, "registry": None, "path": None,
                     "line": None, "state": None}
         stored = node["resolve"]
         if "error" in stored:
@@ -469,3 +480,90 @@ class Imported:
 
     def excluded_files(self) -> int | None:
         return self.stamp.get("excluded_files")
+
+    # -- the prompt hint -------------------------------------------------------------------------------------------
+
+    def _named(self) -> list[dict[str, Any]]:
+        """The Global entries' lines, in number order."""
+        return [node for node in self.part.nodes if node["parent"] is None and self.is_global(node["address"])]
+
+    def bound_names(self) -> list[tuple[str, str]]:
+        """Each name or alias a Global entry's row declares that its Ledger binds to it and has not released, with
+        that Entry's Address: the line's `names` (`hints.own_entries`)."""
+        return [(name, node["address"]) for node in self._named() for name in node["names"]]
+
+    def name_keys(self) -> list[tuple[str, str, str | None]]:
+        """Each name the hint's name class reads (ADR-22, ADR-23.2.1): a name of a bound Global entry's line that its
+        Ledger binds `active` (in `names`, not in `ended`) and whose shape no declared prefix refuses, with the Entry's
+        Address and its title, its row's primary name. A name the view withholds is on no line, so it is never read."""
+        prefixes = sorted(row["prefix"] for row in self.registries.values())
+        keys = []
+        for node in self._named():
+            if node["state"] != BOUND:
+                continue
+            ended = {item["name"] for item in node.get("ended") or ()}
+            keys += [(name, node["address"], node["title"]) for name in node["names"]
+                     if name not in ended and shape_refusal(name, prefixes) is None]
+        return keys
+
+    def declares(self, prefix: str) -> bool:
+        return prefix in self.by_prefix
+
+    def removed(self, address: str) -> hints.Removed | None:
+        """The removal the file records for the Entry holding `address`, None when it holds no removed Entry there."""
+        parsed = grammar.parse(address)
+        node = self.nodes.get(f"{parsed.prefix}-{parsed.number}") if parsed is not None else None
+        if node is None or node["state"] != REMOVED:
+            return None
+        return hints.Removed(node.get("removed_by"))
+
+    def title_of(self, address: str) -> str | None:
+        """The title the line of the node at `address` holds, a card's included (ADR-30.2.6: a card is named by its
+        Address and title); asked only of an Address `resolve` answered, so the file holds its node."""
+        return self.nodes[address]["title"]
+
+    def unresolved_why(self, token: str, refusal: TesseraError) -> str:
+        """What an address-shaped span is when the file refuses it: for an Address it holds no node for, the reason
+        of `E-KB-ABSENT`'s sentence (`NOT_HERE`), never a counter or a suggestion (ADR-30.2.6); for one it holds a
+        refusal for, what that refusal says (`hints.refusal_words`)."""
+        if not refusal.is_list and refusal.diagnostics[0].code == ABSENT:
+            return NOT_HERE
+        return hints.refusal_words(refusal)
+
+    def rewrite(self, token: str) -> None:
+        """A span in a former prefix (ADR-1.2) is read through no rewrite: the file carries no former prefix."""
+        return None
+
+    def foreign_resolves(self, scope: str, address: str) -> bool:
+        """A foreign Address resolves in another repository's store, which the file does not hold: none is read."""
+        return False
+
+    def addressed(self, argument: str, excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
+        return suggestions.addressed(self, argument, excluded)
+
+    def registry_prefixes(self) -> list[str]:
+        return [row["prefix"] for row in self.registries.values() if not row.get("global")]
+
+    def suggestable(self, entry_id: str) -> suggestions.Suggestable | None:
+        """The Entry `entry_id` as "did you mean" may name it, from its line: one that resolves or is retired, with
+        its title and its nodes the file serves; None for any other, and where the file holds no node."""
+        node = self.nodes.get(entry_id)
+        if node is None or node["state"] not in (*RESOLVING, RETIRED):
+            return None
+        return suggestions.Suggestable(node["state"] == RETIRED, node["title"], self.spans_holding(entry_id))
+
+    def superseded_by(self, address: str) -> list[dict[str, Any]]:
+        """The chain of successors the root line of `address` records (`resolve`'s `superseded_by`)."""
+        return list(self.nodes[self.roots[address]].get("superseded_by") or [])
+
+    def titles(self) -> hints.Titles:
+        """The hint's title table (`hints.Titles`), computed once from the roots the file shows: each resolving root's
+        title, a card's included, and the token sets of each served root text; never a byte the view withholds, and
+        never incomplete, since the whole file is in memory (ADR-30.2.6)."""
+        if self._titles is None:
+            roots = [node for node in self.part.nodes if node["parent"] is None and node["state"] in RESOLVING
+                     and not self.is_global(node["address"])]
+            self._titles = hints.Titles(
+                self.slugs, [(node["address"], node["title"]) for node in roots if node["title"]],
+                [hints.sets_of(self._served(node), self.slugs) for node in roots if node.get("text_at") is not None])
+        return self._titles

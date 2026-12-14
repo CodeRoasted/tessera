@@ -15,11 +15,40 @@ import pytest
 
 from support import kbimport
 from support.kbrepos import ADR_2, ADR_2_TEXT, Sandbox, view_fixture
+from tessr.engine.imported import NOT_HERE
 from tessr.engine.kbservice import KnowledgeService
 
 ADDRESSES = ("ADR-1", "ADR-1.1", "ADR-1.2", "ADR-2", "ADR-2.1", "ADR-3", "ADR-4", "JOB-1", "JOB-2", "WORD-1", "WORD-2")
 NAMES = ("Ledger", "Ledgers book", "Vault", "ledger", "ledgers  BOOK")
 REGISTRIES = ("adr", "tasks", "lexicon", "design-notes")
+NO_SECTION = "ADR-1" + ".9"
+"""A section the fixture's `ADR-1` does not hold, written in two pieces: whole, it would cite this repository's own."""
+TEXTS = (
+    ("Is the Ledger in ADR-1.2 or in adr-1?", ()),
+    ("the Ledgers book", ()),
+    ("the ledgers we keep", ()),  # a name in its plural
+    ("see /Ledger and Ledger.md", ()),
+    ("What did the public decision say?", ()),
+    ("Read ADR-1, ADR-2, ADR-3, ADR-4, JOB-1, JOB-2 and WORD-2", ()),
+    ("Is ADR-9 decided?", ("ADR-9",)),  # an Address above a counter
+    ("The `Ledgr` keeps it", ()),  # a misspelt name in backticks
+    ("the view of the Ledger", ()),  # the project's own name
+    ("Where is the secret plan?", ()),
+    ("The first task, then the second task", ()),
+    ("ADR-3 was retired", ()),
+    ("JOB-01 and ADR-002", ()),
+    ("the Vault and the Ledger", ()),
+    ("XYZ-1 is no prefix", ()),
+    ("job-2 and Adr-1.1", ()),
+    (f"Is {NO_SECTION} a section?", (NO_SECTION,)),
+    ("WORD-1 and WORD-7", ("WORD-7",)),
+    ('the Ledger, in `Vault` and "Secret plan"', ()),
+    ("the Ledgre keeps the Vault", ()),
+)
+"""The 20 texts the hint is asked over the clone and over the import (AC-333), each with the address-shaped spans it
+writes whose Address the graph's nodes do not name: the one stated difference (ADR-30.2.6), answered over the import
+as AC-332 answers it, where the clone names a counter or suggests."""
+CLI_BRIEFS = ("ADR-1", "Ledger", "JOB-2")
 
 
 def calls(commit: str | None) -> list[tuple[str, dict[str, Any]]]:
@@ -69,6 +98,7 @@ def widened(box: Sandbox, clone: Path) -> str:
     box.write(clone / ADR_2, ADR_2_TEXT + LINKS)
     box.tessr(clone, "retire", "--now", "--name", "Ledgers book")
     box.tessr(clone, "mint", "adr", "Secret plan")  # a fourth decision, its title another's
+    box.tessr(clone, "mint", "lexicon", "View")  # the project's own Entry, named as the project
     commit = box.commit_all(clone, "citers outside, links and an equal title")
     box.push(clone)
     box.tessr(clone, "system", "fetch")
@@ -91,7 +121,14 @@ def both(tmp_path_factory: pytest.TempPathFactory):
         assert not (folder.parent / ".git").exists() and not list(folder.parent.glob("**/.git"))
         _, over_clone = kbimport.session(box, clone, calls(commit))
         _, over_import = kbimport.session(box, folder.parent, calls(None), "--kb", str(folder))
-        yield commit, calls(None), over_clone, over_import, folder
+        hinted = [("hint", {"text": text}) for text, _ in TEXTS]
+        _, hint_clone = kbimport.session(box, clone, hinted)
+        _, hint_import = kbimport.session(box, folder.parent, hinted, "--kb", str(folder))
+        away = {"TESSR_KB_DIR": str(folder)}
+        cli = [(argv, kbimport.cli(box, clone, *argv), kbimport.cli(box, folder.parent, *argv, env=away))
+               for argv in [("system", "hint", "--json", text) for text, _ in TEXTS[:5]]
+               + [("brief", "--json", term) for term in CLI_BRIEFS]]
+        yield commit, calls(None), over_clone, over_import, folder, (hint_clone, hint_import), cli
     finally:
         if folder is not None:
             kbimport.stop(box, folder)
@@ -169,3 +206,48 @@ def test_citers_in_another_unit_counts_a_shown_roots_columns_again_and_answers_n
                 assert counted["range"] == stored["range"], where
                 seen["same"] += 1
     assert seen["outside"] >= 4 and seen["shifted"] >= 2 and seen["same"] >= 10, seen
+
+
+def hint_compared(answer: dict[str, Any], absent: tuple[str, ...], imported: bool) -> dict[str, Any]:
+    """A hint's answer less the fields ADR-30.2.6 states differ, and less what each source answers for an address-shaped
+    span of `absent`: over the import its one `unresolved` item, whose `why` must be the sentence of `E-KB-ABSENT`;
+    over the clone the items it gives that span, near suggestions or the counter it names."""
+    kept = compared(answer)
+    items = []
+    for item in kept["items"]:
+        if item["span"] not in absent:
+            items.append(item)
+        elif imported:
+            assert (item["class"], item["title"], item["why"], item["address"]) == (
+                "unresolved", None, NOT_HERE, item["span"]), f"the import answers {item} for a span it holds no node for"
+    return {**kept, "items": items}
+
+
+def test_ac333_the_hint_answers_over_the_import_what_it_answers_over_the_clone_for_20_texts(both):
+    hint_clone, hint_import = both[5]
+    assert len(TEXTS) == 20 and len(hint_clone) == len(hint_import) == 20
+    different, classes = [], set()
+    for (text, absent), clone, imported in zip(TEXTS, hint_clone, hint_import):
+        assert not clone.refused and not imported.refused, (text, clone.value, imported.value)
+        assert imported.value["partial"] is False and imported.value["fetched"] is None, imported.value
+        assert imported.value["coordinate"] == {"tree": "commit", "commit": both[0]}, imported.value["coordinate"]
+        for span in absent:
+            assert any(item["span"] == span for item in imported.value["items"]), (text, imported.value)
+        classes |= {item["class"] for item in imported.value["items"]}
+        one = canonical(hint_compared(clone.value, absent, False))
+        two = canonical(hint_compared(imported.value, absent, True))
+        if one != two:
+            different.append(f"hint {json.dumps(text)}\n  clone : {one}\n  import: {two}")
+    assert not different, f"{len(different)} of 20 texts answer differently over the import:\n" + "\n".join(different)
+    assert classes == {"address", "name", "title", "near", "unresolved"}, f"classes answered over the import: {classes}"
+
+
+def test_ac333_system_hint_and_brief_on_the_command_line_answer_with_tessr_kb_dir_as_in_the_clone(both):
+    for argv, clone, imported in both[6]:
+        assert clone.returncode == 0 and imported.returncode == 0, (
+            f"tessr {' '.join(argv)}: clone exit {clone.returncode}, import exit {imported.returncode}\n"
+            f"{clone.stdout}{clone.stderr}\n{imported.stdout}{imported.stderr}")
+        one, two = json.loads(clone.stdout), json.loads(imported.stdout)
+        assert two["knowledge_base"]["parts"][0]["commit"] == both[0], two["knowledge_base"]
+        assert canonical(compared(one)) == canonical(compared(two)), (
+            f"tessr {' '.join(argv)}\n  clone : {canonical(compared(one))}\n  import: {canonical(compared(two))}")

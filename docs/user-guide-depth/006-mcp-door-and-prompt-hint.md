@@ -674,7 +674,7 @@ cache directory, in `tessera/kb/`.
 
 | Tool | Over an import |
 |---|---|
-| `resolve`, `cites`, `citers`, `brief`, `list`, `kinds` | answer from the file, as in a clone at the file's commit |
+| `hint`, `resolve`, `cites`, `citers`, `brief`, `list`, `kinds` | answer from the file, as in a clone at the file's commit |
 | `check` | refused `E-KB-READONLY`: each part was judged when it was exported |
 | `import` | adds the file at `path` under the trust file's rule, until the engine stops, and writes no file |
 
@@ -683,7 +683,8 @@ cache directory, in `tessera/kb/`.
 - `tree` may be omitted, `"default"`, the part's commit or its content identity. Any other value is refused
   `E-KB-TREE`, which names the commit.
 - An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
-  never allocated it or the file's view does not show it.
+  never allocated it or the file's view does not show it. `hint` names such an Address as an `unresolved` item whose
+  `why` is that refusal's reason.
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
 - With two files or more admitted, the engine serves none of them and names each `E-KB-MERGE`.

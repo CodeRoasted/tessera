@@ -1,8 +1,8 @@
 """The rows an engine over a knowledge folder serves, and its import cache (ADR-30.2.6, 2.7), in this process: no
 engine is started and no git is run.
 
-- Every row of the endpoint table is either served, refused by name as not built over an import, or refused
-  `E-KB-READONLY` before anything runs; a row added to the table is refused until it is named served.
+- Every row of the endpoint table is either served or refused `E-KB-READONLY` before anything runs; a row added to
+  the table is refused until it is named served.
 - The import cache is keyed by the engine's build, the trust file's bytes and each file's name and bytes: a second
   import under the same key reads it, any of them changed builds again, and deleting it changes no answer."""
 
@@ -18,7 +18,7 @@ from support import kbimport
 from support.kb import Exporter, canonical, manifest_with, public, raw_zip, unzipped
 from tessr.doors import mcp
 from tessr.engine import kbservice
-from tessr.engine.kbservice import SERVED, UNBUILT, KnowledgeService
+from tessr.engine.kbservice import SERVED, KnowledgeService
 from tessr.foundation.errors import TesseraError
 from tessr.foundation.wire import ENDPOINTS
 
@@ -45,9 +45,8 @@ def service(folder: Path, cache: Path) -> KnowledgeService:
     return made
 
 
-def test_every_row_of_the_table_is_served_named_unbuilt_or_refused_read_only(folder, tmp_path):
-    assert SERVED | set(UNBUILT) == ADR_30_SERVES, (SERVED | set(UNBUILT)) ^ ADR_30_SERVES
-    assert not SERVED & set(UNBUILT)
+def test_every_row_of_the_table_is_served_or_refused_read_only(folder, tmp_path):
+    assert SERVED == ADR_30_SERVES, SERVED ^ ADR_30_SERVES
     over = service(folder, tmp_path / "cache")
     table = {(row.method, row.path) for row in ENDPOINTS}
     assert ADR_30_SERVES <= table, ADR_30_SERVES - table
@@ -60,8 +59,6 @@ def test_every_row_of_the_table_is_served_named_unbuilt_or_refused_read_only(fol
             refused = refusal.diagnostics[0]
         if row in SERVED:
             expected = refused is None
-        elif row in UNBUILT:
-            expected = refused is not None and refused.code != "E-KB-READONLY" and "does not answer" in refused.message
         else:
             expected = (refused is not None and refused.code == "E-KB-READONLY" and refused.location == row[1]
                         and refused.expected == "a clone of the repository" and refused.found == folder.as_posix())
@@ -228,3 +225,14 @@ def test_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(
         assert (refusal.code, refusal.location, refusal.found) == ("E-KB-EMPTY", folder.as_posix(),
                                                                    "no *.kb.zip file"), refusal
         assert refusal.next == "place a knowledge base file and its .sig in the folder", refusal
+
+
+def test_the_hint_reads_the_parts_commit_alone_and_refuses_any_other_tree(folder, tmp_path):
+    over = service(folder, tmp_path / "cache")
+    commit = over.graph().stamp["commit"]
+    for label in ("default", commit, over.graph().part.identity):
+        answer = over.hint("what is ADR-1?", label)
+        assert answer["coordinate"] == {"tree": "commit", "commit": commit} and answer["fetched"] is None, answer
+    with pytest.raises(TesseraError) as caught:
+        over.hint("what is ADR-1?", "worktree")
+    assert caught.value.diagnostics[0].code == "E-KB-TREE" and commit in caught.value.diagnostics[0].message

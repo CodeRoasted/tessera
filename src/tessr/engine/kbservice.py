@@ -27,7 +27,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable
 
-from ..citations import brief as briefing, navigation
+from ..citations import brief as briefing, hints, navigation
 from ..config.config import McpPolicy
 from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
@@ -42,13 +42,10 @@ from .service import brief_shaped, brief_usage
 
 SERVED = frozenset({("GET", "/v1/status"), ("GET", "/v1/kinds"), ("POST", "/v1/list"), ("POST", "/v1/registry"),
                     ("POST", "/v1/resolve"), ("POST", "/v1/cites"), ("POST", "/v1/citers"), ("POST", "/v1/brief"),
-                    ("POST", "/v1/session"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"),
+                    ("POST", "/v1/hint"), ("POST", "/v1/session"), ("GET", "/v1/door"), ("POST", "/v1/door/admit"),
                     ("GET", "/v1/engine"), ("POST", "/v1/kb/import"), ("POST", "/v1/door"), ("POST", "/v1/shutdown")})
 """The rows an engine over a knowledge folder serves (ADR-30.2.6); every other row of the endpoint table is refused
-`E-KB-READONLY`, but the hint's and `find`'s, which this build does not answer over an import (`UNBUILT`)."""
-UNBUILT = {("POST", "/v1/hint"): "the hint"}
-"""Rows ADR-30.2.6 serves over an import that this build does not answer there yet: refused by name, never answered
-empty."""
+`E-KB-READONLY`."""
 CHECK = ("POST", "/v1/check")
 MODE = "knowledge-base"
 DEFAULT_TREE = "default"
@@ -319,10 +316,6 @@ class KnowledgeService:
         """Before anything runs: `E-KB-READONLY` for every row an imported Knowledge base does not serve."""
         if (method, path) in SERVED:
             return
-        if (method, path) in UNBUILT:
-            raise fail("E-CLI-USAGE", path, f"this build does not answer {UNBUILT[(method, path)]} over an imported "
-                       "knowledge base", "a clone of the repository", self.folder.as_posix(),
-                       "read by address: tessr brief <address>")
         raise self.readonly(method, path)
 
     def readonly(self, method: str, path: str) -> TesseraError:
@@ -417,6 +410,14 @@ class KnowledgeService:
         units = body.get("units") if body.get("units") is not None else "utf-32"
         return {**navigation.citers(graph, address, bool(body.get("include_declaration", False)), units),
                 **self._at(graph)}
+
+    def hint(self, text: str, tree_label: Any) -> dict[str, Any]:
+        """`POST /v1/hint` over an import (ADR-30.2.6): the engine's Prompt hint asking the part's lines, its title
+        table computed from the roots the file shows (`Imported.titles`), so never partial; stamped as a clone stamps
+        the tree it read, `fetched` null."""
+        graph = self.graph()
+        self.tree(graph, tree_label)
+        return {**hints.hint(graph, text, graph.titles), **self._at(graph), "fetched": None}
 
     def brief(self, argument: str, tree_label: Any, overlay: Any = None, short: bool = False, listed: Any = None,
               refresh: Any = None, offset: int | None = None, named: bool = False) -> dict[str, Any]:

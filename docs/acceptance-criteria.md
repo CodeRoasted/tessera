@@ -7561,7 +7561,7 @@ revision `2026-07-28`, its result's text item read, `<folder>` holding the file 
   argument is not in this knowledge base, never allocated in its repository or not shown by the file's view, and the
   `next:` names `hint`, `find` and `list`;
 - each of these pairs gives texts equal once its two arguments are swapped: `brief`, `cites` and `citers` of `ADR-2.1`
-  against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; (decided, not built) `hint` of `about Vault and ADR-2`
+  against `ADR-7.1`; `brief` of `Vault` against `Nothing`, both `E-KB-ABSENT`; `hint` of `about Vault and ADR-2`
   against `about Nothing and ADR-7`, each answering, for its Address, one `unresolved` item whose `why` is the same
   sentence and names no counter;
 - (decided, not built) with `ADR-1.2` added to the view's `exclude`, `resolve` of `ADR-1.2` and of `ADR-1.9` gives `E-KB-ABSENT`,
@@ -7593,7 +7593,7 @@ an Address the graph's nodes do not name, which the import answers as AC-332 doe
 - for each declared key, `list` gives equal answers, and `kinds` does, `counter` included;
 - for each declared name and alias, written as the Lexicon writes it and written in another case, `brief` gives equal
   answers;
-- (decided, not built) `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
+- `hint`, for each of 20 texts recorded with the suite, each naming addresses, names and title words of the fixture,
   among them a name in its plural, a misspelt name in backticks, an Address above a counter and the project's own
   name, gives equal answers, every class included, and no answer over the import holds `"partial": true`;
 - (decided, not built) `find`, for every query of AC-497 to AC-504 and of AC-511, gives equal answers, refusals included;
@@ -7608,7 +7608,8 @@ an Address the graph's nodes do not name, which the import answers as AC-332 doe
 
 ## AC-334 — Over an import, the hint answers addresses, names and titles, never a node's text, whole for what the file holds
 
-Decided, not built: the engine serving an imported Knowledge base.
+Built in part on 2026-12-14: the Prompt hint over an imported Knowledge base; each clause marked (decided, not built) is
+not.
 
 On a knowledge folder holding the view fixture's file with `include = ["*"]` and `dangling = "remove"`, signed, each
 tool called as AC-332 calls them:
@@ -7620,8 +7621,9 @@ tool called as AC-332 calls them:
 - `hint` of a text holding two words of `ADR-1`'s title, its anchor among them, answers `ADR-1` of class `title`;
 - `hint` of a text naming 7 declared addresses answers 5 items and `not_shown` 2; of a text of 40 000 bytes whose
   only Address stands after byte 32 768 answers no item;
-- over a view that withholds `ADR-1`, no `hint` item names `ADR-1`, by its Address, its title or a near match, and the
-  answer to a text naming its title equals the answer of a file exported from a tree where `ADR-1` was never minted;
+- (decided, not built: the equality with a tree where `ADR-1` was never minted) over a view that withholds `ADR-1`,
+  no `hint` item names `ADR-1`, by its Address, its title or a near match, and the answer to a text naming its title
+  equals the answer of a file exported from a tree where `ADR-1` was never minted;
 - `tools/list` holds no `lookup`.
 
 
@@ -7685,7 +7687,7 @@ Built in part on 2026-12-14: the MCP door over an imported Knowledge base; each 
 stdio, against `tessr system mcp` in a clone of the fixture:
 
 - `tools/list` is the same bytes in both, and lists `hint`, `resolve`, `cites`, `citers`, `brief`, `check`, `list`,
-  `kinds`, `find` (decided, not built: `find` and `hint` over an import) and `import`, each read-only, idempotent, not destructive and not open-world; `brief`'s description
+  `kinds`, `find` (decided, not built: `find` over an import) and `import`, each read-only, idempotent, not destructive and not open-world; `brief`'s description
   holds the sentence "Over an imported knowledge base, paths and line ranges name files of the repository it was
   exported from, which are not here: read the text brief returns.";
 - over the folder, `check` answers `isError: true`, `E-KB-READONLY`, saying that each part was judged at its export;
@@ -13961,8 +13963,8 @@ On the merge fixture's `app.kb.zip` and `lib.kb.zip`, signed, and a `trust.toml`
 
 ## AC-582 — Over an imported Knowledge base every writing command and check is refused E-KB-READONLY, and every answer names each part's commit and date
 
-Built in part on 2026-12-14: an imported Knowledge base is read-only, proved over a folder holding one file; the rows
-of `hint` and of `find` are not served over an import yet. Each clause marked (decided, not built) is not.
+Built in part on 2026-12-14: an imported Knowledge base is read-only, proved over a folder holding one file; the row
+of `find` is not served over an import yet. Each clause marked (decided, not built) is not.
 
 Over the knowledge folder of AC-581, holding `app.kb.zip` and `lib.kb.zip`:
 
