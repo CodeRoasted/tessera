@@ -49,6 +49,10 @@ A Citation of another repository's Address is listed after the index with its ve
 repository named in its row: `verified`, the Address resolved there; `unverified`, it was not judged there, so it may
 or may not resolve; `refused`, it did not resolve there. Its text is not in this file.
 """
+BROKEN = """\
+Each Citation below did not resolve in its repository when this file was exported, and the view publishes it as
+written (`foreign_broken = "mark"`). Its code says why `tessr check` refused it.
+"""
 
 
 def cell(value: Any) -> str:
@@ -111,4 +115,8 @@ def readme(stamp: dict[str, Any], registries: list[dict[str, Any]], nodes: list[
                 "|---|---|---|---|\n"]
         out += [row(citation["root"], citation["span"], citation["verdict"],
                     (stamp["scopes"].get(citation["scope"]) or {}).get("tip")) for citation in foreign]
+    broken = [citation for citation in foreign if citation["verdict"] == "refused" and citation["scope"] in view["open"]]
+    if broken:
+        out += ["\n## Broken at export\n\n", BROKEN, "\n", row("Root", "Address", "Code"), "|---|---|---|\n"]
+        out += [row(citation["root"], citation["span"], citation["code"]) for citation in broken]
     return "".join(out).encode("utf-8")

@@ -7461,8 +7461,8 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 
 ## AC-329 — A Citation or a link that leaves a view is blocked, removed, allowed or redacted as the view declares, and blocked when it declares nothing
 
-Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; on 2026-12-14 under `allow` and `redact`. Its
-`foreign_broken = "mark"` clauses, and each clause marked (decided, not built), are not.
+Built in part on 2026-12-13: `tessr kb export` and `tessr kb text`; on 2026-12-14 under `allow`, `redact` and
+`foreign_broken = "mark"`. Each clause marked (decided, not built) is not.
 
 On the view fixture and `public.toml` (`ADR-2` and `Vault` withheld), comparing `ADR-1`'s served text with its text
 at the commit:
@@ -7506,16 +7506,16 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   lists seven citations, `Vault` among them; under `redact` its bytes are `[withheld]`; under `remove` it stays as a
   word and its citation is gone, as above.
 - The scoped fixture's `lib::DEC-9` makes `tessr check` refuse its tree, so every export above that reaches it is
-  refused `E-KB-CHECK` first, under the default `foreign_broken = "block"`. (decided, not built) Its clauses run under
-  `foreign_broken = "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
+  refused `E-KB-CHECK` first, under the default `foreign_broken = "block"`. Its clauses run under `foreign_broken =
+  "mark"`, where that finding alone does not refuse: with `open = ["lib"]`, under each `dangling`, `redact` included,
   the export exits 0, `lib::DEC-9`'s bytes stay as written, its line holds `verdict` `refused` and its `code`, and
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
-  `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14 (decided, not built): the graph's
-  `verdict.foreign` equals its `findings` there; with a finding of another kind added, a field outside its shape,
-  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`. Under `"mark"`
-  without `open`, `lib::DEC-9` meets `dangling` as `lib::DEC-1` does: under `redact` its bytes are `[withheld]`, under
-  `remove` they stay as words with no line in `citations.jsonl`, under `block` the export lists it; under those three
-  no line holds `verdict` `refused`, and `README.md` names no `lib`.
+  `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14: the graph's `verdict.foreign` equals its
+  `findings` there; with a finding of another kind added, a field outside its shape, `verdict.foreign` is less than
+  `findings` and the export under `"mark"` is refused `E-KB-CHECK`. Under `"mark"` without `open`, `lib::DEC-9` meets
+  `dangling` as `lib::DEC-1` does: under `redact` its bytes are `[withheld]`, under `remove` they stay as words with no
+  line in `citations.jsonl`, under `block` the export lists it; under those three no line holds `verdict` `refused`, and
+  `README.md` names no `lib`.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 

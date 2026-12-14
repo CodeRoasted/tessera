@@ -107,7 +107,6 @@ def test_ac328_open_naming_a_declared_scope_no_citation_cites_adds_nothing_to_th
 
 
 @pytest.mark.parametrize(("line", "dangling", "said"), [
-    ('foreign_broken = "mark"', "remove", "this tessr writes no mark view yet"),
     ('foreign_broken = "warn"', "remove", '"warn" is no foreign_broken policy'),
     ("history = false", "hide", '"hide" is no policy'),
     ("foreign_broken = 7", "remove", "7 is no foreign_broken policy"),
