@@ -205,7 +205,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     - `verdict`: `{"exit", "findings"}`, the exit status of `tessr check --tree <tree>` at that tree, under the same
       Ledger view and the same fetched scopes, debt files excepted as `check` excepts them, and the number of findings
       it prints, judged in the same request, so the two never describe two Ledger views.
-      *Amended* on 2026-12-14 (decided, not built): it gains `foreign`, how many of those findings are foreign
+      *Amended* (decided on 2026-12-14; built on 2026-12-14): it gains `foreign`, how many of those findings are foreign
       Citations `check` refuses, so that `foreign_broken = "mark"` (section 2.8) exports exactly when `findings`
       equals `foreign`. Counting the refused foreign lines of `citations` would not do: a finding of another kind
       can stand beside them with no line, and a count matched by coincidence would publish it. A field added, so the
@@ -498,8 +498,8 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   CI checkout's remote URL can carry a token, and an SSH clone and an HTTPS clone of one repository name it apart, so
   two exports of one commit would differ. A view of a private repository leaves it out, and its file names its
   repository by the fingerprint alone.
-- **`foreign_broken`**, `"block"` by default, or `"mark"` (decided on 2026-12-13, not built): whether a foreign
-  Citation `check` refuses stops the export, or is kept and marked (section 2.8).
+- **`foreign_broken`**, `"block"` by default, or `"mark"` (decided on 2026-12-13; built on 2026-12-14): whether a
+  foreign Citation `check` refuses stops the export, or is kept and marked (section 2.8).
 - **The marker is fixed**: `[withheld]`, the same bytes at every place it is written, never numbered and never
   derived from what it replaces. An Address has a few thousand possible values, so a hash of one is read back by
   trying them all.
@@ -520,19 +520,19 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **Open.** When the view's `open` names its scope and its verdict is `verified` or `unverified`, its bytes stay
     as written, its line in `citations.jsonl` keeps its `scope`, `to` and `verdict`, and no policy applies to it. A
     merge closes it against the other repository's file, or leaves it unverified where that file is absent.
-  - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view
-    and meets `dangling` as any other does. *Amended* on 2026-12-13 (decided, not built): a refused one reaches an
+  - **Leaving the view.** A foreign Citation that is `refused`, or whose scope `open` does not name, leaves the view and
+    meets `dangling` as any other does. *Amended* (decided on 2026-12-13; built on 2026-12-14): a refused one reaches an
     export only under `foreign_broken = "mark"`, since `check` refuses it otherwise (section 2.8). There it does not
     leave the view: its bytes stay as written whatever `dangling` says, and its line keeps `verdict` `refused` and its
     `code`. `.tessera/ignore.toml` is no route: `check` matches an ignored finding against the tree's local citations
-    alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the graph
-    holds no foreign node.
-    *Amended* on 2026-12-14 (decided): **`mark` keeps a refused foreign Citation only when `open` names its scope.**
-    `open` is the publisher's consent that the file name a scope; `mark` says that a break does not stop the export.
-    A refused foreign Citation whose scope `open` does not name leaves the view and meets `dangling` as a verified one
-    of that scope does, and `README.md` lists it nowhere. **What breaks if this is wrong:** kept with its `scope`, `to`
-    and `code`, it would name a repository and an Address there that the publisher chose not to name, because the
-    Citation is broken.
+    alone, so an entry naming a foreign one is stale. Under `allow` it is kept as an open one is, with no card: the
+    graph holds no foreign node.
+    *Amended* (decided on 2026-12-14; built on 2026-12-14): **`mark` keeps a refused foreign Citation only when `open`
+    names its scope.** `open` is the publisher's consent that the file name a scope; `mark` says that a break does not
+    stop the export. A refused foreign Citation whose scope `open` does not name leaves the view and meets `dangling` as
+    a verified one of that scope does, and `README.md` lists it nowhere. **What breaks if this is wrong:** kept with its
+    `scope`, `to` and `code`, it would name a repository and an Address there that the publisher chose not to name,
+    because the Citation is broken.
   - **In the plan.** `--plan` and the `block` refusal put the foreign citations that leave the view in one group
     per scope, named by the scope and ordered with the other groups by count; the plan counts the open ones per
     scope, in no group.
