@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import Any
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/kb"
+SRC = Path(__file__).resolve().parents[2] / "src"
+"""The tree under test: the `src` of the checkout this file stands in."""
 TESSR = [sys.executable, "-m", "tessr"]
 """`tessr` as the suite runs it: the package this interpreter imports. Its folder leads `PATH`, where the commit hook
 `tessr init` installs finds `tessr`."""
@@ -143,10 +145,13 @@ class Sandbox:
                            b"[protocol \"file\"]\n\tallow = always\n[advice]\n\tdetachedHead = false\n")
         kept = {name: os.environ[name] for name in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC")
                 if name in os.environ}
+        # PYTHONPATH names this tree's src: without it a `python -m tessr` the sandbox starts imports whichever tessr
+        # the interpreter's site directories hold, on a desk the editable install of another worktree, and a run from
+        # a second worktree judges the first one's code (support.world states the same for the processes it starts).
         self.env = {**kept, "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]]), "HOME": str(home),
                     "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8",
                     "PYTHONUTF8": "1", "GIT_AUTHOR_DATE": DATE, "GIT_COMMITTER_DATE": DATE,
-                    "TESSR_ENGINE_IDLE_SECONDS": "60"}
+                    "TESSR_ENGINE_IDLE_SECONDS": "60", "PYTHONPATH": str(SRC)}
 
     def run(self, cwd: Path, argv: list[str], check: bool = True) -> subprocess.CompletedProcess:
         done = subprocess.run(argv, cwd=cwd, env=self.env, capture_output=True, encoding="utf-8", timeout=SECONDS)
