@@ -7631,9 +7631,10 @@ tool called as AC-332 calls them:
   to `TASK`, `hint` of `JOB-1` answers `TASK-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
   of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
   prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
-- on the scoped fixture, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone does, and of
-  `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title, its anchor
-  among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built).
+- on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
+  `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
+  does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
+  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built).
 
 
 ## AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect
