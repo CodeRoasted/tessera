@@ -1,4 +1,4 @@
-# KBG-draft-2b6459-1 — Export a view
+# KBG-1 — Export a view
 
 A Knowledge base file is one view of your repository's numbered documents, written at one commit into one file that
 anyone can read without git, without Tessera's engine and without access to the repository. You decide what the view
