@@ -48,6 +48,17 @@ folder's trust file, and the engine's import runs it.
   code `tessr kb merge` runs, and serves the result from memory (ADR-30.2.6). A folder of one file is a merge of one
   part. On a refused input the command writes nothing; the import leaves out every file the refusal names, and names
   each in every answer's `knowledge_base.refused` (ADR-30.2.7).
+  *Amended* on 2026-12-14:
+  - **The import merges again until a merge holds.** It leaves out the files a refusal names, read from the
+    refusal's list of files, and merges the rest again, until a merge succeeds or no file is left. The merge checks
+    in one fixed order, so what is served is a function of the folder's bytes and its trust file.
+  - **A part refused alone is left out alone.** A part of a merged file refused for itself, by its signature, by its
+    date under `not_before`, or by a member, is left out and the file's other parts are served. Its item in
+    `knowledge_base.refused` is `{"file", "part", "code"}`, `part` the scope it holds in that file; a file refused
+    whole keeps `{"file", "code"}`. `tessr kb merge` still refuses such a folder whole.
+  - **A home that names no served part refuses the merge**, so a folder whose home part was left out serves
+    nothing. Served without its home, a bare argument the home part declared would resolve in another part, which is
+    the guess the home scope exists to prevent.
 - **The configuration is the folder's trust file**, `trust.toml`, held by whoever deploys or merges, never by a
   repository (ADR-30.2.7). It pins each team's key; renames a part with `[files."<name>"] scope`, or with
   `[files."<name>".parts.<scope>] scope` for a part of a merged file; keeps two parts of one identity with
@@ -194,10 +205,16 @@ it keeps its export's verdict.
 - **A scope no part has** is refused `E-KB-NO-PART`, "no part of this knowledge base has the scope <scope>", naming
   the parts' scopes. `E-KB-ABSENT` says the repository never allocated the Address or the view does not show it,
   which is false of a repository the merge does not hold.
-- **Every Address a tool returns is scoped** in a merged file, in `cites`, `citers`, `across`, `hint`, `lookup` and
-  `list`, and the instructions the door writes over an import add one sentence: "In a knowledge base of several repositories, cite
-  the scoped address a tool returned, never an address as the text writes it." The pointer-first sentence already
-  says to cite only what a tool returned; over a merged file it carries the scope.
+- **Every Address a tool returns is scoped** in a merged file, in `cites`, `citers`, `across`, `hint` and `list`.
+  *Amended* on 2026-12-14: every field of an answer whose value is an Address of a part is scoped, in every row that
+  returns one (`resolve`, `brief`, `cites`, `citers`, `list`, `find` and `hint`). The argument is echoed as it was
+  sent. A Citation keeps the form its part wrote it in, a foreign one included, and its binding in `across` names the
+  target by its scope in this merge. **Scopes appear where two parts or more are served.** With one part served,
+  an answer is the one its file gives served alone (ADR-30.2.6), with no scope, so that an import of one
+  repository answers as its clone does; a scoped argument is accepted either way.
+  Over two parts or more, the instructions the door writes over an import add one sentence: "In a knowledge base of
+  several repositories, cite the scoped address a tool returned, never an address as the text writes it." The
+  pointer-first sentence already says to cite only what a tool returned; over a merged file it carries the scope.
 - **`hint` over a merged file** names each item's part by its scope. A bare Address of a prefix several parts declare,
   with no home, gives one item of class `ambiguous`: its span and its candidates, with no title.
 - **Tessera's own first merge collides.** Both of its repositories declare the Global registry under the key
@@ -212,7 +229,12 @@ it keeps its export's verdict.
 
 - **Part-locality, the record's first MUST.** Every answer about a node of part P, from a merged file, equals byte for
   byte the answer of P's file served alone, outside two fields: `knowledge_base`, and `across`, which holds
-  everything other parts add, each item with its scope, under bounds of its own and a Truncation record of its own:
+  everything other parts add, each item with its scope, under bounds of its own and a Truncation record of its own.
+  *Amended* on 2026-12-14: each list of `across` is counted and cut on its own, under the answer's bound,
+  `max_results`, with its own Truncation record in `across`, and is read further as the answer's own lists are. No
+  request field sets it apart. `brief` carries `citers`, `bindings` and `also`; `citers` carries `citers` and `also`;
+  `cites` carries `bindings` and `also`; `resolve`, `list` and `find` carry `also`. `hint` answers about no single
+  part, and its item resolved through the home scope carries the other parts' scoped arguments as its own `also`:
   - `across.citers`: the foreign citations of other parts bound to the node `verified` or `verified-identical`, each
     with its verdict and, for the latter, both commits;
   - `across.bindings`: for each foreign Citation of the node, its verdict at the merge, with both commits where the
@@ -224,13 +246,27 @@ it keeps its export's verdict.
   out changes no byte about P outside `across`. The criterion is mechanical: for every tool and every Address, the
   merged answer less `knowledge_base` and `across` equals the single file's.
 - **Coordinates.** An answer about one part's node carries that part's commit as `coordinate`. An answer about no
-  single part (`hint`, `lookup`, `kinds`) carries the merged file's content identity, and `tree` accepts `default`, a
-  part's commit or the merged identity. Two replicas serving two merged files answer page 1 and page 2 of one list from
-  two files unless `tree` is passed: the User guide says so.
+  single part (`hint`, `kinds`, and `find` over every registry) carries the merged file's content identity, and `tree`
+  accepts `default`, a part's commit or the merged identity. *Amended* on 2026-12-14: for an answer about part P,
+  `tree` accepts `default`, P's commit, P's content identity and the merged identity, and another part's commit is
+  refused `E-KB-TREE`; for an answer about no single part, `default` and the merged identity.
+  Two replicas serving two merged files answer page 1 and page 2 of one list from two files unless `tree` is passed:
+  the User guide says so.
 - **`knowledge_base`** holds the merged file's `sha256` and `identity`, `merger_version`, `home`, and the parts the
   answer read, each with its scope, content identity, commit, date, fingerprint and `withholds`, never the whole
   table. `kinds` lists every part first, then every part's registries, each with its scope. A part's date is how old
   that repository's knowledge is. No answer states an age (ADR-30.2.6).
+  *Amended* on 2026-12-14:
+  - **`sha256` names a file the engine read, never one it built.** Over a folder of one file it is that file's
+    `sha256`; over a folder of several files no merged file exists and it is `null`, `identity` being the content
+    identity. A zip built to be hashed would cost a cold start about half a second over Tessera's own two parts, and
+    its deflated bytes depend on the zlib the platform links, so two replicas of one folder could stamp two values.
+  - **The same fields, one part or several.** `identity`, `merger_version` and `home` stand in every answer over an
+    import, of one file included (ADR-30.2.6).
+  - **`kinds` over two parts or more** answers `parts`, each part's scope, `exported_as`, content identity, commit,
+    date, fingerprint, publisher, `withholds` and `configuration`, then `registries`, each row with its `scope`, in
+    the parts' order. `find` with no registry plans over every part's registries in that order, each with its scope,
+    and a bare registry key several parts declare is refused `E-KB-AMBIGUOUS`.
 - **`withholds`** is the read parts' in an answer, and the instructions carry ADR-30.2.6's sentence when any part's is
   `true`.
 - **The import still judges nothing.** Every binding is the merge's. The engine reads each part through the seam of
@@ -242,7 +278,8 @@ it keeps its export's verdict.
 ### 2.6. Plugging and unplugging
 
 - **A part is left out by merging again without it.** Every Citation that bound into it becomes `unverified`,
-  `no-part`, and no byte about another part changes outside `across` (section 2.5).
+  `no-part`, and no byte about another part changes outside `across` (section 2.5). *Amended* on 2026-12-14: where
+  leaving it out leaves one part served, that part's answers lose their scope as well (section 2.4).
 - **A file is swapped by replacing it in the knowledge folder** and restarting the engine, or by importing another
   by hand (ADR-30.2.7). Every answer carries the
   merged file's identity and the identities of the parts it read, and `README.md` names each part's commit and date,
