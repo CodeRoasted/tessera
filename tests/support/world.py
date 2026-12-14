@@ -451,17 +451,24 @@ if "tessr.engine.engine" in _sys.orig_argv and _os.environ.get("TESSR_TEST_ENGIN
     _lock.try_lock(_start[0])
     if _os.environ.get("TESSR_TEST_ENGINE_SPAWN"):
         _os.remove(_os.path.join(_os.environ["TESSR_TEST_ENGINE_STARTS"], _os.environ["TESSR_TEST_ENGINE_SPAWN"]))
-    _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
-    _git = _os.path.join(_repo, ".git")
-    if _os.path.isfile(_git):
-        with open(_git, encoding="utf-8") as _file:
-            _git = _os.path.join(_repo, _file.read().split("gitdir:", 1)[1].strip())
-    _engine_lock = _os.path.join(_git, "tessera", "engine.lock")
+    if "--kb" in _sys.orig_argv:
+        import pathlib as _pathlib
+        import tessr.kb.kbfolder as _kbfolder
+        _folder = _pathlib.Path(_sys.orig_argv[_sys.orig_argv.index("--kb") + 1])
+        _engine_lock = str(_kbfolder.cache_dir(_folder, dict(_os.environ)) / "engine.lock")
+    else:
+        _repo = _sys.orig_argv[_sys.orig_argv.index("--repo") + 1]
+        _git = _os.path.join(_repo, ".git")
+        if _os.path.isfile(_git):
+            with open(_git, encoding="utf-8") as _file:
+                _git = _os.path.join(_repo, _file.read().split("gitdir:", 1)[1].strip())
+        _engine_lock = _os.path.join(_git, "tessera", "engine.lock")
     _try_lock = _lock.try_lock
 
     def _taken(fd):
         took = _try_lock(fd)
-        if took and _start and _os.path.samestat(_os.fstat(fd), _os.stat(_engine_lock)):
+        if (took and _start and _os.path.exists(_engine_lock)
+                and _os.path.samestat(_os.fstat(fd), _os.stat(_engine_lock))):
             _os.close(_start.pop())
         return took
 
@@ -471,7 +478,8 @@ elif _sys.orig_argv[1:3] == ["-m", "tessr"] and _os.environ.get("TESSR_TEST_ENGI
     _subprocess.Popen = _Spawned
 """
 """The head of every `sitecustomize` the tests write (`write_sitecustomize`): an engine process locks a file of its own
-under `ENGINE_STARTS_ENV`'s directory, `<pid>.lock`, before it runs and holds it until it takes its clone's engine lock,
+under `ENGINE_STARTS_ENV`'s directory, `<pid>.lock`, before it runs and holds it until it takes its engine lock, its
+clone's or, for an engine started `--kb`, its knowledge folder's under the user's cache directory (`kbfolder.cache_dir`),
 or exits having given up on it, so `World.stop_all` sees an engine whose start is in flight by the same liveness truth
 as the engine lock's (`held`). The record's descriptor is closed the moment the engine lock is taken, so a serving
 engine holds no descriptor of the harness's: a test that bounds its open files measures the engine alone. A `tessr`
@@ -1203,6 +1211,33 @@ def engines_left(root: Path) -> list[Path]:
             linked = git_dir / "gitdir"
             found.append(Path(linked.read_text("utf-8").strip()).parent if linked.is_file() else git_dir.parent)
     return sorted(found)
+
+
+def knowledge_engines_left(root: Path) -> list[Path]:
+    """The runtime directory of every knowledge folder's engine under `root` whose engine lock a live process holds, in
+    path order: `tessera/kb/<id>/engine.lock` under a user's cache directory (`kbfolder.cache_dir`, ADR-30.2.7), which
+    lies under `root` for every world's and every replay's home. Such an engine serves no clone, so `engines_left`,
+    which reads clones' git directories, never names it."""
+    found = []
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = sorted(name for name in subdirectories if name != "objects")
+        here = Path(directory)
+        if (here.parent.name == "kb" and here.parent.parent.name == "tessera" and "engine.lock" in files
+                and held(here / "engine.lock")):
+            found.append(here)
+    return sorted(found)
+
+
+def end_knowledge_engine(runtime: Path) -> None:
+    """The knowledge folder's engine whose runtime is `runtime` (`knowledge_engines_left`) ended by its pid, which its
+    `engine.json` names, and waited for until its engine lock is free, within `WAIT_SECONDS`: what serves no clone has
+    no worktree `tessr system engine stop` can be run in, and its folder is not named under its runtime."""
+    pid = json.loads((runtime / "engine.json").read_bytes())["pid"]
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + WAIT_SECONDS
+    while held(runtime / "engine.lock"):
+        assert time.monotonic() < deadline, f"the engine {pid} of {runtime} still held its lock {WAIT_SECONDS} s on"
+        time.sleep(0.01)
 
 
 SPEC_FORM = """

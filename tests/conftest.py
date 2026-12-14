@@ -20,7 +20,8 @@ from support.order import dealt
 from support.stacks import (pytest_addoption, pytest_configure, pytest_runtest_makereport,  # noqa: F401 -- pytest finds a hook by its name in conftest
                             pytest_runtest_protocol, pytest_unconfigure)
 from support.leaks import descriptors_under, threads_started_since
-from support.world import SRC, WAIT_SECONDS, World, engines_left, foreign_tessr, run_bounded
+from support.world import (SRC, WAIT_SECONDS, World, end_knowledge_engine, engines_left, foreign_tessr,
+                           knowledge_engines_left, run_bounded)
 from tessr.citations import identity
 
 pytest_plugins = ["support.reads", "support.shards"]
@@ -69,7 +70,12 @@ def no_engine_left(sandboxed_process, tmp_path_factory: pytest.TempPathFactory):
     for clone in left:
         run_bounded([sys.executable, "-m", "tessr", "system", "engine", "stop"], cwd=clone, capture_output=True,
                     env={**os.environ, "PYTHONPATH": str(SRC)})
-    assert not left, f"{len(left)} engines of test clones outlived the session: {[str(clone) for clone in left]}"
+    folders = knowledge_engines_left(tmp_path_factory.getbasetemp())
+    for runtime in folders:
+        end_knowledge_engine(runtime)
+    assert not left and not folders, (
+        f"{len(left)} engines of test clones and {len(folders)} of knowledge folders outlived the session: "
+        f"{[str(clone) for clone in left]} {[str(runtime) for runtime in folders]}")
 
 
 @pytest.fixture(scope="session", autouse=True)
