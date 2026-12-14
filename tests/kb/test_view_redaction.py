@@ -72,7 +72,7 @@ def test_remove_by_contrast_keeps_the_withheld_number_as_written_so_the_two_file
     assert b"ADR-17" in second.served("ADR-1") and first.members()["text.md"] != second.members()["text.md"]
 
 
-def test_a_withheld_address_or_name_in_a_code_span_refuses_the_redact_export_naming_its_place(exporter):
+def test_ac569_a_withheld_address_or_name_in_a_code_span_refuses_the_redact_export_naming_its_place(exporter):
     """A code span and a code block cite nothing, so no cut reaches what they hold: the residue gate refuses it under
     `redact`, the one policy that promises the reader learns nothing of a target; `remove` serves Addresses as plain
     words by design, and exports the same tree."""

@@ -281,25 +281,45 @@ OUTSIDE = "NOTES.md"
 
 def withheld_base(box: Sandbox) -> Path:
     """AC-569's first tree up to its history: the view fixture's entries, `ADR-1` writing the word `vault` in a
-    sentence, and `NOTES.md` citing `ADR-1` twice; every tree of a pair is a copy of it (`withheld_tree`)."""
+    sentence, and `NOTES.md` citing `ADR-1` on two lines; every tree of a pair is a copy of it (`withheld_tree`)."""
     clone = view_entries(box, "view")
     adr_1 = (clone / ADR_1).read_text("utf-8")
     box.write(clone / ADR_1, adr_1.replace("The inner part cites ADR-2 again.\n",
                                            "The inner part cites ADR-2 again.\nIts vault is a word.\n"))
-    box.write(clone / OUTSIDE, "# Notes\n\nADR-1 says it; ADR-1 says it twice.\n")
+    box.write(clone / OUTSIDE, "# Notes\n\nADR-1 says it.\nADR-1 says it twice.\n")
     box.commit_all(clone, "AC-569's first tree")
     box.push(clone)
     return clone
 
 
-def withheld_tree(base: Sandbox, root: Path, changes: tuple[str, ...]) -> str:
-    """The graph of a tree committed in a copy of `base`'s fixture (`withheld_base`) with `changes`, each one of
-    `WITHHELD_CHANGES`, made before the fixture's history (`view_history`) is written over it."""
+def copied(base: Sandbox, root: Path) -> tuple[Sandbox, Path]:
+    """A sandbox at `root` holding a copy of `base`'s fixture (`withheld_base`), its clone's remote the copy's."""
     box = Sandbox(root)
     for name in ("view.git", "view"):
         shutil.copytree(base.root / name, root / name, symlinks=True)
     clone = root / "view"
     box.git(clone, "remote", "set-url", "origin", str(root / "view.git"))
+    return box, clone
+
+
+def minted_graphs(base: Sandbox, root: Path) -> tuple[str, str]:
+    """AC-569's first tree's graph at its commit, then at the same commit after a mint in `tasks`, which writes the
+    Ledger and no committed byte."""
+    box, clone = copied(base, root)
+    try:
+        view_history(box, clone)
+        commit = box.git(clone, "rev-parse", "HEAD")
+        before = box.graph(clone, commit)
+        box.tessr(clone, "mint", "tasks", "Fourth task")
+        return before, box.graph(clone, commit)
+    finally:
+        box.stop()
+
+
+def withheld_tree(base: Sandbox, root: Path, changes: tuple[str, ...]) -> str:
+    """The graph of a tree committed in a copy of `base`'s fixture (`withheld_base`) with `changes`, each one of
+    `WITHHELD_CHANGES`, made before the fixture's history (`view_history`) is written over it."""
+    box, clone = copied(base, root)
     try:
         edited = {path: (clone / path).read_text("utf-8") for path in (ADR_2, OUTSIDE, "docs/lexicon.md")}
         for change in changes:

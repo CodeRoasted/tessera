@@ -13638,7 +13638,7 @@ On the view fixture, its `origin` a bare repository:
 
 ## AC-569 — What a view withholds changes no byte of its file, and a residue of it refuses the export
 
-Decided, not built: the contract of the second floor's export and import.
+Built in part on 2026-12-14: `tessr kb export`; each clause marked (decided, not built) is not.
 
 On the view fixture, `ADR-1` also writing the word `vault`, in lower case, in a sentence; a committed file `NOTES.md`
 that the Citation scope holds and no Registry does, citing `ADR-1` twice; with `public.toml` (`ADR-2` and `Vault`
@@ -13649,7 +13649,7 @@ withheld) and a view `all` (`include = ["*"]`):
   citers of `ADR-1` in `NOTES.md`; and adds a withheld `ADR-4` that `ADR-1` cites. Under `redact`, and under `remove`,
   the files of the two trees are equal byte for byte outside the stamp's `commit`, `configuration`, `committed` and
   `ledger_digest`; every changed thing is changed in at least one generated pair, and the generator's seed is printed;
-  *amended* on 2026-12-14 (decided, not built): each tree is committed in a clone of the fixture and its graph read by
+  *amended* on 2026-12-14: each tree is committed in a clone of the fixture and its graph read by
   the engine, never a graph the test rewrites, since the property holds of what a tree's graph carries, couplings the
   test's author did not foresee included; and the last change is a Citation of `ADR-1` added to `ADR-2`'s text, a
   citer the view withholds, in place of `ADR-4`, which `ADR-1` could cite only by changing its shown text, or, in the
@@ -13664,16 +13664,16 @@ withheld) and a view `all` (`include = ["*"]`):
   each of its citations' `range` as `null`, and every node of a root with no cut holds them; every node's
   `outside_citers` is `null` and `ADR-1`'s `resolve` holds no `followed_from`; under `all`, `ADR-1`'s `outside_citers`
   holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`; under `public.toml` every item of
-  `registries` holds `ledger` `null`, and under `all` its Registry's Ledger head (amended on 2026-12-14; decided, not
-  built); the non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
+  `registries` holds `ledger` `null`, and under `all` its Registry's Ledger head (amended on 2026-12-14); the
+  non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
   shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
   2026-12-14);
-- **`whole`**: under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds `true`; under `all`, every
-  node holds `true`;
+- **`whole`**: (decided, not built) under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds
+  `true`; under `all`, every node holds `true`;
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
-  commit; over the file, the coverage counts only nodes the file holds, `find` of `adr` with the words `secret plan`
-  answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
+  commit; (decided, not built) over the file, the coverage counts only nodes the file holds, `find` of `adr` with the
+  words `secret plan` answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
