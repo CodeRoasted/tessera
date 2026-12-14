@@ -14,6 +14,7 @@ Every day:
   check      find what is broken: files with no number, citations to nowhere
   fix        repair what check finds, or: renumber, confirm, name
   brief      everything the repository declares about an address or a name
+  find       search one registry by words, each hit in its entry
   status     the registries and their counters, or one registry's entries
   explain    what a word or an error code in tessr's output means
 
@@ -26,6 +27,7 @@ Now and then:
   draft      draft every act of a branch, shared only once validated
   registry   move a registry's files, or migrate them to a new form
   ledger     reset, purge or restore a ledger, once you type the registry's key
+  kb         export one view of the knowledge base at a commit, or print a file
   system     what editors, agents, shells, the commit hook and CI run
 
 tessr help --all lists every command; tessr <command> -h describes one.

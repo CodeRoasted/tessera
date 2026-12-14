@@ -866,6 +866,75 @@ CATALOG: dict[str, Code] = {
          "The argument of tessr brief is neither an Address nor a name the repository's Global registry "
          "declares, or the project declares no Global registry."),
         "docs/user-guide/004-brief.md#1-what-you-can-ask-for"),
+    "E-FIND-REGISTRY": Code(
+        EXIT_REFUSED,
+        (
+         "A query of tessr find names no Registry and is no plan, or names a second Registry, a key the "
+         "configuration does not declare, or a path. A query reads one declared Registry."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-FIELD": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find reads a name the Registry's Entry shape does not declare. A predicate "
+         "reads a declared field, state or superseded-by."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-VALUE": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find compares with a value its name cannot hold: one outside the declared "
+         "enum, no calendar date, an Address of a Registry the field's cites does not list, or no state."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-OP": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find uses an operator the kind of its name does not take."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-WHERE": Code(
+        EXIT_REFUSED,
+        (
+         "A predicate of tessr find is none of its three forms: a name, an operator and a value; a name "
+         "alone; or a name after an exclamation mark."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-SECTION": Code(
+        EXIT_REFUSED,
+        (
+         "A --section of tessr find names a section a closed Entry shape does not declare, or a filter of "
+         "the Document form is written for a Registry whose entries are table rows."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-PATTERN": Code(
+        EXIT_REFUSED,
+        (
+         "A pattern of tessr find is outside its dialect, or its expanded size passes 4096."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-RANGE": Code(
+        EXIT_REFUSED,
+        (
+         "A range of numbers of tessr find does not parse, or --offset, --max-results or --max-bytes is "
+         "outside its bounds."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-KIND": Code(
+        EXIT_REFUSED,
+        (
+         "A --kind of tessr find is none of entry, heading and item."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-ORDER": Code(
+        EXIT_REFUSED,
+        (
+         "An --order of tessr find is neither rank nor address, or asks for rank with no word to rank by."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-QUERY": Code(
+        EXIT_REFUSED,
+        (
+         "A query of tessr find holds words with --regex, --any with no word, an empty word, or an input "
+         "of the wrong type."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
+    "E-FIND-BUDGET": Code(
+        EXIT_REFUSED,
+        (
+         "The patterns of a query of tessr find would read more than its work budget allows: the bytes "
+         "each would read, times its expanded size, pass 67108864. It is refused before any pattern is "
+         "matched."),
+        "docs/user-guide/004-brief.md#5-searching-a-registry-by-words"),
     "E-LSP-RENAME": Code(
         EXIT_REFUSED,
         (
@@ -1087,6 +1156,42 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         "tessr setup clear was applied with a digest other than the plan computed again now: something changed since the plan.",
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
+    "E-KB-POLICY": Code(
+        EXIT_REFUSED,
+        "The view policy file, or the view it names, is not one tessr kb export writes: a key, a string or a policy it cannot read. Correct the view as the message says.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-TREE": Code(
+        EXIT_REFUSED,
+        "A knowledge base file is exported at a commit, and the tree named is none. Export the default branch, HEAD or a commit.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-CHECK": Code(
+        EXIT_REFUSED,
+        "tessr check refuses the commit exported, so no file is written. Run the check it names and fix what it finds.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-IDENTITY": Code(
+        EXIT_REFUSED,
+        "The repository has no fingerprint, so its knowledge base file could not name it. Create it with tessr system identity.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-SCOPE": Code(
+        EXIT_REFUSED,
+        "A scope the view keeps open was never fetched, so its citations could never bind. Fetch it, or take it out of the view's open list.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-DANGLING": Code(
+        EXIT_REFUSED,
+        "Citations leave a view whose policy is block, so no file is written. Each is listed: include their targets, or choose another policy.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-RESIDUE": Code(
+        EXIT_REFUSED,
+        "What the view withholds stands in shown text where no cut reaches it, so no file is written. Each place is listed: rewrite it, or widen the view.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-MEMBER": Code(
+        EXIT_REFUSED,
+        "The file is not a knowledge base file: it cannot be read, is no zip archive, or its members are not the five in order. Name the file tessr kb export wrote.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-FORMAT": Code(
+        EXIT_REFUSED,
+        "The knowledge base file is of a format this build does not read. Read it with a tessr that reads it, or export it again.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
 }
 
 
@@ -1337,12 +1442,15 @@ def _named(item: dict[str, Any]) -> str:
 
 class TesseraError(Exception):
     """A refusal carrying one diagnostic, or a list for validation; `extra`, what the answer holds beside `error`
-    (a history read's report under `history`, ADR-5.2)."""
+    (a history read's report under `history`, ADR-5.2); `listing`, the lines a refusal that lists what it refuses
+    prints after its message, whose `--json` answer holds that list in `extra` (ADR-30.2.5)."""
 
-    def __init__(self, diagnostics: Diagnostic | list[Diagnostic], extra: dict[str, Any] | None = None):
+    def __init__(self, diagnostics: Diagnostic | list[Diagnostic], extra: dict[str, Any] | None = None,
+                 listing: str = ""):
         self.is_list = isinstance(diagnostics, list)
         self.diagnostics = diagnostics if isinstance(diagnostics, list) else [diagnostics]
         self.extra = extra or {}
+        self.listing = listing
         super().__init__("\n".join(diag.render() for diag in self.diagnostics))
 
     @property

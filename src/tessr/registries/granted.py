@@ -10,12 +10,22 @@ key. Every day is a function of the commits, never of the clock."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from ..config.config import Registry
 from ..documents.rows import read_rows
 from ..foundation.gitio import Git
 from .ledger import Row, utc_day
 
 _ZERO = frozenset({"0" * 40, "0" * 64})
+
+
+def committer_instant(git: Git, commit: str) -> str:
+    """`commit`'s committer date in UTC, to the second, `YYYY-MM-DDTHH:MM:SSZ` (ADR-30.2.1): the commit's own claim,
+    whatever offset it was written with, read from the object alone, so no clock and no time zone of the reader's
+    enters it."""
+    seconds = int(git.check("--no-replace-objects", "show", "-s", "--format=%ct", commit).text.strip())
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def committer_day(git: Git, commit: str) -> str:
