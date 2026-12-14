@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import json
 import tomllib
+from collections import Counter
 from pathlib import Path
 
-from support.world import World, local_repo_with, write_lf
+from support.world import SRC, World, local_repo_with, path_first, write_lf, write_sitecustomize
 
 P = "ADR"
 CONFIG = ".tessera/registries.toml"
@@ -275,3 +276,82 @@ def test_ac542_setup_detect_proposes_the_include_with_its_evidence_line(world):
     assert "  include [index.md]: docs/design/index.md: 3 labelled headings, 1 link from another file" in lines, \
         shown(detected)
 
+
+
+PARSE_SHIM = '''import os
+
+from tessr.documents import markdown
+from tessr.foundation.lock import exclusive
+from tessr.foundation.runtime import BINARY
+
+_log = os.environ["TESSR_TEST_PARSE_LOG"]
+_parse = markdown._BlockParser.parse
+
+
+def _logged(self):
+    """Each markdown parse, one line holding the document's first line, appended under the log's lock: O_APPEND alone
+    interleaves writers on Windows. The block parser's method, looked up on each parse, so a module that bound
+    `markdown.parse` before this ran is counted too."""
+    fd = os.open(_log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | BINARY)
+    try:
+        with exclusive(fd):
+            os.write(fd, (self.source[0].text if self.source else "").encode("utf-8") + b"\\n")
+    finally:
+        os.close(fd)
+    return _parse(self)
+
+
+markdown._BlockParser.parse = _logged
+'''
+"""Logs every markdown parse a `tessr` process makes, the engine's among them, to `TESSR_TEST_PARSE_LOG`."""
+
+
+def test_ac539_a_repeated_plan_parses_no_file_its_evidence_read_and_prints_the_same_bytes(world, tmp_path):
+    """A draft records what it read of each file in the derived index (`evidence`), so `init --plan` run again on the
+    same bytes, by the engine that ran the first or by a fresh one reading the index, parses none of the files it read
+    only for their evidence: the citation table reads its own record of each. Before the record, every repeated plan
+    parsed every markdown file of the tree again (ethereum/EIPs at 05c188b0: 5.69 s warm before, 6.87 s after). The
+    folder the plan declares is still read for its proposed form, so this fixture's other files carry a heading of
+    their own, `# Journal`, and none of them may be parsed again: among them two files of the same bytes in two
+    folders, whose links resolve apart, and a folder judged as it stands, whose root titles the plan reads."""
+    journal = {f"docs/journal/{name}.md": f"# Journal of {name}\n\nSee {P}-0002.\n" for name in ("alpha", "beta", "gamma")}
+    journal.update({path: f"# Journal copy\n\nSee [{P} 5](../decisions/0005-r5.md).\n"
+                    for path in ("docs/copy.md", "docs/journal/copy.md")})
+    journal.update({f"EIPS/eip-{n}.md": f"# Journal proposal {n}\n\nText.\n" for n in range(1, 4)})
+    repo = clone_of(world, {**ac539_files([2, 3, 4], True), **journal})
+    shim, log = tmp_path / "parse-shim", tmp_path / "parses.log"
+    write_sitecustomize(shim, PARSE_SHIM)
+    env = {"PYTHONPATH": path_first(shim, str(SRC)), "TESSR_TEST_PARSE_LOG": str(log)}
+    world.tessr(repo, "system", "engine", "stop")
+
+    def planned() -> tuple[str, list[str]]:
+        log.unlink(missing_ok=True)
+        result = world.tessr(repo, "init", "--plan", env=env)
+        assert result.code == 0, shown(result)
+        return result.out, log.read_text("utf-8").splitlines() if log.exists() else []
+
+    def again(parsed: list[str]) -> list[str]:
+        return [line for line in parsed if line.startswith("# Journal") or line == "# Notes"]
+
+    first, cold = planned()
+    assert len(again(cold)) == 9, f"the first plan parses each of the nine evidence files once: {cold}"
+    assert "2 links name a file of docs/decisions" in first, f"a link is read from its own file's folder:\n{first}"
+    assert "EIPS: 3 numbered documents" in first, f"the EIPS folder is judged as it stands:\n{first}"
+    repeated, warm = planned()
+    assert repeated == first, f"the repeated plan printed other bytes:\n{first}\n---\n{repeated}"
+    assert again(warm) == [], f"the repeated plan, same engine, parsed again {again(warm)}; every parse: {warm}"
+    world.tessr(repo, "system", "engine", "stop")
+    fresh, restarted = planned()
+    assert fresh == first, f"a fresh engine's plan printed other bytes:\n{first}\n---\n{fresh}"
+    assert again(restarted) == [], (f"a fresh engine's repeated plan parsed again {again(restarted)}; every parse: "
+                                    f"{restarted}")
+    changed = ac539_files([2, 3], False)["docs/notes.md"]
+    write_lf(repo / "docs/notes.md", changed)
+    world.git(repo, "commit", "-qam", "notes changed")
+    edited, reparsed = planned()
+    carried = Counter(text.split("\n", 1)[0] for path, text in journal.items()) + Counter(["# Notes"])
+    assert "# Notes" in again(reparsed) and Counter(again(reparsed)) <= carried, (
+        f"the changed file is parsed again, and no evidence file twice: {reparsed}")
+    other = clone_of(world, {**ac539_files([2, 3], False), **journal}, "corpus-two")
+    assert edited == plan(world, other).out.replace("corpus-two", "corpus"), (
+        f"the plan of the changed bytes is not a fresh clone's:\n{edited}")

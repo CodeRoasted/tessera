@@ -544,19 +544,31 @@ class Allocator:
             floors = list(self.floors(whole=True).values()) if floors is None else floors
             if not looked:
                 cleared, looked = ledger.cleared_at(self.git, self.remote), True
-            if self._purged(registry, seen, floors) or self._cleared(registry, seen, cleared):
+            if self._purged(registry, seen, marks[registry]["counter"], floors) or self._cleared(registry, seen,
+                                                                                                  cleared):
                 purged.append(registry)
                 continue
             raise ConvergenceRefusal(self._regression(registry, seen, head, gone), registry)
         return purged
 
-    def _purged(self, registry: str, seen: str, floors: list[ledger.Floor]) -> bool:
+    def _purged(self, registry: str, seen: str, counter: int, floors: list[ledger.Floor]) -> bool:
+        """Whether a floor records the purge of `registry`'s Ledger at the last-seen head `seen` or at a descendant of
+        it, `counter` the counter this clone's mark records at `seen`. A purge whose deleted head this clone never
+        fetched, as when the Ledger moved on after this clone last saw it and was purged since, cannot be placed by
+        ancestry: it covers `seen` when its line records a counter at or above `counter`, since every number `seen`
+        granted is then at or below the floor, which every later declaration of the prefix starts above (ADR-13.2).
+        Refused instead, the clone could only be told to push `seen` back, which recreates the purged Ledger."""
         for floor in floors:
-            for key, deleted, _, _ in floor.purged:
+            for key, deleted, purged_at, _ in floor.purged:
                 if key != registry:
                     continue
-                if deleted == seen or (self.git.has_commit(seen) and self.git.has_commit(deleted)
-                                       and self.git.is_ancestor(seen, deleted)):
+                if deleted == seen:
+                    return True
+                if not self.git.has_commit(deleted):
+                    if counter <= purged_at:
+                        return True
+                    continue
+                if self.git.has_commit(seen) and self.git.is_ancestor(seen, deleted):
                     return True
         return False
 

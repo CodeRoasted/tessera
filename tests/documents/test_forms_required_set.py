@@ -148,8 +148,8 @@ def test_ac530_one_required_token_rule_names_its_syntax_unescaped(world):
 TWO = TITLE + "\n## 1. Terms\n\n### 1.1 Scope\n"
 LABELS = f"{CONFIG}#registries.specs.document.labels"
 REPAIR_NEXT = "repair .tessera/registries.toml and land it: the commit hook judges a repair by its own configuration"
-"""The `next:` of the same rule broken on the default branch, which `check` reads once the working tree's
-configuration is readable: a semantic break leaves it readable (`config.unreadable`)."""
+"""The `next:` of a rule broken on the default branch and held right, or broken otherwise, in the working tree
+(ADR-8.2, AC-381): that refusal is located at the default branch's ref."""
 OUTSIDE_NEXT = ("add required = true to this rule, or remove required from every heading rule of "
                 "registries.specs.document")
 
@@ -177,13 +177,25 @@ def config_findings(world, repo: Path, *argv: str) -> tuple[int, list[tuple[str,
 
 @pytest.mark.parametrize("second", [None, "false"], ids=["not-written", "written-false"])
 def test_ac531_a_heading_rule_outside_the_required_set_is_refused_at_that_rule(world, second):
+    """The working tree holds the default branch's file: the one defect is stated once, at the tree (ADR-8.2)."""
     repo = unconverged(world, registries(rule(*DOT), rule(*SPACE, required=second)))
     expected = [("E-CONFIG-SEMANTIC", f"{LABELS}[1]", OUTSIDE_NEXT)]
-    landed = [("E-CONFIG-SEMANTIC", f"main:{LABELS}[1]", REPAIR_NEXT)]
-    for argv, findings in ((("setup", "validate"), expected), (("check",), expected + landed)):
+    for argv in (("setup", "validate"), ("check",)):
         code, found, result = config_findings(world, repo, *argv)
-        assert (code, found) == (1, findings), f"{argv}: {shown(result)}"
+        assert (code, found) == (1, expected), f"{argv}: {shown(result)}"
         assert "E-FORM-LABEL" not in result.out + result.err, f"{argv}: {shown(result)}"
+    plain = world.tessr(repo, "check")
+    assert plain.code == 1 and plain.err.count("error[E-CONFIG-SEMANTIC]") == 1, shown(plain)
+
+
+def test_ac531_a_rule_the_default_branch_breaks_otherwise_is_its_own_finding_at_its_ref(world):
+    """A working tree that breaks another rule than the default branch: each defect stated, the tree's at its own key,
+    the default branch's at its ref (ADR-8.2, AC-381): only a defect both hold is stated once."""
+    repo = unconverged(world, registries(rule(*DOT), rule(*SPACE, required=None), rule(*COLON)))
+    world.write_config(repo, registries(rule(*DOT), rule(*SPACE), rule(*COLON, required=None)), remote="")
+    code, found, result = config_findings(world, repo, "check")
+    assert (code, found) == (1, [("E-CONFIG-SEMANTIC", f"{LABELS}[2]", OUTSIDE_NEXT),
+                                 ("E-CONFIG-SEMANTIC", f"main:{LABELS}[1]", REPAIR_NEXT)]), shown(result)
 
 
 def test_ac531_each_rule_outside_the_set_is_its_own_finding_in_index_order(world):
