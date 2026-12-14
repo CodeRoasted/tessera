@@ -13751,11 +13751,11 @@ withheld) and a view `all` (`include = ["*"]`):
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
   the words `secret plan` written in a sentence of `ADR-1` export, and stay;
 - (amended on 2026-12-14; decided, not built) on a copy of the fixture whose Registry `adr` holds each Entry as the
-  `README.md` of its folder, `ADR-2`'s folder `docs/adr/ADR-2-secret`, and `ADR-1` linking the shown `ADR-3`'s
-  `README.md` by path: the words `README.md` in a sentence of `ADR-1`, and that link, export; a link
-  `[x](ADR-2-secret/)`, a link `[x](ADR-2-secret/README.md#y)` and a link to
-  `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md`, each unjudged, each refuse the export
-  `E-KB-RESIDUE`, and `[x](OLD-ADR-2-secret/)` does not.
+  `README.md` of its folder, `ADR-2`'s folder `docs/adr/ADR-2-secret`: the words `README.md` in a sentence of
+  `ADR-1`, a link to `ADR-1`'s own `README.md`, an `href` to its own folder and a link to the repository's
+  `README.md` export; in `ADR-1`, a link `[x](../ADR-2-secret/)`, a link `[x](../ADR-2-secret/README.md#y)` and a
+  link to `https://example.org/acme/app/blob/main/docs/adr/ADR-2-secret/README.md` each refuse the export
+  `E-KB-RESIDUE`, naming the destination as written, and `[x](../OLD-ADR-2-secret/)` does not.
 
 ## AC-570 — An import refuses a file that requires what it does not understand, and an exporter writes no key it does not know
 
