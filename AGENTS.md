@@ -23,6 +23,7 @@ This repository's numbered documents are managed by Tessera (`tessr`).
 | `adr` | `ADR` | Architecture decision records | `docs/adr` |
 | `cases` | `UC` | User cases | `src/tessr/manual/cases` |
 | `examples` | `EX` | Command examples | `src/tessr/manual/examples` |
+| `kb-guide` | `KBG` | Knowledge base guide | `docs/kb-guide` |
 | `rulings` | `RUL` | Rulings | `docs/rulings.md` |
 | `user-guide` | `UG` | User guide | `docs/user-guide` |
 | `user-guide-depth` | `UGD` | User guide in depth | `docs/user-guide-depth` |

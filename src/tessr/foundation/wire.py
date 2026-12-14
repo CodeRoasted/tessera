@@ -211,6 +211,7 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/init", EFFECT),
     Endpoint("POST", "/v1/converge", EFFECT),
     Endpoint("POST", "/v1/relink", EFFECT),
+    Endpoint("POST", "/v1/identity", EFFECT),
     Endpoint("POST", "/v1/index", EFFECT),
     Endpoint("POST", "/v1/hooks", EFFECT),
     Endpoint("POST", "/v1/draft", EFFECT),
@@ -310,6 +311,11 @@ VIEW_PREFIXES = (FETCHED_PREFIX, FETCHED_RESET_PREFIX, FETCHED_FLOOR_PREFIX, FET
 """Where a clone holds its view of a remote (ADR-2.2): the ledgers, the reset refs, the floors and the clear's witness,
 each under `<prefix><remote>`; a `fetch` value whose destination starts with one is a line of Tessera's
 (`registries.fetchlines`)."""
+
+
+FETCHED_IDENTITY_PREFIX = "refs/tessera/fetched-identity/"
+"""Where a clone holds its view of a remote's fingerprint (ADR-30.2.1), `<prefix><remote>`: no part of the Ledger view,
+so no line of git's fetch configuration brings it; `tessr system fetch` and `tessr system identity` do."""
 
 
 def refspec_destination(value: str) -> str:

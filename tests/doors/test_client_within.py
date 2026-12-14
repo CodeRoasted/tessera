@@ -1,12 +1,13 @@
 """`Client.within`, the hook door's one request (ADR-22.2.4, AC-203 as amended, AC-559): it waits for an engine within
 its deadline, and says why no answer came, `STARTING`, `LATE` or `UNREACHABLE`. Against a scripted fake of the
-engine, so what the fake answers decides the outcome and the deadline only bounds the wait."""
+engine, so what the fake answers decides the outcome. A case whose engine is looked at until the deadline reads it on
+`Clock`, which only the waits between two looks move: the deadline then falls between two looks, never inside one,
+whatever the machine's load."""
 
 from __future__ import annotations
 
 import json
 import os
-import threading
 import time
 
 import pytest
@@ -40,27 +41,81 @@ def within(repo, seconds: float = DEADLINE_SECONDS) -> tuple[object, float]:
     return outcome, time.monotonic() - started
 
 
-def test_an_engine_of_another_build_is_asked_to_stop_once(world):
+STEP_SECONDS = WAIT_SECONDS / 4
+"""How far `Clock` moves at each wait between two looks."""
+CLOCKED_SECONDS = WAIT_SECONDS
+"""The deadline a case on `Clock` gives: four looks, the deadline reached by the fourth wait. Every socket operation
+of a look then waits at most the time left, at least `STEP_SECONDS`: a bound on a defect, never a condition of a
+pass."""
+
+
+class Clock:
+    """`Client.within`'s clock, read in place of the `time` module of `tessr.doors.client`: `monotonic()` reads `now`,
+    which only a wait between two looks moves (`_Waker.pause`, `clock`), by `STEP_SECONDS` each. A look, its request
+    and its answer, takes no time on it, so the deadline falls between two looks: on the real clock a machine slow
+    enough put it inside the last one, which turned the answer still to come into `LATE`, and the client's hang-up at
+    its deadline into an error of the fake. `at` runs a change once `now` reaches an instant, between two looks too."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.due: list[tuple[float, object]] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.advance(seconds)
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+        for instant, change in [entry for entry in self.due if entry[0] <= self.now]:
+            self.due.remove((instant, change))
+            change()
+
+    def at(self, instant: float, change) -> None:
+        self.due.append((instant, change))
+
+
+@pytest.fixture
+def clock(monkeypatch) -> Clock:
+    """`Client.within`, and this file's `within`, reading `Clock`. A wait between two looks asks the real clock for no
+    time (`POLL_SECONDS` 0: what it watches is read, not waited for) and moves `Clock` by `STEP_SECONDS`, whether it
+    watches a connection or not, so a look that finds nothing new can never repeat with the clock standing still."""
+    clock = Clock()
+    pause = client_module._Waker.pause
+
+    def paused(waker) -> None:
+        pause(waker)
+        clock.advance(STEP_SECONDS)
+
+    monkeypatch.setattr(client_module, "time", clock)
+    monkeypatch.setattr(client_module, "POLL_SECONDS", 0.0)
+    monkeypatch.setattr(client_module._Waker, "pause", paused)
+    monkeypatch.setitem(globals(), "time", clock)
+    return clock
+
+
+def test_an_engine_of_another_build_is_asked_to_stop_once(world, clock):
     """An engine whose `engine.json` names another build is sent `shutdown` once, never the prompt; while it keeps
     its lock no engine is started, and at the deadline the outcome is `STARTING`."""
     repo = world.repo("repo")
     engine = Scripted(repo, OTHER_BUILD, [WHOLE] * LOOKS)
     try:
-        outcome, took = within(repo)
+        outcome, took = within(repo, CLOCKED_SECONDS)
     finally:
         engine.stop()
     assert outcome == STARTING, outcome
     assert engine.paths == ["/v1/shutdown"], f"asked {engine.paths}: the stop is sent once and the prompt never"
-    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
 
 
-def test_an_answer_saying_another_build_asks_the_engine_to_stop_once(world):
+def test_an_answer_saying_another_build_asks_the_engine_to_stop_once(world, clock):
     """An engine that answers the prompt `E-ENGINE-VERSION` is sent `shutdown` once; the prompt is sent again at each
     look, the stop never again, and at the deadline the outcome is `STARTING`."""
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [VERSION, WHOLE] + [VERSION] * LOOKS)
     try:
-        outcome, _ = within(repo)
+        outcome, _ = within(repo, CLOCKED_SECONDS)
     finally:
         engine.stop()
     assert outcome == STARTING, outcome
@@ -68,18 +123,39 @@ def test_an_answer_saying_another_build_asks_the_engine_to_stop_once(world):
     assert engine.paths.count("/v1/shutdown") == 1, f"the stop was sent more than once: {engine.paths}"
 
 
-def test_an_engine_that_is_stopping_is_looked_at_again(world):
+def test_an_engine_that_is_stopping_is_looked_at_again(world, clock):
     """An engine that answers that it is stopping is asked again at the next look, never answered; at the deadline the
     outcome is `STARTING`."""
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [STOPPING] * LOOKS)
     try:
-        outcome, took = within(repo)
+        outcome, took = within(repo, CLOCKED_SECONDS)
     finally:
         engine.stop()
     assert outcome == STARTING, outcome
     assert len(engine.paths) >= 2 and set(engine.paths) == {"/v1/hint"}, engine.paths
-    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+
+
+def test_a_deadline_that_passes_before_the_request_is_sent_is_no_late_answer(world, clock, monkeypatch):
+    """The deadline passes inside a look, after the engine's record is read and before the request is sent: no
+    request was sent, so no answer is late, and the outcome is `STARTING` (ADR-22.2.4); nothing is sent."""
+    repo = world.repo("repo")
+    engine = Scripted(repo, build_digest(), [WHOLE] * LOOKS)
+    real = Client.endpoint
+
+    def read_as_the_deadline_passes(self):
+        record = real(self)
+        clock.now += CLOCKED_SECONDS
+        return record
+
+    monkeypatch.setattr(Client, "endpoint", read_as_the_deadline_passes)
+    try:
+        outcome, _ = within(repo, CLOCKED_SECONDS)
+    finally:
+        engine.stop()
+    assert outcome == STARTING, f"a deadline passed before the request was sent gave {outcome!r}"
+    assert engine.paths == [], f"asked {engine.paths} past the deadline"
 
 
 def read_past_the_deadline(monkeypatch) -> None:
@@ -116,31 +192,31 @@ def test_an_answer_read_past_the_deadline_is_classified_before_it_is_late(world,
     assert took >= DEADLINE_SECONDS, f"returned {took:.3f} s in, before its deadline"
 
 
-def test_a_request_not_sent_is_sent_again(world):
+def test_a_request_not_sent_is_sent_again(world, clock):
     """A connection the engine closes before its go-ahead is a request not sent: it is sent again at the next look,
     and at the deadline the outcome is `STARTING`."""
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [Before("close")] * LOOKS)
     try:
-        outcome, _ = within(repo)
+        outcome, _ = within(repo, CLOCKED_SECONDS)
     finally:
         engine.stop()
     assert outcome == STARTING, outcome
     assert len(engine.paths) >= 2, f"the request not sent was not sent again: {engine.paths}"
 
 
-def test_an_answer_lost_is_late_at_once(world):
+def test_an_answer_lost_is_late_at_once(world, clock):
     """An answer whose connection ends before its last byte is `LATE`, at once: the engine took the prompt and did not
     answer it, and the request is not sent again."""
     repo = world.repo("repo")
     engine = Scripted(repo, build_digest(), [CUT] * LOOKS)
     try:
-        outcome, took = within(repo)
+        outcome, took = within(repo, CLOCKED_SECONDS)
     finally:
         engine.stop()
     assert outcome == LATE, outcome
     assert engine.paths == ["/v1/hint"], engine.paths
-    assert took < DEADLINE_SECONDS, f"took {took:.3f} s: it waited for the deadline after the answer was lost"
+    assert took < CLOCKED_SECONDS, f"took {took:.3f} s: it waited for the deadline after the answer was lost"
 
 
 def test_an_answer_within_the_deadline_is_returned(world):
@@ -153,7 +229,7 @@ def test_an_answer_within_the_deadline_is_returned(world):
     assert outcome == (200, {"answered": True}), outcome
 
 
-def test_an_engine_starting_that_names_no_endpoint_yet_is_waited_for(world):
+def test_an_engine_starting_that_names_no_endpoint_yet_is_waited_for(world, clock):
     """The engine lock held with no `engine.json`, an engine starting: no other engine is started, and at the deadline
     the outcome is `STARTING`."""
     repo = world.repo("repo")
@@ -162,12 +238,12 @@ def test_an_engine_starting_that_names_no_endpoint_yet_is_waited_for(world):
     fd = open_lock(lock)
     assert try_lock(fd)
     try:
-        outcome, took = within(repo)
+        outcome, took = within(repo, CLOCKED_SECONDS)
     finally:
         unlock(fd)
         os.close(fd)
     assert outcome == STARTING, outcome
-    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
     assert world.engine_starts() == [], "an engine was started while the lock was held"
 
 
@@ -232,7 +308,7 @@ def test_another_refusal_of_the_start_propagates(world, monkeypatch):
     assert [diagnostic.code for diagnostic in raised.value.diagnostics] == ["E-CONFIG-ENV"], raised.value
 
 
-def test_an_engine_that_does_not_prove_its_key_is_unreachable_at_the_deadline(world):
+def test_an_engine_that_does_not_prove_its_key_is_unreachable_at_the_deadline(world, clock):
     """An engine record whose engine answers without proving the key it names (`Unproven`, UG-21.1) is looked at
     again until the deadline, never answered, and is then `UNREACHABLE`: it is not this clone's engine."""
     repo = world.repo("repo")
@@ -241,44 +317,42 @@ def test_an_engine_that_does_not_prove_its_key_is_unreachable_at_the_deadline(wo
     write_endpoint(engine.endpoint, json.dumps({**record, "key": "7c" * 32}))
     assert KEY != "7c" * 32
     try:
-        outcome, took = within(repo)
+        outcome, took = within(repo, CLOCKED_SECONDS)
     finally:
         engine.stop()
     assert outcome == UNREACHABLE, outcome
-    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
     assert len(engine.paths) >= 2 and set(engine.paths) == {"/v1/hint"}, engine.paths
 
 
-def test_an_engine_record_that_names_no_key_is_unreachable_at_the_deadline(world):
+def test_an_engine_record_that_names_no_key_is_unreachable_at_the_deadline(world, clock):
     """An engine record that names no key, an earlier build's, is a peer that does not prove the key (`keyed`): with its
     lock held to the deadline, the outcome is `UNREACHABLE`, and no engine is started."""
     repo = world.repo("repo")
     fd = held_lock(repo)
     write_endpoint(repo / ".git/tessera/engine.json", json.dumps({"pid": 0, "port": 1, "api": 1}))
     try:
-        outcome, took = within(repo)
+        outcome, took = within(repo, CLOCKED_SECONDS)
     finally:
         unlock(fd)
         os.close(fd)
     assert outcome == UNREACHABLE, outcome
-    assert took >= DEADLINE_SECONDS, f"gave up {took:.3f} s in, before its deadline"
+    assert took >= CLOCKED_SECONDS, f"gave up {took:.3f} s in, before its deadline"
     assert world.engine_starts() == [], "an engine was started while the lock was held"
 
 
-def test_only_the_last_look_says_unreachable(world):
+def test_only_the_last_look_says_unreachable(world, clock):
     """A record that names no key, then none while the lock stays held, an engine starting: the last look decides, and
     at the deadline the outcome is `STARTING`."""
     repo = world.repo("repo")
     fd = held_lock(repo)
     endpoint = repo / ".git/tessera/engine.json"
     write_endpoint(endpoint, json.dumps({"pid": 0, "port": 1, "api": 1}))
-    removal = threading.Timer(DEADLINE_SECONDS / 3, endpoint.unlink)
-    removal.start()
+    clock.at(CLOCKED_SECONDS / 3, endpoint.unlink)
     try:
-        outcome, _ = within(repo)
+        outcome, _ = within(repo, CLOCKED_SECONDS)
     finally:
-        removal.join(WAIT_SECONDS)
         unlock(fd)
         os.close(fd)
     assert outcome == STARTING, outcome
-    assert not removal.is_alive(), f"the record's removal had not run {WAIT_SECONDS} s after the deadline"
+    assert not endpoint.exists() and not clock.due, "the record was not removed before the deadline"

@@ -132,6 +132,10 @@ CAPITAL = re.compile(r"\b(?:Address(?:es)?|Citations?)\b")
 CATALOGUE = "foundation/errors.py"
 """The file of the catalogue, whose explanations `tessr explain` prints: prose, where a declared name takes its capital
 as it does in the guide (ADR-23.2.5.1)."""
+README = "kb/readme.py"
+"""The file of the paragraphs a Knowledge base file's `README.md` carries for the agent that reads it (ADR-30.2.3):
+prose too, where a declared name takes its capital."""
+PROSE = frozenset({CATALOGUE, README})
 
 
 def strings(path: Path) -> list[tuple[int, str]]:
@@ -152,10 +156,11 @@ def capitals(path: Path) -> list[tuple[int, str]]:
 def test_no_message_writes_address_or_citation_with_a_capital():
     """A message writes "address" and "citation" in lower case, as it writes "registry", "ledger" and "entry": one
     case for one word, whichever refusal says it. The catalogue's explanations are prose and keep the capital, which
-    the scan must find there: it reads them."""
+    the scan must find there, as in the paragraphs of a Knowledge base file's `README.md`: it reads them."""
     found = {path.relative_to(SOURCE).as_posix(): capitals(path) for path in sorted(SOURCE.rglob("*.py"))}
-    assert len(found) > 60 and found[CATALOGUE], f"the scan read {len(found)} files and {CATALOGUE} holds no capital"
-    assert [f"tessr/{file}:{line}: {text!r}" for file, places in found.items() if file != CATALOGUE
+    assert len(found) > 60 and all(found[file] for file in PROSE), \
+        f"the scan read {len(found)} files and one of {sorted(PROSE)} holds no capital"
+    assert [f"tessr/{file}:{line}: {text!r}" for file, places in found.items() if file not in PROSE
             for line, text in places] == []
 
 
