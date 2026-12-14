@@ -19,11 +19,15 @@ code span or a code block, is a residue the export refuses."""
 from __future__ import annotations
 
 import bisect
+import html
 import re
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
+from ..documents.destinations import resolve
+from ..documents.markdown import parse, written_links
 from ..foundation.wire import ledger_digest
 from .container import KEYS
 from .policy import STATES_CARDED, Selection
@@ -68,11 +72,11 @@ class Leaving:
 
 @dataclass(frozen=True)
 class Residue:
-    """What a view withholds standing in shown text where no cut reaches it (ADR-30.2.5's residue gate): a withheld
-    node's file name as a literal no Citation covers, a title a cut stands in whose words its heading line does not
-    hold, so that it cannot be cut, or under `redact` a token naming a withheld node; the shown root, its file, the line
-    in that file, and the literal. A token in a member other than `text.md` names the member in place of the root, and
-    no file."""
+    """What a view withholds standing in shown text where no cut reaches it (ADR-30.2.5's residue gate): a destination
+    no Citation covers that names a withheld root's file or its folder (`residue`), a title a cut stands in whose words
+    its heading line does not hold, so that it cannot be cut, or under `redact` a token naming a withheld node; the
+    shown root, its file, the line in that file, and the literal. A token in a member other than `text.md` names the
+    member in place of the root, and no file."""
 
     root: str
     path: str | None
@@ -461,15 +465,64 @@ def joined(nodes: list[dict[str, Any]], texts: dict[str, bytes]) -> bytes:
     return bytes(out)
 
 
+HREF = re.compile(rb"""(?<=[ \t\r\n])(?:href|src)[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""",
+                  re.IGNORECASE)
+"""A raw HTML `href` or `src` attribute, after the white space that parts it from the tag's name or another attribute,
+and its value, quoted or not."""
+FOLDER_FILE = "README.md"
+"""The file a host shows for its folder: a link to the folder of a withheld Entry stored as one is a link to it."""
+
+
+def destinations(text: bytes) -> list[tuple[int, int, str]]:
+    """Each destination a root's text writes where the residue gate reads (ADR-30.2.5): every markdown link's, image's
+    and reference definition's outside code, and every raw HTML `href` and `src` value; its byte span and the
+    destination as it reads, an attribute's character references decoded."""
+    starts = [0]
+    for line in text.split(b"\n")[:-1]:
+        starts.append(starts[-1] + len(line) + 1)
+    lines = text.decode("utf-8").split("\n")
+
+    def at(line: int, column: int) -> int:
+        return starts[line - 1] + len(lines[line - 1][:column].encode("utf-8"))
+
+    found = [(at(link.destination_line, link.destination_start), at(link.destination_line, link.destination_end),
+              link.destination) for link in written_links(parse(text))]
+    for hit in HREF.finditer(text):
+        group = next(index for index in (1, 2, 3) if hit.group(index) is not None)
+        found.append((hit.start(group), hit.end(group), html.unescape(hit.group(group).decode("utf-8", "replace"))))
+    return found
+
+
+def names_withheld(source: str, destination: str, withheld: set[str]) -> bool:
+    """Whether `destination`, written in the file `source`, names a path of `withheld` (each withheld root's file
+    path, and the folder of each such file named `README.md`, a host showing it for the folder): resolved as a link is
+    (`destinations.resolve`, which drops a trailing `/`); an `http(s)` URL, or one starting with `//`, when its decoded
+    path ends, after a `/`, with one of them."""
+    if destination.startswith("//") or re.match(r"(?i)https?:", destination):
+        path = unquote(urlsplit(destination).path, errors="replace").rstrip("/")
+        return any(path.endswith("/" + named) for named in withheld)
+    resolved = resolve(source, destination)
+    return resolved is not None and resolved.path in withheld
+
+
 def residue(graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], carded: set[str]) -> list[Residue]:
-    """Every place a withheld root's file name stands in a shown root's text, outside every Citation's bytes and every
-    withheld section: a link `links.untracked` leaves unjudged, a raw HTML `href` or `src`, which no Citation cuts. A
-    file holding a shown root too is no residue. Each place names the file line it stands on."""
+    """Every place a shown root's text names a withheld root's file outside every Citation's bytes and every withheld
+    section (ADR-30.2.5): a link `links.untracked` leaves unjudged, or a raw HTML `href` or `src`, which no Citation
+    cuts, whose destination `names_withheld`. Nothing else in the text is read for a path, so the words of a file name
+    in prose are no residue. A file holding a shown root too is no residue. Each place names the file line it stands on
+    and the destination as written."""
     nodes = graph["nodes"]
     shown_paths = {node["path"] for node in nodes if node["address"] in shown and node.get("path")}
-    names = sorted({node["path"].rsplit("/", 1)[-1] for node in nodes
-                    if node["parent"] is None and node.get("path") and node["address"] not in shown
-                    and node["path"] not in shown_paths})
+    withheld: set[str] = set()
+    for node in nodes:
+        path = node.get("path")
+        if node["parent"] is None and path and node["address"] not in shown and path not in shown_paths:
+            withheld.add(path)
+            folder, _, name = path.rpartition("/")
+            if name == FOLDER_FILE and folder:
+                withheld.add(folder)
+    if not withheld:
+        return []
     covered: dict[str, list[tuple[int, int]]] = {}
     for citation in graph["citations"]:
         covered.setdefault(citation["root"], []).append(tuple(citation["within"]))
@@ -482,14 +535,12 @@ def residue(graph: dict[str, Any], shown: set[str], roots_of: dict[str, str], ca
             continue
         text = node["text"].encode("utf-8")
         spans = covered.get(node["address"], [])
-        for name in names:
-            literal = name.encode("utf-8")
-            at = text.find(literal)
-            while at >= 0:
-                if not any(start <= at and at + len(literal) <= end for start, end in spans):
-                    places.append(Residue(node["address"], node["path"], (node["line"] or 1) + text[:at].count(b"\n"),
-                                          name))
-                at = text.find(literal, at + 1)
+        for start, end, destination in sorted(destinations(text)):
+            if any(begin <= start and end <= stop for begin, stop in spans):
+                continue
+            if names_withheld(node["path"], destination, withheld):
+                places.append(Residue(node["address"], node["path"],
+                                      (node["line"] or 1) + text[:start].count(b"\n"), destination))
     return places
 
 
