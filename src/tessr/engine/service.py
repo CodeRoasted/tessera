@@ -1690,6 +1690,36 @@ def brief_shaped(answer: dict[str, Any], listed: Any, short: bool, offset: int |
     return answer
 
 
+def find_answer(body: dict[str, Any], declarations: list[dict[str, Any]], slugs: str, source: finder.Source,
+                rows: Callable[[], list[dict[str, Any]]], stamp: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """`POST /v1/find`'s answer over `source`, for a clone and an import alike (ADR-30.2.6, ADR-36.2.10): the query
+    read against `declarations` before anything else is (`find.parsed`), then `rows`, the Registry rows as `kinds`
+    answers them, and `stamp`, the answer's stamp, each asked only once the query parses. `bounds`, a door's, are the
+    outer ones (ADR-12.2): no more results than its `max_results`, and the last hits left out until the answer fits
+    its `max_bytes`, refused `E-MCP-BOUND` when even its first hit does not."""
+    query = finder.parsed(body, declarations, slugs, source)
+    outer = body.get("bounds")
+    if outer is not None:
+        query = replace(query, max_results=min(query.max_results, outer["max_results"]))
+    listed = rows()
+    stamped = stamp()
+    if query.row is None:
+        answer = {**finder.plan_of_all(listed, source), **stamped}
+    else:
+        row = next(row for row in listed if row["registry"] == query.key)
+        answer = {**finder.find(replace(query, row=row), source), **stamped}
+    if outer is None:
+        return answer
+    fitting = finder.fitted(answer, outer["max_bytes"], lambda payload: len(canonical_json(
+        {**payload, "engine_version": product_version()})))
+    if fitting is None:
+        raise fail("E-MCP-BOUND", "bounds.max_bytes",
+                   "the response exceeds the byte bound with every hit but its first left out",
+                   f"at most {quantity(outer['max_bytes'], 'byte', 'bytes')}", "a larger answer",
+                   "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
+    return fitting
+
+
 class Service:
     def __init__(self, worktree: Path, retry_seconds: float = DEFAULT_RETRY_SECONDS,
                  cache_bytes: int = RECORD_CACHE_BYTES, clock: Callable[[], float] = time.monotonic,
@@ -2840,31 +2870,13 @@ class Service:
         it, and the answer carries its stamp. `bounds`, a door's, are the outer ones (ADR-12.2): no more results than
         its `max_results`, and the last hits left out until the answer fits its `max_bytes`. Reads only: it writes no
         file, no Ledger and no ref, and never fetches."""
-        tree, state, configuration = self.judged(str(body.get("tree", "worktree")))
+        tree, state, configuration = self.judged(str(body.get("tree", self.default_tree)))
         source = finder_parts.Cloned(state, tree, lambda: briefing.Graph(
             self.git, self.index, state, tree, self._judged_view(state, tree)))
-        query = finder.parsed(body, _declarations(state), state.slugs, source)
-        outer = body.get("bounds")
-        if outer is not None:
-            query = replace(query, max_results=min(query.max_results, outer["max_results"]))
-        rows = self._kind_rows_in(state, source.graph.heads)
-        stamp = {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
-                 **self._ledger_digest(state)}
-        if query.row is None:
-            answer = {**finder.plan_of_all(rows, source), **stamp}
-        else:
-            row = next(row for row in rows if row["registry"] == query.key)
-            answer = {**finder.find(replace(query, row=row), source), **stamp}
-        if outer is None:
-            return answer
-        fitting = finder.fitted(answer, outer["max_bytes"], lambda payload: len(canonical_json(
-            {**payload, "engine_version": product_version()})))
-        if fitting is None:
-            raise fail("E-MCP-BOUND", "bounds.max_bytes",
-                       "the response exceeds the byte bound with every hit but its first left out",
-                       f"at most {quantity(outer['max_bytes'], 'byte', 'bytes')}", "a larger answer",
-                       "raise max_bytes in the [mcp] table on the default branch, or ask for a smaller answer")
-        return fitting
+        return find_answer(body, _declarations(state), state.slugs, source,
+                           lambda: self._kind_rows_in(state, source.graph.heads),
+                           lambda: {"coordinate": checking.stamp(self.git, tree, state), "configuration": configuration,
+                                    **self._ledger_digest(state)})
 
     # -- the Knowledge graph (ADR-30.2.1) -------------------------------------------------------------------
 
