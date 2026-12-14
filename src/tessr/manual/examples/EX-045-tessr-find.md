@@ -1,4 +1,4 @@
-# EX-draft-a3505f-2 — tessr find
+# EX-45 — tessr find
 
 ## 1. Setup
 
