@@ -2559,7 +2559,7 @@ class Service:
             if projection.shallow is not None:
                 raise TesseraError(projection.shallow)
             graph = briefing.Graph(self.git, self.index, state, tree, projection.heads)
-            return {"coordinate": coordinate, **hints.hint(graph, text, lambda: self._titles(graph), named)}
+            return {"coordinate": coordinate, **hints.hint(hints.Clone(graph), text, lambda: self._titles(graph), named)}
         finally:
             with self._hint_prompts:
                 self._hint_answering -= 1

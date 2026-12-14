@@ -538,6 +538,18 @@ class Graph:
         entry = self.judgements[registry.key].entries.get(parsed.number)
         return (registry, entry) if entry is not None else None
 
+    def registry_prefixes(self) -> list[str]:
+        """Every declared Registry's prefix, the Global registry's aside (`suggestions.addressed`)."""
+        return list(self.prefixes)
+
+    def suggestable(self, entry_id: str) -> suggestions.Suggestable | None:
+        """The Entry `entry_id` as "did you mean" may name it, when it resolves or is retired; None otherwise."""
+        found = self.entry_of(entry_id)
+        if found is None or not (found[1].resolves or found[1].state == RETIRED):
+            return None
+        spans = self.spans(*found)
+        return suggestions.Suggestable(found[1].state == RETIRED, spans[0].title if spans else None, spans)
+
     def span_of(self, address: str) -> Span | None:
         found = self.entry_of(address)
         if found is None:
