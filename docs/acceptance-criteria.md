@@ -7590,7 +7590,7 @@ Address the graph's nodes do not name, which the import answers as AC-332 does, 
 `E-RESOLVE-UNKNOWN` or names its counter (amended on 2026-12-14; decided, not built); and in `hint`, for an
 address-shaped span naming such an Address, the clone's near items, which the import never gives, and a foreign Address
 no served part holds and no shown root's Citation verifies, which the import gives no item, every other span's items
-compared (amended on 2026-12-14; decided, not built):
+compared (amended on 2026-12-14):
 
 - for every Address the graph's nodes name, every section included, `resolve`, `brief`, `brief` with `short`, `cites`
   and `citers` give equal answers, the citers that stand outside every Entry's document listed in both; with
@@ -7630,14 +7630,16 @@ tool called as AC-332 calls them:
   no `hint` item names `ADR-1`, by its Address, its title or a near match, and the answer to a text naming its title
   equals the answer of a file exported from a tree where `ADR-1` was never minted;
 - `tools/list` holds no `lookup`;
-- *amended* on 2026-12-14 (decided, not built): on a copy of the fixture whose `tasks` prefix was changed from `JOB`
+- *amended* on 2026-12-14: on a copy of the fixture whose `tasks` prefix was changed from `JOB`
   to `TASK`, `hint` of `JOB-1` answers `TASK-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
   of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
   prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
 - on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
   `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
   does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
-  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built).
+  its anchor among them, answers `ADR-2` of class `title`, and no item of class `name` names it (decided, not built:
+  under `allow`, which the exporter refuses, `E-KB-POLICY`; a card is proved in this process over a part written by
+  hand).
 
 
 ## AC-335 — The reader serves stateless Streamable HTTP, and loads a file from an https URL only at the digest it is told to expect

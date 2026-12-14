@@ -36,7 +36,12 @@ so the door's deadline is passed by the clock it reads, never by a faked one."""
 def unhurried_hint(world: World, lost: float = 0.0) -> dict[str, str]:
     """The environment that loads `HINT_DEADLINE_SHIM` into a `tessr` process of `world`; with `lost`, also
     `LOST_TIME_SHIM`, the door losing that many seconds before it asks."""
-    directory = world.root / f"unhurried-hint-{lost:g}"
+    return unhurried_at(world.root, lost)
+
+
+def unhurried_at(root: Path, lost: float = 0.0) -> dict[str, str]:
+    """`unhurried_hint`'s environment, its `sitecustomize` written under `root`."""
+    directory = root / f"unhurried-hint-{lost:g}"
     directory.mkdir(exist_ok=True)
     source = HINT_DEADLINE_SHIM.format(seconds=float(WAIT_SECONDS))
     if lost:

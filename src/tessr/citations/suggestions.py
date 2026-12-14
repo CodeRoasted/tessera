@@ -110,6 +110,14 @@ def addressed(source: Any, argument: str, excluded: frozenset[str] = frozenset()
     return _kept(source, argument, _ordered(_address_candidates(source, argument)), excluded)
 
 
+def read_as(source: Any, argument: str, address: str, state: str, title: str | None,
+            excluded: frozenset[str] = frozenset()) -> tuple[dict[str, Any], ...]:
+    """`E-RESOLVE-ADDRESS`'s one candidate for a padded `argument` (`_padded`) given by a source that holds the Entry's
+    state and title itself, an imported Knowledge base (ADR-30.2.6): `address`, the Address it reads as, titled
+    `title`, `padded` marked by `state`."""
+    return _kept(source, argument, [(CASE, address, title, "padded" + STATE_SUGGESTIONS.get(state, ""))], excluded)
+
+
 def _kept(graph: Any, argument: str, ranked: list[tuple[Any, str, str | None, str]],
           excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
     """The first `LIMIT` of `ranked` that `excluded` does not name, each as a suggestion (`_item`)."""

@@ -3,13 +3,16 @@ the classes the view fixture cannot hold, a removed Entry, a refusal the file st
 by "did you mean", a name the Ledger no longer binds `active` and a name shaped like an Address. Each answer is the
 engine's own matcher (`hints.hint`) asking the file's lines (`Imported`): nothing here is judged again.
 
-A part is a manifest's registries and stamp, the node lines and the text member; no citation is needed by the hint."""
+A part is a manifest's registries and stamp, the node lines, the citation lines and the text member: `dec` was once
+`OLD` (ADR-1.2) and is read under the cite policy `strict`, and `DEC-1` cites the scope `lib`'s `DEC-1`, verified, its
+`DEC-2`, refused, and its `DEC-3`, not verified."""
 
 from __future__ import annotations
 
 import json
 from typing import Any
 
+from support.kbrepos import LIB, foreign
 from tessr.citations import hints
 from tessr.engine.imported import NOT_HERE, Imported, Part
 
@@ -17,9 +20,21 @@ TEXT = b"# DEC-1 \xe2\x80\x94 Shared rule\n\nThe rule keeps the vault shut.\n"
 SECRET = "the secret line"
 
 
-def _registry(key: str, prefix: str, **more: Any) -> dict[str, Any]:
+def _registry(key: str, prefix: str, former: tuple[str, ...] = (), **more: Any) -> dict[str, Any]:
     return {"registry": key, "prefix": prefix, "title": key, "storage": "directory",
-            "declared": {"cite_policy": "strict"}, **more}
+            "declared": {"cite_policy": "strict", "former": list(former)}, **more}
+
+
+def _foreign(address: str, verdict: str, cited: str | None) -> dict[str, Any]:
+    return {"root": "DEC-1", "node": "DEC-1", "kind": "address", "scope": LIB, "span": foreign(LIB, address),
+            "to": None if verdict == "refused" else address, "verdict": verdict, "cited": cited, "code": None,
+            "history": False, "outside_policy": False, "range": None, "within": None}
+
+
+CITATIONS = [_foreign("DEC-1", "verified", None), _foreign("DEC-2", "refused", None),
+             _foreign("DEC-3", "unverified", None)]
+"""`DEC-1`'s Citations of the scope `lib`: its `DEC-1` verified, the digest not carried (`cited` null), its `DEC-2`
+refused and its `DEC-3` not verified."""
 
 
 def _root(address: str, registry: str, state: str, title: str | None, **more: Any) -> dict[str, Any]:
@@ -28,8 +43,9 @@ def _root(address: str, registry: str, state: str, title: str | None, **more: An
             "line": None, "path": None, "resolve": more.pop("resolve", resolved), **more}
 
 
-def part() -> Part:
-    """`DEC-1` with its text, the card `DEC-2` (kept with no text), `DEC-3` retired by `DEC-1`, `DEC-4` removed,
+def part(registries: list[dict[str, Any]] | None = None) -> Part:
+    """`DEC-1` with its text, the card `DEC-2` (kept with no text), `DEC-3` retired by `DEC-1` and its section
+    `DEC-3.1`, `DEC-4` removed,
     `DEC-5` released (its `resolve` a stored refusal), and the Global entries `NAME-1` (`Strongbox`, its alias
     `Old strongbox` retired, its alias `DEC-9` shaped like an Address) and `NAME-2` (`Dormant`, an Entry no longer
     bound)."""
@@ -43,6 +59,9 @@ def part() -> Part:
                                                                "title": "Shared rule"}],
               resolve={"address": "DEC-3", "id": "DEC-3", "registry": "dec", "state": "retired", "path": None,
                        "superseded_by": [{"address": "DEC-1", "state": "bound", "title": "Shared rule"}]}),
+        {**_root("DEC-3.1", "dec", "retired", "Old part", resolve={"address": "DEC-3.1", "id": "DEC-3", "registry": "dec",
+                                                                  "state": "retired", "path": None}),
+         "parent": "DEC-3", "kind": "section"},
         _root("DEC-4", "dec", "removed", None, removed_by="0123456789abcdef0123",
               resolve={"error": {"code": "E-RESOLVE-REMOVED", "location": "DEC-4", "message": "removed",
                                  "expected": "x", "found": "y", "next": "z"}}),
@@ -53,18 +72,19 @@ def part() -> Part:
               ended=[{"name": "Old strongbox", "state": "retired"}]),
         _root("NAME-2", "names", "unbound", "Dormant", names=["Dormant"], ended=[]),
     ]
-    manifest = {"registries": [_registry("dec", "DEC"), _registry("names", "NAME", storage="global", **{"global": True})],
+    manifest = {"registries": registries or [_registry("dec", "DEC", ("OLD",)),
+                                             _registry("names", "NAME", storage="global", **{"global": True})],
                 "stamp": {"scope": "app", "slugs": "ascii", "project": "app", "commit": "c" * 40}}
-    return Part(manifest, nodes, [], TEXT, "identity", "sha256")
+    return Part(manifest, nodes, CITATIONS, TEXT, "identity", "sha256")
 
 
-def answer(text: str) -> dict[str, Any]:
-    graph = Imported(part())
+def answer(text: str, held: Part | None = None) -> dict[str, Any]:
+    graph = Imported(held or part())
     return hints.hint(graph, text, graph.titles)
 
 
-def items(text: str) -> list[tuple[str, str, str | None, str | None]]:
-    return [(item["address"], item["class"], item["title"], item["why"]) for item in answer(text)["items"]]
+def items(text: str, held: Part | None = None) -> list[tuple[str, str, str | None, str | None]]:
+    return [(item["address"], item["class"], item["title"], item["why"]) for item in answer(text, held)["items"]]
 
 
 def test_an_address_the_file_holds_is_an_item_titled_by_its_line_a_cards_included():
@@ -101,7 +121,7 @@ def test_a_refusal_the_file_stores_is_named_by_its_words_released_by_its_state()
 
 
 def test_an_address_the_file_holds_no_node_for_is_named_by_the_sentence_never_a_counter():
-    for written in ("DEC-7", "DEC-1.4", "NAME-5", "DEC-01"):
+    for written in ("DEC-7", "DEC-1.4", "NAME-5", "DEC-07", "OLD-7", "OLD-1.4"):
         found = answer(f"about {written}")
         assert found["items"] == [{"address": written, "title": None, "class": "unresolved", "span": written,
                                    "why": NOT_HERE, "superseded_by": [], "cut": False, "anchor": []}], (written, found)
@@ -153,8 +173,48 @@ def test_the_project_s_own_entry_is_the_global_entry_named_as_the_project():
     assert hints.hint(graph, "the Strongbox", graph.titles)["items"] == []
 
 
-def test_a_foreign_address_and_a_former_prefix_are_read_from_nothing_the_file_holds():
-    assert items("lib" + "::DEC-1") == []
+def test_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verified_its_digest_unread():
+    cited = foreign(LIB, "DEC-1")
+    assert answer(f"see {cited}")["items"] == [
+        {"address": cited, "title": None, "class": "address", "span": cited, "why": None,
+         "superseded_by": [], "cut": False, "anchor": []}], answer(f"see {cited}")
+    for unverified in (foreign(LIB, "DEC-2"), foreign(LIB, "DEC-3"), foreign(LIB, "DEC-4"), foreign("app", "DEC-1"),
+                       foreign("other", "DEC-1")):
+        assert items(f"see {unverified}") == [], unverified
+
+
+def test_a_span_in_a_former_prefix_is_read_through_the_prefix_the_file_declares_for_it():
+    why = 'did you mean, for "{}"'
+    assert items("OLD-1 and OLD-1.1") == [("DEC-1", "near", "Shared rule", why.format("OLD-1")),
+                                          ("OLD-1.1", "unresolved", None, NOT_HERE)]
+    assert items("see OLD-2") == [("DEC-2", "near", "Kept card", why.format("OLD-2"))]
+    assert items("see OLD-3") == [("DEC-3", "near", None, why.format("OLD-3") + '; retired; superseded by DEC-1 '
+                                   '"Shared rule"')]
+    assert items("OLD-4, OLD-5") == [("OLD-4", "unresolved", None, "reads as DEC-4, removed by 0123456789ab"),
+                                     ("OLD-5", "unresolved", None, "reads as DEC-5, released")]
+    assert items("see OLD-9") == [("OLD-9", "unresolved", None, NOT_HERE)]
+
+
+def test_a_former_prefix_two_registries_held_is_read_through_none_as_in_the_clone():
+    twice = part([_registry("dec", "DEC", ("OLD",)), _registry("rul", "RUL", ("OLD", "PREV")),
+                  _registry("names", "NAME", storage="global", **{"global": True})])
+    assert items("see OLD-1", twice) == [("OLD-1", "unresolved", None, "no registry here has the prefix OLD")]
+    assert items("see PREV-1", twice) == [("PREV-1", "unresolved", None, NOT_HERE)]
+
+
+def test_a_padded_address_under_strict_is_the_clones_reading_when_the_file_holds_it():
+    why = 'did you mean, for "{}"'
+    assert items("see DEC-001 and DEC-02") == [("DEC-1", "near", "Shared rule", why.format("DEC-001")),
+                                               ("DEC-2", "near", "Kept card", why.format("DEC-02"))]
+    assert items("DEC-03") == [("DEC-3", "near", None, why.format("DEC-03") + '; retired; superseded by DEC-1 '
+                                '"Shared rule"')]
+    assert items("DEC-03.1") == [("DEC-03.1", "unresolved", None, "reads as DEC-3.1")], (
+        "a section of an Entry that does not resolve is no candidate")
+    assert items("DEC-04 and DEC-05") == [("DEC-04", "unresolved", None, "reads as DEC-4, removed by 0123456789ab"),
+                                          ("DEC-05", "unresolved", None, "reads as DEC-5, released")]
+    assert items("DEC-001.1 and DEC-009 and NAME-01") == [
+        ("NAME-1", "near", "Strongbox", why.format("NAME-01")), ("DEC-001.1", "unresolved", None, NOT_HERE),
+        ("DEC-009", "unresolved", None, NOT_HERE)]
 
 
 def test_the_title_table_is_computed_once():

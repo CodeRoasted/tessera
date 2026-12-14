@@ -5,12 +5,14 @@ It never blocks a prompt: it exits 0 in every case, writes nothing to standard e
 `DEADLINE_SECONDS` counted from its start. When no engine runs it requests a start and waits for it within that
 deadline (`Client.within`). `--session` (`SessionStart`) waits for it the same way to ask for the session's fetch of
 a clone that never fetched its ledgers (`POST /v1/session`, ADR-22.2.5), says so when one is queued, and at a folder
-that is no Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard input, sends
-its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, and prints one JSON object: the notice as `systemMessage`,
-the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). A whole answer with no item prints nothing; a
-partial one says so and why; at a Tessera clone, no answer by the deadline, an engine that cannot be reached, or a
-refusal, prints one line saying why (`notes.absent_output`, ADR-22.2.4). It prints nothing for standard input that
-is not the hook's JSON, a prompt that is not a string, and a folder that is no Tessera clone. It never prints a
+that is no Tessera clone prints once what lies below it (ADR-37.2.5). Otherwise it reads the hook's JSON on standard
+input, sends its `prompt` to `POST /v1/hint` with `X-Tessera-Door: hint`, at a clone's working tree or, outside a
+clone, at the one tree of the knowledge folder every command reads there (ADR-30.2.7), and prints one JSON object:
+the notice as `systemMessage`, the note as `hookSpecificOutput.additionalContext` (`foundation.notes`). A whole answer
+with no item prints nothing; a partial one says so and why; at a Tessera clone, no answer by the deadline, an engine
+that cannot be reached, or a refusal, prints one line saying why (`notes.absent_output`, ADR-22.2.4). It prints
+nothing for standard input that is not the hook's JSON, a prompt that is not a string, a folder that is no Tessera
+clone and reads no knowledge folder, and over a knowledge folder that gives no answer. It never prints a
 `decision`."""
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ from .client import LATE, STARTING, UNREACHABLE, Below, Client, Located, chosen,
 DEADLINE_SECONDS = 1.0
 CLAUDE_CODE = "claude-code"
 PATH = "/v1/hint"
+WORKTREE, DEFAULT = "worktree", "default"
+"""The tree a prompt is read at: a clone's working tree, and an imported knowledge base's one tree (ADR-30.2.6)."""
 SESSION_PATH = "/v1/session"
 ABSENT_CASES = {STARTING: notes.STARTING, LATE: notes.LATE, UNREACHABLE: notes.UNREACHABLE}
 """The absent answer's case (`notes.absent_output`) of each way `Client.within` gets no answer at a Tessera clone."""
@@ -41,20 +45,22 @@ def _answer(started: float, session: bool) -> bytes:
         return _session(Path.cwd(), started)
     found = survey(Path.cwd())
     located = chosen(found, Path.cwd())
-    client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)})
+    client = Client(located.worktree, {DOOR_HEADER: HINT_DOOR, **clone_header(located.clone)}, located.kb)
     hook = json.loads(sys.stdin.buffer.read())
     prompt = hook.get("prompt") if isinstance(hook, dict) else None
     if not isinstance(prompt, str):
         return b""
-    answer = client.within("POST", PATH, {"text": prompt, "tree": "worktree"}, started + DEADLINE_SECONDS)
+    tree = WORKTREE if located.kb is None else DEFAULT
+    answer = client.within("POST", PATH, {"text": prompt, "tree": tree}, started + DEADLINE_SECONDS)
+    clone = isinstance(found, Located) and found.kb is None
     if isinstance(answer, str):
-        return _absent(isinstance(found, Located), ABSENT_CASES[answer])
+        return _absent(clone, ABSENT_CASES[answer])
     status, payload = answer
     error = payload.get("error")
     if status != 200 or error is not None:
         first = error[0] if isinstance(error, list) and error else error
         code = first.get("code") if isinstance(first, dict) else None
-        return _absent(isinstance(found, Located) and isinstance(code, str), notes.REFUSED, code)
+        return _absent(clone and isinstance(code, str), notes.REFUSED, code)
     return hook_bytes(payload)
 
 

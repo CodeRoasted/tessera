@@ -272,9 +272,9 @@ class _Matcher:
             try:
                 removal = graph.removed(token) if declared and not graph.is_global(token) else None
                 if removal is not None:
-                    self.unresolved[start] = (written, _removed(removal))
+                    self.unresolved[start] = (written, removal_words(removal))
                     continue
-                answer = graph.resolve(token) if declared else None
+                answer = graph.resolve_span(token) if declared else None
             except TesseraError as refusal:
                 code = refusal.diagnostics[0].code if not refusal.is_list else ""
                 if code in suggestions.REFUSALS:
@@ -573,7 +573,7 @@ def _former(graph: Graph, token: str) -> str | None:
     return owners[0][1] + token[len(prefix):]
 
 
-def _removed(removal: Removed) -> str:
+def removal_words(removal: Removed) -> str:
     """What a removed Entry is: removed, by the commit its Ledger row records, never walked for (ADR-22.2)."""
     return f"removed by {removal.commit[:12]}" if removal.commit is not None else "removed"
 
@@ -595,7 +595,7 @@ def _refused(graph: Graph, token: str, refusal: TesseraError) -> str:
     if padded is not None:
         held = graph.entry_of(padded)
         if held is not None and held[1].state == REMOVED:
-            return f"reads as {padded}, {_removed(Removed(held[1].row.removed_by))}"
+            return f"reads as {padded}, {removal_words(Removed(held[1].row.removed_by))}"
         try:
             graph.resolve(padded)
         except TesseraError as reading:
@@ -672,6 +672,11 @@ class Clone:
 
     def resolve(self, address: str) -> dict[str, Any]:
         return self.graph.resolve(address)
+
+    def resolve_span(self, token: str) -> dict[str, Any]:
+        """The resolution of an address-shaped span of a prompt, as `brief` resolves its argument: a padded one in a
+        prefix read `strict` is refused `E-RESOLVE-ADDRESS`, read as its Address by "did you mean"."""
+        return self.graph.resolve(token)
 
     def title_of(self, address: str) -> str | None:
         """The title an item gives the node at `address`: a Global entry's primary name, else the node's title as the

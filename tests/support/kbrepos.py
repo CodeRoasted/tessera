@@ -313,28 +313,43 @@ def view_graphs(box: Sandbox) -> dict[str, str]:
     return graphs
 
 
-def scoped_graphs(box: Sandbox) -> dict[str, str]:
-    """AC-323's scoped fixture's graphs: before `lib` is fetched, after, and after with `lib`'s `DEC-9` taken out of
-    `ADR-1` (AC-326)."""
+LINE = "the Ledger keeps the Vault.\n"
+"""The line of `ADR-1` the scoped fixture's variants extend with their foreign Citations."""
+KEPT = (ADR_2_TEXT, ADR_2_TEXT + f"\n## 2. Public decision\n\nIt keeps {foreign(LIB, 'DEC-1')}.\n")
+"""`ADR-2`'s edit in each variant of the scoped fixture: a second section citing `DEC-1` of the scope `lib`."""
+
+
+def scoped_fixture(box: Sandbox) -> Path:
+    """AC-323's scoped fixture: the view fixture declaring the scope `lib` of `lib_repository`, committed and pushed,
+    `lib` not yet fetched. The clone."""
     clone = view_fixture(box, "scoped")
     lib = lib_repository(box)
     config = clone / CONFIG
     box.write(config, config.read_text("utf-8") + f'\n[scopes.{LIB}]\nurl = "{lib.as_posix()}"\n')
     box.commit_all(clone, "the view cites lib")
     box.push(clone)
-    line = "the Ledger keeps the Vault.\n"
+    return clone
+
+
+def cites_dec1(box: Sandbox, clone: Path) -> str:
+    """The scoped fixture's variant whose `ADR-1` and `ADR-2` cite `lib`'s `DEC-1` alone, which `check` admits once `lib`
+    is fetched (AC-326). Its commit."""
+    return variant(box, clone, "dec-1", {
+        ADR_1_MOVED: (LINE, f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')}.\n"), ADR_2: KEPT},
+        "the view cites lib's DEC-1 alone")
+
+
+def scoped_graphs(box: Sandbox) -> dict[str, str]:
+    """AC-323's scoped fixture's graphs: before `lib` is fetched, after, and after with `lib`'s `DEC-9` taken out of
+    `ADR-1` (AC-326)."""
+    clone = scoped_fixture(box)
     cites = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')}, not {foreign(LIB, 'DEC-9')}.\n"
-    commit = variant(box, clone, "cites-lib", {
-        ADR_1_MOVED: (line, cites),
-        ADR_2: (ADR_2_TEXT, ADR_2_TEXT + f"\n## 2. Public decision\n\nIt keeps {foreign(LIB, 'DEC-1')}.\n")},
-        "the view cites lib's decisions")
+    commit = variant(box, clone, "cites-lib", {ADR_1_MOVED: (LINE, cites), ADR_2: KEPT},
+                     "the view cites lib's decisions")
     graphs = {"scoped-unfetched": box.graph(clone, commit)}
     box.tessr(clone, "system", "fetch")
     graphs["scoped"] = box.graph(clone, commit)
-    graphs["scoped-dec1"] = box.graph(clone, variant(box, clone, "dec-1", {
-        ADR_1_MOVED: (line, f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')}.\n"),
-        ADR_2: (ADR_2_TEXT, ADR_2_TEXT + f"\n## 2. Public decision\n\nIt keeps {foreign(LIB, 'DEC-1')}.\n")},
-        "the view cites lib's DEC-1 alone"))
+    graphs["scoped-dec1"] = box.graph(clone, cites_dec1(box, clone))
     return graphs
 
 

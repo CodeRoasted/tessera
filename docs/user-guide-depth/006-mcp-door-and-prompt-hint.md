@@ -630,7 +630,8 @@ no answer comes, it prints one JSON object of one note line and one notice:
 | no request could reach an engine: the OS refused its start, no socket could be created, or the engine that answered did not prove its key | `tessr system hint: no hint for this prompt: tessr's engine for this clone cannot be reached.` | `tessr: no hint, engine unreachable` |
 
 It prints nothing for standard input that is not the hook's JSON, a prompt that is not a string, and a folder that is
-no Tessera clone.
+no Tessera clone and reads no knowledge folder (section 9). Over a knowledge folder, it prints none of these lines:
+when no answer comes, it prints nothing.
 
 ### 8.5. The session's fetch
 
@@ -690,6 +691,13 @@ cache directory, in `tessera/kb/`.
 - An Address or a name the file does not hold is refused `E-KB-ABSENT`, with the same words whether its repository
   never allocated it or the file's view does not show it. `hint` names such an Address as an `unresolved` item whose
   `why` is that refusal's reason.
+- `hint` reads a span in a former prefix, and a padded one under the cite policy `strict`, as the clone reads it, by
+  the prefixes and the cite policy the file declares; when the Address it reads as is not in the file, the span is an
+  `unresolved` item with `E-KB-ABSENT`'s reason, never a prefix no registry has.
+- `hint` names a foreign Address, `<scope>::<Address>`, only when a root the file shows cites it and that Citation was
+  verified when the file was exported.
+- Outside a clone, the hook `tessr system hint --hook claude-code` reads the same folder and the part's commit, and
+  prints what it prints in a clone; it prints nothing when the folder's engine gives no answer.
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
 - A `find` hit in a document the file's view cut names its file and no line, as `resolve` names no line range there.

@@ -8,13 +8,15 @@ does not carry, `coverage.case_variants` and `coverage.excluded.mentioning`, whi
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from support import kbimport
-from support.kbrepos import ADR_2, ADR_2_TEXT, Sandbox, view_fixture
+from support.hint import unhurried_at
+from support.kbrepos import ADR_2, ADR_2_TEXT, TESSR, Sandbox, view_fixture
 from tessr.engine.imported import NOT_HERE
 from tessr.engine.kbservice import KnowledgeService
 
@@ -135,7 +137,10 @@ def both(tmp_path_factory: pytest.TempPathFactory):
         cli = [(argv, kbimport.cli(box, clone, *argv), kbimport.cli(box, folder.parent, *argv, env=away))
                for argv in [("system", "hint", "--json", text) for text, _ in TEXTS[:5]]
                + [("brief", "--json", term) for term in CLI_BRIEFS]]
-        yield commit, calls(None), over_clone, over_import, folder, (hint_clone, hint_import), cli
+        unhurried = unhurried_at(root)
+        hooked = [(hooked_by(box, clone, text, unhurried), hooked_by(box, folder.parent, text, {**unhurried, **away}))
+                  for text, _ in TEXTS]
+        yield commit, calls(None), over_clone, over_import, folder, (hint_clone, hint_import), cli, hooked
     finally:
         if folder is not None:
             kbimport.stop(box, folder)
@@ -215,19 +220,39 @@ def test_citers_in_another_unit_counts_a_shown_roots_columns_again_and_answers_n
     assert seen["outside"] >= 4 and seen["shifted"] >= 2 and seen["same"] >= 10, seen
 
 
-def hint_compared(answer: dict[str, Any], absent: tuple[str, ...], imported: bool) -> dict[str, Any]:
-    """A hint's answer less the fields ADR-30.2.6 states differ, and less what each source answers for an address-shaped
-    span of `absent`: over the import its one `unresolved` item, whose `why` must be the sentence of `E-KB-ABSENT`;
-    over the clone the items it gives that span, near suggestions or the counter it names."""
-    kept = compared(answer)
-    items = []
-    for item in kept["items"]:
-        if item["span"] not in absent:
-            items.append(item)
-        elif imported:
-            assert (item["class"], item["title"], item["why"], item["address"]) == (
-                "unresolved", None, NOT_HERE, item["span"]), f"the import answers {item} for a span it holds no node for"
-    return {**kept, "items": items}
+def hooked_by(box: Sandbox, cwd: Path, text: str, env: dict[str, str]) -> str:
+    """What `tessr system hint --hook claude-code` prints in `cwd` fed `text` as a prompt event, its deadline lifted
+    (`support.hint`); the door exits 0 and writes nothing to standard error."""
+    event = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": text}).encode("utf-8")
+    if cwd not in box.clones:
+        box.clones.append(cwd)
+    done = subprocess.run([*TESSR, "system", "hint", "--hook", "claude-code"], cwd=cwd, env={**box.env, **env},
+                          input=event, capture_output=True, timeout=600)
+    assert done.returncode == 0 and done.stderr == b"", f"the hook in {cwd} on {json.dumps(text)}: {done}"
+    return done.stdout.decode("utf-8")
+
+
+def hint_compared(clone: dict[str, Any], imported: dict[str, Any], absent: tuple[str, ...]) -> tuple[str, str]:
+    """The canonical bytes of the clone's hint answer and the import's, each less the fields ADR-30.2.6 states differ,
+    and less what AC-333 sets aside for an address-shaped span of `absent`, which names an Address the graph's nodes do
+    not name: the clone's near items for it, which the import never gives, and the import's one `unresolved` item for
+    it, whose `why` must be `E-KB-ABSENT`'s reason, stands for none of them; where the clone gives no near item, its
+    `unresolved` item stands for the import's, `why` set aside, the clone naming a counter. Every other item, and every
+    other field, is compared."""
+    one, two = compared(clone), compared(imported)
+    ones, twos = list(one["items"]), list(two["items"])
+    for span in absent:
+        told = [item for item in twos if item["span"] == span]
+        assert [(item["class"], item["address"], item["title"], item["why"]) for item in told] == [
+            ("unresolved", span, None, NOT_HERE)], f"the import answers {told} for {span}, a span it holds no node for"
+        near = [item for item in ones if item["span"] == span and item["class"] == "near"]
+        if near:
+            ones = [item for item in ones if item not in near]
+            twos = [item for item in twos if item not in told]
+            continue
+        ones = [{**item, "why": None} if item["span"] == span else item for item in ones]
+        twos = [{**item, "why": None} if item["span"] == span else item for item in twos]
+    return canonical({**one, "items": ones}), canonical({**two, "items": twos})
 
 
 def test_ac333_the_hint_answers_over_the_import_what_it_answers_over_the_clone_for_20_texts(both):
@@ -241,8 +266,7 @@ def test_ac333_the_hint_answers_over_the_import_what_it_answers_over_the_clone_f
         for span in absent:
             assert any(item["span"] == span for item in imported.value["items"]), (text, imported.value)
         classes |= {item["class"] for item in imported.value["items"]}
-        one = canonical(hint_compared(clone.value, absent, False))
-        two = canonical(hint_compared(imported.value, absent, True))
+        one, two = hint_compared(clone.value, imported.value, absent)
         if one != two:
             different.append(f"hint {json.dumps(text)}\n  clone : {one}\n  import: {two}")
     assert not different, f"{len(different)} of 20 texts answer differently over the import:\n" + "\n".join(different)
@@ -258,3 +282,20 @@ def test_ac333_system_hint_and_brief_on_the_command_line_answer_with_tessr_kb_di
         assert two["knowledge_base"]["parts"][0]["commit"] == both[0], two["knowledge_base"]
         assert canonical(compared(one)) == canonical(compared(two)), (
             f"tessr {' '.join(argv)}\n  clone : {canonical(compared(one))}\n  import: {canonical(compared(two))}")
+
+
+def test_ac333_the_hook_fed_each_text_as_a_prompt_prints_the_same_bytes_outside_a_clone_as_in_it(both):
+    """`tessr system hint --hook claude-code`, outside the clone with `TESSR_KB_DIR` naming the folder, prints the
+    hook's rendering of the import's answer, and the clone's bytes for every text AC-333's equality compares whole:
+    the hook finds the folder as every command does and reads its one tree (ADR-30.2.7)."""
+    from tessr.doors.hint import hook_bytes
+
+    hint_clone, hint_import = both[5]
+    different = []
+    for (text, absent), clone, imported, (in_clone, away) in zip(TEXTS, hint_clone, hint_import, both[7]):
+        assert in_clone == hook_bytes(clone.value).decode("utf-8"), (text, in_clone, clone.value)
+        assert away == hook_bytes(imported.value).decode("utf-8"), (text, away, imported.value)
+        if not absent and away != in_clone:
+            different.append(f"hook {json.dumps(text)}\n  clone : {in_clone}\n  import: {away}")
+    assert not different, f"{len(different)} texts print differently outside the clone:\n" + "\n".join(different)
+    assert any(away for _, away in both[7]), "the hook printed nothing over the folder"

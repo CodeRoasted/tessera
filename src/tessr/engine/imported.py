@@ -25,6 +25,7 @@ from typing import Any
 from ..citations import hints, suggestions
 from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
 from ..citations.navigation import to_units
+from ..citations.resolution import padded_error
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, TesseraError, fail
 from ..foundation.slug import slug
@@ -35,6 +36,7 @@ from ..registries.names import shape_refusal
 NODES, CITATIONS = "nodes.jsonl", "citations.jsonl"
 RELAXED = "relaxed"
 RETIRED, REMOVED = "retired", "removed"
+VERIFIED = "verified"
 TABLE = "table"
 UTF32 = "utf-32"
 NAME_NUMBER = "E-CITE-NAME-NUMBER"
@@ -136,6 +138,9 @@ class Imported:
         for line in held.citations:
             if self._foreign(line):
                 self.foreign.setdefault(line["root"], []).append(line)
+        self.verified = {(line["scope"], line["to"]) for found in self.foreign.values() for line in found
+                         if line["verdict"] == VERIFIED}
+        """Each foreign Address a shown root's Citation verified in its store, by its scope (ADR-30.2.6)."""
         for root, found in self.written.items():
             self.written[root] = self._edges(found)
 
@@ -144,14 +149,23 @@ class Imported:
     def read(self, argument: str) -> str:
         """`argument` as the Address it reads as: one written with leading zeros in a prefix its Registry reads under
         the cite policy `relaxed` is its Address (ADR-7.2), by the reading keys the file carries (ADR-30.2.1)."""
+        address = self.unpadded(argument)
+        if address is None or self._policy(address) != RELAXED:
+            return argument
+        return address
+
+    def unpadded(self, argument: str) -> str | None:
+        """The Address `argument` reads as but for the zeros of its number, when the file declares its prefix
+        (`resolution.unpadded`); None for any other text."""
         match = _PADDED.match(argument)
-        if match is None:
-            return argument
-        row = self.by_prefix.get(match.group(1))
-        if row is None or (row.get("declared") or {}).get("cite_policy") != RELAXED:
-            return argument
+        if match is None or match.group(1) not in self.by_prefix:
+            return None
         address = f"{match.group(1)}-{int(match.group(2))}{match.group(3)}"
-        return address if grammar.parse(address) is not None else argument
+        return address if grammar.parse(address) is not None else None
+
+    def _policy(self, address: str) -> str | None:
+        """The cite policy the file declares for the Registry of `address`'s prefix."""
+        return (self.by_prefix[address.split("-", 1)[0]].get("declared") or {}).get("cite_policy")
 
     def _foreign(self, line: dict[str, Any]) -> bool:
         return line["kind"] != LINKED and line.get("scope") != self.stamp["scope"]
@@ -522,21 +536,62 @@ class Imported:
         Address and title); asked only of an Address `resolve` answered, so the file holds its node."""
         return self.nodes[address]["title"]
 
+    def resolve_span(self, token: str) -> dict[str, Any]:
+        """The resolution of `token`, an address-shaped span of a prompt as `read` reads it (`resolve`), but for one
+        still padded, its prefix read `strict`, whose Address the file holds a node for: refused `E-RESOLVE-ADDRESS` as
+        the clone refuses it, so that the hint reads it as the clone does (ADR-30.2.6); one whose Address it holds no
+        node for stays absent."""
+        address = self.unpadded(token)
+        if address is not None and address in self.nodes:
+            raise padded_error(token, address)
+        return self.resolve(token)
+
     def unresolved_why(self, token: str, refusal: TesseraError) -> str:
         """What an address-shaped span is when the file refuses it: for an Address it holds no node for, the reason
-        of `E-KB-ABSENT`'s sentence (`NOT_HERE`), never a counter or a suggestion (ADR-30.2.6); for one it holds a
-        refusal for, what that refusal says (`hints.refusal_words`)."""
+        of `E-KB-ABSENT`'s sentence (`NOT_HERE`), never a counter or a suggestion (ADR-30.2.6); for a span the file's
+        grammar reads as another Address, padded or in a former prefix, what it reads as and what that Address is, as
+        the clone says it (`hints._refused`); for one it holds a refusal for, what that refusal says
+        (`hints.refusal_words`)."""
         if not refusal.is_list and refusal.diagnostics[0].code == ABSENT:
             return NOT_HERE
-        return hints.refusal_words(refusal)
+        reading = self.unpadded(token) or self.rewrite(token)
+        if reading is None:
+            return hints.refusal_words(refusal)
+        removal = self.removed(reading)
+        if removal is not None:
+            return f"reads as {reading}, {hints.removal_words(removal)}"
+        try:
+            self.resolve(reading)
+        except TesseraError as stored:
+            return f"reads as {reading}, {hints.refusal_words(stored)}"
+        return f"reads as {reading}"
 
-    def rewrite(self, token: str) -> None:
-        """A span in a former prefix (ADR-1.2) is read through no rewrite: the file carries no former prefix."""
-        return None
+    def rewrite(self, token: str) -> str | None:
+        """`token` in a former prefix (ADR-1.2) read through its one rewrite to the prefix of the Registry the file
+        declares it a former prefix of (`declared.former`, ADR-30.2.6); None for a prefix that is no former one, or
+        that two registries held, which no one rewrite reads (`hints._former`)."""
+        prefix = token.split("-", 1)[0]
+        owners = [row["prefix"] for row in self.registries.values()
+                  if prefix in (row.get("declared") or {}).get("former", ())]
+        return owners[0] + token[len(prefix):] if len(owners) == 1 else None
 
     def foreign_resolves(self, scope: str, address: str) -> bool:
-        """A foreign Address resolves in another repository's store, which the file does not hold: none is read."""
-        return False
+        """Whether a shown root's Citation of `<scope>::<address>` was verified in that scope's store (ADR-30.2.6): the
+        foreign Address the file vouches for, never by the digest it carries (`cited`)."""
+        return (scope, address) in self.verified
+
+    def candidates(self, argument: str, code: str, excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
+        """"did you mean" for a span `resolve_span` refused `E-RESOLVE-ADDRESS`, the one refusal of a span the file
+        answers with a candidate: the Address the padded span reads as, held by the file, titled from its line when
+        its Entry resolves or is retired, as the clone names it (`suggestions._padded`); a section only when its Entry
+        resolves."""
+        address = self.unpadded(argument)
+        node = self.nodes[address]
+        state = self.nodes[self.roots[address]]["state"]
+        if node["parent"] is not None and state not in RESOLVING:
+            return ()
+        title = node["title"] if state in (*RESOLVING, RETIRED) else None
+        return suggestions.read_as(self, argument, address, state, title, excluded)
 
     def addressed(self, argument: str, excluded: frozenset[str]) -> tuple[dict[str, Any], ...]:
         return suggestions.addressed(self, argument, excluded)

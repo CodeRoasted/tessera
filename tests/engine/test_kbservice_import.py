@@ -25,7 +25,8 @@ import pytest
 
 from support import kbimport
 from support.kb import raw_zip, unzipped
-from support.kbrepos import ADR_1_TEXT, ADR_2_TEXT, Sandbox, view_fixture
+from support.kbrepos import (ADR_1_TEXT, ADR_2_TEXT, CONFIG, LIB, Sandbox, cites_dec1, foreign, scoped_fixture,
+                             view_fixture)
 from tessr.engine.imported import NOT_HERE
 
 VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n'
@@ -33,6 +34,12 @@ VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["A
 """A view that withholds: `ADR-2` and the Global entry `Vault` are not shown, nor the Registry `tasks`."""
 NO_ADR_1 = 'schema = 1\n[views.public]\ninclude = ["*"]\nexclude = ["ADR-1"]\ndangling = "remove"\n'
 """A view that withholds `ADR-1` alone (AC-334)."""
+OPEN_LIB = 'schema = 1\n[views.public]\ninclude = ["*"]\nopen = ["lib"]\ndangling = "remove"\n'
+"""A view that shows everything and keeps open its Citations of the scope `lib` (AC-334)."""
+NO_CITER = OPEN_LIB.replace('include = ["*"]', 'include = ["*"]\nexclude = ["ADR-1", "ADR-2"]')
+"""`OPEN_LIB` withholding both roots that cite `lib`'s `DEC-1` (AC-333)."""
+SHARED, UNKNOWN = foreign(LIB, "DEC-1"), foreign(LIB, "DEC-9")
+"""`lib`'s `DEC-1`, which its store holds, and its `DEC-9`, which it does not, as a prompt writes them."""
 
 
 @dataclass
@@ -431,3 +438,129 @@ def test_ac332_the_hint_answers_a_withheld_address_as_one_never_allocated(world)
     assert not any(character.isdigit() for character in NOT_HERE)
     swapped = json.dumps(withheld, sort_keys=True).replace("ADR-2", never).replace("Vault", "Nothing")
     assert swapped == json.dumps(allocated, sort_keys=True), (withheld, allocated)
+
+
+def outside(answer: dict[str, Any]) -> dict[str, Any]:
+    """An answer less the fields ADR-30.2.6 states differ between a clone and an import."""
+    return {key: value for key, value in answer.items() if key not in kbimport.OUTSIDE}
+
+
+def classed(answer: dict[str, Any]) -> list[tuple[str, str, str | None]]:
+    return [(item["address"], item["class"], item["why"]) for item in answer["items"]]
+
+
+@pytest.fixture(scope="module")
+def renamed(world):
+    """A copy of the view fixture whose `tasks` prefix was changed from `JOB` to `TASK` (ADR-1.2), its tokens rewritten
+    by `tessr fix` and its Ledger converged, then `adr` read under the cite policy `strict`; the view `all` of that
+    commit, signed, in a folder of its own. The clone and the folder."""
+    box = world.box
+    clone = view_fixture(box, "renamed")
+    config = clone / CONFIG
+    text = config.read_text("utf-8")
+    declared = '[registries.tasks]\nprefix = "JOB"'
+    assert text.count(declared) == 1 and text.count("[registries.adr]\n") == 1, text
+    box.write(config, text.replace(declared, '[registries.tasks]\nprefix = "TASK"'))
+    box.git(clone, "add", "-A")
+    box.tessr(clone, "fix")
+    box.commit_all(clone, "the tasks' prefix is TASK")
+    box.push(clone)
+    box.tessr(clone, "setup", "converge")
+    text = config.read_text("utf-8")
+    box.write(config, text.replace("[registries.adr]\n", '[registries.adr]\ncite_policy = "strict"\n'))
+    box.commit_all(clone, "adr is read strict")
+    box.push(clone)
+    box.tessr(clone, "system", "fetch")
+    file = kbimport.exported(box, clone, world.root / "out-renamed")
+    world.publisher.sign(kbimport.manifest_of(file))
+    declared = {row["registry"]: row["declared"] for row in json.loads(kbimport.manifest_of(file).read_bytes())[
+        "registries"]}
+    assert declared["tasks"]["former"] == ["JOB"] and declared["adr"]["cite_policy"] == "strict", declared
+    return clone, world.folder("renamed", [file], world.trusting())
+
+
+def test_ac334_a_span_in_a_former_prefix_is_read_through_the_files_grammar_as_the_clone_reads_it(world, renamed):
+    clone, folder = renamed
+    texts = ("see JOB-1", "JOB-2 and JOB-3", "see JOB-9")
+    asked = [("hint", {"text": text}) for text in texts]
+    held, two, never = hinted(world.ask(folder, *asked))
+    _, over_clone = kbimport.session(world.box, clone, asked)
+    assert classed(held) == [("TASK-1", "near", 'did you mean, for "JOB-1"')], held
+    assert [item["title"] for item in held["items"]] == ["First task"], held
+    assert classed(two)[0] == ("TASK-2", "near", 'did you mean, for "JOB-2"'), two
+    assert classed(two)[1][:2] == ("JOB-3", "unresolved") and classed(two)[1][2].startswith(
+        "reads as TASK-3, the entry is pending in this tree"), ("JOB-3 is allocated, its row on no default branch", two)
+    for text, answer, clone_answer in zip(texts[:2], (held, two), over_clone[:2]):
+        assert outside(answer) == outside(clone_answer.value), (text, answer, clone_answer.value)
+    assert classed(never) == [("JOB-9", "unresolved", NOT_HERE)], never
+    assert classed(over_clone[2].value)[0][2].startswith("reads as TASK-9, "), (
+        "the clone names TASK-9's counter, the one stated difference (AC-332)", over_clone[2].value)
+    said = json.dumps([held, two, never])
+    assert "no registry here has the prefix" not in said, said
+
+
+def test_ac334_a_padded_address_answers_as_the_clone_answers_it_under_each_cite_policy(world, renamed):
+    """`relaxed`: the view fixture's file, where `ADR-001` is `ADR-1`; `strict`: the renamed copy's, where `ADR-001`
+    names nothing and is read as `ADR-1` by "did you mean". A padded span whose reading the file holds no node for is
+    named by `E-KB-ABSENT`'s sentence, where the clone names a counter (AC-332)."""
+    texts = ("see ADR-001", "ADR-003 and ADR-001.2", "ADR-0001.1")
+    never = "ADR-" + "009"
+    asked = [("hint", {"text": text}) for text in (*texts, never)]
+    relaxed = world.folder("hint-padded", [world.whole], world.trusting())
+    clone, strict = renamed
+    answers = {}
+    for policy, cwd, folder in (("relaxed", world.clone, relaxed), ("strict", clone, strict)):
+        over_import = hinted(world.ask(folder, *asked))
+        _, over_clone = kbimport.session(world.box, cwd, asked)
+        for text, answer, clone_answer in zip(texts, over_import, over_clone):
+            assert outside(answer) == outside(clone_answer.value), (policy, text, answer, clone_answer.value)
+        assert classed(over_import[-1]) == [(never, "unresolved", NOT_HERE)], (policy, over_import[-1])
+        answers[policy] = over_import
+    assert classed(answers["relaxed"][0]) == [("ADR-1", "address", None)], answers["relaxed"][0]
+    assert classed(answers["strict"][0]) == [("ADR-1", "near", 'did you mean, for "ADR-001"')], answers["strict"][0]
+    assert [item["class"] for item in answers["strict"][1]["items"]] == ["near", "near"], answers["strict"][1]
+
+
+@pytest.fixture(scope="module")
+def scoped(world):
+    """AC-323's scoped fixture, `lib` fetched, at the variant whose `ADR-1` cites `lib`'s `DEC-1` alone, exported with
+    `open = ["lib"]`, signed, in a folder of its own, and again withholding both roots that cite it. The clone, the
+    folder, the file and the folder of the second file."""
+    box = world.box
+    clone = scoped_fixture(box)
+    box.tessr(clone, "system", "fetch")
+    commit = cites_dec1(box, clone)
+    file = kbimport.exported(box, clone, world.root / "out-scoped", "public", OPEN_LIB, tree=commit)
+    uncited = kbimport.exported(box, clone, world.root / "out-uncited", "public", NO_CITER, tree=commit)
+    for made in (file, uncited):
+        world.publisher.sign(kbimport.manifest_of(made))
+    return (clone, world.folder("scoped", [file], world.trusting()), file,
+            world.folder("uncited", [uncited], world.trusting()))
+
+
+def test_ac334_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verified(world, scoped):
+    clone, folder, file, _ = scoped
+    lines = [json.loads(line) for line in unzipped(file.read_bytes())["citations.jsonl"].splitlines()]
+    kept = [(line["root"], line["span"], line["verdict"]) for line in lines if line.get("scope") == LIB]
+    assert ("ADR-1", SHARED, "verified") in kept, f"the exporter keeps no verified Citation of {SHARED}: {kept}"
+    asked = [("hint", {"text": f"see {SHARED}"}), ("hint", {"text": f"see {UNKNOWN}"})]
+    cited, uncited = hinted(world.ask(folder, *asked))
+    _, over_clone = kbimport.session(world.box, clone, asked)
+    assert summary(cited) == [(SHARED, "address", SHARED)], cited
+    assert uncited["items"] == [] and uncited["not_shown"] == 0, uncited
+    for answer, clone_answer in zip((cited, uncited), over_clone):
+        assert outside(answer) == outside(clone_answer.value), (answer, clone_answer.value)
+
+
+def test_ac333_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clone_resolves_it(world, scoped):
+    """AC-333's one foreign difference: `lib`'s `DEC-1` resolves in the clone's fetched store of `lib`, and the file that
+    withholds both roots citing it vouches for it nowhere, so the import gives it no item; the rest of the answer is
+    the clone's."""
+    clone, _, _, uncited = scoped
+    asked = [("hint", {"text": f"see {SHARED} and WORD-1"})]
+    over_import, = hinted(world.ask(uncited, *asked))
+    _, (over_clone,) = kbimport.session(world.box, clone, asked)
+    assert summary(over_clone.value)[0] == (SHARED, "address", SHARED), over_clone.value
+    assert summary(over_import) == summary(over_clone.value)[1:], (over_import, over_clone.value)
+    assert outside(over_import) == {**outside(over_clone.value), "items": over_clone.value["items"][1:]}, (
+        over_import, over_clone.value)
