@@ -77,13 +77,17 @@ def git(*args: str, cwd: Path = REPO) -> str:
 def clone(tmp_path_factory, launcher_environment):
     """A clone of the commit under test (`clone_under_test`) with the origin's ledgers fetched once, over the network as
     the allocator itself reads them, its default branch the one that commit lands as (`landed_default_branch`); its
-    engine is stopped afterwards."""
+    engine is stopped afterwards, and so it is when the setup fails once the clone exists: an engine left running
+    fails, as the session's leak, a test of the same worker that has nothing to do with it."""
     path = tmp_path_factory.mktemp("dogfood") / "tessr"
-    clone_under_test(path)
-    fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
-    landed_default_branch(path, ORIGIN_TIP)
-    yield path
-    tessr(path, "system", "engine", "stop")
+    try:
+        clone_under_test(path)
+        fetch_origin_ledgers(path, launcher_environment, ORIGIN_TIP)
+        landed_default_branch(path, ORIGIN_TIP)
+        yield path
+    finally:
+        if path.exists():
+            tessr(path, "system", "engine", "stop")
 
 
 def tessr(cwd: Path, *argv: str) -> subprocess.CompletedProcess:
