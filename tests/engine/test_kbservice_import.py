@@ -334,20 +334,22 @@ def test_ac581_the_folder_is_found_by_option_then_variable_then_default_and_neve
     env = {"XDG_CACHE_HOME": str(cache)}
     kept = {folder: sorted((entry.name, entry.read_bytes(), entry.stat().st_mtime_ns) for entry in folder.iterdir())
             for folder in (default, named)}
+    # Each folder as the engine writes it, every link resolved, with `/` (`kbfolder.resolved`).
+    shown = {folder: Path(os.path.realpath(folder)).as_posix() for folder in (default, named)}
     try:
         for cwd in (home, home / "deep" / "er"):
             done = kbimport.cli(world.box, cwd, "status", "--json", env=env)
             assert done.returncode == 0, done.stderr
             status = json.loads(done.stdout)
-            assert status["mode"] == "knowledge-base" and status["folder"] == os.path.realpath(default), status
+            assert status["mode"] == "knowledge-base" and status["folder"] == shown[default], status
             assert [part["view"] for part in status["parts"]] == ["all"], status
         done = kbimport.cli(world.box, home, "status", "--json", env={**env, "TESSR_KB_DIR": str(named)})
-        assert json.loads(done.stdout)["folder"] == os.path.realpath(named), done.stdout
+        assert json.loads(done.stdout)["folder"] == shown[named], done.stdout
         _, answers = kbimport.session(world.box, home, [RESOLVE], "--kb", str(named),
                                       env={**env, "TESSR_KB_DIR": str(default)})
         assert answers[0].value["knowledge_base"]["parts"][0]["withholds"] is True, "--kb did not win over the variable"
         text = kbimport.cli(world.box, home, "status", env=env)
-        assert text.stdout.splitlines()[:2] == ["mode: knowledge-base", f"folder: {os.path.realpath(default)}"], (
+        assert text.stdout.splitlines()[:2] == ["mode: knowledge-base", f"folder: {shown[default]}"], (
             text.stdout)
         for folder in (default, named):
             assert sorted((entry.name, entry.read_bytes(), entry.stat().st_mtime_ns)
