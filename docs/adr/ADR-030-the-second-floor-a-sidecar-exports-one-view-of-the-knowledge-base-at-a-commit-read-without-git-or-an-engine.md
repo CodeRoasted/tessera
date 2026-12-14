@@ -324,6 +324,15 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     foreign verdict is. While `withholds` is `true`, `ledger_digest` is the digest of the Ledger heads of the
     registries the view shows, computed from `kinds[].ledger` as the engine computes a Ledger digest: a mint in a
     withheld Registry changes no byte of the file. No member holds the time of the export.
+    *Amended* on 2026-12-14 (decided): while `withholds` is `true`, each item of `registries` holds `ledger` `null`,
+    as it holds `counter`. A Ledger head moves with every act on its Ledger, a withheld Entry's mint or retirement in
+    a shown Registry included, so two exports of one commit whose heads differ in Registry X tell that something
+    happened in X that the file does not show. `ledger_digest` stays, a coordinate as the commit's id is: it names
+    the Ledger view the file's states were read under, and tells that a shown Registry's Ledger moved, never which.
+    No reader reads the heads: the import answers `kinds` without them, and a digest recomputed from heads its own
+    writer wrote proves nothing. **What breaks if this is wrong:** excluded from the comparison instead, the heads
+    would publish, per Registry, when withheld work happens, and the test that should catch it would be told to
+    look away.
   - `registries`: each Registry the view shows a node of, as `kinds` answers it, with `counter` `null` and `counts`
     over the shown nodes. A Registry the view shows nothing of is absent.
     *Amended* on 2026-12-06 (RUL-198; decided, not built): each carries its `declared` as `kinds` gives it
@@ -944,6 +953,8 @@ as more than it is.
   - **a digest of each node an open Citation cites** in another repository, `cited`, which confirms a guessed text of
     that repository: a short row is guessed in few tries. A view opens a scope on purpose (section 2.4);
   - **which registries it shows**, by the Ledger digest of their heads.
+- *Amended* on 2026-12-14 (decided): **that the Ledger of a shown Registry moved** between two exports of one commit,
+  by `ledger_digest`, as the commit's id tells that the tree moved: never which Registry, nor which Entry.
 - The knowledge base has a User guide of its own, in its own folder, `docs/kb-guide/`, apart from Tessera's User guide
   and its guide in depth. It states these limits beside `redact`, and that read-only import serves agents, not
   authors: a repository cites another through a git URL (ADR-33.2.3), so a source received only as a file cannot be

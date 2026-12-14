@@ -13663,7 +13663,11 @@ withheld) and a view `all` (`include = ["*"]`):
   `history = true`; no node's refused `resolve` holds `suggestions`; every node of `ADR-1` holds `lines`, `bytes` and
   each of its citations' `range` as `null`, and every node of a root with no cut holds them; every node's
   `outside_citers` is `null` and `ADR-1`'s `resolve` holds no `followed_from`; under `all`, `ADR-1`'s `outside_citers`
-  holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`;
+  holds 2 items, its `resolve` holds `followed_from`, and `withholds` is `false`; under `public.toml` every item of
+  `registries` holds `ledger` `null`, and under `all` its Registry's Ledger head (amended on 2026-12-14; decided, not
+  built); the non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
+  shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
+  2026-12-14);
 - **`whole`**: under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds `true`; under `all`, every
   node holds `true`;
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
