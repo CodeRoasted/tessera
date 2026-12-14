@@ -578,9 +578,11 @@ The text output is one line of counts, `format 3: <n> nodes, <n> citations, <n> 
 
 ### 13.12. `POST /v1/hint`
 
-The request is `{"text", "tree": "worktree"}`. The answer is `{"coordinate", "items": [{"address", "title", "class",
-"span", "why", "superseded_by", "cut", "anchor", "global"?}], "not_shown", "partial", "partial_reason", "missing"}`
-(`tessr help system hint`, UGD-6.8.4).
+The request is `{"text", "tree"?}`. `tree` may be left out: an engine over a clone then reads the working tree, and an
+engine over an imported knowledge base reads its one commit. The MCP door's `hint` sends `{"text"}` alone; the Prompt
+hint's hook (`tessr system hint --hook`) sends `tree`, `worktree` in a clone and `default` outside one. The answer is
+`{"coordinate", "items": [{"address", "title", "class", "span", "why", "superseded_by", "cut", "anchor", "global"?}],
+"not_shown", "partial", "partial_reason", "missing"}` (`tessr help system hint`, UGD-6.8.4).
 
 `POST /v1/session`, the session's start asking for the fetch of a clone that never fetched its ledgers (UGD-6.8.5), has
 the request `{}`. The answer, given before the fetch runs, is `{"coordinate", "fetch": "queued", "remote"}` while the
