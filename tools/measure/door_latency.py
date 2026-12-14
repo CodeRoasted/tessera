@@ -12,19 +12,22 @@ after the last. Rows, each `--runs` timed samples:
 
 - per era (`legacy`: the `initialize` handshake asking `2025-06-18`; `modern`: `2026-07-28`, the per-request
   `_meta` on every request), one `tessr system mcp` process, one discarded warm-up call per verb, then `--runs` calls of
-  each verb in turn: `resolve` of `DEC-2`, `citers` of `LEX-3`, `brief` of `Ledger`, `check` of the working
-  tree. A call's time is the host's wall clock from writing the request line to reading its reply line;
+  each verb in turn: `resolve` of `DEC-2`, `citers` of `LEX-3`, `brief` of `Ledger` (its `address`, a declared name),
+  `check` of the working tree. A call's time is the host's wall clock from writing the request line to reading its
+  reply line. Every call is checked against the tool's input schema before the fixture is built, and the instrument
+  stops, naming each call refused, when one fails it;
 - the start per era, a new process per sample: legacy, spawn to the `initialize` reply and spawn to the reply of
   the first `tools/call` (`resolve` of `DEC-2`); modern, spawn to the `server/discover` reply and spawn to the
   reply of the first `tools/call`;
-- the admission alone: `tessr.doors.mcp._admission`, the function a modern call runs before its tool's endpoint (a new
-  engine client and one `POST /v1/door/admit`), called in this process.
+- the admission alone: `tessr.doors.mcp.Server._admit` at the current revision, what a modern call runs before its
+  tool's endpoint (a new engine client and one `POST /v1/door/admit`), called in this process on one door object.
 
 Every sample is one JSON number of milliseconds; each row prints its samples, median and maximum."""
 
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import statistics
@@ -41,10 +44,23 @@ from support.world import World
 from support.brief import brief_repo
 from support.mcp import CLIENT, LEGACY, MODERN, Mcp, declare_mcp
 
-VERBS = [("resolve", {"address": "DEC-2"}), ("citers", {"address": "LEX-3"}), ("brief", {"term": "Ledger"}),
+VERBS = [("resolve", {"address": "DEC-2"}), ("citers", {"address": "LEX-3"}), ("brief", {"address": "Ledger"}),
          ("check", {})]
 FIRST_CALL = ("resolve", {"address": "DEC-2"})
 LEGACY_ASKED = "2025-06-18"
+
+
+def schema_refusals() -> list[str]:
+    """Each call of `VERBS` and `FIRST_CALL` whose arguments the tool's input schema refuses (`_schema_failure`, the
+    door's own check), as the refusal's line: the instrument times no call before every one passes."""
+    from tessr.doors.mcp import _schema_failure
+
+    refused = []
+    for name, arguments in (*VERBS, FIRST_CALL):
+        failure = _schema_failure(name, arguments)
+        if failure is not None:
+            refused.append(f"{name} {json.dumps(arguments)}: {failure}")
+    return refused
 
 
 def summary(samples: list[float]) -> dict:
@@ -98,16 +114,20 @@ def start(world: World, repo: Path, era: str, runs: int) -> dict:
 
 
 def admission(world: World, repo: Path, runs: int) -> dict:
-    from tessr.doors.mcp import _admission
+    """`runs` admissions as a modern call runs them before its tool's endpoint (`Server._admit` at the current
+    revision: a new engine client and one `POST /v1/door/admit`), on one door object built in this process, after
+    one discarded."""
+    from tessr.doors.mcp import CURRENT_REVISION, Server
 
     for key, value in world.env.items():
         os.environ[key] = value
     os.environ.pop("GIT_INDEX_FILE", None)
-    _admission(repo, CLIENT)
+    door = Server(io.BytesIO(), io.BytesIO(), repo, CLIENT)
+    door._admit(CURRENT_REVISION, None)
     samples = []
     for _ in range(runs):
         begun = time.perf_counter()
-        _admission(repo, CLIENT)
+        door._admit(CURRENT_REVISION, None)
         samples.append(elapsed_ms(begun))
     return summary(samples)
 
@@ -117,6 +137,9 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--settle", type=int, default=90)
     args = parser.parse_args()
+    refused = schema_refusals()
+    if refused:
+        sys.exit("a call the tool's schema refuses, no row timed:\n" + "\n".join(refused))
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     with tempfile.TemporaryDirectory() as scratch:
         world = World(Path(scratch))
