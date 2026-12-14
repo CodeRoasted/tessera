@@ -1,4 +1,4 @@
-# EX-draft-7df70c-1 — tessr system identity
+# EX-42 — tessr system identity
 
 ## 1. Setup
 

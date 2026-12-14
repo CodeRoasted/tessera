@@ -1,7 +1,7 @@
 """ADR-30's second amendment of 2026-12-13, the exporter's side (AC-567 to -5): an export reads a commit
 `check` passes and stamps its date, names its repository by a fingerprint, changes no byte for
-what its view withholds, refuses a residue of it, and writes no key it does not know. On canned graphs that carry the
-engine's new fields (tests/contract/repos.py computes them from the repository until the engine serves them)."""
+what its view withholds, refuses a residue of it, and writes no key it does not know. On the canned graphs the engine
+answers for the fixture repositories (support/kbrepos.py)."""
 
 from __future__ import annotations
 
