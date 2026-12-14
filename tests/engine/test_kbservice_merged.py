@@ -1,0 +1,476 @@
+"""The engine's import of a knowledge folder of several parts (ADR-38.2.1, 2.4 to 2.6), on AC-571's merge fixture
+(support/kbmerge.py): the folder merged by the code `tessr kb merge` runs, each part answering as its file served
+alone, its Addresses scoped, beside what the other parts add (`across`).
+
+- AC-581: the import is the merge: the served content identity is the one `tessr kb merge` prints, and what the merge
+  refuses is left out and named while the rest is merged again;
+- AC-578: a bare argument several parts declare is refused `E-KB-AMBIGUOUS` with its scoped candidates, the same bytes
+  whatever a part withholds; a scope no part has, `E-KB-NO-PART`; the home scope; the hint's `ambiguous` item;
+- AC-574: part-locality, `across`, the coordinates and the trees;
+- AC-572, AC-573: what a brief says of each foreign Citation's verdict at the merge;
+- AC-575, AC-580: a merged file whose member changed is left out whole, a part older than `not_before` alone.
+
+Most criteria ask the service in this process (`KnowledgeService`), which the engine serves unchanged; the bounds,
+which the engine applies to the service's answer, and the door's instructions are asked through the MCP door."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import zipfile
+from pathlib import Path
+from typing import Any, Callable
+
+import pytest
+
+from support import kbimport
+from support.kbmerge import MergeFixture, merge_fixture
+from support.kbrepos import LIB
+from tessr.engine.kbservice import KnowledgeService
+from tessr.foundation.errors import TesseraError
+from tessr.kb.archive import canonical, zipped
+
+SCOPE = "scoped"
+"""The view fixture's scope, which its remote's name gives it."""
+TEAM, TWIN, NOWHERE = "team", "twin", "nowhere"
+"""Scopes this repository does not declare, so a scoped token is written with one of them between braces."""
+LOCAL = ("knowledge_base", "across")
+"""The fields part-locality sets aside (ADR-38.2.5)."""
+
+
+@pytest.fixture(scope="module")
+def fx(tmp_path_factory: pytest.TempPathFactory):
+    root = tmp_path_factory.mktemp("merged")
+    made = merge_fixture(root)
+    try:
+        yield made
+    finally:
+        made.box.stop()
+
+
+class Served:
+    """A knowledge folder of the fixture's files, imported in this process."""
+
+    def __init__(self, fx: MergeFixture, where: Path, names: tuple[str, ...], trust: str | None = None):
+        self.folder = fx.folder(where / "kb", names, trust)
+        self.service = KnowledgeService(self.folder, {"XDG_CACHE_HOME": str(where / "cache"),
+                                                      "HOME": str(where / "home")})
+        self.service.load()
+
+    def brief(self, argument: str, **asked: Any) -> dict[str, Any]:
+        return self.service.brief(argument, asked.pop("tree", None), **asked)
+
+    def resolve(self, argument: str, tree: Any = None) -> dict[str, Any]:
+        return self.service.resolve(argument, tree)
+
+    def cites(self, argument: str) -> dict[str, Any]:
+        return self.service.cites(argument)
+
+    def citers(self, argument: str) -> dict[str, Any]:
+        return self.service.citers({"address": argument}, False)
+
+    def list(self, key: str) -> dict[str, Any]:
+        return self.service.list_entries(key, None, 0)
+
+    def hint(self, text: str, tree: Any = None) -> dict[str, Any]:
+        return self.service.hint(text, tree)
+
+    def find(self, body: dict[str, Any]) -> dict[str, Any]:
+        return self.service.find(body)
+
+    def kinds(self) -> dict[str, Any]:
+        return self.service.kinds()
+
+
+def refusal(call: Callable[[], Any]) -> dict[str, Any]:
+    """The one diagnostic `call` is refused with, as its wire gives it."""
+    with pytest.raises(TesseraError) as raised:
+        call()
+    return raised.value.to_json()
+
+
+def but_argument(refused: dict[str, Any], argument: str) -> str:
+    """A refusal's bytes with every occurrence of its argument taken out, to compare two refusals but for it."""
+    return json.dumps(refused, sort_keys=True).replace(argument, "<argument>")
+
+
+def scoped_as(value: Any, scope: str, prefixes: set[str]) -> Any:
+    """`value`, a single file's answer, with every Address of that file under `address` or `id` scoped, as AC-574's
+    equality reads it: written here apart from the engine's own scoping."""
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            if key in ("address", "id") and isinstance(item, str) and "::" not in item \
+                    and item.split("-", 1)[0] in prefixes:
+                out[key] = f"{scope}::{item}"
+            else:
+                out[key] = scoped_as(item, scope, prefixes)
+        return out
+    if isinstance(value, list):
+        return [scoped_as(item, scope, prefixes) for item in value]
+    return value
+
+
+def without(answer: dict[str, Any], keys: tuple[str, ...] = LOCAL) -> dict[str, Any]:
+    return {key: value for key, value in answer.items() if key not in keys}
+
+
+def addresses_in(value: Any) -> list[str]:
+    """Every value under `address` in an answer, at any depth."""
+    if isinstance(value, dict):
+        return [item for key, item in value.items() if key == "address" and isinstance(item, str)] + [
+            found for item in value.values() for found in addresses_in(item)]
+    if isinstance(value, list):
+        return [found for item in value for found in addresses_in(item)]
+    return []
+
+
+def prefixes_of(served: Served, scope: str) -> set[str]:
+    return {row["prefix"] for row in served.kinds()["registries"] if row.get("scope", scope) == scope}
+
+
+# -- AC-581: imported at start, merged ------------------------------------------------------------------------------
+
+
+def test_ac581_the_import_serves_both_parts_merged_as_tessr_kb_merge_merges_them(fx, tmp_path):
+    served = Served(fx, tmp_path / "two", ("app", "lib"))
+    base = served.kinds()["knowledge_base"]
+    out = tmp_path / "merged.kb.zip"
+    done = kbimport.cli(fx.box, tmp_path, "kb", "merge", str(served.folder), "--out", str(out), "--json")
+    assert done.returncode == 0, done.stderr
+    record = json.loads(done.stdout)
+    assert base["identity"] == record["identity"], (base, record)
+    assert base["sha256"] is None, "over several files no merged file exists, so no sha256 names one"
+    assert [part["scope"] for part in base["parts"]] == ["lib", SCOPE] and base["refused"] == [], base
+    assert base["home"] is None and isinstance(base["merger_version"], str), base
+
+
+def test_ac581_over_one_file_sha256_is_the_files_own_and_no_address_is_scoped(fx, tmp_path):
+    served = Served(fx, tmp_path / "one", ("app",))
+    answer = served.brief("ADR-1")
+    data = (served.folder / "app.kb.zip").read_bytes()
+    import hashlib
+    assert answer["knowledge_base"]["sha256"] == hashlib.sha256(data).hexdigest(), answer["knowledge_base"]
+    assert all("::" not in address or address.startswith(f"{LIB}::") for address in addresses_in(answer)), answer
+    scoped = served.brief(f"{SCOPE}::ADR-1")
+    assert without(scoped, ("knowledge_base", "resolved")) == without(answer, ("knowledge_base", "resolved"))
+    assert scoped["resolved"] == {**answer["resolved"], "argument": f"{SCOPE}::ADR-1"}, scoped["resolved"]
+    assert "across" not in answer, answer
+
+
+def test_ac581_a_second_file_of_libs_identity_leaves_both_out_and_app_is_served_alone(fx, tmp_path):
+    served = Served(fx, tmp_path / "three", ("app", "lib", "lib-later"))
+    alone = Served(fx, tmp_path / "alone", ("app",))
+    base = served.brief("ADR-1")["knowledge_base"]
+    assert base["refused"] == [{"file": "lib-later.kb.zip", "code": "E-KB-MERGE"},
+                               {"file": "lib.kb.zip", "code": "E-KB-MERGE"}], base
+    assert [part["scope"] for part in base["parts"]] == [SCOPE], base
+    assert without(served.brief("ADR-1"), ("knowledge_base",)) == without(alone.brief("ADR-1"), ("knowledge_base",))
+
+
+def test_ac581_the_cache_serves_the_same_bytes_and_a_second_start_reads_it(fx, tmp_path):
+    first = Served(fx, tmp_path / "cached", ("app", "lib"))
+    again = KnowledgeService(first.folder, {"XDG_CACHE_HOME": str(tmp_path / "cached" / "cache"),
+                                            "HOME": str(tmp_path / "cached" / "home")})
+    again.load()
+    assert again.cache_hit and not first.service.cache_hit
+    assert again.brief(f"{LIB}::DEC-1", None) == first.brief(f"{LIB}::DEC-1")
+
+
+# -- AC-578: collisions, told apart by scope ------------------------------------------------------------------------
+
+
+def test_ac578_a_bare_address_both_parts_declare_is_refused_with_its_scoped_candidates(fx, tmp_path):
+    served = Served(fx, tmp_path / "team", ("app", "team"))
+    one, two = refusal(lambda: served.brief("ADR-1")), refusal(lambda: served.brief("ADR-2"))
+    assert one["code"] == "E-KB-AMBIGUOUS" and one["found"] == f"{SCOPE}::ADR-1, {TEAM}::ADR-1", one
+    assert "title" not in json.dumps(one).lower().replace("no title", ""), one
+    assert but_argument(one, "ADR-1") == but_argument(two, "ADR-2"), (one, two)
+    withheld = Served(fx, tmp_path / "team-withheld", ("app", "team-withheld"))
+    assert refusal(lambda: withheld.brief("ADR-1")) == one
+
+
+def test_ac578_a_bare_argument_one_part_declares_resolves_there_and_a_scoped_one_in_its_part(fx, tmp_path):
+    served = Served(fx, tmp_path / "team", ("app", "team"))
+    assert served.brief("JOB-1")["node"]["address"] == f"{SCOPE}::JOB-1"
+    team = served.brief(f"{TEAM}::ADR-1")
+    assert team["node"]["address"] == f"{TEAM}::ADR-1" and team["node"]["title"] == "Team decision", team["node"]
+    assert team["resolved"]["argument"] == f"{TEAM}::ADR-1", team["resolved"]
+    ledger = refusal(lambda: served.brief("Ledger"))
+    assert ledger["code"] == "E-KB-AMBIGUOUS" and ledger["found"] == f"{SCOPE}::Ledger, {TEAM}::Ledger", ledger
+    assert served.brief("Vault")["node"]["address"].startswith(f"{SCOPE}::"), "Vault is the view fixture's alone"
+    listed = refusal(lambda: served.list("adr"))
+    assert listed["code"] == "E-KB-AMBIGUOUS" and listed["found"] == f"{SCOPE}::adr, {TEAM}::adr", listed
+    assert [entry["address"] for entry in served.list(f"{TEAM}::adr")["entries"]] == [f"{TEAM}::ADR-1"]
+
+
+def test_ac578_the_hint_gives_one_ambiguous_item_with_both_candidates_and_stays_whole(fx, tmp_path):
+    served = Served(fx, tmp_path / "team", ("app", "team"))
+    answer = served.hint("see ADR-1 and JOB-1")
+    first, second = answer["items"][:2]
+    assert first == {"address": None, "title": None, "class": "ambiguous", "span": "ADR-1", "why": None,
+                     "superseded_by": [], "cut": False, "anchor": [],
+                     "candidates": [f"{SCOPE}::ADR-1", f"{TEAM}::ADR-1"]}, answer
+    assert second["address"] == f"{SCOPE}::JOB-1" and second["class"] == "address", answer
+    assert answer["partial"] is False and answer["partial_reason"] is None, answer
+    named = served.hint("see Ledger")
+    assert [item["candidates"] for item in named["items"] if item["class"] == "ambiguous"] == [
+        [f"{SCOPE}::Ledger", f"{TEAM}::Ledger"]], named
+    assert answer["coordinate"] == answer["knowledge_base"]["identity"], answer["coordinate"]
+
+
+def test_ac578_inside_a_part_a_bare_citation_is_its_own_and_no_answer_about_it_names_the_other(fx, tmp_path):
+    served = Served(fx, tmp_path / "team", ("app", "team"))
+    brief = served.brief(f"{SCOPE}::ADR-2")
+    assert f"{SCOPE}::ADR-1" in [item["address"] for item in brief["cites"]], brief["cites"]
+    assert "team" not in json.dumps(without(brief, ("knowledge_base",))), brief
+
+
+def test_ac578_with_home_team_a_bare_argument_team_declares_is_teams_alone(fx, tmp_path):
+    served = Served(fx, tmp_path / "home", ("app", "team"), fx.trust('home = "team"'))
+    team = served.brief("ADR-1")
+    assert team["node"]["address"] == f"{TEAM}::ADR-1" and team["across"]["also"] == [f"{SCOPE}::ADR-1"], team["across"]
+    absent = refusal(lambda: served.brief("ADR-2"))
+    assert absent["code"] == "E-KB-ABSENT" and absent["location"] == "ADR-2", absent
+    assert served.brief("JOB-1")["node"]["address"] == f"{SCOPE}::JOB-1"
+    item = next(item for item in served.hint("see ADR-1")["items"] if item["span"] == "ADR-1")
+    assert item["address"] == f"{TEAM}::ADR-1" and item["also"] == [f"{SCOPE}::ADR-1"], item
+
+
+def test_ac578_a_home_whose_part_was_left_out_serves_nothing(fx, tmp_path):
+    served = Served(fx, tmp_path / "home-broken", ("app", "team"), fx.trust('home = "team"'))
+    signature = served.folder / "team.kb.manifest.json.sig"
+    signature.write_bytes(signature.read_bytes().replace(b"A", b"B", 1))
+    served.service = KnowledgeService(served.folder, {"XDG_CACHE_HOME": str(tmp_path / "hb-cache"),
+                                                      "HOME": str(tmp_path / "hb-home")})
+    served.service.load()
+    kinds = refusal(served.kinds)
+    assert kinds["code"] == "E-KB-EMPTY" and kinds["found"] == (
+        "app.kb.zip (E-KB-MERGE), team.kb.zip (E-KB-SIGNATURE)"), kinds
+    assert served.service.status()["refused"] == [{"file": "app.kb.zip", "code": "E-KB-MERGE"},
+                                                  {"file": "team.kb.zip", "code": "E-KB-SIGNATURE"}]
+
+
+def test_ac578_every_address_returned_is_scoped_and_a_scope_no_part_has_is_no_part(fx, tmp_path):
+    served = Served(fx, tmp_path / "team", ("app", "team"))
+    answers = [served.cites(f"{SCOPE}::ADR-1"), served.citers(f"{SCOPE}::ADR-1"), served.list(f"{SCOPE}::adr"),
+               served.brief(f"{SCOPE}::ADR-1"), served.hint(f"see JOB-1 and {TEAM}::ADR-1"),
+               served.resolve(f"{SCOPE}::ADR-1"), served.find({"registry": f"{SCOPE}::adr", "words": ["decision"]})]
+    for answer in answers:
+        found = addresses_in(without(answer, ("knowledge_base",)))
+        assert found and all("::" in address for address in found), (found, answer)
+    nowhere = refusal(lambda: served.brief(f"{NOWHERE}::ADR-1"))
+    assert nowhere["code"] == "E-KB-NO-PART" and nowhere["message"] == (
+        "no part of this knowledge base has the scope nowhere"), nowhere
+    assert f"{SCOPE}, team" in nowhere["next"], nowhere
+
+
+# -- AC-574: part-locality ------------------------------------------------------------------------------------------
+
+
+def _calls(served: Served, scope: str | None, address: str) -> list[tuple[str, Callable[[], Any]]]:
+    argument = f"{scope}::{address}" if scope else address
+    return [("resolve", lambda: served.resolve(argument)), ("cites", lambda: served.cites(argument)),
+            ("citers", lambda: served.citers(argument)), ("brief", lambda: served.brief(argument)),
+            ("short", lambda: served.brief(argument, short=True))]
+
+
+def _answered(call: Callable[[], Any]) -> dict[str, Any]:
+    try:
+        return call()
+    except TesseraError as refused:
+        return {"refused": refused.to_json()}
+
+
+@pytest.mark.parametrize("third", [False, True], ids=["two-parts", "with-team"])
+def test_ac574_every_answer_about_a_parts_node_is_its_file_served_alone_scoped(fx, tmp_path, third):
+    names = ("app", "lib", "team") if third else ("app", "lib")
+    merged = Served(fx, tmp_path / "merged", names)
+    for scope, name in ((LIB, "lib"), (SCOPE, "app")):
+        alone = Served(fx, tmp_path / f"alone-{name}", (name,))
+        prefixes = {row["prefix"] for row in alone.kinds()["registries"]}
+        addresses = [node["address"] for node in alone.service.served().parts[0].graph.part.nodes]
+        assert addresses, f"{name} holds no node"
+        for address in addresses:
+            for (tool, single), (_, both) in zip(_calls(alone, None, address), _calls(merged, scope, address)):
+                one, two = _answered(single), _answered(both)
+                expected = scoped_as(without(one), scope, prefixes)
+                if "resolved" in expected:
+                    expected["resolved"] = {**expected["resolved"], "argument": f"{scope}::{address}"}
+                assert without(two) == expected, f"{tool} {scope}::{address} differs from {name} served alone"
+        for row in alone.kinds()["registries"]:
+            single = scoped_as(without(alone.list(row["registry"])), scope, prefixes)
+            assert without(merged.list(f"{scope}::{row['registry']}")) == single, row["registry"]
+
+
+def test_ac574_find_over_libs_dec_ranks_the_same_hits_with_or_without_another_part(fx, tmp_path):
+    query = {"registry": "dec", "words": ["rule"]}
+    alone = Served(fx, tmp_path / "alone", ("lib",)).find(query)
+    for names in (("app", "lib"), ("app", "lib", "team")):
+        merged = Served(fx, tmp_path / "-".join(names), names).find({**query, "registry": f"{LIB}::dec"})
+        assert merged["hits"], merged
+        assert without(merged) == scoped_as(without(alone), LIB, {"DEC"}), names
+
+
+def test_ac574_libs_brief_lists_the_view_fixtures_citations_in_across_and_its_own_citers_alone(fx, tmp_path):
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    brief = merged.brief(f"{LIB}::DEC-1")
+    assert {(item["scope"], item["address"], item["verdict"]) for item in brief["across"]["citers"]} == {
+        (SCOPE, f"{SCOPE}::ADR-1", "verified"), (SCOPE, f"{SCOPE}::ADR-2", "verified")}, brief["across"]
+    assert SCOPE not in json.dumps(brief["cited_by"]), brief["cited_by"]
+    later = Served(fx, tmp_path / "later", ("app", "lib-later")).brief(f"{LIB}::DEC-1")
+    assert {item["verdict"] for item in later["across"]["citers"]} == {"verified-identical"}, later["across"]
+    assert all(item["cited_commit"] == fx.commits["lib"] and item["target_commit"] == fx.commits["lib-later"]
+               for item in later["across"]["citers"]), later["across"]
+
+
+def test_ac574_coordinates_and_trees(fx, tmp_path):
+    merged = Served(fx, tmp_path / "merged", ("app", "lib"))
+    identity = merged.kinds()["knowledge_base"]["identity"]
+    lib = merged.brief(f"{LIB}::DEC-1")
+    assert lib["coordinate"] == {"tree": "commit", "commit": fx.commits["lib"]}, lib["coordinate"]
+    assert merged.kinds()["coordinate"] == identity and merged.hint("DEC-1")["coordinate"] == identity
+    for tree in ("default", identity, fx.commits["lib"]):
+        assert merged.brief(f"{LIB}::DEC-1", tree=tree) == lib, tree
+    assert refusal(lambda: merged.brief(f"{LIB}::DEC-1", tree=fx.commits["app"]))["code"] == "E-KB-TREE"
+    assert refusal(lambda: merged.hint("DEC-1", fx.commits["lib"]))["code"] == "E-KB-TREE"
+    assert [part["scope"] for part in lib["knowledge_base"]["parts"]] == [LIB], lib["knowledge_base"]
+    kinds = merged.kinds()
+    assert [part["scope"] for part in kinds["parts"]] == [LIB, SCOPE], kinds
+    assert all("configuration" in part and "exported_as" in part for part in kinds["parts"]), kinds["parts"]
+    assert {row["scope"] for row in kinds["registries"]} == {LIB, SCOPE}, kinds["registries"]
+
+
+# -- AC-572, AC-573: a foreign Citation's verdict at the merge, in a brief ------------------------------------------
+
+
+def test_ac572_a_brief_of_the_citing_node_holds_each_bindings_verdict_and_its_cites_keep_the_exports(fx, tmp_path):
+    exact = Served(fx, tmp_path / "exact", ("app", "lib")).brief(f"{SCOPE}::ADR-1")
+    assert [(item["target"], item["verdict"]) for item in exact["across"]["bindings"]] == [
+        (f"{LIB}::DEC-1", "verified"), (f"{LIB}::DEC-2", "verified")], exact["across"]
+    later = Served(fx, tmp_path / "later", ("app", "lib-later"))
+    brief = later.brief(f"{SCOPE}::ADR-1")
+    changed = next(item for item in brief["across"]["bindings"] if item["address"] == f"{LIB}::DEC-2")
+    assert changed["verdict"] == "foreign-changed" and changed["target"] is None, changed
+    assert (changed["cited_commit"], changed["target_commit"]) == (fx.commits["lib"], fx.commits["lib-later"])
+    own = next(item for item in brief["cites"] if item["address"] == f"{LIB}::DEC-2")
+    assert own["verdict"] == "verified", own
+    assert SCOPE not in json.dumps(later.brief(f"{LIB}::DEC-2")["across"]["citers"])
+
+
+def test_ac573_a_namesake_a_part_left_out_and_a_withheld_node_bind_nothing(fx, tmp_path):
+    renamed = fx.trust('[files."twin.kb.zip"]\nscope = "twin"')
+    twin = Served(fx, tmp_path / "twin", ("app", "twin"), renamed)
+    assert twin.brief(f"{TWIN}::DEC-1")["across"]["citers"] == []
+    out = Served(fx, tmp_path / "out", ("app", "team"))
+    nopart = refusal(lambda: out.brief(f"{LIB}::DEC-1"))
+    assert nopart["code"] == "E-KB-NO-PART" and f"{SCOPE}, team" in nopart["next"], nopart
+    withheld = Served(fx, tmp_path / "withheld", ("app", "lib-withheld"))
+    one, other = refusal(lambda: withheld.brief(f"{LIB}::DEC-1")), refusal(lambda: withheld.brief(f"{LIB}::DEC-99"))
+    assert one["code"] == "E-KB-ABSENT" and but_argument(one, "DEC-1") == but_argument(other, "DEC-99"), (one, other)
+
+
+# -- AC-575, AC-580: what is left out ------------------------------------------------------------------------------
+
+
+def _merged_file(fx: MergeFixture, where: Path, names: tuple[str, ...]) -> Path:
+    folder = fx.folder(where / "in", names)
+    out = where / "merged.kb.zip"
+    done = kbimport.cli(fx.box, where, "kb", "merge", str(folder), "--out", str(out))
+    assert done.returncode == 0, done.stderr
+    return out
+
+
+def test_ac575_a_merged_file_whose_part_member_changed_is_left_out_whole_and_team_is_served(fx, tmp_path):
+    merged = _merged_file(fx, tmp_path / "made", ("app", "lib"))
+    with zipfile.ZipFile(merged) as archive:
+        members = {info.filename: archive.read(info) for info in archive.infolist()}
+    members["parts/lib/text.md"] = members["parts/lib/text.md"].replace(b"Shared rule", b"Shared rulf", 1)
+    served = Served(fx, tmp_path / "served", ("team",))
+    (served.folder / "merged.kb.zip").write_bytes(zipped(members))
+    served.service = KnowledgeService(served.folder, {"XDG_CACHE_HOME": str(tmp_path / "c"), "HOME": str(tmp_path)})
+    served.service.load()
+    base = served.kinds()["knowledge_base"]
+    assert [part["scope"] for part in base["parts"]] == ["team"], base
+    assert base["refused"] == [{"file": "merged.kb.zip", "code": "E-KB-MEMBER"}], base
+
+
+def test_ac580_a_part_of_a_merged_file_older_than_not_before_is_left_out_alone(fx, tmp_path):
+    members = {}
+    with zipfile.ZipFile(fx.files["lib"]) as archive:
+        members = {info.filename: archive.read(info) for info in archive.infolist()}
+    manifest = json.loads(members["manifest.json"])
+    manifest["stamp"]["committed"] = "2026-03-01T04:30:00Z"
+    members["manifest.json"] = canonical(manifest)
+    old = fx.out / "lib-old.kb.zip"
+    old.write_bytes(zipped(members))
+    kbimport.manifest_of(old).write_bytes(members["manifest.json"])
+    fx.keys["lib"].sign(kbimport.manifest_of(old))
+    fx.files["lib-old"] = old
+    merged = _merged_file(fx, tmp_path / "made", ("app", "lib-old"))
+    folder = tmp_path / "kb"
+    folder.mkdir()
+    shutil.copy(merged, folder / "merged.kb.zip")
+    (folder / "trust.toml").write_text(fx.trust('not_before = "2026-03-02"'), "utf-8")
+    service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "c"), "HOME": str(tmp_path)})
+    service.load()
+    base = service.kinds()["knowledge_base"]
+    assert base["refused"] == [{"file": "merged.kb.zip", "part": LIB, "code": "E-KB-STALE"}], base
+    assert [part["scope"] for part in base["parts"]] == [SCOPE], base
+
+
+# -- the door: bounds and instructions ------------------------------------------------------------------------------
+
+
+def test_ac574_a_bound_of_one_cuts_each_across_list_on_its_own_with_its_own_record(fx, tmp_path):
+    bounded = fx.trust("[mcp]\nmax_results = 1\n")
+    merged = fx.folder(tmp_path / "merged" / "kb", ("app", "lib"), bounded)
+    alone = fx.folder(tmp_path / "alone" / "kb", ("lib",), bounded)
+    call = [("brief", {"address": f"{LIB}::DEC-1"})]
+    try:
+        both, = kbimport.session(fx.box, merged.parent, call, "--kb", str(merged))[1]
+        single, = kbimport.session(fx.box, alone.parent, call, "--kb", str(alone))[1]
+    finally:
+        kbimport.stop(fx.box, merged)
+        kbimport.stop(fx.box, alone)
+    assert not both.refused and not single.refused, (both.value, single.value)
+    across = both.value["across"]
+    assert len(across["citers"]) == 1 and across["truncated"] == [
+        {"field": "across.citers", "total": 2, "offset": 0, "returned": 1, "next_offset": 1}], across
+    assert both.value["bounds"] == single.value["bounds"], (both.value["bounds"], single.value["bounds"])
+    assert without(both.value, (*LOCAL, "bounds")) == scoped_as(without(single.value, (*LOCAL, "bounds")), LIB,
+                                                                {"DEC"})
+
+
+def test_ac575_over_a_folder_of_two_parts_every_writing_command_is_refused_read_only(fx, tmp_path):
+    folder = fx.folder(tmp_path / "kb", ("app", "lib"))
+    before = sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir())
+    wrong = {}
+    try:
+        for argv in (["mint", "adr", "x"], ["check"], ["sync"], ["draft", "start"], ["fix"], ["adopt"],
+                     ["setup", "converge"]):
+            done = kbimport.cli(fx.box, tmp_path, *argv, env={"TESSR_KB_DIR": str(folder)})
+            if done.returncode != 1 or "error[E-KB-READONLY]" not in done.stderr or (
+                    "this engine serves an imported knowledge base, which is read-only, and no repository is here"
+                    not in done.stderr):
+                wrong[" ".join(argv)] = (done.returncode, done.stdout, done.stderr)
+    finally:
+        kbimport.stop(fx.box, folder)
+    assert not wrong, f"commands not refused E-KB-READONLY over two parts: {wrong}"
+    assert sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir()) == before, "the folder was written"
+
+
+def test_ac575_an_engine_restarted_after_the_merged_file_is_replaced_answers_with_the_new_identity(fx, tmp_path):
+    first = _merged_file(fx, tmp_path / "first", ("app", "lib"))
+    second = _merged_file(fx, tmp_path / "second", ("app", "lib-later"))
+    folder = tmp_path / "kb"
+    folder.mkdir()
+    (folder / "trust.toml").write_text(fx.trust(), "utf-8")
+    identities = []
+    for made in (first, second):
+        shutil.copy(made, folder / "merged.kb.zip")
+        service = KnowledgeService(folder, {"XDG_CACHE_HOME": str(tmp_path / "cache"), "HOME": str(tmp_path)})
+        service.load()
+        answers = [service.kinds(), service.brief(f"{LIB}::DEC-1", None), service.hint("DEC-1", None)]
+        identities.append({answer["knowledge_base"]["identity"] for answer in answers})
+    assert len(identities[0]) == len(identities[1]) == 1 and identities[0] != identities[1], identities

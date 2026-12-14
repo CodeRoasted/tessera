@@ -30,10 +30,12 @@ HINT_DOOR = "hint"
 OPEN = "open"
 CLOSED = "closed"
 UNANSWERED = "unanswered"
-BRIEF_LISTS = ("coverage.case_variants", "coverage.equal_titles", "cites", "cited_by", "outside_policy")
+BRIEF_LISTS = ("coverage.case_variants", "coverage.equal_titles", "cites", "cited_by", "outside_policy",
+               "across.citers", "across.bindings")
 """The lists of the long brief a `/v1/brief` request's `list` names, to read that one list from an `offset` (ADR-10.2):
-its two coverage lists, which no other endpoint returns, and its three neighbour lists, the citers within
-and outside the node's cite-from policy apart, each citer carrying the Address it cites."""
+its two coverage lists, which no other endpoint returns, its three neighbour lists, the citers within
+and outside the node's cite-from policy apart, each citer carrying the Address it cites, and the two lists of `across`
+that other parts of a merged knowledge base add (ADR-38.2.5), empty where no other part is served."""
 NEIGHBOUR_LISTS = ("cites", "cited_by", "outside_policy")
 """The neighbour lists of `BRIEF_LISTS`: those the command line pages too, `tessr brief <address> --list`."""
 NAMED_CLONES = 10

@@ -32,12 +32,18 @@ from ..foundation.wire import BRIEF_LISTS, NEIGHBOUR_LISTS, canonical_json
 
 TEXT = "node.text"
 CITED_BY = "cited_by"
+ACROSS = "across."
+ACROSS_CITERS, ACROSS_BINDINGS = "across.citers", "across.bindings"
+"""What other parts of a merged knowledge base add about a node (ADR-38.2.5): bounded as lists of their own, filled
+after every list of the part's own answer, their truncation record `across.truncated`, apart from `bounds.truncated`,
+so no count, cap, offset or record of the part's own lists depends on them."""
 FIELDS: dict[str, tuple[str, ...]] = {
     "/v1/resolve": (),
-    "/v1/cites": ("cites",),
-    "/v1/citers": ("citers",),
+    "/v1/cites": ("cites", ACROSS_BINDINGS),
+    "/v1/citers": ("citers", ACROSS_CITERS),
     "/v1/check": ("errors",),
-    "/v1/brief": ("cites", CITED_BY, "coverage.equal_titles", TEXT, "coverage.case_variants"),
+    "/v1/brief": ("cites", CITED_BY, "coverage.equal_titles", TEXT, "coverage.case_variants", ACROSS_CITERS,
+                  ACROSS_BINDINGS),
     "/v1/list": ("entries",),
     "/v1/registry": ("entries",),
     "/v1/kinds": (),
@@ -213,7 +219,7 @@ class _Field:
 def _containers(payload: dict[str, Any]) -> dict[str, Any]:
     """A copy of the response sharing every value except the containers a bounded field is placed in."""
     out = dict(payload)
-    for key in ("node", "coverage"):
+    for key in ("node", "coverage", "across"):
         if isinstance(out.get(key), dict):
             out[key] = dict(out[key])
     if isinstance(out.get(CITED_BY), list):
@@ -223,8 +229,16 @@ def _containers(payload: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _truncated(fields: list[_Field]) -> list[dict[str, Any]]:
-    return [record for record in (field.record() for field in fields) if record is not None]
+def _truncated(fields: list[_Field], across: bool = False) -> list[dict[str, Any]]:
+    """The truncation record of the answer's own fields, or with `across` of the lists of `across` alone, which carries
+    its own (ADR-38.2.5)."""
+    return [record for record in (field.record() for field in fields if field.name.startswith(ACROSS) == across)
+            if record is not None]
+
+
+def _records(fields: list[_Field], across: bool) -> int:
+    """The encoded length of the truncation records, the answer's own and, when the answer holds `across`, its own."""
+    return _size(_truncated(fields)) + (_size(_truncated(fields, True)) if across else 0)
 
 
 def _bounded(path: str, payload: dict[str, Any], bounds: Bounds) -> tuple[str, ...]:
@@ -249,8 +263,11 @@ def bound(path: str, payload: dict[str, Any], bounds: Bounds) -> dict[str, Any]:
     for field in fields:
         field.place(empty)
     empty["bounds"] = {"max_results": bounds.max_results, "max_bytes": bounds.max_bytes, "truncated": []}
-    base = _size(empty) - 2
-    record = _size(_truncated(fields))
+    across = isinstance(empty.get("across"), dict)
+    if across:
+        empty["across"]["truncated"] = []
+    base = _size(empty) - (4 if across else 2)
+    record = _records(fields, across)
     size = base + record
     if size > bounds.max_bytes:
         raise fail("E-MCP-BOUND", "bounds.max_bytes",
@@ -261,7 +278,7 @@ def bound(path: str, payload: dict[str, Any], bounds: Bounds) -> dict[str, Any]:
         while not field.full():
             grown = size - record + field.growth()
             field.kept += 1
-            grown_record = _size(_truncated(fields))
+            grown_record = _records(fields, across)
             if grown + grown_record > bounds.max_bytes:
                 field.kept -= 1
                 return _built(empty, fields, bounds, size)
@@ -274,6 +291,8 @@ def _built(empty: dict[str, Any], fields: list[_Field], bounds: Bounds, size: in
     for field in fields:
         field.place(out)
     out["bounds"]["truncated"] = _truncated(fields)
+    if isinstance(out.get("across"), dict):
+        out["across"]["truncated"] = _truncated(fields, True)
     measured = _size(out)
     if measured != size or measured > bounds.max_bytes:
         raise RuntimeError(f"bounded response measured {quantity(measured, 'byte', 'bytes')}, computed {size}, "

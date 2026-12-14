@@ -99,8 +99,7 @@ manifest; with `--trust`, it names each part's publisher.
 
 A merged file holds every part's bytes: it is as private as its most private part.
 
-The engine does not serve a merged file yet: in a knowledge folder it is left out, `E-KB-MERGE`, and named in every
-answer's `knowledge_base.refused`.
+The engine serves a knowledge folder by this same merge, a merged file in it read as its parts (KBG-draft-a1b5b8-1).
 
 ## 5. Refusals
 

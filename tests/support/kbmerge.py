@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from support.kbimport import Key, key, manifest_of
-from support.kbrepos import (ADR_1_MOVED, ADR_2, CONFIG, KEPT, LIB, LIB_DECLARED, LINE, Sandbox, foreign,
+from support.kbrepos import (ADR_1_MOVED, ADR_2, CONFIG, KEPT, LEXICON, LIB, LIB_DECLARED, LINE, Sandbox, foreign,
                              lib_repository, variant, view_fixture)
 
 APP_VIEW = f'schema = 1\n[views.app]\ninclude = ["*"]\nopen = ["{LIB}"]\n'
@@ -28,6 +28,20 @@ DEC_4 = "docs/dec/DEC-4.md"
 DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n"
 DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
 DEC_2_LATER = "# DEC-2 — Other rule\n\nThe other rule holds for most parts.\n"
+TEAM_GLOBAL = """
+[global]
+key = "lexicon"
+prefix = "WORD"
+title = "Names"
+files = ["docs/lexicon.md"]
+
+[global.rows]
+on = "table"
+column = "Name"
+aliases = "Aliases"
+"""
+"""`team`'s Global registry, declared as the view fixture's is, so both parts declare the key `lexicon`, the prefix
+`WORD` and the name `Ledger` (AC-578)."""
 CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {foreign(LIB, 'DEC-2')}.\n"
 """`ADR-1`'s line in the merge fixture: `lib`'s `DEC-9` taken out of the scoped fixture's, `DEC-2` cited in its place."""
 
@@ -82,7 +96,9 @@ def merge_fixture(root: Path) -> MergeFixture:
       Citation of `DEC-2` inside `DEC-1`; `lib-retired`, after `DEC-1` is retired, its text unchanged;
     - `twin`, a namesake made from `lib`'s files in a new history, of scope `lib`, signed by `lib-key`; `twin-url`,
       the same declaring the repository URL `lib`'s view declares;
-    - `team`, a third repository of scope `team`, signed by `app-key`."""
+    - `team`, a third repository of scope `team` whose `adr` holds `ADR-1` "Team decision" and whose Global registry
+      declares `Ledger`, as the view fixture's does, and declares no `JOB`, signed by `app-key`; `team-withheld`, the
+      same commit under a view excluding `ADR-1`."""
     box = Sandbox(root / "sandbox")
     made = MergeFixture(box, root / "files")
     made.out.mkdir(parents=True)
@@ -145,8 +161,15 @@ def merge_fixture(root: Path) -> MergeFixture:
     made.export(lib, "lib-retired", LIB_VIEW, "all", "lib")
     team = box.initialised(box.bare("team.git"), "team-clone")
     box.tessr(team, "system", "identity")
+    box.write(team / CONFIG, (team / CONFIG).read_text("utf-8") + TEAM_GLOBAL)
+    box.write(team / "docs/lexicon.md", LEXICON)
+    box.commit_all(team, "team declares its names")
+    box.push(team)
+    box.tessr(team, "setup", "converge")
     box.tessr(team, "mint", "adr", "Team decision")
-    made.commits["team"] = box.commit_all(team, "team: a decision")
+    box.tessr(team, "mint", "lexicon", "Ledger")
+    made.commits["team"] = box.commit_all(team, "team: a decision and a name")
     box.push(team)
     made.export(team, "team", ALL_VIEW, "all", "app")
+    made.export(team, "team-withheld", ALL_VIEW + 'exclude = ["ADR-1"]\n', "all", "app")
     return made

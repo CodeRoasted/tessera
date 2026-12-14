@@ -127,6 +127,9 @@ and the commit's date."""
 A_VIEW = ("This knowledge base is a view: it answers only what its owner chose to show, so a list may be shorter than "
           "in its repository, and what it does not show is answered as what it does not hold.")
 """ADR-30.2.6's sentence, when any part's `withholds` is true."""
+SEVERAL = ("In a knowledge base of several repositories, cite the scoped address a tool returned, never an address as "
+           "the text writes it.")
+"""ADR-38.2.4's sentence, when two parts or more are served."""
 NEWER = ("Part of this knowledge base was built by a newer Tessera than this one: an answer may differ from its "
          "repository's where Tessera changed since.")
 """ADR-30.2.3's sentence, when any part's `newer_tessera` is true."""
@@ -134,9 +137,11 @@ NEWER = ("Part of this knowledge base was built by a newer Tessera than this one
 
 def imported(parts: list[dict[str, Any]]) -> str:
     """The instructions over an import whose `knowledge_base.parts` are `parts`: `INSTRUCTIONS`, then `IMPORTED`
-    naming each part, then `A_VIEW` and `NEWER` where a part calls for them."""
+    naming each part, then `SEVERAL` over two parts or more, and `A_VIEW` and `NEWER` where a part calls for them."""
     named = "; ".join(f"{part['scope']} at commit {part['commit']}, committed {part['committed']}" for part in parts)
     sentences = [IMPORTED.format(parts=named or "no part is served, tessr status says why")]
+    if len(parts) > 1:
+        sentences.append(SEVERAL)
     if any(part["withholds"] for part in parts):
         sentences.append(A_VIEW)
     if any(part["newer_tessera"] for part in parts):
@@ -219,8 +224,9 @@ TOOLS: list[dict[str, Any]] = [
                                                        "that list them; default false"},
            "list": {"type": "string", "enum": list(BRIEF_LISTS),
                     "description": "one list of the long brief, read alone from offset: a coverage list, or cites, "
-                                   "cited_by or outside_policy, each citer carrying the address it cites (cited); a "
-                                   "truncation record's field"},
+                                   "cited_by or outside_policy, each citer carrying the address it cites (cited), or "
+                                   "a list of across, what other parts of a merged knowledge base add; a truncation "
+                                   "record's field"},
            "offset": {**_OFFSET, "description": "with list only: the position of its first item to return; a "
                                                 "truncation record's next_offset"}}, ["address"]),
     _tool("check", "Judge a tree: the configuration, the entries, the unregistered files and every citation; reads "

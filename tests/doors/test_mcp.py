@@ -1360,15 +1360,17 @@ SCHEMA_FAILURES = [
     ({"name": "brief", "arguments": {"address": "Ledger", "offset": 100}}, "brief.offset",
      "tessr: error[E-CLI-USAGE]: brief.offset: offset reads the one list that list names; expected offset "
      "together with list, found offset without list.\n  next: call brief with list, one of "
-     "coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, or without offset"),
+     "coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, across.citers, "
+     "across.bindings, or without offset"),
     ({"name": "brief", "arguments": {"address": "Ledger", "list": "coverage.case_variants", "short": True}}, "brief.list",
      "tessr: error[E-CLI-USAGE]: brief.list: list reads one list of the long brief; expected list without "
      "short, found list with short.\n  next: call brief with list and without short"),
     ({"name": "brief", "arguments": {"address": "Ledger", "list": "citers"}}, "brief.list",
      "tessr: error[E-CLI-USAGE]: brief.list: the tool input fails its schema; expected one of "
-     'coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, found "citers".\n  next: call '
-     "brief with list, one list of the long brief, read alone from offset: a coverage list, or cites, cited_by or "
-     "outside_policy, each citer carrying the address it cites (cited); a truncation record's field"),
+     'coverage.case_variants, coverage.equal_titles, cites, cited_by, outside_policy, across.citers, '
+     'across.bindings, found "citers".\n  next: call brief with list, one list of the long brief, read alone from '
+     "offset: a coverage list, or cites, cited_by or outside_policy, each citer carrying the address it cites "
+     "(cited), or a list of across, what other parts of a merged knowledge base add; a truncation record's field"),
     ({"name": "check", "arguments": []}, "check",
      "tessr: error[E-CLI-USAGE]: check: the tool input fails its schema; expected an object of arguments, found []."
      "\n  next: call check with an object of its declared arguments"),

@@ -9005,7 +9005,8 @@ in `ADR-2` a line citing `ADR-1.2`, and `main` then removing that section:
 - `tessr fix --plan` on a working tree whose configuration tightens a key prints `; tightened by the working tree:
   <key>`, and no output holds `worktree tree`;
 - `POST /v1/brief` with `offset` and no `list` is refused `E-CLI-USAGE`, its `next:` naming `coverage.case_variants,
-  coverage.equal_titles, cites, cited_by, outside_policy`;
+  coverage.equal_titles, cites, cited_by, outside_policy, across.citers, across.bindings` (amended on 2026-12-14:
+  the two lists of `across`, ADR-38.2.5);
 - `tessr mint lexicon "Name" --alias "Other"` on a Global registry that declares no aliases column is refused
   `E-CLI-USAGE` at `--alias` with `[global.rows] declares no aliases column, so a name has no place for an alias` and
   `next: mint the name without --alias, or declare aliases under [global.rows]`; with an aliases column `Aliases`
