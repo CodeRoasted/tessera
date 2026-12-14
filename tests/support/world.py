@@ -1185,8 +1185,11 @@ def engine_starts(directory: Path) -> list[int]:
 def starts_in_flight(directory: Path) -> list[str]:
     """Every engine start recorded in `directory` that has not settled (`ENGINE_STARTS_SHIM`): each engine process
     still starting, by its pid (`engine_starts`), then each engine spawned that has not locked its own record yet, by
-    its spawn record's name."""
-    return [*map(str, engine_starts(directory)), *sorted(record.name for record in directory.glob("*.spawned"))]
+    its spawn record's name. The spawn records are read first: an engine locks its own record before it deletes its
+    spawn record, so a start that hands one over to the other while this reads is seen in one or both. Read the other
+    way round, a hand-over between the two reads is seen in neither (hosted run 49297747367)."""
+    spawned = sorted(record.name for record in directory.glob("*.spawned"))
+    return [*map(str, engine_starts(directory)), *spawned]
 
 
 def engines_left(root: Path) -> list[Path]:
