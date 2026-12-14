@@ -14195,12 +14195,20 @@ files, each citing the next, with an empty Derived index. Its engine is started 
 to `0`, so the answer bound it names is 30 s (AC-238), and it serves requests over its socket. The test holds, for a
 stated time of the wall clock, each write of a record the index did not hold:
 
-- each new record held for 2 s: `tessr check` exits as the same check with no hold does, and its output is
-  byte-identical to that check's, the stamp aside. Its client receives at least one interim answer,
+- each new record held for 0.5 s, so that the check lasts longer than the bound (amended on 2026-12-14: 2 s held
+  the same property at four times the suite's time): `tessr check` exits as the same check with no hold does, and
+  its output is byte-identical to that check's, the stamp aside. Its client receives at least one interim answer,
   `102 Processing`, carrying the engine's proof. No two of them come less than 10 s apart, and none of them comes
   after the final answer;
 - the same hold, in a clone of that fixture holding one draft: `tessr draft stop` grants, writes and answers as it
   does with no hold, and its client receives at least one interim answer;
+- (amended on 2026-12-14; decided, not built) a `tessr mint` sent while that `tessr draft stop` runs, after its first
+  interim answer: the mint's client receives at least one interim answer while it waits, and the mint exits 0 once
+  the validation has ended;
+- (amended on 2026-12-14; decided, not built) a write under a key the index already holds is no progress. The same
+  clone, checked cold, has its engine stopped and a new one started over the warm index. Its next check rewrites its
+  `walks` record under the key that record already has. With a single stall of 40 s held at that first `walks`
+  rewrite, and at no other write, the check fails `E-ENGINE-LOST` at the bound with no interim answer received;
 - the hold placed instead before the first record, a single stall of 40 s: the client of `tessr check` fails
   `E-ENGINE-LOST` at the bound, with no interim answer received;
 - the same clone checked a second time, nothing changed: no interim answer is sent;
