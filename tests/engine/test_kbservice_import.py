@@ -196,7 +196,8 @@ def test_ac582_check_and_every_writing_command_are_refused_read_only(world):
     folder = world.folder("readonly", [world.whole], world.trusting())
     checked, = world.ask(folder, ("check", {}))
     assert code_of(checked) == "E-KB-READONLY", checked.value
-    assert "each part was judged at its export" in checked.value and str(folder) in checked.value, checked.value
+    shown = Path(os.path.realpath(folder)).as_posix()  # as the engine writes the folder, with `/` (`kbfolder.resolved`)
+    assert "each part was judged at its export" in checked.value and shown in checked.value, checked.value
     before = sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir())
     refused = {}
     for argv in (["mint", "adr", "A title"], ["retire", "ADR-1", "--reason", "x"], ["sync"], ["system", "fetch"],
