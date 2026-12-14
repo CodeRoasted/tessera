@@ -39,8 +39,10 @@ from support.world import (REPO, WAIT_SECONDS, clone_under_test, fetch_origin_le
 from tessr.citations.citations import scan_bytes, token_pattern
 from tessr.documents.markdown import split_lines
 
-DECLARED = {"acceptance": "AC", "adr": "ADR", "cases": "UC", "examples": "EX", "lexicon": "TERM", "rulings": "RUL",
-            "user-guide": "UG", "user-guide-depth": "UGD"}
+DECLARED = {"acceptance": "AC", "adr": "ADR", "cases": "UC", "examples": "EX", "kb-guide": "KBG", "lexicon": "TERM",
+            "rulings": "RUL", "user-guide": "UG", "user-guide-depth": "UGD"}
+"""The public half's registries and the global one. `kb-guide` (ADR-30.2.9) is declared and holds no entry yet, so it
+is in no table below, which judge the entries and ledgers of minted registries."""
 PRIVATE_HALF = ("audit", "baseline", "design-notes", "measurements", "tasks")
 """The private half's registries, declared in this repository until the public half's snapshot leaves them out
 (ADR-33.2.10, AC-422); the private half judges its own documents."""
