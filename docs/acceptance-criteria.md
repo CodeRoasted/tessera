@@ -7505,7 +7505,10 @@ On the scoped fixture, a view `v` with `include = ["adr", "tasks", "lexicon"]`:
   `README.md` lists it as broken at export; an entry of `.tessera/ignore.toml` naming that finding is refused
   `E-IGNORE-STALE` by `check`, and changes nothing. *Amended* on 2026-12-14 (decided, not built): the graph's
   `verdict.foreign` equals its `findings` there; with a finding of another kind added, a field outside its shape,
-  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`.
+  `verdict.foreign` is less than `findings` and the export under `"mark"` is refused `E-KB-CHECK`. Under `"mark"`
+  without `open`, `lib::DEC-9` meets `dangling` as `lib::DEC-1` does: under `redact` its bytes are `[withheld]`, under
+  `remove` they stay as words with no line in `citations.jsonl`, under `block` the export lists it; under those three
+  no line holds `verdict` `refused`, and `README.md` names no `lib`.
 - The export from a clone that never fetched `lib`, with `open = ["lib"]`, exits 1, `E-KB-SCOPE`, its `next:` `tessr
   system fetch`, and writes no file; without `open`, its three citations leave the view and meet `dangling`.
 
@@ -7636,9 +7639,12 @@ tool called as AC-332 calls them:
   answer to a text naming its title equals the answer of a file exported from a tree where `ADR-1` was never minted;
 - `tools/list` holds no `lookup`;
 - *amended* on 2026-12-14 (decided, not built): on a copy of the fixture whose `tasks` prefix was changed from `JOB`
-  to `TASK`, `hint` of `JOB-1` answers `TASK-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
+  to `ITEM`, `hint` of `JOB-1` answers `ITEM-1` of class `near`, `did you mean, for "JOB-1"`, as the clone does, and
   of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
   prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
+- *amended* on 2026-12-14 (decided, not built): `hint` of `adr-1` and of `ADX-3` answers the near items the clone
+  gives, each a node the file shows; over a view that withholds `ADR-2`, `hint` of `adr-2` answers one `unresolved`
+  item whose `why` is `E-KB-ABSENT`'s reason, and no near item;
 - on the scoped fixture, `lib` fetched and the view exported with `open = ["lib"]`, so that `ADR-1`'s Citation of
   `lib::DEC-1` is kept `verified`, `hint` of `see lib::DEC-1` answers `lib::DEC-1` of class `address`, as the clone
   does, and of `see lib::DEC-9` no item; under `allow` with `ADR-2` withheld, `hint` of two words of `ADR-2`'s title,
@@ -12049,10 +12055,11 @@ Decided, not built: `find` over an imported Knowledge base, which the engine ser
   an export is refused `E-KB-CHECK` where `check` finds anything, and the query is compared at that commit in both;
   a query whose Registry argument names no Registry of the file, a key never declared or a path, answers as the next
   bullets say, and is outside the equality.
-- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache` and `tessr list
-  decisions` over the import are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge
-  base, never declared in its repository or shown by nothing of the file's view, the `next:` naming the file's
-  registries by key and prefix; `tessr find docs/adr` answers as in the clone.
+- *Amended* on 2026-12-14 (decided, not built): `tessr find decisions`, `tessr find src cache`, `tessr find
+  docs/nothing`, `tessr find .hidden`, `tessr status decisions` and the door's `list` of `decisions` over the import
+  are refused `E-KB-ABSENT`, saying that the argument is no registry of this knowledge base, never declared in its
+  repository or shown by nothing of the file's view, its `found` the argument between double quotes, the `next:`
+  naming the file's registries by key and prefix; `tessr find docs/adr` answers as in the clone.
 - Over a view that withholds `ADR-2` and one section of `ADR-3`:
   - no hit, no followed part and no `reached` names `ADR-2` or the withheld section;
   - every row of `stages` counts the shown entries, parts and passages alone, and equals the count the test makes
@@ -13668,8 +13675,11 @@ withheld) and a view `all` (`include = ["*"]`):
   non-interference pairs include a Ledger act on an Entry the view withholds in `adr`, a Registry it
   shows, the retirement of `ADR-2`, and their files are equal outside the four coordinates above (amended on
   2026-12-14);
-- **`whole`**: (decided, not built) under `public.toml`, `ADR-1` and `ADR-1.2` hold `whole` `false`, `JOB-1` holds
-  `true`; under `all`, every node holds `true`;
+- **`whole`**: under `public.toml` with `remove`, `ADR-1` holds `whole` `false`, its link and reference definition
+  to `ADR-2` being cut, and `ADR-1.2` and `WORD-1` hold `true`, `ADR-1.2`'s `ADR-2` staying as written; with `redact`,
+  `ADR-1` and `ADR-1.2` hold `false`, `ADR-1.2`'s `ADR-2` being `[withheld]`, and `WORD-1` holds `true`; under
+  `all`, every node holds `true` (restated on 2026-12-14: it named `JOB-1`, which `public.toml` does not show, and
+  `ADR-1.2` `false` under `remove`, which cuts nothing of it);
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
   commit; (decided, not built) over the file, the coverage counts only nodes the file holds, `find` of `adr` with the

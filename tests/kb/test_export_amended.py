@@ -234,6 +234,19 @@ def test_ac569_names_a_withheld_global_entry_s_citation_meets_dangling_and_the_w
     assert [item["address"] for item in run.nodes() if item["address"] == "WORD-2"] == ["WORD-2"], run.nodes()
 
 
+def test_ac569_whole_is_false_on_a_root_or_section_that_holds_a_cut_and_true_elsewhere(exporter, withheld_pairs):
+    first = withheld_pairs[1][()]
+    expected = {"remove": {"ADR-1": False, "ADR-1.2": True, "WORD-1": True},
+                "redact": {"ADR-1": False, "ADR-1.2": False, "WORD-1": True}}
+    for dangling, holds in expected.items():
+        run = exporter.run(public(dangling), "public", answer=first, out=f"{dangling}.kb.zip")
+        assert run.code == 0, run.err
+        nodes = {item["address"]: item["whole"] for item in run.nodes()}
+        assert {address: nodes[address] for address in holds} == holds, (dangling, nodes)
+    run = exporter.run(ALL, "all", answer=first, out="all.kb.zip")
+    assert run.code == 0 and all(item["whole"] for item in run.nodes()), run.nodes()
+
+
 def test_ac569_a_mint_in_a_withheld_registry_changes_no_byte_of_the_file_at_the_same_commit(exporter, withheld_pairs):
     before, after = withheld_pairs[2]
     assert before["coordinate"]["commit"] == after["coordinate"]["commit"], (before["coordinate"], after["coordinate"])
