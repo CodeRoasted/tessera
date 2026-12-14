@@ -1,12 +1,18 @@
 """`tessr kb verify <file>` (ADR-30.2.8): a knowledge base file checked as the import checks it, by the one reader
-(`container.read`), reading the file alone: no repository, no engine. It prints the file's SHA-256, its deploy
+(`container.read_any`), reading the file alone: no repository, no engine. It prints the file's SHA-256, its deploy
 identity, which `sha256sum` prints too, and its content identity, the SHA-256 of `manifest.json` (ADR-30.2.3).
 
 With `--expect`, a file whose SHA-256 is another is refused `E-KB-EXPECT` before any member is read. With `--trust`,
 the part is verified under that trust file as the import verifies it (ADR-30.2.7): its signature, which stands beside
 the file named with `.manifest.json.sig` in place of `.zip`, by a pinned key whose scopes hold the part's scope, or the
 file marked `trusted = true` when it stands in the trust file's folder, as a file of the knowledge folder does; then
-its date against `not_before`. The publisher is printed."""
+its date against `not_before`. The publisher is printed.
+
+A merged file (ADR-38.2.1) is checked whole by the same reader (`container.read_any`): every member against
+`merge.json`, then each part against its own manifest. Its record names the file's digest, its content identity (the
+SHA-256 of `merge.json`), the merger's version, its home and each part in member order; with `--trust`, each part is
+verified as a merge verifies it (`trust.vouched`), its signature the one the file holds for it, and its publisher
+named."""
 
 from __future__ import annotations
 
@@ -17,10 +23,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .container import DEFAULT_MAX_LOAD_BYTES, opened, read
+from .container import DEFAULT_MAX_LOAD_BYTES, FORMAT, Merged, opened, read_any
 from .export import sidecar
 from .refusal import refused
-from .trust import load, publisher, stale
+from .trust import Trust, load, publisher, stale, vouched
 
 
 def signature_path(file: Path) -> Path:
@@ -65,11 +71,17 @@ def verify(args: argparse.Namespace) -> int:
     if args.expect is not None and args.expect.lower() != digest:
         raise refused("E-KB-EXPECT", args.file, "the file's SHA-256 is not the one expected", args.expect, digest,
                       "download the file again, or pin the digest its publisher printed")
-    held = read(data, args.file, bound)
+    held = read_any(data, args.file, bound)
+    file = Path(args.file)
+    of_folder = trust is not None and file.resolve().parent == Path(args.trust).resolve().parent
+    if isinstance(held, Merged):
+        record = merged_record(args.file, held, trust, file.name if of_folder else None)
+        sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
+                         else merged_text(record))
+        return 0
     stamp = held.manifest.get("stamp") if isinstance(held.manifest.get("stamp"), dict) else {}
     named = None
     if trust is not None:
-        file = Path(args.file)
         sig = signature_path(file)
         try:
             signature = sig.read_bytes()
@@ -79,7 +91,6 @@ def verify(args: argparse.Namespace) -> int:
             raise refused("E-KB-SIGNATURE", str(sig), "the part's signature cannot be read", "a readable signature "
                           "file", cause.strerror or type(cause).__name__, "make the signature file readable") \
                 from None
-        of_folder = file.resolve().parent == Path(args.trust).resolve().parent
         named = publisher(trust, held.manifest_bytes, signature, stamp.get("scope"),
                           file.name if of_folder else None)
         old = stale(trust, stamp.get("committed"), args.file)
@@ -92,3 +103,30 @@ def verify(args: argparse.Namespace) -> int:
     sys.stdout.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" if args.json
                      else record_text(record))
     return 0
+
+
+def merged_record(name: str, held: Merged, trust: Trust | None, file_name: str | None) -> dict[str, Any]:
+    """A merged file's record: its digest, its content identity, the merger's version, its home, and each part in
+    member order, its publisher under `trust` (`trust.vouched`, as a merge reads it), None without one."""
+    parts = []
+    for item, piece in zip(held.merge["parts"], held.parts):
+        stamp = piece.manifest["stamp"]
+        team = vouched(trust, piece, file_name, True, f"{name}, part {piece.scope}")[0] if trust is not None else None
+        parts.append({"scope": piece.scope, "exported_as": item["exported_as"], "identity": piece.identity,
+                      "commit": stamp["commit"], "committed": stamp["committed"], "view": stamp["view"]["name"],
+                      "withholds": stamp["view"]["withholds"], "publisher": team})
+    return {"file": name, "sha256": held.sha256, "identity": held.identity, "format": FORMAT,
+            "merger_version": held.merge["merger_version"], "home": held.merge["home"], "parts": parts}
+
+
+def merged_text(record: dict[str, Any]) -> str:
+    lines = [f"verified {record['file']}, a merged file\n", f"  sha256     {record['sha256']}\n",
+             f"  identity   {record['identity']}\n",
+             f"  format     {record['format']}, merged by tessr {record['merger_version']}, home "
+             f"{record['home'] or 'none'}\n"]
+    for part in record["parts"]:
+        lines.append(f"  part       {part['scope']} (exported as {part['exported_as']}), identity {part['identity']}\n"
+                     f"             commit {part['commit']}, committed {part['committed']}, view {part['view']}, "
+                     f"withholds {str(part['withholds']).lower()}"
+                     + (f", publisher {part['publisher']}" if part["publisher"] is not None else "") + "\n")
+    return "".join(lines)

@@ -1,0 +1,152 @@
+"""AC-571's merge fixture, which the merge's criteria share (AC-571 to AC-575): the scoped fixture citing `lib`'s
+`DEC-1` and `DEC-2`, exported and signed, with the files of `lib` at the tip it fetched and after a later commit, of a
+namesake made from `lib`'s files in a new history, and of a third repository `team`, each signed by its team's key.
+
+Each file is written by `tessr kb export` from a repository the sandbox builds, with the `tessr` of this tree, and
+signed by `ssh-keygen -Y sign`, as its publisher signs it. A token of a scope this repository does not declare is spelled
+with `foreign` (support/kbrepos.py)."""
+
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from support.kbimport import Key, key, manifest_of
+from support.kbrepos import (ADR_1_MOVED, ADR_2, CONFIG, KEPT, LIB, LIB_DECLARED, LINE, Sandbox, foreign,
+                             lib_repository, variant, view_fixture)
+
+APP_VIEW = f'schema = 1\n[views.app]\ninclude = ["*"]\nopen = ["{LIB}"]\n'
+"""The view fixture's view: everything, the scope `lib` open."""
+LIB_URL = "https://example.invalid/acme/lib"
+"""The repository URL `lib`'s view declares."""
+LIB_VIEW = f'schema = 1\n[views.all]\ninclude = ["*"]\nhistory = true\nrepository = "{LIB_URL}"\n'
+ALL_VIEW = 'schema = 1\n[views.all]\ninclude = ["*"]\n'
+DEC_1 = "docs/dec/DEC-1.md"
+DEC_2 = "docs/dec/DEC-2.md"
+DEC_4 = "docs/dec/DEC-4.md"
+DEC_1_TEXT = "# DEC-1 — Shared rule\n\nIt stands beside DEC-2.\n"
+DEC_2_TEXT = "# DEC-2 — Other rule\n\nThe other rule holds for every part.\n"
+DEC_2_LATER = "# DEC-2 — Other rule\n\nThe other rule holds for most parts.\n"
+CITES = f"the Ledger keeps the Vault.\nIt follows {foreign(LIB, 'DEC-1')} and {foreign(LIB, 'DEC-2')}.\n"
+"""`ADR-1`'s line in the merge fixture: `lib`'s `DEC-9` taken out of the scoped fixture's, `DEC-2` cited in its place."""
+
+
+@dataclass
+class MergeFixture:
+    """The merge fixture's sandbox, its keys, its signed files by name (`merge_fixture`), each a `<name>.kb.zip` in `out`
+    beside its signature, and the commit each was exported at."""
+
+    box: Sandbox
+    out: Path
+    keys: dict[str, Key] = field(default_factory=dict)
+    files: dict[str, Path] = field(default_factory=dict)
+    commits: dict[str, str] = field(default_factory=dict)
+
+    def export(self, clone: Path, name: str, policy: str, view: str, signer: str, tree: str = "HEAD") -> Path:
+        """`clone` exported under `policy`'s `view` at `tree` as `<name>.kb.zip`, signed by `signer`'s key."""
+        policy_file = self.out / f"{name}.views.toml"
+        self.box.write(policy_file, policy)
+        file = self.out / f"{name}.kb.zip"
+        self.box.tessr(clone, "kb", "export", view, "--policy", str(policy_file), "--tree", tree, "--out", str(file))
+        self.keys[signer].sign(manifest_of(file))
+        self.files[name] = file
+        return file
+
+    def trust(self, extra: str = "") -> str:
+        """The trust file pinning `app-key` as team `app` and `lib-key` as team `lib`, then `extra`."""
+        return (f'schema = 1\n{extra}\n[teams.app]\nkey = "{self.keys["app"].line}"\n'
+                f'[teams.lib]\nkey = "{self.keys["lib"].line}"\n')
+
+    def folder(self, directory: Path, names: tuple[str, ...], trust: str | None = None) -> Path:
+        """A knowledge folder at `directory` holding the files `names`, each with its signature, and a trust file."""
+        directory.mkdir(parents=True)
+        for name in names:
+            file = self.files[name]
+            shutil.copy(file, directory / file.name)
+            signature = manifest_of(file).with_name(manifest_of(file).name + ".sig")
+            shutil.copy(signature, directory / signature.name)
+        (directory / "trust.toml").write_bytes((trust if trust is not None else self.trust()).encode("utf-8"))
+        return directory
+
+
+def merge_fixture(root: Path) -> MergeFixture:
+    """AC-571's merge fixture, built under `root`, and the files its criteria derive from it:
+
+    - `app`, the view fixture under `app`, citing `lib`'s `DEC-1` twice and `DEC-2` once; `app-chain`, a commit of it
+      also citing `lib`'s retired `DEC-3`, whose successor is `DEC-4`; `app-broken`, a commit of it also citing
+      `lib`'s `DEC-99`, which `lib` never allocated, exported under `foreign_broken = "mark"`;
+    - `lib`, at the tip the view fixture fetched; `lib-withheld`, the same commit under a view excluding `DEC-1`;
+    - `lib-later`, after a commit that rewrites one sentence of `DEC-2` and renames `DEC-4`, leaving `DEC-1` and
+      `DEC-3` unchanged; `lib-other`, that commit under another view; `lib-cut`, under a view that redacts the
+      Citation of `DEC-2` inside `DEC-1`; `lib-retired`, after `DEC-1` is retired, its text unchanged;
+    - `twin`, a namesake made from `lib`'s files in a new history, of scope `lib`, signed by `lib-key`; `twin-url`,
+      the same declaring the repository URL `lib`'s view declares;
+    - `team`, a third repository of scope `team`, signed by `app-key`."""
+    box = Sandbox(root / "sandbox")
+    made = MergeFixture(box, root / "files")
+    made.out.mkdir(parents=True)
+    made.keys = {"app": key(root / "keys", "app-key"), "lib": key(root / "keys", "lib-key")}
+    clone = view_fixture(box, "scoped")
+    remote = lib_repository(box)
+    lib = box.root / "lib-clone"
+    for title in ("Other rule", "Old rule", "New rule"):
+        box.tessr(lib, "mint", "dec", title)
+    assert (lib / DEC_2).is_file(), f"lib's DEC-2 is not at {DEC_2}"
+    box.write(lib / DEC_1, DEC_1_TEXT)
+    box.write(lib / DEC_2, DEC_2_TEXT)
+    made.commits["lib"] = box.commit_all(lib, "lib: another rule, and an old one replaced")
+    box.push(lib)
+    box.tessr(lib, "retire", "--now", "DEC-3", "--by", "DEC-4", "--reason", "replaced by the new rule")
+    config = clone / CONFIG
+    box.write(config, config.read_text("utf-8") + f'\n[scopes.{LIB}]\nurl = "{remote.as_posix()}"\n')
+    box.commit_all(clone, "the view cites lib")
+    box.push(clone)
+    box.tessr(clone, "system", "fetch")
+    for path, (old, new) in {ADR_1_MOVED: (LINE, CITES), ADR_2: KEPT}.items():
+        text = (clone / path).read_text("utf-8")
+        assert old in text, f"{path} holds no {old!r}"
+        box.write(clone / path, text.replace(old, new, 1))
+    made.commits["app"] = box.commit_all(clone, "the view cites lib's DEC-1 and DEC-2")
+    box.push(clone)
+    made.export(clone, "app", APP_VIEW, "app", "app")
+    for name, cited, policy in (("app-chain", "DEC-3", APP_VIEW),
+                                ("app-broken", "DEC-99", APP_VIEW + 'foreign_broken = "mark"\n')):
+        commit = variant(box, clone, name, {ADR_2: (KEPT[1], KEPT[1] + f"It also names {foreign(LIB, cited)}.\n")},
+                         f"the view cites lib's {cited}")
+        made.commits[name] = commit
+        made.export(clone, name, policy, "app", "app", commit)
+    made.export(lib, "lib", LIB_VIEW, "all", "lib")
+    made.export(lib, "lib-withheld", LIB_VIEW.replace('include = ["*"]', 'include = ["dec"]\nexclude = ["DEC-1"]'),
+                "all", "lib")
+    box.write(lib / DEC_2, DEC_2_LATER)
+    box.write(lib / DEC_4, (lib / DEC_4).read_text("utf-8").replace(" — New rule", " — Newer rule"))
+    made.commits["lib-later"] = box.commit_all(lib, "lib: one sentence of DEC-2 rewritten, DEC-4 renamed")
+    box.push(lib)
+    made.export(lib, "lib-later", LIB_VIEW, "all", "lib")
+    made.export(lib, "lib-other", LIB_VIEW.replace("[views.all]", "[views.other]"), "other", "lib")
+    made.export(lib, "lib-cut", LIB_VIEW.replace('include = ["*"]', 'include = ["*"]\nexclude = ["DEC-2"]\n'
+                                                 'dangling = "redact"'), "all", "lib")
+    twin = box.initialised(box.bare(f"twin/{LIB}.git"), "twin-clone")
+    box.tessr(twin, "system", "identity")
+    box.write(twin / CONFIG, (twin / CONFIG).read_text("utf-8") + LIB_DECLARED)
+    box.commit_all(twin, "twin declares dec")
+    box.push(twin)
+    box.tessr(twin, "setup", "converge")
+    for title in ("Shared rule", "Other rule"):
+        box.tessr(twin, "mint", "dec", title)
+    for path in (DEC_1, DEC_2):
+        box.write(twin / path, (lib / path).read_text("utf-8"))
+    made.commits["twin"] = box.commit_all(twin, "twin: lib's rules, as a template holds them")
+    box.push(twin)
+    made.export(twin, "twin", ALL_VIEW, "all", "lib")
+    made.export(twin, "twin-url", LIB_VIEW, "all", "lib")
+    box.tessr(lib, "retire", "--now", "DEC-1", "--by", "DEC-2", "--reason", "folded into the other rule")
+    made.export(lib, "lib-retired", LIB_VIEW, "all", "lib")
+    team = box.initialised(box.bare("team.git"), "team-clone")
+    box.tessr(team, "system", "identity")
+    box.tessr(team, "mint", "adr", "Team decision")
+    made.commits["team"] = box.commit_all(team, "team: a decision")
+    box.push(team)
+    made.export(team, "team", ALL_VIEW, "all", "app")
+    return made

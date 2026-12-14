@@ -342,7 +342,7 @@ COMMANDS = _sections((
             Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
-        Command("kb", "export a knowledge base view; import, verify or print a file", subcommands=(
+        Command("kb", "export a knowledge base view; merge, import, verify or print files", subcommands=(
             Command("export", "write one view's knowledge base file at a commit, or --plan it",
                     ("Writes one view of this repository's knowledge base, as the view policy file",
                      "declares it, into one file read without git or an engine: a zip of its",
@@ -351,6 +351,13 @@ COMMANDS = _sections((
                      "tessr check refuses, and a citation that leaves a view whose policy is block.",
                      "--plan writes nothing and lists, per registry, what the view shows and every",
                      "citation that leaves it.")),
+            Command("merge", "merge a knowledge folder's files into one file",
+                    ("Merges the knowledge base files of a folder into one file, under the folder's",
+                     "trust file: each part kept whole with its signature, told apart by its scope,",
+                     "and each citation one part's export verified judged again against the part it",
+                     "cites. It reads the files alone, and writes nothing when it refuses one. The",
+                     "folder defaults to the one TESSR_KB_DIR names, else .tessera/kb/ here or",
+                     "above; the file, written outside the folder, to merged.kb.zip.")),
             Command("import", "add a file to what a knowledge folder's engine serves",
                     ("Adds one knowledge base file to what the engine of a knowledge folder serves,",
                      "until that engine stops, under the folder's trust file, as if the file stood in",
@@ -1186,6 +1193,10 @@ def _parser() -> _Parser:
     exported.add_argument("--plan", action="store_true",
                           help="print what the view shows and every citation that leaves it, write nothing")
     commands["kb text"].add_argument("file", help="the knowledge base file", kind=FILES)
+    merged = commands["kb merge"]
+    merged.add_argument("folder", nargs="?", help="the knowledge folder (default: the one found)", kind=FOLDERS)
+    merged.add_argument("--out", metavar="file", help="the file to write, outside the folder (default: merged.kb.zip)",
+                        kind=FILES)
     imported = commands["kb import"]
     imported.add_argument("file", help="the knowledge base file", kind=FILES)
     imported.add_argument("--kb", metavar="dir", help="the knowledge folder whose engine imports it", kind=FOLDERS)
@@ -1286,6 +1297,28 @@ def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
                    "check, system hint or system mcp", f"tessr {command}",
                    f"cd {operand(located.clone)} && {' '.join(operand(word) for word in ['tessr', *typed])}")
     return located
+
+
+def _merge_folder(named: str | None) -> Path:
+    """The knowledge folder `tessr kb merge` reads (ADR-30.2.8): the one it names, else the one found as every command
+    finds it outside a clone (ADR-30.2.7). Inside a clone none is found, and `TESSR_KB_DIR` is not read there: refused
+    `E-KB-IN-CLONE`, naming the folder to give."""
+    from .client import Located, survey  # here: only a merge that names no folder looks for one
+
+    if named is not None:
+        folder = Path(named)
+        if not folder.is_dir():
+            raise fail("E-CLI-USAGE", named, "the knowledge folder is no directory", "a directory holding *.kb.zip "
+                       "files and their trust.toml", named, "tessr kb merge <folder>")
+        return folder
+    found = survey(Path.cwd())
+    if isinstance(found, Located) and found.kb is not None:
+        return found.kb
+    if isinstance(found, Located):
+        raise fail("E-KB-IN-CLONE", str(found.worktree), "this folder reads a clone of a Tessera repository, so no "
+                   "knowledge folder is found here", "a knowledge folder", str(found.worktree), "tessr kb merge <folder>")
+    raise fail("E-CLI-USAGE", str(Path.cwd()), "no knowledge folder is found here", "a folder named by "
+               "TESSR_KB_DIR, or .tessera/kb/ here or above", "none", "tessr kb merge <folder>")
 
 
 def _refuse_operands(args: argparse.Namespace, command: str, root: _Parser) -> None:
@@ -5000,6 +5033,9 @@ def _run(argv: list[str] | None) -> int:
         if command == "kb verify":
             from ..kb.verify import verify
             return verify(args)
+        if command == "kb merge":
+            from ..kb.merge import command as merge
+            return merge(args, _merge_folder(args.folder))
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
             return serve_mcp(args.client, args.kb)

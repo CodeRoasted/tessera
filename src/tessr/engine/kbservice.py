@@ -7,8 +7,10 @@ cache; the folder is never written.
   A file refused is left out and named, with its code, in every answer's `knowledge_base.refused`. The import runs
   beside the first requests: the door's admission and the engine's own state answer without it, every other row
   waits for it.
-- **One part.** A folder of one file is served as a merge of one part. This build does not merge: with two or more
-  admitted files it serves none of them and names each `E-KB-MERGE`, so no answer looks whole (ADR-38 is not built).
+- **One part.** A folder of one file is served as a merge of one part. This build does not serve a merge (ADR-38.2.4
+  to 2.6 are not built): with two or more admitted files it serves none of them and names each `E-KB-MERGE`, so no
+  answer looks whole, and a merged file, which `tessr kb merge` writes, is refused `E-KB-MERGE` by the reader of one
+  repository's file (`container.read`).
 - **The cache** holds what the import built under one key, the SHA-256 over the engine's build, the trust file's bytes
   and each file's name and SHA-256 in name order. With the key unchanged a start loads it instead of inflating,
   verifying and parsing again. It holds no state: deleting it changes no answer.
@@ -52,7 +54,7 @@ MODE = "knowledge-base"
 DEFAULT_TREE = "default"
 CACHE_FILE = "import.cache"
 MERGE = "E-KB-MERGE"
-NO_MERGE = "this Tessera does not merge yet"
+NO_MERGE = "this engine does not serve a merge of several parts yet"
 TRUSTED = "trusted"
 
 
