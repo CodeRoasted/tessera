@@ -671,17 +671,28 @@ def test_ac333_a_foreign_address_no_shown_root_verifies_is_no_item_where_the_clo
 
 
 
-def test_ac569_over_a_file_that_withholds_the_brief_counts_its_nodes_alone_and_find_reaches_no_withheld_word(world):
+def test_ac569_over_a_file_that_withholds_the_brief_find_and_hint_read_its_nodes_alone(world):
     """AC-569, over the file `public.toml` writes (`ADR-2` and `Vault` withheld, `tasks` not shown): the brief of `ADR-1`
-    names and counts no node the file does not hold, and `find` of `adr` with the words `secret plan`, which only
-    `ADR-2`'s title and the link the view cut hold together, answers no hit. The same calls in the clone reach `ADR-2`,
-    so the answers over the file prove something."""
+    names and counts no node the file does not hold; `find` of `adr` with the words `secret plan`, which only `ADR-2`'s
+    title and the link the view cut hold together, answers no hit; and `hint` naming `ADR-2` and `ADR-1` names `ADR-1`
+    alone with `not_shown` 0, its item for `ADR-2` the `unresolved` item of an Address never allocated, `ADR-7`'s. The
+    same calls in the clone reach `ADR-2`, so the answers over the file prove something."""
     folder = world.folder("withheld-reads", [world.view], world.trusting())
-    calls = [("brief", {"address": "ADR-1"}), ("find", {"registry": "adr", "words": ["secret", "plan"]})]
-    brief, found = world.ask(folder, *calls)
-    _, (clone_brief, clone_found) = kbimport.session(world.box, world.clone, calls)
-    for answer in (brief, found, clone_brief, clone_found):
+    calls = [("brief", {"address": "ADR-1"}), ("find", {"registry": "adr", "words": ["secret", "plan"]}),
+             ("hint", {"text": "see ADR-2 and ADR-1"})]
+    brief, found, hint, never = world.ask(folder, *calls, ("hint", {"text": "see ADR-7"}))
+    _, (clone_brief, clone_found, clone_hint) = kbimport.session(world.box, world.clone, calls)
+    for answer in (brief, found, hint, never, clone_brief, clone_found, clone_hint):
         assert not answer.refused, answer.value
+    items = [(item["address"], item["class"], item["title"]) for item in hint.value["items"]]
+    assert items == [("ADR-1", "address", "Public decision"), ("ADR-2", "unresolved", None)], hint.value
+    assert hint.value["not_shown"] == 0, hint.value
+    unknown, = never.value["items"]
+    assert (unknown["address"], unknown["class"]) == ("ADR-7", "unresolved"), never.value
+    assert hint.value["items"][1]["why"] == unknown["why"], (
+        f"the file's withheld ADR-2 is told as the never allocated ADR-7 is: {hint.value['items'][1]} {unknown}")
+    assert ("ADR-2", "address") in [(item["address"], item["class"]) for item in clone_hint.value["items"]], (
+        f"in the clone the hint resolves ADR-2: {clone_hint.value['items']}")
     held = {json.loads(line)["address"] for line in unzipped(world.view.read_bytes())["nodes.jsonl"].splitlines()}
     named = [cited["address"] for cited in brief.value["cites"]]
     named += [item["address"] for group in brief.value["cited_by"] for item in group["citers"]]

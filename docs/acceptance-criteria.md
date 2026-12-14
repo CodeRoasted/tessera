@@ -13739,8 +13739,10 @@ withheld) and a view `all` (`include = ["*"]`):
   `ADR-1.2` `false` under `remove`, which cuts nothing of it);
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
-  commit; over the file, the coverage counts only nodes the file holds and `find` of `adr` with the words `secret
-  plan` answers no hit; (decided, not built) `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
+  commit; over the file, the coverage counts only nodes the file holds, `find` of `adr` with the words `secret plan`
+  answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0, its item for `ADR-2`
+  being the `unresolved` item AC-332 gives an Address the file does not hold, whose `why` is the sentence `hint` gives
+  `ADR-7` (amended on 2026-12-14);
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
@@ -14183,3 +14185,23 @@ Decided, not built: the guide's schema placeholder and the replays' shape of com
   and nothing else of the guide, every chapter of both folders replays with no difference.
 - **It fails on the code before it.** On the build before it, the guide states the number 54 times, and
   with the constant changed the replay of `docs/user-guide/004-brief.md` fails at its first step, `E-CONFIG-SCHEMA`.
+
+## AC-587 — A judgement that derives records tells its client, and one that derives none is lost at the bound
+
+Decided, not built: a request whose judgement writes Derived-index records it did not hold tells its client, and a
+judgement that writes none is lost at the answer bound. The fixture is a fresh clone of a repository of 40 Markdown
+files, each citing the next, with an empty Derived index. Its engine is started with `TESSR_MINT_RETRY_SECONDS` set
+to `0`, so the answer bound it names is 30 s (AC-238), and it serves requests over its socket. The test holds, for a
+stated time of the wall clock, each write of a record the index did not hold:
+
+- each new record held for 2 s: `tessr check` exits as the same check with no hold does, and its output is
+  byte-identical to that check's, the stamp aside. Its client receives at least one interim answer,
+  `102 Processing`, carrying the engine's proof. No two of them come less than 10 s apart, and none of them comes
+  after the final answer;
+- the same hold, in a clone of that fixture holding one draft: `tessr draft stop` grants, writes and answers as it
+  does with no hold, and its client receives at least one interim answer;
+- the hold placed instead before the first record, a single stall of 40 s: the client of `tessr check` fails
+  `E-ENGINE-LOST` at the bound, with no interim answer received;
+- the same clone checked a second time, nothing changed: no interim answer is sent;
+- an answer that receives interim answers keeps its final status. Every check above that exits 0 exits 0, and its
+  JSON answer is the one the request gives with no hold.
