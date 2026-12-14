@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from support.world import EXAMPLE_REGISTRIES, command_shim, local_repo_with, path_first
+from support.world import EXAMPLE_REGISTRIES, command_shim, local_repo_with, path_first, run_bounded
 
 REF = "refs/tessera/alloc/dec"
 LEASE = "--force-with-lease="
@@ -101,8 +101,9 @@ def refspecs(argv: list[str]) -> list[str]:
 
 def exact(world, repo: Path, injected: Injected) -> None:
     """AC-471's last clause, over every push the command ran: each names the commit it expects for every ref it
-    writes, empty where it expects no ref; the commit it pushes to a Ledger ref is that commit's child or, with no ref
-    expected, a first commit; none carries `--force`, and none a lease with no expected value."""
+    writes, empty where it expects no ref; the commit it pushes to a Ledger ref descends from that commit (its child for
+    a mint or a reset, several commits ahead for a publish) or, with no ref expected, creates the ref, whatever its
+    history; none carries `--force`, and none a lease with no expected value."""
     assert injected.pushes, "the command ran no push"
     for push in injected.pushes:
         argv = push["argv"]
@@ -114,10 +115,12 @@ def exact(world, repo: Path, injected: Injected) -> None:
             assert ref in named, f"the push of {ref} names no expected commit: {argv}"
             if not ref.startswith("refs/tessera/alloc/"):
                 continue
-            parents = world.git(repo, "rev-list", "--parents", "-n", "1", commit).split()[1:]
             expected = named[ref]
-            assert (expected in parents) if expected else parents == [], \
-                f"{commit} pushed to {ref} is not a child of {expected or 'nothing'}: its parents {parents}"
+            if not expected:
+                continue
+            below = run_bounded(["git", "merge-base", "--is-ancestor", expected, commit], cwd=repo, env=world.env,
+                                capture_output=True).returncode
+            assert commit != expected and below == 0, f"{commit} pushed to {ref} does not descend from {expected}"
 
 
 def held(world) -> tuple[Path, Path, Path, str]:
@@ -219,7 +222,7 @@ def test_ac471_a_publication_expects_the_ledger_it_read(world, kind):
     world.git(repo, "remote", "add", "origin", str(remote))
     world.write_config(repo, EXAMPLE_REGISTRIES)
     world.commit_all(repo, "declare the remote")
-    world.git(repo, "push", "-q", "origin", "main", f"{local}~1:{REF}")
+    world.git(repo, "push", "-q", "origin", "main", f"{local}~2:{REF}")
     world.record_default(repo, remote)
     read = world.git(remote, "rev-parse", REF)
     steps = ([["update-ref", REF, world.git(remote, "rev-parse", f"{read}~1"), read]] if kind == "forced back"

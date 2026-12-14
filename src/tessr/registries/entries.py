@@ -362,8 +362,7 @@ def former_declarations(git: Git, registry: Registry, tree: Tree) -> list[Regist
     if tree.commit is None:
         return []
     out: list[Registry] = []
-    log = git.check("log", "--first-parent", "--format=%H", tree.commit, "--", REGISTRIES_FILE).text
-    commits = log.split()
+    commits = git.first_parent_changes(tree.commit, REGISTRIES_FILE)
     for commit, declared in registries_at_many(git, commits).items():
         former = declared.get(registry.key) if declared is not None else None
         if (former is not None and former.prefix in registry.prefixes and relocated(former, registry)
@@ -378,8 +377,8 @@ def reformed_declarations(git: Git, registry: Registry, tree: Tree) -> list[Regi
     if tree.commit is None:
         return []
     out: list[Registry] = []
-    log = git.check("log", "--first-parent", "--format=%H", tree.commit, "--", REGISTRIES_FILE).text
-    for declared in registries_at_many(git, log.split()).values():
+    commits = git.first_parent_changes(tree.commit, REGISTRIES_FILE)
+    for declared in registries_at_many(git, commits).values():
         former = declared.get(registry.key) if declared is not None else None
         if (former is not None and former.is_file and former.prefix in registry.prefixes
                 and not relocated(former, registry) and former.rows != registry.rows

@@ -35,7 +35,6 @@ import tomllib
 from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from functools import partial
-from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from ..config.config import (REGISTRIES_FILE, DesiredState, Registry, declared_registries, readable_at,
@@ -346,8 +345,7 @@ class Shallow:
 
     @staticmethod
     def read(git: Git) -> "Shallow":
-        path = Path(git.check("rev-parse", "--git-path", "shallow").text.strip())
-        path = path if path.is_absolute() else Path(git.worktree) / path
+        path = git.git_path("shallow")
         data = path.read_bytes() if path.is_file() else b""
         return Shallow(frozenset(data.decode("ascii").split()), hashlib.sha256(data).hexdigest())
 
@@ -749,7 +747,7 @@ def adoption_commit(git: Git, index: DerivedIndex, desired: str, key: str, shall
     found = index.get(ADOPTIONS, record)
     if found is not None:
         return found["commit"]
-    commits = git.check("log", "--first-parent", "--format=%H", desired, "--", REGISTRIES_FILE).text.split()
+    commits = git.first_parent_changes(desired, REGISTRIES_FILE)
     read = git.read_paths([f"{commit}:{REGISTRIES_FILE}" for commit in commits])
     adopted, ended = None, False
     for commit in commits:

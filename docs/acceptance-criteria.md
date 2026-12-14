@@ -2118,7 +2118,7 @@ and a second clone that has fetched `plan`'s Ledger:
   counter is 7: its first mint returns `PLN-8`, and adopting a file the template numbers 3 is refused
   `E-ADOPT-FLOOR`; in the second clone, whose high-water mark names the purged head, the same mint
   succeeds and `E-ALLOC-REGRESSION` is not raised;
-- a stale mark is judged by its counter, never by ancestry (decided, not built). In a third clone whose high-water
+- a stale mark is judged by its counter, never by ancestry. In a third clone whose high-water
   mark names an earlier head of `plan` at counter 5, which never fetched the purged head, the fetch after the purge
   drops the mark, exits 0, and no output names `refs/tessera/alloc/plan`; so does a mark at counter 7. With the
   clone's objects of both heads present and the mark's head on another history of `plan` at counter 6, the same. A
@@ -2130,7 +2130,7 @@ and a second clone that has fetched `plan`'s Ledger:
   ledger purge plan --plan`; a mark of another Registry, absent from every `purged` line, is refused, its `next:` the
   push of its head; in each case no line of the output holds `git push` or `git update-ref` with
   `refs/tessera/alloc/plan`;
-- from that clone (decided, not built), `tessr ledger purge plan --plan` prints `refs/tessera/floor/PLN` from 7 to 9
+- from that clone, `tessr ledger purge plan --plan` prints `refs/tessera/floor/PLN` from 7 to 9
   and a digest, and writes nothing; confirmed, one push without force writes a child of the floor commit at counter 9,
   its `purged` lines the first one and `plan\t<the mark's head>\t9\t<P>`, judged by the read-back; the next fetch
   drops the mark and exits 0; a Registry of prefix `PLN` declared after it converges at counter 9; in a clone holding
@@ -2160,7 +2160,7 @@ folding, so that a disk that folds case holds each beside `refs/tessera/floor/PL
 - `tessr setup clear` deletes that ref with the floors, and lists it in its plan.
 
 A ref `refs/tessera/floor/<PREFIX>` holding no floor commit of its prefix is refused by the writers of that prefix
-alone (decided, not built). On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
+alone. On the same fixture after the purge, with `refs/tessera/floor/PLN` pushed to a commit that
 is no floor commit, and again to a floor commit whose `prefix` file reads `ADR`, and a declared Registry `adr` (prefix
 `ADR`):
 - `tessr setup converge` of a Registry declaring `PLN`, `tessr mint` and `tessr adopt` into it, and `tessr sync`

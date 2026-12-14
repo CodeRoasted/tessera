@@ -23,6 +23,10 @@ must never change shared state, and must be closable at once without stopping th
   `text`, the user's message, and maps to `POST /v1/hint` with `{"text", "tree": "worktree"}`: it answers the Prompt
   hint's JSON (ADR-22.2), pointers with their titles and never a node's text, bounded by the hint's own 5 items, with
   no deadline of the hook's; the endpoint table opens `POST /v1/hint` to the MCP door beside the Prompt hint (AC-321).
+  *Amended* on 2026-12-14 (decided): the request is `{"text"}` alone, with no `tree`. The engine then reads the tree
+  its source serves: a clone's working tree, as `"tree": "worktree"` did, and an imported knowledge base's one
+  commit, where `worktree` is refused `E-KB-TREE` (ADR-30.2.6). With `"tree": "worktree"`, the door's `hint` would be
+  refused over every knowledge folder it serves.
   *Amended* on 2026-12-06 (RUL-198; decided, not built): a ninth tool, `find`, listed after `kinds`. It maps to
   `POST /v1/find` and answers what `tessr find --json` prints, with the command's inputs as its properties
   (ADR-36.2.10). The bounds below stay the outer ones. Once it is built, the closing sentence of the
