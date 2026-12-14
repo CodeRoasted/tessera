@@ -13727,7 +13727,9 @@ withheld) and a view `all` (`include = ["*"]`):
 - **counts and the Ledger digest**: each Registry's `counts` equal the number of its roots in `nodes.jsonl`; a mint in
   the withheld Registry `tasks`, under a view that shows `adr` alone, changes no byte of the file exported at the same
   commit; (decided, not built) over the file, the coverage counts only nodes the file holds, `find` of `adr` with the
-  words `secret plan` answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0;
+  words `secret plan` answers no hit, and `hint` naming `ADR-2` and `ADR-1` names `ADR-1` alone with `not_shown` 0,
+  its item for `ADR-2` being the `unresolved` item AC-332 gives an Address the file does not hold, whose `why` is
+  the sentence `hint` gives `ADR-7` (amended on 2026-12-14);
 - **the residue gate**: under `redact`, a commit that writes `` `ADR-2` `` in a code span in `ADR-1` makes the export
   exit 1, `E-KB-RESIDUE`, naming the file, line and token, and `--plan` lists it; so does, under every policy, a link
   `[notes](ADR-002-secret-plan.md#x)` that `links.untracked` leaves unjudged, and a raw `<a href="ADR-002-secret-plan.md">`;
