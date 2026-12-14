@@ -168,7 +168,7 @@ Through the MCP door, `tessr system mcp`, an agent reads what `tessr resolve`, `
 The door never writes, never fetches and never takes a number. Started in a folder above your clone, it reads the one
 clone below and says so in its instructions; that clone's Default branch admits the host (UGD-6.1).
 
-It has eight tools:
+Its tools:
 
 | Tool | Answers |
 |---|---|

@@ -29,7 +29,8 @@ COMMIT = re.compile(r"[0-9a-f]{40}")
 
 def stamp(graph: dict[str, Any], view: View, result: Cut) -> dict[str, Any]:
     """The manifest's stamp: the commit and its own date, the coordinate the graph was read at, the versions, the
-    repository's scope, declared URL and fingerprint, the foreign scopes a kept Citation names, and the view's name
+    repository's scope, declared URL and fingerprint, the foreign scopes a kept Citation names, how many
+    tracked files the Citation scope leaves out while the view withholds nothing (`None` otherwise, as a counter is), and the view's name
     and policies. Never the view's `include` or `exclude`, nor a digest of the policy file: either names what the view
     withholds; and no time of the export. The exporter is this build of `tessr`, so its version is the engine's."""
     return {"commit": graph["coordinate"]["commit"], "committed": graph["committed"],
@@ -37,7 +38,7 @@ def stamp(graph: dict[str, Any], view: View, result: Cut) -> dict[str, Any]:
             "tessera_version": graph["engine_version"], "exporter_version": graph["engine_version"],
             "scope": graph["scope"], "project": graph["project"], "slugs": graph["slugs"], "scopes": result.scopes,
             "identity": {"repository": view.repository, "fingerprint": graph["identity"]},
-            "excluded_files": graph["excluded_files"],
+            "excluded_files": None if result.withholds else graph["excluded_files"],
             "view": {"name": view.name, "dangling": view.dangling, "history": view.history, "open": list(view.open),
                      "withholds": result.withholds}}
 

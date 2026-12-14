@@ -7335,9 +7335,9 @@ On the view fixture, `tessr system graph --tree <the default branch's commit> --
   items of `/v1/citers` for that exact Address whose file is `NOTES.md`, as a brief lists them, and lists no citation whose
   `root` is no node (decided, not built); each item's `ranges` holds, sorted by first column, the `range` of each
   `/v1/citers` item it stands for, and the answer's `excluded_files` equals a brief of a Global entry's
-  `coverage.excluded.files` (amended on 2026-12-14; decided, not built);
+  `coverage.excluded.files` (amended on 2026-12-14);
 - with a name the Ledger binds to a Global entry and the tree no longer reads active, that Entry's item of `names`
-  lists it in `ended` as `tessr list lexicon` lists it, and no other item names it (decided, not built);
+  lists it in `ended` as `tessr list lexicon` lists it, and no other item names it;
 - run from a folder that is no git working tree and holds the clone as its one child, exits 1, `E-ROOT-WRITE`, and
   answers no graph, its `next:` line running the same command inside the clone;
 - run in a clone of the fixture's `origin` that never fetched its ledgers, exits as `tessr check --tree <commit>`
@@ -7438,7 +7438,7 @@ On the view fixture, each policy below exported with `dangling = "remove"` unles
 - `[views.v]` with no `include`: no node; `manifest.json`'s `registries` is empty;
 - `include = ["adr"]`: `ADR-1`, `ADR-1.2`, `ADR-2`, `ADR-3` and their sections, and no `TERM` or `JOB` node;
   `registries` names `adr` alone, its `counter` `null` and its `counts` over those nodes, and the stamp's
-  `excluded_files` is `null` (amended on 2026-12-14; decided, not built);
+  `excluded_files` is `null` (amended on 2026-12-14);
 - `include = ["adr"]`, `exclude = ["ADR-2"]`: as above less `ADR-2` and its sections;
 - `include = ["ADR-2"]`, `exclude = ["adr"]`: no node;
 - `include = ["adr"]`, `exclude = ["ADR-1.2"]`: no `ADR-1.2`; `ADR-1`'s text holds, where `ADR-1.2` stood from its

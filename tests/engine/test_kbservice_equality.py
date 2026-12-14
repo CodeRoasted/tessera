@@ -15,6 +15,7 @@ import pytest
 
 from support import kbimport
 from support.kbrepos import ADR_2, ADR_2_TEXT, Sandbox, view_fixture
+from tessr.engine.kbservice import KnowledgeService
 
 ADDRESSES = ("ADR-1", "ADR-1.1", "ADR-1.2", "ADR-2", "ADR-2.1", "ADR-3", "ADR-4", "JOB-1", "JOB-2", "WORD-1", "WORD-2")
 NAMES = ("Ledger", "Ledgers book", "Vault", "ledger", "ledgers  BOOK")
@@ -56,9 +57,10 @@ NOTES = "# Notes\n\nSee ADR-1 first.\n\nThen ADR-1 again, the Ledger, and ADR-1.
 """A file outside every Entry's document: its Citations are the file's `outside_citers`, two of them on one line."""
 LINKS = ("\nRead [ADR-1 as decided](ADR-001-the-public-decision.md): a link that is no link edge, its text citing its "
          "target.\nThis [plan](ADR-002-secret-plan.md) links to itself; [the decision](ADR-001-the-public-decision.md) "
-         "is an edge.\n\n## 1. Context\n\nADR-1, ADR-1 and ADR-1 again, then the Vault.\n")
+         "is an edge.\n\n## 1. Context\n\nADR-1, ADR-1 and ADR-1 again, then the Vault.\n"
+         "\U0001F600 and ADR-1.1 after a character of two UTF-16 units, then the Ledger.\n")
 """Appended to the second decision: a link whose text cites its target, a link to its own document, a link edge, a
-section, and one Address cited three times on a line."""
+section, one Address cited three times on a line, and a line where a column differs by its unit."""
 
 
 def widened(box: Sandbox, clone: Path) -> str:
@@ -89,7 +91,7 @@ def both(tmp_path_factory: pytest.TempPathFactory):
         assert not (folder.parent / ".git").exists() and not list(folder.parent.glob("**/.git"))
         _, over_clone = kbimport.session(box, clone, calls(commit))
         _, over_import = kbimport.session(box, folder.parent, calls(None), "--kb", str(folder))
-        yield commit, calls(None), over_clone, over_import
+        yield commit, calls(None), over_clone, over_import, folder
     finally:
         if folder is not None:
             kbimport.stop(box, folder)
@@ -97,7 +99,7 @@ def both(tmp_path_factory: pytest.TempPathFactory):
 
 
 def test_ac333_every_tool_answers_over_the_import_what_it_answers_over_the_clone_at_the_commit(both):
-    commit, asked, over_clone, over_import = both
+    commit, asked, over_clone, over_import = both[:4]
     different = []
     for (tool, arguments), clone, imported in zip(asked, over_clone, over_import):
         one, two = canonical(compared(clone.value)), canonical(compared(imported.value))
@@ -110,7 +112,7 @@ def test_ac333_every_tool_answers_over_the_import_what_it_answers_over_the_clone
 
 
 def test_an_answer_over_the_import_is_stamped_with_its_part_and_the_parts_commit(both):
-    commit, asked, _, over_import = both
+    commit, asked, _, over_import = both[:4]
     unstamped = []
     for (tool, arguments), imported in zip(asked, over_import):
         if imported.refused:
@@ -127,7 +129,7 @@ def test_an_answer_over_the_import_is_stamped_with_its_part_and_the_parts_commit
 
 
 def test_the_values_the_file_does_not_carry_are_null_over_the_import(both):
-    _, asked, over_clone, over_import = both
+    _, asked, over_clone, over_import = both[:4]
     seen = 0
     for (tool, arguments), clone, imported in zip(asked, over_clone, over_import):
         if tool != "brief" or arguments.get("short") or imported.refused:
@@ -140,3 +142,30 @@ def test_the_values_the_file_does_not_carry_are_null_over_the_import(both):
         assert imported.value["fetched"] is None
         seen += 1
     assert seen > 0, "no long brief was answered over the import, so nothing was compared"
+
+
+def test_citers_in_another_unit_counts_a_shown_roots_columns_again_and_answers_none_outside(both, tmp_path):
+    """ADR-30.2.6: a `citers` request in UTF-16 units is answered, never refused. Where no character before the token
+    takes two units the range is the stored one, which proves the count made from the root's text; after one that
+    does, each column is one more; a citer outside every Entry's document has no range."""
+    over = KnowledgeService(both[4], {"XDG_CACHE_HOME": str(tmp_path), "HOME": str(tmp_path)})
+    over.load()
+    seen = {"same": 0, "shifted": 0, "outside": 0}
+    for address in ADDRESSES + ("WORD-1",):
+        points = over.citers({"address": address, "units": "utf-32"}, True)["citers"]
+        units = over.citers({"address": address, "units": "utf-16"}, True)["citers"]
+        assert len(points) == len(units), address
+        for stored, counted in zip(points, units):
+            where = f"{address} cited at {stored['path']} {stored['range']}"
+            assert {**counted, "range": None} == {**stored, "range": None}, where
+            if stored["path"] == "NOTES.md":
+                assert stored["range"] is not None and counted["range"] is None, where
+                seen["outside"] += 1
+            elif stored["path"] == ADR_2 and "\U0001F600" in (ADR_2_TEXT + LINKS).splitlines()[stored["range"]["line"] - 1]:
+                assert counted["range"] == {**stored["range"], "start": stored["range"]["start"] + 1,
+                                            "end": stored["range"]["end"] + 1}, where
+                seen["shifted"] += 1
+            else:
+                assert counted["range"] == stored["range"], where
+                seen["same"] += 1
+    assert seen["outside"] >= 4 and seen["shifted"] >= 2 and seen["same"] >= 10, seen

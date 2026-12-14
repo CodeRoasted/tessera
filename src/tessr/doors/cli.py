@@ -1038,7 +1038,7 @@ def _parser() -> _Parser:
     commands["system mcp"].add_argument(
         "--kb", metavar="dir",
         help="with no action, outside a clone: the knowledge folder the door serves in place of a clone",
-        kind=FILES).served_optional = True
+        kind=FOLDERS).served_optional = True
     init = commands["init"]
     init.add_argument("--preset", choices=["decisions", "planning", "full"], kind=CHOICE)
     init.add_argument("--plan", action="store_true",
@@ -1147,7 +1147,7 @@ def _parser() -> _Parser:
     commands["kb text"].add_argument("file", help="the knowledge base file", kind=FILES)
     imported = commands["kb import"]
     imported.add_argument("file", help="the knowledge base file", kind=FILES)
-    imported.add_argument("--kb", metavar="dir", help="the knowledge folder whose engine imports it", kind=FILES)
+    imported.add_argument("--kb", metavar="dir", help="the knowledge folder whose engine imports it", kind=FOLDERS)
     verified = commands["kb verify"]
     verified.add_argument("file", help="the knowledge base file", kind=FILES)
     verified.add_argument("--expect", metavar="sha256", help="the file's SHA-256 expected: refuse any other",

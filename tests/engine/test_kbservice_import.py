@@ -110,7 +110,7 @@ def test_a_file_whose_member_was_swapped_is_refused_on_its_digest(world):
     (folder / world.whole.name).write_bytes(raw_zip(list(members.items())))
     shutil.copy(kbimport.manifest_of(world.whole).with_name(kbimport.manifest_of(world.whole).name + ".sig"), folder)
     answer, = world.ask(folder, RESOLVE)
-    assert code_of(answer) == "E-KB-MEMBER", answer.value
+    assert code_of(answer) == "E-KB-EMPTY" and "all.kb.zip (E-KB-MEMBER)" in answer.value, answer.value
     status = world.status(folder)
     assert status["parts"] == [] and status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-MEMBER"}], status
 
@@ -122,17 +122,19 @@ def test_a_file_swapped_for_another_under_the_same_name_is_refused_on_its_signat
     shutil.copy(world.view, folder / world.whole.name)
     shutil.copy(kbimport.manifest_of(world.whole).with_name(kbimport.manifest_of(world.whole).name + ".sig"), folder)
     answer, = world.ask(folder, RESOLVE)
-    assert code_of(answer) == "E-KB-SIGNATURE", answer.value
+    assert code_of(answer) == "E-KB-EMPTY" and "all.kb.zip (E-KB-SIGNATURE)" in answer.value, answer.value
     assert world.status(folder)["refused"] == [{"file": "all.kb.zip", "code": "E-KB-SIGNATURE"}]
 
 
-@pytest.mark.parametrize("case", ["another-key-pinned", "no-team", "no-trust-file"])
+@pytest.mark.parametrize("case", ["another-key-pinned", "no-team"])
 def test_a_file_of_a_team_the_folder_does_not_trust_is_refused(world, case):
     trust = {"another-key-pinned": kbimport.trust({"upstream": world.stranger.line}),
-             "no-team": kbimport.trust(), "no-trust-file": None}[case]
+             "no-team": kbimport.trust()}[case]
     folder = world.folder(f"untrusted-{case}", [world.whole], trust)
     answer, = world.ask(folder, RESOLVE)
-    assert code_of(answer) == "E-KB-SIGNATURE", answer.value
+    assert code_of(answer) == "E-KB-EMPTY" and "all.kb.zip (E-KB-SIGNATURE)" in answer.value, answer.value
+    assert (f"tessr kb verify {folder.as_posix()}/all.kb.zip --trust {folder.as_posix()}/trust.toml" in answer.value), (
+        answer.value)
     status = world.status(folder)
     assert status["mode"] == "knowledge-base" and status["parts"] == [], status
     assert status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-SIGNATURE"}], status
@@ -170,7 +172,8 @@ def test_a_part_left_out_is_named_refused_and_changes_no_byte_about_the_part_ser
 def test_two_admitted_files_are_not_merged_none_is_served_and_each_is_named(world):
     folder = world.folder("two", [world.whole, world.view], world.trusting())
     answers = world.ask(folder, *CALLS)
-    assert [code_of(answer) for answer in answers] == ["E-KB-MERGE"] * len(CALLS), [a.value for a in answers]
+    assert [code_of(answer) for answer in answers] == ["E-KB-EMPTY"] * len(CALLS), [a.value for a in answers]
+    assert all("all.kb.zip (E-KB-MERGE), public.kb.zip (E-KB-MERGE)" in answer.value for answer in answers)
     status = world.status(folder)
     assert status["parts"] == [], status
     assert status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-MERGE"},
@@ -247,7 +250,8 @@ def test_the_import_tool_adds_a_file_until_the_engine_stops_and_refuses_a_second
     before, imported, again, resolved, second, still = world.ask(
         folder, ("kinds", {}), ("import", {"path": str(world.whole)}), ("import", {"path": str(world.whole)}),
         RESOLVE, ("import", {"path": str(world.view)}), RESOLVE)
-    assert code_of(before) == "E-KB-ABSENT", before.value
+    assert code_of(before) == "E-KB-EMPTY" and "no *.kb.zip file" in before.value, before.value
+    assert "E-KB-ABSENT" not in before.value, before.value
     assert not imported.refused, imported.value
     assert [part["commit"] for part in imported.value["imported"]] == [world.commit], imported.value
     assert imported.value["imported"][0]["publisher"] == "upstream", imported.value

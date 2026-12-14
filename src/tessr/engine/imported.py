@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
+from ..citations.navigation import to_units
 from ..documents import address as grammar
 from ..foundation.errors import Diagnostic, TesseraError, fail
 from ..foundation.slug import slug
@@ -369,11 +370,26 @@ class Imported:
         return citation.outside_policy
 
     def token_range(self, citation: Written, units: str) -> Any:
-        """A citer's token range as the file stores it, in Unicode code points, the unit the MCP door asks in."""
-        if units != UTF32:
-            raise fail("E-CLI-USAGE", "units", "an imported knowledge base stores a citer's columns in Unicode code "
-                       "points alone", f'"{UTF32}"', json.dumps(units), f'send units as "{UTF32}"')
-        return citation.range
+        """A citer's token range: as the file stores it in Unicode code points, the unit the MCP door asks in. In
+        another unit, a citer in a shown root has its columns counted again in that root's text, and one outside every
+        Entry's document, whose line the file does not hold, has none (ADR-30.2.6's third answer)."""
+        stored = citation.range
+        if units == UTF32 or stored is None:
+            return stored
+        if citation.root is None or citation.within is None:
+            return None
+        root = self.nodes[citation.root]
+        if root.get("text_at") is None:
+            return None
+        text = self.part.text[root["text_at"]:root["text_at"] + root["text_bytes"]]
+
+        def column(at: int) -> int:
+            start = text.rfind(b"\n", 0, at) + 1
+            end = text.find(b"\n", at)
+            line = text[start:end if end >= 0 else len(text)].decode("utf-8")
+            return to_units(line, len(text[start:at].decode("utf-8")), units)
+
+        return {**stored, "start": column(citation.within[0]), "end": column(citation.within[1])}
 
     def declaration_of(self, address: str) -> dict[str, Any] | None:
         node = self.nodes.get(address)

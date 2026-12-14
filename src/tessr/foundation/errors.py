@@ -1147,6 +1147,10 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         "This engine serves an imported knowledge base, which is read-only, and no repository is here. Run the command in a clone of the part's repository.",
         "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
+    "E-KB-EMPTY": Code(
+        EXIT_REFUSED,
+        "The knowledge folder serves no knowledge base file: it holds none, or the import refused each one, with the code named beside it. Verify a refused file with tessr kb verify, or place a file and its signature in the folder.",
+        "docs/user-guide-depth/020-errors-by-code.md#312-the-knowledge-base"),
     "E-KB-ABSENT": Code(
         EXIT_REFUSED,
         "What was asked is not in this knowledge base: its repository never allocated it, or this file's view does not show it. Look it up with hint, find or list.",

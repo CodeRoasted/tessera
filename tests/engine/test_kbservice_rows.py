@@ -157,7 +157,8 @@ def test_a_file_the_import_cannot_read_or_admit_is_left_out_and_named_with_its_c
     assert status["parts"] == [] and status["refused"] == [{"file": file.name, "code": code}], status
     with pytest.raises(TesseraError) as caught:
         over.kinds()
-    assert caught.value.diagnostics[0].code == code, caught.value
+    refusal = caught.value.diagnostics[0]
+    assert refusal.code == "E-KB-EMPTY" and refusal.found == f"{file.name} ({code})", refusal
 
 
 def test_a_key_the_reader_does_not_know_is_read_past_and_changes_no_answer(folder, tmp_path):
@@ -199,3 +200,31 @@ def test_ac583_a_trust_file_that_cannot_be_read_as_one_refuses_every_read_and_no
             ask()
         refusal = caught.value.diagnostics[0]
         assert refusal.code == "E-KB-TRUST" and "trust.toml:" in refusal.location, refusal
+
+
+def test_ac583_a_folder_with_no_trust_file_is_refused_at_its_path_and_no_file_is_refused_on_its_signature(folder,
+                                                                                                         tmp_path):
+    (folder / "trust.toml").unlink()
+    over = service(folder, tmp_path / "cache")
+    for ask in (over.status, over.kinds, lambda: over.resolve("ADR-1", "default"),
+                lambda: over.policy("claude-code")):
+        with pytest.raises(TesseraError) as caught:
+            ask()
+        refusal = caught.value.diagnostics[0]
+        assert refusal.code == "E-KB-TRUST" and refusal.location == (folder / "trust.toml").as_posix(), refusal
+        assert refusal.next == "place the deployment's trust file there", refusal
+
+
+def test_a_folder_that_holds_no_file_is_refused_as_empty_and_its_status_answers(folder, tmp_path):
+    next(folder.glob("*.kb.zip")).unlink()
+    over = service(folder, tmp_path / "cache")
+    status = over.status()
+    assert status["parts"] == [] and status["refused"] == [], status
+    for ask in (over.kinds, lambda: over.resolve("ADR-1", "default"), lambda: over.brief("ADR-1", "default"),
+                lambda: over.list_entries("adr", "default", 0)):
+        with pytest.raises(TesseraError) as caught:
+            ask()
+        refusal = caught.value.diagnostics[0]
+        assert (refusal.code, refusal.location, refusal.found) == ("E-KB-EMPTY", folder.as_posix(),
+                                                                   "no *.kb.zip file"), refusal
+        assert refusal.next == "place a knowledge base file and its .sig in the folder", refusal

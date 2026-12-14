@@ -164,7 +164,7 @@ def test_ac326_the_stamp_holds_its_sources_and_nothing_else(exporter):
                      "tessera_version": source["engine_version"], "exporter_version": source["engine_version"],
                      "scope": source["scope"], "project": source["project"], "slugs": source["slugs"], "scopes": {},
                      "identity": {"repository": None, "fingerprint": source["identity"]},
-                     "excluded_files": source["excluded_files"],
+                     "excluded_files": None,
                      "view": {"name": "public", "dangling": "remove", "history": False, "open": [],
                               "withholds": True}}, stamp
 

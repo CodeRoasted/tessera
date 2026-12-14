@@ -5,7 +5,7 @@ nothing, and the count of the files the configuration excludes in the stamp."""
 
 from __future__ import annotations
 
-from support.kb import graph
+from support.kb import graph, public
 
 EVERYTHING = 'schema = 1\n\n[views.v]\ninclude = ["*"]\ndangling = "remove"\nhistory = true\n'
 LEXICON_ONLY = 'schema = 1\n\n[views.v]\ninclude = ["lexicon"]\ndangling = "remove"\n'
@@ -71,3 +71,12 @@ def test_the_stamp_holds_the_count_of_the_files_the_configuration_excludes(expor
     run = exporter.run(EVERYTHING, "v", answer=answer)
     assert run.code == 0, run.err
     assert run.manifest()["stamp"]["excluded_files"] == 7, run.manifest()["stamp"]
+
+
+def test_a_view_that_withholds_states_no_count_of_excluded_files_as_it_states_no_counter(exporter):
+    answer = graph("view")
+    answer["excluded_files"] = 7
+    run = exporter.run(public("remove"), "public", answer=answer)
+    assert run.code == 0, run.err
+    stamp = run.manifest()["stamp"]
+    assert stamp["view"]["withholds"] is True and stamp["excluded_files"] is None, stamp

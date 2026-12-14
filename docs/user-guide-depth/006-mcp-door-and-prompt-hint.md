@@ -1,6 +1,6 @@
 # UGD-6 — The MCP door and the Prompt hint
 
-In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its eight tools, how an answer is
+In depth for UG-6: what the MCP door prints and logs, the input and answer of each of its tools, how an answer is
 bounded and paged, the two protocol eras, the launch name, the rate limit, what the author of an agent host must know,
 and which words of a prompt the Prompt hint matches.
 
@@ -142,7 +142,7 @@ each `tools/list` and `tools/call` it serves. It is off by default.
 The call log never holds an argument or an answer, and changes no byte of the door's output. A path the door cannot
 open is refused `E-MCP-LAUNCH`, located at `TESSR_MCP_CALL_LOG`, exit 1, nothing written.
 
-## 3. The eight tools
+## 3. The tools
 
 A typical path for an agent:
 
@@ -157,7 +157,7 @@ never to invent an id (UG-6.2).
 
 ### 3.1. What each tool takes
 
-`tools/list` lists eight tools in the order below. Each has a fixed description and a JSON Schema for its input,
+`tools/list` lists the tools in the order below. Each has a fixed description and a JSON Schema for its input,
 which refuses unknown properties. Each carries the annotations `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`.
 
@@ -679,5 +679,8 @@ cache directory, in `tessera/kb/`.
 - A path or a line range in an answer names a file of the repository the file was exported from, which is not here:
   read the text `brief` returns.
 - With two files or more admitted, the engine serves none of them and names each `E-KB-MERGE`.
+- A folder that holds no `trust.toml` is refused `E-KB-TRUST` at that file's path, and nothing is served.
+- A folder that serves no part, because it holds no file or every file was refused, is refused `E-KB-EMPTY`, which
+  names each refused file with its code. `tessr status` still answers, and lists them.
 - The instructions name each part with its commit and date. Over a file whose view withholds something, they say that
   the knowledge base is a view.

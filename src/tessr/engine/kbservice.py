@@ -29,7 +29,7 @@ from typing import Any, Callable
 
 from ..citations import brief as briefing, navigation
 from ..config.config import McpPolicy
-from ..foundation.errors import TesseraError, fail
+from ..foundation.errors import TesseraError, fail, operand
 from ..foundation.runtime import Runtime, read_bytes, write_atomic
 from .. import product_version
 from ..foundation.wire import build_digest, canonical_json
@@ -118,16 +118,17 @@ class KnowledgeService:
 
     def _import(self) -> Served:
         """The folder's trust file, then its files. A folder that holds no trust file pins no key and trusts no file,
-        so each of its files is refused `E-KB-SIGNATURE`; one that cannot be read is refused `E-KB-TRUST`."""
+        so it could serve none: it is refused `E-KB-TRUST` at the trust file's path, as one that cannot be read is."""
         location = (self.folder / folders.TRUST_FILE).as_posix()
         try:
             trust_bytes = self._trust_bytes()
         except OSError as cause:
             raise fail("E-KB-TRUST", location, "the trust file cannot be read", "a readable trust.toml",
                        cause.strerror or type(cause).__name__, "make the trust file readable") from None
-        trust = (trusting.load(trust_bytes, location) if trust_bytes is not None
-                 else trusting.Trust(None, None, None, {}, {}, {}))
-        trust_bytes = trust_bytes if trust_bytes is not None else b""
+        if trust_bytes is None:
+            raise fail("E-KB-TRUST", location, "the knowledge folder holds no trust file, so no key is pinned and no "
+                       "file is trusted", "a trust.toml", "no file", "place the deployment's trust file there")
+        trust = trusting.load(trust_bytes, location)
         self._trust = trust
         files = [(entry.name, read_bytes(entry), self._signature(entry)) for entry in folders.files(self.folder)]
         return self._built(trust, trust_bytes, files)
@@ -204,15 +205,17 @@ class KnowledgeService:
         return self._served
 
     def graph(self) -> Imported:
-        """The one part served. A folder that serves none is refused, naming each file the import refused with its
-        code, under the first one's; one that holds no file at all holds nothing, `E-KB-ABSENT`."""
+        """The one part served. A folder that serves none is refused `E-KB-EMPTY`, naming each file the import
+        refused with its code, or that it holds no file."""
         served = self.served()
         if not served.graphs:
-            codes = ", ".join(f"{item['file']} ({item['code']})" for item in served.refused) or "no *.kb.zip file"
-            raise fail("E-KB-ABSENT" if not served.refused else served.refused[0]["code"], self.folder.as_posix(),
-                       "this knowledge folder serves no knowledge base file", "one knowledge base file its trust "
-                       "file admits", codes, "see why a file is refused: tessr kb verify <file> --trust "
-                       f"{(self.folder / folders.TRUST_FILE).as_posix()}")
+            codes = ", ".join(f"{item['file']} ({item['code']})" for item in served.refused)
+            trust = operand((self.folder / folders.TRUST_FILE).as_posix())
+            first = operand((self.folder / served.refused[0]["file"]).as_posix()) if codes else ""
+            raise fail("E-KB-EMPTY", self.folder.as_posix(), "this knowledge folder serves no knowledge base file",
+                       "one knowledge base file its trust file admits", codes or "no *.kb.zip file",
+                       f"tessr kb verify {first} --trust {trust}" if codes
+                       else "place a knowledge base file and its .sig in the folder")
         return served.graphs[0]
 
     def kb_import(self, path: Any) -> dict[str, Any]:
