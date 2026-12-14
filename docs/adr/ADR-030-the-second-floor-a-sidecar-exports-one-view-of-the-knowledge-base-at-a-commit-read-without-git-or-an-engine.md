@@ -75,6 +75,11 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     keeps it. It is raised before any release as after: a file is imported by another Tessera than the one that wrote it,
     and the two must refuse each other rather than read a field that is not there. It versions the contract between
     a file's writer and its importer apart from the product's version.
+    *Amended* on 2026-12-14 (decided): a file written before a field was added holds no key for it, and is read as
+    its writer's own importer read it: the field's absence is read as the field's absence, never as a value the
+    writer did not state. So an added field gives an old file no answer its writer's importer would not give, and the
+    number stays. A field without which an import would answer what the repository denies changes meaning, and
+    raises it.
     - **Format 2** (built on 2026-11-20): format 1 named a Citation's `history` field `record`, and a field renamed
       is a field gone, so the debt build that renames it (ADR-26.2.25.5) raised the number.
     - **Format 3** (RUL-197, point 2; built on 2026-12-05) names the repository's `scope` and the `scopes` it
@@ -319,6 +324,15 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     foreign verdict is. While `withholds` is `true`, `ledger_digest` is the digest of the Ledger heads of the
     registries the view shows, computed from `kinds[].ledger` as the engine computes a Ledger digest: a mint in a
     withheld Registry changes no byte of the file. No member holds the time of the export.
+    *Amended* on 2026-12-14 (decided): while `withholds` is `true`, each item of `registries` holds `ledger` `null`,
+    as it holds `counter`. A Ledger head moves with every act on its Ledger, a withheld Entry's mint or retirement in
+    a shown Registry included, so two exports of one commit whose heads differ in Registry X tell that something
+    happened in X that the file does not show. `ledger_digest` stays, a coordinate as the commit's id is: it names
+    the Ledger view the file's states were read under, and tells that a shown Registry's Ledger moved, never which.
+    No reader reads the heads: the import answers `kinds` without them, and a digest recomputed from heads its own
+    writer wrote proves nothing. **What breaks if this is wrong:** excluded from the comparison instead, the heads
+    would publish, per Registry, when withheld work happens, and the test that should catch it would be told to
+    look away.
   - `registries`: each Registry the view shows a node of, as `kinds` answers it, with `counter` `null` and `counts`
     over the shown nodes. A Registry the view shows nothing of is absent.
     *Amended* on 2026-12-06 (RUL-198; decided, not built): each carries its `declared` as `kinds` gives it
@@ -676,6 +690,10 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     not, the span's `unresolved` item gives `E-KB-ABSENT`'s reason. So each item of `kinds` gains, in `declared`,
     `former`: the Registry's former prefixes (ADR-1.2) in byte order, a field added, so the format stays. Without
     it, an import says "no registry here has the prefix DN" of a prefix its Registry had, which is false.
+    *Amended* on 2026-12-14 (decided): a span whose prefix the file knows neither as declared nor as former, a
+    Registry never declared or one the view shows nothing of, gets `E-KB-ABSENT`'s reason too, and no answer over an
+    import says that no Registry has a prefix. The file carries no former prefix of a Registry it does not show:
+    that would say the Registry exists. One reason for the two keeps a withheld Registry from being told apart.
   - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
     the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
     are the stated difference. The items of every other span stay inside the equality.
@@ -690,7 +708,9 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   - **The hook reads the folder too.** Outside a clone, `tessr system hint --hook` finds the knowledge folder as
     every command does and asks for the part's tree, `default`, never `worktree`, which an import refuses
     `E-KB-TREE`. The Deploy template sets `TESSR_KB_DIR` for the agent (section 2.7), so the plugin's hook reads the
-    folder the door serves.
+    folder the door serves. *Amended* on 2026-12-14 (decided): its lines that say why no hint is printed (ADR-22)
+    name `tessr's engine for this knowledge folder` where a clone's name `tessr's engine for this clone`: a folder is
+    no clone, and a line that named one would send the user to look for it.
   - **What breaks if this is wrong.** A former prefix or a padding read as unknown tells an agent that an Address it
     remembers correctly does not exist. A near item for an Address the file does not hold would make two "not here"
     answers differ by their argument. A hook that asks for `worktree` prints nothing in the one environment of
@@ -933,6 +953,8 @@ as more than it is.
   - **a digest of each node an open Citation cites** in another repository, `cited`, which confirms a guessed text of
     that repository: a short row is guessed in few tries. A view opens a scope on purpose (section 2.4);
   - **which registries it shows**, by the Ledger digest of their heads.
+- *Amended* on 2026-12-14 (decided): **that the Ledger of a shown Registry moved** between two exports of one commit,
+  by `ledger_digest`, as the commit's id tells that the tree moved: never which Registry, nor which Entry.
 - The knowledge base has a User guide of its own, in its own folder, `docs/kb-guide/`, apart from Tessera's User guide
   and its guide in depth. It states these limits beside `redact`, and that read-only import serves agents, not
   authors: a repository cites another through a git URL (ADR-33.2.3), so a source received only as a file cannot be
