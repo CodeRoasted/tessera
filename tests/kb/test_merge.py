@@ -298,7 +298,7 @@ def test_ac571_amended_an_out_inside_the_folder_is_refused_naming_both_paths(fx,
     done = cli(fx.box, folder, "kb", "merge", str(folder))
     assert done.returncode == 1 and done.stderr.startswith("tessr: error[E-CLI-USAGE]: merged.kb.zip: the merged file "
                                                            "would be written inside the knowledge folder"), done.stderr
-    assert str(folder) in done.stderr and not (folder / "merged.kb.zip").exists(), done.stderr
+    assert folder.as_posix() in done.stderr and not (folder / "merged.kb.zip").exists(), done.stderr
 
 
 def test_ac571_amended_no_folder_inside_a_clone_is_refused_e_kb_in_clone_and_tessr_kb_dir_is_read_outside(fx,
