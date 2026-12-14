@@ -217,6 +217,17 @@ it keeps its export's verdict.
   pointer-first sentence already says to cite only what a tool returned; over a merged file it carries the scope.
 - **`hint` over a merged file** names each item's part by its scope. A bare Address of a prefix several parts declare,
   with no home, gives one item of class `ambiguous`: its span and its candidates, with no title.
+  *Amended* on 2026-12-14:
+  - **The hint runs in each part** over the same text, each item scoped by its part. Items are ordered by their
+    first occurrence in the text, the scope's bytes breaking a tie, and fitted once by the note's cap.
+  - **The `ambiguous` item** holds every key an item holds, `address`, `title` and `why` null, and `candidates`, the
+    scoped arguments in the order of scope bytes; no other class carries `candidates`. A declared name several parts
+    hold gives one such item as well, as `brief` refuses it. Every item a part draws from that span, a title or a near
+    match included, is dropped. A title or near match elsewhere stays one item per part, scoped: it is a guess either
+    way, and its class says so.
+  - **An ambiguous span leaves the answer whole.** `partial` says the engine read less than the whole answer, and a
+    later call can be whole; an ambiguous span has several readings, and waiting resolves none. The item says it.
+  - **A scoped span** resolves in its part; a scope no part has gives an `unresolved` item whose `why` names it.
 - **Tessera's own first merge collides.** Both of its repositories declare the Global registry under the key
   `lexicon` and the prefix `TERM`, so every `TERM-n` up to the public counter, and the key `lexicon`, are declared by
   both parts. Merged with no home, a bare `TERM-n` and `list lexicon` are refused with their two scoped candidates;

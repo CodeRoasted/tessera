@@ -14011,7 +14011,10 @@ directory Registry `adr` holds `ADR-1` "Team decision", and whose Global registr
 - `brief Ledger` is refused `E-KB-AMBIGUOUS`, naming both parts' `Ledger`; `brief Vault`, which `team` does not hold,
   answers the view fixture's; `list adr` is refused `E-KB-AMBIGUOUS`, and `list team::adr` lists `ADR-1` alone;
 - `hint` with the text `see ADR-1 and JOB-1` answers one item of class `ambiguous` for `ADR-1`, its span and both
-  candidates and no title, and one item for `JOB-1` with the view fixture's scope; its answer is partial;
+  candidates and no title, and one item for `JOB-1` with the view fixture's scope; its answer is partial (amended on
+  2026-12-14: its answer is whole, `partial` false, and the `ambiguous` item's `candidates` are `<scope>::ADR-1` and
+  `team::ADR-1`, in the order of scope bytes; `hint` with the text `see Ledger` gives one `ambiguous` item naming
+  both parts' `Ledger`);
 - inside a part, a bare Citation is its own: `brief <scope>::ADR-2` lists `<scope>::ADR-1` among its cites, and no
   answer about the view fixture's part names `team`;
 - merged with `home = "team"`: `brief ADR-1` answers `team`'s, with `across.also` naming `<scope>::ADR-1`; `brief ADR-2`
