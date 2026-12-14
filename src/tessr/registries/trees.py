@@ -327,6 +327,10 @@ class WorktreeTree(Tree):
         names (ADR-26.2.8), which every later read of the tree answers from."""
         return self._index()
 
+    def index_listing(self) -> IndexListing:
+        """The index as this tree read it once, its unmerged paths with its stage-0 entries (`_listing`)."""
+        return self._listing()
+
     def _index(self) -> dict[str, tuple[str, str]]:
         """The index's stage-0 entries, from its one listing (`_listing`)."""
         return self._listing().entries
