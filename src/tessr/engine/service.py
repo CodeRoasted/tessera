@@ -1652,6 +1652,32 @@ def _fetch_answer(remote: str, branch: str, keys: tuple[str, ...], held: dict[st
             "resets": moves("resets", "ref", ledger.RESET_PREFIX), "floors": moves("floors", "prefix")}
 
 
+def brief_usage(listed: Any, short: bool) -> None:
+    """A brief's `list` refused before anything is read: a value that is no list of the long brief, or one sent with
+    `short`."""
+    if listed is not None and listed not in BRIEF_LISTS:
+        raise fail("E-CLI-USAGE", "list", "list names one list of the long brief",
+                   f"one of {', '.join(BRIEF_LISTS)}", canonical_json(listed).decode("utf-8"),
+                   f"send list as one of {', '.join(BRIEF_LISTS)}")
+    if listed is not None and short:
+        raise fail("E-CLI-USAGE", "list", "list reads one list of the long brief", "list without short",
+                   "list with short", "send list without short")
+
+
+def brief_shaped(answer: dict[str, Any], listed: Any, short: bool, offset: int | None,
+                 row_node: Callable[[str], bool]) -> dict[str, Any]:
+    """A long brief as its request reads it, for a clone and an import alike (ADR-30.2.6): one neighbour list's page
+    or one coverage list (`listed`), the short brief (`short`, a row's cites listed, `row_node` saying whether its
+    Registry's nodes are rows), else the long brief itself."""
+    if listed in NEIGHBOUR_LISTS:
+        return briefing.neighbour_page(answer, listed, offset)
+    if listed is not None:
+        return briefing.listed(answer, listed)
+    if short:
+        return briefing.counted(answer, row_node(answer["node"]["registry"]))
+    return answer
+
+
 class Service:
     def __init__(self, worktree: Path, retry_seconds: float = DEFAULT_RETRY_SECONDS,
                  cache_bytes: int = RECORD_CACHE_BYTES, clock: Callable[[], float] = time.monotonic,
@@ -1695,6 +1721,19 @@ class Service:
         self._hint_answering = 0
         self._warm: Warm | None = None
         self._warm_files: tuple[Path, ...] | None = None
+
+    knowledge = False
+    """Whether this service serves an imported Knowledge base (`KnowledgeService`) rather than a clone."""
+    default_tree = "worktree"
+    """The tree a read names when its request names none."""
+
+    def kb_import(self, path: Any) -> dict[str, Any]:
+        """`POST /v1/kb/import` in a clone: refused, a clone serves its own tree and imports nothing (ADR-30.2.7)."""
+        raise fail("E-KB-IN-CLONE", path if isinstance(path, str) and path else "/v1/kb/import",
+                   "this folder is a clone of a Tessera repository, whose engine serves "
+                   "its own tree and imports no knowledge base", "a folder that is no clone",
+                   self.worktree.as_posix(), "outside a clone, naming the knowledge folder: tessr kb import "
+                   "<file> --kb <folder>")
 
     # -- shared steps ----------------------------------------------------------------
 
@@ -2466,13 +2505,8 @@ class Service:
         read. `named`, which the command line's text asks for, adds `global`, the Global registry's key and its
         prefixes, by which the text names a global entry by its name, never its number (ADR-23.2.10); the JSON a
         program reads is unchanged."""
-        if listed is not None and listed not in BRIEF_LISTS:
-            raise fail("E-CLI-USAGE", "list", "list names one list of the long brief",
-                       f"one of {', '.join(BRIEF_LISTS)}", canonical_json(listed).decode("utf-8"),
-                       f"send list as one of {', '.join(BRIEF_LISTS)}")
-        if listed is not None and short:
-            raise fail("E-CLI-USAGE", "list", "list reads one list of the long brief", "list without short",
-                       "list with short", "send list without short")
+        brief_usage(listed, short)
+
         def built(reach: checking.Reach, configuration: dict[str, Any], fetched: bool) -> dict[str, Any]:
             tree, state = reach.configured[0], reach.configured[1]
             foreign = foreign_scopes.foreign_argument(argument, state)
@@ -2499,12 +2533,8 @@ class Service:
         global_: list[GlobalRegistry | None] = []
         judging: list[DesiredState] = []
         answer = self._lazily(tree_label, _buffers(overlay), refresh, True, built)
-        if listed in NEIGHBOUR_LISTS:
-            answer = briefing.neighbour_page(answer, listed, offset)
-        elif listed is not None:
-            answer = briefing.listed(answer, listed)
-        elif short:
-            answer = briefing.counted(answer, briefing.row_node(judging[-1], answer["node"]["registry"]))
+        answer = brief_shaped(answer, listed, short, offset,
+                              lambda key: briefing.row_node(judging[-1], key))
         names = global_[-1] if global_ else None
         if named and names is not None:
             answer = {**answer, "global": {"key": names.key, "prefixes": [names.prefix, *names.former]}}

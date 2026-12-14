@@ -182,6 +182,7 @@ ENDPOINTS = _table((
     Endpoint("GET", "/v1/door", READ, _MCP),
     Endpoint("POST", "/v1/door/admit", READ, _MCP),
     Endpoint("GET", "/v1/engine", READ),
+    Endpoint("POST", "/v1/kb/import", READ, _MCP),
     Endpoint("POST", "/v1/adopt", PLAN),
     Endpoint("POST", "/v1/migrate", PLAN),
     Endpoint("POST", "/v1/move", PLAN),

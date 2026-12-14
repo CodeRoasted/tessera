@@ -36,7 +36,7 @@ from ..foundation.wire import DEBT_ANSWERS as DECLARE_ANSWERS
 from ..foundation.lock import open_lock, try_lock, unlock
 from ..foundation.logstamp import stamp
 from ..foundation.runtime import pid_space, remove, write_private
-from ..foundation.settings import engine_settings
+from ..foundation.settings import Settings, engine_settings
 from ..registries.allocator import Fetched
 from ..foundation.wire import (BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEY_BYTES, MCP_DOOR, NONCE_BYTES, NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
@@ -47,6 +47,7 @@ from ..foundation.wire import READ as READ_ROW
 from . import bounds as bounding
 from . import limits
 from .folder import written_from
+from .kbservice import KnowledgeService
 from .connections import Connection, Connections, HeadReaders, Prefixed
 from .service import LAZY_FETCH_SECONDS, SESSION_FETCH_SECONDS, MintRequest, Service
 
@@ -270,7 +271,7 @@ def _is_mint(item: tuple[Any, Future]) -> bool:
 
 
 class Engine:
-    def __init__(self, service: Service, key: str, clone: tuple[str, str], idle_seconds: float, mcp_door: str = OPEN):
+    def __init__(self, service: Service | KnowledgeService, key: str, clone: tuple[str, str], idle_seconds: float, mcp_door: str = OPEN):
         """`key`: what the client's proof and the engine's are computed under, 64 lowercase hexadecimal characters;
         `clone`: the clone id the proofs carry and the `$GIT_DIR` path of the clone the engine serves, whose
         device and inode it records now and judges every proven request by (ADR-3.2, `identified`)."""
@@ -576,6 +577,8 @@ class Engine:
     def _admitted(self, client: str) -> McpPolicy:
         """Rule 2 of the admission, against the desired state this request reads: the `[mcp]` table
         holds the client name exactly."""
+        if self.service.knowledge:
+            return self.service.policy(client)
         state = self.service.desired()
         policy = state.mcp
         if policy is not None and client in policy.clients:
@@ -661,6 +664,8 @@ class Engine:
         (`request_body` refuses them first for a peer). Nothing of the service is touched until it runs."""
         _served(method, path)
         _fields(method, path, body)
+        if self.service.knowledge:
+            self.service.refuse_unserved(method, path)
         job = HANDLERS[(method, path)](self, body, door, client_build)
         if (method, path) == DOOR_SWITCH:
             return lambda: self.switch(job, progress)
@@ -867,32 +872,32 @@ HANDLERS: dict[tuple[str, str], Handler] = {
         _refresh(engine, body, door)),
     ("GET", "/v1/kinds"): lambda engine, body, door, build: engine.service.kinds,
     ("POST", "/v1/list"): lambda engine, body, door, build: lambda: engine.service.list_entries(
-        str(body.get("registry", "")), str(body.get("tree", "worktree")),
+        str(body.get("registry", "")), str(body.get("tree", engine.service.default_tree)),
         0 if "bounds" in body else int(body.get("offset", 0))),
     ("POST", "/v1/registry"): lambda engine, body, door, build: lambda: engine.service.registry_entries(
-        str(body.get("registry", "")), str(body.get("tree", "worktree")),
+        str(body.get("registry", "")), str(body.get("tree", engine.service.default_tree)),
         0 if "bounds" in body else int(body.get("offset", 0)), _refresh(engine, body, door)),
     ("POST", "/v1/validate"): lambda engine, body, door, build: lambda: engine.service.validate(
         str(body.get("source", "default"))),
     ("POST", "/v1/resolve"): lambda engine, body, door, build: lambda: engine.service.resolve(
-        str(body.get("address", "")), str(body.get("tree", "worktree")), _refresh(engine, body, door)),
+        str(body.get("address", "")), str(body.get("tree", engine.service.default_tree)), _refresh(engine, body, door)),
     ("POST", "/v1/cites"): lambda engine, body, door, build: lambda: engine.service.cites(str(body.get("address", ""))),
     ("POST", "/v1/citers"): lambda engine, body, door, build: lambda: engine.service.citers(
         body, stamped=door == MCP_DOOR),
     ("POST", "/v1/brief"): lambda engine, body, door, build: (
         (lambda: engine.service.brief_at(body)) if "path" in body else (lambda: engine.service.brief(
-            str(body.get("term", "")), str(body.get("tree", "worktree")), body.get("overlay"),
+            str(body.get("term", "")), str(body.get("tree", engine.service.default_tree)), body.get("overlay"),
             body.get("short") is True, body.get("list"), _refresh(engine, body, door),
             None if "bounds" in body or "list" not in body else body.get("offset", 0), body.get("named") is True))),
     ("POST", "/v1/check"): lambda engine, body, door, build: lambda: engine.service.check(
-        str(body.get("tree", "worktree")), bool(body.get("changed", False)),
+        str(body.get("tree", engine.service.default_tree)), bool(body.get("changed", False)),
         None if body.get("index_file") is None else str(body["index_file"]), body.get("overlay"), body.get("units"),
         body.get("propose"), body.get("fetched") is True, _refresh(engine, body, door), body.get("files") is True,
         body.get("first") is True, body.get("hook") is True),
     ("POST", "/v1/graph"): lambda engine, body, door, build: lambda: engine.service.graph(
-        str(body.get("tree", "worktree"))),
+        str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/hint"): lambda engine, body, door, build: lambda: engine.service.hint(
-        str(body.get("text", "")), str(body.get("tree", "worktree"))),
+        str(body.get("text", "")), str(body.get("tree", engine.service.default_tree))),
     ("POST", "/v1/session"): lambda engine, body, door, build: lambda: _session(engine),
     ("POST", "/v1/locate"): lambda engine, body, door, build: lambda: engine.service.locate(body),
     ("POST", "/v1/complete"): lambda engine, body, door, build: lambda: engine.service.complete(body),
@@ -902,6 +907,7 @@ HANDLERS: dict[tuple[str, str], Handler] = {
     ("GET", "/v1/door"): lambda engine, body, door, build: lambda: {MCP_DOOR: CLOSED if engine.door_closed() else OPEN},
     ("POST", "/v1/door/admit"): lambda engine, body, door, build: lambda: engine.admit(body),
     ENGINE_STATE: lambda engine, body, door, build: engine.state,
+    ("POST", "/v1/kb/import"): lambda engine, body, door, build: lambda: engine.service.kb_import(body.get("path")),
     ("POST", "/v1/adopt"): lambda engine, body, door, build: _adopt(engine, body),
     ("POST", "/v1/migrate"): lambda engine, body, door, build: lambda: engine.service.migrate(
         str(body.get("registry", "")), body["plan"]),
@@ -1550,25 +1556,54 @@ def serve(worktree: Path, ready: int | None = None, serving: Callable[[], None] 
     the engine waits on it rather than polling (`Client.request`); a client gone meanwhile changes nothing. Once the
     lock is released, the connections the stop was answered on are closed (`_Server.let_go`). `serving`, when given, is
     called once the line that says the engine serves is written (`_ServingLog`)."""
+    settings = _settings()
+    if settings is None:
+        return 1
+    started = time.time_ns()
+    service = Service(worktree, settings.retry_seconds, settings.cache_bytes)
+
+    def prepared() -> None:
+        service.index.sweep_temporaries()
+        service.index.prune(started)
+
+    return _serve(service, settings, "clone", prepared, ready, serving)
+
+
+def serve_knowledge(folder: Path, ready: int | None = None, serving: Callable[[], None] | None = None) -> int:
+    """The engine of the knowledge folder at `folder` (ADR-30.2.7), served as a clone's is (`serve`): its lock and its
+    `engine.json` in the folder's cache directory, the folder itself never written. The import starts once the lock is
+    held, beside the first requests (`KnowledgeService.start`)."""
+    settings = _settings()
+    if settings is None:
+        return 1
+    service = KnowledgeService(folder)
+    return _serve(service, settings, "knowledge folder", service.start, ready, serving)
+
+
+def _settings() -> Settings | None:
+    """The engine's settings, read from its environment; None once a refusal is written to its log as one line."""
     try:
-        settings = engine_settings(os.environ)
+        return engine_settings(os.environ)
     except TesseraError as exc:
         print(" ".join(line.strip() for line in exc.diagnostics[0].render().splitlines()), file=sys.stderr,
               flush=True)
-        return 1
-    started = time.time_ns()
+        return None
+
+
+def _serve(service: Service | KnowledgeService, settings: Settings, serves: str, prepared: Callable[[], None],
+           ready: int | None, serving: Callable[[], None] | None) -> int:
+    """What `serve` says, for `service`: `serves` names what a second engine is told is already served, and `prepared`
+    runs once the lock is held, before the engine is built."""
     retry_seconds = settings.retry_seconds
-    service = Service(worktree, retry_seconds, settings.cache_bytes)
     runtime = service.runtime
     lock_fd = open_lock(runtime.lock_path)
     if not take_engine_lock(lock_fd):
         os.close(lock_fd)
-        print("tessr engine: another engine already serves this clone", file=sys.stderr)
+        print(f"tessr engine: another engine already serves this {serves}", file=sys.stderr)
         return 1
     server: _Server | None = None
     try:
-        service.index.sweep_temporaries()
-        service.index.prune(started)
+        prepared()
         engine = Engine(service, secrets.token_hex(KEY_BYTES),
                         (runtime.clone_id(), runtime.git_dir), settings.idle_seconds,
                         runtime.doors().get(MCP_DOOR, OPEN))
@@ -1639,10 +1674,14 @@ class _ServingLog:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="tessr-engine")
-    parser.add_argument("--repo", required=True)
+    served = parser.add_mutually_exclusive_group(required=True)
+    served.add_argument("--repo", help="the clone to serve")
+    served.add_argument("--kb", help="the knowledge folder to serve (ADR-30.2.7)")
     parser.add_argument("--ready", type=int, help="a descriptor written one byte and closed once the engine serves")
     args = parser.parse_args()
     log = _ServingLog()
+    if args.kb is not None:
+        return serve_knowledge(Path(args.kb).resolve(), args.ready, log.serving)
     gitio.look_behind_launcher(log.write)
     return serve(Path(args.repo).resolve(), args.ready, log.serving)
 

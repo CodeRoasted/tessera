@@ -90,28 +90,30 @@ def snapshot(world, repo: Path) -> dict:
 
 def test_ac93_the_door_is_a_thin_client():
     """`tessr system mcp` holds no resolution, parsing, citation, bounding or policy logic: importing it loads the CLI's
-    client modules, the doors' log and itself, never the engine, the service, the configuration, the bounds or the readers."""
+    client modules, the doors' log, where a knowledge folder lies (`kb.kbfolder`) and itself, never the engine, the service, the configuration, the bounds or the readers."""
     probe = "import sys, tessr.doors.mcp; print(' '.join(sorted(m for m in sys.modules if m.split('.')[0] == 'tessr')))"
     proc = subprocess.run([sys.executable, "-c", probe], env={**os.environ, "PYTHONPATH": str(SRC)},
                           capture_output=True, encoding="utf-8", timeout=60)
     assert proc.returncode == 0, proc.stderr
-    allowed = set(DOOR_MODULES) | {"tessr.doors.lsp", "tessr.doors.mcp"}
+    allowed = set(DOOR_MODULES) | {"tessr.doors.lsp", "tessr.doors.mcp", "tessr.kb", "tessr.kb.kbfolder"}
     loaded = set(proc.stdout.split())
     assert "tessr.doors.mcp" in loaded and loaded <= allowed, \
         f"importing tessr.doors.mcp loaded {sorted(loaded - allowed)} beyond the CLI's and the LSP door's {sorted(allowed)}"
 
 
-def assert_the_seven_tools(tools: list) -> None:
-    assert [tool["name"] for tool in tools] == ["resolve", "cites", "citers", "brief", "check", "list", "kinds"], tools
+def assert_the_tools(tools: list) -> None:
+    assert [tool["name"] for tool in tools] == ["resolve", "cites", "citers", "brief", "check", "list", "kinds",
+                                                "import"], tools
     expected_properties = {"resolve": ["address", "tree"], "cites": ["address", "offset"],
                            "citers": ["address", "offset"], "brief": ["address", "list", "offset", "short", "tree"],
-                           "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": []}
+                           "check": ["changed", "offset", "tree"], "list": ["offset", "registry", "tree"], "kinds": [],
+                           "import": ["path"]}
     expected_required = {"resolve": ["address"], "cites": ["address"], "citers": ["address"], "brief": ["address"],
-                         "check": [], "list": ["registry"], "kinds": []}
+                         "check": [], "list": ["registry"], "kinds": [], "import": ["path"]}
     for tool in tools:
         name, schema = tool["name"], tool["inputSchema"]
-        assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
-                                       "openWorldHint": False}, (name, tool["annotations"])
+        assert tool["annotations"] == {"readOnlyHint": name != "import", "destructiveHint": False,
+                                       "idempotentHint": True, "openWorldHint": False}, (name, tool["annotations"])
         assert tool["description"], name
         assert schema["type"] == "object" and schema["additionalProperties"] is False, (name, schema)
         assert sorted(schema["properties"]) == expected_properties[name], (name, sorted(schema["properties"]))
@@ -134,7 +136,7 @@ def test_ac93_initialize_and_the_seven_tools(world):
         assert needle in INSTRUCTIONS, f"the instructions do not state {needle!r}"
     listed = session.call("tools/list", {})["result"]
     assert sorted(listed) == ["tools"], f"a legacy result carries no resultType and no _meta: {sorted(listed)}"
-    assert_the_seven_tools(listed["tools"])
+    assert_the_tools(listed["tools"])
     assert session.close() == 0
 
 
@@ -168,7 +170,7 @@ def test_ac93_discover_and_the_seven_tools_in_a_modern_session(world):
         f"expected resultType complete, ttlMs 3600000, cacheScope private (UGD-6, item 6); found {listed}"
     assert listed["_meta"] == server and listed["tools"] == TOOLS, listed
     assert session.call("tools/list", {})["result"] == listed, "the cache fields are constant for a build"
-    assert_the_seven_tools(listed["tools"])
+    assert_the_tools(listed["tools"])
     result = session.tool("resolve", {"address": "DEC-2"})
     assert result["resultType"] == "complete" and result["_meta"] == server, result
     assert json.loads(result["content"][0]["text"])["address"] == "DEC-2"
@@ -1594,7 +1596,9 @@ BRIEF_DESCRIPTION = ("Everything the repository declares about an address or a d
                      "and citers, and what one hop does not cover. The short brief (short true) is a map, not the "
                      "answer: the outline of a document, or what a row cites, each with its path and lines. Ask for it "
                      "first, then read the lines that hold what you were asked before you answer: the long brief, the "
-                     "default, can be many times the node's text.")
+                     "default, can be many times the node's text. Over an imported knowledge base, paths and line "
+                     "ranges name files of the repository it was exported from, which are not here: read the text "
+                     "brief returns.")
 SHORT_DESCRIPTION = ("the short brief: the node's text as its outline (each addressed heading with its lines and bytes), "
                      "a row's cites listed with their paths, lines and bytes, and the coverage and the other neighbours "
                      "as counts per registry, with the commands that list them; default false")

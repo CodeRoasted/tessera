@@ -385,7 +385,7 @@ KINDS = {
               "tessr setup declare --debt", "tessr setup declare --fix", "tessr setup declare --history",
               "tessr setup declare --exclude", "tessr setup declare --record", "tessr kb export --policy",
               "tessr kb export --out", "tessr kb text file", "tessr kb verify file",
-              "tessr kb verify --trust"},
+              "tessr kb verify --trust", "tessr kb import file", "tessr kb import --kb", "tessr system mcp --kb"},
     "folders": {"tessr setup declare path"},
     "registry": {"tessr status registry", "tessr mint registry", "tessr setup detect registries",
                  "tessr registry move registry", "tessr registry migrate registry", "tessr ledger reset registry",

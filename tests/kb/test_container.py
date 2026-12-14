@@ -103,7 +103,7 @@ def test_ac570_a_feature_this_build_does_not_know_is_refused_e_kb_requires_namin
     stripped = json.loads(missing["manifest.json"])
     del stripped["requires"]
     error = refusal(raw_zip(list({**missing, "manifest.json": canonical(stripped)}.items())))
-    assert (error["code"], error["found"]) == ("E-KB-REQUIRES", "None"), error
+    assert (error["code"], error["found"]) == ("E-KB-REQUIRES", "null"), error
 
 
 def test_ac570_a_key_no_feature_covers_is_read_past(members):

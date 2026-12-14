@@ -564,6 +564,84 @@ class Graph:
     def citations_of(self, node: str) -> list[Cited]:
         return [citation for address, found in self.citers.items() if _under(address, node) for citation in found]
 
+    # -- what a brief asks of the judgement (`compose`, ADR-30.2.6) ----------------------------------------------
+
+    def resolution(self, argument: str) -> dict[str, Any]:
+        return _resolution(self, argument)
+
+    def suggested(self, argument: str, refusal: TesseraError) -> TesseraError:
+        return suggestions.suggested(self, argument, refusal)
+
+    def node_of(self, address: str) -> tuple[dict[str, Any], Registry | None, tuple[str, int, int] | None]:
+        return node_of(self, address)
+
+    def cites_on(self, lines: tuple[str, int, int] | None, ranged: bool = False) -> list[dict[str, Any]]:
+        return cites_on(self, lines, ranged)
+
+    def row_node(self, key: str) -> bool:
+        return row_node(self.state, key)
+
+    def spans_holding(self, address: str) -> list[Span]:
+        """The spans of the Entry holding `address`, its root first; none for an Address of no Entry."""
+        found = self.entry_of(address)
+        return self.spans(*found) if found is not None else []
+
+    def order_under(self, address: str, registry: Registry | None) -> dict[str, int]:
+        """The place of each node of the Entry holding `address`, in document order; a global entry's own alone."""
+        if registry is None:
+            return {address: 0}
+        return {other.address: position for position, other in enumerate(self.spans_holding(address))}
+
+    def historic(self, citation: Cited) -> bool:
+        return self.state.in_history(citation.path)
+
+    def outside(self, registry: Registry | None, citation: Cited, historic: bool) -> bool:
+        return outside_policy(self, registry, citation, self._place_of, historic)
+
+    @kept_property
+    def _place_of(self) -> Callable[[str, int], str | None]:
+        return places(self.judgements)
+
+    @kept_property
+    def owner(self) -> Callable[[str], str | None]:
+        return registry_of(self.state)
+
+    def case_variants(self, address: str, own: tuple[str, int, int] | None, neighbours: list[Span],
+                      citing: set[tuple[str, int]]) -> tuple[list[dict[str, Any]], int]:
+        """A global entry's case variants and the count of excluded files holding one (`mentions`), read from every
+        text file of the tree."""
+        held = held_names(naming.name_set(self.state, self.names).addresses, address)
+        return mentions(mention_lines(self), lambda text: case_variants_of(text, held), own, neighbours, citing)
+
+    def equal_titles(self, address: str, title: str | None) -> list[dict[str, Any]]:
+        """The resolving entries, `address` aside, whose title has `title`'s slug, by Registry key then number."""
+        equal: list[dict[str, Any]] = []
+        if not title:
+            return equal
+        wanted = slug(title, self.state.slugs)
+        for key in sorted(self.state.registries):
+            other_registry = self.state.registries[key]
+            for number in sorted(self.judgements[key].entries):
+                other = self.judgements[key].entries[number]
+                if other.entry_id == address or not other.resolves:
+                    continue
+                spans = self.spans(other_registry, other)
+                if spans and spans[0].title and slug(spans[0].title, self.state.slugs) == wanted:
+                    equal.append({"address": other.entry_id, "title": spans[0].title, "path": other.path})
+        return equal
+
+    def excluded_files(self) -> int:
+        return len(self.table.excluded)
+
+    def token_range(self, citation: Cited, units: str) -> dict[str, Any]:
+        """A citer's token range in the tree's own lines (`navigation.Lines.token`)."""
+        from .navigation import Lines
+        return Lines(self.tree).token(citation, units)
+
+    def declaration_of(self, address: str) -> dict[str, Any] | None:
+        from .navigation import declaration_of
+        return declaration_of(self, address)
+
 
 def lead_paragraph(graph: Graph, registry: Registry, entry: EntryState, span: Span) -> str | None:
     """The node's lead paragraph (the hover card's): the first paragraph of its direct body,
@@ -987,7 +1065,7 @@ def _last_text(graph: Graph, registry: Registry, entry: EntryState, address: str
     return out
 
 
-def outline(graph: Graph, address: str, node: dict[str, Any]) -> list[dict[str, Any]] | None:
+def outline(graph: Any, address: str, node: dict[str, Any]) -> list[dict[str, Any]] | None:
     """The short brief's outline of a node's text (ADR-10.2, RUL-165.3): the node, then each heading it holds that its
     Document form addresses, in document order, each `{"address", "title", "depth", "lines", "bytes"}` with the line
     and byte ranges `tessr resolve` gives that Address, `depth` 0 for the node and one more per outlined heading
@@ -997,8 +1075,7 @@ def outline(graph: Graph, address: str, node: dict[str, Any]) -> list[dict[str, 
     if (node["state"] in (RETIRED, REMOVED) or node["text"] is None or graph.is_global(address)
             or node["table_header"] is not None):
         return None
-    found = graph.entry_of(address)
-    spans = graph.spans(*found) if found is not None else []
+    spans = graph.spans_holding(address)
     own = next((span for span in spans if span.address == address), None)
     if own is None:
         return None
@@ -1019,18 +1096,27 @@ def outline(graph: Graph, address: str, node: dict[str, Any]) -> list[dict[str, 
 def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
           heads: dict[str, ledger.LedgerHead | None], argument: str, fetched: bool = False,
           short: bool = False, beyond_citers: Callable[[str, list[Span]], int] | None = None) -> dict[str, Any]:
-    """The long brief of `argument`; with `short`, its node's text replaced by its `outline` when it has one
-    and a row's cites carrying their ranges (`row_node`, `cites_on`), the rest for `counted` to count. `beyond_citers`, given the node's Address and its neighbours, counts
-    `coverage.beyond.citers` in place of the tree's own citations of them: a foreign brief's, which counts this
-    repository's (ADR-33.2.9)."""
-    graph = Graph(git, index, state, tree, heads, fetched)
+    """The long brief of `argument` in a clone's Judged tree (`compose` over its `Graph`)."""
+    return compose(Graph(git, index, state, tree, heads, fetched), argument, short, beyond_citers)
+
+
+def compose(graph: Any, argument: str, short: bool = False,
+            beyond_citers: Callable[[str, list[Span]], int] | None = None) -> dict[str, Any]:
+    """The long brief of `argument` over one source of a Judged tree (ADR-30.2.6): a clone's `Graph`, which judges
+    git's tree, or an imported Knowledge base, which answers from the judgement its file stores. Every question a
+    brief asks of the judgement is a method of the source (`resolution`, `node_of`, `cites_on`, `citations_of`,
+    `citer`, `citations_in`, `span_of`, `case_variants`, `equal_titles`, `excluded_files`, and those `citers_of` and
+    `outline` ask); what is composed from the answers is here, once for both. With `short`, its node's text replaced
+    by its `outline` when it has one and a row's cites carrying their ranges (`row_node`, `cites_on`), the rest for
+    `counted` to count. `beyond_citers`, given the node's Address and its neighbours, counts `coverage.beyond.citers`
+    in place of the tree's own citations of them: a foreign brief's, which counts this repository's (ADR-33.2.9)."""
     try:
-        resolved = _resolution(graph, argument)
+        resolved = graph.resolution(argument)
     except TesseraError as refusal:
-        raise suggestions.suggested(graph, argument, refusal) from None
+        raise graph.suggested(argument, refusal) from None
     address = resolved["address"]
-    node, registry, own = node_of(graph, address)
-    cites = cites_on(graph, own, short and row_node(state, node["registry"]))
+    node, registry, own = graph.node_of(address)
+    cites = graph.cites_on(own, short and graph.row_node(node["registry"]))
     cited_by = citers_of(graph, address, registry)
     neighbours = neighbour_spans(graph, cites, cited_by)
     citer_addresses = {item["address"] for group in cited_by for item in group["citers"] if item["address"] is not None}
@@ -1058,25 +1144,11 @@ def build(git: Git, index: DerivedIndex, state: DesiredState, tree: Tree,
     mentioning: int | None = None
     citing = {(item["path"], item["line"]) for group in cited_by for item in group["citers"]}
     if registry is None:
-        held = held_names(naming.name_set(state, graph.names).addresses, address)
-        variants, mentioning = mentions(mention_lines(graph), lambda text: case_variants_of(text, held), own,
-                                         neighbours, citing)
-    equal = []
-    if title:
-        wanted = slug(title, state.slugs)
-        for key in sorted(state.registries):
-            other_registry = state.registries[key]
-            for number in sorted(graph.judgements[key].entries):
-                other = graph.judgements[key].entries[number]
-                if other.entry_id == address or not other.resolves:
-                    continue
-                spans = graph.spans(other_registry, other)
-                if spans and spans[0].title and slug(spans[0].title, state.slugs) == wanted:
-                    equal.append({"address": other.entry_id, "title": spans[0].title, "path": other.path})
+        variants, mentioning = graph.case_variants(address, own, neighbours, citing)
     coverage = {"beyond": {"addresses": len(beyond_addresses),
                            "citers": len(beyond) if beyond_citers is None else beyond_citers(address, neighbours)},
-                "case_variants": variants, "equal_titles": equal,
-                "excluded": {"files": len(graph.table.excluded), "mentioning": mentioning}}
+                "case_variants": variants, "equal_titles": graph.equal_titles(address, title),
+                "excluded": {"files": graph.excluded_files(), "mentioning": mentioning}}
     if short:
         outlined = outline(graph, address, node)
         if outlined is not None:
@@ -1094,23 +1166,22 @@ def outside_policy(graph: Graph, registry: Registry | None, citation: Cited | An
             and not admitted(registry, place_of(citation.path, citation.line), graph.state.registries))
 
 
-def citers_of(graph: Graph, address: str, registry: Registry | None) -> list[dict[str, Any]]:
+def citers_of(graph: Any, address: str, registry: Any) -> list[dict[str, Any]]:
     """The brief's `cited_by` of the node at `address` of `registry`, None for a global entry: its
     citers grouped by the Address they cite, the node's own first, then its descendants in document order, each
-    group's items by path, line, citer, kind and span."""
-    order = ({address: 0} if registry is None else
-             {other.address: position for position, other in enumerate(graph.spans(*graph.entry_of(address)))})
-    place_of = places(graph.judgements)
-    owner = registry_of(graph.state)
+    group's items by path, line, citer, kind and span. Composed over either source (`compose`): the order of the
+    node's descendants (`order_under`), each citation's citer (`citer`), whether it stands in history (`historic`)
+    or outside the cited Registry's cite-from policy (`outside`), and a citer's Registry (`owner`) are the source's."""
+    order = graph.order_under(address, registry)
     groups: dict[str, dict[tuple, dict[str, Any]]] = {}
     for citation in graph.citations_of(address):
         holder = graph.citer(citation)
-        historic = graph.state.in_history(citation.path)
-        outside = outside_policy(graph, registry, citation, place_of, historic)
+        historic = graph.historic(citation)
+        outside = graph.outside(registry, citation, historic)
         item = {"path": citation.path, "line": citation.line, "address": holder.address if holder else None,
-                "title": holder.title if holder else None, "registry": owner(holder.address) if holder else None,
+                "title": holder.title if holder else None, "registry": graph.owner(holder.address) if holder else None,
                 "kind": citation.kind, "outside_policy": outside, "history": historic}
-        if isinstance(citation, NameCitation):
+        if citation.kind == NAMED:
             item["span"] = citation.span
         slot = (citation.path, citation.line, item["address"], citation.kind, item.get("span"))
         groups.setdefault(citation.address, {})[slot] = item
@@ -1123,7 +1194,7 @@ def citers_of(graph: Graph, address: str, registry: Registry | None) -> list[dic
     return cited_by
 
 
-def neighbour_spans(graph: Graph, cites: list[dict[str, Any]], cited_by: list[dict[str, Any]]) -> list[Span]:
+def neighbour_spans(graph: Any, cites: list[dict[str, Any]], cited_by: list[dict[str, Any]]) -> list[Span]:
     """The nodes one hop from a node: each node it cites that resolves and is not retired, then each
     node that cites it, in the brief's order."""
     neighbours: list[Span] = []

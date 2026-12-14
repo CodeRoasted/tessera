@@ -96,7 +96,7 @@ class Exporter:
         exporter = self
 
         class Answering:
-            def __init__(self, worktree: Path, headers: dict[str, str] | None = None):
+            def __init__(self, worktree: Path, headers: dict[str, str] | None = None, kb: Path | None = None):
                 self.worktree = worktree
 
             def request(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:
@@ -106,7 +106,7 @@ class Exporter:
                 return 200, exporter.answer
 
         monkeypatch.setattr(client, "Client", Answering)
-        monkeypatch.setattr(cli, "_located", lambda command, typed: client.Located(directory))
+        monkeypatch.setattr(cli, "_located", lambda command, typed, kb=None: client.Located(directory))
         monkeypatch.chdir(directory)
 
     def run(self, policy: str, *argv: str, answer: dict[str, Any] | str | TesseraError = "view",

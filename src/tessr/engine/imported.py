@@ -1,0 +1,455 @@
+"""An imported Knowledge base as a source of a Judged tree (ADR-30.2.6): the second source the engine reads through
+the seam a clone's `brief.Graph` is the first of. It answers each question a read asks of the judgement from the lines
+the exporting engine wrote (ADR-30.2.1, 2.3) and judges nothing: no Citation, field, state, section boundary or name
+binding is read from text again. What is composed from the answers is the engine's own code, shared with a clone
+(`brief.compose`, `brief.citers_of`, `brief.outline`, `navigation.citers`).
+
+- **What the file does not hold** is refused `E-KB-ABSENT` (`absent`), with the same bytes but the argument, whether
+  its view withholds it or its repository never allocated it: no counter, state or suggestion reaches the answer, and
+  no `E-RESOLVE-UNKNOWN`, `E-RESOLVE-SECTION`, `E-RESOLVE-ADDRESS` or `E-BRIEF-TERM` is ever answered (AC-332).
+- **What the file holds a refusal for** (a pending, released or unbound Entry) is refused with that refusal, as its
+  repository refuses it.
+- **A value the file does not carry** is `null`: a Global entry's case variants and the count read with them
+  (ADR-30.2.6), and the source coordinates of a root that holds a cut (ADR-30.2.5).
+
+A `Part` is one file's members read once into memory (ADR-30.2.3): the file is read whole."""
+
+from __future__ import annotations
+
+import bisect
+import json
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from ..citations.brief import ADDRESSED, LINKED, NAMED, Span, _under
+from ..documents import address as grammar
+from ..foundation.errors import Diagnostic, TesseraError, fail
+from ..foundation.slug import slug
+from ..kb.container import MANIFEST, TEXT, Held
+
+NODES, CITATIONS = "nodes.jsonl", "citations.jsonl"
+RELAXED = "relaxed"
+RETIRED, REMOVED = "retired", "removed"
+TABLE = "table"
+UTF32 = "utf-32"
+NAME_NUMBER = "E-CITE-NAME-NUMBER"
+_PADDED = re.compile(r"([A-Z][A-Z0-9]{0,7})-0+([1-9][0-9]*)((?:\..*)?)\Z", re.DOTALL)
+NOT_HERE = "is not in this knowledge base: its repository never allocated it, or this file's view does not show it"
+"""ADR-30.2.6's sentence for what a file does not hold, after the argument."""
+NO_TEXT = "its text is not in this knowledge base"
+
+
+def absent(argument: str) -> TesseraError:
+    """`E-KB-ABSENT` for `argument`: the same bytes for every argument but the argument itself (AC-332)."""
+    return fail("E-KB-ABSENT", argument, f"{argument} {NOT_HERE}", "an address or a name this knowledge base holds",
+                argument, "find what it holds with hint, find or list")
+
+
+@dataclass(frozen=True)
+class Written:
+    """One Citation or link as a file's line stores it, read as a brief reads a citer (`brief.Cited`): the citing
+    file's path, its line and column there (None for a root that holds a cut, whose source coordinates the file
+    withholds), its kind, the Address it cites (`to`, or the Address its token writes when it resolves to none), a
+    name's span, the node holding it (None outside every Entry's document), and its stored judgement."""
+
+    path: str
+    line: int | None
+    start: int | None
+    kind: str
+    address: str
+    span: str | None
+    holder: str | None
+    root: str | None
+    within: tuple[int, int] | None
+    outside_policy: bool
+    history: bool
+    range: Any
+    to: str | None
+    edge: bool
+
+
+@dataclass(frozen=True)
+class Part:
+    """One Knowledge base file read into memory: its manifest, its node and citation lines, and its text member."""
+
+    manifest: dict[str, Any]
+    nodes: list[dict[str, Any]]
+    citations: list[dict[str, Any]]
+    text: bytes
+    identity: str
+    sha256: str
+
+    @property
+    def stamp(self) -> dict[str, Any]:
+        return self.manifest["stamp"]
+
+
+def part(held: Held) -> Part:
+    """The file `held` (`container.read`, which checked it whole) as a `Part`."""
+    def lines(name: str) -> list[dict[str, Any]]:
+        return [json.loads(line) for line in held.members[name].splitlines() if line]
+    return Part(json.loads(held.members[MANIFEST]), lines(NODES), lines(CITATIONS), held.members[TEXT],
+                held.identity, held.sha256)
+
+
+class Imported:
+    """One part's stored judgement, asked as `brief.Graph` is asked (`brief.compose`)."""
+
+    def __init__(self, held: Part):
+        self.part = held
+        self.stamp = held.stamp
+        self.registries: dict[str, dict[str, Any]] = {row["registry"]: row for row in held.manifest["registries"]}
+        self.by_prefix = {row["prefix"]: row for row in self.registries.values()}
+        self.nodes: dict[str, dict[str, Any]] = {}
+        self.roots: dict[str, str] = {}
+        self.under: dict[str, list[str]] = {}
+        for node in held.nodes:
+            address = node["address"]
+            self.nodes[address] = node
+            self.roots[address] = address if node["parent"] is None else self.roots[node["parent"]]
+            self.under.setdefault(self.roots[address], []).append(address)
+        self.names: dict[str, str] = {}
+        self.ended: dict[str, dict[str, Any]] = {}
+        for node in held.nodes:
+            for name in node.get("names") or ():
+                self.names.setdefault(name, node["address"])
+            for item in node.get("ended") or ():
+                self.ended.setdefault(item["name"], item)
+        self._spans: dict[str, Span | None] = {}
+        self._inside: dict[str, list[Written]] = {}
+        self._citers: dict[str, list[Written]] | None = None
+        self._sorted: list[str] | None = None
+        self.written: dict[str, list[Written]] = {}
+        for line in held.citations:
+            if line.get("scope") == self.stamp["scope"] or line.get("verdict") is None and line["kind"] == LINKED:
+                self.written.setdefault(line["root"], []).append(self._written(line))
+        self.foreign: dict[str, list[dict[str, Any]]] = {}
+        for line in held.citations:
+            if self._foreign(line):
+                self.foreign.setdefault(line["root"], []).append(line)
+        for root, found in self.written.items():
+            self.written[root] = self._edges(found)
+
+    # -- reading an argument -------------------------------------------------------------------------------------
+
+    def read(self, argument: str) -> str:
+        """`argument` as the Address it reads as: one written with leading zeros in a prefix its Registry reads under
+        the cite policy `relaxed` is its Address (ADR-7.2), by the reading keys the file carries (ADR-30.2.1)."""
+        match = _PADDED.match(argument)
+        if match is None:
+            return argument
+        row = self.by_prefix.get(match.group(1))
+        if row is None or (row.get("declared") or {}).get("cite_policy") != RELAXED:
+            return argument
+        address = f"{match.group(1)}-{int(match.group(2))}{match.group(3)}"
+        return address if grammar.parse(address) is not None else argument
+
+    def _foreign(self, line: dict[str, Any]) -> bool:
+        return line["kind"] != LINKED and line.get("scope") != self.stamp["scope"]
+
+    def is_global(self, address: str) -> bool:
+        parsed = grammar.parse(address)
+        return parsed is not None and bool(self.by_prefix.get(parsed.prefix, {}).get("global"))
+
+    def owner(self, address: str) -> str | None:
+        parsed = grammar.parse(address)
+        row = self.by_prefix.get(parsed.prefix) if parsed is not None else None
+        return row["registry"] if row is not None else None
+
+    def row_node(self, key: str) -> bool:
+        row = self.registries[key]
+        return bool(row.get("global")) or (row["storage"] == "file"
+                                           and ((row.get("declared") or {}).get("rows") or {}).get("on") == TABLE)
+
+    def node(self, address: str) -> dict[str, Any]:
+        """The line of the node at `address`, refused `E-KB-ABSENT` when the file holds none."""
+        found = self.nodes.get(address)
+        if found is None:
+            raise absent(address)
+        return found
+
+    # -- resolve ---------------------------------------------------------------------------------------------------
+
+    def resolve(self, argument: str) -> dict[str, Any]:
+        """`resolve`'s stored answer for `argument`, its Address put back; the refusal the file stores for it, raised;
+        `E-KB-ABSENT` for an Address the file holds no node for."""
+        address = self.read(argument)
+        stored = self.node(address)["resolve"]
+        if "error" in stored:
+            raise TesseraError(Diagnostic.from_json(stored["error"]))
+        return dict(stored)
+
+    def briefs(self, address: str) -> bool:
+        """Whether a brief answers the node at `address`: its `resolve` answers, or its line holds the fields a brief
+        gives a removed Entry, which `resolve` refuses (`knowledge.Knowledge._briefs`)."""
+        node = self.nodes[address]
+        return "error" not in node["resolve"] or "equal_titles" in node
+
+    def resolution(self, argument: str) -> dict[str, Any]:
+        """What a brief's argument names (`brief._resolution`): an Address the file holds a node for, then a declared
+        name, exactly, then by slug; `E-KB-ABSENT` otherwise."""
+        address = self.read(argument)
+        node = self.nodes.get(address)
+        if node is not None:
+            stored = node["resolve"]
+            if "error" in stored and not self.briefs(address):
+                raise TesseraError(Diagnostic.from_json(stored["error"]))
+            return {"argument": argument, "by": ADDRESSED, "address": stored.get("address", address),
+                    "row": stored.get("row")}
+        name = argument if argument in self.names else None
+        if name is None:
+            wanted = slug(argument, self.stamp["slugs"])
+            name = next((held for held in self.names if wanted and slug(held, self.stamp["slugs"]) == wanted), None)
+        if name is None:
+            raise absent(argument)
+        found = self.resolve(self.names[name])
+        named = {"argument": argument, "by": NAMED, "address": found["address"], "row": found.get("row"),
+                 "name": name}
+        if name in self.ended:
+            named["name_state"] = {key: value for key, value in self.ended[name].items() if key != "name"}
+        return named
+
+    def suggested(self, argument: str, refusal: TesseraError) -> TesseraError:
+        """A refusal over an import carries no suggestion (ADR-30.2.6): each would be an Address and a title."""
+        return refusal
+
+    # -- the node --------------------------------------------------------------------------------------------------
+
+    def text_of(self, address: str) -> str | None:
+        """The text the file serves for the node at `address`: a root's bytes of `text.md`, a section's bytes inside
+        its root's; None for a node whose root holds no text (a card, an Entry the tree shows no text of)."""
+        root = self.nodes[self.roots[address]]
+        if root.get("text_at") is None:
+            return None
+        served = self.part.text[root["text_at"]:root["text_at"] + root["text_bytes"]]
+        node = self.nodes[address]
+        if node["parent"] is not None:
+            served = served[node["within"][0]:node["within"][1]]
+        return served.decode("utf-8")
+
+    def node_of(self, address: str) -> tuple[dict[str, Any], str | None, str | None]:
+        """A brief's node of `address` (`brief.node_of`) from its line and its root's: its registry, None for a
+        Global entry; and the node its cites are read in, None when the file holds no text for it."""
+        line = self.nodes[address]
+        root = self.nodes[self.roots[address]]
+        row = self.registries[line["registry"]]
+        stored = line["resolve"]
+        ended = line["state"] in (RETIRED, REMOVED)
+        shown = "error" not in stored and not ended
+        text = self.text_of(address)
+        node = {"address": address, "registry": line["registry"], "registry_title": row["title"],
+                "state": line["state"], "path": stored.get("path") if "error" not in stored else None,
+                "title": line["title"] if shown else None, "lines": stored.get("lines") if shown else None,
+                "table_header": root.get("table_header") if line["parent"] is None else None,
+                "text": text if text is not None else ""}
+        for key in ("superseded_by", "text_from", "removed_by"):
+            if key in root and (line["parent"] is None or key != "removed_by"):
+                node[key] = root[key]
+        if root.get("text_at") is None and "text" in root:
+            node["text"] = root["text"]
+        registry = None if row.get("global") else line["registry"]
+        return node, registry, address if text is not None else None
+
+    # -- spans -----------------------------------------------------------------------------------------------------
+
+    def span_of(self, address: str) -> Span | None:
+        """The node at `address` as a brief reads a located node: its title and its place in its source file, each
+        coordinate None where the file withholds it; None for a Global entry, which is a row, and for a node the file
+        holds no text of."""
+        if address not in self._spans:
+            node = self.nodes.get(address)
+            found = None
+            if node is not None and not self.is_global(address) and node.get("line") is not None \
+                    and self.nodes[self.roots[address]].get("text_at") is not None:
+                stored = node["resolve"]
+                lines = stored.get("lines") or [node["line"], None]
+                extent = stored.get("bytes") or [None, None]
+                found = Span(address, node["title"], node["path"], lines[0], lines[1], extent[0], extent[1], lines[0],
+                             stored.get("kind", node["kind"]))
+            self._spans[address] = found
+        return self._spans[address]
+
+    def spans_holding(self, address: str) -> list[Span]:
+        root = self.roots.get(address)
+        return [span for other in self.under.get(root, []) if (span := self.span_of(other)) is not None]
+
+    def order_under(self, address: str, registry: str | None) -> dict[str, int]:
+        if registry is None:
+            return {address: 0}
+        return {other: position for position, other in enumerate(self.under[self.roots[address]])
+                if self.span_of(other) is not None}
+
+    # -- citations -------------------------------------------------------------------------------------------------
+
+    def _written(self, line: dict[str, Any]) -> Written:
+        root = self.nodes[line["root"]]
+        place = line.get("range") or {}
+        address = line["to"] if line["to"] is not None else self.read(line["span"])
+        return Written(root["path"], place.get("line"), place.get("start"), line["kind"], address,
+                       line["span"] if line["kind"] == NAMED else None, line["node"], line["root"],
+                       (line["within"][0], line["within"][1]), bool(line["outside_policy"]), bool(line["history"]),
+                       line.get("range"), line["to"], False)
+
+    def _edges(self, found: list[Written]) -> list[Written]:
+        """A root's lines with each link that is a link edge marked (`brief.Graph.link_edges`): one that lands on a
+        node of another Entry and whose own text holds no Citation of that Entry or of a node of it."""
+        cited = [item for item in found if item.kind == ADDRESSED]
+        out = []
+        for item in found:
+            edge = False
+            if item.kind == LINKED and item.to is not None and self.roots[item.to] != item.root:
+                target = self.roots[item.to]
+                edge = not any(_under(other.address, target) and item.within[0] <= other.within[0]
+                               and other.within[1] <= item.within[1] for other in cited)
+            out.append(Written(*item.__dict__.values()) if not edge else
+                       Written(**{**item.__dict__, "edge": True}))
+        return out
+
+    def numbers_a_name(self, item: Written) -> bool:
+        """Whether an Address Citation writes a Global entry's number, which cites nothing (ADR-23.2.10)."""
+        return item.kind == ADDRESSED and self.is_global(item.address)
+
+    def inside(self, address: str) -> list[Written]:
+        """The Citations and links the node at `address` holds, in the order of their bytes."""
+        if address not in self._inside:
+            node = self.nodes[address]
+            found = self.written.get(self.roots[address], [])
+            if node["parent"] is not None:
+                first, last = node["within"]
+                found = [item for item in found if first <= item.within[0] < last]
+            self._inside[address] = found
+        return self._inside[address]
+
+    def citations_in(self, span: Span) -> list[Written]:
+        return [item for item in self.inside(span.address) if item.kind == ADDRESSED]
+
+    @property
+    def citers(self) -> dict[str, list[Written]]:
+        """Each cited Address and what cites it (`brief.Graph.citers`): the Citations of an Address and of a name
+        and the link edges inside the entries' documents, then those the file lists outside every Entry's document
+        (`outside_citers`)."""
+        if self._citers is None:
+            out: dict[str, list[Written]] = {}
+            for found in self.written.values():
+                for item in found:
+                    if (item.kind == LINKED and not item.edge) or self.numbers_a_name(item):
+                        continue
+                    out.setdefault(item.address, []).append(item)
+            for address, node in self.nodes.items():
+                for outside in node.get("outside_citers") or ():
+                    for place in outside.get("ranges") or [None]:
+                        out.setdefault(address, []).append(Written(
+                            outside["path"], outside["line"], place["start"] if place else None, outside["kind"],
+                            address, outside.get("span"), None, None, None, bool(outside["outside_policy"]),
+                            bool(outside["history"]), place, address, outside["kind"] == LINKED))
+            self._citers = out
+            self._sorted = sorted(out)
+        return self._citers
+
+    def citations_of(self, node: str) -> list[Written]:
+        citers = self.citers
+        at = bisect.bisect_left(self._sorted, node)
+        out = list(citers.get(node, []))
+        prefix = node + "."
+        if self._sorted[at:at + 1] == [node]:
+            at += 1
+        for address in self._sorted:
+            if address.startswith(prefix):
+                out.extend(citers[address])
+        return out
+
+    def citer(self, citation: Written) -> Span | None:
+        return self.span_of(citation.holder) if citation.holder is not None else None
+
+    def historic(self, citation: Written) -> bool:
+        return citation.history
+
+    def outside(self, registry: str | None, citation: Written, historic: bool) -> bool:
+        return citation.outside_policy
+
+    def token_range(self, citation: Written, units: str) -> Any:
+        """A citer's token range as the file stores it, in Unicode code points, the unit the MCP door asks in."""
+        if units != UTF32:
+            raise fail("E-CLI-USAGE", "units", "an imported knowledge base stores a citer's columns in Unicode code "
+                       "points alone", f'"{UTF32}"', json.dumps(units), f'send units as "{UTF32}"')
+        return citation.range
+
+    def declaration_of(self, address: str) -> dict[str, Any] | None:
+        node = self.nodes.get(address)
+        if node is None or node.get("line") is None:
+            return None
+        return {"path": node["path"], "address": address, "range": {"line": node["line"], "start": 0, "end": 0}}
+
+    # -- cites -----------------------------------------------------------------------------------------------------
+
+    def describe(self, address: str, to: str | None, ranged: bool) -> dict[str, Any]:
+        """A cited Address as a brief's cites describe it (`brief.describe`), from the cited node's line: one that
+        resolves, a removed one its Registry's policy admits, or the refusal the file stores for it; `E-KB-ABSENT`
+        for an Address the file holds no node for."""
+        node = self.nodes.get(to if to is not None else address)
+        if node is None:
+            return {"address": address, "code": "E-KB-ABSENT", "title": None, "registry": None, "path": None,
+                    "line": None, "state": None}
+        stored = node["resolve"]
+        if "error" in stored:
+            if to is not None:
+                return {"address": address, "code": None, "title": None, "registry": node["registry"], "path": None,
+                        "line": None, "state": REMOVED}
+            return {"address": address, "code": stored["error"]["code"], "title": None, "registry": None,
+                    "path": None, "line": None, "state": None}
+        ranges = {"lines": stored["lines"], "bytes": stored["bytes"]} if ranged and "lines" in stored else {}
+        shown = stored["state"] != RETIRED
+        if self.is_global(stored["address"]):
+            return {"address": stored["address"], "code": None, "title": node["title"] if shown else None,
+                    "registry": stored["registry"], "path": stored.get("path"),
+                    "line": node["line"] if shown else None, "state": stored["state"], **ranges}
+        return {"address": stored["address"], "code": None, "title": node["title"], "registry": stored["registry"],
+                "path": stored.get("path"), "line": node["line"] if shown else None, "state": stored["state"],
+                **ranges}
+
+    def _foreign_item(self, line: dict[str, Any]) -> dict[str, Any]:
+        """A foreign Citation as a brief's cites list it (`scopes.cited`), from its line: the Address it writes with
+        its scope, and its stored verdict's code; its target is in another repository's file, never in this one."""
+        written = line["span"] if "::" in line["span"] else f"{line['scope']}::{line['span']}"
+        return {"address": written, "code": line.get("code"), "title": None, "registry": None, "path": None,
+                "line": None, "state": None, "scope": line["scope"], "verdict": line.get("verdict")}
+
+    def cites_on(self, own: str | None, ranged: bool = False) -> list[dict[str, Any]]:
+        """What the node `own` cites, one hop out, in first-occurrence order (`brief.cites_on`)."""
+        if own is None:
+            return []
+        node = self.nodes[own]
+        listed: dict[str, dict[str, Any]] = {}
+        held: list[tuple[int, str, dict[str, Any] | Written]] = []
+        for item in self.inside(own):
+            if (item.kind == LINKED and not item.edge) or self.numbers_a_name(item):
+                continue
+            held.append((item.within[0], item.address, item))
+        first, last = node["within"] if node["parent"] is not None else (0, float("inf"))
+        for line in self.foreign.get(self.roots[own], []):
+            if first <= line["within"][0] < last:
+                item = self._foreign_item(line)
+                held.append((line["within"][0], item["address"], item))
+        for _, address, item in sorted(held, key=lambda found: found[0]):
+            if address not in listed:
+                listed[address] = item if isinstance(item, dict) else self.describe(address, item.to, ranged)
+        return list(listed.values())
+
+    def node_cites(self, argument: str) -> dict[str, Any]:
+        """The cites of one Address (`brief.node_cites`), exactly as its brief lists them."""
+        found = self.resolve(argument)["address"]
+        return {"address": found, "cites": self.cites_on(self.node_of(found)[2])}
+
+    # -- coverage --------------------------------------------------------------------------------------------------
+
+    def case_variants(self, address: str, own: Any, neighbours: list[Span], citing: Any) -> tuple[None, None]:
+        """A Global entry's case variants, and the count read with them, are read from every text file of the tree,
+        which the file does not carry (ADR-30.2.1, 2.6): both `null`."""
+        return None, None
+
+    def equal_titles(self, address: str, title: str | None) -> list[dict[str, Any]]:
+        return list(self.nodes[address].get("equal_titles") or []) if title else []
+
+    def excluded_files(self) -> int | None:
+        return self.stamp.get("excluded_files")

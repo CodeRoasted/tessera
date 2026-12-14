@@ -334,7 +334,7 @@ COMMANDS = _sections((
             Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
-        Command("kb", "export one view of the knowledge base, verify or print a file", subcommands=(
+        Command("kb", "export a knowledge base view; import, verify or print a file", subcommands=(
             Command("export", "write one view's knowledge base file at a commit, or --plan it",
                     ("Writes one view of this repository's knowledge base, as the view policy file",
                      "declares it, into one file read without git or an engine: a zip of its",
@@ -343,6 +343,12 @@ COMMANDS = _sections((
                      "tessr check refuses, and a citation that leaves a view whose policy is block.",
                      "--plan writes nothing and lists, per registry, what the view shows and every",
                      "citation that leaves it.")),
+            Command("import", "add a file to what a knowledge folder's engine serves",
+                    ("Adds one knowledge base file to what the engine of a knowledge folder serves,",
+                     "until that engine stops, under the folder's trust file, as if the file stood in",
+                     "the folder; the folder is not written. The folder is the one --kb names, else",
+                     "the one TESSR_KB_DIR names, else .tessera/kb/ here or above. Inside a clone it",
+                     "is refused: a clone serves its own tree.")),
             Command("verify", "check a file: its digest, its members and its signature",
                     ("Checks a knowledge base file as the engine's import checks it, reading the",
                      "file alone: the zip whole, each member's size before it is inflated, and each",
@@ -428,8 +434,8 @@ def _table_help(parser: _Parser, command: Command, paint: _Paint) -> str:
     an `actions:` section listing its subcommands or its actions, then its options, its own before the two every
     command that prints takes, each help wrapped at `HELP_WIDTH`; `-h` is listed neither in the usage nor in the
     options, as in the short help. A word that acts alone and holds subcommands (`tessr fix`), and a command that
-    serves with no action (`tessr system mcp`), have two usage lines: the word alone with its options, then with an
-    action. `paint` colours each heading bold and each action's name cyan, `(none)` left plain: it is no word you type
+    serves with no action (`tessr system mcp`), have two usage lines: the word alone with its options, one it may
+    leave out between brackets, then with an action. `paint` colours each heading bold and each action's name cyan, `(none)` left plain: it is no word you type
     (ADR-26.2.15)."""
     where = parser.location()
     declared = [action for action in parser._actions
@@ -442,7 +448,9 @@ def _table_help(parser: _Parser, command: Command, paint: _Paint) -> str:
         lines.append(f"{where} <action> [<arguments>]")
         usage = "\n".join([f"usage: {lines[0]}", *(f"       {line}" for line in lines[1:])])
     elif command.served is not None:
-        usage = "\n".join([" ".join([f"usage: {where}", *map(_invocation, own)]),
+        usage = "\n".join([" ".join([f"usage: {where}", *(
+            f"[{_invocation(option)}]" if getattr(option, "served_optional", False) else _invocation(option)
+            for option in own)]),
                            " ".join([f"       {where} <action>", *(f"[{_invocation(option)}]" for option in shared)])])
     else:
         action = ["<action>"] if command.actions else []
@@ -1028,6 +1036,10 @@ def _parser() -> _Parser:
     commands["system mcp"].add_argument(
         "--client", metavar="name",
         help="with no action, required: the client name the door is admitted on, from the plugin's declaration", kind=NONE)
+    commands["system mcp"].add_argument(
+        "--kb", metavar="dir",
+        help="with no action, outside a clone: the knowledge folder the door serves in place of a clone",
+        kind=FILES).served_optional = True
     init = commands["init"]
     init.add_argument("--preset", choices=["decisions", "planning", "full"], kind=CHOICE)
     init.add_argument("--plan", action="store_true",
@@ -1134,6 +1146,9 @@ def _parser() -> _Parser:
     exported.add_argument("--plan", action="store_true",
                           help="print what the view shows and every citation that leaves it, write nothing")
     commands["kb text"].add_argument("file", help="the knowledge base file", kind=FILES)
+    imported = commands["kb import"]
+    imported.add_argument("file", help="the knowledge base file", kind=FILES)
+    imported.add_argument("--kb", metavar="dir", help="the knowledge folder whose engine imports it", kind=FILES)
     verified = commands["kb verify"]
     verified.add_argument("file", help="the knowledge base file", kind=FILES)
     verified.add_argument("--expect", metavar="sha256", help="the file's SHA-256 expected: refuse any other",
@@ -1215,15 +1230,16 @@ FOLDER_READS = ("brief", "resolve", "status", "check", "system hint")
 itself: every other command that needs a clone is refused there `E-ROOT-WRITE`."""
 
 
-def _located(command: str, typed: list[str]) -> Located:
+def _located(command: str, typed: list[str], kb: str | None = None) -> Located:
     """The working tree `command`, typed as `typed` in this process's folder, acts on: the folder's own repository for
-    `init` and `setup`, else the Tessera clone the folder reads (`client.locate`); refused `E-ROOT-WRITE` when that
+    `init` and `setup`, else the Tessera clone the folder reads (`client.locate`), or outside a clone the knowledge
+    folder read in its place, `kb` the command's `--kb` (ADR-30.2.7); refused `E-ROOT-WRITE` when that
     clone lies below the folder and `command` is not one of `FOLDER_READS`."""
     from .client import Located, find_worktree, locate  # here: only a command that reaches the repository locates it
 
     if command.split(" ", 1)[0] in OWN_REPOSITORY:
         return Located(find_worktree(Path.cwd()))
-    located = locate(Path.cwd())
+    located = locate(Path.cwd(), kb)
     if located.clone is not None and command not in FOLDER_READS:
         raise fail("E-ROOT-WRITE", f"tessr {command}", f"this folder is no Tessera clone: tessr reads the one below "
                    f"it, {located.clone}, and changes nothing in it from here", "a read: tessr brief, resolve, status, "
@@ -1359,8 +1375,15 @@ def _brief_list(args: argparse.Namespace) -> dict[str, Any]:
     return {"list": BRIEF_LIST_WORDS[args.listed], "offset": int(args.offset or 0)}
 
 
+def _names_tree(typed: list[str]) -> bool:
+    """Whether the command as typed names a tree."""
+    return any(word == "--tree" or word.startswith("--tree=") for word in typed)
+
+
 def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[str, str, dict[str, Any] | None]:
     """The engine request the command `command` (its path, `fix renumber`) sends for `args`."""
+    if command == "kb import":
+        return "POST", "/v1/kb/import", {"path": os.path.abspath(args.file)}
     if command == "status":
         if args.registry is None:
             return "GET", "/v1/status", dict(LAZY_FETCH)
@@ -1521,6 +1544,10 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
             raise fail("E-CLI-USAGE", f"tessr system mcp {args.action}", "--client names the client of a served door",
                        f"tessr system mcp {args.action}", f"--client {args.client}",
                        f"drop --client: tessr system mcp {args.action}")
+        if args.kb is not None:
+            raise fail("E-CLI-USAGE", f"tessr system mcp {args.action}", "--kb names the knowledge folder of a served "
+                       "door", f"tessr system mcp {args.action}", f"--kb {args.kb}",
+                       f"drop --kb: tessr system mcp {args.action}")
         if args.action == "status":
             return "GET", "/v1/door", None
         return "POST", "/v1/door", {"door": "mcp", "state": "closed" if args.action == "close" else "open"}
@@ -2591,6 +2618,27 @@ def drafting_lines(drafting: dict[str, Any]) -> list[str]:
     return [f"drafting: on ({where}){state}", f"  {DRAFTING_HELD}"]
 
 
+KNOWLEDGE_MODE = "knowledge-base"
+"""`tessr status`'s `mode` when the engine serves a knowledge folder (ADR-30.2.7)."""
+
+
+def _part_line(part: dict[str, Any]) -> str:
+    """One part of an imported knowledge base: its scope, its commit and the commit's date, its publisher, and
+    whether its view withholds."""
+    view = ", a view that withholds" if part["withholds"] else ""
+    return f"{part['scope']}  commit {part['commit']}, committed {part['committed']}, from {part['publisher']}{view}"
+
+
+def _knowledge_text(payload: dict[str, Any]) -> str:
+    """`tessr status` over a knowledge folder: the mode, the folder, each part and each file the import refused, with
+    its code."""
+    lines = [f"mode: {KNOWLEDGE_MODE}", f"folder: {payload['folder']}", "parts:" if payload["parts"] else "parts: none"]
+    lines += [f"  {part['file']}  {_part_line(part)}" for part in payload["parts"]]
+    if payload["refused"]:
+        lines += ["refused:", *(f"  {item['file']}  {item['code']}" for item in payload["refused"])]
+    return "\n".join(lines)
+
+
 def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
     """`tessr status`: the mode, the configuration line, the registries table, the Global registry's row, the
     undeclared refs, then the notices. The table's columns are separated by two spaces and padded to their
@@ -2722,6 +2770,11 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "system hint":
         from .hint import note_text
         return note_text(payload)
+    if command == "status" and payload.get("mode") == KNOWLEDGE_MODE:
+        return _knowledge_text(payload)
+    if command == "kb import":
+        return "\n".join([*(f"imported {_part_line(part)}" for part in payload["imported"]),
+                          f"lasts: {payload['lasts']}", f"next: {payload['next']}"])
     if command == "status":
         return _registry_text(payload, verbose, paint) if "entries" in payload else _status_text(payload, paint)
     if command == "setup validate":
@@ -4849,12 +4902,12 @@ def _run(argv: list[str] | None) -> int:
             return verify(args)
         if command == "system mcp" and args.action is None:
             from .mcp import main as serve_mcp
-            return serve_mcp(args.client)
+            return serve_mcp(args.client, args.kb)
         from .client import Client, clone_header  # here: `--version`, `help` and a refusal never reach an engine
 
-        located = _located(command, typed)
+        located = _located(command, typed, args.kb if command == "kb import" else None)
         client = Client(located.worktree, {**({DOOR_HEADER: HINT_DOOR} if command == "system hint" else {}),
-                                           **clone_header(located.clone)})
+                                           **clone_header(located.clone)}, located.kb)
         if located.clone is not None and not args.json:
             print(f"clone: {located.clone}, below this folder", flush=True)
         if command == "system engine status":
@@ -4879,6 +4932,8 @@ def _run(argv: list[str] | None) -> int:
         if command == "setup declare" and not (args.json or args.plan) and is_terminal(sys.stdin) and is_terminal(sys.stdout):
             return _asked_declare(client, args, colour)
         method, path, body = _request(args, command, client.worktree)
+        if located.kb is not None and body is not None and not _names_tree(typed):
+            body.pop("tree", None)  # an import holds one tree, its part's commit, which the engine reads by default
         _, payload = client.request(method, path, body)
         if command == "adopt":
             payload = _with_apply(payload, args)

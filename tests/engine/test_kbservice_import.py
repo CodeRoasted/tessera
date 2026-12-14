@@ -1,0 +1,335 @@
+"""The engine over a knowledge folder (ADR-30.2.6, 2.7): what it admits and what it refuses, asked through the MCP door
+and the command line, each as its own process, over folders that hold no git and no clone.
+
+- A file is served only when a key the trust file pins verifies its signature, or the trust file marks it trusted; a
+  file whose bytes or manifest were swapped, and a file of a team the folder does not trust, are left out and named
+  with their code in every answer's `knowledge_base.refused` (AC-583).
+- One file left out changes no byte about the file served, outside `knowledge_base` (ADR-38.2.5).
+- Two admitted files are not merged by this build: none is served, and each is named `E-KB-MERGE`.
+- Every row that writes, and `check`, is refused `E-KB-READONLY` (AC-582).
+- What the file does not hold is `E-KB-ABSENT`, the same bytes whether the view withholds it or its repository never
+  allocated it (AC-332).
+- The folder is located `--kb`, then `TESSR_KB_DIR`, then `.tessera/kb/`, and is never written (AC-581)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from support import kbimport
+from support.kb import raw_zip, unzipped
+from support.kbrepos import Sandbox, view_fixture
+
+VIEW = ('schema = 1\n[views.public]\ninclude = ["adr", "lexicon"]\nexclude = ["ADR-2", "Vault"]\n'
+        'dangling = "remove"\n')
+"""A view that withholds: `ADR-2` and the Global entry `Vault` are not shown, nor the Registry `tasks`."""
+
+
+@dataclass
+class World:
+    box: Sandbox
+    root: Path
+    clone: Path
+    commit: str
+    whole: Path
+    view: Path
+    publisher: kbimport.Key
+    stranger: kbimport.Key
+    folders: list[Path]
+
+    def folder(self, name: str, files: list[Path], trust: str | None) -> Path:
+        made = kbimport.folder(self.root / name / "kb", files, trust)
+        self.folders.append(made)
+        return made
+
+    def trusting(self) -> str:
+        return kbimport.trust({"upstream": self.publisher.line})
+
+    def ask(self, folder: Path, *calls: tuple[str, dict[str, Any]]) -> list[kbimport.Answer]:
+        return kbimport.session(self.box, folder.parent, list(calls), "--kb", str(folder))[1]
+
+    def status(self, folder: Path) -> dict[str, Any]:
+        done = kbimport.cli(self.box, folder.parent, "status", "--json", env={"TESSR_KB_DIR": str(folder)})
+        assert done.returncode == 0, f"tessr status over {folder}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        return json.loads(done.stdout)
+
+
+@pytest.fixture(scope="module")
+def world(tmp_path_factory: pytest.TempPathFactory):
+    root = tmp_path_factory.mktemp("import")
+    box = Sandbox(root / "box")
+    made = World(box, root, root, "", root, root, kbimport.key(root / "keys", "publisher"),
+                 kbimport.key(root / "keys", "stranger"), [])
+    try:
+        made.clone = view_fixture(box)
+        made.commit = box.git(made.clone, "rev-parse", "HEAD")
+        made.whole = kbimport.exported(box, made.clone, root / "out-all")
+        made.view = kbimport.exported(box, made.clone, root / "out-view", "public", VIEW)
+        for file in (made.whole, made.view):
+            made.publisher.sign(kbimport.manifest_of(file))
+        yield made
+    finally:
+        for folder in made.folders:
+            kbimport.stop(box, folder)
+        box.stop()
+
+
+RESOLVE = ("resolve", {"address": "ADR-1"})
+
+
+def code_of(answer: kbimport.Answer) -> str | None:
+    """The code of a refusal as the door writes it, None for an answer."""
+    if not answer.refused:
+        return None
+    found = re.match(r"tessr: error\[([A-Z0-9-]+)\]", answer.value)
+    assert found is not None, f"a refusal the door did not write as one: {answer.value}"
+    return found.group(1)
+
+
+def test_a_signed_file_of_a_trusted_team_is_served_and_names_its_publisher(world):
+    folder = world.folder("signed", [world.whole], world.trusting())
+    answer, = world.ask(folder, RESOLVE)
+    assert not answer.refused, answer.value
+    base = answer.value["knowledge_base"]
+    assert base["refused"] == [] and [part["publisher"] for part in base["parts"]] == ["upstream"], base
+    assert base["parts"][0]["commit"] == world.commit == answer.value["coordinate"], (base, answer.value["coordinate"])
+
+
+def test_a_file_whose_member_was_swapped_is_refused_on_its_digest(world):
+    members = unzipped(world.whole.read_bytes())
+    assert b"Public decision" in members["text.md"], "the fixture's text moved: this swap changes nothing"
+    members["text.md"] = members["text.md"].replace(b"Public decision", b"Forged decision")
+    folder = world.folder("swapped-member", [], world.trusting())
+    (folder / world.whole.name).write_bytes(raw_zip(list(members.items())))
+    shutil.copy(kbimport.manifest_of(world.whole).with_name(kbimport.manifest_of(world.whole).name + ".sig"), folder)
+    answer, = world.ask(folder, RESOLVE)
+    assert code_of(answer) == "E-KB-MEMBER", answer.value
+    status = world.status(folder)
+    assert status["parts"] == [] and status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-MEMBER"}], status
+
+
+def test_a_file_swapped_for_another_under_the_same_name_is_refused_on_its_signature(world):
+    """The other file is whole and was signed by the trusted key, under its own manifest: the signature beside the
+    name is the first file's, and verifies no other manifest."""
+    folder = world.folder("swapped-file", [], world.trusting())
+    shutil.copy(world.view, folder / world.whole.name)
+    shutil.copy(kbimport.manifest_of(world.whole).with_name(kbimport.manifest_of(world.whole).name + ".sig"), folder)
+    answer, = world.ask(folder, RESOLVE)
+    assert code_of(answer) == "E-KB-SIGNATURE", answer.value
+    assert world.status(folder)["refused"] == [{"file": "all.kb.zip", "code": "E-KB-SIGNATURE"}]
+
+
+@pytest.mark.parametrize("case", ["another-key-pinned", "no-team", "no-trust-file"])
+def test_a_file_of_a_team_the_folder_does_not_trust_is_refused(world, case):
+    trust = {"another-key-pinned": kbimport.trust({"upstream": world.stranger.line}),
+             "no-team": kbimport.trust(), "no-trust-file": None}[case]
+    folder = world.folder(f"untrusted-{case}", [world.whole], trust)
+    answer, = world.ask(folder, RESOLVE)
+    assert code_of(answer) == "E-KB-SIGNATURE", answer.value
+    status = world.status(folder)
+    assert status["mode"] == "knowledge-base" and status["parts"] == [], status
+    assert status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-SIGNATURE"}], status
+
+
+def test_an_unsigned_file_the_trust_file_marks_trusted_is_served_as_trusted(world):
+    folder = world.folder("marked", [], kbimport.trust(trusted=("all.kb.zip",)))
+    shutil.copy(world.whole, folder)
+    answer, = world.ask(folder, RESOLVE)
+    assert not answer.refused, answer.value
+    assert [part["publisher"] for part in answer.value["knowledge_base"]["parts"]] == ["trusted"], answer.value
+
+
+CALLS = [("kinds", {}), ("list", {"registry": "adr"}), ("resolve", {"address": "ADR-1.1"}),
+         ("cites", {"address": "ADR-1"}), ("citers", {"address": "ADR-2"}), ("brief", {"address": "ADR-1"}),
+         ("brief", {"address": "Ledger", "short": True})]
+
+
+def test_a_part_left_out_is_named_refused_and_changes_no_byte_about_the_part_served(world):
+    alone = world.folder("alone", [world.whole], world.trusting())
+    beside = world.folder("beside", [world.whole], world.trusting())
+    shutil.copy(world.view, beside)  # a second file, no signature beside it: left out
+    one, two = world.ask(alone, *CALLS), world.ask(beside, *CALLS)
+    for (tool, arguments), single, both in zip(CALLS, one, two):
+        assert not single.refused and not both.refused, (tool, single.value, both.value)
+        assert both.value["knowledge_base"]["refused"] == [{"file": "public.kb.zip", "code": "E-KB-SIGNATURE"}], (
+            tool, both.value["knowledge_base"])
+        assert single.value["knowledge_base"]["refused"] == []
+        assert both.value["knowledge_base"]["parts"] == single.value["knowledge_base"]["parts"], tool
+        less = [{key: value for key, value in answer.items() if key != "knowledge_base"}
+                for answer in (single.value, both.value)]
+        assert less[0] == less[1], f"{tool} {arguments} differs about the part served when another is left out"
+
+
+def test_two_admitted_files_are_not_merged_none_is_served_and_each_is_named(world):
+    folder = world.folder("two", [world.whole, world.view], world.trusting())
+    answers = world.ask(folder, *CALLS)
+    assert [code_of(answer) for answer in answers] == ["E-KB-MERGE"] * len(CALLS), [a.value for a in answers]
+    status = world.status(folder)
+    assert status["parts"] == [], status
+    assert status["refused"] == [{"file": "all.kb.zip", "code": "E-KB-MERGE"},
+                                 {"file": "public.kb.zip", "code": "E-KB-MERGE"}], status
+
+
+def test_ac582_check_and_every_writing_command_are_refused_read_only(world):
+    folder = world.folder("readonly", [world.whole], world.trusting())
+    checked, = world.ask(folder, ("check", {}))
+    assert code_of(checked) == "E-KB-READONLY", checked.value
+    assert "each part was judged at its export" in checked.value and str(folder) in checked.value, checked.value
+    before = sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir())
+    refused = {}
+    for argv in (["mint", "adr", "A title"], ["retire", "ADR-1", "--reason", "x"], ["sync"], ["system", "fetch"],
+                 ["draft", "start"], ["check"], ["fix", "--plan"]):
+        done = kbimport.cli(world.box, folder.parent, *argv, env={"TESSR_KB_DIR": str(folder)})
+        if done.returncode != 1 or "error[E-KB-READONLY]" not in done.stderr or "a clone of" not in done.stderr:
+            refused[" ".join(argv)] = (done.returncode, done.stdout, done.stderr)
+    assert not refused, f"commands not refused E-KB-READONLY, exit 1, over an import: {refused}"
+    assert sorted((entry.name, entry.read_bytes()) for entry in folder.iterdir()) == before, "the folder was written"
+
+
+def test_the_tree_of_an_import_is_its_parts_commit_and_any_other_is_refused(world):
+    folder = world.folder("tree", [world.whole], world.trusting())
+    first, = world.ask(folder, RESOLVE)
+    identity = first.value["knowledge_base"]["parts"][0]["identity"]
+    named = ["default", world.commit, identity]
+    answers = world.ask(folder, *[("resolve", {"address": "ADR-1", "tree": tree}) for tree in named],
+                        *[(tool, {**arguments, "tree": tree}) for tree in ("worktree", "staged", "HEAD", "main")
+                          for tool, arguments in (RESOLVE, ("brief", {"address": "ADR-1"}),
+                                                  ("list", {"registry": "adr"}))])
+    assert [code_of(answer) for answer in answers[:3]] == [None, None, None], [a.value for a in answers[:3]]
+    assert all(answer.value["coordinate"] == world.commit for answer in answers[:3])
+    assert [code_of(answer) for answer in answers[3:]] == ["E-KB-TREE"] * 12, [a.value for a in answers[3:]]
+    assert all(world.commit in answer.value for answer in answers[3:]), "an E-KB-TREE that does not name the commit"
+
+
+NEVER = "ADR-" + "99"
+"""An Address the fixture never allocated, written in two pieces: whole, it would cite this repository's own."""
+ABSENT = ("ADR-2", "ADR-2.1", NEVER, "JOB-1", "NOPE-1", "Vault", "nothing of that name")
+"""Withheld by the view (`ADR-2`, `Vault`, the Registry of `JOB-1`), never allocated, of no declared prefix, no name."""
+DENIED = ("E-RESOLVE-UNKNOWN", "E-RESOLVE-SECTION", "E-RESOLVE-ADDRESS", "E-BRIEF-TERM")
+
+
+def test_ac332_what_a_view_withholds_and_what_was_never_allocated_are_refused_with_the_same_bytes(world):
+    folder = world.folder("view", [world.view], world.trusting())
+    shown, = world.ask(folder, RESOLVE)
+    assert not shown.refused and shown.value["knowledge_base"]["parts"][0]["withholds"] is True, shown.value
+    for tool in ("resolve", "brief", "cites"):
+        answers = world.ask(folder, *[(tool, {"address": argument}) for argument in ABSENT])
+        texts = []
+        for argument, answer in zip(ABSENT, answers):
+            assert code_of(answer) == "E-KB-ABSENT", f"{tool} {argument}: {answer.value}"
+            assert not any(code in answer.value for code in DENIED), answer.value
+            assert "did you mean" not in answer.value and "Secret plan" not in answer.value, answer.value
+            texts.append(answer.value.replace(argument, "<argument>"))
+        assert len(set(texts)) == 1, f"{tool} tells a withheld node from one never allocated:\n" + "\n".join(texts)
+
+
+def test_ac332_a_list_and_the_kinds_of_a_view_hold_only_what_it_shows(world):
+    folder = world.folder("view-lists", [world.view], world.trusting())
+    kinds, listed, withheld = world.ask(folder, ("kinds", {}), ("list", {"registry": "adr"}),
+                                        ("list", {"registry": "tasks"}))
+    assert [row["registry"] for row in kinds.value["registries"]] == ["adr", "lexicon"], kinds.value["registries"]
+    assert all(row["counter"] is None for row in kinds.value["registries"]), kinds.value["registries"]
+    assert [entry["address"] for entry in listed.value["entries"]] == ["ADR-1", "ADR-3"], listed.value["entries"]
+    assert code_of(withheld) == "E-KB-ABSENT", withheld.value
+
+
+def test_the_import_tool_adds_a_file_until_the_engine_stops_and_refuses_a_second_part(world):
+    folder = world.folder("by-hand", [], world.trusting())
+    signature = kbimport.manifest_of(world.whole).with_name(kbimport.manifest_of(world.whole).name + ".sig")
+    assert signature.exists()
+    before, imported, again, resolved, second, still = world.ask(
+        folder, ("kinds", {}), ("import", {"path": str(world.whole)}), ("import", {"path": str(world.whole)}),
+        RESOLVE, ("import", {"path": str(world.view)}), RESOLVE)
+    assert code_of(before) == "E-KB-ABSENT", before.value
+    assert not imported.refused, imported.value
+    assert [part["commit"] for part in imported.value["imported"]] == [world.commit], imported.value
+    assert imported.value["imported"][0]["publisher"] == "upstream", imported.value
+    assert again.value == imported.value, "the same file imported again answers otherwise"
+    assert not resolved.refused and resolved.value["address"] == "ADR-1", resolved.value
+    assert code_of(second) == "E-KB-MERGE" and "all.kb.zip" in second.value, second.value
+    assert still.value == resolved.value, "a refused second import changed what is served"
+    assert sorted(entry.name for entry in folder.iterdir()) == ["trust.toml"], "the import wrote the folder"
+
+
+def test_a_file_imported_by_hand_is_verified_by_a_pinned_key_whatever_the_trust_file_marks_trusted(world):
+    folder = world.folder("by-hand-unsigned", [], kbimport.trust(trusted=("all.kb.zip",)))
+    lonely = world.root / "lonely"
+    lonely.mkdir()
+    shutil.copy(world.whole, lonely)
+    answer, = world.ask(folder, ("import", {"path": str(lonely / "all.kb.zip")}))
+    assert code_of(answer) == "E-KB-SIGNATURE", answer.value
+
+
+def test_inside_a_clone_import_and_a_knowledge_folder_are_refused(world):
+    folder = world.folder("beside-a-clone", [world.whole], world.trusting())
+    _, answers = kbimport.session(world.box, world.clone, [("import", {"path": str(world.whole)}),
+                                                           ("resolve", {"address": "ADR-1"})])
+    assert code_of(answers[0]) == "E-KB-IN-CLONE", answers[0].value
+    assert not answers[1].refused and "knowledge_base" not in answers[1].value, answers[1].value
+    launched = kbimport.cli(world.box, world.clone, "system", "mcp", "--client", kbimport.CLIENT, "--kb", str(folder))
+    assert launched.returncode == 1 and "E-KB-IN-CLONE" in launched.stderr, (launched.returncode, launched.stderr)
+    typed = kbimport.cli(world.box, world.clone, "kb", "import", str(world.whole))
+    assert typed.returncode == 1 and "error[E-KB-IN-CLONE]" in typed.stderr, (typed.returncode, typed.stderr)
+    named = kbimport.cli(world.box, world.clone, "status", "--json", env={"TESSR_KB_DIR": str(folder)})
+    assert named.returncode == 0 and json.loads(named.stdout)["mode"] != "knowledge-base", named.stdout
+
+
+def test_ac581_the_folder_is_found_by_option_then_variable_then_default_and_never_written(world):
+    home = world.root / "located"
+    default = kbimport.folder(home / ".tessera" / "kb", [world.whole], world.trusting())
+    named = world.folder("located-named", [world.view], world.trusting())
+    world.folders.append(default)
+    (home / "deep" / "er").mkdir(parents=True)
+    cache = world.root / "cache"
+    env = {"XDG_CACHE_HOME": str(cache)}
+    kept = {folder: sorted((entry.name, entry.read_bytes(), entry.stat().st_mtime_ns) for entry in folder.iterdir())
+            for folder in (default, named)}
+    try:
+        for cwd in (home, home / "deep" / "er"):
+            done = kbimport.cli(world.box, cwd, "status", "--json", env=env)
+            assert done.returncode == 0, done.stderr
+            status = json.loads(done.stdout)
+            assert status["mode"] == "knowledge-base" and status["folder"] == os.path.realpath(default), status
+            assert [part["view"] for part in status["parts"]] == ["all"], status
+        done = kbimport.cli(world.box, home, "status", "--json", env={**env, "TESSR_KB_DIR": str(named)})
+        assert json.loads(done.stdout)["folder"] == os.path.realpath(named), done.stdout
+        _, answers = kbimport.session(world.box, home, [RESOLVE], "--kb", str(named),
+                                      env={**env, "TESSR_KB_DIR": str(default)})
+        assert answers[0].value["knowledge_base"]["parts"][0]["withholds"] is True, "--kb did not win over the variable"
+        text = kbimport.cli(world.box, home, "status", env=env)
+        assert text.stdout.splitlines()[:2] == ["mode: knowledge-base", f"folder: {os.path.realpath(default)}"], (
+            text.stdout)
+        for folder in (default, named):
+            assert sorted((entry.name, entry.read_bytes(), entry.stat().st_mtime_ns)
+                          for entry in folder.iterdir()) == kept[folder], f"{folder} was written"
+        states = sorted(path.relative_to(cache).as_posix() for path in cache.rglob("engine.json"))
+        assert len(states) == 2 and all(re.fullmatch(r"tessera/kb/[0-9a-f]{16}/engine\.json", state)
+                                        for state in states), states
+    finally:
+        for folder in (default, named):
+            kbimport.cli(world.box, home, "system", "engine", "stop", env={**env, "TESSR_KB_DIR": str(folder)})
+
+
+def test_the_doors_instructions_name_the_parts_and_say_a_view_is_one(world):
+    whole = world.folder("says-whole", [world.whole], world.trusting())
+    view = world.folder("says-view", [world.view], world.trusting())
+    over_whole, _ = kbimport.session(world.box, whole.parent, [], "--kb", str(whole))
+    over_view, _ = kbimport.session(world.box, view.parent, [], "--kb", str(view))
+    over_clone, _ = kbimport.session(world.box, world.clone, [])
+    sentence = "This knowledge base is a view: it answers only what its owner chose to show"
+    for said in (over_whole["instructions"], over_view["instructions"]):
+        assert said.startswith(over_clone["instructions"]), said
+        assert f"view at commit {world.commit}, committed 2026-12-01T12:00:00Z" in said, said
+    assert sentence in over_view["instructions"] and sentence not in over_whole["instructions"]
+    assert "knowledge base" not in over_clone["instructions"], over_clone["instructions"]
+    assert "newer Tessera" not in over_whole["instructions"]
+    tools = [{tool["name"] for tool in kbimport.tools(world.box, cwd, *launch)}
+             for cwd, launch in ((world.clone, ()), (whole.parent, ("--kb", str(whole))))]
+    assert tools[0] == tools[1] and "import" in tools[0], tools

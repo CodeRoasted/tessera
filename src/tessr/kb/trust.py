@@ -16,7 +16,7 @@ import tomllib
 from dataclasses import dataclass
 from typing import Any
 
-from .refusal import refused
+from .refusal import quoted, refused
 from .signature import public_key, verifies
 from ..foundation.errors import TesseraError
 
@@ -102,7 +102,7 @@ class _Reading:
         return value
 
     def wrong(self, path: tuple[str, ...], value: Any, expected: str) -> TesseraError:
-        return self.refuse(path, "wrong type", expected, f"{type(value).__name__} {value!r}"[:120],
+        return self.refuse(path, "wrong type", expected, f"{type(value).__name__} {quoted(value)}"[:120],
                            f"write {'.'.join(path)} as {expected}")
 
     def typed(self, path: tuple[str, ...], value: Any, kind: type, expected: str) -> Any:
@@ -220,7 +220,7 @@ def load(data: bytes, location: str) -> Trust:
     reading.table((), document, TOP)
     if document.get("schema") != SCHEMA or type(document.get("schema")) is not int:
         raise reading.refuse(("schema",), "the trust file states no schema this tessr reads", f"schema = {SCHEMA}",
-                             repr(document.get("schema")), f"write schema = {SCHEMA} first")
+                             quoted(document.get("schema")), f"write schema = {SCHEMA} first")
     not_before = reading.typed(("not_before",), document.get("not_before"), str, "a quoted date, \"YYYY-MM-DD\"")
     if not_before is not None:
         try:
@@ -228,7 +228,7 @@ def load(data: bytes, location: str) -> Trust:
         except ValueError:
             valid = False
         if not valid:
-            raise reading.refuse(("not_before",), "not_before is no date", "a date, \"YYYY-MM-DD\"", repr(not_before),
+            raise reading.refuse(("not_before",), "not_before is no date", "a date, \"YYYY-MM-DD\"", quoted(not_before),
                                  'write not_before = "YYYY-MM-DD"')
     bound = reading.typed(("max_load_bytes",), document.get("max_load_bytes"), int, "a positive integer of bytes")
     if bound is not None and bound < 1:
@@ -291,4 +291,4 @@ def stale(trust: Trust, committed: str, name: str) -> TesseraError | None:
         return None
     return refused("E-KB-STALE", name, "the part's commit is older than the trust file's not_before",
                    f"committed on or after {trust.not_before}", committed if matched else f"no commit date: "
-                   f"{committed!r}", "download a newer file of that part, or move not_before back")
+                   f"{quoted(committed)}", "download a newer file of that part, or move not_before back")

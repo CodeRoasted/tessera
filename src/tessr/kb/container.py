@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .refusal import refused
+from .refusal import quoted, refused
 from ..foundation.errors import TesseraError
 
 FORMAT = 3
@@ -95,7 +95,7 @@ DEFLATED = 8
 ENCRYPTED = 0x1
 DESCRIPTOR = 0x8
 UTF8 = 0x800
-NEXT = "export the file again, or name the knowledge base file tessr kb export wrote"
+NEXT = "export the file again, or name the knowledge base file the export wrote"
 
 
 @dataclass(frozen=True)
@@ -135,7 +135,7 @@ def opened(path: str) -> bytes:
     except OSError as cause:
         raise member_refused(path, "the file cannot be read", "a knowledge base file",
                              cause.strerror or type(cause).__name__,
-                             "name the knowledge base file tessr kb export wrote") from None
+                             "name the knowledge base file the export wrote") from None
 
 
 def plural(count: int, word: str) -> str:
@@ -156,7 +156,7 @@ def entries(data: bytes, name: str) -> list[Entry]:
                 raise member_refused(name, "the zip carries an archive comment, which a knowledge base file never "
                                      "holds", "no archive comment", f"an archive comment of {plural(length, 'byte')}")
         raise member_refused(name, "the file is no zip archive", "a knowledge base file",
-                             "no zip end record ending the file", "name the knowledge base file tessr kb export wrote")
+                             "no zip end record ending the file", "name the knowledge base file the export wrote")
     _, disk, cd_disk, on_disk, total, cd_size, cd_at, comment = END.unpack_from(data, end_at)
     if disk or cd_disk or on_disk != total:
         raise member_refused(name, "the zip spans several disks", "one zip archive", f"disk {disk} of a spanned "
@@ -295,12 +295,12 @@ def read(data: bytes, name: str, max_load_bytes: int = DEFAULT_MAX_LOAD_BYTES) -
     stated = manifest.get("format") if isinstance(manifest, dict) else None
     if not isinstance(manifest, dict) or type(stated) is not int or stated != FORMAT:
         raise refused("E-KB-FORMAT", name, "the file's manifest states no format this tessr reads", f"format {FORMAT}",
-                      f"format {stated!r}" if isinstance(manifest, dict) else "no JSON object",
+                      f"format {quoted(stated)}" if isinstance(manifest, dict) else "no JSON object",
                       "read it with a tessr that reads it, or export it again")
     requires = manifest.get("requires")
     if not isinstance(requires, list) or not all(isinstance(feature, str) for feature in requires):
         raise refused("E-KB-REQUIRES", name, "the file's manifest lists no features it requires",
-                      "requires, a list of feature names", repr(requires), "export the file again")
+                      "requires, a list of feature names", quoted(requires), "export the file again")
     unknown = [feature for feature in requires if feature not in FEATURES]
     if unknown:
         raise refused("E-KB-REQUIRES", name, "the file requires a feature this tessr does not implement, so it would "
