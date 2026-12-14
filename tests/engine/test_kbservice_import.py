@@ -465,9 +465,8 @@ def classed(answer: dict[str, Any]) -> list[tuple[str, str, str | None]]:
     return [(item["address"], item["class"], item["why"]) for item in answer["items"]]
 
 
-RENAMED = "TA" + "SK"
-"""The prefix the renamed copy gives `tasks` (AC-334), written in two pieces: in one piece it is a token of this
-repository's own private Registry, which the public cut must not hold (AC-422)."""
+RENAMED = "ITEM"
+"""The prefix the renamed copy gives `tasks` (AC-334)."""
 
 
 @pytest.fixture(scope="module")
