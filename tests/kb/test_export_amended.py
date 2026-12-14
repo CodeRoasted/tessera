@@ -420,10 +420,13 @@ def test_ac569_a_link_to_a_withheld_entry_s_folder_or_its_readme_refuses_the_exp
 @pytest.mark.parametrize("written", ["[x](../OLD-ADR-2-secret/)", "[x](../ADR-2-secret/notes.md)",
                                      "[x](../ADR-2-secret/README.md.bak)",
                                      "[x](https://example.org/o/r/blob/main/OLD-ADR-2-secret/README.md)",
-                                     "`[x](../ADR-2-secret/)`", "[x](a.md?src=../ADR-2-secret/)"])
+                                     "[x](https://example.org/o/r/blob/main/mydocs/adr/ADR-2-secret/README.md)",
+                                     "`[x](../ADR-2-secret/)`", "[x](a.md?src=../ADR-2-secret/)",
+                                     '<img data-src="../ADR-2-secret/">', '<a xhref="../ADR-2-secret/">'])
 def test_ac569_a_destination_that_resolves_elsewhere_or_is_no_destination_is_no_residue(exporter, written):
     """Only a destination that resolves to the withheld file or its folder is a residue: a longer folder name, another
-    file of the folder, a link in a code span, which is no link, and a query naming the path export."""
+    file of the folder, a URL whose path ends with the withheld path but not after a `/`, a link in a code span, which
+    is no link, a query naming the path, and an attribute that is no `href` or `src` export."""
     held = appended(per_entry(graph("view")), f"See {written}.\n")
     run = exporter.run(public("remove"), "public", answer=held)
     assert run.code == 0, run.err

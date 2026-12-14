@@ -26,8 +26,6 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from ..documents.destinations import resolve
-from ..documents.markdown import parse, written_links
 from ..foundation.wire import ledger_digest
 from .container import KEYS
 from .policy import STATES_CARDED, Selection
@@ -476,7 +474,10 @@ FOLDER_FILE = "README.md"
 def destinations(text: bytes) -> list[tuple[int, int, str]]:
     """Each destination a root's text writes where the residue gate reads (ADR-30.2.5): every markdown link's, image's
     and reference definition's outside code, and every raw HTML `href` and `src` value; its byte span and the
-    destination as it reads, an attribute's character references decoded."""
+    destination as it reads, an attribute's character references decoded. `documents` is imported here, so only an
+    export that withholds a file loads its parser (ADR-19.2): no door starting does."""
+    from ..documents.markdown import parse, written_links
+
     starts = [0]
     for line in text.split(b"\n")[:-1]:
         starts.append(starts[-1] + len(line) + 1)
@@ -498,6 +499,8 @@ def names_withheld(source: str, destination: str, withheld: set[str]) -> bool:
     path, and the folder of each such file named `README.md`, a host showing it for the folder): resolved as a link is
     (`destinations.resolve`, which drops a trailing `/`); an `http(s)` URL, or one starting with `//`, when its decoded
     path ends, after a `/`, with one of them."""
+    from ..documents.destinations import resolve
+
     if destination.startswith("//") or re.match(r"(?i)https?:", destination):
         path = unquote(urlsplit(destination).path, errors="replace").rstrip("/")
         return any(path.endswith("/" + named) for named in withheld)
