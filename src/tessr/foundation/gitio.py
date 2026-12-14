@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import Diagnostic, TesseraError, fail, literal
-from .runtime import remove_tree
+from .runtime import remove, remove_tree
 
 INDEX_FILE_ENV = "GIT_INDEX_FILE"
 OBJECT_DIRECTORY_ENV = "GIT_OBJECT_DIRECTORY"
@@ -1362,7 +1362,9 @@ class _Reader:
                 self._scope.record(ReaderFailed(f"{reason}; {said}"))
 
     def _said(self) -> str:
-        """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `."""
+        """git's standard error, quoted once and its file deleted: `git said: ` and its lines joined by ` | `. The
+        deletion waits as `runtime.remove` does: on Windows a git just ended with its tree (`_end_tree`) can hold the
+        file a moment longer (`PermissionError [WinError 32]`, hosted windows-2025, 2026-12-13)."""
         if self._stderr is None:
             return NO_OUTPUT
         path, self._stderr = self._stderr, None
@@ -1370,7 +1372,7 @@ class _Reader:
             with open(path, "rb") as err:
                 data = err.read()
         finally:
-            os.unlink(path)
+            remove(Path(path))
         said = [line.strip() for line in _lines(data) if line.strip()]
         return f"git said: {' | '.join(said)}" if said else NO_OUTPUT
 

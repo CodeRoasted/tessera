@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..foundation.continuation import continued
 from ..foundation.errors import CATALOG
+from ..foundation.runtime import leads_to_file
 from ..foundation.slug import casefold, slug
 from ..foundation.wire import REGISTRIES_FILE, UNANSWERED
 from . import cli
@@ -299,7 +300,7 @@ def _tessera_worktree() -> Path | None:
     here = Path.cwd()
     for folder in (here, *here.parents):
         if (folder / ".git").exists():
-            return folder if (folder / REGISTRIES_FILE).is_file() else None
+            return folder if leads_to_file(folder / REGISTRIES_FILE) else None
     return None
 
 

@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from support.world import WAIT_SECONDS, joined
+from support.world import SYMLINKS, WAIT_SECONDS, joined
 from tessr.foundation import runtime
 from tessr.foundation.runtime import RETRY_INTERVAL_SECONDS, RETRY_SECONDS, write_atomic
 
@@ -127,3 +127,20 @@ def test_a_tree_whose_deletion_is_refused_for_a_moment_is_deleted(tmp_path, monk
     refused = refused_twice(monkeypatch, shutil, "rmtree", tree)
     runtime.remove_tree(tree)
     assert not tree.exists() and len(refused) == 2, refused
+
+
+@SYMLINKS
+def test_a_link_made_for_a_file_leads_to_a_file_only_while_its_target_is_one(tmp_path):
+    """The configuration as C1 opens it (AC-225, key 17): a symbolic link made for a file, whose target is a file, then
+    a directory, then nothing. On Windows the stat of such a link is refused while its target is a directory
+    (`PermissionError [WinError 5]`, which made `Path.is_file()` raise and the warm key fail); it leads to no file."""
+    target = tmp_path / "registries.toml"
+    target.write_bytes(b"schema = 14\n")
+    link = tmp_path / "link.toml"
+    link.symlink_to(target.name)
+    assert runtime.leads_to_file(link)
+    target.unlink()
+    target.mkdir()
+    assert not runtime.leads_to_file(link)
+    target.rmdir()
+    assert link.is_symlink() and not runtime.leads_to_file(link)
