@@ -102,3 +102,20 @@ def cleared(world, repo: Path, remote: Path | None) -> tuple[dict, dict]:
     assert plan["phase"] == "ledgers", plan
     return plan, _ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"],
                                 "--json"), "the second run")
+
+
+def raw_commit(world, repo: Path, files: dict[str, str], message: str) -> str:
+    """A root commit of `files`, written with git's plumbing alone: a ledger or floor in any format, older ones
+    included, independent of the code under test."""
+    lines = []
+    for name in sorted(files):
+        blob = run_bounded(["git", "hash-object", "-w", "--stdin"], cwd=repo, env=world.env, check=True,
+                           input=files[name].encode("utf-8"), capture_output=True).stdout.decode().strip()
+        lines.append(f"100644 blob {blob}\t{name}\n")
+    tree = run_bounded(["git", "mktree"], cwd=repo, env=world.env, check=True, input="".join(lines).encode(),
+                       capture_output=True).stdout.decode().strip()
+    env = {**world.env, "GIT_AUTHOR_NAME": "Tessera", "GIT_AUTHOR_EMAIL": "tessera@invalid",
+           "GIT_COMMITTER_NAME": "Tessera", "GIT_COMMITTER_EMAIL": "tessera@invalid",
+           "GIT_AUTHOR_DATE": "@0 +0000", "GIT_COMMITTER_DATE": "@0 +0000"}
+    return run_bounded(["git", "commit-tree", tree, "-m", message], cwd=repo, env=env, check=True,
+                       capture_output=True).stdout.decode().strip()
