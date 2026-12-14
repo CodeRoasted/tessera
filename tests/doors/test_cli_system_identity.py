@@ -91,10 +91,10 @@ def fingerprint_commit(world, repo: Path, *parents: str) -> str:
     write_lf(token, "5a" * 32 + "\n")
     blob = world.git(repo, "hash-object", "-w", str(token))
     token.unlink()
-    listed = run_bounded(["git", "mktree"], cwd=repo, env=world.env, input=f"100644 blob {blob}\tidentity\n",
-                         capture_output=True, encoding="utf-8")
+    listed = run_bounded(["git", "mktree"], cwd=repo, env=world.env, capture_output=True,
+                         input=f"100644 blob {blob}\tidentity\n".encode("ascii"))
     assert listed.returncode == 0, listed.stderr
-    return world.git(repo, "commit-tree", listed.stdout.strip(), *parents, "-m", "Tessera identity")
+    return world.git(repo, "commit-tree", listed.stdout.decode("ascii").strip(), *parents, "-m", "Tessera identity")
 
 
 RACING_GIT = """import subprocess, sys
