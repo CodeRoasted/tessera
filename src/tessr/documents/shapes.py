@@ -539,6 +539,28 @@ def _day_rewrite(rule: FieldRule, field: FieldLine, outline: Outline, facts: Ent
     return field.line + shift, start, len(text), text[start:], f" {facts.granted}"
 
 
+def _left_to_the_draft(rule: FieldRule, facts: EntryFacts, empty: str | None) -> bool:
+    """Whether a `granted` field's value is not judged: its Entry is a draft's, adopted, or filled with the line
+    still empty."""
+    return rule.value == GRANTED and (facts.drafted == DRAFT_ADOPTED or
+                                      facts.drafted == DRAFT_FILLED and empty is not None)
+
+
+def fits(rule: FieldRule, field: FieldLine, facts: EntryFacts) -> bool:
+    """Whether `judge_entry` refuses nothing in the value of `field` (ADR-21.2), by the tests it refuses by: the
+    value is left to a draft (`_left_to_the_draft`), or it holds one (`_empty`) that `_value_error` finds nothing in.
+    The graph answers it as a field's `fits` (ADR-30.2.1)."""
+    empty = _empty(field, rule)
+    return _left_to_the_draft(rule, facts, empty) or (empty is None and _value_error(rule, field, facts) is None)
+
+
+def read_fields(shape: Shape, outline: Outline, facts: EntryFacts) -> list[tuple[FieldLine, bool]]:
+    """Every line of a declared field of the Entry's lead, in line order (`fields_of`), each with whether its value
+    fits (`fits`): the lines `judge_entry` reads (`fields_of`), judged by the tests it refuses by."""
+    rules = {rule.name: rule for rule in shape.fields}
+    return [(field, fits(rules[field.name], field, facts)) for field in fields_of(outline, list(rules))]
+
+
 def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 0) -> list[Finding]:
     """The `E-SHAPE-SECTION`, `E-SHAPE-FIELD` and `E-SHAPE-LINES` findings of one entry, in line
     order, every line `shift` lines below the bytes read (a heading row's lines are the file's); a missing section,
@@ -559,8 +581,7 @@ def judge_entry(shape: Shape, outline: Outline, facts: EntryFacts, shift: int = 
             continue
         seen[field.name] = field
         empty = _empty(field, rule)
-        if rule.value == GRANTED and (facts.drafted == DRAFT_ADOPTED or
-                                      facts.drafted == DRAFT_FILLED and empty is not None):
+        if _left_to_the_draft(rule, facts, empty):
             continue
         if empty is not None:
             out.append(Finding("E-SHAPE-FIELD", field.line + shift, field.column,

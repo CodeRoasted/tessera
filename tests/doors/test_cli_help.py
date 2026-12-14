@@ -42,7 +42,7 @@ SECTIONS = (
 COMMANDS = tuple(name for _, names in SECTIONS for name in names)
 SUBCOMMANDS = {"setup": ("declare", "detect", "validate", "converge", "hooks", "agents", "horizon", "clear"), "fix": ("renumber", "confirm", "name"),
                "draft": ("start", "stop"), "registry": ("move", "migrate"), "ledger": ("reset", "purge", "restore"),
-               "system": ("mcp", "lsp", "hint", "graph", "engine", "index", "fetch", "pre-commit",
+               "system": ("mcp", "lsp", "hint", "graph", "identity", "engine", "index", "fetch", "pre-commit",
                           "completion", "complete")}
 """AC-283's subcommands under each word that holds them, in `help --all`'s order."""
 EVERY = (*((name,) for name in COMMANDS), *((name, sub) for name, subs in SUBCOMMANDS.items() for sub in subs))
@@ -255,7 +255,7 @@ def test_ac283_help_all_is_the_short_help_with_each_subcommand_under_its_word(wo
                 f"four spaces, {sub} padded to 10 characters, two spaces, then its text: {line!r}"
     assert not any(line.startswith("    ") for line in every
                    if every.index(line) < every.index("Start a repository:")), "no subcommand line above the commands"
-    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 28, every
+    assert sum(1 for line in every if line.startswith("    ") and line[4:5] != " ") == 29, every
 
 
 ACTIONS = {("system", "mcp"): ("close", "open", "status"), ("system", "engine"): ("status", "stop"),
@@ -287,10 +287,11 @@ def test_help_all_lists_each_action_under_its_subcommand_so_every_manual_entry_i
                    line.split()[0] in actions}
         assert {action: listed[(command, sub, action)] for action in actions} == \
             {action: printed[action] for action in actions}, (command, sub, under)
-    entries = sorted(tuple(path.stem.split("-")[2:]) for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
-    known = {tuple("-".join(key).split("-")) for key in listed}
-    assert len(entries) > 30 and [entry for entry in entries if entry[1:] and entry[1:] not in known] == [], \
-        [entry for entry in entries if entry[1:] not in known]
+    entries = sorted(tuple(path.read_text("utf-8").split("\n", 1)[0].partition(" — ")[2].split())
+                     for path in (REPO / "src/tessr/manual/examples").glob("EX-*.md"))
+    assert len(entries) > 30 and [entry for entry in entries if entry[:1] != ("tessr",) or
+                                  entry[1:] and entry[1:] not in listed] == [], \
+        [entry for entry in entries if entry[1:] not in listed]
     assert every[-2] == LAST_LINE, every[-3:]
     no_engine(repo)
 

@@ -244,7 +244,7 @@ HEADINGS = (b"Start a repository:", b"Every day:", b"Now and then:")
 COMMAND_NAMES = (b"init", b"setup", b"status", b"sync", b"mint", b"retire", b"adopt", b"relink", b"check", b"brief",
                  b"resolve", b"explain", b"fix", b"draft", b"registry", b"ledger", b"system")
 SUBCOMMAND_NAMES = (b"declare", b"detect", b"validate", b"converge", b"hooks", b"agents", b"horizon", b"clear", b"renumber",
-                    b"confirm", b"name", b"start", b"move", b"migrate", b"reset", b"purge", b"restore", b"mcp", b"lsp", b"hint", b"graph", b"engine",
+                    b"confirm", b"name", b"start", b"move", b"migrate", b"reset", b"purge", b"restore", b"mcp", b"lsp", b"hint", b"graph", b"identity", b"engine",
                     b"index", b"fetch", b"pre-commit", b"completion", b"complete")
 ACTION_NAMES = (b"close", b"open", b"status", b"stop", b"rebuild")
 """The short help's three headings and the names `tessr help --all` lists at the start of their lines (AC-283), its

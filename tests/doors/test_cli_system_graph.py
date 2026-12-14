@@ -8,11 +8,13 @@ This repository reads its tests' text whole, so every foreign token is spelled w
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import statistics
 import time
 import tomllib
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -172,6 +174,20 @@ def resolved(answer: dict[str, Any]) -> dict[str, Any]:
 
 def served(text: str, within: list[int]) -> str:
     return text.encode("utf-8")[within[0]:within[1]].decode("utf-8")
+
+
+def committed(world, clone: Path, commit: str) -> str:
+    """A commit's committer date as the graph writes it: in UTC, to the second, `YYYY-MM-DDTHH:MM:SSZ`."""
+    seconds = int(world.git(clone, "show", "-s", "--format=%ct", commit))
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def digest(names: list[str], node: dict[str, Any], text: str | None) -> str:
+    """`cited` of a node (ADR-30.2.1), computed here and never by the code under test: the SHA-256 of the canonical
+    JSON of its `names`, its `state`, its successor chain or `null`, and `text`."""
+    held = {"names": names, "state": node["state"], "superseded_by": node.get("superseded_by") or None, "text": text}
+    return hashlib.sha256(json.dumps(held, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
 
 
 @pytest.fixture
@@ -377,6 +393,230 @@ def test_ac323_a_clone_without_its_ledgers_is_refused_with_checks_findings(world
     assert {error["code"] for error in answer["error"]} == {"E-CHECK-LEDGER"}, answer
 
 
+def dated_commit(world, clone: Path, message: str, date: str) -> str:
+    """An empty commit whose committer date is `date`, written with its offset; pushed."""
+    done = run_bounded(["git", "commit", "-q", "--allow-empty", "-m", message], cwd=clone,
+                       env={**world.env, "GIT_COMMITTER_DATE": date}, capture_output=True, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    world.git(clone, "push", "-q", "origin", "main")
+    return world.git(clone, "rev-parse", "HEAD")
+
+
+def test_ac323_committed_is_the_commits_own_date_in_utc_whatever_clock_or_zone_reads_it(world, fixture):
+    clone, _, _ = fixture
+    commit = dated_commit(world, clone, "dated", "2026-03-01T10:00:00+05:30")
+    answer, first = graph(world, clone, commit)
+    assert answer["committed"] == "2026-03-01T04:30:00Z", answer["committed"]
+    for zone in ("Pacific/Kiritimati", "America/Adak"):
+        ok(world.tessr(clone, "system", "engine", "stop"), "engine stop")
+        again = ok(world.tessr(clone, "system", "graph", "--tree", commit, "--json", env={"TZ": zone}), zone)
+        assert again.out == first, f"the graph of one commit differs under TZ={zone}"
+    for tree in ("worktree", "staged"):
+        assert answered(world, clone, "system", "graph", "--tree", tree)["committed"] is None, tree
+    assert "+05:30" not in first and "T10:00:00" not in first, "the commit's offset reached the answer"
+
+
+def test_ac323_verdict_is_the_exit_and_the_findings_of_check_at_that_tree(world, fixture):
+    clone, _, commit = fixture
+    answer, _ = graph(world, clone, commit)
+    passed = world.tessr(clone, "check", "--tree", commit, "--json")
+    assert answer["verdict"] == {"exit": passed.code, "findings": len(passed.json()["errors"])} == \
+        {"exit": 0, "findings": 0}, (answer["verdict"], passed)
+    adr_1 = (clone / ADR_1_MOVED).read_text("utf-8")
+    write_lf(clone / ADR_1_MOVED, adr_1 + f"\nIt also names ADR-{99} and ADR-{98}.\n")
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "two unknown addresses")
+    broken = world.git(clone, "rev-parse", "HEAD")
+    refused = world.tessr(clone, "check", "--tree", broken, "--json")
+    answer, _ = graph(world, clone, broken)
+    assert refused.code == 1 and len(refused.json()["errors"]) == 2, refused
+    assert answer["verdict"] == {"exit": 1, "findings": 2}, answer["verdict"]
+
+
+def test_ac323_each_kind_names_its_ledger_head_and_the_heads_give_the_ledger_digest(world, fixture):
+    clone, _, commit = fixture
+    answer, _ = graph(world, clone, commit)
+    heads = {kind["registry"]: kind["ledger"] for kind in answer["kinds"]}
+    for key, head in heads.items():
+        assert head == world.git(clone, "rev-parse", f"refs/tessera/fetched/origin/{key}"), (key, head)
+    lines = "".join(f"{key}\t{heads[key]}\n" for key in sorted(heads, key=lambda key: key.encode("utf-8")))
+    assert hashlib.sha256(lines.encode("utf-8")).hexdigest()[:12] == answer["ledger_digest"], (heads, answer)
+
+
+def test_ac323_identity_is_the_fingerprint_the_clone_fetched_and_null_before_one_is_made(world, fixture):
+    clone, remote, commit = fixture
+    assert graph(world, clone, commit)[0]["identity"] is None, "a repository that made no fingerprint answers one"
+    second = world.clone(remote, "second")
+    ok(world.tessr(second, "system", "fetch"), "fetch before the fingerprint")
+    made = ok(world.tessr(clone, "system", "identity"), "system identity").out.strip()
+    one, first = graph(world, clone, commit)
+    assert one["identity"] == made, one["identity"]
+    stale, _ = graph(world, second, commit)
+    assert stale["identity"] is None, "a clone that did not fetch answers a fingerprint it never read"
+    ok(world.tessr(second, "system", "fetch"), "fetch the fingerprint")
+    two, other = graph(world, second, commit)
+    assert two["identity"] == made and other == first, "two clones of one commit answer two graphs"
+    world.git(clone, "update-ref", "refs/tessera/fetched-identity/origin", commit)
+    assert graph(world, clone, commit)[0]["identity"] is None, "a ref naming a commit of the history read as one"
+
+
+NOTES = "NOTES.md"
+
+
+def test_ac323_a_node_lists_its_citers_outside_every_entrys_document(world, fixture):
+    clone, _, _ = fixture
+    write_lf(clone / NOTES, "# Notes\n\nSee ADR-1 first.\n\nThen ADR-1 again, the Ledger, and ADR-1.2 at last.\n")
+    commit = world.commit_all(clone, "notes outside every registry")
+    answer, _ = graph(world, clone, commit)
+    nodes = {node["address"]: node for node in answer["nodes"]}
+    plain = {"outside_policy": False, "history": False}
+    assert nodes["ADR-1"]["outside_citers"] == [{"path": NOTES, "line": 3, "kind": "address", **plain},
+                                                {"path": NOTES, "line": 5, "kind": "address", **plain}], nodes["ADR-1"]
+    assert nodes["ADR-1.2"]["outside_citers"] == [{"path": NOTES, "line": 5, "kind": "address", **plain}]
+    assert nodes[LEDGER_NAME]["outside_citers"] == [{"path": NOTES, "line": 5, "kind": "name", "span": "Ledger", **plain}]
+    assert all(node["outside_citers"] == [] for address, node in nodes.items()
+               if address not in ("ADR-1", "ADR-1.2", LEDGER_NAME)), "a node lists a citer no file outside holds"
+    assert all(citation["root"] in nodes for citation in answer["citations"]), "a citation whose root is no node"
+    for address in ("ADR-1", "ADR-1.2", LEDGER_NAME):
+        brief = answered(world, clone, "brief", address, "--tree", commit)
+        outside = [{key: value for key, value in citer.items() if key not in ("address", "title", "registry")}
+                   for group in brief["cited_by"] if group["address"] == address
+                   for citer in group["citers"] if citer["address"] is None]
+        assert nodes[address]["outside_citers"] == outside, (address, outside)
+        _, citers = Client(clone).request("POST", "/v1/citers", {"address": address, "units": "utf-32"})
+        listed = {(item["path"], item["range"]["line"]) for item in citers["citers"]
+                  if item["path"] == NOTES and item["address"] == address}
+        assert sorted(listed) == [(item["path"], item["line"]) for item in nodes[address]["outside_citers"]]
+    tasks = (clone / "docs/tasks.md").read_text("utf-8")
+    write_lf(clone / "docs/tasks.md", tasks.replace("# Tasks\n", "# Tasks\n\nEvery task follows ADR-3.\n", 1))
+    commit = world.commit_all(clone, "a citation above the first row, which no node holds")
+    answer, _ = graph(world, clone, commit)
+    above = next(node for node in answer["nodes"] if node["address"] == "ADR-3")["outside_citers"]
+    assert above == [{"path": "docs/tasks.md", "line": 3, "kind": "address", "outside_policy": False,
+                      "history": False}], above
+    brief = answered(world, clone, "brief", "ADR-3", "--tree", commit)
+    assert [(citer["path"], citer["line"]) for group in brief["cited_by"] for citer in group["citers"]
+            if citer["address"] is None] == [("docs/tasks.md", 3)], brief["cited_by"]
+    assert not [citation for citation in answer["citations"] if citation["to"] == "ADR-3"
+                and citation["range"]["line"] == 3], "a citation no root's text holds is listed among the citations"
+
+
+def test_ac323_every_shallow_clone_is_refused_one_cut_at_the_declared_horizon_included(world, fixture):
+    clone, remote, _ = fixture
+    horizon = world.git(clone, "rev-list", "--reverse", "HEAD").splitlines()[1]
+    configured(world, clone, f'\n[horizon]\nstart = "{horizon}"\n', "declare the horizon")
+    world.git(clone, "push", "-q", "origin", "main")
+    world.git(clone, "commit", "-q", "--allow-empty", "-m", "after the horizon")
+    world.git(clone, "push", "-q", "origin", "main")
+    ok(world.tessr(clone, "system", "fetch"), "fetch")
+    assert ok(world.tessr(clone, "system", "graph", "--tree", "default"), "the full clone").out.startswith("format 3")
+    cuts = {"depth 1": 1, "at the horizon": int(world.git(clone, "rev-list", "--count", "HEAD")) - 1}
+    for name, depth in cuts.items():
+        shallow = world.root / f"shallow-{depth}"
+        world.git(world.root, "clone", "-q", "--depth", str(depth), remote.as_uri(), str(shallow))
+        assert world.git(shallow, "rev-parse", "--is-shallow-repository") == "true", name
+        ok(world.tessr(shallow, "system", "fetch"), f"fetch, {name}")
+        refused = world.tessr(shallow, "system", "graph", "--tree", "default", "--json")
+        answer = json.loads(refused.out)
+        assert "nodes" not in answer and refused.code == answer["exit"] == 2, f"{name}: {refused}"
+        assert [(error["code"], error["next"]) for error in answer["error"]] == [
+            ("E-CHECK-SHALLOW", "git fetch --unshallow; in CI, check out with fetch-depth 0")], f"{name}: {answer}"
+    checked = world.tessr(world.root / f"shallow-{cuts['at the horizon']}", "check", "--tree", "default")
+    assert checked.code == 0, f"the fixture's horizon cut is one check refuses, so it proves nothing: {checked}"
+    assert world.tessr(world.root / "shallow-1", "check", "--tree", "default").code == 2
+
+
+SHAPED = """
+[registries.adr.shape]
+headings = "closed"
+
+[[registries.adr.shape.sections]]
+label = "1"
+title = "Context"
+
+[[registries.adr.shape.sections]]
+label = "2"
+required = false
+
+[[registries.adr.shape.fields]]
+name = "Status"
+value = "enum"
+values = ["accepted", "draft"]
+
+[[registries.adr.shape.fields]]
+name = "Informs"
+value = "addresses"
+cites = ["adr"]
+required = false
+
+[[registries.adr.shape.fields]]
+name = "Why"
+required = false
+"""
+"""A shape for `adr`: a closed list of two sections, an enum field, an addresses field and a text field."""
+LEAD_1 = "**Status:** accepted\n**Informs:** ADR-2\n**Why:** it is\n  needed, é.\n\n"
+LEAD_2 = "**Status:** maybe\n**Why:**\nA block\nof two lines\n\n"
+
+
+def test_the_graph_carries_what_each_registry_declares_and_each_roots_field_values(world, fixture):
+    """ADR-30.2.1 as amended on 2026-12-06 (RUL-198): each `kinds` row's `declared`, which the `kinds` read answers
+    too, and each root's `fields`, the lines of its declared fields as the reader `check` judges by reads them."""
+    clone, _, _ = fixture
+    config = (clone / CONFIG).read_text("utf-8")
+    assert config.count("[registries.tasks]\n") == 1, config
+    write_lf(clone / CONFIG, config.replace("[registries.tasks]\n", '[registries.tasks]\ncite_policy = "strict"\n')
+             + SHAPED)
+    for path, heading, lead in ((ADR_1_MOVED, "# ADR-1 — Public decision\n\n", LEAD_1),
+                                (ADR_2, "# ADR-2 — Secret plan\n\n", LEAD_2)):
+        text = (clone / path).read_text("utf-8")
+        assert text.startswith(heading), text
+        write_lf(clone / path, heading + lead + text[len(heading):])
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "leads with fields")
+    world.git(clone, "push", "-q", "--no-verify", "origin", "main")
+    ok(world.tessr(clone, "system", "fetch"), "fetch")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    declared = {kind["registry"]: kind["declared"] for kind in answer["kinds"]}
+    assert declared["adr"] == {
+        "file_name": "{PREFIX}-{n:03}-{title}.md", "rows": None, "headings": "closed",
+        "sections": [{"label": "1", "title": "Context", "required": True},
+                     {"label": "2", "title": None, "required": False}],
+        "fields": [{"name": "Status", "value": "enum", "values": ["accepted", "draft"], "cites": [], "required": True},
+                   {"name": "Informs", "value": "addresses", "values": [], "cites": ["adr"], "required": False},
+                   {"name": "Why", "value": "text", "values": [], "cites": [], "required": False}],
+        "cite_policy": "relaxed"}, declared["adr"]
+    assert declared["tasks"] == {
+        "file_name": None, "rows": {"on": "heading", "level": 2, "syntax": "{id} — {title}", "column": "", "key": "",
+                                    "title_column": None},
+        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict"}, declared["tasks"]
+    assert declared["lexicon"] == {
+        "file_name": None, "rows": {"on": "table", "column": "Name", "aliases": "Aliases"}, "headings": "open",
+        "sections": [], "fields": [], "cite_policy": "relaxed"}, declared["lexicon"]
+    assert answer["format"] == 3
+    _, kinds = Client(clone).request("GET", "/v1/kinds", None)
+    assert {kind["registry"]: kind["declared"] for kind in kinds["registries"]} == declared, kinds
+    nodes = {node["address"]: node for node in answer["nodes"]}
+    fields = {address: [(item["node"], item["name"], item["value"], item["fits"]) for item in nodes[address]["fields"]]
+              for address in ("ADR-1", "ADR-2")}
+    assert fields == {"ADR-1": [("ADR-1", "Status", "accepted", True), ("ADR-1", "Informs", "ADR-2", True),
+                                ("ADR-1", "Why", "it is needed, é", True)],
+                      "ADR-2": [("ADR-2", "Status", "maybe", False), ("ADR-2", "Why", "A block\nof two lines\n", True)]}, \
+        fields
+    held = {(address, item["name"]): served(nodes[address]["text"], item["within"])
+            for address in ("ADR-1", "ADR-2") for item in nodes[address]["fields"]}
+    assert held == {("ADR-1", "Status"): "accepted", ("ADR-1", "Informs"): "ADR-2",
+                    ("ADR-1", "Why"): "it is\n  needed, é.", ("ADR-2", "Status"): "maybe",
+                    ("ADR-2", "Why"): "A block\nof two lines\n"}, held
+    assert all(node["fields"] == [] for node in answer["nodes"]
+               if node["kind"] != "section" and node["address"] not in ("ADR-1", "ADR-2")), "a field of no declared shape"
+    assert all("fields" not in node for node in answer["nodes"] if node["kind"] == "section")
+    checked = answered(world, clone, "check", "--tree", commit)
+    refused = sorted(error["location"] for error in checked["errors"]
+                     if error["code"] == "E-SHAPE-FIELD" and "does not fit" in error["message"])
+    unfit = sorted(f"{nodes[address]['path']}:{nodes[address]['text'].encode()[:item['within'][0]].count(b'\n') + 1}:1"
+                   for address in ("ADR-1", "ADR-2") for item in nodes[address]["fields"] if not item["fits"])
+    assert refused == unfit and len(unfit) == 1, (refused, unfit)
+
+
 def test_ac323_the_mcp_door_is_refused_before_it_is_queued(world, fixture):
     clone, _, commit = fixture
     _, answer = Client(clone, {DOOR_HEADER: MCP_DOOR, CLIENT_HEADER: "claude-code"}).request(
@@ -384,6 +624,8 @@ def test_ac323_the_mcp_door_is_refused_before_it_is_queued(world, fixture):
     assert answer["error"]["code"] == "E-MCP-READONLY", answer
 
 
+LEDGER_NAME = "TERM" + "-1"
+"""The id of the fixture's first declared name, `Ledger`, written apart: this repository declares that prefix."""
 SEP = "::"
 """A foreign token's `::`, written apart (`foreign`)."""
 LIB = "lib"
@@ -474,7 +716,9 @@ def test_ac323_a_foreign_citation_carries_its_scope_and_the_verdict_check_gives_
     own = tomllib.loads(world.git(clone, "show", f"{commit}:{CONFIG}"))["project"]["scope"]
     dec_1, dec_9 = foreign(LIB, "DEC-1"), foreign(LIB, "DEC-9")
     unfetched, _ = graph(world, clone, commit)
-    assert unfetched["scopes"] == {LIB: {"tip": None, "ledgers": None}}, unfetched["scopes"]
+    assert unfetched["scopes"] == {LIB: {"tip": None, "ledgers": None, "identity": None, "committed": None}}, \
+        unfetched["scopes"]
+    assert [citation["cited"] for citation in unfetched["citations"]] == [None] * len(unfetched["citations"])
     assert [item[1:] for item in scoped(unfetched, LIB)] == [
         (dec_1, "unverified", None, None), (dec_9, "unverified", None, None),
         (dec_1, "unverified", None, None)], scoped(unfetched, LIB)
@@ -482,8 +726,9 @@ def test_ac323_a_foreign_citation_carries_its_scope_and_the_verdict_check_gives_
     answer, _ = graph(world, clone, commit)
     checked = answered(world, clone, "check", "--tree", commit)
     held = checked["scopes"][LIB]
-    assert held["tip"] and answer["scopes"] == {LIB: {"tip": held["tip"], "ledgers": held["ledgers"]}}, \
-        (answer["scopes"], held)
+    assert held["tip"] and answer["scopes"] == {LIB: {
+        "tip": held["tip"], "ledgers": held["ledgers"], "identity": None,
+        "committed": committed(world, world.root / "lib-clone", held["tip"])}}, (answer["scopes"], held)
     assert [(location, verdict) for location, _, verdict, _, _ in scoped(answer, LIB)] == \
         [(item["location"], item["verdict"]) for item in held["citations"]], (scoped(answer, LIB), held)
     assert [item[1:] for item in scoped(answer, LIB)] == [
@@ -504,6 +749,81 @@ def test_ac323_a_foreign_citation_carries_its_scope_and_the_verdict_check_gives_
         assert [item["address"] for item in nodes[address]["equal_titles"]] == equal, nodes[address]
         assert nodes[address]["equal_titles"] == brief["coverage"]["equal_titles"], (address, brief["coverage"])
     assert "DEC-1" not in nodes and not [node for node in answer["nodes"] if node["registry"] == "dec"], nodes
+
+
+def test_ac323_cited_is_the_digest_the_cited_repositorys_own_graph_gives_and_scopes_its_fingerprint(world):
+    """The citing clone reads `lib` from a store holding its tip at depth 1; `lib`'s own graph is read in a full clone
+    of it. For a verified Citation of a bound Entry, of a section and of a name, the digest the citing clone answers
+    is the one computed from `lib`'s own graph. For one of a retired Entry it is the digest of what the store's brief
+    gives, its state and its successor."""
+    clone = scoped_fixture(world)
+    lib = world.root / "lib-clone"
+    ok(world.tessr(lib, "mint", "dec", "Old rule"), "mint DEC-2")
+    dec_1, dec_2 = sorted((lib / "docs/dec").iterdir())
+    write_lf(dec_1, dec_1.read_text("utf-8") + "\n## Scope\n\nIt binds every part: é.\n")
+    world.commit_all(lib, "DEC-2, and a section of DEC-1")
+    world.git(lib, "push", "-q", "origin", "main")
+    ok(world.tessr(lib, "system", "fetch"), "fetch in lib")
+    section = next(node["address"] for node in graph(world, lib, world.git(lib, "rev-parse", "HEAD"))[0]["nodes"]
+                   if node["parent"] == "DEC-1")
+    adr_1 = (clone / ADR_1_MOVED).read_text("utf-8")
+    write_lf(clone / ADR_1_MOVED, adr_1 + f"\nIt keeps {foreign(LIB, 'DEC-2')}, {foreign(LIB, section)} and the "
+                                          f"{foreign(LIB, SHARED)}.\n")
+    world.git(clone, "commit", "-q", "--no-verify", "-am", "cite a section, a name and DEC-2")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib before its fingerprint")
+    before, _ = graph(world, clone, commit)
+    assert before["scopes"][LIB]["identity"] is None, before["scopes"]
+    ok(world.tessr(lib, "retire", "--now", "DEC-2", "--by", "DEC-1", "--reason", "the shared rule covers it"), "retire")
+    fingerprint = ok(world.tessr(lib, "system", "identity"), "lib's fingerprint").out.strip()
+    world.git(lib, "push", "-q", "origin", "HEAD:refs/tessera/identity-of-another")
+    ok(world.tessr(clone, "system", "fetch"), "fetch lib")
+    answer, _ = graph(world, clone, commit)
+    tip = world.git(lib, "rev-parse", "HEAD")
+    assert answer["scopes"][LIB]["tip"] == tip, answer["scopes"]
+    assert (answer["scopes"][LIB]["identity"], answer["scopes"][LIB]["committed"]) == \
+        (fingerprint, committed(world, lib, tip)), answer["scopes"]
+    store = clone / ".git/tessera/scopes/lib.git"
+    assert world.git(store, "rev-parse", "--is-shallow-repository") == "true", \
+        "the store is no longer shallow, so the test proves nothing about a shallow citer"
+    assert world.git(store, "for-each-ref", "--format=%(refname)", "refs/tessera/identity*", "refs/incoming/") == \
+        "refs/tessera/identity", "the store took a ref the fingerprint's pattern brought under another name"
+    ok(world.tessr(lib, "system", "fetch"), "fetch in lib")
+    own, _ = graph(world, lib, tip)
+    nodes = {node["address"]: node for node in own["nodes"]}
+    names = {item["address"]: item["names"] for item in own["names"]}
+    assert nodes["DEC-2"]["state"] == "retired" and nodes["DEC-2"]["superseded_by"], nodes["DEC-2"]
+    assert names["WORD-1"] == [SHARED], names
+    cited = {citation["span"]: citation for citation in answer["citations"] if citation["scope"] == LIB}
+    expected = {"DEC-1": nodes["DEC-1"]["text"], "DEC-2": nodes["DEC-2"]["text"], "WORD-1": nodes["WORD-1"]["text"],
+                section: served(nodes["DEC-1"]["text"], nodes[section]["within"])}
+    assert "é" in expected[section], expected
+    for written, address in ((foreign(LIB, "DEC-1"), "DEC-1"), (foreign(LIB, "DEC-2"), "DEC-2"),
+                             (foreign(LIB, section), section), (foreign(LIB, SHARED), "WORD-1")):
+        citation = cited[written]
+        assert (citation["verdict"], citation["to"]) == ("verified", address), citation
+        root = nodes[address.split(".")[0]]
+        assert citation["cited"] == digest(names.get(address, []), root, expected[address]), (
+            f"{written}: the citing clone's digest is not the one lib's own graph gives", citation, nodes[address])
+    assert cited[foreign(LIB, "DEC-9")]["cited"] is None, cited
+    assert len({cited[foreign(LIB, "DEC-1")]["cited"], cited[foreign(LIB, "DEC-2")]["cited"],
+                cited[foreign(LIB, section)]["cited"], cited[foreign(LIB, SHARED)]["cited"]}) == 4, cited
+    assert all(citation["cited"] is None for citation in answer["citations"] if citation["verdict"] != "verified")
+    assert answer["declared_scopes"] == [{"scope": LIB, "judged": True}], answer["declared_scopes"]
+
+
+def test_ac323_declared_scopes_lists_every_declared_scope_cited_or_not(world):
+    clone = scoped_fixture(world)
+    configured(world, clone, '\n[scopes.spare]\nurl = "https://example.org/acme/spare.git"\n\n[scopes."a-first"]\n'
+                             'url = "https://example.org/acme/first.git"\n', "two scopes no file cites")
+    world.git(clone, "push", "-q", "--no-verify", "origin", "main")
+    commit = world.git(clone, "rev-parse", "HEAD")
+    answer, _ = graph(world, clone, commit)
+    assert answer["declared_scopes"] == [{"scope": "a-first", "judged": True}, {"scope": LIB, "judged": True},
+                                         {"scope": "spare", "judged": True}], answer["declared_scopes"]
+    assert set(answer["scopes"]) == {LIB}, "a scope no listed Citation cites has a coordinate"
+    plain, _ = view_fixture(world, "plain")
+    assert graph(world, plain, world.git(plain, "rev-parse", "HEAD"))[0]["declared_scopes"] == []
 
 
 def test_ac323_an_undeclared_scope_and_a_foreign_name(world):
@@ -552,7 +872,10 @@ def test_ac323_a_foreign_citation_in_history_holds_no_verdict(world):
     assert [(citation["root"], citation["span"], citation["verdict"], citation["to"], citation["code"],
              citation["history"]) for citation in historic] == [
         (TASK_1, foreign(LIB, "DEC-1"), None, None, None, True)], historic
-    assert answer["scopes"] == {LIB: {"tip": lib_tip["tip"], "ledgers": lib_tip["ledgers"]}}, answer["scopes"]
+    assert answer["scopes"] == {LIB: {"tip": lib_tip["tip"], "ledgers": lib_tip["ledgers"], "identity": None,
+                                      "committed": committed(world, world.root / "lib-clone", lib_tip["tip"])}}, \
+        answer["scopes"]
+    assert historic[0]["cited"] is None, historic
 
 
 NAMES = 70

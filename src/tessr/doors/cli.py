@@ -336,6 +336,11 @@ COMMANDS = _sections((
             MCP, LSP,
             Command("hint", "the declared addresses a text names: pointers for an agent", ('Prints the declared addresses a text names, each with its title: pointers an', "agent may read, never answers. With --hook, it reads an agent host's hook event", 'on standard input and never refuses. It reads the working tree under the', "default branch's configuration, and writes nothing.")),
             Command("graph", "one tree's knowledge graph in one read, for an exporter", ("Prints one tree's knowledge graph in one read, as JSON, for an exporter to", 'load: its nodes, its citations and its names. It reads the tree --tree names', "under the default branch's configuration, and writes nothing.")),
+            Command("identity", "the repository's fingerprint, created once",
+                    ("Prints the repository's fingerprint, the name a knowledge base file gives the",
+                     "repository it was exported from. The first run creates it, a commit of random",
+                     "bytes at refs/tessera/identity on the remote, or in this clone in Local mode;",
+                     "every later run, in any clone, prints the same one and writes nothing.")),
             ENGINE,
             Command("index", "rebuild this clone's derived index, a cache",
                     subcommands=(Command("rebuild", "delete the derived index; answers are recomputed", ("Deletes this clone's derived index, a cache of what the engine computed from", 'the repository. No answer changes: the next ones are computed again.')),),
@@ -1460,6 +1465,8 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
         return "POST", "/v1/confirm", {"addresses": args.addresses, "plan": args.plan}
     if command == "system index rebuild":
         return "POST", "/v1/index", {"rebuild": True}
+    if command == "system identity":
+        return "POST", "/v1/identity", {}
     if command == "ledger reset":
         return "POST", "/v1/reset", _reset_body(args, args.plan, args.confirm, args.digest)
     if command == "ledger purge":
@@ -3033,6 +3040,8 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return "derived index deleted; answers are recomputed on demand"
     if command == "system graph":
         return _graph_text(payload)
+    if command == "system identity":
+        return payload["identity"]
     if command == "ledger reset":
         return _reset_text(payload, paint)
     if command == "ledger purge":
